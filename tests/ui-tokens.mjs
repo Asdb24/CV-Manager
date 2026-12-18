@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -1625,4 +1625,394 @@ test("Fluent buttons on the live workspace take the action foreground paired wit
     backgrounds.length,
     "every palette pairs its action background with a foreground",
   );
+});
+
+// The live sidebar's current item: a moving `.nav-selection` paints
+// var(--navigation-selection) under the button and the label is var(--foreground).
+// `.live-workspace` used to set a fixed light grey, so under `.dark` the light label sat
+// on a near-white surface (1.10:1). Each theme's pair is resolved from the real files.
+function liveNavigationThemes() {
+  const rulesOf = (relPath) =>
+    parseCssRules(stripCssComments(readRepoFile(relPath)));
+  const topLevel = (rules, selector, file) => {
+    const rule = rules.find(
+      (candidate) =>
+        candidate.atContext === null && candidate.selectors.includes(selector),
+    );
+    assert(rule, `${file} must define ${selector}`);
+    return parseCustomProperties(rule.body);
+  };
+  const liveFile = "apps/desktop/src/reference-live.css";
+  const liveRules = rulesOf(liveFile);
+  const liveRoot = topLevel(liveRules, ":root", liveFile);
+  const liveDark = topLevel(liveRules, ".dark", liveFile);
+  const liveWorkspace = topLevel(liveRules, ".live-workspace", liveFile);
+  const refRoot = topLevel(referenceIndexRules, ":root", "reference/index.css");
+  const refDark = topLevel(referenceIndexRules, ".dark", "reference/index.css");
+  const v2Live = (selector) => topLevel(tokenRules, selector, "tokens.css");
+
+  // `html` scopes, highest priority first. html[data-ui="v2"] rules outrank :root and
+  // .dark; within reference-live.css `.dark` follows `:root`.
+  const light = [liveRoot, refRoot];
+  const dark = [liveDark, refDark, liveRoot, refRoot];
+  return [
+    // Without v2, high contrast changes only Fluent colours, which `.live-workspace`
+    // remaps to these tokens, so plain high contrast resolves like light and dark.
+    { name: "light", html: light, live: [] },
+    { name: "dark", html: dark, live: [] },
+    { name: "v2 light", html: [lightTokens, ...light], live: [] },
+    {
+      name: "v2 dark",
+      html: [darkTokens, lightTokens, ...dark],
+      live: [v2Live('html[data-ui="v2"].dark .live-workspace')],
+    },
+    {
+      name: "v2 high contrast light",
+      html: [highContrastLightTokens, lightTokens, ...light],
+      live: [v2Live('html[data-ui="v2"].high-contrast .live-workspace')],
+    },
+    {
+      name: "v2 high contrast dark",
+      html: [highContrastDarkTokens, darkTokens, lightTokens, ...dark],
+      live: [
+        v2Live('html[data-ui="v2"].dark.high-contrast .live-workspace'),
+        v2Live('html[data-ui="v2"].dark .live-workspace'),
+      ],
+    },
+  ].map((theme) => {
+    const own = [...theme.live, liveWorkspace].find((scope) =>
+      scope.has("--navigation-selection"),
+    );
+    return {
+      ...theme,
+      selection: resolveTokenColor(
+        resolveVars(own.get("--navigation-selection"), theme.html),
+        theme.html,
+      ),
+      label: resolveTokenColor("--foreground", theme.html),
+      accent: resolveTokenColor("--accent", theme.html),
+      sidebar: resolveTokenColor("--sidebar", theme.html),
+      background: resolveTokenColor("--background", theme.html),
+      // var(--accent-soft, var(--live-changed-row)): v2 defines the first, the
+      // reference themes only the second.
+      changedRow: resolveTokenColor(
+        theme.html.some((scope) => scope.has("--accent-soft"))
+          ? "--accent-soft"
+          : "--live-changed-row",
+        theme.html,
+      ),
+    };
+  });
+}
+
+test("the live sidebar's current item keeps its label readable in every theme", () => {
+  // The pair below is the pair the shared styles actually paint.
+  const declared = (file, selector, property) => {
+    const rule = parseCssRules(stripCssComments(readRepoFile(file))).find(
+      (candidate) =>
+        candidate.atContext === null && candidate.selectors.includes(selector),
+    );
+    assert(rule, `${file} must keep ${selector}`);
+    return parseDeclarations(rule.body).find(
+      (declaration) => declaration.property === property,
+    )?.value;
+  };
+  const screens = "packages/ui/src/reference/styles/screens.css";
+  const details = "packages/ui/src/reference/styles/details.css";
+  const current = ".new-workspace .workspace-nav nav button[aria-current]";
+  assert.equal(declared(screens, current, "color"), "var(--foreground)");
+  assert.equal(declared(screens, current, "background"), "var(--accent)");
+  assert.equal(
+    declared(details, ".new-workspace .nav-selection", "background"),
+    "var(--navigation-selection, var(--muted))",
+  );
+  assert.equal(
+    declared(screens, ".new-workspace .workspace-nav", "background"),
+    "var(--sidebar)",
+  );
+
+  // The root cause: a colour fixed on .live-workspace ignores the theme on <html>.
+  const own = parseCustomProperties(
+    parseCssRules(
+      stripCssComments(readRepoFile("apps/desktop/src/reference-live.css")),
+    ).find(
+      (rule) => rule.atContext === null && rule.prelude === ".live-workspace",
+    ).body,
+  ).get("--navigation-selection");
+  assert.match(
+    own,
+    /^var\(--[a-z-]+\)$/u,
+    "--navigation-selection follows a theme token",
+  );
+
+  for (const theme of liveNavigationThemes()) {
+    const onSelection = contrastRatio(theme.label, theme.selection);
+    assert(
+      onSelection >= 7,
+      `${theme.name}: label ${theme.label} on selection ${theme.selection} is ${onSelection.toFixed(2)}:1, below 7:1`,
+    );
+    // Before the indicator is measured the button itself shows --accent.
+    const onAccent = contrastRatio(theme.label, theme.accent);
+    assert(
+      onAccent >= 7,
+      `${theme.name}: label on --accent is ${onAccent.toFixed(2)}:1, below 7:1`,
+    );
+    const apart = contrastRatio(theme.selection, theme.sidebar);
+    assert(
+      apart >= 1.05,
+      `${theme.name}: selection ${theme.selection} is indistinguishable from the sidebar ${theme.sidebar} (${apart.toFixed(2)}:1)`,
+    );
+  }
+  // Light keeps its exact grey.
+  const light = liveNavigationThemes().find((theme) => theme.name === "light");
+  assert.equal(parseCssColor(light.selection).join(","), "236,238,242");
+});
+
+test("a changed row in the assessment comparison keeps its text readable in every theme", () => {
+  // --accent-soft exists only under data-ui="v2"; the old hex fallback painted a light
+  // yellow row under the light .dark text (1.07:1).
+  const style = "apps/desktop/src/applications/style.css";
+  const rule = parseCssRules(stripCssComments(readRepoFile(style))).find(
+    (candidate) =>
+      candidate.atContext === null &&
+      candidate.selectors.includes(".assessment-table tr.changed"),
+  );
+  assert(rule, `${style} must keep .assessment-table tr.changed`);
+  assert.equal(
+    parseDeclarations(rule.body).find(
+      (declaration) => declaration.property === "background",
+    )?.value,
+    "var(--accent-soft, var(--live-changed-row))",
+    "the changed row takes a theme token, not a fixed colour",
+  );
+  for (const theme of liveNavigationThemes()) {
+    const onRow = contrastRatio(theme.label, theme.changedRow);
+    assert(
+      onRow >= 7,
+      `${theme.name}: text ${theme.label} on changed row ${theme.changedRow} is ${onRow.toFixed(2)}:1, below 7:1`,
+    );
+    const apart = contrastRatio(theme.changedRow, theme.background);
+    assert(
+      apart >= 1.05,
+      `${theme.name}: changed row ${theme.changedRow} is indistinguishable from the page ${theme.background} (${apart.toFixed(2)}:1)`,
+    );
+  }
+  // Light keeps its exact pale amber.
+  const light = liveNavigationThemes().find((theme) => theme.name === "light");
+  assert.equal(parseCssColor(light.changedRow).join(","), "255,245,214");
+});
+
+test("the built desktop CSS paints a readable current sidebar item and changed row (Chromium)", async (t) => {
+  // Reads computed colours from the real bundle the CI builds before these tests.
+  // A skip is also written to stderr so a local run does not pass over it unnoticed.
+  const skip = (reason) => {
+    process.stderr.write(
+      `ui-tokens: Chromium theme check skipped: ${reason}\n`,
+    );
+    t.skip(reason);
+  };
+  const dist = path.join(ROOT, "apps/desktop/dist");
+  const indexHtml = path.join(dist, "index.html");
+  if (!existsSync(indexHtml)) {
+    skip("apps/desktop/dist is not built");
+    return;
+  }
+  // Every stylesheet the bundle can carry, not a hand-picked list.
+  const newestCss = Math.max(
+    ...["apps/desktop/src", "packages/ui/src"].flatMap((dir) =>
+      readdirSync(path.join(ROOT, dir), { recursive: true })
+        .filter((file) => String(file).endsWith(".css"))
+        .map((file) => statSync(path.join(ROOT, dir, String(file))).mtimeMs),
+    ),
+  );
+  if (statSync(indexHtml).mtimeMs < newestCss) {
+    skip("apps/desktop/dist is older than the CSS sources; rebuild it");
+    return;
+  }
+  let chromium;
+  try {
+    ({ chromium } = createRequire(import.meta.url)("@playwright/test"));
+  } catch {
+    skip("@playwright/test is not installed");
+    return;
+  }
+  if (!existsSync(chromium.executablePath())) {
+    skip("Playwright Chromium is not installed");
+    return;
+  }
+  const css = [
+    ...readFileSync(indexHtml, "utf8").matchAll(
+      /<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/gu,
+    ),
+  ]
+    .map((match) =>
+      readFileSync(path.join(dist, match[1].replace(/^\//u, "")), "utf8"),
+    )
+    .join("\n");
+  assert(css.includes(".live-workspace"), "built CSS carries the live styles");
+  assert(
+    css.includes(".assessment-table"),
+    "built CSS carries the review styles",
+  );
+
+  const rgbContrast = (a, b) => {
+    const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort(
+      (x, y) => y - x,
+    );
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+  const themes = [
+    { name: "light", classes: "" },
+    { name: "dark", classes: "dark" },
+    { name: "high contrast light", classes: "high-contrast" },
+    { name: "high contrast dark", classes: "dark high-contrast" },
+    { name: "v2 light", classes: "", ui: "v2" },
+    { name: "v2 dark", classes: "dark", ui: "v2" },
+    { name: "v2 high contrast light", classes: "high-contrast", ui: "v2" },
+    { name: "v2 high contrast dark", classes: "dark high-contrast", ui: "v2" },
+    {
+      name: "v2 prefers more contrast",
+      classes: "",
+      ui: "v2",
+      contrast: "more",
+    },
+    {
+      name: "v2 dark prefers more contrast",
+      classes: "dark",
+      ui: "v2",
+      contrast: "more",
+    },
+    { name: "forced colours light", classes: "", forced: "active" },
+    { name: "forced colours dark", classes: "dark", forced: "active" },
+  ];
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const results = {};
+    for (const theme of themes) {
+      await page.emulateMedia({
+        colorScheme: theme.classes.includes("dark") ? "dark" : "light",
+        forcedColors: theme.forced ?? "none",
+        contrast: theme.contrast ?? "no-preference",
+      });
+      for (const ready of [true, false]) {
+        await page.setContent(
+          `<!doctype html><html class="${theme.classes}"${theme.ui ? ` data-ui="${theme.ui}"` : ""}><head><style>${css}</style></head><body>` +
+            `<div class="new-workspace live-workspace"><div class="workspace-layout"><aside class="workspace-nav">` +
+            `<span class="nav-section-label">Hồ sơ tuyển dụng</span>` +
+            `<nav class="animated-navigation" data-indicator-ready="${String(ready)}">` +
+            `<span class="nav-selection" aria-hidden="true"></span>` +
+            `<button id="before">Tổng quan</button><button id="current" aria-current="page">Ứng viên</button><button>Vị trí</button>` +
+            `</nav></aside><main class="application-workspace"><table class="assessment-table"><tbody>` +
+            `<tr id="unchanged-row"><th scope="row">Kinh nghiệm</th><td>3</td><td>3</td></tr>` +
+            `<tr id="changed-row" class="changed"><th scope="row">Kỹ năng</th><td>2</td><td>4</td></tr>` +
+            `</tbody></table></main></div></div></body></html>`,
+        );
+        const colours = await page.evaluate((indicatorReady) => {
+          const current = document.getElementById("current");
+          const indicator = document.querySelector(".nav-selection");
+          if (indicatorReady) {
+            // What AnimatedNavigation does once it has measured the current item.
+            indicator.style.width = `${current.offsetWidth}px`;
+            indicator.style.height = `${current.offsetHeight}px`;
+            indicator.style.transform = `translate(${current.offsetLeft}px, ${current.offsetTop}px)`;
+          }
+          const canvas = document
+            .createElement("canvas")
+            .getContext("2d", { willReadFrequently: true });
+          // [r, g, b, alpha] of any computed colour, system colours included.
+          const rgba = (colour) => {
+            canvas.clearRect(0, 0, 1, 1);
+            canvas.fillStyle = colour;
+            canvas.fillRect(0, 0, 1, 1);
+            return [...canvas.getImageData(0, 0, 1, 1).data];
+          };
+          const style = (element) => getComputedStyle(element);
+          const sidebar = rgba(
+            style(document.querySelector(".workspace-nav")).backgroundColor,
+          ).slice(0, 3);
+          const button = rgba(style(current).backgroundColor);
+          const surface = indicatorReady
+            ? rgba(style(indicator).backgroundColor)
+            : button;
+          const outline =
+            style(current).outlineStyle === "none"
+              ? null
+              : rgba(style(current).outlineColor).slice(0, 3);
+          // The first opaque background at or above an element (a row is transparent
+          // unless it is marked changed).
+          const paintedBehind = (element) => {
+            for (let node = element; node; node = node.parentElement) {
+              const colour = rgba(style(node).backgroundColor);
+              if (colour[3] !== 0) return colour.slice(0, 3);
+            }
+            return rgba(style(document.documentElement).backgroundColor).slice(
+              0,
+              3,
+            );
+          };
+          const changedRow = document.getElementById("changed-row");
+          return {
+            row: {
+              label: rgba(style(changedRow.querySelector("td")).color).slice(
+                0,
+                3,
+              ),
+              surface: paintedBehind(changedRow.querySelector("td")),
+              unchanged: paintedBehind(
+                document.querySelector("#unchanged-row td"),
+              ),
+            },
+            label: rgba(style(current).color).slice(0, 3),
+            // A transparent surface shows the sidebar through it.
+            surface: surface[3] === 0 ? sidebar : surface.slice(0, 3),
+            sidebar,
+            outline,
+            buttonTransparent: button[3] === 0,
+          };
+        }, ready);
+        const label = `${theme.name}${ready ? "" : " (before measuring)"}`;
+        if (ready) {
+          assert(
+            colours.buttonTransparent,
+            `${label}: the indicator paints the surface`,
+          );
+          results[theme.name] = colours;
+          // The changed comparison row does not depend on the indicator.
+          const { row } = colours;
+          const onRow = rgbContrast(row.label, row.surface);
+          assert(
+            onRow >= 7,
+            `${label}: changed-row text rgb(${row.label}) on rgb(${row.surface}) is ${onRow.toFixed(2)}:1, below 7:1`,
+          );
+          assert.notDeepEqual(
+            row.surface,
+            row.unchanged,
+            `${label}: a changed row must stand out from an unchanged one`,
+          );
+        }
+        const ratio = rgbContrast(colours.label, colours.surface);
+        assert(
+          ratio >= 7,
+          `${label}: label rgb(${colours.label}) on rgb(${colours.surface}) is ${ratio.toFixed(2)}:1, below 7:1`,
+        );
+        // A surface of its own, or (forced colours before measuring) a Highlight outline.
+        const standsOut =
+          colours.surface.join() !== colours.sidebar.join() ||
+          (colours.outline !== null &&
+            colours.outline.join() !== colours.sidebar.join());
+        assert(
+          standsOut,
+          `${label}: the current item must stand out from the sidebar rgb(${colours.sidebar})`,
+        );
+      }
+    }
+    // Light keeps its appearance: the same grey under the same near-black label.
+    assert.deepEqual(results.light.surface, [236, 238, 242]);
+    assert.deepEqual(results.light.label, [13, 13, 18]);
+    assert.deepEqual(results.light.row.surface, [255, 245, 214]);
+    assert.deepEqual(results.light.row.label, [13, 13, 18]);
+  } finally {
+    await browser.close();
+  }
 });

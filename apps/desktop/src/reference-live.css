@@ -1,8 +1,26 @@
 /* Live desktop screens. Loads last, after @cv/ui/reference/staff.css (tokens, base,
    workspace, screens, brand, details) and the feature styles; it only adds rules for the
    live controllers and never needs !important to win. */
+
+/* Sidebar selection (the moving .nav-selection under the current item) is a theme token,
+   set where the theme classes live so it follows .dark like every other reference colour:
+   a neutral grey on light, the reference accent on dark (the same surface the current item
+   shows before the indicator is measured). The label stays --foreground, at least 7:1 on
+   both. The v2 palettes still set their own value on .live-workspace in tokens.css.
+   A changed row in the assessment comparison (.assessment-table tr.changed) works the same
+   way: --accent-soft exists only in the v2 palettes, so the reference themes supply
+   --live-changed-row, a pale amber on light and a dark amber on dark, both at least 7:1
+   under --foreground. */
+:root {
+  --live-navigation-selection: #eceef2;
+  --live-changed-row: #fff5d6;
+}
+.dark {
+  --live-navigation-selection: var(--accent);
+  --live-changed-row: #3a2e10;
+}
 .live-workspace {
-  --navigation-selection: #eceef2;
+  --navigation-selection: var(--live-navigation-selection);
   --font-sans: Arial, "Segoe UI", sans-serif;
   --cv-text: var(--foreground);
   --cv-muted: var(--readable-muted);
