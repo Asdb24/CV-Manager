@@ -485,7 +485,8 @@ html[data-ui="v2"].dark {
   --selected-pill-dither-opacity: 0.1;
 }
 
-/* Override hardcoded light --navigation-selection inside v2 dark live workspace. */
+/* The live workspace sets --navigation-selection from the reference palette
+   (apps/desktop/src/reference-live.css); v2 dark replaces it with its own. */
 html[data-ui="v2"].dark .live-workspace {
   --navigation-selection: #1f293b;
   --colorNeutralForegroundOnBrand: var(--primary-foreground);

@@ -94,3 +94,252 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.quick-position-contents {
+  display: contents;
+}
+.quick-position-heading,
+.quick-position-trigger-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cv-space-3, 12px);
+  margin-block: var(--cv-space-3, 12px);
+}
+.quick-position-heading > h2 {
+  margin: 0;
+}
+.quick-position-dialog,
+.live-workspace .cv-dialog.quick-position-dialog {
+  inline-size: min(46rem, calc(100vw - 32px));
+  max-block-size: min(95dvh, 760px);
+  padding: 14px 22px;
+}
+.quick-position-dialog .cv-dialog-actions,
+.live-workspace .cv-dialog.quick-position-dialog .cv-dialog-actions {
+  position: static;
+  background: transparent;
+  margin-block-start: 0;
+  padding-block-start: 10px;
+}
+.quick-position-dialog textarea,
+.live-workspace .cv-dialog.quick-position-dialog textarea {
+  min-height: 56px;
+}
+.quick-position-header {
+  margin-block-end: 8px;
+}
+.quick-position-title {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.quick-position-description {
+  margin: 0;
+  max-inline-size: none;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--cv-muted);
+}
+.quick-position-form {
+  display: grid;
+  gap: 8px;
+}
+.quick-position-section {
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius, 8px);
+  background: var(--cv-surface-secondary);
+  padding: 10px 14px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.quick-position-section > legend {
+  float: left;
+  inline-size: 100%;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  padding: 0;
+  margin: 0 0 6px;
+}
+.quick-position-section > legend + * {
+  clear: both;
+}
+.quick-position-locked,
+.quick-position-new-company-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cv-space-3, 12px);
+}
+.quick-position-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--cv-space-1, 4px) var(--cv-space-3, 12px);
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius, 8px);
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.quick-position-company-panel {
+  display: grid;
+  gap: 8px;
+}
+.quick-position-company-state-slot {
+  display: flex;
+  align-items: end;
+  min-block-size: 44px;
+}
+.quick-position-company-search-row,
+.quick-position-company-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--cv-space-3, 12px);
+}
+.quick-position-company-search-row > :first-child,
+.quick-position-company-row > :first-child {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+.quick-position-new-company,
+.quick-position-advanced-body,
+.quick-position-field-group {
+  display: grid;
+  gap: var(--cv-space-3, 12px);
+}
+.quick-position-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cv-space-3, 12px);
+}
+.quick-position-grid > * {
+  min-inline-size: 0;
+}
+.quick-position-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cv-space-2, 8px);
+  margin-block-start: var(--cv-space-3, 12px);
+}
+.quick-position-inline-actions.quick-position-company-actions {
+  margin-block-start: 0;
+}
+.quick-position-radiogroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cv-space-3, 12px);
+}
+.quick-position-radio {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius, 8px);
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.quick-position-radio.is-selected {
+  border: 3px solid var(--colorBrandStroke1);
+  padding: 6px 10px;
+  background: var(--colorBrandBackground2, var(--cv-surface-secondary));
+}
+.quick-position-radio:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.quick-position-radio-head {
+  display: flex;
+  align-items: center;
+  gap: var(--cv-space-2, 8px);
+}
+.quick-position-radio-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: 0 0 auto;
+  border: 1.5px solid var(--cv-border);
+  border-radius: 999px;
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.quick-position-radio.is-selected .quick-position-radio-indicator {
+  border-color: var(--colorBrandStroke1);
+  background: var(--colorBrandBackground, var(--colorBrandStroke1));
+  color: var(--colorNeutralForegroundOnBrand, #ffffff);
+}
+.quick-position-radio-title {
+  font-weight: 600;
+}
+.quick-position-radio-subtitle {
+  font-size: 0.875rem;
+  color: var(--cv-muted);
+}
+.quick-position-advanced {
+  border: 1px solid var(--cv-border);
+  border-radius: var(--cv-radius, 8px);
+  background: var(--cv-surface-secondary);
+  padding: 2px 12px;
+}
+.quick-position-advanced > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.quick-position-advanced-body {
+  padding-block: var(--cv-space-2, 8px) var(--cv-space-3, 12px);
+}
+.quick-position-status,
+.quick-position-hint,
+.quick-position-step-ok {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cv-muted);
+}
+.quick-position-dialog button,
+.quick-position-trigger-bar button,
+.quick-position-heading button {
+  min-block-size: 44px;
+}
+.quick-position-notice-anchor:focus-visible,
+.quick-position-focus-heading:focus-visible,
+.quick-position-radio:focus-visible,
+.quick-position-advanced > summary:focus-visible,
+.quick-position-dialog :is(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid var(--focus-color, var(--colorBrandStroke1));
+  outline-offset: 3px;
+}
+.quick-position-dialog .sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 767px) {
+  .quick-position-grid,
+  .quick-position-radiogroup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
