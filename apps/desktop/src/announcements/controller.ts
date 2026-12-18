@@ -340,9 +340,11 @@ export class AnnouncementsController {
       !this.ctx.blocked &&
       typeof nextCtx.unreadAnnouncementsCount === "number" &&
       typeof prevUnread === "number" &&
-      nextCtx.unreadAnnouncementsCount > prevUnread &&
-      this.listState !== "loading"
+      nextCtx.unreadAnnouncementsCount > prevUnread
     ) {
+      // While a list request is in flight this only queues a rerun after
+      // it, so an announcement published after that request read the list
+      // is still fetched once it answers.
       void this.refreshBackground();
     }
   }

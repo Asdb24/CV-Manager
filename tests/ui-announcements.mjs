@@ -1357,6 +1357,62 @@ test("announcement boundaries compare times to the microsecond before the id", (
   );
 });
 
+test("a higher unread count during the first load reads the list again after it", async () => {
+  const ann = (n) =>
+    makeAnnouncement({
+      id: `a-${n}`,
+      title: `Tin ${n}`,
+      created_at: `2026-12-15T0${n}:00:00Z`,
+    });
+  let releaseFirst = null;
+  let listCalls = 0;
+  const client = {
+    async list() {
+      listCalls += 1;
+      if (listCalls === 1) {
+        return new Promise((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+      return { items: [ann(2), ann(1)], has_more: false, next_before: null };
+    },
+  };
+  let state = null;
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  const ctx = {
+    authority: "auth-first-load-unread",
+    accessState: "ready",
+    canRead: true,
+    canManage: false,
+    blocked: false,
+    unreadAnnouncementsCount: 0,
+  };
+  ctrl.syncContext(ctx);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(releaseFirst, "the first page was asked for");
+
+  // Announcement 2 is published after the first request read the list; the
+  // unread poll sees it before that request answers.
+  ctrl.syncContext({ ...ctx, unreadAnnouncementsCount: 1 });
+  releaseFirst({ items: [ann(1)], has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrl.syncContext({ ...ctx, unreadAnnouncementsCount: 1 });
+  await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal(listCalls, 2, "the list is read once more, not dropped");
+  assert.deepEqual(
+    state.items.map((x) => x.id),
+    ["a-2", "a-1"],
+    "the new announcement shows without a manual refresh",
+  );
+  ctrl.dispose();
+});
+
 test("an item published here does not join a fresh page to history it skipped", async () => {
   const at = (n) => `2026-12-15T${String(n).padStart(2, "0")}:00:00Z`;
   const ann = (n) =>
