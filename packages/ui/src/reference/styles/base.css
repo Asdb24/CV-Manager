@@ -1,6 +1,6 @@
-/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject), excluding D3 safety/globals (and .new-workspace * exception in workspace.css). */
+/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject) with D1, excluding D3 safety/globals; Decision A2 (.new-workspace *, *::before, *::after in workspace.css) IS D1-wrapped. */
 /* Base: global element rules and the skip link, shared by every surface. */
-/* Safety rules (L13-41: font, cursor, 3px focus ring, 44px min-height, wrapping) only
+/* Safety rules (L17-45: font, cursor, 3px focus ring, 44px min-height, wrapping) only
    exclude [data-cv-primitive] so bare interactive tags inside migrated screens keep them.
    Typography and visual tag rules use the D1 wrapper
    :where(:not([data-cv-primitive], [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)))

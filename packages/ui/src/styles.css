@@ -1,8 +1,8 @@
-@layer theme, base, components, utilities;
+@layer properties, theme, base, components, utilities;
 @import "./design.css";
 @import "./tokens.css";
 @import "./screen-typography.css" layer(components);
-/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject), excluding D3 safety/globals (and .new-workspace * exception in workspace.css). */
+/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject) with D1; D3 safety rules (button:focus-visible, a:focus-visible, reduced-motion button:active) use PRIM-only; body stays unwrapped. */
 /* Shared shell tokens extend the official Fluent theme, without replacing its controls. */
 * {
   box-sizing: border-box;
@@ -275,7 +275,7 @@ p:where(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:active {
+  button:where(:not([data-cv-primitive])):active {
     transform: none;
   }
 }

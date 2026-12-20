@@ -1,10 +1,17 @@
-/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject), excluding D3 globals (and .new-workspace * exception in workspace.css); remaining 48 bare-tag + 1 attr-subject selector move to #0b gemini/ui-legacy-scope-tags. */
+/* Scope criterion: wrap 100% of bare-tag-subject selectors (tag + optional pseudo, no class/attr/id on subject) with D1 (no D3 globals or PRIM-only rules in this file). Locked classification: legacy focus rules (.position-search input:focus-visible, .new-workspace ... :focus-visible) stay D1 because base.css D3 rules already provide the 3px focus ring for bare tags in [data-cv-screen]; mixed :is(...) subject selector (~L78) stays unwrapped (allow-listed in tests/ui-components.mjs). */
 /* V3: navigation motion and deeper staff review tools. */
 .new-workspace .animated-navigation {
   position: relative;
   isolation: isolate;
 }
-.new-workspace .animated-navigation > button {
+.new-workspace
+  .animated-navigation
+  > button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   position: relative;
   z-index: 1;
 }
@@ -23,20 +30,43 @@
   > button[aria-current] {
   background: transparent;
 }
-.new-workspace .workspace-nav .animated-navigation > button {
+.new-workspace
+  .workspace-nav
+  .animated-navigation
+  > button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   -webkit-tap-highlight-color: transparent;
 }
 @media (prefers-reduced-motion: no-preference) {
   .new-workspace .nav-selection {
     transition: transform 250ms ease-out;
   }
-  .new-workspace .animated-navigation > button {
+  .new-workspace
+    .animated-navigation
+    > button:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     transition:
       translate 150ms ease-out,
       scale 150ms ease-out,
       background-color 150ms ease-out;
   }
-  .new-workspace .animated-navigation > button > svg {
+  .new-workspace
+    .animated-navigation
+    > button
+    > svg:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     transition: translate 150ms ease-out;
   }
   .new-workspace [data-slot="button"]:not(:disabled) {
@@ -52,11 +82,26 @@
     scale: 0.96;
   }
   @media (hover: hover) {
-    .new-workspace .animated-navigation > button:not([aria-current]):hover {
+    .new-workspace
+      .animated-navigation
+      > button:where(
+        :not(
+          [data-cv-primitive],
+          [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+        )
+      ):not([aria-current]):hover {
       translate: 2px 0;
       background: var(--muted);
     }
-    .new-workspace .animated-navigation > button:hover > svg {
+    .new-workspace
+      .animated-navigation
+      > button:hover
+      > svg:where(
+        :not(
+          [data-cv-primitive],
+          [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+        )
+      ) {
       translate: 2px 0;
     }
     .new-workspace [data-slot="button"]:not(:disabled):hover {
@@ -119,7 +164,14 @@
   background: var(--muted);
   border-radius: var(--radius-surface);
 }
-.new-workspace .detail-empty > svg {
+.new-workspace
+  .detail-empty
+  > svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   color: var(--action-background);
   margin: 0 auto 16px;
 }
@@ -159,7 +211,14 @@
   border: 0;
   margin: 0;
 }
-.new-workspace .comparison-picks label {
+.new-workspace
+  .comparison-picks
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -172,8 +231,22 @@
 .new-workspace .comparison-picks label.is-picked {
   background: var(--accent);
 }
-.new-workspace .comparison-picks input,
-.new-workspace .difference-toggle input {
+.new-workspace
+  .comparison-picks
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  .difference-toggle
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   accent-color: var(--action-background);
   width: 22px;
   height: 22px;
@@ -181,12 +254,26 @@
   flex: 0 0 22px;
   margin: 0;
 }
-.new-workspace .comparison-picks strong {
+.new-workspace
+  .comparison-picks
+  strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 0.875rem;
   font-weight: 600;
 }
-.new-workspace .comparison-picks small {
+.new-workspace
+  .comparison-picks
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 0.8125rem;
   line-height: 1.6;
@@ -200,7 +287,14 @@
   font-size: 0.8125rem;
   color: var(--readable-muted);
 }
-.new-workspace .difference-toggle input:disabled {
+.new-workspace
+  .difference-toggle
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):disabled {
   opacity: 0.5;
 }
 .new-workspace .comparison-matrix {
@@ -307,12 +401,27 @@
 .new-workspace .matrix-person .initial-circle {
   flex: 0 0 36px;
 }
-.new-workspace .matrix-person strong {
+.new-workspace
+  .matrix-person
+  strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 0.9375rem;
   font-weight: 600;
 }
-.new-workspace .comparison-table .matrix-person small {
+.new-workspace
+  .comparison-table
+  .matrix-person
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-top: 4px;
 }
 .new-workspace .matrix-status {
@@ -358,7 +467,14 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
-.new-workspace .matrix-score small {
+.new-workspace
+  .matrix-score
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 0.875rem;
   font-weight: 400;
   color: var(--readable-muted);
@@ -370,7 +486,14 @@
   margin: 12px 0 8px;
   max-width: 150px;
 }
-.new-workspace .rating-track i {
+.new-workspace
+  .rating-track
+  i:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   height: 4px;
   flex: 1;
   border-radius: 2px;
@@ -409,7 +532,15 @@
   ) {
   background: var(--accent);
 }
-.new-workspace .matrix-total th small {
+.new-workspace
+  .matrix-total
+  th
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   max-width: 18ch;
   line-height: 1.7;
 }
@@ -452,7 +583,14 @@
   color: var(--readable-muted);
   margin: 28px 0 0;
 }
-.new-workspace .comparison-footnote svg {
+.new-workspace
+  .comparison-footnote
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   flex: 0 0 18px;
   margin-top: 2px;
 }
@@ -494,18 +632,18 @@
   padding: 0 16px;
   border-radius: var(--radius-control);
 }
-.new-workspace .position-search > svg {
-  flex: 0 0 18px;
-  color: var(--readable-muted);
-}
 .new-workspace
   .position-search
-  > input:where(
+  > svg:where(
     :not(
       [data-cv-primitive],
       [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
     )
-  )[type="search"] {
+  ) {
+  flex: 0 0 18px;
+  color: var(--readable-muted);
+}
+.new-workspace .position-search > input[type="search"] {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -529,7 +667,14 @@
   /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
   outline: none;
 }
-.new-workspace .positions-toolbar > span {
+.new-workspace
+  .positions-toolbar
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 0.8125rem;
   color: var(--readable-muted);
 }
@@ -566,7 +711,14 @@
 .new-workspace .staff-position-item.is-current {
   background: var(--accent);
 }
-.new-workspace .staff-position-item > strong {
+.new-workspace
+  .staff-position-item
+  > strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 1rem;
   font-weight: 600;
@@ -599,12 +751,26 @@
   margin-top: 20px;
   font-size: 0.75rem;
 }
-.new-workspace .staff-position-bottom > span {
+.new-workspace
+  .staff-position-bottom
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.new-workspace .staff-position-bottom > span:last-child {
+.new-workspace
+  .staff-position-bottom
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):last-child {
   color: var(--action-background);
 }
 .new-workspace .staff-position-detail {
@@ -687,7 +853,14 @@
   flex-wrap: wrap;
   gap: 16px;
 }
-.new-workspace .staff-position-header-actions > span {
+.new-workspace
+  .staff-position-header-actions
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -721,24 +894,53 @@
   padding: 0;
   list-style: none;
 }
-.new-workspace .position-task-list li {
+.new-workspace
+  .position-task-list
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
-.new-workspace .position-task-list li > span {
+.new-workspace
+  .position-task-list
+  li
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 0.8125rem;
   line-height: 1.8;
   font-variant-numeric: tabular-nums;
   color: var(--action-background);
 }
-.new-workspace .position-task-list p {
+.new-workspace
+  .position-task-list
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 0;
   font-size: 0.9375rem;
   line-height: 1.7;
 }
-.new-workspace .position-requirement-list li {
+.new-workspace
+  .position-requirement-list
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -746,7 +948,14 @@
   line-height: 1.7;
   margin-bottom: 16px;
 }
-.new-workspace .position-requirement-list svg {
+.new-workspace
+  .position-requirement-list
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   flex: 0 0 17px;
   margin-top: 4px;
   color: var(--action-background);
@@ -757,7 +966,14 @@
   border-radius: var(--radius-inset);
   margin-bottom: 28px;
 }
-.new-workspace .position-tech p {
+.new-workspace
+  .position-tech
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 8px 0 0;
   font-size: 0.9375rem;
   font-weight: 500;
@@ -767,7 +983,14 @@
   gap: 12px;
   margin-top: 20px;
 }
-.new-workspace .position-criteria-list > div {
+.new-workspace
+  .position-criteria-list
+  > div:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   justify-content: space-between;
   gap: 20px;
@@ -776,10 +999,24 @@
   background: var(--accent);
   border-radius: var(--radius-inset);
 }
-.new-workspace .position-criteria-list strong {
+.new-workspace
+  .position-criteria-list
+  strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 0.9375rem;
 }
-.new-workspace .position-criteria-list small {
+.new-workspace
+  .position-criteria-list
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   margin-top: 8px;
   font-size: 0.8125rem;
@@ -789,13 +1026,27 @@
   margin: 0;
   padding-left: 20px;
 }
-.new-workspace .position-question-list li {
+.new-workspace
+  .position-question-list
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 0.9375rem;
   line-height: 1.75;
   padding-left: 8px;
   margin-bottom: 16px;
 }
-.new-workspace .position-applicants li {
+.new-workspace
+  .position-applicants
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -805,13 +1056,34 @@
   flex: 1;
   min-width: 0;
 }
-.new-workspace .position-applicant-person strong {
+.new-workspace
+  .position-applicant-person
+  strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 0.9375rem;
   font-weight: 600;
 }
-.new-workspace .position-applicant-person small,
-.new-workspace .position-applicant-person > span {
+.new-workspace
+  .position-applicant-person
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  .position-applicant-person
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 0.8125rem;
   line-height: 1.65;
@@ -824,7 +1096,14 @@
   padding: 20px 28px;
   background: var(--muted);
 }
-.new-workspace .position-detail-footer svg {
+.new-workspace
+  .position-detail-footer
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   flex: 0 0 18px;
   margin-top: 2px;
 }
@@ -852,16 +1131,38 @@
   .new-workspace .comparison-picks {
     grid-template-columns: 1fr;
   }
-  .new-workspace .comparison-picks label {
+  .new-workspace
+    .comparison-picks
+    label:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     padding: 16px 16px;
   }
-  .new-workspace .comparison-picks label > span {
+  .new-workspace
+    .comparison-picks
+    label
+    > span:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: flex;
     gap: 16px;
     align-items: baseline;
     flex-wrap: wrap;
   }
-  .new-workspace .comparison-picks small {
+  .new-workspace
+    .comparison-picks
+    small:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     margin: 0;
   }
   .new-workspace .comparison-matrix > .detail-section-heading {
@@ -914,10 +1215,25 @@
     ):first-child {
     width: 140px;
   }
-  .new-workspace .comparison-picks label > span {
+  .new-workspace
+    .comparison-picks
+    label
+    > span:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: block;
   }
-  .new-workspace .comparison-picks small {
+  .new-workspace
+    .comparison-picks
+    small:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     margin-top: 4px;
   }
   .new-workspace .positions-toolbar {
@@ -936,7 +1252,14 @@
   .new-workspace .staff-position-item {
     padding: 16px 12px;
   }
-  .new-workspace .staff-position-item > strong {
+  .new-workspace
+    .staff-position-item
+    > strong:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 0.875rem;
   }
   .new-workspace .staff-position-tools {
@@ -968,7 +1291,14 @@
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .new-workspace .position-facts > div {
+  .new-workspace
+    .position-facts
+    > div:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: flex;
     justify-content: space-between;
     gap: 16px;
@@ -997,7 +1327,14 @@
   .new-workspace .staff-position-team {
     display: none;
   }
-  .new-workspace .staff-position-item > strong {
+  .new-workspace
+    .staff-position-item
+    > strong:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 1rem;
     margin-top: 0;
   }
