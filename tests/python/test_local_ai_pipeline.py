@@ -1237,3 +1237,15 @@ def test_an_explanation_is_kept_to_what_its_quotes_show() -> None:
     levels = {"Kinh nghiệm Python": answer(spread(p4=1.0)), "Kỹ năng SQL": answer(spread(p2=1.0))}
     draft, _ = run(value, levels)
     assert draft.criteria[0].explanation_vi == pipeline.APPLIED_VI
+
+
+def test_a_failure_after_a_turn_returned_clears_the_step_it_told() -> None:
+    writer = StubClient(quoting())
+    # CV 1's answer kept a quote, then the memory reading after it is over the ceiling.
+    breach_after(writer, 1)
+    supervisor = StubSupervisor({ModelRole.AI1: writer, ModelRole.AI2: scorer()})
+    told, outcomes = stepped(supervisor, [candidate(1), candidate(2)])
+    assert codes(outcomes) == ["AI_MEMORY_LIMIT", 2]
+    # CV 1 is not left "waiting for step 2" while AI 1 starts again for CV 2.
+    assert told[:3] == [(0, "quotes"), (0, "quotes_done"), (0, None)]
+    assert told[3:] == [(1, "quotes"), (1, "quotes_done"), (1, "levels"), (1, "levels_done")]

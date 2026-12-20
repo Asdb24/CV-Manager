@@ -203,6 +203,9 @@ class _Item:
     quotes: dict[str, list[Quote]] = field(default_factory=dict)
     rejected: int = 0
     decisions: dict[str, Ai2Decision] = field(default_factory=dict)
+    # Heard with the item each time it fails, wherever that happens (evaluate_leased clears its
+    # step). Told the item, so the hook holds no reference to it.
+    on_fail: Callable[[_Item], None] | None = None
 
     @property
     def left_s(self) -> float:
@@ -218,6 +221,8 @@ class _Item:
         self.written = None
         self.quotes.clear()
         self.decisions.clear()
+        if self.on_fail is not None:
+            self.on_fail(self)
 
     def result(self) -> Outcome:
         if self.failure is not None:
@@ -502,9 +507,25 @@ def evaluate_leased(
 
     position = {id(item): index for index, item in enumerate(items)}
 
+    told: dict[int, AiJobStep | None] = {}
+
     def tell(item: _Item, step: AiJobStep | None) -> None:
-        if on_step is not None:
-            on_step(position[id(item)], step)
+        index = position[id(item)]
+        # Each change once (a turn that raised and the failure it brings both clear the step),
+        # and no clearing for an item never told a step.
+        if on_step is None or told.get(index) == step:
+            return
+        told[index] = step
+        on_step(index, step)
+
+    def cleared(item: _Item) -> None:
+        if id(item) in position:
+            tell(item, None)
+
+    # A failure after a turn returned (the memory check after the answer, a breach seen on
+    # leaving, a budget spent by a stop) clears the step that turn told.
+    for item in items:
+        item.on_fail = cleared
 
     def write(client: ModelClient, item: _Item) -> None:
         tell(item, "quotes")

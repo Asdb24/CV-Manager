@@ -561,7 +561,10 @@ export interface AiBatchProgress {
  * counts them): the jobs waiting now, and every finished job whose time from queued to
  * finished overlaps the wave's, step by step back. A job queued while others ran joins the
  * wave and keeps the jobs that finished before it in; jobs that ended before the wave began
- * are not counted. So while any job waits, `done` never goes down. Null when none waits. */
+ * are not counted, so a job queued mid-wave does not make `done` go down. Only jobs already
+ * queued count: `total` grows as more are sent to the AI, and a row run again counts once,
+ * as its new job (a row's ai_job is its newest). Failed jobs count as done: the AI is through
+ * with them. Null when none waits. */
 export function aiBatchProgress(
   rows: readonly BoardRow[],
 ): AiBatchProgress | null {
