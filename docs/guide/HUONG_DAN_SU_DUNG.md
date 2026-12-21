@@ -66,10 +66,10 @@ Các quy tắc sau áp dụng ở mọi màn hình:
 Màn hình này chỉ hiện một lần, khi bản cài chưa có quản trị viên. Người cài máy làm bước này và
 trở thành quản trị viên.
 
-> **Cảnh báo: không đặt lại được mật khẩu quản trị viên.** Màn hình ghi: "Hãy ghi nhớ mật khẩu:
-> hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Ứng dụng cũng chưa có chức năng
-> tự đổi mật khẩu. Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo. Sau đó nên tạo thêm một quản
-> trị viên thứ hai: một quản trị viên đặt lại được mật khẩu của quản trị viên khác (mục 5).
+> **Cảnh báo: không đặt lại được mật khẩu quản trị viên duy nhất.** Màn hình ghi: "Hãy ghi nhớ mật
+> khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Bạn có thể tự đổi mật khẩu sau
+> khi đăng nhập (mục 3 và mục 18), nhưng nếu quên mật khẩu thì cần một quản trị viên khác đặt lại.
+> Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
 Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng.
 
@@ -135,8 +135,12 @@ Lưu ý:
 - Phiên cũ vẫn còn trên máy chủ đến khi hết hạn. Mỗi tài khoản có tối đa 10 phiên mở. Khi vượt,
   ứng dụng hiện nút **Đóng phiên cũ nhất và đăng nhập**. Thiết bị đang dùng phiên đó sẽ bị đăng
   xuất ở thao tác tiếp theo.
-- Khi quản trị viên đặt lại mật khẩu của bạn hoặc thu hồi phiên của bạn, mọi phiên đó đóng ngay;
-  đăng nhập lại (bằng mật khẩu mới nếu mật khẩu vừa được đặt lại).
+- Khi quản trị viên **thu hồi phiên** của bạn, các phiên bị thu hồi đóng ngay; bạn đăng nhập lại
+  bằng mật khẩu đang dùng.
+- Khi quản trị viên **đặt lại mật khẩu** của bạn, mọi phiên đang mở đóng ngay; bạn đăng nhập bằng
+  mật khẩu tạm thời rồi bắt buộc đặt mật khẩu mới ở màn **Đổi mật khẩu** trước khi vào ứng dụng.
+- Để tự đổi mật khẩu bất cứ lúc nào, mở **Cài đặt** → **Phiên làm việc** và bấm **Đổi mật khẩu**.
+  Sau khi đổi thành công, các phiên đăng nhập khác của tài khoản sẽ tự động kết thúc.
 - Khi phiên hết hạn, bị vô hiệu hóa hoặc bị đổi vai trò, ứng dụng hiện "Phiên đã đóng hoặc quyền
   không còn hợp lệ. Đăng nhập lại để tiếp tục."
 - Để xem phiên còn hạn đến khi nào, mở **Cài đặt** và bấm **Kiểm tra lại phiên**.
@@ -228,9 +232,8 @@ mở lại hộp thoại.", có người vừa sửa tài khoản này: đóng h
 
 Cần biết trước khi đặt lại:
 
-- Ứng dụng chưa có chức năng tự đổi mật khẩu, cũng chưa bắt đổi mật khẩu ở lần đăng nhập sau. Vì
-  vậy người đặt lại vẫn biết mật khẩu mới, và mọi lần đăng nhập bằng mật khẩu đó đều được ghi là
-  của người được đặt lại. Nhật ký chỉ ghi ai đã đặt lại cho ai và lúc nào.
+- Ở lần đăng nhập tiếp theo, người được đặt lại sẽ bắt buộc phải tự đặt mật khẩu mới trước khi sử
+  dụng ứng dụng. Nhật ký ghi ai đã đặt lại cho ai và lúc nào.
 - Một quản trị viên đặt lại được mật khẩu của quản trị viên khác. Hộp thoại nhắc thêm khi tài
   khoản được đặt lại là quản trị viên: chỉ đặt lại khi họ không đăng nhập được, và báo cho họ biết.
 - Tài khoản đang bị vô hiệu hóa vẫn đặt lại được mật khẩu, và vẫn bị vô hiệu hóa: người đó chưa
@@ -244,8 +247,8 @@ Cần biết trước khi đặt lại:
    đó các phiên đã kết thúc hoặc hết hạn trong 7 ngày qua, với cột **Bắt đầu**, **Hết hạn**,
    **Trạng thái** và **Thao tác**.
 2. Trạng thái là "Đang mở", "Đã hết hạn", "Phiên bạn đang dùng" hoặc "Đã kết thúc" kèm lý do
-   ("Đăng xuất", "Đã thu hồi", "Đặt lại mật khẩu", "Đổi vai trò hoặc trạng thái", "Thay bằng
-   phiên mới", "Khôi phục bản sao lưu").
+   ("Đăng xuất", "Đã thu hồi", "Đặt lại mật khẩu", "Đổi mật khẩu", "Đổi vai trò hoặc trạng thái",
+   "Thay bằng phiên mới", "Khôi phục bản sao lưu").
 3. Bấm **Thu hồi phiên** ở một phiên đang mở để đóng riêng phiên đó, hoặc **Thu hồi mọi phiên**
    rồi **Xác nhận thu hồi** để đóng mọi phiên đang mở của người đó. Người đó phải đăng nhập lại.
 4. Bấm **Tải lại** để xem danh sách mới nhất.
@@ -256,8 +259,9 @@ dùng không có nút thu hồi; hãy dùng **Đăng xuất**.
 ### Không làm được
 
 - Đổi tên đăng nhập ("Tên đăng nhập không thể thay đổi.").
-- Tự đặt lại hoặc đổi mật khẩu của chính mình. Nếu đơn vị chỉ có một quản trị viên và người này
-  quên mật khẩu thì không lấy lại được trong ứng dụng; nên có ít nhất hai quản trị viên.
+- Tự đặt lại mật khẩu khi đã quên. Bạn tự đổi được mật khẩu của chính mình khi nhớ mật khẩu hiện
+  tại (**Cài đặt** → **Phiên làm việc** → **Đổi mật khẩu**). Nếu đơn vị chỉ có một quản trị viên và
+  người này quên mật khẩu thì không lấy lại được trong ứng dụng; nên có ít nhất hai quản trị viên.
 - Xóa tài khoản.
 - Tự đổi vai trò hoặc vô hiệu hóa tài khoản của chính mình.
 - Vượt 100 tài khoản. Tài khoản đã vô hiệu hóa vẫn được tính vào con số này. Vì vậy vô hiệu hóa
@@ -1094,7 +1098,8 @@ Nút xóa chỉ hiện khi chính sách xóa dữ liệu của hồ sơ cho phé
 Mở **Cài đặt** ở thanh bên, bằng nút tài khoản góc phải, hoặc **Xem cài đặt** ở **Tổng quan**.
 
 - **Phiên làm việc**: tài khoản, vai trò, nơi lưu dữ liệu. Bấm **Kiểm tra lại phiên** để xem phiên
-  còn hiệu lực đến khi nào. Tài khoản và vai trò do quản trị viên quản lý.
+  còn hiệu lực đến khi nào, hoặc bấm **Đổi mật khẩu** để tự đổi mật khẩu của chính mình (các phiên
+  đăng nhập khác sẽ kết thúc ngay). Tài khoản và vai trò do quản trị viên quản lý.
 - **Chính sách riêng tư mặc định** (chỉ quản trị viên): năm chính sách nguồn, đồng ý, lưu giữ, xóa
   và giới hạn tài nguyên. Mỗi chính sách có hiệu lực một năm. Ứng dụng tự tạo hoặc gia hạn chúng
   mỗi khi quản trị viên bắt đầu phiên, khi còn dưới 30 ngày. Bạn cũng có thể bấm **Tạo hoặc gia
@@ -1169,12 +1174,14 @@ không kết nối vẫn được nhắc, kèm "Chưa truy cập được …: h
 bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
 
 **Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
-lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, tên
-hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mật khẩu đã đặt lại sau thời
-điểm sao lưu trở về mật khẩu cũ, nên hãy đặt lại lần nữa. Những lần xóa ứng viên, rút đồng ý, thu hồi chính
-sách, và những tin nhắn, thông báo quản trị viên đã xóa sau thời điểm đó thì không mất: ứng dụng
-làm lại chúng trước khi mở dữ liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi phục
-được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
+lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, tự đổi
+mật khẩu, tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mật khẩu đã đặt lại
+hoặc tự đổi sau thời điểm sao lưu đều trở về mật khẩu lúc sao lưu, nên cần đặt lại hoặc đổi lại lần
+nữa (nếu đơn vị chỉ có một quản trị viên, người này vẫn phải nhớ mật khẩu ở thời điểm sao lưu để
+đăng nhập lại). Những lần xóa ứng viên, rút đồng ý, thu hồi chính sách, và những tin nhắn, thông
+báo quản trị viên đã xóa sau thời điểm đó thì không mất: ứng dụng làm lại chúng trước khi mở dữ
+liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi phục được tại chỗ: trên đúng máy,
+đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
 
 1. Ở ô **Thư mục chứa bản sao lưu**, gõ thư mục có các bản sao lưu (ví dụ `E:\Sao lưu CV Manager`)
    hoặc một thư mục `cv-backup-…`. Bấm **Kiểm tra**. Ứng dụng kiểm mã của từng tệp, có thể mất vài
@@ -1387,8 +1394,9 @@ việc bạn nên làm.
   AI**.
 - Bản sao lưu không được mã hóa và chỉ khôi phục được trên đúng máy, tài khoản Windows và thư mục
   dữ liệu đã tạo ra nó. Ứng dụng không tự xóa bản sao lưu.
-- Không tự đổi được mật khẩu của chính mình; quản trị viên chỉ đặt lại được mật khẩu của
-  tài khoản khác và vẫn biết mật khẩu đó (mục 5, **Đặt lại mật khẩu**).
+- Không tự khôi phục được mật khẩu khi quên; quản trị viên đặt lại mật khẩu cho tài khoản khác và
+  người đó bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo (mục 5, **Đặt lại mật khẩu**). Mọi tài
+  khoản đều tự đổi được mật khẩu khi nhớ mật khẩu hiện tại ở **Cài đặt** → **Phiên làm việc**.
 - Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
   phiên bản mới.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa.

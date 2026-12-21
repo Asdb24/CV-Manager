@@ -59,6 +59,18 @@ export function authorityScope(session: MemorySessionState): string | null {
     : null;
 }
 
+export function subscribeAuthorityScope(
+  session: MemorySessionState,
+  handlers: { onSameScope: () => void; onScopeLost: () => void },
+): () => void {
+  const scope = authorityScope(session);
+  return session.subscribe(() => {
+    if (scope !== null && scope === authorityScope(session))
+      handlers.onSameScope();
+    else handlers.onScopeLost();
+  });
+}
+
 function safeCode(error: unknown): string | null {
   return typeof error === "object" &&
     error !== null &&

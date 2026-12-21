@@ -36,6 +36,16 @@ import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
+import {
+  DEFAULT_PASSWORD_LIMITS,
+  PASSWORD_CHANGE_SUCCESS,
+  didMandatoryChangeComplete,
+  shouldAcceptMandatoryCompletion,
+} from "./accounts/password-change";
+import {
+  PasswordChangeDialog,
+  PasswordChangeScreen,
+} from "./accounts/password-change-form";
 import { staffLabel } from "./accounts/view";
 import { ReviewStart } from "./unavailable-views";
 import { ComparePage } from "./compare/page";
@@ -204,6 +214,8 @@ function ActiveShell() {
 function Shell() {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
   const [navigation, setNavigation] = useState(readRoute);
+  const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   useEffect(() => {
     void access.initialize();
     const change = () => {
@@ -214,19 +226,30 @@ function Shell() {
       window.removeEventListener("hashchange", change);
     };
   }, []);
+  const passwordChangeRequired = Boolean(
+    snapshot.identity?.password_change_required,
+  );
   const page = snapshot.identity
-    ? navigation.page === "login"
-      ? "overview"
-      : navigation.page
+    ? passwordChangeRequired
+      ? "login"
+      : navigation.page === "login"
+        ? "overview"
+        : navigation.page
     : "login";
   useEffect(() => {
-    document.title = `${staffLabels[page]} — Hồ sơ tuyển dụng`;
-  }, [page]);
+    document.title = passwordChangeRequired
+      ? "Đổi mật khẩu — Hồ sơ tuyển dụng"
+      : `${staffLabels[page]} — Hồ sơ tuyển dụng`;
+  }, [page, passwordChangeRequired]);
   // Clear the deep link when a session ends, so the next account does not
   // open the previous account's record.
   const sessionId = snapshot.identity?.session_id;
   const previousSession = useRef(sessionId);
   useEffect(() => {
+    if (previousSession.current !== sessionId) {
+      setPasswordChangedNotice("");
+      setPasswordDialogOpen(false);
+    }
     if (previousSession.current && !sessionId) {
       window.history.replaceState(
         null,
@@ -237,11 +260,43 @@ function Shell() {
     }
     previousSession.current = sessionId;
   }, [sessionId]);
+  useEffect(() => {
+    if (!passwordChangeRequired) return;
+    setPasswordDialogOpen(false);
+    setPasswordChangedNotice("");
+  }, [passwordChangeRequired]);
+  const previousMandatory = useRef({
+    sessionId,
+    required: passwordChangeRequired,
+  });
+  useEffect(() => {
+    const previous = previousMandatory.current;
+    previousMandatory.current = {
+      sessionId,
+      required: passwordChangeRequired,
+    };
+    if (
+      didMandatoryChangeComplete(previous, {
+        sessionId,
+        required: passwordChangeRequired,
+      })
+    ) {
+      setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+      go("overview");
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>("main h1")?.focus(),
+      );
+    }
+  }, [sessionId, passwordChangeRequired]);
+  useEffect(() => {
+    if (page !== "settings") setPasswordDialogOpen(false);
+  }, [page]);
   function go(hash: string) {
     if (window.location.hash !== `#${hash}`) window.location.hash = hash;
     setNavigation(parseRoute(hash));
   }
   function navigate(next: StaffRoute) {
+    if (passwordChangeRequired) return;
     go(next);
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>("main h1")?.focus(),
@@ -273,7 +328,7 @@ function Shell() {
     go(hash);
   }
   const authorityKey =
-    snapshot.identity && access.session
+    snapshot.identity && access.session && !passwordChangeRequired
       ? staffAuthorityKey(access.session)
       : null;
   const [shellAccess, setShellAccess] = useState<{
@@ -291,7 +346,11 @@ function Shell() {
     async (signal?: AbortSignal): Promise<StaffAccess | null> => {
       const currentSession = access.session;
       const key = currentSession ? staffAuthorityKey(currentSession) : null;
-      if (!currentSession || !key) {
+      if (
+        !currentSession ||
+        !key ||
+        currentSession.identity()?.password_change_required
+      ) {
         setShellAccess({
           authority: null,
           state: "loading",
@@ -319,6 +378,7 @@ function Shell() {
         if (err instanceof StaffAccessUnavailable && err.status === 401) {
           void access.recheck();
         }
+        if (currentSession.identity()?.password_change_required) return null;
         setShellAccess((prev) =>
           prev.authority === key && prev.value
             ? prev
@@ -420,6 +480,7 @@ function Shell() {
         },
       }),
   });
+  const mandatorySessionId = sessionId ?? null;
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
   // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
@@ -433,7 +494,16 @@ function Shell() {
     <StaffFrame
       route={page}
       navigate={navigate}
-      account={snapshot.identity ? staffLabel(snapshot.identity) : null}
+      account={
+        snapshot.identity && !passwordChangeRequired
+          ? staffLabel(snapshot.identity)
+          : null
+      }
+      statusLabel={
+        snapshot.identity && passwordChangeRequired
+          ? `Đổi mật khẩu cho ${staffLabel(snapshot.identity)}`
+          : undefined
+      }
       role={role}
       connection={connection}
       notice={
@@ -453,7 +523,30 @@ function Shell() {
         void access.logout();
       }}
     >
-      {page === "login" ? (
+      {passwordChangeRequired && access.session ? (
+        <PasswordChangeScreen
+          key={sessionId}
+          session={access.session}
+          limits={DEFAULT_PASSWORD_LIMITS}
+          onCompleted={() => {
+            if (
+              !shouldAcceptMandatoryCompletion(
+                mandatorySessionId,
+                access.session?.identity()?.session_id ?? null,
+              )
+            )
+              return;
+            setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+            go("overview");
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>("main h1")?.focus(),
+            );
+          }}
+          onLogout={() => {
+            void access.logout();
+          }}
+        />
+      ) : page === "login" ? (
         snapshot.state === "setup" ? (
           <FirstRunSetup access={access} snapshot={snapshot} />
         ) : (
@@ -461,6 +554,20 @@ function Shell() {
         )
       ) : (
         <div key={snapshot.identity?.session_id} className="live-content">
+          {passwordChangedNotice && (
+            <div role="status" className="password-changed-banner">
+              <p>{passwordChangedNotice}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setPasswordChangedNotice("");
+                }}
+              >
+                Đóng
+              </Button>
+            </div>
+          )}
           {page === "companies" && (
             <CompanyArea
               access={access}
@@ -523,7 +630,44 @@ function Shell() {
                 </dl>
                 <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
                 <SessionRecheck message={snapshot.message} />
+                {access.session && (
+                  <div className="staff-account-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setPasswordDialogOpen(true);
+                      }}
+                    >
+                      Đổi mật khẩu
+                    </Button>
+                  </div>
+                )}
               </section>
+              {passwordDialogOpen && access.session && (
+                <PasswordChangeDialog
+                  key={sessionId}
+                  session={access.session}
+                  limits={
+                    activeShellAccess.value?.constraints ??
+                    DEFAULT_PASSWORD_LIMITS
+                  }
+                  onCompleted={() => {
+                    if (
+                      !shouldAcceptMandatoryCompletion(
+                        mandatorySessionId,
+                        access.session?.identity()?.session_id ?? null,
+                      )
+                    )
+                      return;
+                    setPasswordDialogOpen(false);
+                    setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+                  }}
+                  onClose={() => {
+                    setPasswordDialogOpen(false);
+                  }}
+                />
+              )}
               {snapshot.identity?.role === "admin" && (
                 <DefaultPoliciesPanel access={access} />
               )}

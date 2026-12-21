@@ -8,6 +8,7 @@ export type SessionEndReason =
   | "logout"
   | "revoked"
   | "password_reset"
+  | "password_change"
   | "account_changed"
   | "replaced"
   | "restore";
@@ -74,6 +75,7 @@ const END_REASONS: Record<SessionEndReason, string> = {
   logout: "Đăng xuất",
   revoked: "Đã thu hồi",
   password_reset: "Đặt lại mật khẩu",
+  password_change: "Đổi mật khẩu",
   account_changed: "Đổi vai trò hoặc trạng thái",
   replaced: "Thay bằng phiên mới",
   restore: "Khôi phục bản sao lưu",
@@ -171,7 +173,7 @@ export const REVOKE_ALL_UNCERTAIN =
 export function resetWarnings(role: "admin" | "recruiter"): string[] {
   const warnings = [
     "Mọi phiên đang mở của người này sẽ đóng ngay. Hãy báo mật khẩu mới cho họ qua kênh an toàn; ứng dụng không hiện lại mật khẩu.",
-    "Ứng dụng chưa có chức năng tự đổi mật khẩu, nên bạn vẫn biết mật khẩu này sau khi báo cho họ. Mọi lần đăng nhập bằng mật khẩu này đều được ghi là của người này.",
+    "Ở lần đăng nhập tiếp theo, người này sẽ bắt buộc phải đặt mật khẩu mới trước khi tiếp tục sử dụng ứng dụng.",
   ];
   if (role === "admin")
     warnings.push(

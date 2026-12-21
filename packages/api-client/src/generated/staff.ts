@@ -68,6 +68,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/v1/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Password */
+        post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/v1/revoke": {
         parameters: {
             query?: never;
@@ -3917,6 +3934,11 @@ export interface components {
         /** LoginResult */
         LoginResult: {
             identity: components["schemas"]["StaffIdentity"];
+            /**
+             * Password Change Required
+             * @default false
+             */
+            password_change_required: boolean;
             /** Token */
             token: string;
         };
@@ -5327,6 +5349,11 @@ export interface components {
             /** Login Name */
             login_name: string;
             /**
+             * Password Change Required
+             * @default false
+             */
+            password_change_required: boolean;
+            /**
              * Role
              * @enum {string}
              */
@@ -5346,6 +5373,22 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /**
+         * StaffPasswordChange
+         * @description A staff member's current and replacement passwords; never logged or shown back.
+         */
+        StaffPasswordChange: {
+            /**
+             * Current Password
+             * Format: password
+             */
+            current_password: string;
+            /**
+             * New Password
+             * Format: password
+             */
+            new_password: string;
         };
         /**
          * StaffPasswordReset
@@ -5419,7 +5462,7 @@ export interface components {
             /** Current */
             current: boolean;
             /** End Reason */
-            end_reason: ("logout" | "revoked" | "password_reset" | "account_changed" | "replaced" | "restore") | null;
+            end_reason: ("logout" | "revoked" | "password_reset" | "password_change" | "account_changed" | "replaced" | "restore") | null;
             /** Ended At */
             ended_at: string | null;
             /**
@@ -5959,6 +6002,68 @@ export interface operations {
             };
         };
     };
+    changeOwnPassword: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffIdentity"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     revokeSession: {
         parameters: {
             query?: never;
@@ -6135,6 +6240,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

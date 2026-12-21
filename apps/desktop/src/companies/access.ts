@@ -235,6 +235,7 @@ export class DesktopAccess {
         if (
           this.configuration.profile === "standalone" &&
           identity.role === "admin" &&
+          !identity.password_change_required &&
           this.#policiesFor !== identity.session_id
         ) {
           this.#policiesFor = identity.session_id;
@@ -446,6 +447,7 @@ export class DesktopAccess {
     if (this.#rechecking) return false;
     this.#rechecking = true;
     const ticket = session.ticket();
+    const beforeIdentity = this.#snapshot.identity;
     try {
       const result = await session.client().GET("/auth/v1/session");
       if (!session.isCurrent(ticket)) return false;
@@ -475,7 +477,14 @@ export class DesktopAccess {
         session.clear();
         return false;
       }
-      if (this.#snapshot.message)
+      if (previous !== beforeIdentity) return true;
+      const flag = (value: unknown) => Boolean(value);
+      if (
+        flag(result.data.password_change_required) !==
+        flag(previous.password_change_required)
+      ) {
+        session.updateIdentity(ticket, result.data);
+      } else if (this.#snapshot.message)
         this.#publish({
           state: "active",
           identity: result.data,

@@ -8,6 +8,7 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { MemorySessionState } from "../packages/api-client/src/session.ts";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 import {
   DISPLAY_NAME_PROBLEM,
   REVOKE_ALL_UNCERTAIN,
@@ -55,7 +56,7 @@ registerHooks({
     }
   },
 });
-const { AccountCommands } =
+const { AccountCommands, subscribeAuthorityScope } =
   await import("../apps/desktop/src/accounts/commands.ts");
 
 const limits = { password_min_characters: 15, password_max_characters: 128 };
@@ -150,6 +151,7 @@ test("each session says what it is and why it ended", () => {
       "logout",
       "revoked",
       "password_reset",
+      "password_change",
       "account_changed",
       "replaced",
       "restore",
@@ -158,6 +160,7 @@ test("each session says what it is and why it ended", () => {
       "Đăng xuất",
       "Đã thu hồi",
       "Đặt lại mật khẩu",
+      "Đổi mật khẩu",
       "Đổi vai trò hoặc trạng thái",
       "Thay bằng phiên mới",
       "Khôi phục bản sao lưu",
@@ -237,10 +240,10 @@ test("a session list that cannot be read says why", () => {
   assert.match(REVOKE_ALL_UNCERTAIN, /Thử lại thao tác/u);
 });
 
-test("the reset dialog says the administrator keeps knowing the password", () => {
+test("the reset dialog says the user must set a new password on next sign-in", () => {
   const recruiter = resetWarnings("recruiter");
   assert.equal(recruiter.length, 2);
-  assert.match(recruiter[1], /chưa có chức năng tự đổi mật khẩu/u);
+  assert.match(recruiter[1], /bắt buộc phải đặt mật khẩu mới/u);
   const admin = resetWarnings("admin");
   assert.equal(admin.length, 3);
   assert.match(admin[2], /quản trị viên/u);
@@ -448,3 +451,677 @@ test("an emptied display name is sent as null, a new one normalised", () =>
     );
     assert.equal(seen.length, 2);
   }));
+
+test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on logout", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  let liveIdentity = { ...identity };
+  let adminRevision = 1;
+  const recruiterId = randomUUID();
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push({ method: request.method, url: request.url });
+    response.setHeader("Content-Type", "application/json");
+    if (request.url === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: liveIdentity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 50,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (request.url === "/staff/v1/users") {
+      response.end(
+        JSON.stringify([
+          {
+            user_id: identity.user_id,
+            login_name: identity.login_name,
+            role: "admin",
+            active: true,
+            revision: adminRevision,
+            display_name: "Quản trị viên",
+          },
+          {
+            user_id: recruiterId,
+            login_name: "lan.nguyen",
+            role: "recruiter",
+            active: true,
+            revision: 3,
+            display_name: "Nguyễn Lan",
+          },
+        ]),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, {
+      token: "synthetic-workspace-token",
+      identity,
+    }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Phiên bản 1") &&
+        view.text().includes("lan.nguyen"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/access").length, 1);
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/users").length, 1);
+
+    // Same-scope identity update (e.g. self password change) must keep list rendered and refresh.
+    adminRevision = 2;
+    liveIdentity = { ...identity, password_change_required: false };
+    assert.equal(session.updateIdentity(ticket, liveIdentity), true);
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "same-scope updateIdentity must not switch StaffAccounts to error state",
+    );
+    assert.ok(
+      view.text().includes("lan.nguyen"),
+      "same-scope updateIdentity must keep account list rendered",
+    );
+    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(view.text().includes("lan.nguyen"));
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/access").length, 2);
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/users").length, 2);
+
+    // Logout (session.clear) loses authority scope -> clears list and enters error state.
+    session.clear();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+    assert.equal(view.text().includes("lan.nguyen"), false);
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("subscribeAuthorityScope distinguishes same-scope updates from role change, re-login, null scope, and logout", () => {
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-scope",
+    mode: "standalone",
+    origin: "http://127.0.0.1:19999",
+    timeoutMs: 1000,
+  });
+  const events = [];
+  const unsubNull = subscribeAuthorityScope(session, {
+    onSameScope: () => events.push("null:same"),
+    onScopeLost: () => events.push("null:lost"),
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, { token: "synthetic-token", identity }),
+    true,
+  );
+  unsubNull();
+
+  const unsubActive = subscribeAuthorityScope(session, {
+    onSameScope: () => events.push("active:same"),
+    onScopeLost: () => events.push("active:lost"),
+  });
+  assert.equal(
+    session.updateIdentity(ticket, {
+      ...identity,
+      password_change_required: false,
+    }),
+    true,
+  );
+  // Role change within the same ticket changes authorityScope -> must lose scope.
+  assert.equal(
+    session.updateIdentity(ticket, {
+      ...identity,
+      role: "recruiter",
+      password_change_required: false,
+    }),
+    true,
+  );
+  session.clear();
+  // Re-accepting the exact same identity on a new ticket generation -> still scope lost.
+  assert.equal(
+    session.accept(session.ticket(), { token: "synthetic-token-2", identity }),
+    true,
+  );
+  unsubActive();
+  // Further notifications after unsubscribe must not fire.
+  session.clear();
+
+  assert.deepEqual(events, [
+    "null:lost",
+    "active:same",
+    "active:lost",
+    "active:lost",
+    "active:lost",
+  ]);
+});
+
+test("mounted StaffAccounts handles super-hard races: role loss, delayed stale refresh vs logout, and unmount cleanup", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  let liveIdentity = { ...identity };
+  let adminRevision = 1;
+  let holdAccess = null;
+  let accessRelease = null;
+  const server = createServer((request, response) => {
+    const finish = () => {
+      if (response.destroyed || response.writableEnded) return;
+      response.setHeader("Content-Type", "application/json");
+      if (request.url === "/staff/v1/access") {
+        response.end(
+          JSON.stringify({
+            identity: liveIdentity,
+            permissions: ["staff.manage"],
+            assignable_roles: [
+              { value: "admin", label: "Quản trị viên" },
+              { value: "recruiter", label: "Tuyển dụng" },
+            ],
+            constraints: {
+              password_min_characters: 15,
+              password_max_characters: 128,
+              login_min_characters: 3,
+              login_max_characters: 64,
+              login_pattern: "^[a-z0-9._-]+$",
+              page_size: 50,
+              staff_limit: 200,
+            },
+          }),
+        );
+        return;
+      }
+      if (request.url === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: adminRevision,
+              display_name: "Quản trị viên",
+            },
+          ]),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    };
+    if (request.url === "/staff/v1/access" && holdAccess) {
+      const gate = holdAccess;
+      holdAccess = null;
+      gate.arrived();
+      gate.promise.then(finish, finish);
+      return;
+    }
+    finish();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const makeSession = () => {
+    const session = new MemorySessionState({
+      instanceId: identity.instance_id,
+      realmKey: "synthetic-workspace-race",
+      mode: "standalone",
+      origin,
+      timeoutMs: 1000,
+    });
+    const ticket = session.ticket();
+    assert.equal(
+      session.accept(ticket, { token: "synthetic-race-token", identity }),
+      true,
+    );
+    return { session, ticket };
+  };
+
+  try {
+    // 1. Delayed same-scope refresh interrupted by logout must NOT repopulate rows when server replies.
+    {
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 1"));
+        let arrivedResolve;
+        const arrived = new Promise((r) => {
+          arrivedResolve = r;
+        });
+        const release = new Promise((r) => {
+          accessRelease = r;
+        });
+        holdAccess = { arrived: arrivedResolve, promise: release };
+        adminRevision = 99;
+        liveIdentity = { ...identity, password_change_required: false };
+        assert.equal(session.updateIdentity(ticket, liveIdentity), true);
+        await waitWithin(arrived, 2000, "delayed refresh /staff/v1/access");
+        // Logout while refresh is in-flight.
+        session.clear();
+        accessRelease();
+        await view.waitFor(
+          () => view.find((n) => n.props.role === "alert") !== null,
+        );
+        await view.flush();
+        assert.equal(
+          view.find((n) => n.type === "tbody"),
+          null,
+        );
+        assert.equal(view.text().includes("Phiên bản 99"), false);
+      } finally {
+        holdAccess = null;
+        accessRelease?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // 2. Role change inside updateIdentity loses authority scope -> clears table and enters error state.
+    {
+      adminRevision = 5;
+      liveIdentity = { ...identity };
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 5"));
+        assert.equal(
+          session.updateIdentity(ticket, {
+            ...identity,
+            role: "recruiter",
+            password_change_required: false,
+          }),
+          true,
+        );
+        await view.waitFor(
+          () => view.find((n) => n.props.role === "alert") !== null,
+        );
+        assert.equal(
+          view.find((n) => n.type === "tbody"),
+          null,
+        );
+        assert.equal(view.text().includes("Phiên bản 5"), false);
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // 3. Rapid burst of same-scope updates + unmount with in-flight request cleans up with zero errors.
+    {
+      adminRevision = 10;
+      liveIdentity = { ...identity };
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 10"));
+        adminRevision = 11;
+        liveIdentity = { ...identity, password_change_required: false };
+        session.updateIdentity(ticket, liveIdentity);
+        adminRevision = 12;
+        session.updateIdentity(ticket, liveIdentity);
+        await view.waitFor(() => view.text().includes("Phiên bản 12"));
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+
+        // Unmount while a third refresh is in-flight, then resolve server and clear session.
+        let arrivedResolve;
+        const arrived = new Promise((r) => {
+          arrivedResolve = r;
+        });
+        const release = new Promise((r) => {
+          accessRelease = r;
+        });
+        holdAccess = { arrived: arrivedResolve, promise: release };
+        adminRevision = 13;
+        session.updateIdentity(ticket, liveIdentity);
+        await waitWithin(
+          arrived,
+          2000,
+          "third in-flight refresh /staff/v1/access",
+        );
+        view.unmount();
+        accessRelease();
+        session.clear();
+        await Promise.resolve();
+      } finally {
+        holdAccess = null;
+        accessRelease?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+function waitWithin(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Timed out after ${ms}ms waiting for ${label}`)),
+        ms,
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles pagination cleanly across same-scope updateIdentity", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiter1 = randomUUID();
+  const recruiter2 = randomUUID();
+  let adminRevision = 1;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 2,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/staff/v1/users") {
+      const after = url.searchParams.get("after");
+      if (!after) {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: adminRevision,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiter1,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: 3,
+              display_name: "Nguyễn Lan",
+            },
+          ]),
+        );
+      } else {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: recruiter2,
+              login_name: "minh.tran",
+              role: "recruiter",
+              active: true,
+              revision: 1,
+              display_name: "Trần Minh",
+            },
+          ]),
+        );
+      }
+      return;
+    }
+    if (url.pathname === `/staff/v1/users/${recruiter1}/sessions`) {
+      response.end(
+        JSON.stringify({
+          user_id: recruiter1,
+          sessions: [],
+          as_of: new Date().toISOString(),
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace-draft",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, { token: "synthetic-draft-token", identity }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    // Load page 2 via pagination button.
+    const loadMoreBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tải thêm tài khoản",
+    );
+    assert.equal(loadMoreBtn.props.disabled, false);
+    loadMoreBtn.props.onClick();
+    await view.waitFor(() => view.text().includes("minh.tran"));
+
+    // 1. Open Edit dialog with unsaved displayName draft, trigger same-scope updateIdentity.
+    const editBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+    );
+    editBtn.props.onClick();
+    await view.flush();
+    const displayInput = view.findAll((n) => n.type === "input")[1];
+    displayInput.props.onChange({ target: { value: "Bản nháp chưa lưu" } });
+    await view.flush();
+
+    adminRevision = 2;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "same-scope refresh must not flash alert while Edit dialog is open",
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "Edit dialog must stay open",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Bản nháp chưa lưu",
+      "unsaved Edit draft must survive same-scope refresh",
+    );
+    // Close Edit dialog.
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // 2. Open ResetDialog with typed password draft, trigger same-scope updateIdentity.
+    const resetBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Đặt lại mật khẩu cho Nguyễn Lan",
+    );
+    resetBtn.props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[0]
+      .props.onChange({ target: { value: "SYNTHETIC nháp mật khẩu 01" } });
+    await view.flush();
+
+    adminRevision = 3;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 3"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "ResetDialog must stay open",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[0].props.value,
+      "SYNTHETIC nháp mật khẩu 01",
+      "unsaved ResetDialog draft must survive same-scope refresh",
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // 3. Open SessionsDialog, trigger same-scope updateIdentity -> stays open without alert.
+    const sessionsBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Xem phiên đăng nhập của Nguyễn Lan",
+    );
+    sessionsBtn.props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Không có phiên nào đang mở"),
+    );
+    adminRevision = 4;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 4"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "SessionsDialog must stay open across same-scope refresh",
+    );
+    // Pagination button re-enabled for reloading page 2 cleanly.
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Tải thêm tài khoản")
+        .props.disabled,
+      false,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

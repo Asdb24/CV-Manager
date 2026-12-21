@@ -150,6 +150,8 @@ class Documents:
             status, _ = classify(error)
             raise DocumentError(_STATUS_ERRORS.get(status, "INTERNAL_ERROR")) from None
         except AuthenticationError as error:
+            if str(error) == "PASSWORD_CHANGE_REQUIRED":
+                raise
             if session_lost(error):
                 raise DocumentError("AUTH_DENIED") from None
             status, _ = classify(error)
