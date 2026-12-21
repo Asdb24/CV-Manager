@@ -5623,6 +5623,16 @@
             "title": "Instance Id",
             "type": "string"
           },
+          "password_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasswordLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "realm": {
             "enum": [
               "local",
@@ -6639,6 +6649,27 @@
           "min_weight_percent"
         ],
         "title": "PartialEstimateRule",
+        "type": "object"
+      },
+      "PasswordLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "password_max_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Max Characters",
+            "type": "integer"
+          },
+          "password_min_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Min Characters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "password_min_characters",
+          "password_max_characters"
+        ],
+        "title": "PasswordLimits",
         "type": "object"
       },
       "PdfLifecycle": {

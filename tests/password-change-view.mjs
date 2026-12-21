@@ -2598,6 +2598,19 @@ test("Round2 Item #1: unconfirmed mandatory password change still notifies when 
     "main.tsx must run didMandatoryChangeComplete in a useEffect after both [sessionId] and [passwordChangeRequired]",
   );
 
+  // The forced screen shows and checks the installed limits, not the built-in ones.
+  const forcedScreen = mainSource.slice(
+    mainSource.indexOf("<PasswordChangeScreen"),
+    mainSource.indexOf(
+      "onCompleted",
+      mainSource.indexOf("<PasswordChangeScreen"),
+    ),
+  );
+  assert.match(
+    forcedScreen,
+    /limits=\{access\.passwordLimits \?\? DEFAULT_PASSWORD_LIMITS\}/u,
+  );
+
   // End-to-end loopback: POST /auth/v1/password commits on server but reply is dropped; recheck() clears flag on same session.
   const identity = {
     instance_id: randomUUID(),

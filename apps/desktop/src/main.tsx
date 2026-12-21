@@ -527,7 +527,7 @@ function Shell() {
         <PasswordChangeScreen
           key={sessionId}
           session={access.session}
-          limits={DEFAULT_PASSWORD_LIMITS}
+          limits={access.passwordLimits ?? DEFAULT_PASSWORD_LIMITS}
           onCompleted={() => {
             if (
               !shouldAcceptMandatoryCompletion(
@@ -650,6 +650,7 @@ function Shell() {
                   session={access.session}
                   limits={
                     activeShellAccess.value?.constraints ??
+                    access.passwordLimits ??
                     DEFAULT_PASSWORD_LIMITS
                   }
                   onCompleted={() => {

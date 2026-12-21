@@ -21,6 +21,7 @@ from cv_foundation.auth_contracts import (
     InstanceStatus,
     LoginRequest,
     LoginResult,
+    PasswordLimits,
     PolicyActivate,
     PolicyRecord,
     PolicyRevoke,
@@ -164,7 +165,14 @@ class Authentication:
     def status(self) -> InstanceStatus:
         with self.transaction() as tx:
             result = self.descriptor(tx)
-        return result
+        return result.model_copy(
+            update={
+                "password_limits": PasswordLimits(
+                    password_min_characters=self.policy.password_min_characters,
+                    password_max_characters=self.policy.password_max_characters,
+                )
+            }
+        )
 
     def bootstrap(self, body: BootstrapCreate, proof: str) -> None:
         if self.settings.realm != "local":

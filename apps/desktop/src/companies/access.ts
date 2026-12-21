@@ -5,6 +5,7 @@ import {
   type SessionPersistence,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
+import type { PasswordLimits } from "../accounts/view";
 
 /** Whether this page load reloads the same document (F5), not a new or reopened tab. */
 function reloaded(): boolean {
@@ -104,6 +105,8 @@ export class DesktopAccess {
   readonly configuration: ClientConfiguration;
   readonly bootstrapProof: BootstrapProof;
   session: MemorySessionState | undefined;
+  /** The installed password policy; a forced change cannot read it from /staff/v1/access. */
+  passwordLimits: PasswordLimits | undefined;
   /** Default policies could not be made after setup; the admin retries from Settings. */
   policiesPending = false;
   #policiesFor: string | undefined;
@@ -167,6 +170,7 @@ export class DesktopAccess {
       ) {
         throw new Error("WORKSPACE_UNAVAILABLE");
       }
+      this.passwordLimits = result.data.password_limits ?? undefined;
       if (
         result.data.state === "new" &&
         this.configuration.profile === "standalone"

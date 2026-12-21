@@ -718,6 +718,8 @@ def test_exhaustive_all_protected_routes_enforce_full_staff_auth(
                 params["revision"] = "1"
             if route.path == "/staff/v1/screening-runs" and method == "GET":
                 params["position_id"] = uid
+            if route.operation_id == "getRubricHealth":
+                params["rubric_definition_id"] = uid
             headers = {
                 "Authorization": "Bearer synthetic-restricted-token",
                 "Idempotency-Key": str(uuid4()),

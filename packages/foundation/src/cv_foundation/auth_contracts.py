@@ -137,12 +137,20 @@ class BootstrapCreate(Credentials):
     agency_name: UTF8Text = Field(min_length=1, max_length=200)
 
 
+class PasswordLimits(ClosedModel):
+    password_min_characters: int = Field(gt=0, strict=True)
+    password_max_characters: int = Field(gt=0, strict=True)
+
+
 class InstanceStatus(ClosedModel):
     version: Literal["auth-v1"] = "auth-v1"
     instance_id: UUID
     realm: Literal["local", "server"]
     realm_key: str
     state: Literal["new", "initialized", "closed"]
+    # From the installed policy. A forced password change reads them here, because
+    # /staff/v1/access is refused until the password is changed.
+    password_limits: PasswordLimits | None = None
 
 
 class StaffIdentity(ClosedModel):

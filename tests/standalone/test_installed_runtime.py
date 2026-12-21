@@ -47,9 +47,11 @@ def test_first_run_bootstrap_shutdown_and_second_run(installation: Installation)
     assert not (installation.data / "pg.new").exists()
     assert not (installation.data / "secrets" / "initdb.pw").exists()
 
-    # Nothing written in clear holds a database password.
+    # Nothing written in clear holds a database password. The schema is left out: a migration
+    # may be named after one (0064_password_change).
     api_json = (installation.data / "config" / "api.json").read_text(encoding="utf-8")
-    assert "password" not in api_json and "password" not in json.dumps(prepared)
+    assert "password" not in api_json
+    assert "password" not in json.dumps({**prepared, "schema": None})
 
     api = installation.serve()
     try:

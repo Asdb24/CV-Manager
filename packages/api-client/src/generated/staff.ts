@@ -3664,6 +3664,7 @@ export interface components {
              * Format: uuid
              */
             instance_id: string;
+            password_limits?: components["schemas"]["PasswordLimits"] | null;
             /**
              * Realm
              * @enum {string}
@@ -4022,6 +4023,13 @@ export interface components {
             min_share: string;
             /** Min Weight Percent */
             min_weight_percent: number;
+        };
+        /** PasswordLimits */
+        PasswordLimits: {
+            /** Password Max Characters */
+            password_max_characters: number;
+            /** Password Min Characters */
+            password_min_characters: number;
         };
         /** PdfLifecycle */
         PdfLifecycle: {
