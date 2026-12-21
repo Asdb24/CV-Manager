@@ -196,7 +196,13 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(blind_router(BlindPages(integrity)))
     app.include_router(
         screening_router(
-            Screening(authentication, settings.resources, settings.screening, integrity),
+            Screening(
+                authentication,
+                settings.resources,
+                settings.screening,
+                integrity,
+                ai_steps=ai_runner,
+            ),
             settings.network.request_timeout_ms,
             pdf_requests,
         )

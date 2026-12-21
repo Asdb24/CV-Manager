@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from datetime import datetime
 from hashlib import sha256
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID
 
+from cv_foundation.ai_proposal_contracts import AiJobStep
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.screening_contracts import (
     IntakeContact,
@@ -30,6 +32,8 @@ from cv_foundation.screening_contracts import (
     ScreeningRunList,
     ScreeningRunResult,
     board,
+    running_job_ids,
+    with_steps,
 )
 from cv_foundation.settings import Resources, ScreeningSettings
 from cv_worker.pdf_extract import (
@@ -149,6 +153,12 @@ def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[Int
     return found
 
 
+class AiSteps(Protocol):
+    """Where the running AI jobs are in their batch (AiJobRunner.steps)."""
+
+    def steps(self, jobs: Iterable[UUID]) -> Mapping[UUID, tuple[AiJobStep, datetime]]: ...
+
+
 class Screening:
     def __init__(
         self,
@@ -156,12 +166,15 @@ class Screening:
         resources: Resources,
         settings: ScreeningSettings,
         integrity: IntegritySignals | None = None,
+        ai_steps: AiSteps | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
         self.settings = settings
         # Review hints of each row's current CV; None shows none.
         self.integrity = integrity
+        # The local AI runner's step of each running job; None adds none.
+        self.ai_steps = ai_steps
         self.definition = definition_digest(
             parser_definition(resources.max_pdf_pages, resources.max_text_characters)
         )
@@ -263,7 +276,10 @@ class Screening:
             )
             # Derived inside the transaction, returned only after the final authority check.
             result = board(source, summaries)
-        return result
+        if self.ai_steps is None:
+            return result
+        # From the runner's memory, for the running jobs of rows the caller has just read.
+        return with_steps(result, self.ai_steps.steps(running_job_ids(result)))
 
     def item_state(self, proof: str, run: UUID, application: UUID) -> ScreeningItemState:
         """One application's AI jobs on the run, for the intake: no name, no estimate."""

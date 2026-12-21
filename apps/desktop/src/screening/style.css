@@ -98,6 +98,12 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+.screening-ai-progress {
+  display: grid;
+  gap: 4px;
+  max-width: 32rem;
+  font-variant-numeric: tabular-nums;
+}
 .screening-failure {
   display: flex;
   flex-wrap: wrap;

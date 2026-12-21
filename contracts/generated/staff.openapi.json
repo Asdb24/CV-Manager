@@ -9085,6 +9085,35 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quotes",
+                  "quotes_done",
+                  "levels",
+                  "levels_done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "step_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Started At"
           }
         },
         "required": [

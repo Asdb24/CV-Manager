@@ -38,14 +38,15 @@ import logging
 import secrets
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
-from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob
+from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob, AiJobStep
 from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.safe_logging import describe
@@ -68,7 +69,7 @@ from cv_worker.local_ai.citations import (
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
-from cv_worker.local_ai.pipeline import Done, Lease, Outcome, evaluate_leased
+from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold, evaluate_leased
 from cv_worker.local_ai.supervisor import (
     INTERRUPTED,
     GpuBackend,
@@ -166,6 +167,11 @@ class SupervisedEvaluator:
         self._lock = threading.Lock()
         self._supervisor: Supervisor | None = None
         self._stopped = False
+        self._on_step: StepTold | None = None
+
+    def listen(self, on_step: StepTold) -> None:
+        """Tell `on_step` where each batch item is as its model turns start and end."""
+        self._on_step = on_step
 
     def _current(self) -> Supervisor:
         with self._lock:
@@ -187,7 +193,9 @@ class SupervisedEvaluator:
         was made (`provenance`)."""
         supervisor = self._current()
         with supervisor.batch():
-            return evaluate_leased(supervisor, leases, self._settings, on_done)
+            return evaluate_leased(
+                supervisor, leases, self._settings, on_done, on_step=self._on_step
+            )
 
     def provenance(self) -> Provenance | None:
         """Where this thread's batch runs, else the last batch; None before the first."""
@@ -474,7 +482,12 @@ class AiJobRunner:
         self._tasks: dict[UUID, _Task] = {}
         # True while a batch or a task runs.
         self._busy = False
-        # Guards `_held`, `_running`, `_tasks` and `_busy`.
+        # The jobs of the batch being evaluated, in lease order, and the step each one is on
+        # (AiJobStep), with when it was told. Memory only: no CV text, read by the board while
+        # the batch runs.
+        self._batch: list[UUID] = []
+        self._steps: dict[UUID, tuple[AiJobStep, datetime]] = {}
+        # Guards `_held`, `_running`, `_tasks`, `_busy`, `_batch` and `_steps`.
         self._held_lock = threading.Lock()
         # Outcomes not recorded yet, in the order they became final. Touched only by the runner.
         self._pending: list[_Outcome] = []
@@ -482,6 +495,10 @@ class AiJobRunner:
         self._stopping = threading.Event()
         self._interrupted = False
         self._thread: threading.Thread | None = None
+        # An evaluator that can tell where each batch item is (SupervisedEvaluator.listen).
+        listen = getattr(evaluator, "listen", None)
+        if callable(listen):
+            listen(self._step)
 
     @property
     def alive(self) -> bool:
@@ -858,6 +875,28 @@ class AiJobRunner:
     def _release(self, job: UUID) -> None:
         with self._held_lock:
             self._running.pop(job, None)
+            self._steps.pop(job, None)
+
+    def _step(self, index: int, step: AiJobStep | None) -> None:
+        """The batch item at `index` is on `step` (pipeline.StepTold); None clears it. A model
+        task's batch (fairness twins) has no job here and is not kept, nor is a job whose
+        outcome is final."""
+        with self._held_lock:
+            if not 0 <= index < len(self._batch):
+                return
+            job = self._batch[index]
+            if job not in self._running:
+                return
+            if step is None:
+                self._steps.pop(job, None)
+            else:
+                self._steps[job] = (step, datetime.now(UTC))
+
+    def steps(self, jobs: Iterable[UUID]) -> dict[UUID, tuple[AiJobStep, datetime]]:
+        """The step of each of `jobs` the running batch has reached; a job not in it, or before
+        its first turn, is left out."""
+        with self._held_lock:
+            return {job: self._steps[job] for job in jobs if job in self._steps}
 
     def _run(self, jobs: Sequence[UUID]) -> None:
         """Claim each job, in queue order, then evaluate the claimed ones as one batch. An outcome
@@ -894,6 +933,8 @@ class AiJobRunner:
 
         outcomes: list[Outcome] | None = None
         failed = RUNNER_FAILED
+        with self._held_lock:
+            self._batch = [job for job, _ in claimed]
         try:
             outcomes = self._evaluator([self._lease(job, secret) for job, secret in claimed], done)
         except LocalAIError as error:
@@ -904,6 +945,8 @@ class AiJobRunner:
         finally:
             with self._held_lock:
                 self._running.clear()
+                self._batch = []
+                self._steps.clear()
         if outcomes is not None and len(outcomes) != len(claimed):
             logger.warning("AI_BATCH_OUTCOMES_MISMATCH jobs=%s", len(claimed))
             outcomes = None

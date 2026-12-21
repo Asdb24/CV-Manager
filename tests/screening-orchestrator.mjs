@@ -19,6 +19,8 @@ import {
 } from "../apps/desktop/src/screening/orchestrator.ts";
 import {
   DraftRows,
+  aiBatchProgress,
+  aiBatchProgressText,
   fileProblem,
   progressText,
   searchTerms,
@@ -1051,6 +1053,159 @@ const statusRow = (changes = {}) => ({
   ai_estimate: { total: "3.00", exact_total: "3" },
   rubric_matches_run: true,
   ...changes,
+});
+
+test("a running job tells its AI step and how long it has run", () => {
+  const now = Date.parse("2026-12-18T10:05:30Z");
+  const job = (changes) => ({
+    id: "j",
+    state: "running",
+    error_code: null,
+    created_at: "2026-12-18T10:00:00Z",
+    started_at: "2026-12-18T10:01:00Z",
+    finished_at: null,
+    ...changes,
+  });
+  const running = (changes) =>
+    statusRow({ ai_job: job(changes), ai_proposal: null, ai_estimate: null });
+  const at = (step, since) => running({ step, step_started_at: since });
+  assert.equal(progressText(running({}), now), "AI đang đọc");
+  assert.equal(
+    progressText(at(null, null), now),
+    "AI đang đọc",
+    "with no step (before its first turn, or after one that failed) it only reads as running",
+  );
+  assert.equal(
+    progressText(at("quotes", "2026-12-18T10:05:00Z"), now),
+    "AI bước 1/2: tìm câu trích trong CV · chưa đến 1 phút",
+  );
+  assert.equal(
+    progressText(at("quotes_done", "2026-12-18T10:01:00Z"), now),
+    "AI xong bước 1/2, chờ bước 2",
+    "a step with no model turn running has no elapsed time",
+  );
+  assert.equal(
+    progressText(at("levels", "2026-12-18T10:02:10Z"), now),
+    "AI bước 2/2: đề xuất mức cho từng tiêu chí · đã 3 phút",
+  );
+  assert.equal(
+    progressText(at("levels_done", "2026-12-18T10:02:10Z"), now),
+    "AI xong bước 2/2, đang chờ lưu kết quả",
+  );
+  assert.equal(
+    progressText(at("levels", "2026-12-18T10:02:10Z")),
+    "AI bước 2/2: đề xuất mức cho từng tiêu chí",
+    "without a read time no elapsed time is guessed",
+  );
+  // An application of an earlier rubric: its job on that rubric tells its step too.
+  const pinned = (changes) =>
+    statusRow({
+      ai_job: null,
+      ai_proposal: null,
+      ai_estimate: null,
+      rubric_matches_run: false,
+      pinned_job: job(changes),
+    });
+  assert.equal(
+    progressText(
+      pinned({ step: "quotes", step_started_at: "2026-12-18T10:03:00Z" }),
+      now,
+    ),
+    "AI bước 1/2: tìm câu trích trong CV (theo bộ tiêu chí của hồ sơ) · đã 2 phút",
+  );
+  assert.equal(
+    progressText(pinned({}), now),
+    "AI đang đọc theo bộ tiêu chí của hồ sơ",
+  );
+  assert.equal(
+    progressText(pinned({ state: "queued" }), now),
+    "AI đang đọc theo bộ tiêu chí của hồ sơ",
+  );
+});
+
+test("batch progress counts the jobs of the current wave only", () => {
+  const job = (id, state, created_at, finished_at = null) =>
+    statusRow({
+      application_id: id,
+      ai_job: { id, state, error_code: null, created_at, finished_at },
+    });
+  assert.equal(
+    aiBatchProgress([
+      job("a", "completed", "2026-12-17T09:00:00Z", "2026-12-17T09:02:00Z"),
+    ]),
+    null,
+    "nothing waiting: no progress bar",
+  );
+  const rows = [
+    // Finished yesterday, before this wave: not counted.
+    job("old", "completed", "2026-12-17T09:00:00Z", "2026-12-17T09:02:00Z"),
+    job("a", "completed", "2026-12-18T10:00:00Z", "2026-12-18T10:02:00Z"),
+    job("b", "failed", "2026-12-18T10:00:01Z", "2026-12-18T10:03:00Z"),
+    job("c", "running", "2026-12-18T10:00:02Z"),
+    job("d", "queued", "2026-12-18T10:00:03Z"),
+    job("e", "queued", "2026-12-18T10:00:04Z"),
+    statusRow({ application_id: "none", ai_job: null }),
+  ];
+  const progress = aiBatchProgress(rows);
+  assert.deepEqual(progress, { done: 2, total: 5, percent: 40 });
+  assert.equal(aiBatchProgressText(progress), "AI đã xong 2/5 hồ sơ (40%)");
+  assert.equal(
+    aiBatchProgress([
+      job("x", "completed", "2026-12-18T10:00:00Z", "2026-12-18T10:02:00Z"),
+      job("y", "completed", "2026-12-18T10:00:00Z", "2026-12-18T10:03:00Z"),
+      job("z", "queued", "2026-12-18T10:00:00Z"),
+    ]).percent,
+    66,
+    "the percent is rounded down, never shown done early",
+  );
+});
+
+test("a job queued mid-wave never makes the done count go down", () => {
+  const job = (id, state, created_at, finished_at = null) =>
+    statusRow({
+      application_id: id,
+      ai_job: { id, state, error_code: null, created_at, finished_at },
+    });
+  const A = (s, f) => job("a", s, "2026-12-18T10:00:00Z", f);
+  const B = (s, f) => job("b", s, "2026-12-18T10:00:00Z", f);
+  const C = (s, f) => job("c", s, "2026-12-18T10:00:00Z", f);
+  // D is uploaded and queued at 10:03, after A finished.
+  const D = (s, f) => job("d", s, "2026-12-18T10:03:00Z", f);
+  const steps = [
+    [
+      A("completed", "2026-12-18T10:02:00Z"),
+      B("running"),
+      C("queued"),
+      D("queued"),
+    ],
+    [
+      A("completed", "2026-12-18T10:02:00Z"),
+      B("completed", "2026-12-18T10:04:00Z"),
+      C("running"),
+      D("queued"),
+    ],
+    [
+      A("completed", "2026-12-18T10:02:00Z"),
+      B("completed", "2026-12-18T10:04:00Z"),
+      C("completed", "2026-12-18T10:06:00Z"),
+      D("running"),
+    ],
+  ];
+  assert.deepEqual(
+    steps.map((rows) => {
+      const { done, total } = aiBatchProgress(rows);
+      return `${String(done)}/${String(total)}`;
+    }),
+    ["1/4", "2/4", "3/4"],
+  );
+  // A job that finished before the wave's earliest job was queued is not in it.
+  assert.deepEqual(
+    aiBatchProgress([
+      job("old", "completed", "2026-12-18T09:00:00Z", "2026-12-18T09:30:00Z"),
+      job("new", "queued", "2026-12-18T10:00:00Z"),
+    ]),
+    { done: 0, total: 1, percent: 0 },
+  );
 });
 
 test("the board says why a row has no estimate", () => {

@@ -515,7 +515,93 @@ export function rankDetailText(change: RankChange | undefined): string | null {
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */
-export function progressText(row: BoardRow): string {
+// How long a step has run, in whole minutes: the board is read every few seconds, so a
+// seconds count would jump.
+function elapsedText(since: string | null | undefined, now: number): string {
+  if (!since) return "";
+  const ms = now - Date.parse(since);
+  if (!Number.isFinite(ms)) return "";
+  const minutes = Math.floor(Math.max(ms, 0) / 60_000);
+  return minutes < 1 ? " · chưa đến 1 phút" : ` · đã ${String(minutes)} phút`;
+}
+
+// A running job's step, as the local AI runner reports it (AiJobStep); `rubric` names the
+// rubric when it is not the run's. A step with no model turn running has no elapsed time. A
+// job with no step (before its first turn, or after a turn that did not end normally) reads
+// as running only, as `plain` says.
+function runningText(
+  job: NonNullable<BoardRow["ai_job"]>,
+  now: number | undefined,
+  plain: string,
+  rubric = "",
+): string {
+  const elapsed =
+    now === undefined ? "" : elapsedText(job.step_started_at, now);
+  switch (job.step) {
+    case "quotes":
+      return `AI bước 1/2: tìm câu trích trong CV${rubric}${elapsed}`;
+    case "quotes_done":
+      return `AI xong bước 1/2${rubric}, chờ bước 2`;
+    case "levels":
+      return `AI bước 2/2: đề xuất mức cho từng tiêu chí${rubric}${elapsed}`;
+    case "levels_done":
+      return `AI xong bước 2/2${rubric}, đang chờ lưu kết quả`;
+    default:
+      return plain;
+  }
+}
+
+export interface AiBatchProgress {
+  done: number;
+  total: number;
+  percent: number;
+}
+
+/** The run's current wave of AI work (the jobs on the run's rubric, as the time estimate
+ * counts them): the jobs waiting now, and every finished job whose time from queued to
+ * finished overlaps the wave's, step by step back. A job queued while others ran joins the
+ * wave and keeps the jobs that finished before it in; jobs that ended before the wave began
+ * are not counted, so a job queued mid-wave does not make `done` go down. Only jobs already
+ * queued count: `total` grows as more are sent to the AI, and a row run again counts once,
+ * as its new job (a row's ai_job is its newest). Failed jobs count as done: the AI is through
+ * with them. Null when none waits. */
+export function aiBatchProgress(
+  rows: readonly BoardRow[],
+): AiBatchProgress | null {
+  const jobs = rows.flatMap((row) => (row.ai_job ? [row.ai_job] : []));
+  const waiting = jobs.filter(
+    (job) => job.state === "queued" || job.state === "running",
+  );
+  if (waiting.length === 0) return null;
+  const finished = jobs
+    .filter(
+      (job) =>
+        (job.state === "completed" || job.state === "failed") &&
+        job.finished_at !== null,
+    )
+    .map((job) => ({
+      queued: Date.parse(job.created_at),
+      finished: Date.parse(job.finished_at ?? ""),
+    }))
+    .sort((a, b) => b.finished - a.finished);
+  let start = Math.min(...waiting.map((job) => Date.parse(job.created_at)));
+  let done = 0;
+  // Latest finish first: a job that finished after the wave began joins it and may move the
+  // beginning back; the first one that finished before it ends the wave.
+  for (const job of finished) {
+    if (!(job.finished >= start)) break;
+    done += 1;
+    start = Math.min(start, job.queued);
+  }
+  const total = done + waiting.length;
+  return { done, total, percent: Math.floor((done * 100) / total) };
+}
+
+export function aiBatchProgressText(progress: AiBatchProgress): string {
+  return `AI đã xong ${String(progress.done)}/${String(progress.total)} hồ sơ (${String(progress.percent)}%)`;
+}
+
+export function progressText(row: BoardRow, now?: number): string {
   const { document, ai_job: job } = row;
   if (document.upload === "none") return "Chưa có CV";
   if (document.upload === "receiving") return "Đang tải CV lên";
@@ -530,14 +616,21 @@ export function progressText(row: BoardRow): string {
   if (!job) {
     // An application of an earlier rubric: the AI read it on that rubric, for scoring.
     const pinned = row.rubric_matches_run ? null : row.pinned_job;
-    if (pinned?.state === "queued" || pinned?.state === "running")
+    if (pinned?.state === "running")
+      return runningText(
+        pinned,
+        now,
+        "AI đang đọc theo bộ tiêu chí của hồ sơ",
+        " (theo bộ tiêu chí của hồ sơ)",
+      );
+    if (pinned?.state === "queued")
       return "AI đang đọc theo bộ tiêu chí của hồ sơ";
     if (pinned?.state === "completed")
       return "Có đề xuất AI theo bộ tiêu chí của hồ sơ, chưa ước tính theo lượt";
     return "Chưa yêu cầu AI";
   }
   if (job.state === "queued") return "Chờ AI đọc";
-  if (job.state === "running") return "AI đang đọc";
+  if (job.state === "running") return runningText(job, now, "AI đang đọc");
   if (job.state === "failed")
     return job.error_code === "AI_INTERRUPTED"
       ? "AI bị gián đoạn khi ứng dụng đóng"

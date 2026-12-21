@@ -24,7 +24,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
 
-from cv_foundation.ai_proposal_contracts import AiJobState
+from cv_foundation.ai_proposal_contracts import AiJobState, AiJobStep
 from cv_foundation.application_contracts import ApplicationStage
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import Recommendation
@@ -159,6 +159,10 @@ class ScreeningAiJob(ClosedModel):
     source_document_id: UUID | None
     started_at: datetime | None
     finished_at: datetime | None
+    # Never stored: added to a running job when the board is read (AiJobStep). Null before
+    # its first turn, between turns it did not end normally, and for any job not running.
+    step: AiJobStep | None = None
+    step_started_at: datetime | None = None
 
 
 class ScreeningProposalSource(ClosedModel):
@@ -589,3 +593,30 @@ def board(
         partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,
     )
+
+
+def running_job_ids(board_: ScreeningBoard) -> list[UUID]:
+    """The running AI jobs of a board's rows, the run's and the pinned rubric's."""
+    jobs = (job for row in board_.items for job in (row.ai_job, row.pinned_job))
+    return [job.id for job in jobs if job is not None and job.state == "running"]
+
+
+def with_steps(
+    board_: ScreeningBoard, steps: Mapping[UUID, tuple[AiJobStep, datetime]]
+) -> ScreeningBoard:
+    """The board with each running job's step added (AiJobStep). Nothing else of a row, and
+    no row's place, changes."""
+
+    def step(job: ScreeningAiJob | None) -> ScreeningAiJob | None:
+        if job is None or job.state != "running" or job.id not in steps:
+            return job
+        name, since = steps[job.id]
+        return job.model_copy(update={"step": name, "step_started_at": since})
+
+    if not steps:
+        return board_
+    items = [
+        row.model_copy(update={"ai_job": step(row.ai_job), "pinned_job": step(row.pinned_job)})
+        for row in board_.items
+    ]
+    return board_.model_copy(update={"items": items})
