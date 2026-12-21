@@ -384,7 +384,8 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
   chính xác của AI. AI chỉ đề xuất; nhân viên quyết định.
 - Chạy AI bằng CPU chậm và cần một máy rảnh (xem phần hiệu năng). Bản llama.cpp cho card đồ họa
   phải tự chép vào.
-- Chưa có cách đổi hoặc đặt lại mật khẩu, kể cả mật khẩu quản trị.
+- Không tự lấy lại được mật khẩu đã quên: cần một quản trị viên khác đặt lại. Nếu chỉ có một quản
+  trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, doanh nghiệp,
   vị trí hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới.
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.

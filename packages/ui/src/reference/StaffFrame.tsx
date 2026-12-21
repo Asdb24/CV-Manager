@@ -88,6 +88,7 @@ export function StaffFrame({
   route,
   navigate,
   account,
+  statusLabel,
   role,
   connection,
   notice,
@@ -100,6 +101,8 @@ export function StaffFrame({
   route: StaffRoute;
   navigate: (route: StaffRoute) => void;
   account: string | null;
+  /** Optional header status label shown when `account` is null (defaults to sign-in prompt). */
+  statusLabel?: string | undefined;
   role: string;
   connection: string;
   /** Build-channel label such as a development notice; null in a release build. */
@@ -166,7 +169,9 @@ export function StaffFrame({
             </span>
           </button>
         ) : (
-          <span className="signin-label">Đăng nhập để tiếp tục</span>
+          <span className="signin-label">
+            {statusLabel ?? "Đăng nhập để tiếp tục"}
+          </span>
         )}
       </header>
       {route === "login" ? (

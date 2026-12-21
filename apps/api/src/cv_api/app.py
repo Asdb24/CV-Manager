@@ -119,7 +119,8 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     assist_readiness = RubricAssistReadiness(settings, ai_manifest)
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
-        authentication.current(token)
+        with authentication.staff(token):
+            pass
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -429,7 +430,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         tags=["staff"],
         operation_id="staffCapabilities",
         dependencies=[Depends(staff_authority)],
-        responses={401: {"model": SafeError}},
+        responses={401: {"model": SafeError}, 403: {"model": SafeError}},
     )
     def staff_capabilities() -> StaffCapabilities:
         return StaffCapabilities(authentication="ready", code="AUTHENTICATED")

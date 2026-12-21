@@ -62,8 +62,8 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   đọc được hai loại này nên không khôi phục được bản sao đó nữa (mục 3.6).
 - **Tên hiển thị và lý do kết thúc phiên (migration 0062, mục 1.4b):** bản sao lưu mang theo tên
   hiển thị và mã băm mật khẩu của nhân viên. Khôi phục bản cũ hơn đưa mật khẩu và tên hiển thị về
-  như lúc sao lưu (như mọi thay đổi tài khoản khác), nên mật khẩu đã đặt lại sau thời điểm sao lưu
-  phải đặt lại lần nữa. Khôi phục đóng mọi phiên đang mở với lý do `restore`. Hàng rào riêng tư
+  như lúc sao lưu (như mọi thay đổi tài khoản khác), nên mật khẩu đã đặt lại hoặc tự đổi sau thời
+  điểm sao lưu phải đặt lại hoặc đổi lại lần nữa. Khôi phục đóng mọi phiên đang mở với lý do `restore`. Hàng rào riêng tư
   không đổi.
 
 ---
@@ -98,7 +98,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0063_rubric_health"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0064_password_change"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -448,30 +448,36 @@ administrator's delete (the owner's decision of 15/12/2026):
   reference. A message that names a candidate in its text without pointing at the application
   is not removed by that candidate's erasure; the administrator deletes it by hand.
 
-### 1.4b Migration `0062_staff_sessions`: display names, session end reasons, password reset
+### 1.4b Migration `0062_staff_sessions` (and `0064_password_change`): display names, session end reasons, password reset and self-service change
 
 Migration 0062 adds `cv.staff_user.display_name` (optional; NULL shows the login name) and
 `cv.staff_session.end_reason` (`logout`, `revoked`, `password_reset`, `account_changed`,
 `replaced`, `restore`; NULL while a session is live or merely expired), and lets an administrator
-reset another account's password, list its sessions and end them. Nothing about backups changes
-in the code:
+reset another account's password, list its sessions and end them. Migration `0064_password_change`
+adds `cv.staff_user.password_change_required`, extends `end_reason` with `password_change`, and
+adds self-service password change (`POST /auth/v1/password`). Nothing about backups changes in the
+code:
 
-- `pg_dump` carries both columns and `restore` loads them. The fingerprint comparison in
-  `tests/standalone/backup_workspace.py` covers the replaced and new functions without a change.
-- Receipts of the new operations (`staff-password-reset`, `staff-sessions-revoke`) are rows of
-  `cv.auth_command`, excluded from backups with the rest (`backup.COMMAND_RECEIPTS`). Their audit
-  rows (`cv.auth_audit`) hold the actor, the action and the account id, never the password.
-- **Restore brings back the old hashes and names.** A copy made before a password reset holds the
-  earlier password hash; restoring it makes the earlier password valid again, as it already
-  undoes every account change made after the backup. Redo any reset made after the backup
-  date. This is not fenced: the privacy fence and the journal are unchanged (the owner's
-  decision of 15/12/2026). The `staff-password-reset` audit rows are replaced by the backup's
-  own, so after a restore the application cannot list the accounts reset after the backup; the
-  admin notes them before restoring. The restore panel, the native confirmation
-  (`RESTORE_CONFIRM` in `src-tauri/src/backups.rs`) and the message after a restore say that a
-  password reset because it leaked becomes valid again. Listing those accounts in the
-  confirmation (audit rows newer than the backup's `created`, read from the live database) is
-  left for later.
+- `pg_dump` carries these columns (`display_name`, `end_reason`, `password_change_required`) and
+  `restore` loads them. The fingerprint comparison in `tests/standalone/backup_workspace.py` covers
+  the replaced and new functions without a change.
+- Receipts of the new operations (`staff-password-reset`, `staff-sessions-revoke`, and
+  `staff-password-change` from 0064) are rows of `cv.auth_command`, excluded from backups with the
+  rest (`backup.COMMAND_RECEIPTS`). Their audit rows (`cv.auth_audit`) hold the actor, the action
+  (`staff-password-reset`, `staff-sessions-revoke`, `staff-password-change`) and the account id,
+  never the password.
+- **Restore brings back the old hashes and names.** A copy made before a password reset or a
+  self-service password change holds the earlier password hash; restoring it makes the earlier
+  password valid again, as it already undoes every account change made after the backup. Redo any
+  reset or self-service change made after the backup date. This is not fenced: the privacy fence and
+  the journal are unchanged (the owner's decision of 15/12/2026). The `staff-password-reset` and
+  `staff-password-change` audit rows are replaced by the backup's own, so after a restore the
+  application cannot list the accounts reset or self-changed after the backup; the admin notes
+  them before restoring. The restore panel, the native confirmation (`RESTORE_CONFIRM` in
+  `src-tauri/src/backups.rs`) and the message after a restore (`RESTORED`) say that old passwords
+  (including passwords reset or self-changed because they leaked) become valid again. Listing those
+  accounts in the confirmation (audit rows newer than the backup's `created`, read from the live
+  database) is left for later.
 - Step 3 of section 3.4 now records `end_reason='restore'` on every session it ends. The column
   exists by then: `_prove` opens the database through `startup.open_database`, which migrates to
   the head, and a backup newer than the application is refused.
@@ -646,12 +652,21 @@ Mounted next to `ModelsPanel` under the same conditions: admin, `standalone`, sh
   phục." (`changesAfterText` in `backup.ts`; with none: "Sau thời điểm này chưa có lần xóa ứng
   viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào."). "Khôi phục…" opens a dialog with a required checkbox: "Tôi hiểu toàn bộ dữ liệu hiện tại
   (hồ sơ, tài khoản, phiên đăng nhập) sẽ trở về như lúc sao lưu; ứng dụng sẽ đóng và cần mở lại."
-  and the line: "Những thay đổi tài khoản sau thời điểm sao lưu (khóa tài khoản, đặt lại mật khẩu,
-  tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập
-  lại." (0062 names the password reset and the display name.) A second line (0062): "Mật khẩu
-  đã đặt lại vì bị lộ sẽ dùng được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục, nên
-  trước khi khôi phục hãy ghi lại những tài khoản đã đặt lại mật khẩu sau thời điểm sao lưu để
-  đặt lại lần nữa."
+  and the lines in `backup-panel.tsx`: "Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài
+  khoản, phiên đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa
+  tài khoản, đặt lại mật khẩu, mật khẩu đã tự đổi, tên hiển thị, thêm người dùng) sẽ mất; hãy làm
+  lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi người phải đăng nhập lại."
+  and: "Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở lại. Ứng
+  dụng không nhắc lại được sau khi khôi phục, nên trước khi khôi phục hãy ghi lại những tài khoản đã
+  đặt lại hoặc tự đổi mật khẩu sau thời điểm sao lưu để đặt lại hoặc đổi lại lần nữa." In
+  `src-tauri/src/backups.rs`, `RESTORE_CONFIRM` states: "Mọi việc làm sau thời điểm đó sẽ mất, kể
+  cả tài khoản mới, mật khẩu đã đặt lại, mật khẩu đã tự đổi hay tài khoản đã khóa; hãy làm lại sau
+  khi khôi phục. Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở
+  lại: trước khi khôi phục, ghi lại những tài khoản đã đặt lại hoặc tự đổi mật khẩu sau thời điểm
+  sao lưu để đặt lại hoặc đổi lại lần nữa." and `RESTORED` states: "Những thay đổi tài khoản sau
+  thời điểm sao lưu (tài khoản mới, mật khẩu đã đặt lại, mật khẩu đã tự đổi, tài khoản đã khóa) cần
+  làm lại. Hãy đặt lại hoặc đổi lại lần nữa mật khẩu của những tài khoản đã đặt lại hoặc tự đổi sau
+  thời điểm sao lưu, nhất là mật khẩu từng bị lộ."
 - The pre-upgrade copy is not offered here (section 3.6).
 - Disclosure, always visible (DAT-007 requires residual limits to be disclosed): "Bản sao lưu cũ
   vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu, cùng tin nhắn và thông báo quản trị

@@ -5623,6 +5623,16 @@
             "title": "Instance Id",
             "type": "string"
           },
+          "password_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasswordLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "realm": {
             "enum": [
               "local",
@@ -6434,6 +6444,11 @@
           "identity": {
             "$ref": "#/components/schemas/StaffIdentity"
           },
+          "password_change_required": {
+            "default": false,
+            "title": "Password Change Required",
+            "type": "boolean"
+          },
           "token": {
             "title": "Token",
             "type": "string"
@@ -6634,6 +6649,27 @@
           "min_weight_percent"
         ],
         "title": "PartialEstimateRule",
+        "type": "object"
+      },
+      "PasswordLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "password_max_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Max Characters",
+            "type": "integer"
+          },
+          "password_min_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Min Characters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "password_min_characters",
+          "password_max_characters"
+        ],
+        "title": "PasswordLimits",
         "type": "object"
       },
       "PdfLifecycle": {
@@ -10305,6 +10341,11 @@
             "title": "Login Name",
             "type": "string"
           },
+          "password_change_required": {
+            "default": false,
+            "title": "Password Change Required",
+            "type": "boolean"
+          },
           "role": {
             "enum": [
               "admin",
@@ -10339,6 +10380,30 @@
           "expires_at"
         ],
         "title": "StaffIdentity",
+        "type": "object"
+      },
+      "StaffPasswordChange": {
+        "additionalProperties": false,
+        "description": "A staff member's current and replacement passwords; never logged or shown back.",
+        "properties": {
+          "current_password": {
+            "format": "password",
+            "title": "Current Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "new_password": {
+            "format": "password",
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "StaffPasswordChange",
         "type": "object"
       },
       "StaffPasswordReset": {
@@ -10488,6 +10553,7 @@
                   "logout",
                   "revoked",
                   "password_reset",
+                  "password_change",
                   "account_changed",
                   "replaced",
                   "restore"
@@ -11611,6 +11677,94 @@
         ]
       }
     },
+    "/auth/v1/password": {
+      "post": {
+        "operationId": "changeOwnPassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffIdentity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/auth/v1/revoke": {
       "post": {
         "operationId": "revokeSession",
@@ -11818,6 +11972,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "security": [

@@ -14,6 +14,7 @@ import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
 import {
   accountCommands,
   authorityScope,
+  subscribeAuthorityScope,
   type Editor,
   type StaffAccess,
   type StaffRecord,
@@ -307,9 +308,14 @@ export function StaffAccounts({
         )
       : undefined;
     window.addEventListener("focus", refresh);
-    const unsubscribe = session.subscribe(() => {
-      clearView();
-      setState("error");
+    const unsubscribe = subscribeAuthorityScope(session, {
+      onSameScope: () => {
+        void refreshAccess(true);
+      },
+      onScopeLost: () => {
+        clearView();
+        setState("error");
+      },
     });
     return () => {
       alive.current = false;

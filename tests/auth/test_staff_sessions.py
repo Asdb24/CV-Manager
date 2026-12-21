@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from test_application_migration import migrate, migration_revision
 from test_screening import acl_snapshot
 
-HEAD = "0063_rubric_health"
+HEAD = "0064_password_change"
 PREDECESSOR = "0061_staff_chat"
 USERS = "/staff/v1/users"
 UNREAD = "/staff/v1/support/unread"
@@ -109,6 +109,29 @@ def alive(w: AuthWorkspace, who: Who) -> bool:
     statuses = {w.client.get(path, headers=who.headers()).status_code for path in LIVE_PATHS}
     assert statuses in ({200}, {401}), statuses
     return statuses == {200}
+
+
+def restricted_alive(w: AuthWorkspace, who: Who) -> bool:
+    """Session is open after an admin reset: /auth/v1/session works while staff routes require
+    a password change (403 PASSWORD_CHANGE_REQUIRED)."""
+    session_response = w.client.get("/auth/v1/session", headers=who.headers())
+    if session_response.status_code != 200:
+        assert session_response.status_code == 401, session_response.text
+        return False
+    assert session_response.json()["password_change_required"] is True
+    for path in ("/staff/v1/access", UNREAD):
+        refusal(w.client.get(path, headers=who.headers()), 403, "PASSWORD_CHANGE_REQUIRED")
+    return True
+
+
+def change_password(
+    w: AuthWorkspace, who: Who, current_password: str, next_password: str, key: str | None = None
+) -> Any:
+    return w.client.post(
+        "/auth/v1/password",
+        headers=who.headers(key),
+        json={"current_password": current_password, "new_password": next_password},
+    )
 
 
 def reset(
@@ -219,7 +242,9 @@ def test_an_admin_resets_a_password_and_every_session_of_that_person_ends(
         401,
         "AUTH_DENIED",
     )
-    assert alive(w, sign_in(w, "synthetic-reset", password))
+    signed = sign_in(w, "synthetic-reset", password)
+    assert signed.identity["password_change_required"] is True
+    assert restricted_alive(w, signed)
     assert audit(w, "staff-password-reset") == [(admin.user, record["user_id"])]
     with w.connect() as db:
         texts = db.execute(
@@ -231,6 +256,9 @@ def test_an_admin_resets_a_password_and_every_session_of_that_person_ends(
     after = stored_hash(w, "synthetic-reset")
     assert after != before and after.startswith("$argon2id$v=19$")
     assert after.split("$")[:4] == before.split("$")[:4]
+    # Changing the temporary password unlocks every staff route immediately.
+    checked(change_password(w, signed, password, new_password()))
+    assert alive(w, signed)
 
 
 def test_the_reset_obeys_the_policy_and_the_revision(workspace: AuthWorkspace) -> None:
@@ -294,14 +322,17 @@ def test_a_resent_reset_is_applied_once(workspace: AuthWorkspace) -> None:
     again = checked(reset(w, admin, record["user_id"], password, record["revision"], key))
     assert again == first and first["revision"] == record["revision"] + 1
     # A session opened after the first call is not ended by the resend.
-    assert alive(w, later)
+    assert later.identity["password_change_required"] is True
+    assert restricted_alive(w, later)
     assert len(audit(w, "staff-password-reset")) == 1
     refusal(
         reset(w, admin, record["user_id"], new_password(), record["revision"], key),
         409,
         "IDEMPOTENCY_CONFLICT",
     )
-    assert alive(w, sign_in(w, "synthetic-resend", password))
+    again_signed = sign_in(w, "synthetic-resend", password)
+    assert again_signed.identity["password_change_required"] is True
+    assert restricted_alive(w, again_signed)
 
 
 def test_a_recruiter_cannot_list_revoke_or_reset(
@@ -717,7 +748,11 @@ def test_a_disabled_account_stays_disabled_after_a_reset(workspace: AuthWorkspac
             },
         )
     )
-    assert alive(w, sign_in(w, "synthetic-dormant", password))
+    dormant = sign_in(w, "synthetic-dormant", password)
+    assert dormant.identity["password_change_required"] is True
+    assert restricted_alive(w, dormant)
+    checked(change_password(w, dormant, password, new_password()))
+    assert alive(w, dormant)
 
 
 def test_an_admin_resets_and_signs_out_another_administrator(workspace: AuthWorkspace) -> None:
@@ -734,8 +769,11 @@ def test_an_admin_resets_and_signs_out_another_administrator(workspace: AuthWork
     assert not alive(w, third) and reasons(w, third) == ["password_reset"]
     back = sign_in(w, "synthetic-second-admin", password)
     assert back.identity["role"] == "admin"
-    # There is no rank between administrators: the second one may do the same in return. The
-    # guides name this: whoever resets a password knows it, and nobody can change it yet.
+    assert back.identity["password_change_required"] is True
+    # Until the reset password is changed, staff management routes are blocked.
+    refusal(reset(w, back, admin.user, new_password(), 1), 403, "PASSWORD_CHANGE_REQUIRED")
+    checked(change_password(w, back, password, new_password()))
+    # There is no rank between administrators: once unlocked, the second one may reset in return.
     checked(reset(w, back, admin.user, new_password(), 1))
     assert not alive(w, admin) and alive(w, back)
     assert audit(w, "staff-password-reset") == [
@@ -831,7 +869,11 @@ def test_a_reset_lets_a_throttled_person_sign_in_with_the_new_password(
             "SELECT count(*) FROM cv.auth_attempt WHERE login_digest=%s",
             (digest("synthetic-throttled"),),
         ).fetchone() == (0,)
-    assert alive(w, sign_in(w, "synthetic-throttled", password))
+    returned = sign_in(w, "synthetic-throttled", password)
+    assert returned.identity["password_change_required"] is True
+    assert restricted_alive(w, returned)
+    checked(change_password(w, returned, password, new_password()))
+    assert alive(w, returned)
 
 
 def test_a_revoke_key_belongs_to_one_person(workspace: AuthWorkspace) -> None:

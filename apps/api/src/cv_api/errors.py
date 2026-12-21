@@ -50,8 +50,24 @@ CONFLICT = frozenset(
         "AI_BUSY",
     }
 )
-INVALID = frozenset({"PASSWORD_POLICY", "INPUT_INVALID", "POLICY_INVALID", "REFERENCE_INVALID"})
-FORBIDDEN = frozenset({"ACCESS_DENIED", "BOOTSTRAP_DENIED"})
+INVALID = frozenset(
+    {
+        "PASSWORD_POLICY",
+        "PASSWORD_UNCHANGED",
+        "INPUT_INVALID",
+        "POLICY_INVALID",
+        "REFERENCE_INVALID",
+    }
+)
+FORBIDDEN = frozenset(
+    {
+        "ACCESS_DENIED",
+        "BOOTSTRAP_DENIED",
+        "PASSWORD_CHANGE_REQUIRED",
+        "CURRENT_PASSWORD_INVALID",
+        "PASSWORD_CHANGE_THROTTLED",
+    }
+)
 
 STATUS_MESSAGES = {
     401: "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục.",
@@ -68,6 +84,12 @@ CODE_MESSAGES = {
     "AUTH_SESSION_LIMIT": "Tài khoản đã mở đủ số phiên cho phép. Đăng xuất ở thiết bị khác "
     "hoặc chờ phiên cũ hết hạn rồi đăng nhập lại.",
     "STAFF_SELF_ACCESS_DENIED": "Không thể làm thao tác này với chính tài khoản của bạn.",
+    "PASSWORD_CHANGE_REQUIRED": "Bạn cần đổi mật khẩu mới trước khi tiếp tục sử dụng ứng dụng.",
+    "CURRENT_PASSWORD_INVALID": "Mật khẩu hiện tại không đúng. Kiểm tra lại rồi thử lại.",
+    "PASSWORD_CHANGE_THROTTLED": (
+        "Bạn đã nhập sai mật khẩu quá nhiều lần. Chờ một phút rồi thử lại."
+    ),
+    "PASSWORD_UNCHANGED": "Mật khẩu mới phải khác mật khẩu hiện tại.",
 }
 
 

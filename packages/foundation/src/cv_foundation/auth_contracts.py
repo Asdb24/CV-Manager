@@ -66,7 +66,13 @@ DisplayName = Annotated[StrictStr, AfterValidator(valid_display_name)]
 # An empty or blank name means "no display name": the login name is shown.
 OptionalDisplayName = Annotated[DisplayName | None, BeforeValidator(_blank_to_none)]
 SessionEndReason = Literal[
-    "logout", "revoked", "password_reset", "account_changed", "replaced", "restore"
+    "logout",
+    "revoked",
+    "password_reset",
+    "password_change",
+    "account_changed",
+    "replaced",
+    "restore",
 ]
 
 
@@ -131,12 +137,20 @@ class BootstrapCreate(Credentials):
     agency_name: UTF8Text = Field(min_length=1, max_length=200)
 
 
+class PasswordLimits(ClosedModel):
+    password_min_characters: int = Field(gt=0, strict=True)
+    password_max_characters: int = Field(gt=0, strict=True)
+
+
 class InstanceStatus(ClosedModel):
     version: Literal["auth-v1"] = "auth-v1"
     instance_id: UUID
     realm: Literal["local", "server"]
     realm_key: str
     state: Literal["new", "initialized", "closed"]
+    # From the installed policy. A forced password change reads them here, because
+    # /staff/v1/access is refused until the password is changed.
+    password_limits: PasswordLimits | None = None
 
 
 class StaffIdentity(ClosedModel):
@@ -149,12 +163,15 @@ class StaffIdentity(ClosedModel):
     expires_at: datetime
     # Absent from identities issued before 0062; None shows the login name.
     display_name: str | None = None
+    # Absent from identities issued before 0064.
+    password_change_required: bool = False
 
 
 class LoginResult(ClosedModel):
     # The wire response necessarily carries a token; never log this model.
     token: str = Field(repr=False)
     identity: StaffIdentity
+    password_change_required: bool = False
 
 
 class StaffRecord(ClosedModel):
@@ -185,6 +202,26 @@ class StaffPasswordReset(PasswordInput):
     """An administrator's new password for another account; never logged or shown back."""
 
     expected_revision: int = Field(gt=0, strict=True)
+
+
+class StaffPasswordChange(ClosedModel):
+    """A staff member's current and replacement passwords; never logged or shown back."""
+
+    current_password: SecretStr
+    new_password: SecretStr
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def bounded_secret(cls, value: SecretStr) -> SecretStr:
+        # Absolute parser ceiling; active policy applies the narrower password range.
+        secret = value.get_secret_value()
+        if not 1 <= len(secret) <= 1024:
+            raise ValueError("PASSWORD_INVALID")
+        try:
+            secret.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("PASSWORD_INVALID") from None
+        return value
 
 
 class StaffSessionRecord(ClosedModel):

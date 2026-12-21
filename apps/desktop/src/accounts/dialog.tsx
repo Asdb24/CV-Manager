@@ -12,9 +12,13 @@ export function AccountDialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<Element | null | undefined>(undefined);
+  if (openerRef.current === undefined && typeof document !== "undefined") {
+    openerRef.current = document.activeElement;
+  }
   const heading = useId();
   useEffect(() => {
-    const opener = document.activeElement;
+    const opener = openerRef.current;
     const dialog = ref.current;
     dialog?.showModal();
     return () => {

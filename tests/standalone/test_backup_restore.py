@@ -122,8 +122,8 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
                 (store.root_binding(),),
             )
         # A staff account made through the API leaves a retry receipt keyed by command_secret.
-        # Its display name (0062) travels in the backup like the rest of the account.
-        admin.post(
+        # Its display name (0062) and mandatory password-change state (0064) travel in the backup.
+        recruiter = admin.post(
             "/staff/v1/users",
             {
                 "login_name": "tuyendung",
@@ -132,6 +132,41 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
                 "display_name": "Nhân viên tổng hợp",
             },
         )
+        reset_pw = "synthetic-reset-pw-1"
+        admin.post(
+            f"/staff/v1/users/{recruiter['user_id']}/password",
+            {"password": reset_pw, "expected_revision": recruiter["revision"]},
+        )
+        # Another account changes its own password while holding two live sessions so a session
+        # with end_reason='password_change' also round-trips through backup and restore.
+        admin.post(
+            "/staff/v1/users",
+            {
+                "login_name": "doimatkhau",
+                "role": "recruiter",
+                "password": "synthetic-password-change-1",
+            },
+        )
+        change_login = {
+            "instance_id": str(admin.instance),
+            "login_name": "doimatkhau",
+            "password": "synthetic-password-change-1",
+        }
+        s_status_1, s_body_1 = call(prepared["api_origin"], "/auth/v1/login", change_login)
+        s_status_2, s_body_2 = call(prepared["api_origin"], "/auth/v1/login", change_login)
+        assert s_status_1 == 200 and s_status_2 == 200
+        chg_status, chg_body = call(
+            prepared["api_origin"],
+            "/auth/v1/password",
+            {
+                "current_password": "synthetic-password-change-1",
+                "new_password": "synthetic-password-change-2",
+            },
+            Authorization="Bearer " + s_body_1["token"],
+            Idempotency_Key=str(uuid4()),
+        )
+        assert chg_status == 200 and chg_body["password_change_required"] is False
+        pw_change_ended_session = UUID(s_body_2["identity"]["session_id"])
         with superuser(installation) as db:
             command_secret = db.execute(
                 "SELECT command_secret FROM cv.auth_installation"
@@ -235,12 +270,19 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
             "SELECT count(*) FILTER (WHERE end_reason='restore') FROM cv.staff_session"
         ).fetchone()
         named = db.execute(
-            "SELECT display_name FROM cv.staff_user WHERE login_name='tuyendung'"
+            "SELECT display_name, password_change_required "
+            "FROM cv.staff_user WHERE login_name='tuyendung'"
+        ).fetchone()
+        pw_changed_session = db.execute(
+            "SELECT end_reason FROM cv.staff_session WHERE id=%s",
+            (pw_change_ended_session,),
         ).fetchone()
     assert replayed == (1,)
-    # The restore ended the sessions it found open and says why; the name came back.
+    # The restore ended the sessions it found open and says why; the name, mandatory password
+    # change flag, and prior 'password_change' end_reason all survived intact.
     assert ended is not None and ended[0] >= 1
-    assert named == ("Nhân viên tổng hợp",)
+    assert named == ("Nhân viên tổng hợp", True)
+    assert pw_changed_session == ("password_change",)
     assert intents == []
     assert revoked == (withdrawn_at,)
     assert sessions == (0,)
@@ -265,6 +307,23 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         )
         assert status == 401
         admin.token = admin.login(prepared["api_origin"])
+        # The reset account still requires a password change after restore and is blocked on /staff.
+        r_login_status, r_login_body = call(
+            prepared["api_origin"],
+            "/auth/v1/login",
+            {
+                "instance_id": str(admin.instance),
+                "login_name": "tuyendung",
+                "password": reset_pw,
+            },
+        )
+        assert r_login_status == 200 and r_login_body["password_change_required"] is True
+        r_blocked_status, r_blocked_body = call(
+            prepared["api_origin"],
+            "/staff/v1/access",
+            Authorization="Bearer " + r_login_body["token"],
+        )
+        assert r_blocked_status == 403 and r_blocked_body["code"] == "PASSWORD_CHANGE_REQUIRED"
         # Staff commands work with the restored data's new key.
         admin.post(
             "/staff/v1/users",
@@ -623,7 +682,8 @@ def test_a_backup_from_before_0062_restores_with_no_names_and_its_sessions_ended
         dropped = db.execute(
             "SELECT count(*) FROM information_schema.columns WHERE table_schema='cv' "
             "AND (table_name,column_name) IN "
-            "(('staff_user','display_name'),('staff_session','end_reason'))"
+            "(('staff_user','display_name'),('staff_user','password_change_required'),"
+            "('staff_session','end_reason'))"
         ).fetchone()
     assert len(open_at_backup) >= 2 and dropped == (0,)
     older = installation.done("prepare")["schema"]
