@@ -43,21 +43,38 @@ export * from "./presentation";
  * - the parts that render a globally styled tag (button, input, select, textarea, a,
  *   h1-h4, p, small) with their own focus, size and type classes carry data-cv-primitive
  *   (Button, inputs, triggers with their own styles, the accordion header, titles and
- *   descriptions), and the global tag rules in reference/styles/base.css and styles.css are
- *   written as tag:where(:not([data-cv-primitive])), which keeps their specificity and their
- *   effect on every unmarked element;
+ *   descriptions). Bare-tag-subject rules in reference/styles/{base,workspace,details}.css
+ *   and styles.css use the D1 wrapper
+ *   :where(:not([data-cv-primitive], [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *))),
+ *   while D3 safety rules (font: inherit, cursor, 3px focus ring, 44px min-height, and
+ *   white-space in base.css; focus-visible and reduced-motion button:active in styles.css;
+ *   and forced-colors in workspace.css) exclude only [data-cv-primitive] via
+ *   :where(:not([data-cv-primitive])); both keep their specificity and their effect on every
+ *   unmarked legacy element;
  * - parts with no focus or size classes of their own are deliberately left unmarked and keep
  *   the global rules (44px floor, 3px outline): PopoverTrigger, Badge, and the Radix triggers
  *   and closes re-exported as-is (DialogTrigger/Close, SheetTrigger/Close, AlertDialogTrigger,
  *   DropdownMenuTrigger, TooltipTrigger). Use them with asChild around a Button, which brings
  *   its own marker. The close buttons inside DialogContent, DialogFooter and SheetContent are
  *   Buttons, so they are marked.
- * Known limit: after #0 (gemini/ui-legacy-scope), base.css and styles.css scope all
- * bare-tag-subject rules (keeping D3 safety/global rules), and workspace.css/details.css
- * scope core tag rules plus the .new-workspace * shadow exception. Only screens.css
- * (waiting #5b), reference-live.css (waiting #5c), the remaining bare-tag-subject rules in
- * workspace.css (83) and details.css (48) (split into #0b gemini/ui-legacy-scope-tags),
- * and class/attribute-subject rules remain unlayered.
+ * Known limit: after #0b (gemini/ui-legacy-scope-tags), base.css, styles.css,
+ * workspace.css, and details.css D1-wrap 100% of non-D3 bare-tag-subject rules as well as
+ * the Decision A2 universal-selector exception (.new-workspace *, *::before, *::after);
+ * D3 safety rules use PRIM-only, while D3 globals and 2 mixed :is(...) subject selectors
+ * (workspace.css ~L1582, details.css ~L78) stay unwrapped. Legacy CSS that can still reach
+ * primitives and [data-cv-screen] descendants (measured on origin/main e6de7c9):
+ * - reference/styles/screens.css (2,303 lines, 206 bare-tag-subject selectors);
+ * - apps/desktop/src/reference-live.css (729 lines, 48 bare-tag-subject selectors);
+ * - design.css (458 lines, 101 .cv-* selectors incl. 25 bare-tag descendants — migrated
+ *   screens must not use .cv-* classes);
+ * - reference/styles/brand.css (57 lines, 12 selectors incl. 6 bare-tag-subject such as
+ *   .logo-mark > svg);
+ * - per-screen apps/desktop/src/<screen>/style.css (12 files, 4,108 lines, 208 bare-tag-subject
+ *   selectors incl. support/style.css [308 lines, 3 bare-tag] and announcements/style.css
+ *   [195 lines, 0 bare-tag] from PR #73), plus 4 auxiliary screen CSS files (overview.css,
+ *   candidates/reference-profile.css, companies/reference-layout.css,
+ *   positions/reference-details.css: 539 lines, 41 bare-tag-subject), these legacy rules
+ *   stay as they are until the screens move to the new interface in the future.
  */
 export { cn } from "./lib/utils";
 export { BrandLogo, type BrandLogoProps } from "./components/BrandLogo";

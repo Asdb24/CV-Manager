@@ -1,7 +1,7 @@
 /* Base typography for migrated screens ([data-cv-screen]).
    Loaded inside @layer components from packages/ui/src/styles.css so Tailwind @layer utilities
    always win while typography applies without touching main.tsx and survives #26b-#28.
-   - Scoped with :where([data-cv-screen]) so specificity stays (0,0,1).
+   - Every selector (:where([data-cv-screen]) <tag>:where(...) or :is(h1..h6)) has specificity (0,0,1) and lives inside @layer components, below @layer utilities.
    - Excludes [data-cv-primitive] and nested unmigrated screens ([data-cv-legacy]).
    - Uses rem units only and dual-condition CSS variables (color vars exist in BOTH :root and .dark). */
 
@@ -24,14 +24,6 @@
   line-height: 1.25;
   font-weight: 700;
   margin: 0.5rem 0 0.75rem;
-}
-
-:where([data-cv-screen])
-  h1:where(
-    :not([data-cv-primitive], [data-cv-legacy], [data-cv-legacy] *)
-  ):focus {
-  /* ai-design-check-ignore-next-line focus-ring-removed -- h1 takes focus only from code after navigation (tabindex -1); it is not interactive */
-  outline: none;
 }
 
 :where([data-cv-screen])
