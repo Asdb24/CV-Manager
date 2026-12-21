@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0062_staff_sessions"
+SCHEMA_REVISION = "0063_rubric_health"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")

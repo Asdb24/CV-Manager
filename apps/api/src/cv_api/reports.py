@@ -16,8 +16,12 @@ from cv_foundation.report_contracts import (
     ReportRow,
     ReportRowsQuery,
     ReportSummary,
+    RubricHealthAggregate,
+    RubricHealthQuery,
+    RubricHealthReport,
     render_csv,
 )
+from cv_foundation.rubric_health import analyze_rubric_health
 from cv_foundation.settings import Resources
 
 from cv_api.authentication import Authentication
@@ -142,3 +146,13 @@ class Reports:
             content = render_csv(summary, query.sort, rows)
         # Built inside the transaction, returned only after the final authority check passed.
         return content
+
+    def rubric_health(self, proof: str, query: RubricHealthQuery) -> RubricHealthReport:
+        """Read-only per-criterion raw counts and descriptive observations for one rubric."""
+        with self.transaction(proof) as tx:
+            raw = self.value(
+                tx,
+                "SELECT cv.rubric_health_v1(%s)",
+                (query.rubric_definition_id,),
+            )
+            return analyze_rubric_health(RubricHealthAggregate.model_validate(raw))

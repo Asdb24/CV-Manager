@@ -1016,6 +1016,18 @@ Mức lớn trong mỗi ô là mức nhân viên đã xác nhận. Nhãn "AI đ�
 Cột **AI** chỉ cho biết tình trạng AI của hồ sơ. Đề xuất AI không được tính là điểm. Báo cáo không
 tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
 
+### Sức khỏe bộ tiêu chí
+
+1. Trong **Báo cáo**, chọn **Công ty** rồi **Vị trí** để xem khối **Sức khỏe bộ tiêu chí**.
+2. Chọn một phiên bản đã duyệt ở ô **Phiên bản bộ tiêu chí** (mặc định là bản đã duyệt hiện hành).
+3. Đọc bảng số đếm thô kèm tổng số hồ sơ đã chấm N: phân bố mức 1–5, điều kiện bắt buộc và đối
+   chiếu AI (số hồ sơ có AI, xác nhận, sửa). Mức "Chưa rõ" tách riêng khỏi mức 1–5 và không bao
+   giờ tính là 0.
+
+Khi có dưới 5 hồ sơ đã chấm, mục ghi nhận hiện "Chưa đủ dữ liệu". "AI chưa được kiểm định độc
+lập": bảng chỉ nêu số đếm thô và ghi nhận mô tả, không tự sửa bộ tiêu chí. Bấm **Mở trang vị trí
+để sửa bộ tiêu chí** nếu nhân viên muốn tự chỉnh và duyệt phiên bản mới.
+
 ### Tải CSV
 
 1. Chọn bộ lọc như trên.

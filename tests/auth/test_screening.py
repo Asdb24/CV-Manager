@@ -51,8 +51,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 to 0062 came after 0054).
-HEAD = "0062_staff_sessions"
+# The database's head: the ACL snapshot below is taken there (0055 to 0063 came after 0054).
+HEAD = "0063_rubric_health"
 
 
 @pytest.fixture

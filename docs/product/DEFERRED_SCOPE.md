@@ -75,3 +75,17 @@ queued CV is still read; nothing is stored or shown.
   matching: they let place, school, family-status and student proxies into the profile and
   caused most false matches. Keywords come from the curated synonym table and criterion titles
   only.
+
+## Rubric health and reporting proposals (2026-12-18)
+
+Following the owner's scope decision of 2026-12-18:
+
+- **Rubric health (approved, raw counts only).** Reports show per-criterion raw counts alongside
+  the assessed sample size `N`, with `"Chưa rõ"` separated from levels 1–5 and descriptive
+  observations only. No AI accuracy figure and no AI directional bias metric are computed or
+  shown.
+- **Fast-Pass (dropped).** Keyword-based triage and filtering are dropped because they contradict
+  the [Keyword queue order (2026-12-17)](#keyword-queue-order-2026-12-17) (G5) decision against
+  filtering or ranking CVs by keyword.
+- **What-if sensitivity and Gap-to-Hire (deferred).** Both proposals are deferred and require a
+  new owner-approved scope before any implementation.

@@ -1256,6 +1256,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/reports/rubric-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rubric Health */
+        get: operations["getRubricHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/reports/summary": {
         parameters: {
             query?: never;
@@ -3028,6 +3045,46 @@ export interface components {
             /** Weight */
             weight: string;
         };
+        /**
+         * CriterionHealthRow
+         * @description Per-criterion raw counts plus purely descriptive observations.
+         */
+        CriterionHealthRow: {
+            /** Ai Compared Count */
+            ai_compared_count: number;
+            /** Ai Confirmed Count */
+            ai_confirmed_count: number;
+            /** Ai Overridden Count */
+            ai_overridden_count: number;
+            /** Ai Overridden Unknown Count */
+            ai_overridden_unknown_count: number;
+            /** Assessed Count */
+            assessed_count: number;
+            /** Criterion Key */
+            criterion_key: string;
+            /** Criterion Title */
+            criterion_title: string;
+            /** Flags */
+            flags: ("HIGH_UNKNOWN" | "LOW_DISCRIMINATION" | "FREQUENT_MANDATORY_FAIL")[];
+            /** Hints Vi */
+            hints_vi: string[];
+            /** Level Histogram */
+            level_histogram: {
+                [key: string]: number;
+            };
+            /** Mandatory Fail Count */
+            mandatory_fail_count: number;
+            /** Mandatory Kind */
+            mandatory_kind: ("minimum_level" | "evidence_present") | null;
+            /** Mandatory Pass Count */
+            mandatory_pass_count: number;
+            /** Mandatory Unknown Count */
+            mandatory_unknown_count: number;
+            /** Unknown Count */
+            unknown_count: number;
+            /** Weight */
+            weight: string;
+        };
         /** CriterionNote */
         CriterionNote: {
             /** Key */
@@ -4693,6 +4750,66 @@ export interface components {
             /** Message */
             message: string;
             quality?: components["schemas"]["RubricQuality"] | null;
+        };
+        /**
+         * RubricHealthReport
+         * @description Staff-facing rubric health summary (raw counts, no AI accuracy metrics).
+         */
+        RubricHealthReport: {
+            /** Ai Assisted Count */
+            ai_assisted_count: number;
+            /**
+             * Ai Disclaimer Vi
+             * @default AI chưa được kiểm định độc lập
+             * @constant
+             */
+            ai_disclaimer_vi: "AI chưa được kiểm định độc lập";
+            /** Applications Count */
+            applications_count: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Assessed Count */
+            assessed_count: number;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Criteria */
+            criteria: components["schemas"]["CriterionHealthRow"][];
+            /** Min Sample Size */
+            min_sample_size: number;
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Position Title */
+            position_title: string;
+            /**
+             * Rubric Definition Id
+             * Format: uuid
+             */
+            rubric_definition_id: string;
+            /**
+             * Rubric Status
+             * @enum {string}
+             */
+            rubric_status: "draft" | "approved";
+            /** Rubric Title */
+            rubric_title: string;
+            /** Rubric Version */
+            rubric_version: number;
+            /**
+             * Sample Status
+             * @enum {string}
+             */
+            sample_status: "insufficient" | "sufficient";
         };
         /** RubricQuality */
         RubricQuality: {
@@ -12152,6 +12269,82 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportErrorRecord"];
+                };
+            };
+        };
+    };
+    getRubricHealth: {
+        parameters: {
+            query: {
+                rubric_definition_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricHealthReport"];
                 };
             };
             /** @description Unauthorized */

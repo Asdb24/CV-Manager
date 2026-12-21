@@ -4140,6 +4140,131 @@
         "title": "CriterionDefinition",
         "type": "object"
       },
+      "CriterionHealthRow": {
+        "additionalProperties": false,
+        "description": "Per-criterion raw counts plus purely descriptive observations.",
+        "properties": {
+          "ai_compared_count": {
+            "minimum": 0.0,
+            "title": "Ai Compared Count",
+            "type": "integer"
+          },
+          "ai_confirmed_count": {
+            "minimum": 0.0,
+            "title": "Ai Confirmed Count",
+            "type": "integer"
+          },
+          "ai_overridden_count": {
+            "minimum": 0.0,
+            "title": "Ai Overridden Count",
+            "type": "integer"
+          },
+          "ai_overridden_unknown_count": {
+            "minimum": 0.0,
+            "title": "Ai Overridden Unknown Count",
+            "type": "integer"
+          },
+          "assessed_count": {
+            "minimum": 0.0,
+            "title": "Assessed Count",
+            "type": "integer"
+          },
+          "criterion_key": {
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "criterion_title": {
+            "title": "Criterion Title",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "enum": [
+                "HIGH_UNKNOWN",
+                "LOW_DISCRIMINATION",
+                "FREQUENT_MANDATORY_FAIL"
+              ],
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "hints_vi": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hints Vi",
+            "type": "array"
+          },
+          "level_histogram": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "title": "Level Histogram",
+            "type": "object"
+          },
+          "mandatory_fail_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Fail Count",
+            "type": "integer"
+          },
+          "mandatory_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minimum_level",
+                  "evidence_present"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandatory Kind"
+          },
+          "mandatory_pass_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Pass Count",
+            "type": "integer"
+          },
+          "mandatory_unknown_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Unknown Count",
+            "type": "integer"
+          },
+          "unknown_count": {
+            "minimum": 0.0,
+            "title": "Unknown Count",
+            "type": "integer"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "criterion_title",
+          "weight",
+          "mandatory_kind",
+          "assessed_count",
+          "level_histogram",
+          "unknown_count",
+          "mandatory_pass_count",
+          "mandatory_fail_count",
+          "mandatory_unknown_count",
+          "ai_compared_count",
+          "ai_confirmed_count",
+          "ai_overridden_count",
+          "ai_overridden_unknown_count",
+          "flags",
+          "hints_vi"
+        ],
+        "title": "CriterionHealthRow",
+        "type": "object"
+      },
       "CriterionNote": {
         "additionalProperties": false,
         "properties": {
@@ -9084,6 +9209,115 @@
           "message"
         ],
         "title": "RubricErrorRecord",
+        "type": "object"
+      },
+      "RubricHealthReport": {
+        "additionalProperties": false,
+        "description": "Staff-facing rubric health summary (raw counts, no AI accuracy metrics).",
+        "properties": {
+          "ai_assisted_count": {
+            "minimum": 0.0,
+            "title": "Ai Assisted Count",
+            "type": "integer"
+          },
+          "ai_disclaimer_vi": {
+            "const": "AI chưa được kiểm định độc lập",
+            "default": "AI chưa được kiểm định độc lập",
+            "title": "Ai Disclaimer Vi",
+            "type": "string"
+          },
+          "applications_count": {
+            "minimum": 0.0,
+            "title": "Applications Count",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "assessed_count": {
+            "minimum": 0.0,
+            "title": "Assessed Count",
+            "type": "integer"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionHealthRow"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "min_sample_size": {
+            "title": "Min Sample Size",
+            "type": "integer"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "position_title": {
+            "title": "Position Title",
+            "type": "string"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "rubric_status": {
+            "enum": [
+              "draft",
+              "approved"
+            ],
+            "title": "Rubric Status",
+            "type": "string"
+          },
+          "rubric_title": {
+            "title": "Rubric Title",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "sample_status": {
+            "enum": [
+              "insufficient",
+              "sufficient"
+            ],
+            "title": "Sample Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "company_id",
+          "company_name",
+          "position_id",
+          "position_title",
+          "rubric_definition_id",
+          "rubric_version",
+          "rubric_title",
+          "rubric_status",
+          "applications_count",
+          "assessed_count",
+          "ai_assisted_count",
+          "min_sample_size",
+          "sample_status",
+          "criteria"
+        ],
+        "title": "RubricHealthReport",
         "type": "object"
       },
       "RubricQuality": {
@@ -21371,6 +21605,104 @@
           }
         ],
         "summary": "Export",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/reports/rubric-health": {
+      "get": {
+        "operationId": "getRubricHealth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rubric_definition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rubric Definition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RubricHealthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rubric Health",
         "tags": [
           "staff"
         ]
