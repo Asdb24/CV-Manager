@@ -7,6 +7,10 @@ export type ReportPage = components["schemas"]["ReportPage"];
 export type ReportCursor = components["schemas"]["ReportCursor"];
 export type ReportSort = ReportPage["sort"];
 export type ReportAssessment = components["schemas"]["ReportAssessment"];
+export type RubricHealthReport = components["schemas"]["RubricHealthReport"];
+export type CriterionHealthRow = components["schemas"]["CriterionHealthRow"];
+export type RubricHealthFlag = CriterionHealthRow["flags"][number];
+export type RubricSampleStatus = RubricHealthReport["sample_status"];
 
 /** Company and/or position the report covers; null means every one the session may read. */
 export type ReportScope = {
@@ -146,5 +150,27 @@ export class ReportRepository {
         result.response.headers.get("Content-Disposition"),
       ),
     };
+  }
+
+  /** Read-only per-criterion raw counts and descriptive observations for one rubric version. */
+  async rubricHealth(
+    rubricDefinitionId: string,
+    signal?: AbortSignal,
+  ): Promise<RubricHealthReport> {
+    let result;
+    try {
+      result = await this.session
+        .client()
+        .GET("/staff/v1/reports/rubric-health", {
+          params: { query: { rubric_definition_id: rubricDefinitionId } },
+          signal: signal ?? null,
+        });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ReportRequestError(0, "REPORT_CONNECTION_LOST", LOST);
+    }
+    if (!result.response.ok || !result.data)
+      throw failure(result.response.status, result.error);
+    return result.data;
   }
 }

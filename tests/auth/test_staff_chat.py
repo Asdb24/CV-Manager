@@ -28,7 +28,7 @@ from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
-HEAD = "0062_staff_sessions"
+HEAD = "0063_rubric_health"
 PREDECESSOR = "0060_screening_board_v3"
 THREADS = "/staff/v1/support/threads"
 UNREAD = "/staff/v1/support/unread"

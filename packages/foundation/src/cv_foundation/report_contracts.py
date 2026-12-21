@@ -325,3 +325,118 @@ def render_csv(summary: ReportSummary, sort: ReportSort, rows: Iterable[ReportRo
     for row in items:
         writer.writerow(csv_row(row))
     return ("﻿" + buffer.getvalue()).encode("utf-8")
+
+
+# --- Rubric health (Sub-Plan C, raw counts only) -----------------------------------------
+
+HISTOGRAM_LEVELS = ("1", "2", "3", "4", "5")
+AI_DISCLAIMER_VI: Literal["AI chưa được kiểm định độc lập"] = "AI chưa được kiểm định độc lập"
+RubricSampleStatus = Literal["insufficient", "sufficient"]
+RubricHealthFlag = Literal["HIGH_UNKNOWN", "LOW_DISCRIMINATION", "FREQUENT_MANDATORY_FAIL"]
+CriterionMandatoryKind = Literal["minimum_level", "evidence_present"]
+RubricStatus = Literal["draft", "approved"]
+
+
+class RubricHealthQuery(ClosedModel):
+    """Closed query for one rubric definition in the caller's tenant."""
+
+    rubric_definition_id: UUID
+
+
+class CriterionHealthRaw(ClosedModel):
+    """Raw integer counts for one criterion across latest confirmed assessments."""
+
+    criterion_key: str
+    criterion_title: str
+    weight: str
+    mandatory_kind: CriterionMandatoryKind | None
+    assessed_count: Count
+    level_histogram: dict[str, Count]
+    unknown_count: Count
+    mandatory_pass_count: Count
+    mandatory_fail_count: Count
+    mandatory_unknown_count: Count
+    ai_compared_count: Count
+    ai_confirmed_count: Count
+    ai_overridden_count: Count
+    ai_overridden_unknown_count: Count
+
+    @model_validator(mode="after")
+    def counts_consistent(self) -> CriterionHealthRaw:
+        if tuple(sorted(self.level_histogram.keys())) != HISTOGRAM_LEVELS:
+            raise ValueError("RUBRIC_HEALTH_HISTOGRAM_INVALID")
+        if sum(self.level_histogram.values()) + self.unknown_count != self.assessed_count:
+            raise ValueError("RUBRIC_HEALTH_COUNTS_INCONSISTENT")
+        if (
+            self.ai_confirmed_count + self.ai_overridden_count != self.ai_compared_count
+            or self.ai_compared_count > self.assessed_count
+            or self.ai_overridden_unknown_count > self.ai_overridden_count
+        ):
+            raise ValueError("RUBRIC_HEALTH_AI_COUNTS_INCONSISTENT")
+        mandatory_total = (
+            self.mandatory_pass_count + self.mandatory_fail_count + self.mandatory_unknown_count
+        )
+        if self.mandatory_kind is None:
+            if mandatory_total != 0:
+                raise ValueError("RUBRIC_HEALTH_MANDATORY_COUNTS_INCONSISTENT")
+        elif mandatory_total != self.assessed_count:
+            raise ValueError("RUBRIC_HEALTH_MANDATORY_COUNTS_INCONSISTENT")
+        return self
+
+
+class RubricHealthAggregate(ClosedModel):
+    """Direct payload returned by cv.rubric_health_v1."""
+
+    as_of: datetime
+    company_id: UUID
+    company_name: str
+    position_id: UUID
+    position_title: str
+    rubric_definition_id: UUID
+    rubric_version: int
+    rubric_title: str
+    rubric_status: RubricStatus
+    applications_count: Count
+    assessed_count: Count
+    ai_assisted_count: Count
+    criteria: list[CriterionHealthRaw]
+
+    @model_validator(mode="after")
+    def aggregate_consistent(self) -> RubricHealthAggregate:
+        if self.ai_assisted_count > self.assessed_count:
+            raise ValueError("RUBRIC_HEALTH_COUNTS_INCONSISTENT")
+        if any(
+            row.assessed_count != self.assessed_count
+            or row.ai_compared_count != self.ai_assisted_count
+            for row in self.criteria
+        ):
+            raise ValueError("RUBRIC_HEALTH_COUNTS_INCONSISTENT")
+        return self
+
+
+class CriterionHealthRow(CriterionHealthRaw):
+    """Per-criterion raw counts plus purely descriptive observations."""
+
+    flags: list[RubricHealthFlag]
+    hints_vi: list[str]
+
+
+class RubricHealthReport(ClosedModel):
+    """Staff-facing rubric health summary (raw counts, no AI accuracy metrics)."""
+
+    as_of: datetime
+    company_id: UUID
+    company_name: str
+    position_id: UUID
+    position_title: str
+    rubric_definition_id: UUID
+    rubric_version: int
+    rubric_title: str
+    rubric_status: RubricStatus
+    applications_count: Count
+    assessed_count: Count
+    ai_assisted_count: Count
+    min_sample_size: int
+    sample_status: RubricSampleStatus
+    ai_disclaimer_vi: Literal["AI chưa được kiểm định độc lập"] = AI_DISCLAIMER_VI
+    criteria: list[CriterionHealthRow]

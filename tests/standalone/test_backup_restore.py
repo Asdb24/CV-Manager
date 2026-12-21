@@ -574,7 +574,15 @@ def test_a_backup_from_before_0062_restores_with_no_names_and_its_sessions_ended
     versions = installation.payload / "app" / "migrations" / "versions"
     later = sorted(path for path in versions.iterdir() if path.name >= "0062_staff_sessions")
     assert later and later[0].stem == "0062_staff_sessions"
-    down = (versions / "0062_staff_sessions_down.sql").read_text("utf-8")
+    downs = [
+        path.read_text("utf-8")
+        for path in sorted(
+            (path for path in later if path.name.endswith("_down.sql")),
+            key=lambda path: path.name,
+            reverse=True,
+        )
+    ]
+    assert downs
     run = Supervised(installation)
     try:
         prepared = run.expect("prepared")
@@ -602,7 +610,8 @@ def test_a_backup_from_before_0062_restores_with_no_names_and_its_sessions_ended
         cluster.connect(port_of(installation), "cv_migrator", owner.migrator) as db,
         db.transaction(),
     ):
-        db.execute(down)
+        for down in downs:
+            db.execute(down)
         db.execute("UPDATE alembic_version SET version_num='0061_staff_chat'")
     with superuser(installation) as db:
         open_at_backup = {

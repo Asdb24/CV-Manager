@@ -20,7 +20,7 @@ from test_screening import acl_snapshot, app_id, apply
 
 __all__ = ["recruitment"]
 
-HEAD = "0062_staff_sessions"
+HEAD = "0063_rubric_health"
 PREDECESSOR = "0056_screening_rescore"
 NAME = "Đỗ Minh Khang (hư cấu)"
 CV = [
