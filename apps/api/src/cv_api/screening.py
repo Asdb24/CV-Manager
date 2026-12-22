@@ -43,7 +43,7 @@ from cv_worker.pdf_extract import (
     run_pdf_extraction,
 )
 from cv_worker.pdf_normalization import Assertion
-from cv_worker.pdf_ontology import SECTIONS
+from cv_worker.pdf_ontology import SECTIONS, STANDALONE_HEADINGS, TITLE_HEADINGS
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
@@ -111,7 +111,13 @@ _TITLES = (
     "thông tin cá nhân",
 )
 _HEADINGS = frozenset(
-    [alias.casefold() for aliases in SECTIONS.values() for alias in aliases] + list(_TITLES)
+    [
+        alias
+        for headings in (SECTIONS, STANDALONE_HEADINGS, TITLE_HEADINGS)
+        for aliases in headings.values()
+        for alias in aliases
+    ]
+    + list(_TITLES)
 )
 _NAME_LABEL = re.compile(r"^(?:họ (?:và )?tên|full name|name|tên)\s*[:：]\s*", re.IGNORECASE)
 _NAME_LINES = 8
