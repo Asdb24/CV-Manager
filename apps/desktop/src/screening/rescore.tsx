@@ -8,7 +8,7 @@ import { CandidateDialog } from "../candidates/dialog";
 import {
   readCv,
   rescoreRun,
-  runAi,
+  runBoardAi,
   type BoardRow,
   type ScreeningBoard,
 } from "./client";
@@ -94,6 +94,7 @@ function RescoreDialog({
   const [locked, setLocked] = useState(false);
 
   async function start() {
+    if (pending || title.trim() === "") return;
     setPending(true);
     setMessage("");
     try {
@@ -122,6 +123,7 @@ function RescoreDialog({
   return (
     <CandidateDialog
       title={`Chấm lại theo bộ tiêu chí phiên bản ${String(version)}`}
+      pending={pending}
       onClose={onClose}
     >
       <form
@@ -177,7 +179,12 @@ function RescoreDialog({
           <UiStateNotice kind="error" className="my-0" title={message} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onClose}
+          >
             Đóng
           </Button>
           <Button
@@ -192,10 +199,6 @@ function RescoreDialog({
     </CandidateDialog>
   );
 }
-
-// Keys by run and application, kept while the app runs: after an unknown outcome
-// the same request is resent with the same key and never queues a second job.
-const keys = new Map<string, string>();
 
 /**
  * A rescore run asks the AI for each of its applications on the run's rubric, one
@@ -269,7 +272,6 @@ export function useRunAiQueue({
     if (!row) return;
     const runId = board.run.id;
     const applicationId = row.application_id;
-    const id = `${runId}:${applicationId}`;
     sending.current = true;
     const settle = (error: unknown) => {
       sending.current = false;
@@ -287,8 +289,7 @@ export function useRunAiQueue({
         outcome.kind === "park" && !busy ? unknown.current + 1 : 0;
       switch (outcome.kind) {
         case "queued":
-          if (ask) keys.delete(id);
-          else {
+          if (!ask) {
             read.current.add(applicationId);
             rereading.current.delete(applicationId);
           }
@@ -302,8 +303,7 @@ export function useRunAiQueue({
           setPaused(outcome.message);
           break;
         case "fail":
-          if (ask) keys.delete(id);
-          else rereading.current.delete(applicationId);
+          if (!ask) rereading.current.delete(applicationId);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
@@ -311,9 +311,7 @@ export function useRunAiQueue({
       }
     };
     if (ask) {
-      const key = keys.get(id) ?? crypto.randomUUID();
-      keys.set(id, key);
-      void runAi(session, runId, applicationId, key, signal).then(() => {
+      void runBoardAi(session, runId, applicationId, signal).then(() => {
         settle(null);
       }, settle);
     } else {

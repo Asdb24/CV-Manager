@@ -3,6 +3,7 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   PdfRequestError,
@@ -82,7 +83,7 @@ export function usePdfFacts({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
-  const pending = useRef<{ item: number; key: string } | null>(null);
+  const pending = useRef(new RetryKey());
   const { candidate_id: candidateId, revision } = target;
 
   const load = useCallback(
@@ -117,6 +118,7 @@ export function usePdfFacts({
   );
 
   useEffect(() => {
+    pending.current.settle();
     const controller = new AbortController();
     void load(controller.signal);
     return () => {
@@ -160,29 +162,22 @@ export function usePdfFacts({
     decision: FactReviewWrite["decision"],
     typed: { note: string; value: string } = { note: "", value: "" },
   ) {
-    const revision = fact.history[0]?.revision ?? 0;
-    if (pending.current?.item !== fact.item)
-      pending.current = { item: fact.item, key: crypto.randomUUID() };
+    const expectedRevision = fact.history[0]?.revision ?? 0;
+    const body: FactReviewWrite = {
+      expected_revision: expectedRevision,
+      decision,
+      value: decision === "corrected" ? typed.value.trim() : null,
+      // The service records why a reviewed fact changed; typing it is optional.
+      note:
+        typed.note.trim() ||
+        (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
+    };
+    const key = pending.current.for([fact.item, body]);
     setBusy(true);
     setMessage("");
     try {
-      await reviewPdfFact(
-        session,
-        target,
-        documentId,
-        fact.item,
-        pending.current.key,
-        {
-          expected_revision: revision,
-          decision,
-          value: decision === "corrected" ? typed.value.trim() : null,
-          // The service records why a reviewed fact changed; typing it is optional.
-          note:
-            typed.note.trim() ||
-            (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
-        },
-      );
-      pending.current = null;
+      await reviewPdfFact(session, target, documentId, fact.item, key, body);
+      pending.current.settle();
       setDraft(null);
       setValue("");
       setNote("");
@@ -191,7 +186,7 @@ export function usePdfFacts({
     } catch (error) {
       const code = error instanceof PdfRequestError ? error.code : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
-      if (code !== null && !RETRYABLE.has(code)) pending.current = null;
+      if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
       if (code === "FACT_REVISION_CONFLICT") {
         await load();
         onChanged?.();

@@ -316,7 +316,9 @@ export function IntakeDialog({
   }
 
   async function start() {
+    if (phase === "reading" || phase === "starting" || !metadata) return;
     const latest = drafts.rows();
+    if (latest.length === 0) return;
     const conflicts = batchConflicts(latest);
     const problem = (row: DraftRow) =>
       rowProblem(row, conflicts.get(row.id) ?? null);
@@ -388,10 +390,15 @@ export function IntakeDialog({
     }
   }
 
-  const busy = phase === "reading" || phase === "starting";
+  const starting = phase === "starting";
+  const busy = phase === "reading" || starting;
 
   return (
-    <CandidateDialog title={`Sàng lọc lô · ${positionTitle}`} onClose={onClose}>
+    <CandidateDialog
+      title={`Sàng lọc lô · ${positionTitle}`}
+      pending={starting}
+      onClose={onClose}
+    >
       <form
         className="grid min-w-0 gap-4"
         aria-label="Sàng lọc lô"
@@ -557,7 +564,12 @@ export function IntakeDialog({
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={starting}
+            onClick={onClose}
+          >
             Đóng
           </Button>
           <Button

@@ -5,7 +5,9 @@ import {
   type AiCriterionProposal,
   type AiProposal,
   type AssessmentContext,
+  type AssessmentWrite,
 } from "@cv/api-client/assessment";
+import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   applyProposal,
@@ -18,11 +20,6 @@ import {
   withFacts,
   type Draft,
 } from "./draft";
-
-/** The outcome is unknown: the same key may be resent and the server replays it. */
-function outcomeUnknown(status: number): boolean {
-  return status === 0 || status === 408 || status === 429 || status >= 500;
-}
 
 function without(record: Record<string, string>, key: string) {
   if (!(key in record)) return record;
@@ -58,7 +55,7 @@ export function useAssessmentDraft(
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const [hints, setHints] = useState<Record<string, string>>({});
   // Reused after a lost response so a retry cannot create a second revision.
-  const pendingKey = useRef<string | null>(null);
+  const pendingKey = useRef(new RetryKey());
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -80,6 +77,7 @@ export function useAssessmentDraft(
   );
 
   useEffect(() => {
+    pendingKey.current.settle();
     const controller = new AbortController();
     void load(controller.signal);
     return () => {
@@ -164,26 +162,30 @@ export function useAssessmentDraft(
   }
 
   async function save() {
-    if (!context) return;
+    if (!context || saving) return;
     const revising = context.current_revision > 0;
+    const body: AssessmentWrite = {
+      expected_revision: context.current_revision,
+      ai_proposal_id: appliedProposal ? appliedProposal.id : null,
+      ratings: ratingsFor(
+        context,
+        draft,
+        appliedProposal,
+        overrideReasons,
+        reason,
+      ),
+      reason: revising ? reason.trim() || null : null,
+    };
     setOverrideError(null);
     setSaving(true);
     setMessage(null);
-    pendingKey.current ??= crypto.randomUUID();
     try {
-      await repository.current.write(applicationId, pendingKey.current, {
-        expected_revision: context.current_revision,
-        ai_proposal_id: appliedProposal ? appliedProposal.id : null,
-        ratings: ratingsFor(
-          context,
-          draft,
-          appliedProposal,
-          overrideReasons,
-          reason,
-        ),
-        reason: revising ? reason.trim() || null : null,
-      });
-      pendingKey.current = null;
+      await repository.current.write(
+        applicationId,
+        pendingKey.current.for(body),
+        body,
+      );
+      pendingKey.current.settle();
       setReason("");
       clearApplied();
       await load();
@@ -192,7 +194,7 @@ export function useAssessmentDraft(
       const failure = error instanceof AssessmentRequestError ? error : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (!failure || !outcomeUnknown(failure.status))
-        pendingKey.current = null;
+        pendingKey.current.settle();
       if (failure?.code === "ASSESSMENT_REVISION_CONFLICT") {
         // load() replaces the draft and clears the message, so explain afterwards.
         await load();

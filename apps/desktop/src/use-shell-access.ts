@@ -59,8 +59,14 @@ export function useShellAccess(
       const ownController = signal ? null : new AbortController();
       const effectiveSignal =
         signal ?? ownController?.signal ?? new AbortController().signal;
+      const isCurrent = () =>
+        !effectiveSignal.aborted &&
+        access.session === currentSession &&
+        !currentSession.identity()?.password_change_required &&
+        staffAuthorityKey(currentSession) === key;
       try {
         const value = await readStaffAccess(currentSession, effectiveSignal);
+        if (!isCurrent()) return null;
         setShellAccess({
           authority: key,
           state: "ready",
@@ -72,10 +78,10 @@ export function useShellAccess(
         if (err instanceof DOMException && err.name === "AbortError") {
           return null;
         }
+        if (!isCurrent()) return null;
         if (err instanceof StaffAccessUnavailable && err.status === 401) {
           void access.recheck();
         }
-        if (currentSession.identity()?.password_change_required) return null;
         setShellAccess((prev) =>
           prev.authority === key && prev.value
             ? prev
@@ -115,13 +121,17 @@ export function useShellAccess(
       errorMessage: "",
     });
     const controller = new AbortController();
+    let focusController: AbortController | null = null;
     void refreshShellAccess(controller.signal);
     const onFocus = () => {
-      void refreshShellAccess();
+      focusController?.abort();
+      focusController = new AbortController();
+      void refreshShellAccess(focusController.signal);
     };
     window.addEventListener("focus", onFocus);
     return () => {
       controller.abort();
+      focusController?.abort();
       window.removeEventListener("focus", onFocus);
     };
   }, [authorityKey, refreshShellAccess]);

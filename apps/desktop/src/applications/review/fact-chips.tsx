@@ -22,11 +22,17 @@ import { useRedact } from "./blind-pane";
 
 const ALL_KINDS = "all";
 
-function matches(fact: Fact, query: string, kind: string): boolean {
+function matches(
+  fact: Fact,
+  shownText: string,
+  query: string,
+  kind: string,
+): boolean {
   if (kind !== ALL_KINDS && (fact.kind ?? "") !== kind) return false;
-  const words = query.trim().toLocaleLowerCase("vi-VN");
+  const words = query.normalize("NFC").trim().toLocaleLowerCase("vi-VN");
   return (
-    words === "" || factText(fact).toLocaleLowerCase("vi-VN").includes(words)
+    words === "" ||
+    shownText.normalize("NFC").toLocaleLowerCase("vi-VN").includes(words)
   );
 }
 
@@ -63,7 +69,9 @@ export function FactChips({
   const kinds = Array.from(
     new Set(context.facts.map((fact) => fact.kind ?? "")),
   ).filter((value) => value !== "");
-  const shown = context.facts.filter((fact) => matches(fact, query, kind));
+  const shown = context.facts.filter((fact) =>
+    matches(fact, redact(factText(fact)), query, kind),
+  );
 
   function toggle(id: string, on: boolean) {
     onChange?.(on ? [...cited, id] : cited.filter((item) => item !== id));

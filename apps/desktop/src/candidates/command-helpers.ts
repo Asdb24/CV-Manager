@@ -1,3 +1,4 @@
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { describeRestore } from "../restore-summary";
 import {
@@ -188,10 +189,6 @@ export function isRetryableCandidateError(
   error: CandidateRequestError,
 ): boolean {
   return (
-    error.status === 0 ||
-    error.status >= 500 ||
-    error.status === 408 ||
-    error.status === 429 ||
-    error.record.action === "retry_same_command"
+    outcomeUnknown(error.status) || error.record.action === "retry_same_command"
   );
 }

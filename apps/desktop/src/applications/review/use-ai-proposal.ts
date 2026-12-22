@@ -7,6 +7,7 @@ import {
   type AssessmentContext,
   type AssessmentRepository,
 } from "@cv/api-client/assessment";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { PdfRecord, PdfTarget } from "../../documents/client";
 import { CvAiSource, CvPageTarget } from "../../documents/page-target";
@@ -26,10 +27,6 @@ function readinessReason(context: AssessmentContext): string | null {
   return context.ai === "unavailable"
     ? (context.ai_reason ?? "AI_DISABLED")
     : null;
-}
-
-function outcomeUnknown(status: number): boolean {
-  return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 export type AiRunState = "unavailable" | "running" | "failed" | "idle";

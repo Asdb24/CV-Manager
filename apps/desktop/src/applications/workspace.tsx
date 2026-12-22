@@ -13,6 +13,7 @@ import {
   staffAuthorityKey,
   type StaffAccess,
 } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
@@ -261,7 +262,8 @@ export function ApplicationsWorkspace({
     }
     const result = await operation.completion;
     const finished = currentView();
-    if (watched.current === operation) watched.current = null;
+    const stillWatching = watched.current === operation;
+    if (stillWatching) watched.current = null;
     if (
       !alive.current ||
       applicationCommands.current(session) !== operation ||
@@ -272,8 +274,10 @@ export function ApplicationsWorkspace({
       finished.candidate.id !== operation.candidateId ||
       finished.candidate.scope_id !== operation.scopeId ||
       finished.candidate.privacy_epoch !== operation.privacyEpoch
-    )
+    ) {
+      if (alive.current && stillWatching) setWorking(false);
       return;
+    }
     setWorking(false);
     if (result.ok) {
       applicationCommands.complete(session, operation.candidateId, operation);
@@ -291,12 +295,7 @@ export function ApplicationsWorkspace({
       return;
     }
     const error = applicationFailure(result.error);
-    if (
-      error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 408 ||
-      error.status === 429
-    ) {
+    if (outcomeUnknown(error.status)) {
       operation.completion = null;
       setCommand(operation);
       setFailure(error);
@@ -310,16 +309,17 @@ export function ApplicationsWorkspace({
   useEffect(() => {
     const previous = currentApplicationCommand(session, candidate);
     setCommand(previous);
-    if (!canRead) {
-      setWorking(false);
+    if (
+      canRead &&
+      canWrite &&
+      previous?.candidateId === candidate.id &&
+      previous.completion
+    ) {
+      if (watched.current === previous) setWorking(true);
+      else void observe(previous);
       return;
     }
-    if (
-      previous?.candidateId === candidate.id &&
-      previous.completion &&
-      canWrite
-    )
-      void observe(previous);
+    setWorking(false);
   }, [
     session,
     authority,

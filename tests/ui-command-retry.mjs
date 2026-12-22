@@ -1,0 +1,1252 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import test from "node:test";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const h = HarnessReact.createElement;
+
+const hadWindow = "window" in globalThis;
+if (!hadWindow) {
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+}
+const { MemorySessionState } = loadTsxModule(
+  "packages/api-client/src/session.ts",
+);
+const { CandidateDialog } = loadTsxModule(
+  "apps/desktop/src/candidates/dialog.tsx",
+);
+const { RescoreAction } = loadTsxModule(
+  "apps/desktop/src/screening/rescore.tsx",
+);
+const { IntakeDialog } = loadTsxModule(
+  "apps/desktop/src/screening/intake-dialog.tsx",
+);
+const { ScreeningBoardPage } = loadTsxModule(
+  "apps/desktop/src/screening/board.tsx",
+);
+const { setBlindScoring } = loadTsxModule(
+  "apps/desktop/src/applications/blind.ts",
+);
+const { BlindNameProvider } = loadTsxModule(
+  "apps/desktop/src/applications/review/blind-pane.tsx",
+);
+const { FactChips } = loadTsxModule(
+  "apps/desktop/src/applications/review/fact-chips.tsx",
+);
+const { ApplicationsWorkspace } = loadTsxModule(
+  "apps/desktop/src/applications/workspace.tsx",
+);
+const { applicationCommands } = loadTsxModule(
+  "apps/desktop/src/applications/commands.ts",
+);
+const { useShellAccess } = loadTsxModule(
+  "apps/desktop/src/use-shell-access.ts",
+);
+const { PdfFacts } = loadTsxModule("apps/desktop/src/documents/facts.tsx");
+const { useAssessmentDraft } = loadTsxModule(
+  "apps/desktop/src/applications/review/use-assessment-draft.ts",
+);
+const { usePositionCommandRunner } = loadTsxModule(
+  "apps/desktop/src/positions/use-position-command-runner.ts",
+);
+const { RequestFailure } = loadTsxModule(
+  "apps/desktop/src/positions/workspace-store.ts",
+);
+const { useCompanyWorkspace } = loadTsxModule(
+  "apps/desktop/src/companies/use-workspace.ts",
+);
+const { staffAuthorityKey } = loadTsxModule(
+  "packages/api-client/src/company.ts",
+);
+const { draftOf } = loadTsxModule("apps/desktop/src/companies/form.tsx");
+if (!hadWindow) {
+  delete globalThis.window;
+}
+
+function readJson(request) {
+  return new Promise((resolve) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      resolve(text ? JSON.parse(text) : null);
+    });
+  });
+}
+
+async function withHttpServer(handler, run) {
+  const server = createServer(handler);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const origin = `http://127.0.0.1:${address.port}`;
+  try {
+    await run(origin);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+function makeSession(origin, overrides = {}) {
+  const { token = "synthetic-token", ...identityOverrides } = overrides;
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-staff",
+    role: "recruiter",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    ...identityOverrides,
+  };
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-hard-test-r1",
+    mode: "standalone",
+    origin,
+    timeoutMs: 2000,
+  });
+  const ticket = session.ticket();
+  const accepted = session.accept(ticket, { token, identity });
+  assert.equal(accepted, true);
+  return { session, identity, ticket };
+}
+
+function createDeferred() {
+  let resolve;
+  const promise = new Promise((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+test("a dialog stays open while its command is being sent, and an empty batch is not sent", async () => {
+  let closed = 0;
+  const dialogView = mount(CandidateDialog, {
+    title: "Kiểm tra",
+    pending: true,
+    onClose: () => {
+      closed += 1;
+    },
+    children: h("p", null, "Nội dung"),
+  });
+  try {
+    window.dispatchEvent({
+      type: "keydown",
+      key: "Escape",
+      preventDefault() {},
+    });
+    await dialogView.flush();
+    assert.equal(closed, 0);
+    let prevented = false;
+    const dialogNode = dialogView.find((n) => n.props.role === "dialog");
+    assert.ok(dialogNode);
+    dialogNode.props.onEscapeKeyDown({
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+
+    dialogView.rerender({
+      title: "Kiểm tra",
+      pending: false,
+      onClose: () => {
+        closed += 1;
+      },
+      children: h("p", null, "Nội dung"),
+    });
+    window.dispatchEvent({
+      type: "keydown",
+      key: "Escape",
+      preventDefault() {},
+    });
+    await dialogView.flush();
+    assert.equal(closed, 1);
+  } finally {
+    dialogView.unmount();
+  }
+
+  const rescoreKeys = [];
+  const firstArrived = createDeferred();
+  const firstRelease = createDeferred();
+  let intakeRunPosts = 0;
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/staff/v1/screening-runs/run-1/rescore") {
+        rescoreKeys.push(req.headers["idempotency-key"]);
+        if (rescoreKeys.length === 1) {
+          firstArrived.resolve();
+          void firstRelease.promise.then(() => {
+            res.statusCode = 503;
+            res.end(JSON.stringify({ code: "DATABASE_UNAVAILABLE" }));
+          });
+          return;
+        }
+        res.statusCode = 503;
+        res.end(JSON.stringify({ code: "DATABASE_UNAVAILABLE" }));
+        return;
+      }
+      if (req.url === "/staff/v1/candidates/metadata") {
+        const kinds = ["source", "consent", "retention", "erasure", "resource"];
+        res.end(
+          JSON.stringify({
+            next_after: null,
+            source_kinds: ["staff_entry"],
+            constraints: {
+              name_characters: 120,
+              email_characters: 160,
+              phone_characters: 40,
+              source_characters: 500,
+              reason_characters: 500,
+              search_characters: 120,
+            },
+            policies: kinds.map((kind) => ({
+              id: `pol-${kind}`,
+              kind,
+              version: "v1",
+              description: `Chính sách ${kind}`,
+              owner_role: "admin",
+              expires_at: "2099-01-01T00:00:00Z",
+              source_kinds: ["staff_entry"],
+            })),
+          }),
+        );
+        return;
+      }
+      if (req.url === "/staff/v1/screening-runs") {
+        intakeRunPosts += 1;
+        res.statusCode = 500;
+        res.end("{}");
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      const board = {
+        run: {
+          id: "run-1",
+          company_id: "comp-1",
+          position_id: "pos-1",
+          position_title: "Kỹ sư Backend",
+          title: "Lô 1",
+          rubric_version: 1,
+          created_at: "2026-12-10T08:00:00Z",
+          source: null,
+        },
+        items: [],
+        partial_rule: { min_weight_percent: 60, min_known: 2 },
+        ai_median_ms: null,
+        newer_rubric: { rubric_version: 2, rescore_run_id: null },
+      };
+
+      const rescoreView = mount(RescoreAction, {
+        session,
+        board,
+        canWrite: true,
+        blocked: false,
+      });
+      try {
+        const trigger = rescoreView.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Chấm lại theo bộ tiêu chí mới"),
+        );
+        assert.ok(trigger);
+        trigger.props.onClick();
+        await rescoreView.flush();
+
+        const form = rescoreView.find((n) => n.type === "form");
+        assert.ok(form);
+        form.props.onSubmit({ preventDefault() {} });
+        await firstArrived.promise;
+        await rescoreView.flush();
+
+        const closeBtn = rescoreView.find(
+          (n) => n.type === "button" && n.text() === "Đóng",
+        );
+        assert.equal(closeBtn?.props.disabled, true);
+
+        // Escape and duplicate submit must both be ignored while pending.
+        window.dispatchEvent({
+          type: "keydown",
+          key: "Escape",
+          preventDefault() {},
+        });
+        form.props.onSubmit({ preventDefault() {} });
+        await rescoreView.flush();
+        assert.ok(rescoreView.find((n) => n.props.role === "dialog"));
+        assert.equal(rescoreKeys.length, 1);
+
+        firstRelease.resolve();
+        await rescoreView.waitFor(() => {
+          const btn = rescoreView.find(
+            (n) => n.type === "button" && n.text() === "Đóng",
+          );
+          return btn !== null && !btn.props.disabled;
+        });
+
+        const retryForm = rescoreView.find((n) => n.type === "form");
+        assert.ok(retryForm);
+        retryForm.props.onSubmit({ preventDefault() {} });
+        await rescoreView.waitFor(() => rescoreKeys.length === 2);
+        assert.equal(rescoreKeys[1], rescoreKeys[0]);
+      } finally {
+        rescoreView.unmount();
+      }
+
+      const intakeView = mount(IntakeDialog, {
+        session,
+        positionId: "pos-1",
+        positionTitle: "Kỹ sư Backend",
+        maxFiles: 20,
+        progressIntervalMs: 5000,
+        syntheticAttestation: false,
+        onClose() {},
+        onStarted() {},
+      });
+      try {
+        await intakeView.waitFor(
+          () => !intakeView.text().includes("Đang tải chính sách ứng viên"),
+        );
+        const form = intakeView.find((n) => n.type === "form");
+        assert.ok(form);
+        form.props.onSubmit({ preventDefault() {} });
+        await intakeView.flush();
+        assert.equal(intakeRunPosts, 0);
+        assert.equal(
+          intakeView.text().includes("Chọn loại nguồn, ghi nhận nguồn"),
+          false,
+        );
+      } finally {
+        intakeView.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("the board regains write access after an outage and resends an AI run under its key", async () => {
+  let accessCalls = 0;
+  let boardCalls = 0;
+  let activeIdentity = null;
+  const rerunKeys = [];
+  const rerunStatuses = [503, 409, 200];
+  const aiPath =
+    "/staff/v1/screening-runs/run-1/items/app-failed/ai-assessments";
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/staff/v1/access") {
+        accessCalls += 1;
+        if (accessCalls === 1) {
+          res.statusCode = 503;
+          res.end("{}");
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            identity: activeIdentity,
+            permissions: ["candidate.read", "candidate.write"],
+          }),
+        );
+        return;
+      }
+      if (req.url === "/staff/v1/screening-runs/run-1/board") {
+        boardCalls += 1;
+        if (boardCalls === 1) {
+          res.statusCode = 503;
+          res.end("{}");
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            run: {
+              id: "run-1",
+              company_id: "comp-1",
+              position_id: "pos-1",
+              position_title: "Kỹ sư Backend",
+              title: "Lô kiểm thử",
+              rubric_version: 1,
+              created_at: "2026-12-10T08:00:00Z",
+              source: null,
+            },
+            items: [
+              {
+                application_id: "app-failed",
+                candidate_id: "cand-1",
+                candidate_name: "Nguyễn Văn Mẫu",
+                stage: "received",
+                integrity: { count: 0, codes: [] },
+                rubric_version: 1,
+                rubric_matches_run: true,
+                document: {
+                  upload: "ready",
+                  document_id: "doc-1",
+                  extraction: "complete",
+                },
+                confirmed: null,
+                confirmed_elsewhere: null,
+                ai_job: {
+                  id: "job-1",
+                  state: "failed",
+                  created_at: "2026-12-10T08:00:00Z",
+                  started_at: "2026-12-10T08:00:00Z",
+                  finished_at: "2026-12-10T08:01:00Z",
+                  step: null,
+                  step_started_at: null,
+                  error_code: "AI_TIMEOUT",
+                  error_message: "Hết thời gian.",
+                },
+                pinned_job: null,
+                ai_proposal: null,
+                ai_estimate: null,
+                ai_partial_estimate: null,
+                ai_coverage: null,
+              },
+            ],
+            partial_rule: { min_weight_percent: 60, min_known: 2 },
+            ai_median_ms: null,
+            newer_rubric: null,
+          }),
+        );
+        return;
+      }
+      if (req.url === aiPath) {
+        rerunKeys.push(req.headers["idempotency-key"]);
+        const status = rerunStatuses.shift() ?? 200;
+        res.statusCode = status;
+        res.end(
+          JSON.stringify(
+            status === 200
+              ? { job: { id: "job-2" } }
+              : { code: "CONFLICT", message: "Chưa xếp hàng được." },
+          ),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity } = makeSession(origin);
+      activeIdentity = identity;
+      const prevDocument = globalThis.document;
+      globalThis.document = {
+        hidden: false,
+        activeElement: null,
+        querySelector: () => null,
+        getElementById: () => null,
+        addEventListener() {},
+        removeEventListener() {},
+        documentElement: {
+          dataset: {},
+          style: { colorScheme: "" },
+          classList: {
+            add() {},
+            remove() {},
+            contains: () => false,
+            toggle: () => false,
+          },
+        },
+      };
+      const baseProps = {
+        session,
+        runId: "run-1",
+        blocked: true,
+        pollMs: 60_000,
+        aiQueueOrder: "arrival",
+      };
+      const view = mount(ScreeningBoardPage, baseProps);
+      const findBtn = (label) =>
+        view.find((n) => n.type === "button" && n.text() === label);
+      try {
+        await view.flush();
+        assert.equal(accessCalls, 0);
+
+        view.rerender({ ...baseProps, blocked: false });
+        await view.waitFor(() => findBtn("Thử lại") !== null);
+        assert.equal(accessCalls, 1);
+
+        const retryBtn = findBtn("Thử lại");
+        assert.ok(retryBtn);
+        retryBtn.props.onClick();
+
+        await view.waitFor(() => findBtn("Chạy lại AI") !== null);
+        assert.equal(accessCalls, 2);
+
+        const clickRerun = async (expectedCount) => {
+          const btn = findBtn("Chạy lại AI");
+          assert.ok(btn);
+          btn.props.onClick();
+          await view.waitFor(() => {
+            const current = findBtn("Chạy lại AI");
+            return (
+              rerunKeys.length === expectedCount &&
+              current !== null &&
+              !current.props.disabled
+            );
+          });
+        };
+
+        await clickRerun(1);
+        await clickRerun(2);
+        assert.equal(
+          rerunKeys[1],
+          rerunKeys[0],
+          "503 unknown outcome must reuse Idempotency-Key on retry",
+        );
+        await clickRerun(3);
+        assert.notEqual(
+          rerunKeys[2],
+          rerunKeys[1],
+          "409 refusal must rotate Idempotency-Key on next attempt",
+        );
+      } finally {
+        view.unmount();
+        session.clear();
+        if (prevDocument === undefined) delete globalThis.document;
+        else globalThis.document = prevDocument;
+      }
+    },
+  );
+});
+
+test("the fact search under blind scoring sees only the redacted text, in any Unicode form", async () => {
+  const realName = "Nguyễn Minh Anh";
+  const context = {
+    application_id: "app-1",
+    archived: false,
+    ai: "idle",
+    ai_reason: null,
+    criteria: [],
+    current_revision: 0,
+    evidence_policy: {
+      levels_by_citations: [3, 4, 5],
+      experience_kinds: ["work_period"],
+      skill_only_max_level: 2,
+    },
+    facts: [
+      {
+        review_id: "f-1",
+        document_id: "doc-1",
+        kind: "skill",
+        alias: null,
+        value: null,
+        quote: `${realName.normalize("NFD")} dùng Python`,
+        page: 1,
+      },
+    ],
+    history: [],
+    job: null,
+    proposal: null,
+    reason_characters: 500,
+    reviewable_facts: 0,
+    rubric_id: "rub-1",
+    rubric_version: 1,
+    unavailable_reason: null,
+  };
+
+  setBlindScoring(true);
+  const view = mount(
+    () =>
+      h(
+        BlindNameProvider,
+        { value: realName },
+        h(FactChips, {
+          context,
+          title: "Python",
+          cited: [],
+          disabled: false,
+          onChange() {},
+        }),
+      ),
+    {},
+  );
+  try {
+    const searchInput = view.find(
+      (n) => n.type === "input" && n.props.type === "search",
+    );
+    assert.ok(searchInput);
+
+    // Typing the real name must NOT match any fact in blind mode.
+    searchInput.props.onChange({ target: { value: "Nguyễn Minh Anh" } });
+    await view.flush();
+    assert.ok(view.text().includes("Không có dữ kiện khớp bộ lọc."));
+
+    // Searching the visible redacted marker finds the fact.
+    searchInput.props.onChange({ target: { value: "[đã ẩn]" } });
+    await view.flush();
+    assert.ok(view.text().includes("[đã ẩn] dùng Python"));
+
+    // Searching with NFD Vietnamese diacritics matches NFC kind label.
+    searchInput.props.onChange({
+      target: { value: "Kỹ năng".normalize("NFD") },
+    });
+    await view.flush();
+    assert.ok(view.text().includes("[đã ẩn] dùng Python"));
+  } finally {
+    view.unmount();
+    setBlindScoring(false);
+  }
+});
+
+test("the applications screen is usable again when the record changes during a request", async () => {
+  const postArrived = createDeferred();
+  const postRelease = createDeferred();
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      const isApps = req.url.startsWith("/staff/v1/applications");
+      if (req.method === "GET" && isApps) {
+        res.end(
+          JSON.stringify({
+            items: [],
+            next_after: null,
+            constraints: { reason_characters: 500 },
+          }),
+        );
+        return;
+      }
+      if (req.method === "POST" && req.url === "/staff/v1/applications") {
+        postArrived.resolve();
+        void postRelease.promise.then(() => {
+          res.end(
+            JSON.stringify({
+              application: {
+                id: "app-new",
+                candidate_id: "cand-1",
+                company_id: "comp-1",
+                company_name: "Công ty A",
+                position_id: "pos-1",
+                position_title: "Backend",
+                stage: "received",
+                stage_label: "Đã tiếp nhận",
+                revision: 1,
+                score: null,
+                archived_at: null,
+                created_at: "2026-12-20T09:00:00Z",
+                updated_at: "2026-12-20T09:00:00Z",
+              },
+            }),
+          );
+        });
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity, ticket } = makeSession(origin);
+      const authority = staffAuthorityKey(session);
+      assert.ok(authority);
+      const candidate = {
+        id: "cand-1",
+        display_name: "Nguyễn Văn A",
+        consent_status: "active",
+        archived_at: null,
+        scope_id: "scope-1",
+        privacy_epoch: "epoch-1",
+        revision: 1,
+      };
+      const access = {
+        identity,
+        permissions: [
+          "candidate.read",
+          "candidate.write",
+          "company.read",
+          "position.read",
+        ],
+      };
+      const op = {
+        kind: "create",
+        ticket,
+        key: randomUUID(),
+        authority,
+        candidateId: candidate.id,
+        scopeId: candidate.scope_id,
+        privacyEpoch: candidate.privacy_epoch,
+        selectionAtStart: null,
+        body: { candidate_id: candidate.id, position_id: "pos-1" },
+        active: false,
+        completion: null,
+      };
+      assert.equal(applicationCommands.begin(session, candidate.id, op), true);
+
+      const baseProps = {
+        session,
+        candidate,
+        access,
+        blocked: false,
+        onOpenCandidate() {},
+      };
+      const view = mount(ApplicationsWorkspace, baseProps);
+      try {
+        await view.waitFor(() =>
+          view.text().includes("Chưa có hồ sơ ứng tuyển"),
+        );
+        const retryBtn = view.find(
+          (n) => n.type === "button" && n.text() === "Thử lại thao tác",
+        );
+        assert.ok(retryBtn);
+        retryBtn.props.onClick();
+        await postArrived.promise;
+        await view.flush();
+        assert.ok(view.text().includes("Đang chờ kết quả thao tác ứng tuyển."));
+
+        // Candidate privacy_epoch changes while POST is still in flight.
+        view.rerender({
+          ...baseProps,
+          candidate: { ...candidate, privacy_epoch: "epoch-2" },
+        });
+        await view.flush();
+        postRelease.resolve();
+        await view.waitFor(() => {
+          const btn = view.find(
+            (n) =>
+              n.type === "button" && n.text().includes("Tạo hồ sơ ứng tuyển"),
+          );
+          return btn !== null && !btn.props.disabled;
+        });
+      } finally {
+        applicationCommands.purge(session);
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("a late access answer for the previous account is ignored", async () => {
+  const focusArrived = createDeferred();
+  const focusRelease = createDeferred();
+  let callsA = 0;
+  let idA = null;
+  let idB = null;
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/staff/v1/access") {
+        if (req.headers.authorization === "Bearer tok-a") {
+          callsA += 1;
+          if (callsA === 1) {
+            res.end(
+              JSON.stringify({ identity: idA, permissions: ["support.read"] }),
+            );
+            return;
+          }
+          focusArrived.resolve();
+          void focusRelease.promise.then(() => {
+            if (!res.destroyed && !res.writableEnded) {
+              res.statusCode = 503;
+              res.end("{}");
+            }
+          });
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            identity: idB,
+            permissions: ["support.read", "announcement.read"],
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const a = makeSession(origin, { login_name: "user-a", token: "tok-a" });
+      const b = makeSession(origin, { login_name: "user-b", token: "tok-b" });
+      idA = a.identity;
+      idB = b.identity;
+
+      const access = { session: a.session, recheck: async () => true };
+      let latest = null;
+      function Probe({ snapshot }) {
+        latest = useShellAccess(access, snapshot, false);
+        return null;
+      }
+
+      const snapA = {
+        state: "active",
+        message: "",
+        pending: false,
+        identity: a.identity,
+      };
+      const snapB = {
+        state: "active",
+        message: "",
+        pending: false,
+        identity: b.identity,
+      };
+
+      const view = mount(Probe, { snapshot: snapA });
+      try {
+        await view.waitFor(
+          () =>
+            latest?.activeShellAccess.state === "ready" &&
+            latest.activeShellAccess.value?.identity.user_id ===
+              a.identity.user_id,
+        );
+
+        // Trigger a manual refresh (no AbortSignal) for Account A, then switch to B.
+        const stalePromise = latest.refreshShellAccess();
+        await focusArrived.promise;
+
+        access.session = b.session;
+        view.rerender({ snapshot: snapB });
+        await view.waitFor(
+          () =>
+            latest?.activeShellAccess.state === "ready" &&
+            latest.activeShellAccess.value?.identity.user_id ===
+              b.identity.user_id,
+        );
+
+        // Account A's stale request now fails with 503: Account B must stay ready.
+        focusRelease.resolve();
+        await stalePromise;
+        await view.flush();
+        assert.equal(latest.activeShellAccess.state, "ready");
+        assert.equal(
+          latest.activeShellAccess.value?.identity.user_id,
+          b.identity.user_id,
+        );
+      } finally {
+        view.unmount();
+        a.session.clear();
+        b.session.clear();
+      }
+    },
+  );
+});
+
+test("a fact review is resent under its key only when it is unchanged", async () => {
+  const posts = [];
+  const factsBase = "/staff/v1/candidates/cand-1/pdfs/doc-1/extraction";
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.method === "GET" && req.url.startsWith(`${factsBase}/facts`)) {
+        res.end(
+          JSON.stringify({
+            facts: [
+              {
+                item: 1,
+                assertion: {
+                  kind: "skill",
+                  alias: "Python",
+                  quote: "5 năm Python",
+                  polarity: "asserted",
+                  locator: { page: 1 },
+                  quantity: null,
+                },
+                history: [],
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      if (req.method === "POST" && req.url.startsWith(`${factsBase}/facts/1`)) {
+        const body = await readJson(req);
+        posts.push({ key: req.headers["idempotency-key"], body });
+        if (posts.length <= 2) {
+          res.statusCode = 503;
+          res.end(
+            JSON.stringify({
+              code: "DATABASE_UNAVAILABLE",
+              message: "Tạm bận.",
+            }),
+          );
+          return;
+        }
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      const view = mount(PdfFacts, {
+        session,
+        target: { candidate_id: "cand-1", revision: 1 },
+        documentId: "doc-1",
+        canWrite: true,
+        goTo() {},
+      });
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "button" &&
+                n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+            ) !== null,
+        );
+
+        const confirmBtn = () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+          );
+        const rejectBtn = () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.props["aria-label"] === "Loại: Kỹ năng Python",
+          );
+
+        confirmBtn().props.onClick();
+        await view.waitFor(
+          () => posts.length === 1 && !confirmBtn().props["aria-disabled"],
+        );
+
+        confirmBtn().props.onClick();
+        await view.waitFor(
+          () => posts.length === 2 && !confirmBtn().props["aria-disabled"],
+        );
+        assert.equal(posts[1].key, posts[0].key);
+        assert.equal(posts[1].body.decision, "confirmed");
+
+        rejectBtn().props.onClick();
+        await view.waitFor(() => posts.length === 3);
+        assert.equal(posts[2].body.decision, "rejected");
+        assert.notEqual(
+          posts[2].key,
+          posts[1].key,
+          "changing decision after 503 must mint a fresh Idempotency-Key",
+        );
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("an assessment is resent under its key only when it is unchanged", async () => {
+  const posts = [];
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (
+        req.method === "GET" &&
+        req.url === "/staff/v1/applications/app-1/assessments"
+      ) {
+        res.end(
+          JSON.stringify({
+            application_id: "app-1",
+            archived: false,
+            ai: "idle",
+            ai_reason: null,
+            criteria: [
+              {
+                key: "python",
+                title: "Python",
+                description: "Python",
+                weight: "100",
+                mandatory: null,
+                levels: [1, 2, 3, 4, 5].map((level) => ({
+                  level,
+                  description: `Mức ${String(level)}`,
+                })),
+              },
+            ],
+            current_revision: 0,
+            evidence_policy: {
+              levels_by_citations: [3, 4, 5],
+              experience_kinds: ["work_period"],
+              skill_only_max_level: 2,
+            },
+            facts: [],
+            history: [],
+            job: null,
+            proposal: null,
+            reason_characters: 500,
+            reviewable_facts: 0,
+            rubric_id: "rub-1",
+            rubric_version: 1,
+            unavailable_reason: null,
+          }),
+        );
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url === "/staff/v1/applications/app-1/assessments"
+      ) {
+        const body = await readJson(req);
+        posts.push({ key: req.headers["idempotency-key"], body });
+        if (posts.length <= 2) {
+          res.statusCode = 503;
+          res.end(
+            JSON.stringify({
+              code: "DATABASE_UNAVAILABLE",
+              message: "Tạm bận.",
+            }),
+          );
+          return;
+        }
+        res.end(JSON.stringify({ assessment: { id: "rev-1" } }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      let latest = null;
+      function Probe() {
+        latest = useAssessmentDraft(session, "app-1", 0);
+        return null;
+      }
+
+      const view = mount(Probe, {});
+      try {
+        await view.waitFor(() => latest?.context !== null);
+        latest.setEvidence("python", true);
+        latest.setLevel("python", 3);
+        await view.flush();
+
+        await latest.save();
+        await view.flush();
+        await latest.save();
+        await view.flush();
+        assert.equal(posts.length, 2);
+        assert.equal(posts[1].key, posts[0].key);
+        assert.equal(posts[0].body.ratings[0].level, 3);
+
+        latest.setLevel("python", 4);
+        await view.flush();
+        await latest.save();
+        await view.flush();
+        assert.equal(posts.length, 3);
+        assert.equal(posts[2].body.ratings[0].level, 4);
+        assert.notEqual(
+          posts[2].key,
+          posts[1].key,
+          "editing ratings after 503 must mint a fresh Idempotency-Key",
+        );
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("position and company commands keep their key after a timeout or throttle", async () => {
+  // Part A: usePositionCommandRunner
+  const posSession = makeSession("http://127.0.0.1:1").session;
+  const posAuthority = staffAuthorityKey(posSession);
+  assert.ok(posAuthority);
+  const posKeys = [];
+  const statuses = [408, 429, 400];
+  let posRunner = null;
+  function PositionProbe() {
+    posRunner = usePositionCommandRunner({
+      session: posSession,
+      authority: posAuthority,
+      scopeKey: "scope-pos-1",
+      store: new Map(),
+      selected: "pos-1",
+      canWrite: true,
+      conflict: false,
+      aliveRef: { current: true },
+      viewRef: { current: 1 },
+      currentSelectedRef: { current: "pos-1" },
+      writeAllowedRef: { current: true },
+      restoredRef: { current: undefined },
+      onPositionSaved() {},
+      onCreated() {},
+      onSourceSaved() {},
+      onRubricSaved() {},
+      onClearCommandUi() {},
+      onSetReport() {},
+      onSetConflict() {},
+      onRestoreConflict() {},
+      onSetLoading() {},
+      onSetMessage() {},
+      onSetSuccess() {},
+      onSetRestoredResult() {},
+      onRefresh() {},
+    });
+    return null;
+  }
+
+  const posView = mount(PositionProbe, {});
+  try {
+    await posRunner.send(async (key) => {
+      posKeys.push(key);
+      const status = statuses.shift() ?? 400;
+      throw new RequestFailure(status, "Thử lại.");
+    });
+    await posView.flush();
+    assert.equal(posRunner.uncertain, true);
+    assert.equal(posRunner.hasPendingCommand, true);
+
+    await posRunner.send();
+    await posView.flush();
+    assert.equal(posRunner.uncertain, true);
+    assert.equal(posRunner.hasPendingCommand, true);
+    assert.equal(posKeys[1], posKeys[0]);
+
+    await posRunner.send();
+    await posView.flush();
+    assert.equal(posRunner.uncertain, false);
+    assert.equal(posRunner.hasPendingCommand, false);
+    assert.equal(posKeys[2], posKeys[0]);
+  } finally {
+    posView.unmount();
+    posSession.clear();
+  }
+
+  // Part B: useCompanyWorkspace
+  const compKeys = [];
+  const compStatuses = [408, 429, 422, 200];
+  let compIdentity = null;
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/staff/v1/access") {
+        res.end(
+          JSON.stringify({
+            identity: compIdentity,
+            permissions: ["company.read", "company.write"],
+          }),
+        );
+        return;
+      }
+      if (req.method === "GET" && req.url.startsWith("/staff/v1/companies")) {
+        res.end(
+          JSON.stringify({
+            items: [],
+            next_after: null,
+            constraints: {
+              name_characters: 200,
+              location_characters: 200,
+              email_characters: 160,
+              phone_characters: 40,
+              search_characters: 120,
+              max_page_size: 50,
+            },
+          }),
+        );
+        return;
+      }
+      if (req.url.startsWith("/staff/v1/company-owners")) {
+        res.end(JSON.stringify({ items: [], next_after: null }));
+        return;
+      }
+      if (req.method === "POST" && req.url === "/staff/v1/companies") {
+        compKeys.push(req.headers["idempotency-key"]);
+        const status = compStatuses.shift() ?? 200;
+        res.statusCode = status;
+        res.end(
+          JSON.stringify(
+            status === 200
+              ? {
+                  company: {
+                    id: "comp-1",
+                    name: "Công ty Thử",
+                    office_location: null,
+                    contact_email: null,
+                    contact_phone: null,
+                    recruiter_owner_id: null,
+                    revision: 1,
+                    archived_at: null,
+                  },
+                  duplicate_suggestions: [],
+                }
+              : {
+                  code: "COMPANY_TEMP_ERROR",
+                  message: "Chưa lưu được.",
+                  field: null,
+                  action: null,
+                },
+          ),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity } = makeSession(origin);
+      compIdentity = identity;
+      const access = {
+        configuration: {
+          company_ui: { session_recheck_ms: 60_000, data_refresh_ms: 60_000 },
+        },
+      };
+      let workspace = null;
+      function CompanyProbe() {
+        workspace = useCompanyWorkspace({
+          session,
+          access,
+          selectedId: null,
+          onSelect() {},
+          blocked: false,
+        });
+        return null;
+      }
+
+      const view = mount(CompanyProbe, {});
+      try {
+        await view.waitFor(
+          () => workspace?.canWrite === true && workspace.page !== null,
+        );
+        workspace.open("create");
+        await view.flush();
+        workspace.setDraft({ ...draftOf(null), name: "Công ty Thử" });
+        await view.flush();
+
+        await workspace.submit();
+        await view.flush();
+        assert.equal(workspace.uncertain, true);
+
+        await workspace.submit();
+        await view.flush();
+        assert.equal(workspace.uncertain, true);
+        assert.equal(compKeys[1], compKeys[0]);
+
+        await workspace.submit();
+        await view.flush();
+        assert.equal(workspace.uncertain, false);
+        assert.equal(compKeys[2], compKeys[0]);
+
+        await workspace.submit();
+        await view.flush();
+        assert.equal(compKeys.length, 4);
+        assert.notEqual(
+          compKeys[3],
+          compKeys[0],
+          "definitive 422 refusal must rotate Idempotency-Key on next attempt",
+        );
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});

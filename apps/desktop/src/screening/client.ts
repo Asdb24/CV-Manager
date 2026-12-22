@@ -1,4 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { CandidateCreate } from "../candidates/client";
@@ -59,9 +60,8 @@ function received<T>(result: Result<T>): T {
         ? `${record.message} ${detail}`
         : record.message
       : lost;
-  // A 4xx answer stored nothing; a timeout, throttle or 5xx leaves it unknown.
   const status = result.response.status;
-  const refused = status >= 400 && status < 500 && ![408, 429].includes(status);
+  const refused = status >= 400 && !outcomeUnknown(status);
   throw new IntakeError(code, message, refused);
 }
 
@@ -212,6 +212,34 @@ export async function runAi(
         },
       ),
   );
+}
+
+/** Keys of AI requests from the board whose outcome is not known, by run and application. */
+const boardRunKeys = new WeakMap<MemorySessionState, Map<string, string>>();
+
+/**
+ * Ask the AI for one row of the board. The board's button and its queue both send this
+ * request, so they share its key: after an unknown outcome it is resent under the same
+ * key, also after leaving the board and coming back, and never queues a second job.
+ */
+export async function runBoardAi(
+  session: MemorySessionState,
+  runId: string,
+  applicationId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const keys = boardRunKeys.get(session) ?? new Map<string, string>();
+  boardRunKeys.set(session, keys);
+  const id = `${runId}:${applicationId}`;
+  const key = keys.get(id) ?? crypto.randomUUID();
+  keys.set(id, key);
+  try {
+    await runAi(session, runId, applicationId, key, signal);
+    keys.delete(id);
+  } catch (error) {
+    if (error instanceof IntakeError && error.refused) keys.delete(id);
+    throw error;
+  }
 }
 
 /** The largest PDF an upload accepts. */

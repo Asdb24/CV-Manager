@@ -15,6 +15,7 @@ import {
   type CompanyRestoreCommand,
   type StaffAccess,
 } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "./access";
 import { describeRestore } from "../restore-summary";
@@ -524,7 +525,8 @@ export function useCompanyWorkspace({
       if (!isCurrent()) return;
       const failure = companyFailure(error);
       setFormError(failure.record);
-      if (failure.status > 0 && failure.status < 500) setUncertain(false);
+      const unknown = outcomeUnknown(failure.status);
+      if (!unknown) setUncertain(false);
       if (failure.status === 409 && operation.id) {
         const companyId = operation.id;
         try {
@@ -544,7 +546,7 @@ export function useCompanyWorkspace({
         if (command.current === operation) command.current = null;
         if (remembered.get(operation.target) === operation)
           remembered.delete(operation.target);
-      } else if (failure.status === 0 || failure.status >= 500) {
+      } else if (unknown) {
         setUncertain(true);
       } else {
         command.current = null;

@@ -492,6 +492,7 @@ export function loadTsxModule(relOrAbsPath) {
       return JsxRuntime;
     if (spec === "radix-ui") return radixMock;
     if (spec.endsWith(".css")) return {};
+    if (spec.includes("?worker") || spec.includes("?url")) return "";
     const local = resolveTsFile(abs, spec);
     return local ? loadTsxModule(local) : req(spec);
   };

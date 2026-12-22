@@ -5,6 +5,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   positionRecord,
@@ -168,7 +169,7 @@ export function usePositionCommandRunner({
       } else {
         const error = outcome.error;
         const unknown =
-          !(error instanceof RequestFailure) || error.status >= 500;
+          !(error instanceof RequestFailure) || outcomeUnknown(error.status);
         if (!unknown) map.delete(scopeKey);
         setUncertain(unknown);
         onSetMessage(

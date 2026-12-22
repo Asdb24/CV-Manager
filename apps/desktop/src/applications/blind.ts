@@ -83,14 +83,16 @@ export function withoutName(
   text: string,
   name: string | null | undefined,
 ): string {
-  let out = text;
-  for (const form of nameForms(name)) {
+  const forms = nameForms(name);
+  if (forms.length === 0) return text;
+  let out = text.normalize("NFC");
+  for (const form of forms) {
     const escaped = form
       .split(/\s+/u)
       .map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
     out = out.replace(
       new RegExp(
-        `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
+        `(?<![\\p{L}\\p{N}\\p{M}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
         "giu",
       ),
       HIDDEN,
@@ -102,7 +104,12 @@ export function withoutName(
 /** The name as recorded and, if it ends with a note in brackets ("(giả định)"), without it:
  * a CV names the person without the note. The longer form first. */
 function nameForms(name: string | null | undefined): string[] {
-  const full = (name ?? "").trim().split(/\s+/u).filter(Boolean).join(" ");
+  const full = (name ?? "")
+    .normalize("NFC")
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .join(" ");
   const bare = full.replace(/\s*\([^()]*\)$/u, "").trim();
   return [full, bare].filter(
     (form, index, all) => form !== "" && all.indexOf(form) === index,
@@ -153,19 +160,34 @@ function findQuote(
   text: string,
   quote: string,
 ): { start: number; end: number } | null {
-  const words = quote.trim().split(/\s+/).filter(Boolean);
+  const words = quote.normalize("NFC").trim().split(/\s+/u).filter(Boolean);
   if (words.length === 0) return null;
   const escaped = words.map((word) =>
-    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
   );
   // Whole words only, as the server places a quote: "Java" is not inside "JavaScript".
-  const match = new RegExp(
-    `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
     "u",
-  ).exec(text);
-  return match
-    ? { start: match.index, end: match.index + match[0].length }
-    : null;
+  );
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (const cluster of text.matchAll(/(?:\P{M}\p{M}*|\p{M}+)/gu)) {
+    const piece = cluster[0].normalize("NFC");
+    const from = cluster.index;
+    const to = from + cluster[0].length;
+    for (let i = 0; i < piece.length; i += 1) {
+      starts.push(from);
+      ends.push(to);
+    }
+    folded += piece;
+  }
+  const match = pattern.exec(folded);
+  if (!match) return null;
+  const start = starts[match.index];
+  const end = ends[match.index + match[0].length - 1];
+  return start !== undefined && end !== undefined ? { start, end } : null;
 }
 
 export class BlindRequestError extends Error {

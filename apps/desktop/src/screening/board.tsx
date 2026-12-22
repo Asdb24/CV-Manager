@@ -18,7 +18,12 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { ConfirmedTable, ESTIMATE_LABEL, PendingTable } from "./board-tables";
-import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
+import {
+  getBoard,
+  runBoardAi,
+  type BoardRow,
+  type ScreeningBoard,
+} from "./client";
 import {
   aiBatchProgress,
   aiBatchProgressText,
@@ -110,6 +115,7 @@ export function ScreeningBoardPage({
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const noticeLine = useRef<HTMLParagraphElement>(null);
@@ -184,22 +190,25 @@ export function ScreeningBoardPage({
   }, [session, runId, blocked, pollMs, attempt]);
 
   useEffect(() => {
+    if (blocked) return;
     const controller = new AbortController();
     void readStaffAccess(session, controller.signal).then(
       (access) => {
+        if (controller.signal.aborted) return;
         setCanWrite(
           staffAccessMatches(session, access) &&
             access.permissions.includes("candidate.write"),
         );
       },
       () => {
+        if (controller.signal.aborted) return;
         setCanWrite(false);
       },
     );
     return () => {
       controller.abort();
     };
-  }, [session]);
+  }, [session, blocked, accessAttempt]);
 
   const board = state.kind === "loading" ? null : state.board;
   const sourceId = board?.run.source?.id ?? null;
@@ -239,13 +248,14 @@ export function ScreeningBoardPage({
   }, [intakeActive, queueBusy]);
 
   async function rerun(row: BoardRow) {
+    if (rerunning !== null) return;
     setRerunning(row.application_id);
     setNotice(
       `Đang gửi yêu cầu AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}…`,
     );
     noticeLine.current?.focus();
     try {
-      await runAi(session, runId, row.application_id, crypto.randomUUID());
+      await runBoardAi(session, runId, row.application_id);
       setNotice(
         `Đã xếp hàng AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}.`,
       );
@@ -355,6 +365,7 @@ export function ScreeningBoardPage({
               variant="outline"
               onClick={() => {
                 setAttempt((value) => value + 1);
+                setAccessAttempt((value) => value + 1);
               }}
             >
               Thử lại
