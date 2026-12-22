@@ -217,6 +217,20 @@ export function forgetDamage(files?: readonly string[]): void {
   else knownDamaged.clear();
 }
 
+// The files the running import takes from a scan's results; null for a download or a pack import.
+// Kept here, not in the panel: the import goes on when the panel closes, and the panel that
+// hears its end must still know which files it covered.
+let foundImport: readonly string[] | null = null;
+
+/** Says what the job about to start covers, and answers what was said before. */
+export function coverFoundImport(
+  files: readonly string[] | null,
+): readonly string[] | null {
+  const before = foundImport;
+  foundImport = files;
+  return before;
+}
+
 /** After a job that succeeded: AI needs both models, and a file import may bring only one. */
 export function doneMessage(status: ModelsStatus | null): string {
   const left = status?.models.filter((item) => item.state !== "ready") ?? [];
@@ -247,11 +261,11 @@ export function scanLabel(progress: ScanProgress): string {
   return drive ? `Đang quét ổ ${drive}…` : "Đang quét các ổ đĩa…";
 }
 
-/** After a drive scan ends: how many of the missing models were found on this machine. */
-export function scanMessage(found: number, missing: number): string {
+/** After a drive scan ends: how many of the models still lacking were found on this machine. */
+export function scanMessage(found: number, lacking: number): string {
   if (found <= 0) return "Không thấy mô hình nào trên các ổ đĩa của máy.";
-  if (found >= missing) return "Đã tìm thấy đủ mô hình trên máy.";
-  return `Tìm thấy ${String(found)} trong ${String(missing)} mô hình còn thiếu. Phần còn lại cần tải về.`;
+  if (found >= lacking) return "Đã tìm thấy đủ mô hình trên máy.";
+  return `Tìm thấy ${String(found)} trong ${String(lacking)} mô hình còn cần. Phần còn lại cần tải về hoặc nhập.`;
 }
 
 /** After a check of every file (`status(true)`): what it found, in a sentence. */

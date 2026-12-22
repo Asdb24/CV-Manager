@@ -83,7 +83,7 @@ test("scan progress and outcomes read as clear Vietnamese", () => {
   assert.equal(scanMessage(1, 1), "Đã tìm thấy đủ mô hình trên máy.");
   assert.equal(
     scanMessage(1, 2),
-    "Tìm thấy 1 trong 2 mô hình còn thiếu. Phần còn lại cần tải về.",
+    "Tìm thấy 1 trong 2 mô hình còn cần. Phần còn lại cần tải về hoặc nhập.",
   );
   assert.equal(
     scanMessage(0, 2),

@@ -424,6 +424,25 @@ def test_scan_ignores_matching_names_with_wrong_size(layout: Layout, tmp_path: P
     assert result["folders"] >= 2
 
 
+def test_scan_passes_over_unfinished_downloads(layout: Layout, tmp_path: Path) -> None:
+    # Some tools reserve the full size before the content is there.
+    home = tmp_path / "home"
+    blobs = home / ".ollama" / "models" / "blobs"
+    blobs.mkdir(parents=True)
+    size = len(FILES["ai1"][1])
+    (blobs / "sha256-0a-partial").write_bytes(bytes(size))
+    (blobs / "model.gguf.CRDOWNLOAD").write_bytes(bytes(size))
+    (blobs / "aria.gguf").write_bytes(bytes(size))
+    (blobs / "aria.gguf.aria2").write_bytes(b"control")
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    good = drive / "good.gguf"
+    good.write_bytes(FILES["ai1"][1])
+
+    result = models.scan(layout, roots=[drive], home=home)
+    assert result["found"] == [{"role": "ai1", "path": str(good)}]
+
+
 def test_scan_skips_app_data_and_root_system_folders_but_not_nested_windows(
     layout: Layout, tmp_path: Path
 ) -> None:
@@ -640,6 +659,17 @@ def test_import_files_partial_renamed_invalid_and_corrupt(layout: Layout, tmp_pa
     ]
     assert one.read_bytes() == FILES["ai1"][1]
     assert two.read_bytes() == FILES["ai2"][1]
+
+
+def test_a_wrong_file_does_not_keep_the_other_model_out(layout: Layout, tmp_path: Path) -> None:
+    bad = tmp_path / "bad.bin"
+    bad.write_bytes(b"Z" * len(FILES["ai1"][1]))
+    good = tmp_path / "good.bin"
+    good.write_bytes(FILES["ai2"][1])
+    with pytest.raises(StandaloneError, match="^MODEL_DIGEST_MISMATCH$"):
+        models.import_files(layout, {"ai1": bad, "ai2": good})
+    assert states(layout) == {"ai1": "missing", "ai2": "ready"}
+    assert not list(layout.models.glob("*.import"))
 
 
 def test_cli_models_import_files_and_scan(

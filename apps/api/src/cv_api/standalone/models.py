@@ -168,6 +168,8 @@ def _same_file(first: Path, second: Path) -> bool:
 def _import_sources(
     layout: Layout, all_models: list[Model], sources: dict[str, Path]
 ) -> dict[str, Any]:
+    """Copy and check each source. One whose content is wrong does not keep the others out: it
+    is told at the end."""
     selected = [m for m in all_models if m.role in sources]
     wanted = [m for m in selected if not intact(layout, m)]
     for model in wanted:
@@ -190,6 +192,7 @@ def _import_sources(
             _room(layout, needed - sum(part.stat().st_size for part in partials))
             for part in partials:
                 part.unlink()
+    mismatched = False
     for model in wanted:
         pending = layout.models / (model.file + ".import")
         done = 0
@@ -200,9 +203,17 @@ def _import_sources(
                 if done % REPORT_EVERY < CHUNK:
                     report(file=model.file, done=done, total=model.bytes)
         report(file=model.file, done=model.bytes, total=model.bytes)
-        _finish(model, pending, layout.models / model.file)
+        try:
+            _finish(model, pending, layout.models / model.file)
+        except StandaloneError as error:
+            if error.code != "MODEL_DIGEST_MISMATCH":
+                raise
+            mismatched = True
+            continue
         # An unfinished download of the same file is of no use any more.
         (layout.models / (model.file + ".part")).unlink(missing_ok=True)
+    if mismatched:
+        raise StandaloneError("MODEL_DIGEST_MISMATCH")
     return state(layout)
 
 
@@ -338,8 +349,27 @@ DRIVE_FIXED = 3
 CLOUD_ONLY_ATTRIBUTES = 0x1000 | 0x40000 | 0x400000
 # System folders skipped only directly under a drive root, never when nested elsewhere.
 SKIP_ROOT_DIRS = frozenset({"windows", "$recycle.bin", "system volume information"})
+# Names a download tool gives a file it has not finished: some reserve the full size up front,
+# so the size alone would offer it (Ollama's blobs end in "-partial").
+UNFINISHED_SUFFIXES = (
+    "-partial",
+    ".partial",
+    ".part",
+    ".incomplete",
+    ".crdownload",
+    ".download",
+    ".opdownload",
+    ".tmp",
+    ".!ut",
+    ".import",
+)
 # Minimum interval between scan progress lines (at most about two lines per second).
 SCAN_REPORT_INTERVAL = 0.5
+
+
+def _unfinished(path: Path) -> bool:
+    """Whether a download tool still marks this file as not finished."""
+    return path.name.casefold().endswith(UNFINISHED_SUFFIXES) or os.path.lexists(f"{path}.aria2")
 
 
 def _cloud_only(info: object) -> bool:
@@ -488,7 +518,7 @@ def scan(
                         if not roles or _cloud_only(info):
                             continue
                         candidate = Path(entry.path)
-                        if not _plain_file(candidate):
+                        if _unfinished(candidate) or not _plain_file(candidate):
                             continue
                         role = roles.pop(0)
                         if not roles:

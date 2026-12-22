@@ -4,6 +4,7 @@ import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
 import { focusLost } from "../focus";
 import {
+  coverFoundImport,
   doneMessage,
   forgetDamage,
   foundFileMessage,
@@ -58,9 +59,8 @@ export function ModelsPanel({
   const busyRef = useRef(false);
   const scanningRef = useRef(false);
   const userCancelledScan = useRef(false);
-  const missingRef = useRef(0);
-  // The files being taken from a scan's results, while that import runs.
-  const foundImport = useRef<string[] | null>(null);
+  // Missing or damaged: a scan that finds every missing file still leaves a damaged one.
+  const lackingRef = useRef(0);
   const autoScanned = useRef(false);
   const goneRef = useRef(false);
   const autoScanRef = useRef(autoScan);
@@ -92,9 +92,7 @@ export function ModelsPanel({
   }, [busy]);
 
   const applyStatus = useCallback((next: ModelsStatus) => {
-    missingRef.current = next.models.filter(
-      (m) => m.state === "missing",
-    ).length;
+    lackingRef.current = next.models.filter((m) => m.state !== "ready").length;
     setStatus(next);
     const readyRoles = new Set(
       next.models.filter((m) => m.state === "ready").map((m) => m.role),
@@ -163,8 +161,7 @@ export function ModelsPanel({
     void Promise.all([
       modelsClient.listen(setProgress, (done) => {
         ended.current += 1;
-        const taken = foundImport.current;
-        foundImport.current = null;
+        const taken = coverFoundImport(null);
         busyRef.current = false;
         setBusy(false);
         setProgress(null);
@@ -189,7 +186,7 @@ export function ModelsPanel({
           const items = done.result?.found ?? [];
           setFound(items);
           if (!busyRef.current) {
-            setMessage(scanMessage(items.length, missingRef.current));
+            setMessage(scanMessage(items.length, lackingRef.current));
           }
         } else if (done.code === "MODELS_SCAN_CANCELLED") {
           if (!busyRef.current)
@@ -245,7 +242,7 @@ export function ModelsPanel({
   ) {
     setMessage("");
     userCancelledScan.current = false;
-    foundImport.current = taken;
+    const before = coverFoundImport(taken);
     busyRef.current = true;
     setBusy(true);
     // The button just pressed is now disabled: focus goes where the progress is told.
@@ -258,14 +255,15 @@ export function ModelsPanel({
       setScanning(false);
       setScanProgress(null);
     } catch (error) {
-      if (goneRef.current) return;
       const code = (error as Error).message;
-      // Already running (started on an earlier visit): its progress and its end still come.
+      // Already running (started on an earlier visit): what it covers stands, and its progress
+      // and its end still come.
+      coverFoundImport(code === "MODELS_BUSY" ? before : null);
+      if (goneRef.current) return;
       if (code !== "MODELS_BUSY") {
         busyRef.current = false;
         setBusy(false);
       }
-      foundImport.current = null;
       setMessage(modelMessage(code));
     }
   }

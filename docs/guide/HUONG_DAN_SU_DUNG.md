@@ -97,7 +97,7 @@ Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng
    - **Nhập từ thư mục** rồi bấm **Nhập** để chép từ USB hoặc một thư mục có sẵn;
    - **Để sau** (hoặc **Vào phần mềm, tiếp tục chạy nền** khi đang tải hay nhập; **Bắt đầu sử
      dụng** nếu hai mô hình đã có đủ), hay chọn mục bất kỳ ở thanh bên để vào làm việc. Rời màn
-     không dừng việc đang tải hay nhập.
+     không dừng việc đang tải hay nhập, nhưng dừng việc quét máy.
 
 Nếu quản trị viên thực ra đã được tạo (ví dụ mất phản hồi giữa chừng), ứng dụng chuyển sang màn
 đăng nhập và hiện "Bản cài này đã có quản trị viên. Hãy đăng nhập."
@@ -1144,14 +1144,16 @@ Có ba cách lấy mô hình:
    hình vào USB hoặc thư mục trên máy, gõ đường dẫn vào ô **Nhập từ thư mục** (ví dụ
    `E:\CV-Manager-models`), rồi bấm **Nhập**.
 
-Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
+Khi đã có đủ hai mô hình, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
+(vài giây)." Nếu máy chỉ có sẵn một mô hình, màn hình ghi còn thiếu một; hãy tải hoặc nhập nốt.
 
 Bấm **Kiểm tra tệp** để kiểm tra mã của từng tệp. Việc này có thể mất một đến vài phút. Kết quả
 là "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.", "Còn thiếu tệp mô hình." hoặc "Có n tệp
 hỏng…". Tệp hỏng thì tải hoặc nhập lại để thay.
 
 Trong lúc đang tải hoặc nhập, bạn có thể rời màn Cài đặt. Khi quay lại, tiến độ và nút **Dừng**
-vẫn hiện.
+vẫn hiện. Riêng việc quét máy thì dừng khi bạn rời màn và kết quả quét không được giữ; quay lại thì
+bấm **Quét máy tìm mô hình** lần nữa.
 
 ### Sao lưu và khôi phục (chỉ quản trị viên, bản đã cài)
 

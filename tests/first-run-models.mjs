@@ -339,7 +339,7 @@ test("scan finding one model shows its path and Dùng bản có trên máy calls
     assert.ok(view.find((n) => n.type === "code" && n.text() === foundPath));
     assert.match(
       view.find((n) => n.props.role === "status").text(),
-      /Tìm thấy 1 trong 2 mô hình còn thiếu/u,
+      /Tìm thấy 1 trong 2 mô hình còn cần/u,
     );
     const useBtn = findButton(view, "Dùng bản có trên máy");
     assert.equal(useBtn.props["data-variant"], "default");
@@ -502,6 +502,47 @@ test("one model taken from the machine still says the other is missing", async (
     assert.ok(!view.text().includes("AI sẵn sàng"));
     assert.ok(findButton(view, "Để sau"));
     assert.equal(findButton(view, "Dùng bản có trên máy"), null);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("a damaged model stays damaged when the panel is reopened during an import of the other", async () => {
+  const tauri = installTauri({ status: twoModels("missing", "ready") });
+  let view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => findButton(view, "Kiểm tra tệp") !== null);
+    await settle(view);
+    tauri.setStatus(twoModels("missing", "damaged"));
+    findButton(view, "Kiểm tra tệp").props.onClick();
+    await view.waitFor(() => view.text().includes("Tệp hỏng"));
+    // The quick status compares sizes only.
+    tauri.setStatus(twoModels("missing", "ready"));
+    findButton(view, "Quét máy tìm mô hình").props.onClick();
+    await settle(view);
+    tauri.emit("models-scan-done", {
+      ok: true,
+      code: null,
+      result: { found: [{ role: "ai1", path: "D:\\a.gguf" }], folders: 10 },
+    });
+    await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
+    // The scan looks for missing files only: the damaged one still needs a replacement.
+    assert.ok(view.text().includes("Tìm thấy 1 trong 2 mô hình còn cần"));
+    findButton(view, "Dùng bản có trên máy").props.onClick();
+    await settle(view);
+    view.unmount();
+    tauri.setStatus(twoModels("missing", "ready", true));
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    tauri.emit("models-done", {
+      ok: true,
+      code: null,
+      result: twoModels("ready", "ready"),
+    });
+    await view.waitFor(() => view.text().includes("còn thiếu 1"));
+    assert.ok(view.text().includes("Tệp hỏng"));
+    assert.ok(!view.text().includes("AI sẵn sàng"));
   } finally {
     view.unmount();
     tauri.cleanup();

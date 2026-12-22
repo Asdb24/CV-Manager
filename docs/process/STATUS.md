@@ -191,7 +191,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 ### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80; 14/12–21/12/2026)
 
-PR #63 vẫn còn mở; PR #79 đã đóng không merge. Head schema hiện tại: `0064_password_change`.
+PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0064_password_change`.
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính

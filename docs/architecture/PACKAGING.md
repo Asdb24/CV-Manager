@@ -319,12 +319,15 @@ sự kiện (`src-tauri/src/models.rs`, quyền nghe sự kiện cấp riêng ch
   tải; dừng khi số byte vượt manifest; kiểm dung lượng trống trước; tên tệp đích lấy từ manifest;
   ghi `.part`, băm toàn tệp, rồi mới đổi tên. 401 hoặc 403 kèm `GatedRepo` hay `RepoNotFound` thành
   mã lỗi riêng, kèm chỉ dẫn dùng nút nhập.
-- Nhập: chỉ hai tên tệp trong manifest, không theo symlink hay junction, kiểm số byte trước khi
-  chép, chép qua tên tạm, kiểm băm, đổi tên.
+- Nhập: `models-import` lấy đúng hai tên tệp trong manifest từ một thư mục; `models-import-files` lấy
+  từng tệp do lần quét tìm thấy, tên nguồn là gì cũng được. Cả hai không theo symlink hay junction,
+  kiểm số byte trước khi chép, chép qua tên tạm, kiểm băm, rồi đổi sang tên trong manifest. Một tệp
+  sai băm không chặn tệp kia.
 - Quét máy: tìm các mô hình còn thiếu trong gói `CV-Manager-models` ở gốc ổ, thư mục người dùng, rồi
-  các ổ cố định và ổ rời. Chỉ so tên, số byte và thuộc tính, không mở tệp; bỏ qua symlink, junction,
-  thư mục dữ liệu của ứng dụng, `Windows`, `$Recycle.Bin`, `System Volume Information` và tệp chỉ có
-  trên đám mây. Dùng bản tìm thấy nghĩa là chép vào thư mục dữ liệu rồi kiểm băm; tệp gốc giữ nguyên.
+  các ổ cố định và ổ rời. Gói thì tìm đúng tên và số byte; nơi khác chỉ so số byte (tệp đã đổi
+  tên vẫn tìm được). Không mở tệp; bỏ qua symlink, junction, thư mục dữ liệu của ứng dụng, `Windows`,
+  `$Recycle.Bin`, `System Volume Information` ở gốc ổ, tệp chỉ có trên đám mây và tệp mang tên đang tải
+  dở (`-partial`, `.crdownload`, có `.aria2` đi kèm…). Dùng bản tìm thấy nghĩa là chép vào thư mục dữ liệu rồi kiểm băm; tệp gốc giữ nguyên.
 - Lần đầu: sau khi tạo quản trị viên, màn "Thêm AI đề xuất điểm" tự quét một lần rồi cho chọn dùng
   bản có sẵn, tải, nhập hoặc để sau. Rời màn thì dừng quét, không dừng tải hay nhập.
 - Giao diện: mục "Mô hình AI" cho quản trị viên với trạng thái, dung lượng cần, giấy phép từng mô

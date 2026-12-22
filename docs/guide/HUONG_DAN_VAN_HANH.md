@@ -387,7 +387,7 @@ Cách ứng dụng tải:
 - Bấm **Dừng** hoặc mất mạng giữa chừng: phần đã tải được giữ. Bấm **Tải về** lần sau để tải tiếp
   từ chỗ đã dừng.
 - Tệp đã có và nguyên vẹn thì không tải lại. Vì vậy trước khi tải, ứng dụng kiểm mã từng tệp đang
-  có; lúc này màn hình hiện "Đang kiểm tra {tệp}: {n}%".
+  có; lúc này màn hình hiện "Đang kiểm tra {tệp}…" và phần trăm ở dòng dưới.
 
 ### Cách 2: quét máy tìm mô hình hoặc nhập từ USB
 
@@ -403,8 +403,9 @@ mô hình (ví dụ đã tải bằng LM Studio hay chép sẵn trên USB).
    - Không thấy, hoặc muốn nhập trực tiếp từ một thư mục: gõ đường dẫn thư mục chứa đủ hai tệp vào
      ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm **Nhập**.
 3. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
-   sang tên thật. Xong thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
-   (vài giây)."
+   sang tên thật. Khi đã có đủ hai mô hình thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra
+   tiếp theo của ứng dụng (vài giây)." Nếu mới có một mô hình thì hiện "Đã đưa vào phần mềm. AI cần
+   đủ hai mô hình, còn thiếu 1: bấm “Tải về” hoặc nhập từ thư mục."; hãy tải hoặc nhập nốt.
 
 Lưu ý khi nhập:
 
@@ -460,6 +461,12 @@ khởi động mô hình.
 - "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong." — chép lại tệp.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút." — chờ AI chạy
   xong rồi thử lại.
+- "Không thấy mô hình nào trên các ổ đĩa của máy." — tải về, hoặc gõ đường dẫn vào ô **Nhập từ thư
+  mục**. Lần quét không xem ổ mạng, tệp đang tải dở và tệp chỉ có trên đám mây.
+- "Tệp tìm thấy không khớp mã kiểm tra nên không dùng được. Hãy tải về." — tệp trên máy không phải
+  đúng phiên bản ứng dụng cần. Nếu lần quét tìm thấy cả hai mô hình thì mô hình đúng vẫn được giữ.
+- "Tệp tìm thấy đã bị chuyển chỗ, xóa hoặc thay đổi. Hãy quét lại hoặc tải về." — cắm lại USB nếu đã
+  rút, rồi quét lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — chờ việc đang chạy xong.
 - "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp." — bạn đã bấm **Dừng**.
 - "Không hoàn tất được (mã {mã})." — lỗi khác. Ghi lại mã và xem [mục 9](#9-nhật-ký-và-khi-gặp-sự-cố).
