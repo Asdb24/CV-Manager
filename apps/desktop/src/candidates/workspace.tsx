@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Field, Input, StateNotice, Textarea } from "@cv/ui";
-import { Button as DestructiveButton } from "@cv/ui/reference/components/ui/button";
 import {
   readStaffAccess,
   staffAuthorityKey,
@@ -11,7 +9,6 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import {
   candidateFailure,
-  hasRestoreSummary,
   type Candidate,
   type CandidateClient,
   type CandidateFailure,
@@ -22,28 +19,22 @@ import {
 } from "./client";
 import { CandidateReadSlot } from "./lifecycle";
 import { candidateCommands, type CandidateCommand } from "./commands";
-import { CandidateDialog } from "./dialog";
 import {
-  CandidateForm,
-  candidateBody,
-  candidateDraft,
-  missingChoices,
-  type CandidateDraft,
-} from "./form";
-import { CandidateDetail, actionLabels, consentLabels } from "./detail";
+  buildCandidateCommand,
+  describeCandidateSuccess,
+  executeCandidateCommand,
+  isRetryableCandidateError,
+  type CandidateEditor,
+} from "./command-helpers";
+import { candidateDraft, type CandidateDraft } from "./form";
+import { CandidateDetail } from "./detail";
+import { CandidateEditorDialog } from "./editor-dialog";
 import { EraseCandidate, ErasureDuePanel } from "./erasure";
-import "./style.css";
+import { CandidateListView, type CandidateListQuery } from "./list-view";
+import { CandidateWorkspaceBanners } from "./status-banners";
 import { ApplicationsWorkspace } from "../applications/workspace";
-import { describeRestore } from "../restore-summary";
 import { CandidatePdfs } from "../documents/workspace";
-import {
-  authorityLost,
-  dataRefreshMs,
-  SYNTHETIC_ONLY,
-  staleRefreshNotice,
-} from "../refresh";
-
-type Editor = { kind: CandidateCommand["kind"]; base: Candidate | null };
+import { authorityLost, dataRefreshMs, SYNTHETIC_ONLY } from "../refresh";
 
 export function CandidateWorkspace({
   session,
@@ -81,17 +72,17 @@ export function CandidateWorkspace({
     null,
   );
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState({
+  const [query, setQuery] = useState<CandidateListQuery>({
     text: "",
     archived: false,
-    after: null as string | null,
+    after: null,
   });
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
   const [stale, setStale] = useState(false);
   const syntheticAttestation = SYNTHETIC_ONLY;
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [editor, setEditor] = useState<CandidateEditor | null>(null);
   const [draft, setDraft] = useState<CandidateDraft>(() =>
     candidateDraft(null),
   );
@@ -388,45 +379,6 @@ export function CandidateWorkspace({
     clearVisible,
   ]);
 
-  async function execute(operation: CandidateCommand) {
-    switch (operation.kind) {
-      case "create":
-        return client.create(
-          operation.body,
-          operation.key,
-          new AbortController().signal,
-        );
-      case "edit":
-        return client.edit(
-          operation.id,
-          operation.body,
-          operation.key,
-          new AbortController().signal,
-        );
-      case "archive":
-        return client.archive(
-          operation.id,
-          operation.body,
-          operation.key,
-          new AbortController().signal,
-        );
-      case "restore":
-        return client.restore(
-          operation.id,
-          operation.body,
-          operation.key,
-          new AbortController().signal,
-        );
-      case "withdraw":
-        return client.withdraw(
-          operation.id,
-          operation.body,
-          operation.key,
-          new AbortController().signal,
-        );
-    }
-  }
-
   async function observe(operation: CandidateCommand) {
     if (
       watched.current === operation ||
@@ -443,7 +395,7 @@ export function CandidateWorkspace({
     setFormFailure(null);
     if (!operation.active && operation.completion === null) {
       operation.active = true;
-      operation.completion = execute(operation)
+      operation.completion = executeCandidateCommand(client, operation)
         .then(
           (value) => ({ ok: true as const, value }),
           (error: unknown) => ({ ok: false as const, error }),
@@ -481,31 +433,14 @@ export function CandidateWorkspace({
         return;
       }
       successTarget.current = result.value.candidate.id;
-      setSuccess(
-        operation.kind === "restore" && hasRestoreSummary(result.value)
-          ? describeRestore(
-              result.value.restore,
-              result.value.candidate.archived_at !== null,
-            )
-          : operation.kind === "create"
-            ? "Đã tạo ứng viên."
-            : operation.kind === "edit"
-              ? "Đã lưu hiệu chỉnh ứng viên."
-              : `Đã ghi nhận: ${actionLabels[operation.kind].toLocaleLowerCase("vi")}.`,
-      );
+      setSuccess(describeCandidateSuccess(operation.kind, result.value));
       if (operation.kind === "create") onSelect(result.value.candidate.id);
       else void load();
       return;
     }
     const error = candidateFailure(result.error);
     setFormFailure(error.record);
-    if (
-      error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 408 ||
-      error.status === 429 ||
-      error.record.action === "retry_same_command"
-    ) {
+    if (isRetryableCandidateError(error)) {
       operation.completion = null;
       setCommand(operation);
     } else {
@@ -555,79 +490,19 @@ export function CandidateWorkspace({
       candidateCommands.current(session)
     )
       return;
-    const key = crypto.randomUUID();
-    const common = {
-      ticket: session.ticket(),
-      key,
+    const built = buildCandidateCommand({
+      editor,
+      draft,
+      reason,
+      session,
       authority,
-      target: editor.base?.id ?? key,
-      draft: structuredClone(draft),
-      active: false,
-      completion: null,
-    };
-    let operation: CandidateCommand;
-    if (editor.kind === "create" || editor.kind === "edit") {
-      const missing = missingChoices(draft);
-      if (missing.length) {
-        setFormFailure({
-          code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Chọn đủ chính sách và ngày hết hạn đồng ý ở các ô báo lỗi rồi lưu lại.",
-          field: null,
-          action: null,
-          errors: missing,
-        });
-        return;
-      }
-      if (editor.kind === "edit" && !draft.scope_change_confirmed) {
-        setFormFailure({
-          code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Đánh dấu ô xác nhận trong khung cảnh báo, hoặc bấm Đóng để giữ nguyên hồ sơ.",
-          field: null,
-          action: null,
-          errors: [],
-        });
-        return;
-      }
-      const body = candidateBody(draft, syntheticAttestation);
-      if (!body) {
-        setFormFailure({
-          code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message: syntheticAttestation
-            ? "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu."
-            : "Chọn loại nguồn và xác nhận đồng ý trước khi lưu.",
-          field: null,
-          action: null,
-          errors: [],
-        });
-        return;
-      }
-      if (editor.kind === "edit") {
-        if (!editor.base) return;
-        operation = {
-          ...common,
-          kind: "edit",
-          id: editor.base.id,
-          body: {
-            ...body,
-            expected_revision: editor.base.revision,
-            correction_reason: draft.correction_reason,
-          },
-        };
-      } else operation = { ...common, kind: "create", id: null, body };
-    } else {
-      if (!editor.base) return;
-      operation = {
-        ...common,
-        kind: editor.kind,
-        id: editor.base.id,
-        body: {
-          expected_revision: editor.base.revision,
-          reason,
-        },
-      };
+      syntheticAttestation,
+    });
+    if (!built.ok) {
+      if (built.failure) setFormFailure(built.failure);
+      return;
     }
+    const { operation } = built;
     if (!candidateCommands.begin(session, operation.target, operation)) return;
     setCommand(operation);
     void observe(operation);
@@ -684,104 +559,43 @@ export function CandidateWorkspace({
   }
 
   const busy = pending || !!command || blocked || !canWrite;
+
   return (
-    <section className="candidate-workspace" aria-label="Không gian ứng viên">
-      <div className="candidate-heading">
-        <div>
-          <h1>{selectedId ? "Hồ sơ ứng viên" : "Ứng viên"}</h1>
-          <p>Quản lý hồ sơ cá nhân, nguồn và sự đồng ý đã ghi nhận.</p>
-        </div>
-        {selectedId && (
-          <Button
-            disabled={pending || !!command || blocked}
-            onClick={() => {
-              select(null);
-            }}
-          >
-            Danh sách ứng viên
-          </Button>
-        )}
-        <Button
-          appearance="primary"
-          disabled={!canWrite || !metadata || busy}
-          onClick={() => {
-            open("create");
-          }}
-        >
-          Thêm ứng viên
-        </Button>
-      </div>
-      {blocked && (
-        <StateNotice kind="denied" title="Chưa xác nhận được quyền hiện tại">
-          Kiểm tra kết nối và phiên đăng nhập để tiếp tục.
-        </StateNotice>
-      )}
-      {failure && (
-        <StateNotice
-          kind="error"
-          title={
-            failure.code === "CANDIDATE_CONFIGURATION_INVALID"
-              ? "Chưa mở được danh sách ứng viên. Nhờ quản trị viên kiểm tra cấu hình, sau đó tải lại."
-              : failure.message
-          }
-        >
-          <Button
-            onClick={() => {
-              void loadAccess();
-              void load();
-            }}
-          >
-            Tải lại
-          </Button>
-        </StateNotice>
-      )}
-      {success && <StateNotice kind="success" title={success} />}
-      {stale && canRead && (
-        <StateNotice kind="info" title={staleRefreshNotice} />
-      )}
-      {command && (
-        <StateNotice
-          kind="conflict"
-          title={
-            pending
-              ? "Đang chờ kết quả lưu"
-              : "Còn thao tác chưa xác nhận kết quả"
-          }
-        >
-          <p>
-            Chọn “Thử lại thao tác” để xác nhận lần lưu trước. Chưa tạo thêm hồ
-            sơ mới khi kết quả chưa rõ.
-          </p>
-          <Button disabled={pending || blocked || !canWrite} onClick={resume}>
-            {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
-          </Button>
-        </StateNotice>
-      )}
-      {formFailure && !editor && (
-        <StateNotice
-          kind={conflict ? "conflict" : "error"}
-          title={formFailure.message}
-        />
-      )}
-      {!canRead && !blocked && (
-        <StateNotice
-          kind={accessLoading ? "loading" : "denied"}
-          title={
-            accessLoading
-              ? "Đang xác nhận quyền xem hồ sơ…"
-              : "Chưa có quyền xem hồ sơ ứng viên"
-          }
-        >
-          <Button
-            disabled={accessLoading}
-            onClick={() => {
-              void loadAccess();
-            }}
-          >
-            Kiểm tra lại quyền
-          </Button>
-        </StateNotice>
-      )}
+    <section
+      className="candidate-workspace min-w-0 space-y-5"
+      aria-label="Không gian ứng viên"
+    >
+      <CandidateWorkspaceBanners
+        selectedId={selectedId}
+        pending={pending}
+        command={command}
+        blocked={blocked}
+        canWrite={canWrite}
+        canRead={canRead}
+        hasMetadata={!!metadata}
+        busy={busy}
+        accessLoading={accessLoading}
+        failure={failure}
+        success={success}
+        stale={stale}
+        formFailure={formFailure}
+        hasEditor={!!editor}
+        conflict={conflict}
+        onSelectList={() => {
+          select(null);
+        }}
+        onCreate={() => {
+          open("create");
+        }}
+        onReloadAll={() => {
+          void loadAccess();
+          void load();
+        }}
+        onResume={resume}
+        onReloadAccess={() => {
+          void loadAccess();
+        }}
+      />
       {canRead && (
         <>
           {detail && (
@@ -853,254 +667,48 @@ export function CandidateWorkspace({
               }}
             />
           )}
-          <form
-            className="candidate-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setQuery({ ...query, text: search, after: null });
-            }}
-          >
-            <Field label="Tìm theo tên hoặc liên hệ">
-              <Input
-                aria-label="Tìm theo tên hoặc liên hệ"
-                autoComplete="off"
-                value={search}
-                maxLength={metadata?.constraints.search_characters}
-                onChange={(_, data) => {
-                  setSearch(data.value);
-                }}
-              />
-            </Field>
-            <Checkbox
-              label="Gồm hồ sơ đã gỡ"
-              checked={query.archived}
-              onChange={(_, data) => {
-                setQuery({
-                  ...query,
-                  archived: data.checked === true,
-                  after: null,
-                });
-              }}
-            />
-            <Button type="submit">Tìm</Button>
-          </form>
-          {loading && (
-            <div
-              className="candidate-skeleton"
-              role="status"
-              aria-label="Đang tải hồ sơ ứng viên"
-            >
-              <span />
-              <span />
-              <span />
-            </div>
-          )}
-          {page && (
-            <>
-              <div
-                className="candidate-table-wrap"
-                role="region"
-                aria-label="Danh sách ứng viên, có thể cuộn ngang"
-                tabIndex={0}
-              >
-                <table className="candidate-table">
-                  <caption className="cv-table-caption">
-                    Ứng viên trong phạm vi quyền hiện tại
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Ứng viên</th>
-                      <th scope="col">Liên hệ</th>
-                      <th scope="col">Đồng ý</th>
-                      <th scope="col">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {page.items.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <strong>
-                            {item.display_name ?? "Hồ sơ hạn chế truy cập"}
-                          </strong>
-                          <span>
-                            {item.archived_at
-                              ? "Đã gỡ khỏi danh sách"
-                              : "Trong danh sách"}
-                          </span>
-                        </td>
-                        <td>
-                          {item.email ?? "Không hiển thị"}
-                          <span>{item.phone ?? "Không hiển thị"}</span>
-                        </td>
-                        <td>{consentLabels[item.consent_status]}</td>
-                        <td>
-                          <Button
-                            aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
-                            onClick={() => {
-                              select(item.id);
-                            }}
-                          >
-                            Xem
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!page.items.length && (
-                <StateNotice
-                  kind="empty"
-                  title="Không có hồ sơ trong kết quả hiện tại"
-                >
-                  {syntheticAttestation
-                    ? "Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp lệ."
-                    : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
-                </StateNotice>
-              )}
-              <div className="candidate-pagination">
-                <span>Hiển thị {page.items.length} hồ sơ trong trang này</span>
-                <Button
-                  disabled={query.after === null || loading}
-                  onClick={() => {
-                    setQuery({ ...query, after: null });
-                  }}
-                >
-                  Về trang đầu
-                </Button>
-                <Button
-                  disabled={!page.next_after || loading}
-                  onClick={() => {
-                    setQuery({ ...query, after: page.next_after });
-                  }}
-                >
-                  Trang tiếp
-                </Button>
-              </div>
-            </>
-          )}
+          <CandidateListView
+            search={search}
+            onSearchChange={setSearch}
+            query={query}
+            onQueryChange={setQuery}
+            metadata={metadata}
+            loading={loading}
+            page={page}
+            selectedId={selectedId}
+            syntheticAttestation={syntheticAttestation}
+            onSelect={select}
+          />
         </>
       )}
       {editor && metadata && (blocked || canWrite) && (
-        <CandidateDialog
-          title={
-            editor.kind === "create"
-              ? "Thêm ứng viên"
-              : editor.kind === "edit"
-                ? "Hiệu chỉnh ứng viên"
-                : actionLabels[editor.kind]
-          }
+        <CandidateEditorDialog
+          editor={editor}
+          metadata={metadata}
+          blocked={blocked}
+          stale={stale}
+          conflict={conflict}
+          draft={draft}
+          onDraftChange={setDraft}
+          reason={reason}
+          onReasonChange={setReason}
+          syntheticAttestation={syntheticAttestation}
+          formBusy={pending || !!command || conflict || blocked}
+          pending={pending}
+          formFailure={formFailure}
+          policiesPending={policiesPending}
+          onSubmit={submit}
+          onPoliciesMore={() => {
+            void morePolicies();
+          }}
+          onReloadConflict={() => {
+            setEditor(null);
+            void load();
+          }}
           onClose={() => {
             setEditor(null);
           }}
-        >
-          {blocked ? (
-            <StateNotice kind="info" title="Chưa xác nhận được phiên">
-              Bản nháp vẫn được giữ. Biểu mẫu mở lại để lưu khi kết nối ổn định.
-            </StateNotice>
-          ) : (
-            stale && <StateNotice kind="info" title={staleRefreshNotice} />
-          )}
-          {conflict && (
-            <StateNotice kind="conflict" title="Hồ sơ đã thay đổi">
-              Bản nháp chưa được lưu. Đóng biểu mẫu, tải lại hồ sơ rồi mở hiệu
-              chỉnh từ phiên bản mới.
-              <Button
-                onClick={() => {
-                  setEditor(null);
-                  void load();
-                }}
-              >
-                Đọc phiên bản hiện tại
-              </Button>
-            </StateNotice>
-          )}
-          {editor.kind === "create" || editor.kind === "edit" ? (
-            <CandidateForm
-              draft={draft}
-              onChange={setDraft}
-              metadata={metadata}
-              editing={editor.kind === "edit"}
-              syntheticAttestation={syntheticAttestation}
-              busy={pending || !!command || conflict || blocked}
-              failure={formFailure}
-              onSubmit={submit}
-              onPoliciesMore={() => {
-                void morePolicies();
-              }}
-              policiesPending={policiesPending}
-              onClose={() => {
-                setEditor(null);
-              }}
-            />
-          ) : (
-            <form
-              className="candidate-form"
-              aria-label="Thay đổi trạng thái ứng viên"
-              onSubmit={(event) => {
-                event.preventDefault();
-                submit();
-              }}
-            >
-              {editor.kind === "withdraw" ? (
-                <StateNotice kind="conflict" title="Không thể hoàn tác">
-                  Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm
-                  chấm và đề xuất AI của ứng viên này bị khóa vĩnh viễn và không
-                  dùng được cho tuyển dụng nữa. Không thể sửa hồ sơ hay gia hạn
-                  đồng ý, và đưa lại vào danh sách cũng không khôi phục đồng ý
-                  đã rút.
-                </StateNotice>
-              ) : (
-                <p>
-                  {editor.kind === "archive"
-                    ? "Gỡ khỏi danh sách vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
-                    : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}
-                </p>
-              )}
-              <Field label="Lý do thao tác" required>
-                <Textarea
-                  aria-label="Lý do thao tác"
-                  value={reason}
-                  disabled={pending || !!command || conflict || blocked}
-                  maxLength={metadata.constraints.reason_characters}
-                  onChange={(_, data) => {
-                    setReason(data.value);
-                  }}
-                />
-              </Field>
-              {formFailure && (
-                <StateNotice kind="error" title={formFailure.message} />
-              )}
-              <div className="cv-dialog-actions">
-                <Button
-                  onClick={() => {
-                    setEditor(null);
-                  }}
-                >
-                  Đóng
-                </Button>
-                {editor.kind === "withdraw" ? (
-                  <DestructiveButton
-                    variant="destructive"
-                    size="lg"
-                    type="submit"
-                    disabled={pending || !!command || conflict || blocked}
-                  >
-                    {pending ? "Đang lưu…" : "Rút lại đồng ý vĩnh viễn"}
-                  </DestructiveButton>
-                ) : (
-                  <Button
-                    appearance="primary"
-                    type="submit"
-                    disabled={pending || !!command || conflict || blocked}
-                  >
-                    {pending ? "Đang lưu…" : "Xác nhận"}
-                  </Button>
-                )}
-              </div>
-            </form>
-          )}
-        </CandidateDialog>
+        />
       )}
     </section>
   );
