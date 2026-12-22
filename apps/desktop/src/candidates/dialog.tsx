@@ -27,8 +27,9 @@ export function CandidateDialog({
       }}
     >
       <DialogContent
+        data-cv-screen=""
         showCloseButton={false}
-        className="cv-dialog candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)] [&_.cv-dialog-actions]:static [&_.cv-dialog-actions]:flex-wrap [&_.cv-dialog-actions]:bg-transparent"
+        className="candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
         onCloseAutoFocus={(event) => {
           if (
             opener.current instanceof HTMLElement &&

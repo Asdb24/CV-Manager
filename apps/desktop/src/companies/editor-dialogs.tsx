@@ -1,4 +1,4 @@
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { DialogFooter } from "@cv/ui/components/ui/dialog";
 import type {
@@ -155,8 +155,10 @@ export function CompanyEditorDialogs({
           <p className="m-0 text-sm text-muted-foreground">
             Thao tác bị từ chối nếu còn vị trí đang hoạt động.
           </p>
-          {formError && <StateNotice kind="error" title={formError.message} />}
-          <div className="cv-dialog-actions flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+          {formError && (
+            <UiStateNotice kind="error" title={formError.message} />
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
             <Button variant="outline" disabled={pending} onClick={onClose}>
               Đóng
             </Button>

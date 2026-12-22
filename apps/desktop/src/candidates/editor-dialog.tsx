@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
@@ -64,14 +64,14 @@ export function CandidateEditorDialog({
       onClose={onClose}
     >
       {blocked ? (
-        <StateNotice kind="info" title="Chưa xác nhận được phiên">
+        <UiStateNotice kind="info" title="Chưa xác nhận được phiên">
           Bản nháp vẫn được giữ. Biểu mẫu mở lại để lưu khi kết nối ổn định.
-        </StateNotice>
+        </UiStateNotice>
       ) : (
-        stale && <StateNotice kind="info" title={staleRefreshNotice} />
+        stale && <UiStateNotice kind="info" title={staleRefreshNotice} />
       )}
       {conflict && (
-        <StateNotice kind="conflict" title="Hồ sơ đã thay đổi">
+        <UiStateNotice kind="conflict" title="Hồ sơ đã thay đổi">
           <p className="m-0">
             Bản nháp chưa được lưu. Đóng biểu mẫu, tải lại hồ sơ rồi mở hiệu
             chỉnh từ phiên bản mới.
@@ -81,7 +81,7 @@ export function CandidateEditorDialog({
               Đọc phiên bản hiện tại
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
       {editor.kind === "create" || editor.kind === "edit" ? (
         <CandidateForm
@@ -107,12 +107,12 @@ export function CandidateEditorDialog({
           }}
         >
           {editor.kind === "withdraw" ? (
-            <StateNotice kind="conflict" title="Không thể hoàn tác">
+            <UiStateNotice kind="conflict" title="Không thể hoàn tác">
               Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm chấm và
               đề xuất AI của ứng viên này bị khóa vĩnh viễn và không dùng được
               cho tuyển dụng nữa. Không thể sửa hồ sơ hay gia hạn đồng ý, và đưa
               lại vào danh sách cũng không khôi phục đồng ý đã rút.
-            </StateNotice>
+            </UiStateNotice>
           ) : (
             <p className="m-0 text-sm text-foreground">
               {editor.kind === "archive"
@@ -141,9 +141,9 @@ export function CandidateEditorDialog({
             />
           </div>
           {formFailure && (
-            <StateNotice kind="error" title={formFailure.message} />
+            <UiStateNotice kind="error" title={formFailure.message} />
           )}
-          <div className="cv-dialog-actions flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
             <Button type="button" variant="outline" onClick={onClose}>
               Đóng
             </Button>

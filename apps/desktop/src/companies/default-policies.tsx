@@ -39,7 +39,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
   );
 
   return (
-    <section aria-labelledby="default-policies">
+    <section data-cv-screen="" aria-labelledby="default-policies">
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { IconBuildingSkyscraper, IconSearch } from "@tabler/icons-react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
@@ -62,7 +62,7 @@ export function CompanyListView({
           }}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
-            <div className="cv-field flex min-w-[12rem] flex-1 flex-col gap-1.5">
+            <div className="flex min-w-[12rem] flex-1 flex-col gap-1.5">
               <Label htmlFor={searchInputId}>Tìm theo tên hoặc địa điểm</Label>
               <div className="relative flex min-w-0 items-center">
                 <IconSearch
@@ -145,10 +145,22 @@ export function CompanyListView({
                       </div>
                     </TableCell>
                     <TableCell className="min-w-[180px]">
-                      <span className="block font-mono text-xs text-foreground">
+                      <span
+                        className={
+                          item.contact_email
+                            ? "block font-mono text-xs text-foreground"
+                            : "block text-xs text-muted-foreground"
+                        }
+                      >
                         {item.contact_email ?? "Chưa có email"}
                       </span>
-                      <span className="mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground">
+                      <span
+                        className={
+                          item.contact_phone
+                            ? "mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground"
+                            : "mt-0.5 block text-xs text-muted-foreground"
+                        }
+                      >
                         {item.contact_phone ?? "Chưa có điện thoại"}
                       </span>
                     </TableCell>
@@ -172,7 +184,7 @@ export function CompanyListView({
               </TableBody>
             </Table>
           ) : (
-            <StateNotice
+            <UiStateNotice
               kind="empty"
               title={
                 query.q
@@ -185,7 +197,7 @@ export function CompanyListView({
                 : canWrite
                   ? "Chọn “Thêm công ty” để tạo thông tin công ty."
                   : "Liên hệ quản trị viên nếu cần thêm công ty."}
-            </StateNotice>
+            </UiStateNotice>
           ))}
         {page && (
           <div className="company-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">

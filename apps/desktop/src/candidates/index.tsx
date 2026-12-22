@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { Button } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
 import type { DesktopAccess } from "../companies/access";
 import { CompanyLogin } from "../companies/login";
 import type { CandidateClient } from "./client";
@@ -20,7 +20,11 @@ export function CandidateArea({
   onSelect: (id: string | null) => void;
   showIdentity?: boolean;
 }) {
-  const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
+  const snapshot = useSyncExternalStore(
+    access.subscribe,
+    access.snapshot,
+    access.snapshot,
+  );
   useEffect(() => {
     void access.initialize();
   }, [access]);
@@ -31,11 +35,17 @@ export function CandidateArea({
   return (
     <>
       {showIdentity && (
-        <div className="candidate-identity">
-          <span>{staffLabel(snapshot.identity)}</span>
+        <div
+          data-cv-screen=""
+          className="candidate-identity mb-4 flex flex-wrap items-center justify-end gap-3 text-sm text-muted-foreground"
+        >
+          <span className="font-medium text-foreground">
+            {staffLabel(snapshot.identity)}
+          </span>
           <span>{staffRoleLabel(snapshot.identity.role)}</span>
           <Button
-            appearance="subtle"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               void access.logout();
             }}

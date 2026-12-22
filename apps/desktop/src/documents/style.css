@@ -276,17 +276,6 @@
   gap: 8px 12px;
 }
 
-.pdf-zoom {
-  display: flex;
-  gap: 4px;
-}
-
-.pdf-zoom [data-slot="button"][aria-pressed="true"] {
-  border-color: var(--primary);
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
 @media (forced-colors: active) {
   .pdf-quote-mark {
     border-color: Highlight;

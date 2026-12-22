@@ -1,5 +1,5 @@
 import { IconArrowLeft, IconPlus } from "@tabler/icons-react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { staleRefreshNotice } from "../refresh";
@@ -84,12 +84,12 @@ export function CandidateWorkspaceBanners({
         </div>
       </div>
       {blocked && (
-        <StateNotice kind="denied" title="Chưa xác nhận được quyền hiện tại">
+        <UiStateNotice kind="denied" title="Chưa xác nhận được quyền hiện tại">
           Kiểm tra kết nối và phiên đăng nhập để tiếp tục.
-        </StateNotice>
+        </UiStateNotice>
       )}
       {failure && (
-        <StateNotice
+        <UiStateNotice
           kind="error"
           title={
             failure.code === "CANDIDATE_CONFIGURATION_INVALID"
@@ -102,14 +102,14 @@ export function CandidateWorkspaceBanners({
               Tải lại
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
-      {success && <StateNotice kind="success" title={success} />}
+      {success && <UiStateNotice kind="success" title={success} />}
       {stale && canRead && (
-        <StateNotice kind="info" title={staleRefreshNotice} />
+        <UiStateNotice kind="info" title={staleRefreshNotice} />
       )}
       {command && (
-        <StateNotice
+        <UiStateNotice
           kind="conflict"
           title={
             pending
@@ -130,16 +130,16 @@ export function CandidateWorkspaceBanners({
               {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
       {formFailure && !hasEditor && (
-        <StateNotice
+        <UiStateNotice
           kind={conflict ? "conflict" : "error"}
           title={formFailure.message}
         />
       )}
       {!canRead && !blocked && (
-        <StateNotice
+        <UiStateNotice
           kind={accessLoading ? "loading" : "denied"}
           title={
             accessLoading
@@ -156,7 +156,7 @@ export function CandidateWorkspaceBanners({
               Kiểm tra lại quyền
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
     </>
   );

@@ -67,7 +67,11 @@ export function CandidatePdfs({
   onHasPdf?: (has: boolean) => void;
 }) {
   const queue = usePdfUploads();
-  const items = useSyncExternalStore(queue.subscribe, queue.snapshot);
+  const items = useSyncExternalStore(
+    queue.subscribe,
+    queue.snapshot,
+    queue.snapshot,
+  );
   const id = useId();
   const [records, setRecords] = useState<PdfRecord[]>([]);
   const [nextAfter, setNextAfter] = useState<number | null>(null);
@@ -84,6 +88,7 @@ export function CandidatePdfs({
     name: "remove" | "restore";
   }>();
   const [acting, setActing] = useState(false);
+  const actionOpener = useRef<HTMLElement | null>(null);
   const alive = useRef<AbortController>(null);
   const lifecycle = useRef<AbortController>(null);
   const targetId = candidate.id;
@@ -215,7 +220,7 @@ export function CandidatePdfs({
   }
   if (!active) return null;
   return (
-    <Card>
+    <Card data-cv-screen="">
       <section className="candidate-pdfs" aria-labelledby={id}>
         <CardHeader className="pb-3">
           <div className="pdf-section-heading">
@@ -396,7 +401,7 @@ export function CandidatePdfs({
             </ul>
           )}
           {!loading && !records.length && (
-            <p className="cv-muted rounded-[var(--radius)] border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
+            <p className="rounded-[var(--radius)] border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
               Hồ sơ chưa có tài liệu PDF.
             </p>
           )}
@@ -446,7 +451,8 @@ export function CandidatePdfs({
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => {
+                            onClick={(event) => {
+                              actionOpener.current = event.currentTarget;
                               setAction({
                                 record,
                                 name: record.removed_at ? "restore" : "remove",
@@ -531,7 +537,23 @@ export function CandidatePdfs({
           }}
         >
           {action && (
-            <DialogContent showCloseButton={!acting} className="max-w-lg">
+            <DialogContent
+              data-cv-screen=""
+              showCloseButton={!acting}
+              className="max-w-lg"
+              onEscapeKeyDown={(event) => {
+                if (acting) event.preventDefault();
+              }}
+              onInteractOutside={(event) => {
+                if (acting) event.preventDefault();
+              }}
+              onCloseAutoFocus={(event) => {
+                if (actionOpener.current?.isConnected) {
+                  event.preventDefault();
+                  actionOpener.current.focus();
+                }
+              }}
+            >
               <DialogHeader>
                 <DialogTitle>
                   {action.name === "remove"

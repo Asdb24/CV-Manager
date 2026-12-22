@@ -53,14 +53,14 @@ export function CandidateDuplicateReview({
               </Badge>
             )}
           </div>
-          <p className="cv-muted m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-sm text-muted-foreground">
             Chỉ hiển thị hồ sơ bạn được phép xem trong cơ quan hiện tại. Kiểm
             tra từng hồ sơ; hệ thống không tự gộp ứng viên.
           </p>
         </CardHeader>
         <CardContent>
           {!duplicates ? (
-            <p className="cv-muted m-0 text-sm text-muted-foreground">
+            <p className="m-0 text-sm text-muted-foreground">
               Gợi ý đang chờ xác nhận quyền và dữ liệu hiện tại.
             </p>
           ) : duplicates.items.length ? (

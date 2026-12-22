@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { IconSearch } from "@tabler/icons-react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
@@ -159,10 +159,22 @@ export function CandidateListView({
                       </span>
                     </TableCell>
                     <TableCell className="min-w-[180px]">
-                      <span className="block font-mono text-xs text-foreground">
+                      <span
+                        className={
+                          item.email
+                            ? "block font-mono text-xs text-foreground"
+                            : "block text-xs text-muted-foreground"
+                        }
+                      >
                         {item.email ?? "Không hiển thị"}
                       </span>
-                      <span className="mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground">
+                      <span
+                        className={
+                          item.phone
+                            ? "mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground"
+                            : "mt-0.5 block text-xs text-muted-foreground"
+                        }
+                      >
                         {item.phone ?? "Không hiển thị"}
                       </span>
                     </TableCell>
@@ -188,14 +200,14 @@ export function CandidateListView({
               </TableBody>
             </Table>
             {!page.items.length && (
-              <StateNotice
+              <UiStateNotice
                 kind="empty"
                 title="Không có hồ sơ trong kết quả hiện tại"
               >
                 {syntheticAttestation
                   ? "Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp lệ."
                   : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
-              </StateNotice>
+              </UiStateNotice>
             )}
             <div className="candidate-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">
               <span className="mr-auto text-sm text-muted-foreground tabular-nums">

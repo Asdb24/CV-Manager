@@ -5,7 +5,7 @@ import {
   IconEye,
   IconPlus,
 } from "@tabler/icons-react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Company, CompanyOwner } from "@cv/api-client/company";
@@ -93,7 +93,13 @@ export function CompanyDetailCard({
             <dt className="text-xs font-semibold text-muted-foreground">
               Email liên hệ
             </dt>
-            <dd className="m-0 mt-1 font-mono text-sm font-medium break-words text-foreground">
+            <dd
+              className={
+                company.contact_email
+                  ? "m-0 mt-1 font-mono text-sm font-medium break-words text-foreground"
+                  : "m-0 mt-1 text-sm font-medium break-words text-muted-foreground"
+              }
+            >
               {company.contact_email ?? "Chưa có"}
             </dd>
           </div>
@@ -101,13 +107,19 @@ export function CompanyDetailCard({
             <dt className="text-xs font-semibold text-muted-foreground">
               Điện thoại liên hệ
             </dt>
-            <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums break-words text-foreground">
+            <dd
+              className={
+                company.contact_phone
+                  ? "m-0 mt-1 font-mono text-sm font-medium tabular-nums break-words text-foreground"
+                  : "m-0 mt-1 text-sm font-medium break-words text-muted-foreground"
+              }
+            >
               {company.contact_phone ?? "Chưa có"}
             </dd>
           </div>
         </dl>
         {company.archived_at ? (
-          <StateNotice kind="info" title="Công ty đã lưu trữ">
+          <UiStateNotice kind="info" title="Công ty đã lưu trữ">
             <p className="m-0">
               Bạn vẫn có thể xem chi tiết nếu có quyền. Lịch sử được giữ nguyên.
             </p>
@@ -124,7 +136,7 @@ export function CompanyDetailCard({
                 </Button>
               </div>
             )}
-          </StateNotice>
+          </UiStateNotice>
         ) : (
           canWrite && (
             <div className="company-actions flex flex-wrap items-center gap-2.5">
@@ -172,28 +184,19 @@ export function CompanyDetailCard({
           >
             Xem vị trí tuyển dụng
           </a>
-          {canWrite &&
-            !company.archived_at &&
-            (onCreatePosition ? (
-              <Button
-                type="button"
-                size="default"
-                variant="default"
-                onClick={() => {
-                  onCreatePosition(company.id);
-                }}
-              >
-                <IconPlus className="size-4" aria-hidden="true" />
-                Tạo vị trí mới
-              </Button>
-            ) : (
-              <Button asChild size="default" variant="default">
-                <a href={`#positions/${encodeURIComponent(company.id)}`}>
-                  <IconPlus className="size-4" aria-hidden="true" />
-                  Tạo vị trí mới
-                </a>
-              </Button>
-            ))}
+          {canWrite && !company.archived_at && onCreatePosition && (
+            <Button
+              type="button"
+              size="default"
+              variant="default"
+              onClick={() => {
+                onCreatePosition(company.id);
+              }}
+            >
+              <IconPlus className="size-4" aria-hidden="true" />
+              Tạo vị trí mới
+            </Button>
+          )}
         </div>
       </section>
     </div>

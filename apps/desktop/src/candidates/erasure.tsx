@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { IconTrash } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
@@ -58,6 +58,7 @@ export function EraseCandidate({
   label?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "closed" });
+  const opener = useRef<HTMLElement | null>(null);
   const inputId = useId();
   const erase = useCallback(() => {
     setStep({ kind: "erasing" });
@@ -95,7 +96,8 @@ export function EraseCandidate({
         type="button"
         variant="destructive"
         disabled={disabled}
-        onClick={() => {
+        onClick={(event) => {
+          opener.current = event.currentTarget;
           setStep({ kind: "confirm", typed: "", failure: null });
         }}
       >
@@ -111,8 +113,21 @@ export function EraseCandidate({
         }}
       >
         <DialogContent
+          data-cv-screen=""
           className="candidate-erasure-dialog max-w-lg"
           showCloseButton={step.kind !== "erasing"}
+          onEscapeKeyDown={(event) => {
+            if (step.kind === "erasing") event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (step.kind === "erasing") event.preventDefault();
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current?.isConnected) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
         >
           <DialogHeader>
             <DialogTitle>Xóa vĩnh viễn dữ liệu ứng viên</DialogTitle>
@@ -195,55 +210,27 @@ export function EraseCandidate({
   );
 }
 
-type DueState =
+export type ErasureDueState =
   | { kind: "loading" }
   | { kind: "ready"; due: ErasureDue }
   | { kind: "failed"; message: string };
 
-/**
- * For admins: the candidates staff can no longer open (consent expired or withdrawn, or a
- * pinned policy ended). Each row erases its candidate, after the same typed confirmation; a row
- * whose consent ended can also be opened to look at what is left of the record first.
- */
-export function ErasureDuePanel({
+/** Presentational view for `ErasureDuePanel` (loading, error, empty, and due list). */
+export function ErasureDueView({
+  state,
   session,
-  refreshKey,
   disabled,
+  onRetry,
   onOpen,
   onErased,
 }: {
+  state: ErasureDueState;
   session: MemorySessionState;
-  /** Changes when the list may have changed: after an erasure, a withdrawal, a reload. */
-  refreshKey: string;
   disabled: boolean;
+  onRetry: () => void;
   onOpen: (candidateId: string) => void;
   onErased: (candidateId: string) => void;
 }) {
-  const [state, setState] = useState<DueState>({ kind: "loading" });
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    // A stale list could offer a candidate that was just erased.
-    setState({ kind: "loading" });
-    listErasureDue(session, controller.signal).then(
-      (due) => {
-        if (!controller.signal.aborted) setState({ kind: "ready", due });
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted)
-          setState({
-            kind: "failed",
-            message:
-              error instanceof ErasureRequestError
-                ? error.message
-                : ERASURE_FAILED,
-          });
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [session, refreshKey, attempt]);
   return (
     <Card>
       <section className="erasure-due" aria-label="Hồ sơ hết hạn đồng ý">
@@ -273,9 +260,7 @@ export function ErasureDuePanel({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setAttempt((value) => value + 1);
-                }}
+                onClick={onRetry}
               >
                 Thử lại
               </Button>
@@ -284,7 +269,7 @@ export function ErasureDuePanel({
           {state.kind === "ready" && (
             <>
               {state.due.files_pending > 0 && (
-                <p className="cv-muted m-0 text-sm text-muted-foreground">
+                <p className="m-0 text-sm text-muted-foreground">
                   Còn {state.due.files_pending} lần xóa đang chờ xóa tệp CV trên
                   máy.
                 </p>
@@ -295,66 +280,74 @@ export function ErasureDuePanel({
                 </p>
               ) : (
                 <ul className="erasure-due-list m-0 list-none divide-y divide-border p-0">
-                  {state.due.items.map((item) => (
-                    <li
-                      key={item.candidate_id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0 text-sm">
-                        <strong className="font-mono font-semibold text-foreground">
-                          {shortCandidateId(item.candidate_id)}
-                        </strong>{" "}
-                        · {dueStatusText(item)}
-                        {item.consent_ended_at && (
-                          <>
-                            {" "}
-                            từ{" "}
-                            <time
-                              dateTime={item.consent_ended_at}
-                              className="font-mono text-xs"
+                  {state.due.items.map((item) => {
+                    const endedText = item.consent_ended_at
+                      ? formatTimestamp(item.consent_ended_at)
+                      : null;
+                    return (
+                      <li
+                        key={item.candidate_id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0 text-sm">
+                          <strong className="font-semibold text-foreground tabular-nums">
+                            {shortCandidateId(item.candidate_id)}
+                          </strong>{" "}
+                          · {dueStatusText(item)}
+                          {item.consent_ended_at && endedText && (
+                            <>
+                              {" "}
+                              từ{" "}
+                              <time
+                                dateTime={item.consent_ended_at}
+                                className={
+                                  /^\d/u.test(endedText)
+                                    ? "font-mono text-xs tabular-nums"
+                                    : "text-xs"
+                                }
+                              >
+                                {endedText}
+                              </time>
+                            </>
+                          )}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {item.applications > 0
+                              ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
+                              : "Chưa có hồ sơ ứng tuyển"}
+                            {item.erasure_allowed
+                              ? ""
+                              : " · Chính sách xóa của hồ sơ không cho phép xóa"}
+                          </span>
+                        </div>
+                        <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
+                          {item.consent_status !== "policy_ended" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                onOpen(item.candidate_id);
+                              }}
                             >
-                              {formatTimestamp(item.consent_ended_at)}
-                            </time>
-                          </>
-                        )}
-                        <br />
-                        <span className="cv-muted text-xs text-muted-foreground">
-                          {item.applications > 0
-                            ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
-                            : "Chưa có hồ sơ ứng tuyển"}
-                          {item.erasure_allowed
-                            ? ""
-                            : " · Chính sách xóa của hồ sơ không cho phép xóa"}
-                        </span>
-                      </div>
-                      <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
-                        {item.consent_status !== "policy_ended" && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              onOpen(item.candidate_id);
-                            }}
-                          >
-                            Mở hồ sơ
-                          </Button>
-                        )}
-                        {item.erasure_allowed && (
-                          <EraseCandidate
-                            session={session}
-                            candidateId={item.candidate_id}
-                            disabled={disabled}
-                            label="Xóa vĩnh viễn"
-                            onErased={() => {
-                              setAttempt((value) => value + 1);
-                              onErased(item.candidate_id);
-                            }}
-                          />
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                              Mở hồ sơ
+                            </Button>
+                          )}
+                          {item.erasure_allowed && (
+                            <EraseCandidate
+                              session={session}
+                              candidateId={item.candidate_id}
+                              disabled={disabled}
+                              label="Xóa vĩnh viễn"
+                              onErased={() => {
+                                onErased(item.candidate_id);
+                              }}
+                            />
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </>
@@ -362,5 +355,66 @@ export function ErasureDuePanel({
         </CardContent>
       </section>
     </Card>
+  );
+}
+
+/**
+ * For admins: the candidates staff can no longer open (consent expired or withdrawn, or a
+ * pinned policy ended). Each row erases its candidate, after the same typed confirmation; a row
+ * whose consent ended can also be opened to look at what is left of the record first.
+ */
+export function ErasureDuePanel({
+  session,
+  refreshKey,
+  disabled,
+  onOpen,
+  onErased,
+}: {
+  session: MemorySessionState;
+  /** Changes when the list may have changed: after an erasure, a withdrawal, a reload. */
+  refreshKey: string;
+  disabled: boolean;
+  onOpen: (candidateId: string) => void;
+  onErased: (candidateId: string) => void;
+}) {
+  const [state, setState] = useState<ErasureDueState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    // A stale list could offer a candidate that was just erased.
+    setState({ kind: "loading" });
+    listErasureDue(session, controller.signal).then(
+      (due) => {
+        if (!controller.signal.aborted) setState({ kind: "ready", due });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted)
+          setState({
+            kind: "failed",
+            message:
+              error instanceof ErasureRequestError
+                ? error.message
+                : ERASURE_FAILED,
+          });
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [session, refreshKey, attempt]);
+  return (
+    <ErasureDueView
+      state={state}
+      session={session}
+      disabled={disabled}
+      onRetry={() => {
+        setAttempt((value) => value + 1);
+      }}
+      onOpen={onOpen}
+      onErased={(candidateId) => {
+        setAttempt((value) => value + 1);
+        onErased(candidateId);
+      }}
+    />
   );
 }

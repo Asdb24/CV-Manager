@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
@@ -109,8 +109,8 @@ export function CompanyForm({
               key={field.key}
               className={
                 field.key === "name"
-                  ? "cv-field flex min-w-0 flex-col gap-1.5 sm:col-span-2"
-                  : "cv-field flex min-w-0 flex-col gap-1.5"
+                  ? "flex min-w-0 flex-col gap-1.5 sm:col-span-2"
+                  : "flex min-w-0 flex-col gap-1.5"
               }
             >
               <Label htmlFor={inputId}>
@@ -146,7 +146,7 @@ export function CompanyForm({
             </div>
           );
         })}
-        <div className="cv-field flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor={ownerId}>Nhân viên phụ trách</Label>
           <Select
             value={draft.recruiter_owner_id || NONE_OWNER}
@@ -167,7 +167,7 @@ export function CompanyForm({
             >
               <SelectValue placeholder={defaultOwnerLabel} />
             </SelectTrigger>
-            <SelectContent position="popper">
+            <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={NONE_OWNER}>{defaultOwnerLabel}</SelectItem>
               {draft.recruiter_owner_id &&
                 !owners.some(
@@ -196,15 +196,15 @@ export function CompanyForm({
         </div>
       </div>
       {error && (
-        <StateNotice
+        <UiStateNotice
           kind={conflict ? "conflict" : "error"}
           title={error.message}
         />
       )}
       {uncertain && (
-        <StateNotice kind="info" title="Chưa xác nhận kết quả lưu">
+        <UiStateNotice kind="info" title="Chưa xác nhận kết quả lưu">
           Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
-        </StateNotice>
+        </UiStateNotice>
       )}
       {conflict && (
         <section
@@ -250,7 +250,13 @@ export function CompanyForm({
               <dt className="text-xs font-semibold text-muted-foreground">
                 Email mới
               </dt>
-              <dd className="m-0 mt-0.5 font-mono text-sm break-words text-foreground">
+              <dd
+                className={
+                  conflict.contact_email
+                    ? "m-0 mt-0.5 font-mono text-sm break-words text-foreground"
+                    : "m-0 mt-0.5 text-sm break-words text-muted-foreground"
+                }
+              >
                 {conflict.contact_email ?? "Chưa có"}
               </dd>
             </div>
@@ -258,7 +264,13 @@ export function CompanyForm({
               <dt className="text-xs font-semibold text-muted-foreground">
                 Điện thoại mới
               </dt>
-              <dd className="m-0 mt-0.5 font-mono text-sm tabular-nums break-words text-foreground">
+              <dd
+                className={
+                  conflict.contact_phone
+                    ? "m-0 mt-0.5 font-mono text-sm tabular-nums break-words text-foreground"
+                    : "m-0 mt-0.5 text-sm break-words text-muted-foreground"
+                }
+              >
                 {conflict.contact_phone ?? "Chưa có"}
               </dd>
             </div>
@@ -291,7 +303,7 @@ export function CompanyForm({
           </div>
         </section>
       )}
-      <div className="cv-dialog-actions flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
         <Button
           type="button"
           variant="outline"

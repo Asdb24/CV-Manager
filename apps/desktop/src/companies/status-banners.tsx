@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { IconEye, IconPlus } from "@tabler/icons-react";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
@@ -17,16 +17,18 @@ import type {
 
 export function CompanyBlockedNotice({ onRecheck }: { onRecheck: () => void }) {
   return (
-    <StateNotice kind="error" title="Kết nối gián đoạn">
-      <p className="m-0">
-        Kiểm tra kết nối rồi chọn “Kiểm tra lại” để xác nhận quyền truy cập.
-      </p>
-      <div className="mt-3">
-        <Button variant="outline" onClick={onRecheck}>
-          Kiểm tra lại
-        </Button>
-      </div>
-    </StateNotice>
+    <div data-cv-screen="">
+      <UiStateNotice kind="error" title="Kết nối gián đoạn">
+        <p className="m-0">
+          Kiểm tra kết nối rồi chọn “Kiểm tra lại” để xác nhận quyền truy cập.
+        </p>
+        <div className="mt-3">
+          <Button variant="outline" onClick={onRecheck}>
+            Kiểm tra lại
+          </Button>
+        </div>
+      </UiStateNotice>
+    </div>
   );
 }
 
@@ -126,7 +128,7 @@ export function CompanyWorkspaceBanners({
         )}
       </section>
       {showPendingNotice && (
-        <StateNotice kind="info" title="Chưa xác nhận kết quả lưu">
+        <UiStateNotice kind="info" title="Chưa xác nhận kết quả lưu">
           <p id={pendingNoticeId} className="m-0">
             Xác nhận lần lưu trước để mở các thao tác còn lại.
           </p>
@@ -145,14 +147,16 @@ export function CompanyWorkspaceBanners({
               Tiếp tục thao tác
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
-      {successMessage && <StateNotice kind="success" title={successMessage} />}
+      {successMessage && (
+        <UiStateNotice kind="success" title={successMessage} />
+      )}
       {stale && canRead && (
-        <StateNotice kind="info" title={staleRefreshNotice} />
+        <UiStateNotice kind="info" title={staleRefreshNotice} />
       )}
       {suggestions.length > 0 && (
-        <StateNotice kind="info" title="Có công ty trùng tên">
+        <UiStateNotice kind="info" title="Có công ty trùng tên">
           <p className="m-0">
             Các công ty vẫn được lưu riêng. Mở từng công ty để kiểm tra thông
             tin:
@@ -169,10 +173,10 @@ export function CompanyWorkspaceBanners({
               </li>
             ))}
           </ul>
-        </StateNotice>
+        </UiStateNotice>
       )}
       {failure && (
-        <StateNotice
+        <UiStateNotice
           kind={failure.code === "DUPLICATE_SUGGESTIONS" ? "info" : "error"}
           title={failure.message}
         >
@@ -181,10 +185,10 @@ export function CompanyWorkspaceBanners({
               Tải lại
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
       {!canRead && (
-        <StateNotice
+        <UiStateNotice
           kind={accessLoading ? "loading" : "denied"}
           title={
             accessLoading
@@ -201,7 +205,7 @@ export function CompanyWorkspaceBanners({
               Kiểm tra lại quyền
             </Button>
           </div>
-        </StateNotice>
+        </UiStateNotice>
       )}
     </>
   );
@@ -209,7 +213,7 @@ export function CompanyWorkspaceBanners({
 
 export function CompanyLoadingNotice() {
   return (
-    <StateNotice kind="loading" title="Đang tải công ty…">
+    <UiStateNotice kind="loading" title="Đang tải công ty…">
       <div
         className="grid gap-3 pt-3 [&>i]:block [&>i]:h-4 [&>i]:w-full [&>i]:rounded-[var(--radius)] [&>i]:bg-muted"
         aria-hidden="true"
@@ -218,6 +222,6 @@ export function CompanyLoadingNotice() {
         <i />
         <i />
       </div>
-    </StateNotice>
+    </UiStateNotice>
   );
 }

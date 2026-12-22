@@ -29,6 +29,7 @@ export function RestoreDialog({
       }}
     >
       <DialogContent
+        data-cv-screen=""
         className="company-dialog max-w-lg"
         onCloseAutoFocus={(event) => {
           if (
@@ -72,8 +73,9 @@ export function CompanyDialog({
       }}
     >
       <DialogContent
+        data-cv-screen=""
         showCloseButton={false}
-        className="cv-dialog company-dialog w-[min(44rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)] [&_.cv-dialog-actions]:sticky [&_.cv-dialog-actions]:bottom-0 [&_.cv-dialog-actions]:bg-popover"
+        className="company-dialog w-[min(44rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
         onEscapeKeyDown={(event) => {
           if (pending) event.preventDefault();
         }}

@@ -23,6 +23,7 @@ import type {
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
 import { getPdf, type PdfRecord, type PdfTarget } from "./client";
 import { quoteMarks, type QuoteMark } from "./quote-marks";
+import "./style.css";
 
 // Canvas and embedded image bounds for the interactive renderer.
 const MAX_PIXELS = 8_388_608;
@@ -362,9 +363,12 @@ function PdfPageNav({
       </Button>
       <span
         aria-live="polite"
-        className="font-mono text-sm font-medium text-muted-foreground tabular-nums"
+        className="text-sm font-medium text-muted-foreground tabular-nums"
       >
-        Trang {page} / {pageCount}
+        Trang{" "}
+        <span className="font-mono">
+          {page} / {pageCount}
+        </span>
       </span>
       <Button
         variant="outline"
@@ -423,7 +427,7 @@ export function PdfPane({
   );
   const ready = view.painted === page && !view.error;
   return (
-    <div className="pdf-pane">
+    <div data-cv-screen="" className="pdf-pane">
       <header className="pdf-pane-heading">
         <h2 className="pdf-file-name text-foreground">{record.file_name}</h2>
         <p className="text-xs text-muted-foreground">
@@ -504,6 +508,7 @@ export function PdfViewer({
       }}
     >
       <DialogContent
+        data-cv-screen=""
         className={aside ? "pdf-viewer-dialog with-aside" : "pdf-viewer-dialog"}
         onCloseAutoFocus={(event) => {
           const trigger = window.document.getElementById(
