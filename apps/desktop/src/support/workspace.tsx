@@ -164,6 +164,7 @@ export function SupportWorkspace({
   const streamRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const threadListHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const chatHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const isNearBottomRef = useRef(true);
   const controllerRef = useRef<SupportController | null>(null);
   const scrollPlanCounterRef = useRef(0);
@@ -229,8 +230,14 @@ export function SupportWorkspace({
   useEffect(() => {
     const controller = createSupportController({
       client: apiClient,
-      getVisibilityState: () =>
-        typeof document !== "undefined" ? document.visibilityState : "visible",
+      getVisibilityState: () => {
+        // One column with the list in front: the messages are on screen for nobody, so an
+        // arrival must stay unread.
+        if (streamRef.current?.clientHeight === 0) return "hidden";
+        return typeof document !== "undefined"
+          ? document.visibilityState
+          : "visible";
+      },
       getIsNearBottom: () => isNearBottomRef.current,
       captureStreamScrollHeight: () => streamRef.current?.scrollHeight ?? null,
       captureStreamScrollTop: () => streamRef.current?.scrollTop ?? null,
@@ -320,6 +327,22 @@ export function SupportWorkspace({
     document.addEventListener("visibilitychange", onVis);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [ctrlState.activeThreadId]);
+
+  // Someone at the newest message stays there when the frame changes size: the pane comes back
+  // from behind the list, a notice or a taller composer takes room, or the window shrinks.
+  useEffect(() => {
+    const el = streamRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.clientHeight === 0 || !isNearBottomRef.current) return;
+      el.scrollTop = el.scrollHeight;
+      controllerRef.current?.handleStreamScroll(true);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
     };
   }, [ctrlState.activeThreadId]);
 
@@ -481,6 +504,7 @@ export function SupportWorkspace({
         streamRef={streamRef}
         composerRef={composerRef}
         threadListHeadingRef={threadListHeadingRef}
+        chatHeadingRef={chatHeadingRef}
         actions={{
           onRetryAccess: () => {
             void onAccessRecheckRef.current();
@@ -492,6 +516,11 @@ export function SupportWorkspace({
             setDraftPartner(null);
             setMobileShowList(false);
             onSelectThread(id);
+            requestAnimationFrame(() => {
+              // One column: the button just pressed is hidden with the list.
+              if (threadListHeadingRef.current?.offsetParent === null)
+                chatHeadingRef.current?.focus();
+            });
           },
           onBackToThreads: () => {
             setMobileShowList(true);
@@ -623,7 +652,8 @@ export function SupportWorkspace({
             composerRef.current?.focus();
             return;
           }
-          if (opener && opener.isConnected) {
+          // In one column the opener is still there but hidden with the list.
+          if (opener?.isConnected && opener.offsetParent !== null) {
             opener.focus();
           } else {
             composerRef.current?.focus();

@@ -196,9 +196,9 @@ export function SettingsSection({
         />
       )}
 
+      {isAdmin && <DefaultPoliciesPanel access={access} />}
       {showModels && <ModelsPanel />}
       {showBackup && <BackupPanel />}
-      {isAdmin && <DefaultPoliciesPanel access={access} />}
       {access.session && (
         <StaffAccounts
           session={access.session}

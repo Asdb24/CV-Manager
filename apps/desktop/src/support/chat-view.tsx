@@ -68,6 +68,7 @@ export type SupportViewProps = Readonly<{
   streamRef?: RefObject<HTMLDivElement | null> | undefined;
   composerRef?: RefObject<HTMLTextAreaElement | null> | undefined;
   threadListHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
+  chatHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   actions?: SupportViewActions | undefined;
 }>;
 
@@ -208,7 +209,11 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                 </Button>
               )}
               <div className="min-w-0">
-                <h2 className="m-0 truncate text-base font-semibold leading-snug text-foreground">
+                <h2
+                  ref={props.chatHeadingRef}
+                  tabIndex={-1}
+                  className="m-0 truncate text-base font-semibold leading-snug text-foreground"
+                >
                   {headerTitle}
                 </h2>
                 {props.canManage &&
@@ -239,7 +244,7 @@ export function SupportWorkspaceView(props: SupportViewProps) {
             <>
               <div
                 ref={props.streamRef}
-                className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain p-4"
+                className="flex flex-1 min-h-0 flex-col gap-3 overflow-y-auto p-4"
                 onScroll={actions?.onStreamScroll}
               >
                 <div className="sr-only" aria-live="polite" aria-atomic="true">

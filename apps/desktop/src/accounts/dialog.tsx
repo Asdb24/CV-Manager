@@ -52,8 +52,9 @@ export function AccountDialog({
         onEscapeKeyDown={(event) => {
           if (pending) event.preventDefault();
         }}
+        // A click beside the form must not drop what was typed; Esc and Hủy still close.
         onInteractOutside={(event) => {
-          if (pending) event.preventDefault();
+          event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current;

@@ -99,7 +99,7 @@ export function ThreadListPane({
           />
         </div>
       ) : (
-        <ul className="m-0 flex-1 min-h-0 list-none space-y-1.5 overflow-y-auto overscroll-contain p-2.5">
+        <ul className="m-0 flex-1 min-h-0 list-none space-y-1.5 overflow-y-auto p-2.5">
           {threads.items.map((thread) => {
             const selected = thread.staff_user_id === activeThreadId;
             return (
