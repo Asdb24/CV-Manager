@@ -272,8 +272,8 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
   return (
     <div className="cv-shell-stagger-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
       <Card className="border-border bg-card lg:col-span-6">
-        <CardHeader className="flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-1.5">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-4">
+          <div className="flex grow basis-44 items-center gap-1.5">
             <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
               Tiến độ hồ sơ theo giai đoạn
             </h2>
@@ -349,8 +349,8 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
       </Card>
 
       <Card className="border-border bg-card lg:col-span-6">
-        <CardHeader className="flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-1.5">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-4">
+          <div className="flex grow basis-44 items-center gap-1.5">
             <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
               Kết quả đánh giá
             </h2>

@@ -310,6 +310,14 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Tailwind keeps this gap in a zero-specificity margin, so an "m-0" on a child (needed here
+   to undo the older paragraph margins) would remove it. The gap wins over that reset. */
+@utility space-y-* {
+  & > :not(:last-child) {
+    margin-block-end: calc(var(--spacing) * --value(number));
+  }
+}
+
 @utility cv-selected-25d {
   isolation: isolate;
   background: var(--selected-surface-bg, var(--selected-surface, #eef4ff));

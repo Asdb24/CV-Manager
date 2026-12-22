@@ -830,7 +830,7 @@ test("real withdrawal redacts private fields, browser storage remains free of co
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("alertdialog")
     .getByRole("button", { name: "Đăng xuất", exact: true })
     .click();
   expect((await closed).status(), "actual explicit UI logout").toBe(200);

@@ -62,6 +62,7 @@ import {
   RouteHeading,
   SecondaryRouteContent,
 } from "./shell-workspace-routes";
+import { ReportRepository } from "@cv/api-client/report";
 import { useQuickSearch } from "./use-quick-search";
 import { useShellAccess } from "./use-shell-access";
 
@@ -291,30 +292,58 @@ function Shell() {
     });
   }, [isReviewDetail]);
 
-  const { searchHits, searchLoading, handleOpenSearch, clearSearch } =
-    useQuickSearch({
-      access,
-      sessionId,
-      passwordChangeRequired,
-      blindOn,
-      navigation: {
-        openCandidate: (candidateId) => {
-          go(candidateHash(candidateId));
-        },
-        openPosition: (companyId) => {
-          go(companyHash("positions", companyId));
-        },
-        openCompany: (companyId) => {
-          go(companyHash("companies", companyId));
-        },
-        openReview: (applicationId) => {
-          go(`review/${encodeURIComponent(applicationId)}`);
-        },
+  const {
+    searchHits,
+    searchLoading,
+    searchFailed,
+    handleOpenSearch,
+    handleSearchTermChange,
+    clearSearch,
+  } = useQuickSearch({
+    access,
+    sessionId,
+    passwordChangeRequired,
+    blindOn,
+    navigation: {
+      openCandidate: (candidateId) => {
+        go(candidateHash(candidateId));
       },
-    });
+      openPosition: (companyId) => {
+        go(companyHash("positions", companyId));
+      },
+      openCompany: (companyId) => {
+        go(companyHash("companies", companyId));
+      },
+      openReview: (applicationId) => {
+        go(`review/${encodeURIComponent(applicationId)}`);
+      },
+    },
+  });
 
   const { authorityKey, activeShellAccess, refreshShellAccess, recheckAccess } =
     useShellAccess(access, snapshot, passwordChangeRequired);
+
+  // The overview reports its own count; every other screen reads it when it opens, so the
+  // badge is there after a reload and follows the assessments just saved.
+  useEffect(() => {
+    const session = access.session;
+    if (!session || !authorityKey || page === "overview") return;
+    const controller = new AbortController();
+    void new ReportRepository(session)
+      .summary({ companyId: null, positionId: null }, controller.signal)
+      .then(
+        (summary) => {
+          if (!controller.signal.aborted)
+            setUnassessedCount(summary.assessments.not_assessed);
+        },
+        () => {
+          // The badge is a hint: keep the last known count.
+        },
+      );
+    return () => {
+      controller.abort();
+    };
+  }, [access, authorityKey, page, navigation.applicationId]);
 
   const { unread, livePollTick, refreshNow } = useSupportUnread({
     session: access.session ?? null,
@@ -417,6 +446,8 @@ function Shell() {
       navGroups={navGroups}
       searchHits={searchHits}
       searchLoading={searchLoading}
+      searchFailed={searchFailed}
+      onSearchTermChange={handleSearchTermChange}
       onOpenSearch={handleOpenSearch}
       onCloseSearch={clearSearch}
       hasOwnMain={Boolean(passwordChangeRequired && access.session)}

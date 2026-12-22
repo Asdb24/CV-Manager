@@ -9,7 +9,6 @@ import {
   ReportRepository,
   ReportRequestError,
   type ReportCursor,
-  type ReportRow,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { StaffRoute } from "@cv/ui";
@@ -26,6 +25,12 @@ import {
   type RowsState,
 } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
+
+/** The cursor just before the first row without a total. */
+const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
+  id: "00000000-0000-0000-0000-000000000000",
+  total: null,
+};
 
 export type OverviewDeskProps = {
   session: MemorySessionState | undefined;
@@ -87,25 +92,24 @@ export function OverviewDesk({
 
     void (async () => {
       try {
-        const collected: ReportRow[] = [];
-        let after: ReportCursor | null = null;
-        // Fetch up to 3 pages (bounded) so unassessed rows sorted at the end are included.
-        for (let step = 0; step < 3; step += 1) {
-          const page = await repo.page(scope, {
-            sort: "total_desc",
-            after,
-            limit: 25,
-            signal: controller.signal,
-          });
-          if (controller.signal.aborted) return;
-          collected.push(...page.items);
-          after = page.next_after;
-          const pendingFound = collected.filter(isPendingRow).length;
-          if (!after || pendingFound >= 5) break;
-        }
-        if (!controller.signal.aborted) {
-          setRowsState({ kind: "ready", rows: collected });
-        }
+        const options = {
+          sort: "total_desc" as const,
+          limit: 25,
+          signal: controller.signal,
+        };
+        // Rows without a total sort last, so they are read from their own start.
+        const [top, waiting] = await Promise.all([
+          repo.page(scope, options),
+          repo.page(scope, { ...options, after: BEFORE_ROWS_WITHOUT_TOTAL }),
+        ]);
+        if (controller.signal.aborted) return;
+        const rows = new Map(
+          [...top.items, ...waiting.items].map((row) => [
+            row.application_id,
+            row,
+          ]),
+        );
+        setRowsState({ kind: "ready", rows: [...rows.values()] });
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
         if (error instanceof ReportRequestError && error.status === 403) {
@@ -217,6 +221,7 @@ export function OverviewDesk({
           rowsState={rowsState}
           rows={rows}
           pendingRows={pendingRows}
+          counts={summary?.assessments ?? null}
           navigate={navigate}
           openReview={openReview}
           onRetry={handleRetry}

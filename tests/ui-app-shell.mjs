@@ -19,7 +19,7 @@ const {
   saveDisplayPreferences,
 } = loadTsxModule("packages/ui/src/presentation.ts");
 const { buildNavGroups } = loadTsxModule("apps/desktop/src/nav-groups.ts");
-const { fetchQuickSearchHits } = loadTsxModule(
+const { fetchQuickSearchHits, searchQuickHits } = loadTsxModule(
   "apps/desktop/src/quick-search.ts",
 );
 const {
@@ -225,9 +225,7 @@ test("AppShell renders separate unread badges with 99+ cap, logo/account navigat
 
     // Logout button opens confirmation AlertDialog; session ending auto-closes it.
     const logoutBtn = view.find(
-      (n) =>
-        n.type === "button" &&
-        n.props["aria-label"] === "Đăng xuất khỏi phiên làm việc",
+      (n) => n.type === "button" && n.props["aria-label"] === "Đăng xuất",
     );
     assert.ok(logoutBtn);
     logoutBtn.props.onClick();
@@ -303,8 +301,8 @@ test("Ctrl+K opens quick search, Esc closes it, and closing aborts in-flight fet
             },
           ).then((result) => {
             if (result !== null) {
-              hits = result;
-              setSearchHits(result);
+              hits = result.hits;
+              setSearchHits(result.hits);
             }
           });
         },
@@ -467,14 +465,16 @@ test("fetchQuickSearchHits masks real candidate names and contacts under blind s
   };
 
   // Blind scoring ON: real names, email, and phone must NEVER appear in any hit.
-  const blindHits = await fetchQuickSearchHits(
-    session,
-    new AbortController().signal,
-    () => false,
-    true,
-    nav,
-  );
+  const { hits: blindHits, failed: blindHitsFailed } =
+    await fetchQuickSearchHits(
+      session,
+      new AbortController().signal,
+      () => false,
+      true,
+      nav,
+    );
   assert.ok(Array.isArray(blindHits) && blindHits.length >= 4);
+  assert.equal(blindHitsFailed, false);
   for (const hit of blindHits) {
     for (const secret of [
       "Nguyễn Văn Ẩn Danh",
@@ -495,13 +495,14 @@ test("fetchQuickSearchHits masks real candidate names and contacts under blind s
   assert.equal(blindCandHit?.title, blindAlias("cand-secret-1"));
 
   // Blind scoring OFF: real names appear normally.
-  const openHits = await fetchQuickSearchHits(
+  const { hits: openHits, failed: openHitsFailed } = await fetchQuickSearchHits(
     session,
     new AbortController().signal,
     () => false,
     false,
     nav,
   );
+  assert.equal(openHitsFailed, false);
   assert.equal(
     openHits?.find((h) => h.id === "hit-app-app-blind-42")?.title,
     "Trần Thị Bí Mật",
@@ -511,18 +512,109 @@ test("fetchQuickSearchHits masks real candidate names and contacts under blind s
     "Nguyễn Văn Ẩn Danh",
   );
 
-  // Total network outage returns empty array instead of throwing so quick routes stay usable.
+  // A total outage never throws, so quick routes stay usable, and says it could not read.
   const brokenSession = fakeSession(async () => {
     throw new Error("NETWORK_DOWN");
   });
-  const outageHits = await fetchQuickSearchHits(
+  const outage = await fetchQuickSearchHits(
     brokenSession,
     new AbortController().signal,
     () => false,
     false,
     nav,
   );
-  assert.deepEqual(outageHits, []);
+  assert.deepEqual(outage, { hits: [], failed: true });
+
+  // A list the account may not read is absent, not broken.
+  const forbidden = await fetchQuickSearchHits(
+    fakeSession(async () => ({
+      response: { ok: false, status: 403 },
+      error: { code: "FORBIDDEN", message: "Không có quyền." },
+    })),
+    new AbortController().signal,
+    () => false,
+    false,
+    nav,
+  );
+  assert.deepEqual(forbidden, { hits: [], failed: false });
+});
+
+test("typed text is searched on the server, and never by candidate name under blind scoring", async () => {
+  const calls = [];
+  const session = fakeSession(async (apiPath, options) => {
+    calls.push([apiPath, options.params.query.q]);
+    return {
+      response: { ok: true, status: 200 },
+      data: {
+        items:
+          apiPath === "/staff/v1/candidates"
+            ? [{ id: "cand-99", display_name: "Đỗ Thị Xa", email: null }]
+            : [],
+        next_after: null,
+      },
+    };
+  });
+  const search = (blindOn) =>
+    searchQuickHits(
+      session,
+      new AbortController().signal,
+      () => false,
+      blindOn,
+      {
+        openCandidate: () => {},
+        openPosition: () => {},
+        openCompany: () => {},
+        openReview: () => {},
+      },
+      "Đỗ Thị",
+    );
+  const open = await search(false);
+  assert.equal(open.failed, false);
+  assert.deepEqual(
+    open.hits.map((hit) => [hit.title, hit.matchedTerm]),
+    [["Đỗ Thị Xa", "Đỗ Thị"]],
+  );
+  assert.ok(calls.every(([, q]) => q === "Đỗ Thị"));
+
+  calls.length = 0;
+  const blind = await search(true);
+  assert.deepEqual(blind, { hits: [], failed: false });
+  assert.deepEqual(
+    calls.map(([apiPath]) => apiPath),
+    ["/staff/v1/companies"],
+  );
+});
+
+test("Ctrl+K leaves an open dialog alone, and a failed search says so", async () => {
+  const press = () => {
+    window.dispatchEvent({
+      type: "keydown",
+      key: "k",
+      ctrlKey: true,
+      metaKey: false,
+      preventDefault: () => {},
+    });
+  };
+  const view = mount(AppShell, defaultShellProps({ searchFailed: true }));
+  const before = document.querySelector;
+  try {
+    document.querySelector = () => ({});
+    press();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    document.querySelector = () => null;
+    press();
+    await view.flush();
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Chưa tải được đủ dữ liệu tìm nhanh."));
+  } finally {
+    document.querySelector = before;
+    view.unmount();
+  }
 });
 
 test("review detail auto-collapse never overwrites saved sidebar collapsed preference", () => {

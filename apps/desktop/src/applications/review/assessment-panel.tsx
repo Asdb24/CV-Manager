@@ -257,6 +257,13 @@ export function AssessmentPanel({
   useEffect(() => {
     onDirtyChange?.(review.dirty);
   }, [onDirtyChange, review.dirty]);
+  // The draft goes with this panel, so nothing is left to warn about.
+  useEffect(
+    () => () => {
+      onDirtyChange?.(false);
+    },
+    [onDirtyChange],
+  );
 
   useEffect(() => {
     if (openIntegrity === 0 || !hasIntegrity) return;

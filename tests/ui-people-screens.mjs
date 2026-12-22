@@ -484,10 +484,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
     }),
   );
   assert.match(detailHtml, /<h2\b[^>]*tabindex="-1"/u);
-  assert.match(
-    detailHtml,
-    /<span\b[^>]*aria-hidden="true"[^>]*>TB<\/span>/u,
-  );
+  assert.match(detailHtml, /<span\b[^>]*aria-hidden="true"[^>]*>TB<\/span>/u);
   assert.equal(detailHtml.includes("(Đ"), false);
   assert.ok(detailHtml.includes("Hồ sơ đã có CV nên không sửa được"));
   assert.ok(

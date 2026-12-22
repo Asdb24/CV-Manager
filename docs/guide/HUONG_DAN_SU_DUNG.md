@@ -128,16 +128,21 @@ Lưu ý:
 
 ### Bố cục màn hình
 
-- Thanh bên trái, nhóm "Hồ sơ tuyển dụng", có các mục theo thứ tự: **Tổng quan**, **Ứng viên**,
-  **Vị trí tuyển dụng**, **Công ty**, **Đánh giá hồ sơ**, **Đối chiếu**, **Báo cáo**.
-- Cuối thanh bên có trạng thái kết nối ("Dữ liệu lưu trên máy này"), nút **Cài đặt** và nút
-  **Đăng xuất**.
-- Góc phải trên cùng là nút tài khoản (chữ cái đầu, tên hiển thị hoặc tên đăng nhập nếu chưa
-  đặt tên hiển thị, vai trò). Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở
-  nút này từ lần đăng nhập sau.
-- Trang **Tổng quan** là trang đầu sau khi đăng nhập. Trang có lối tắt tới ứng viên, công ty,
-  vị trí, khối **Phiên làm việc** và **Số liệu hồ sơ** của cả đơn vị ("Hồ sơ ứng tuyển", "Có tổng
-  điểm đã chấm", "Chưa chấm", "Có tiêu chí Chưa rõ", "Đang phỏng vấn", "Đã tuyển").
+- Thanh bên trái chia theo nhóm: "Trang chủ" (**Tổng quan**), "Tuyển dụng" (**Công ty**,
+  **Vị trí tuyển dụng**), "Xử lý hồ sơ" (**Ứng viên**, **Đánh giá hồ sơ**, **Đối chiếu**,
+  **Báo cáo**) và "Trao đổi" (**Tin nhắn**, **Thông báo chung**, hiện theo quyền). Số cạnh
+  **Đánh giá hồ sơ** là số hồ sơ chưa chấm. Cửa sổ hẹp thì thanh bên thu lại, bấm nút ba gạch ở
+  góc trái trên cùng để mở.
+- Cuối thanh bên có trạng thái kết nối ("Dữ liệu lưu trên máy này"), nút **Cài đặt**, nút tài
+  khoản và biểu tượng **Đăng xuất**.
+- Nút tài khoản ghi chữ cái đầu, tên hiển thị (hoặc tên đăng nhập nếu chưa đặt tên hiển thị) và
+  vai trò. Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở nút này từ lần đăng
+  nhập sau.
+- **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
+  mở thẳng một màn. Khi đang bật chấm ẩn danh, ô này không tìm theo tên thật của ứng viên.
+- Trang **Tổng quan** là trang đầu sau khi đăng nhập. Trang có "Các bước làm việc chính", số liệu
+  của cả đơn vị ("Tổng hồ sơ ứng tuyển", "Chờ chấm điểm", "Đang phỏng vấn", "Đã tuyển"), hai biểu
+  đồ và danh sách "Hồ sơ đang chờ chấm".
 - Danh sách tự làm mới mỗi 30 giây và khi bạn quay lại cửa sổ ứng dụng.
 
 ### Phiên làm việc
@@ -159,7 +164,7 @@ Lưu ý:
 
 ### Đăng xuất
 
-1. Bấm **Đăng xuất** ở thanh bên.
+1. Bấm biểu tượng **Đăng xuất** cạnh nút tài khoản, ở cuối thanh bên.
 2. Hộp thoại "Đăng xuất?" nhắc rằng bạn sẽ cần tên đăng nhập và mật khẩu để vào lại.
 3. Bấm **Đăng xuất** để thoát, hoặc **Ở lại**.
 
@@ -1107,7 +1112,7 @@ Nút xóa chỉ hiện khi chính sách xóa dữ liệu của hồ sơ cho phé
 
 ## 18. Cài đặt
 
-Mở **Cài đặt** ở thanh bên, bằng nút tài khoản góc phải, hoặc **Xem cài đặt** ở **Tổng quan**.
+Mở **Cài đặt** ở cuối thanh bên, hoặc bấm nút tài khoản ngay bên dưới.
 
 - **Phiên làm việc**: tài khoản, vai trò, nơi lưu dữ liệu. Bấm **Kiểm tra lại phiên** để xem phiên
   còn hiệu lực đến khi nào, hoặc bấm **Đổi mật khẩu** để tự đổi mật khẩu của chính mình (các phiên

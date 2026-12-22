@@ -62,7 +62,7 @@ export function CompanyListView({
           }}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
-            <div className="flex min-w-[12rem] flex-1 flex-col gap-1.5">
+            <div className="flex min-w-[12rem]! flex-1 flex-col gap-1.5">
               <Label htmlFor={searchInputId}>Tìm theo tên hoặc địa điểm</Label>
               <div className="relative flex min-w-0 items-center">
                 <IconSearch

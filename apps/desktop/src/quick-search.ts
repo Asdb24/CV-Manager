@@ -11,6 +11,107 @@ export type QuickSearchNavigation = {
   openReview: (applicationId: string) => void;
 };
 
+/** `failed`: at least one list could not be read, so a missing record proves nothing. */
+export type QuickSearchResult = { hits: AppSearchHit[]; failed: boolean };
+
+type CandidateItem = {
+  id: string;
+  display_name: string | null;
+  email?: string | null;
+  phone?: string | null;
+};
+type CompanyItem = {
+  id: string;
+  name: string;
+  office_location?: string | null;
+  contact_email?: string | null;
+};
+
+function candidateHit(
+  cand: CandidateItem,
+  blindOn: boolean,
+  navigation: QuickSearchNavigation,
+): AppSearchHit {
+  return {
+    id: `hit-cand-${cand.id}`,
+    group: "Ứng viên",
+    // Never expose real candidate names or contact info while blind scoring is active.
+    title: candidateName(
+      { application_id: cand.id, candidate_name: cand.display_name },
+      blindOn,
+      "Ứng viên đã ẩn tên",
+    ),
+    subtitle: blindOn
+      ? "Hồ sơ ứng viên trong phạm vi"
+      : (cand.email ?? cand.phone ?? "Hồ sơ ứng viên trong phạm vi"),
+    onSelect: () => {
+      navigation.openCandidate(cand.id);
+    },
+  };
+}
+
+function companyHit(
+  comp: CompanyItem,
+  navigation: QuickSearchNavigation,
+): AppSearchHit {
+  return {
+    id: `hit-comp-${comp.id}`,
+    group: "Công ty",
+    title: comp.name,
+    subtitle:
+      comp.office_location ?? comp.contact_email ?? "Công ty khách hàng",
+    onSelect: () => {
+      navigation.openCompany(comp.id);
+    },
+  };
+}
+
+/** Asks the server for the typed text, so a record outside the recent slice is found too. */
+export async function searchQuickHits(
+  session: MemorySessionState,
+  signal: AbortSignal,
+  isStale: () => boolean,
+  blindOn: boolean,
+  navigation: QuickSearchNavigation,
+  term: string,
+): Promise<QuickSearchResult | null> {
+  const [companies, candidates] = await Promise.allSettled([
+    new CompanyRepository(session).list(term, false, null, signal),
+    // Blind scoring: matching a typed real name to its alias would reveal the person.
+    blindOn
+      ? Promise.resolve(null)
+      : session.client().GET("/staff/v1/candidates", {
+          signal,
+          params: { query: { include_archived: false, q: term } },
+        }),
+  ]);
+  if (isStale()) return null;
+  const hits: AppSearchHit[] = [];
+  let failed = false;
+  if (candidates.status === "fulfilled") {
+    const answer = candidates.value;
+    if (answer?.response.ok && answer.data)
+      for (const cand of answer.data.items.slice(0, 15))
+        hits.push(candidateHit(cand, blindOn, navigation));
+    else if (answer && answer.response.status !== 403) failed = true;
+  } else failed = true;
+  if (companies.status === "fulfilled")
+    for (const comp of companies.value.items.slice(0, 15))
+      hits.push(companyHit(comp, navigation));
+  else failed ||= !forbidden(companies.reason);
+  return { hits: hits.map((hit) => ({ ...hit, matchedTerm: term })), failed };
+}
+
+/** A list outside the account's permissions is absent, not broken. */
+function forbidden(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 403
+  );
+}
+
 /**
  * Lazily fetches companies, candidates, positions, and applications when the user opens
  * Quick Search (Ctrl+K). Returns null when aborted or when the session became stale.
@@ -21,7 +122,7 @@ export async function fetchQuickSearchHits(
   isStale: () => boolean,
   blindOn: boolean,
   navigation: QuickSearchNavigation,
-): Promise<AppSearchHit[] | null> {
+): Promise<QuickSearchResult | null> {
   if (isStale()) return null;
 
   const [companiesResult, candidatesResult, reportsResult] =
@@ -40,6 +141,13 @@ export async function fetchQuickSearchHits(
   if (isStale()) return null;
 
   const hits: AppSearchHit[] = [];
+  let failed =
+    [companiesResult, reportsResult].some(
+      (result) => result.status === "rejected" && !forbidden(result.reason),
+    ) ||
+    candidatesResult.status === "rejected" ||
+    (!candidatesResult.value.response.ok &&
+      candidatesResult.value.response.status !== 403);
   const companyNames = new Map<string, string>();
   const seenPositions = new Set<string>();
 
@@ -57,24 +165,7 @@ export async function fetchQuickSearchHits(
     candidatesResult.value.data
   ) {
     for (const cand of candidatesResult.value.data.items.slice(0, 15)) {
-      // Never expose real candidate names or contact info while blind scoring is active.
-      const title = candidateName(
-        { application_id: cand.id, candidate_name: cand.display_name },
-        blindOn,
-        "Ứng viên đã ẩn tên",
-      );
-      const subtitle = blindOn
-        ? "Hồ sơ ứng viên trong phạm vi"
-        : (cand.email ?? cand.phone ?? "Hồ sơ ứng viên trong phạm vi");
-      hits.push({
-        id: `hit-cand-${cand.id}`,
-        group: "Ứng viên",
-        title,
-        subtitle,
-        onSelect: () => {
-          navigation.openCandidate(cand.id);
-        },
-      });
+      hits.push(candidateHit(cand, blindOn, navigation));
     }
   }
 
@@ -127,9 +218,15 @@ export async function fetchQuickSearchHits(
     if (isStale()) return null;
 
     for (const item of positionResults) {
-      if (item.status !== "fulfilled") continue;
+      if (item.status !== "fulfilled") {
+        failed = true;
+        continue;
+      }
       const { comp, res } = item.value;
-      if (!res.response.ok || !res.data) continue;
+      if (!res.response.ok || !res.data) {
+        failed ||= res.response.status !== 403;
+        continue;
+      }
       for (const pos of res.data.items) {
         if (seenPositions.has(pos.id)) continue;
         seenPositions.add(pos.id);
@@ -146,18 +243,7 @@ export async function fetchQuickSearchHits(
     }
   }
 
-  for (const comp of companies) {
-    hits.push({
-      id: `hit-comp-${comp.id}`,
-      group: "Công ty",
-      title: comp.name,
-      subtitle:
-        comp.office_location ?? comp.contact_email ?? "Công ty khách hàng",
-      onSelect: () => {
-        navigation.openCompany(comp.id);
-      },
-    });
-  }
+  for (const comp of companies) hits.push(companyHit(comp, navigation));
 
-  return hits;
+  return { hits, failed };
 }

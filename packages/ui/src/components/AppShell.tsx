@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  IconAlertTriangle,
   IconCheck,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -64,6 +65,10 @@ export type {
 
 export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
 
+/** Any open modal surface: the native dialogs and the Radix ones, not a popover. */
+const OPEN_MODAL =
+  'dialog[open], [data-slot="cv-dialog-content"][data-state="open"], [data-slot="cv-alert-dialog-content"][data-state="open"], [data-slot="cv-sheet-content"][data-state="open"]';
+
 export function AppShell({
   route,
   breadcrumbTrail,
@@ -83,6 +88,8 @@ export function AppShell({
   statusMessage = "",
   searchHits = [],
   searchLoading = false,
+  searchFailed = false,
+  onSearchTermChange,
   onOpenSearch,
   onCloseSearch,
   navGroups: customNavGroups,
@@ -93,6 +100,9 @@ export function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const searchButtonRef = useRef<HTMLButtonElement | null>(null);
+  const drawerNavigatedRef = useRef(false);
 
   const isAuthGate = route === "login" || !account;
   const searchOpenRef = useRef(searchOpen);
@@ -126,6 +136,9 @@ export function AppShell({
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        // Another dialog holds the screen: opening search would freeze it or drop its draft.
+        if (!searchOpenRef.current && document.querySelector(OPEN_MODAL))
+          return;
         const next = !searchOpenRef.current;
         searchOpenRef.current = next;
         setSearchOpen(next);
@@ -241,6 +254,14 @@ export function AppShell({
     return items;
   }, [navGroups]);
 
+  const hasUnread = navGroups.some((group) =>
+    group.items.some(
+      (item) =>
+        (item.id === "support" || item.id === "announcements") &&
+        (item.badge ?? item.badgeCount ?? 0) > 0,
+    ),
+  );
+
   const resolvedBreadcrumb =
     breadcrumbTrail && breadcrumbTrail.length > 0
       ? breadcrumbTrail
@@ -250,8 +271,11 @@ export function AppShell({
     <div className="cv-shell-notice inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[var(--radius-badge)] border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
       {notice && (
         <>
-          <span className="truncate">{notice}</span>
-          <span aria-hidden="true">·</span>
+          {/* A narrow window keeps the AI statement whole rather than cutting both. */}
+          <span className="hidden truncate xl:inline">{notice}</span>
+          <span aria-hidden="true" className="hidden xl:inline">
+            ·
+          </span>
         </>
       )}
       <span className="truncate">AI chưa qua kiểm định độc lập</span>
@@ -385,18 +409,38 @@ export function AppShell({
               data-cv-screen=""
               className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-1.5 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6"
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2 lg:shrink-0">
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="lg:hidden"
-                  aria-label="Mở thanh điều hướng"
+                  ref={menuButtonRef}
+                  className="relative lg:hidden"
+                  aria-label={
+                    hasUnread
+                      ? "Mở thanh điều hướng, có mục chưa đọc"
+                      : "Mở thanh điều hướng"
+                  }
                   onClick={() => {
                     setMobileMenuOpen(true);
                   }}
                 >
                   <IconMenu2 className="size-5" aria-hidden="true" />
+                  {hasUnread && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-1.5 size-2.5 rounded-full border-2 border-card bg-primary"
+                    />
+                  )}
                 </Button>
+                {connectionLost && connection && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warning lg:hidden">
+                    <IconAlertTriangle
+                      className="size-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                    {connection}
+                  </span>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -421,8 +465,8 @@ export function AppShell({
                   )}
                 </Button>
                 <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbList className="flex-nowrap whitespace-nowrap">
+                    <BreadcrumbItem className="hidden xl:inline-flex">
                       <button
                         type="button"
                         onClick={() => {
@@ -433,15 +477,21 @@ export function AppShell({
                         Trang chủ
                       </button>
                     </BreadcrumbItem>
-                    <BreadcrumbSeparator />
+                    <BreadcrumbSeparator className="hidden xl:inline-flex" />
                     {resolvedBreadcrumb.map((crumb, index) => {
                       const isLast = index === resolvedBreadcrumb.length - 1;
                       return (
-                        <BreadcrumbItem key={`${crumb}-${String(index)}`}>
+                        <BreadcrumbItem
+                          key={`${crumb}-${String(index)}`}
+                          // A narrow window keeps only the current screen.
+                          className={
+                            isLast ? undefined : "hidden xl:inline-flex"
+                          }
+                        >
                           {index > 0 && (
                             <span
                               aria-hidden="true"
-                              className="text-muted-foreground"
+                              className="hidden text-muted-foreground xl:inline"
                             >
                               /
                             </span>
@@ -464,6 +514,7 @@ export function AppShell({
                 {complianceNotice}
                 {themeToggle}
                 <Button
+                  ref={searchButtonRef}
                   variant="outline"
                   onClick={() => {
                     setSearchState(true);
@@ -522,6 +573,12 @@ export function AppShell({
             data-cv-screen=""
             side="left"
             className="w-72 gap-0 overflow-hidden bg-sidebar p-0"
+            onCloseAutoFocus={(event) => {
+              // Dismissed: back to the menu button. A chosen screen takes focus itself.
+              event.preventDefault();
+              if (!drawerNavigatedRef.current) menuButtonRef.current?.focus();
+              drawerNavigatedRef.current = false;
+            }}
           >
             <SheetHeader className="sr-only">
               <SheetTitle>Điều hướng CV Manager</SheetTitle>
@@ -540,6 +597,7 @@ export function AppShell({
                 setConfirmLogout(true);
               }}
               closeDrawer={() => {
+                drawerNavigatedRef.current = true;
                 setMobileMenuOpen(false);
               }}
             />
@@ -552,6 +610,10 @@ export function AppShell({
           onOpenChange={setSearchState}
           searchHits={searchHits}
           searchLoading={searchLoading}
+          searchFailed={searchFailed}
+          onSearchTermChange={onSearchTermChange}
+          onRetry={onOpenSearch}
+          openerRef={searchButtonRef}
           navLabels={STAFF_NAV_LABELS}
           quickRoutes={quickRoutes}
           onNavigate={onNavigate}
@@ -561,9 +623,7 @@ export function AppShell({
         <AlertDialog open={confirmLogout} onOpenChange={setConfirmLogout}>
           <AlertDialogContent data-cv-screen="">
             <AlertDialogHeader>
-              <AlertDialogTitle>
-                Đăng xuất khỏi phiên làm việc?
-              </AlertDialogTitle>
+              <AlertDialogTitle>Đăng xuất?</AlertDialogTitle>
               <AlertDialogDescription>
                 Bạn sẽ cần nhập lại tên đăng nhập và mật khẩu để truy cập dữ
                 liệu tuyển dụng trên máy này.

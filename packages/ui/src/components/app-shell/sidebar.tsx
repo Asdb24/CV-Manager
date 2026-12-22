@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import {
   IconAlertTriangle,
   IconCircleFilled,
@@ -135,6 +135,65 @@ export function SidebarNavContent({
   const displayAccount = account?.trim() || "Nhân viên";
   const displayRole = role?.trim() || "Phiên làm việc";
   const initials = accountInitials(account);
+  // Compact: the icon alone does not say what it does.
+  const withTip = (label: string, control: ReactElement) =>
+    isCompact ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{control}</TooltipTrigger>
+        <TooltipContent side="right">{label}</TooltipContent>
+      </Tooltip>
+    ) : (
+      control
+    );
+  const settingsButton = (
+    <button
+      type="button"
+      aria-current={route === "settings" ? "page" : undefined}
+      onClick={() => {
+        glideTo(null);
+        onNavigate("settings");
+        closeDrawer?.();
+      }}
+      className={cn(
+        "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
+        isCompact ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5",
+        route === "settings"
+          ? "z-10 cv-selected-25d cv-selected-25d-lift border-[var(--selected-surface-border)] bg-sidebar-accent text-sidebar-accent-foreground"
+          : "border-transparent text-sidebar-foreground hover:bg-sidebar-accent/60",
+      )}
+    >
+      {route === "settings" && (
+        <span
+          aria-hidden="true"
+          className="cv-nav-accent-bar absolute top-2 bottom-2 left-0 z-10 w-[3.5px] rounded-full bg-[var(--brand-mark)]"
+        />
+      )}
+      <span
+        className={cn(
+          "grid size-7 shrink-0 place-items-center rounded-[var(--radius-badge)] border transition-[color,background-color,border-color,box-shadow] duration-200",
+          route === "settings"
+            ? ACTIVE_NAV_ICON_CHIP_CLASS
+            : "border-transparent text-muted-foreground",
+        )}
+      >
+        <IconSettings
+          className="size-[18px]"
+          stroke={route === "settings" ? 2.1 : 1.75}
+          aria-hidden="true"
+        />
+      </span>
+      <span
+        aria-hidden={isCompact}
+        className={cn(
+          "overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          isCompact ? "max-w-0 opacity-0" : "max-w-36 opacity-100",
+        )}
+      >
+        {settingsLabel}
+      </span>
+      {isCompact && <span className="sr-only">{settingsLabel}</span>}
+    </button>
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -411,60 +470,14 @@ export function SidebarNavContent({
           </p>
         )}
 
-        <button
-          type="button"
-          aria-current={route === "settings" ? "page" : undefined}
-          onClick={() => {
-            glideTo(null);
-            onNavigate("settings");
-            closeDrawer?.();
-          }}
-          className={cn(
-            "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
-            isCompact ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5",
-            route === "settings"
-              ? "z-10 cv-selected-25d cv-selected-25d-lift border-[var(--selected-surface-border)] bg-sidebar-accent text-sidebar-accent-foreground"
-              : "border-transparent text-sidebar-foreground hover:bg-sidebar-accent/60",
-          )}
-        >
-          {route === "settings" && (
-            <span
-              aria-hidden="true"
-              className="cv-nav-accent-bar absolute top-2 bottom-2 left-0 z-10 w-[3.5px] rounded-full bg-[var(--brand-mark)]"
-            />
-          )}
-          <span
-            className={cn(
-              "grid size-7 shrink-0 place-items-center rounded-[var(--radius-badge)] border transition-[color,background-color,border-color,box-shadow] duration-200",
-              route === "settings"
-                ? ACTIVE_NAV_ICON_CHIP_CLASS
-                : "border-transparent text-muted-foreground",
-            )}
-          >
-            <IconSettings
-              className="size-[18px]"
-              stroke={route === "settings" ? 2.1 : 1.75}
-              aria-hidden="true"
-            />
-          </span>
-          <span
-            aria-hidden={isCompact}
-            className={cn(
-              "overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
-              isCompact ? "max-w-0 opacity-0" : "max-w-36 opacity-100",
-            )}
-          >
-            {settingsLabel}
-          </span>
-          {isCompact && <span className="sr-only">{settingsLabel}</span>}
-        </button>
+        {withTip(settingsLabel, settingsButton)}
 
         {!isCompact ? (
           <div className="flex items-center gap-1.5 rounded-[var(--radius)] border border-border bg-card p-1.5 shadow-[var(--shadow-xs)]">
             <button
               type="button"
               data-slot="sidebar-account-button"
-              aria-label={`Mở cài đặt cho ${displayAccount}`}
+              aria-label={`Mở cài đặt cho ${displayAccount}, ${displayRole}`}
               onClick={() => {
                 glideTo(null);
                 onNavigate("settings");
@@ -491,21 +504,24 @@ export function SidebarNavContent({
               variant="ghost"
               size="icon"
               onClick={onOpenLogout}
-              aria-label="Đăng xuất khỏi phiên làm việc"
+              aria-label="Đăng xuất"
             >
               <IconLogout className="size-4" aria-hidden="true" />
             </Button>
           </div>
         ) : (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="w-full"
-            onClick={onOpenLogout}
-            aria-label="Đăng xuất"
-          >
-            <IconLogout className="size-5" aria-hidden="true" />
-          </Button>
+          withTip(
+            "Đăng xuất",
+            <Button
+              variant="ghost"
+              size="icon"
+              className="w-full"
+              onClick={onOpenLogout}
+              aria-label="Đăng xuất"
+            >
+              <IconLogout className="size-5" aria-hidden="true" />
+            </Button>,
+          )
         )}
       </div>
     </div>

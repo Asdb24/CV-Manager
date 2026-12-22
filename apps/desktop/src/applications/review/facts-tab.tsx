@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconBan, IconCheck, IconPencil } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { cn } from "@cv/ui/lib/utils";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import {
@@ -320,11 +321,12 @@ export function FactsTab({
                                 redact(a.alias ?? a.quote),
                               )}
                               aria-pressed={chosen}
-                              className={
-                                chosen
-                                  ? "pdf-fact-chosen border-primary bg-accent font-semibold text-foreground"
-                                  : undefined
-                              }
+                              // Still hoverable, so the tooltip can name the decision.
+                              className={cn(
+                                "aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed",
+                                chosen &&
+                                  "pdf-fact-chosen border-primary bg-accent font-semibold text-foreground aria-disabled:opacity-100",
+                              )}
                               aria-disabled={unavailable || undefined}
                               ref={
                                 decision === "corrected"

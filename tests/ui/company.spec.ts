@@ -92,7 +92,7 @@ async function close(page: Page) {
     );
     await button.click();
     await page
-      .getByRole("dialog")
+      .getByRole("alertdialog")
       .getByRole("button", { name: "Đăng xuất", exact: true })
       .click();
     expect((await closed).status()).toBe(200);

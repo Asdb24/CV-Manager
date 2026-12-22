@@ -329,7 +329,8 @@ test("OverviewDesk error state shows alerts and retry re-fetches cleanly", async
 
     await view.waitFor(() => view.text().includes("Tổng hồ sơ ứng tuyển"));
     assert.equal(summaryAttempts, 2);
-    assert.equal(rowsAttempts, 2);
+    // Two reads per load: the top scores and the rows without a total.
+    assert.equal(rowsAttempts, 4);
   } finally {
     view.unmount();
   }
@@ -351,8 +352,10 @@ test("OverviewDesk 403 forbidden keeps WorkflowGuide and shows permission notice
     onSummaryLoaded: (count) => loadedCounts.push(count),
   });
   try {
-    await view.waitFor(() =>
-      view.text().includes("Chưa có quyền xem số liệu."),
+    await view.waitFor(
+      () =>
+        view.text().includes("Chưa có quyền xem số liệu.") &&
+        !view.text().includes("Đang tải danh sách hồ sơ"),
     );
     const text = view.text();
     assert.match(text, /Các bước làm việc chính/u);
@@ -413,5 +416,61 @@ test("OverviewDesk masks candidate real names in PendingQueueCard while blind sc
   } finally {
     view.unmount();
     setBlindScoring(false);
+  }
+});
+
+test("OverviewDesk lists waiting applications even when a full page of scored rows sorts before them", async () => {
+  setBlindScoring(false);
+  const [scored, , pending] = sampleRows();
+  const queries = [];
+  const session = fakeSession(async (apiPath, options) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      const query = options.params.query;
+      queries.push(query);
+      // The server's order: every row with a total first. A cursor without a total starts
+      // after all of them.
+      const waitingOnly = Boolean(query.after_id) && !query.after_total;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: waitingOnly ? null : { id: "row-24", total: "4.00" },
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: waitingOnly
+            ? [pending]
+            : Array.from({ length: 25 }, (_, index) => ({
+                ...scored,
+                application_id: `row-${String(index)}`,
+              })),
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes(pending.candidate_name));
+    assert.equal(queries.length, 2);
+    const {
+      not_assessed,
+      total_unknown,
+      scored: total,
+    } = sampleSummary().assessments;
+    const text = view.text();
+    assert.ok(
+      text.includes(`Chờ chấm (${String(not_assessed + total_unknown)})`),
+    );
+    assert.ok(text.includes(`Điểm cao nhất (${String(total)})`));
+  } finally {
+    view.unmount();
   }
 });

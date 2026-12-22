@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type RefObject,
 } from "react";
 import { IconLoader2 } from "@tabler/icons-react";
 import { cn } from "../../lib/utils";
@@ -38,6 +39,10 @@ export interface QuickSearchDialogProps {
   onOpenChange: (open: boolean) => void;
   searchHits: readonly AppSearchHit[];
   searchLoading: boolean;
+  searchFailed?: boolean | undefined;
+  onSearchTermChange?: ((term: string) => void) | undefined;
+  onRetry?: (() => void) | undefined;
+  openerRef?: RefObject<HTMLElement | null> | undefined;
   navLabels: Readonly<Record<StaffRoute, string>>;
   quickRoutes?: readonly AppQuickRoute[] | undefined;
   onNavigate: (next: StaffRoute) => void;
@@ -48,6 +53,10 @@ export function QuickSearchDialog({
   onOpenChange,
   searchHits,
   searchLoading,
+  searchFailed = false,
+  onSearchTermChange,
+  onRetry,
+  openerRef,
   navLabels,
   quickRoutes,
   onNavigate,
@@ -55,11 +64,17 @@ export function QuickSearchDialog({
   const [searchTerm, setSearchTerm] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const openedScreenRef = useRef(false);
+  const previousFocusRef = useRef<Element | null>(null);
   const searchOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resolvedQuickRoutes: readonly AppQuickRoute[] =
     quickRoutes && quickRoutes.length > 0
       ? quickRoutes
       : QUICK_SEARCH_ROUTES.map((id) => ({ id, label: navLabels[id] }));
+
+  if (open && previousFocusRef.current === null) {
+    previousFocusRef.current =
+      typeof document === "undefined" ? null : document.activeElement;
+  }
 
   useEffect(() => {
     if (!open) {
@@ -72,6 +87,7 @@ export function QuickSearchDialog({
   const filteredHits = normalizedQuery
     ? searchHits.filter(
         (hit) =>
+          hit.matchedTerm === searchTerm.trim() ||
           hit.title.toLocaleLowerCase("vi").includes(normalizedQuery) ||
           hit.subtitle.toLocaleLowerCase("vi").includes(normalizedQuery) ||
           hit.group.toLocaleLowerCase("vi").includes(normalizedQuery),
@@ -154,10 +170,21 @@ export function QuickSearchDialog({
         data-cv-screen=""
         className="max-w-xl"
         onCloseAutoFocus={(event) => {
-          // Dismissed: back to the search button. A chosen result: the new screen's title.
-          if (!openedScreenRef.current) return;
-          openedScreenRef.current = false;
           event.preventDefault();
+          const before = previousFocusRef.current;
+          previousFocusRef.current = null;
+          // Dismissed: back to where the person was. A chosen result: the new screen's title.
+          if (!openedScreenRef.current) {
+            if (
+              before instanceof HTMLElement &&
+              before.isConnected &&
+              before !== document.body
+            )
+              before.focus();
+            else openerRef?.current?.focus();
+            return;
+          }
+          openedScreenRef.current = false;
           document
             .querySelector<HTMLElement>("#workspace-main h1")
             ?.focus({ preventScroll: true });
@@ -188,6 +215,7 @@ export function QuickSearchDialog({
             value={searchTerm}
             onChange={(event) => {
               setSearchTerm(event.target.value);
+              onSearchTermChange?.(event.target.value);
               setActiveIndex(0);
             }}
             onKeyDown={handleSearchKeyDown}
@@ -205,17 +233,39 @@ export function QuickSearchDialog({
               />
               <span>Đang tải dữ liệu tìm nhanh...</span>
             </div>
-          ) : filteredHits.length === 0 ? (
+          ) : filteredHits.length === 0 && !searchFailed ? (
             <p
               role="status"
               aria-live="polite"
               className="rounded-[var(--radius)] border border-border bg-muted px-3 py-6 text-center text-sm text-muted-foreground"
             >
               {searchTerm.trim()
-                ? `Không tìm thấy kết quả nào cho "${searchTerm}".`
+                ? `Không tìm thấy kết quả nào cho "${searchTerm}". Vị trí và hồ sơ ứng tuyển cũ hơn nằm ở mục Vị trí tuyển dụng và Báo cáo.`
                 : "Chưa có mục nào để mở nhanh."}
             </p>
           ) : null}
+          {searchFailed && !searchLoading && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2.5"
+            >
+              <p className="m-0 text-sm font-medium text-destructive-soft-fg">
+                Chưa tải được đủ dữ liệu tìm nhanh.
+              </p>
+              {onRetry && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onRetry();
+                    if (searchTerm.trim()) onSearchTermChange?.(searchTerm);
+                  }}
+                >
+                  Thử lại
+                </Button>
+              )}
+            </div>
+          )}
           <div
             id="cv-quick-search-list"
             role="listbox"

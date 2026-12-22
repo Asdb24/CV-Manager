@@ -89,6 +89,7 @@ function toggleGlobals(install) {
     };
     globalThis.HTMLElement ??= HostNode;
     globalThis.document ??= {
+      querySelector: () => null,
       activeElement: null,
       documentElement: {
         dataset: {},

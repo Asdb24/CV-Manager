@@ -42,6 +42,8 @@ export interface AppSearchHit {
   group: string;
   title: string;
   subtitle: string;
+  /** The typed text the server matched this record on, when its title alone may not show it. */
+  matchedTerm?: string | undefined;
   onSelect: () => void;
 }
 
@@ -66,6 +68,9 @@ export interface AppShellProps {
   statusMessage?: string | undefined;
   searchHits?: readonly AppSearchHit[] | undefined;
   searchLoading?: boolean | undefined;
+  /** Part of the records could not be read: the dialog says so and offers a retry. */
+  searchFailed?: boolean | undefined;
+  onSearchTermChange?: ((term: string) => void) | undefined;
   onOpenSearch?: (() => void) | undefined;
   onCloseSearch?: (() => void) | undefined;
   navGroups?: readonly AppNavGroup[] | undefined;

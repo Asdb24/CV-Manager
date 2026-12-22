@@ -178,3 +178,8 @@ html[data-reduced-motion="true"] .cv-shell-nav-indicator {
     color-mix(in oklch, var(--muted-foreground) 32%, transparent) 4px 6px
   );
 }
+
+/* The top bar is sticky: scrolled-to content stops below it. */
+html:has(.cv-shell) {
+  scroll-padding-top: 4.5rem;
+}

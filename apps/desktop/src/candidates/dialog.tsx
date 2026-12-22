@@ -30,6 +30,10 @@ export function CandidateDialog({
         data-cv-screen=""
         showCloseButton={false}
         className="candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
+        // A click beside the form must not drop what was typed; Esc and Hủy still close.
+        onInteractOutside={(event) => {
+          event.preventDefault();
+        }}
         onCloseAutoFocus={(event) => {
           if (
             opener.current instanceof HTMLElement &&

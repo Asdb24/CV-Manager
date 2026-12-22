@@ -47,12 +47,16 @@ export function BreadcrumbItem({
   );
 }
 
-export function BreadcrumbSeparator() {
+export function BreadcrumbSeparator({
+  className,
+}: {
+  className?: string | undefined;
+}) {
   return (
     <li
       role="presentation"
       aria-hidden="true"
-      className="text-muted-foreground"
+      className={cn("text-muted-foreground", className)}
     >
       <IconChevronRight className="size-3.5" />
     </li>

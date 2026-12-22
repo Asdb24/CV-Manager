@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { IconArrowRight } from "@tabler/icons-react";
-import type { ReportRow } from "@cv/api-client/report";
+import type { ReportRow, ReportSummary } from "@cv/api-client/report";
 import type { StaffRoute } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -59,6 +59,7 @@ export function PendingQueueCard({
   rowsState,
   rows,
   pendingRows,
+  counts,
   navigate,
   openReview,
   onRetry,
@@ -66,6 +67,11 @@ export function PendingQueueCard({
   rowsState: RowsState;
   rows: ReportRow[];
   pendingRows: ReportRow[];
+  /** Totals of the whole scope; the rows here are only the first ones of each kind. */
+  counts: Pick<
+    ReportSummary["assessments"],
+    "not_assessed" | "total_unknown" | "scored"
+  > | null;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
   onRetry: () => void;
@@ -136,8 +142,8 @@ export function PendingQueueCard({
             >
               <span>
                 Chờ chấm
-                {rowsState.kind === "ready"
-                  ? ` (${String(pendingRows.length)})`
+                {counts
+                  ? ` (${String(counts.not_assessed + counts.total_unknown)})`
                   : ""}
               </span>
             </Button>
@@ -150,12 +156,7 @@ export function PendingQueueCard({
                 setQueueTab("ai");
               }}
             >
-              <span>
-                Có đề xuất AI
-                {rowsState.kind === "ready"
-                  ? ` (${String(aiCompletedRows.length)})`
-                  : ""}
-              </span>
+              <span>Có đề xuất AI</span>
             </Button>
             <Button
               variant={queueTab === "top" ? "default" : "ghost"}
@@ -168,9 +169,7 @@ export function PendingQueueCard({
             >
               <span>
                 Điểm cao nhất
-                {rowsState.kind === "ready"
-                  ? ` (${String(scoredRows.length)})`
-                  : ""}
+                {counts ? ` (${String(counts.scored)})` : ""}
               </span>
             </Button>
           </div>

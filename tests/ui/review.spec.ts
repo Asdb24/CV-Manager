@@ -613,7 +613,7 @@ test.describe.serial("Review split screen", () => {
       if (await logout.isVisible()) {
         await logout.click();
         await page
-          .getByRole("dialog")
+          .getByRole("alertdialog")
           .getByRole("button", { name: "Đăng xuất", exact: true })
           .click();
       }
