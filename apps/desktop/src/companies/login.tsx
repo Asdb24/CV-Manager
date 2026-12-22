@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import {
-  IconArrowUpRight,
+  IconArrowRight,
   IconCheck,
   IconDeviceDesktop,
   IconEye,
@@ -9,10 +9,12 @@ import {
   IconServer,
   IconShieldCheck,
 } from "@tabler/icons-react";
-import { BrandMark } from "@cv/ui/reference/BrandAssets";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
-import type { DesktopAccess, AccessSnapshot } from "./access";
+import { BrandLogo } from "@cv/ui/components/BrandLogo";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent } from "@cv/ui/components/ui/card";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import type { AccessSnapshot, DesktopAccess } from "./access";
 
 export function CompanyLogin({
   access,
@@ -21,7 +23,7 @@ export function CompanyLogin({
 }: {
   access: DesktopAccess;
   snapshot: AccessSnapshot;
-  heading?: string;
+  heading?: string | undefined;
 }) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -29,216 +31,304 @@ export function CompanyLogin({
   const id = useId();
   const standalone = access.configuration.execution_mode === "standalone";
   const RealmIcon = standalone ? IconDeviceDesktop : IconServer;
+
   return (
-    <main
-      id="workspace-main"
-      tabIndex={-1}
-      className="company-login signin-scene"
+    <div
+      data-cv-screen=""
+      className="mx-auto flex w-full max-w-5xl flex-1 items-center py-2"
       aria-label={heading}
     >
-      <section className="signin-story" aria-labelledby={`${id}-story`}>
-        <span className="signin-label company-login-brand">
-          <BrandMark size={38} />
-          Dành cho nhân viên và quản trị
-        </span>
-        <h1 id={`${id}-story`} tabIndex={-1}>
-          Truy cập
-          <br />
-          hồ sơ tuyển dụng.
-        </h1>
-        <p>
-          Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ liệu
-          trên máy này tách biệt với dữ liệu trên máy chủ.
-        </p>
-        <ul>
-          <li>
-            <IconCheck aria-hidden="true" />
-            Quản lý công ty và vị trí tuyển dụng
-          </li>
-          <li>
-            <IconCheck aria-hidden="true" />
-            Ghi nhận nguồn và đồng ý của ứng viên
-          </li>
-          <li>
-            <IconCheck aria-hidden="true" />
-            Theo dõi lịch sử và lý do hiệu chỉnh
-          </li>
-        </ul>
-        <div className="signin-assurance">
-          <IconShieldCheck aria-hidden="true" />
-          <span>
-            Quyền truy cập được xác nhận khi đăng nhập.
-            <br />
-            Chỉ xem và xử lý hồ sơ được cấp quyền.
-          </span>
-        </div>
-      </section>
-      <section className="signin-side" aria-labelledby={`${id}-heading`}>
-        <form
-          className="signin-form company-login-form"
-          aria-label="Đăng nhập nhân viên"
-          aria-busy={snapshot.pending || snapshot.state === "connecting"}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (
-              snapshot.pending ||
-              snapshot.state === "connecting" ||
-              snapshot.state === "error"
-            )
-              return;
-            void access.login(login, password).then((keep) => {
-              // Keep the password only for the "close oldest session" retry.
-              if (!keep) setPassword("");
-            });
-          }}
+      <div className="cv-shell-view-enter grid w-full grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
+        <section
+          aria-labelledby={`${id}-story`}
+          className="flex min-w-0 flex-col justify-center rounded-[var(--radius-card)] border border-[var(--brand-mark)]/25 bg-card p-5 shadow-[var(--shadow-panel)] sm:p-6 dark:border-border"
         >
-          <h2 id={`${id}-heading`}>Đăng nhập phần mềm</h2>
-          <p>Nhập tài khoản nhân viên để tiếp tục.</p>
-          <div
-            className="realm-options configured-realm"
-            role="group"
-            aria-labelledby={`${id}-realm`}
-          >
-            <span id={`${id}-realm`} className="configured-realm-label">
-              Không gian làm việc
-            </span>
-            <div className="configured-realm-card is-selected">
-              <RealmIcon aria-hidden="true" />
+          <div className="space-y-5">
+            <div className="inline-flex items-center gap-3">
+              <BrandLogo size="md" />
+              <div className="min-w-0">
+                <p className="m-0 text-base font-bold text-foreground">
+                  CV Manager
+                </p>
+                <p className="m-0 text-xs font-medium text-muted-foreground">
+                  Dành cho nhân viên và quản trị
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h1
+                id={`${id}-story`}
+                tabIndex={-1}
+                className="text-2xl font-bold leading-tight text-foreground sm:text-3xl"
+              >
+                Truy cập hồ sơ tuyển dụng.
+              </h1>
+              <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
+                Quản lý hồ sơ của công ty dịch vụ tuyển dụng. Tài khoản và dữ
+                liệu trên máy này tách biệt với dữ liệu trên máy chủ.
+              </p>
+            </div>
+
+            <ul className="m-0 list-none space-y-2 p-0 text-sm font-medium text-foreground">
+              <li className="flex items-start gap-2.5">
+                <IconCheck
+                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                  aria-hidden="true"
+                />
+                <span>Quản lý công ty và vị trí tuyển dụng</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <IconCheck
+                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                  aria-hidden="true"
+                />
+                <span>Ghi nhận nguồn và đồng ý của ứng viên</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <IconCheck
+                  className="mt-0.5 size-4 shrink-0 text-[var(--brand-text)]"
+                  aria-hidden="true"
+                />
+                <span>Theo dõi lịch sử và lý do hiệu chỉnh</span>
+              </li>
+            </ul>
+
+            <div className="flex items-start gap-3 rounded-[var(--radius)] border border-border bg-muted/60 p-3.5 text-xs leading-relaxed text-muted-foreground">
+              <IconShieldCheck
+                className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
+                aria-hidden="true"
+              />
               <span>
-                {standalone ? "Cục bộ" : "Máy chủ"}
-                <small>
-                  {standalone
-                    ? "Dữ liệu độc lập trên máy này"
-                    : "Kết nối với đơn vị"}
-                </small>
+                Quyền truy cập được xác nhận khi đăng nhập. Chỉ xem và xử lý hồ
+                sơ được cấp quyền.
               </span>
-              <IconCheck aria-hidden="true" />
             </div>
           </div>
-          <p id={`${id}-realm-help`} className="realm-help">
-            {standalone
-              ? "Dùng tài khoản được tạo trên máy này."
-              : "Dùng tài khoản do quản trị viên cấp trên máy chủ đã kết nối."}
-          </p>
-          {snapshot.state === "connecting" ? (
-            <p role="status" className="signin-message">
-              <IconLoader2 className="pending-spinner" aria-hidden="true" />
-              {snapshot.message}
-            </p>
-          ) : snapshot.state === "error" ? (
-            <div className="signin-connection-error">
-              <p role="alert">{snapshot.message}</p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  void access.initialize();
-                }}
+        </section>
+
+        <Card className="flex min-w-0 flex-col justify-center shadow-[var(--shadow-panel)]">
+          <CardContent className="p-5 sm:p-6">
+            <form
+              className="space-y-3.5"
+              aria-label="Đăng nhập nhân viên"
+              aria-busy={snapshot.pending || snapshot.state === "connecting"}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (
+                  snapshot.pending ||
+                  snapshot.state === "connecting" ||
+                  snapshot.state === "error"
+                )
+                  return;
+                void access.login(login, password).then((keep) => {
+                  // Keep the password only for the "close oldest session" retry.
+                  if (!keep) setPassword("");
+                });
+              }}
+            >
+              <div>
+                <h2
+                  id={`${id}-heading`}
+                  className="m-0 text-xl font-bold text-foreground"
+                >
+                  Đăng nhập phần mềm
+                </h2>
+                <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                  Nhập tài khoản nhân viên để tiếp tục.
+                </p>
+              </div>
+
+              <div
+                className="space-y-1.5"
+                role="group"
+                aria-labelledby={`${id}-realm`}
               >
-                Thử lại
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="signin-field">
-                <label htmlFor={`${id}-user`}>Tên đăng nhập</label>
-                <Input
-                  id={`${id}-user`}
-                  name="username"
-                  aria-label="Tên đăng nhập"
-                  value={login}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  aria-describedby={`${id}-realm-help`}
-                  required
-                  disabled={snapshot.pending}
-                  onChange={(event) => {
-                    setLogin(event.target.value);
-                  }}
-                />
-              </div>
-              <div className="signin-field">
-                <label htmlFor={`${id}-password`}>Mật khẩu</label>
-                <div className="password-control">
-                  <Input
-                    id={`${id}-password`}
-                    name="password"
-                    aria-label="Mật khẩu"
-                    type={visible ? "text" : "password"}
-                    value={password}
-                    autoComplete="current-password"
-                    required
-                    disabled={snapshot.pending}
-                    onChange={(event) => {
-                      setPassword(event.target.value);
-                    }}
+                <span
+                  id={`${id}-realm`}
+                  className="block text-sm font-semibold text-foreground"
+                >
+                  Không gian làm việc
+                </span>
+                <div className="flex items-center gap-3 rounded-[var(--radius)] border border-[var(--brand-mark)]/30 bg-accent p-3 text-accent-foreground">
+                  <RealmIcon className="size-5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {standalone ? "Cục bộ" : "Máy chủ"}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {standalone
+                        ? "Dữ liệu độc lập trên máy này"
+                        : "Kết nối với đơn vị"}
+                    </span>
+                  </span>
+                  <IconCheck
+                    className="size-4 shrink-0 text-[var(--brand-text)]"
+                    aria-hidden="true"
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-controls={`${id}-password`}
-                    aria-pressed={visible}
-                    aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    disabled={snapshot.pending}
-                    onClick={() => {
-                      setVisible((previous) => !previous);
-                    }}
-                  >
-                    {visible ? (
-                      <IconEyeOff aria-hidden="true" />
-                    ) : (
-                      <IconEye aria-hidden="true" />
-                    )}
-                  </Button>
                 </div>
+                <p
+                  id={`${id}-realm-help`}
+                  className="m-0 text-xs text-muted-foreground"
+                >
+                  {standalone
+                    ? "Dùng tài khoản được tạo trên máy này."
+                    : "Dùng tài khoản do quản trị viên cấp trên máy chủ đã kết nối."}
+                </p>
               </div>
-              {snapshot.message && <p role="alert">{snapshot.message}</p>}
-              {snapshot.sessionLimit && (
-                <div className="session-limit">
-                  <p>
-                    Bạn có thể đóng phiên cũ nhất của tài khoản này để đăng nhập
-                    ngay. Thiết bị đang dùng phiên đó sẽ bị đăng xuất ở thao tác
-                    tiếp theo.
+
+              {snapshot.state === "connecting" ? (
+                <p
+                  role="status"
+                  className="flex items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted px-3.5 py-3 text-sm font-medium text-foreground"
+                >
+                  <IconLoader2
+                    className="size-5 shrink-0 text-[var(--brand-text)] motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>{snapshot.message}</span>
+                </p>
+              ) : snapshot.state === "error" ? (
+                <div className="space-y-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4">
+                  <p
+                    role="alert"
+                    className="m-0 break-words text-sm font-medium text-destructive-soft-fg"
+                  >
+                    {snapshot.message}
                   </p>
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={snapshot.pending || !login || !password}
                     onClick={() => {
-                      void access.login(login, password, true).then((keep) => {
-                        if (!keep) setPassword("");
-                      });
+                      void access.initialize();
                     }}
                   >
-                    Đóng phiên cũ nhất và đăng nhập
+                    Thử lại
                   </Button>
                 </div>
-              )}
-              <Button
-                className="signin-submit"
-                type="submit"
-                disabled={snapshot.pending || !login || !password}
-              >
-                {snapshot.pending ? (
-                  <>
-                    <IconLoader2
-                      className="pending-spinner"
-                      aria-hidden="true"
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`${id}-user`}>Tên đăng nhập</Label>
+                    <Input
+                      id={`${id}-user`}
+                      name="username"
+                      aria-label="Tên đăng nhập"
+                      value={login}
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-describedby={`${id}-realm-help`}
+                      required
+                      disabled={snapshot.pending}
+                      onChange={(event) => {
+                        setLogin(event.target.value);
+                      }}
                     />
-                    Đang đăng nhập…
-                  </>
-                ) : (
-                  <>
-                    Đăng nhập
-                    <IconArrowUpRight aria-hidden="true" />
-                  </>
-                )}
-              </Button>
-            </>
-          )}
-        </form>
-      </section>
-    </main>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`${id}-password`}>Mật khẩu</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id={`${id}-password`}
+                        name="password"
+                        aria-label="Mật khẩu"
+                        type={visible ? "text" : "password"}
+                        value={password}
+                        autoComplete="current-password"
+                        required
+                        disabled={snapshot.pending}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-controls={`${id}-password`}
+                        aria-pressed={visible}
+                        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        disabled={snapshot.pending}
+                        onClick={() => {
+                          setVisible((previous) => !previous);
+                        }}
+                      >
+                        {visible ? (
+                          <IconEyeOff className="size-4" aria-hidden="true" />
+                        ) : (
+                          <IconEye className="size-4" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {snapshot.message && (
+                    <p
+                      role="alert"
+                      className="m-0 break-words rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+                    >
+                      {snapshot.message}
+                    </p>
+                  )}
+
+                  {snapshot.sessionLimit && (
+                    <div className="space-y-3 rounded-[var(--radius)] border border-warning/35 bg-warning-soft p-3.5">
+                      <p className="m-0 text-sm text-foreground">
+                        Bạn có thể đóng phiên cũ nhất của tài khoản này để đăng
+                        nhập ngay. Thiết bị đang dùng phiên đó sẽ bị đăng xuất ở
+                        thao tác tiếp theo.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={snapshot.pending || !login || !password}
+                        onClick={() => {
+                          void access
+                            .login(login, password, true)
+                            .then((keep) => {
+                              if (!keep) setPassword("");
+                            });
+                        }}
+                      >
+                        Đóng phiên cũ nhất và đăng nhập
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="pt-2">
+                    <Button
+                      type="submit"
+                      size="lg"
+                      className="w-full"
+                      disabled={snapshot.pending || !login || !password}
+                    >
+                      {snapshot.pending ? (
+                        <>
+                          <IconLoader2
+                            className="size-4 motion-safe:animate-spin"
+                            aria-hidden="true"
+                          />
+                          Đang đăng nhập…
+                        </>
+                      ) : (
+                        <>
+                          Đăng nhập
+                          <IconArrowRight
+                            className="size-4"
+                            aria-hidden="true"
+                          />
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }

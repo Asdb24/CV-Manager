@@ -1,7 +1,8 @@
+import { IconArrowRight } from "@tabler/icons-react";
 import type { ReportRow } from "@cv/api-client/report";
-import { Badge } from "@cv/ui/reference/components/ui/badge";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -10,11 +11,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@cv/ui/reference/components/ui/table";
+} from "@cv/ui/components/ui/table";
 import { candidateName } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { recommendationLabel } from "../format";
-import "./style.css";
 
 export const SORT_CAPTION = "Sắp xếp theo tổng điểm đã chấm";
 export const INSUFFICIENT_GROUP = "Chưa đủ dữ liệu";
@@ -46,21 +46,31 @@ export function totalText(row: ReportRow): string {
 
 function recommendation(row: ReportRow) {
   if (!row.assessment)
-    return <span className="report-muted">Chưa đánh giá</span>;
+    return <span className="text-sm text-muted-foreground">Chưa đánh giá</span>;
   const value = row.assessment.recommendation;
+  const mandatory = MANDATORY[row.assessment.mandatory] ?? "";
   return (
-    <Badge
-      variant={
-        value === "tot"
-          ? "default"
-          : value === "loai"
-            ? "destructive"
-            : "outline"
-      }
-      className="report-badge"
-    >
-      {recommendationLabel(value)}
-    </Badge>
+    <span className="flex flex-col items-start gap-1">
+      <Badge
+        variant={
+          value === "tot"
+            ? "success"
+            : value === "loai"
+              ? "destructive"
+              : value === "pending"
+                ? "warning"
+                : "accent"
+        }
+        className="report-badge"
+      >
+        {recommendationLabel(value)}
+      </Badge>
+      {mandatory && (
+        <small className="block text-xs leading-snug text-muted-foreground">
+          Bắt buộc: {mandatory}
+        </small>
+      )}
+    </span>
   );
 }
 
@@ -68,18 +78,27 @@ function aiChip(row: ReportRow) {
   const used = row.assessment?.ai_assisted;
   const state = row.ai_job_state;
   if (!state && !used)
-    return <span className="report-muted">Chưa dùng AI</span>;
+    return <span className="text-sm text-muted-foreground">Chưa dùng AI</span>;
   return (
-    <span className="report-ai">
+    <span className="flex flex-col items-start gap-1">
       {state && (
         <Badge
-          variant={state === "failed" ? "destructive" : "secondary"}
-          className="report-badge"
+          variant={
+            state === "failed"
+              ? "destructive"
+              : state === "completed"
+                ? "accent"
+                : "secondary"
+          }
         >
           {AI_STATE[state] ?? state}
         </Badge>
       )}
-      {used && <small>Điểm đã chấm có tham khảo đề xuất AI</small>}
+      {used && (
+        <small className="block text-xs leading-snug text-muted-foreground">
+          Điểm đã chấm có tham khảo đề xuất AI
+        </small>
+      )}
     </span>
   );
 }
@@ -97,12 +116,13 @@ function SelectCell({ row, select }: { row: ReportRow; select: RowSelection }) {
   const chosen = select.chosen(row);
   const block = chosen ? null : select.block(row);
   return (
-    <TableCell className="report-select">
+    <TableCell className="w-12 px-3 py-2.5 align-top">
       {/* Not disabled: a blocked box stays focusable, so its name with the reason is read,
           and ticking it puts the reason in the comparison bar. */}
       <Checkbox
         checked={chosen}
         aria-disabled={block !== null || undefined}
+        className={block !== null ? "opacity-50" : undefined}
         title={block ?? undefined}
         aria-label={
           block
@@ -127,39 +147,65 @@ function Rows({
   select: RowSelection | undefined;
 }) {
   const blindOn = useBlindScoring();
-  return rows.map((row) => (
-    <TableRow key={row.application_id}>
-      {select && <SelectCell row={row} select={select} />}
-      <TableCell>
-        <span className="report-candidate">
-          {candidateName(row, blindOn, "Chưa xác định")}
-        </span>
-      </TableCell>
-      {showPosition && (
-        <TableCell>
-          <span className="report-position">{row.position_title}</span>
-          <small>{row.company_name}</small>
+  return rows.map((row) => {
+    const hasNumericTotal = row.assessment?.total != null;
+    return (
+      <TableRow key={row.application_id}>
+        {select && <SelectCell row={row} select={select} />}
+        <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
+          <span className="report-candidate font-semibold text-foreground">
+            {candidateName(row, blindOn, "Chưa xác định")}
+          </span>
         </TableCell>
-      )}
-      <TableCell>{row.stage_label}</TableCell>
-      <TableCell className="report-total">{totalText(row)}</TableCell>
-      <TableCell>{recommendation(row)}</TableCell>
-      <TableCell>
-        {row.assessment ? (MANDATORY[row.assessment.mandatory] ?? "") : ""}
-      </TableCell>
-      <TableCell>{aiChip(row)}</TableCell>
-      <TableCell>
-        <Button variant="link" className="report-open" asChild>
-          <a
-            href={`#review/${encodeURIComponent(row.application_id)}`}
-            aria-label={`Mở màn hình đánh giá hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+        {showPosition && (
+          <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
+            <span className="block font-semibold text-foreground">
+              {row.position_title}
+            </span>
+            <small className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+              {row.company_name}
+            </small>
+          </TableCell>
+        )}
+        <TableCell className="px-3 py-2.5 align-top">
+          <Badge variant="secondary" className="whitespace-nowrap">
+            {row.stage_label}
+          </Badge>
+        </TableCell>
+        <TableCell
+          className={
+            hasNumericTotal
+              ? "report-total px-3 py-2.5 align-top font-mono font-bold whitespace-nowrap text-foreground tabular-nums"
+              : "report-total px-3 py-2.5 align-top text-sm text-muted-foreground"
+          }
+        >
+          {totalText(row)}
+        </TableCell>
+        <TableCell className="px-3 py-2.5 align-top">
+          {recommendation(row)}
+        </TableCell>
+        <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
+          {aiChip(row)}
+        </TableCell>
+        <TableCell className="px-3 py-2.5 text-right align-top whitespace-nowrap">
+          <Button
+            variant="outline"
+            size="sm"
+            className="whitespace-nowrap"
+            asChild
           >
-            Mở đánh giá
-          </a>
-        </Button>
-      </TableCell>
-    </TableRow>
-  ));
+            <a
+              href={`#review/${encodeURIComponent(row.application_id)}`}
+              aria-label={`Mở đánh giá — Mở màn hình đánh giá hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+            >
+              Mở đánh giá
+              <IconArrowRight className="size-4" aria-hidden="true" />
+            </a>
+          </Button>
+        </TableCell>
+      </TableRow>
+    );
+  });
 }
 
 /**
@@ -179,24 +225,48 @@ export function ReportTable({
 }) {
   const scored = rows.filter((row) => row.score_group === "scored");
   const insufficient = rows.filter((row) => row.score_group !== "scored");
-  const columns = (showPosition ? 8 : 7) + (select ? 1 : 0);
+  const columns = (showPosition ? 7 : 6) + (select ? 1 : 0);
   return (
-    <Table className="report-table" aria-label={label}>
-      <TableCaption>
+    <Table
+      className="[&_thead_th]:align-bottom"
+      aria-label={label}
+      containerLabel={`${label}, có thể cuộn ngang`}
+    >
+      <TableCaption className="text-left text-muted-foreground">
         {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm trong nhóm “
         {INSUFFICIENT_GROUP}” ở cuối bảng; đề xuất AI không được tính là điểm.
       </TableCaption>
       <TableHeader>
         <TableRow>
-          {select && <TableHead scope="col">So sánh</TableHead>}
-          <TableHead scope="col">Ứng viên</TableHead>
-          {showPosition && <TableHead scope="col">Vị trí</TableHead>}
-          <TableHead scope="col">Giai đoạn</TableHead>
-          <TableHead scope="col">Tổng điểm đã chấm</TableHead>
-          <TableHead scope="col">Khuyến nghị</TableHead>
-          <TableHead scope="col">Tiêu chí bắt buộc</TableHead>
-          <TableHead scope="col">AI</TableHead>
-          <TableHead scope="col">
+          {select && (
+            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              So sánh
+            </TableHead>
+          )}
+          <TableHead
+            scope="col"
+            className="min-w-[6.5rem] px-3 py-2.5 whitespace-normal"
+          >
+            Ứng viên
+          </TableHead>
+          {showPosition && (
+            <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+              Vị trí
+            </TableHead>
+          )}
+          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            Giai đoạn
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            Tổng điểm đã chấm
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            Khuyến nghị &amp; bắt buộc
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+            AI
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5">
             <span className="sr-only">Thao tác</span>
           </TableHead>
         </TableRow>
@@ -207,7 +277,11 @@ export function ReportTable({
       {insufficient.length > 0 && (
         <TableBody className="report-insufficient">
           <TableRow className="report-group-row">
-            <TableHead scope="colgroup" colSpan={columns}>
+            <TableHead
+              scope="colgroup"
+              colSpan={columns}
+              className="border-t border-border bg-muted/85 px-3 py-2.5 text-left text-xs font-bold whitespace-normal text-muted-foreground"
+            >
               {INSUFFICIENT_GROUP} ({insufficient.length})
             </TableHead>
           </TableRow>

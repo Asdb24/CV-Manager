@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -21,7 +21,8 @@ function resolveTsTarget(basePath) {
     "/index.ts",
   ]) {
     const candidate = basePath + ext;
-    if (existsSync(candidate)) return pathToFileURL(candidate).href;
+    if (existsSync(candidate) && statSync(candidate).isFile())
+      return pathToFileURL(candidate).href;
   }
   return null;
 }
@@ -40,10 +41,24 @@ registerHooks({
       );
       if (target) return { url: target, shortCircuit: true };
     }
+    if (specifier.startsWith("@cv/ui/components/")) {
+      const rel = specifier.slice("@cv/ui/components/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/components", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
     if (specifier.startsWith("@cv/ui/reference/")) {
       const rel = specifier.slice("@cv/ui/reference/".length);
       const target = resolveTsTarget(
         path.join(ROOT, "packages/ui/src/reference", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/lib/")) {
+      const rel = specifier.slice("@cv/ui/lib/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/lib", rel),
       );
       if (target) return { url: target, shortCircuit: true };
     }
@@ -58,9 +73,13 @@ registerHooks({
       (specifier.startsWith("./") || specifier.startsWith("../")) &&
       context.parentURL?.startsWith("file:")
     ) {
-      const parentDir = path.dirname(fileURLToPath(context.parentURL));
-      const target = resolveTsTarget(path.resolve(parentDir, specifier));
-      if (target) return { url: target, shortCircuit: true };
+      const parentFile = fileURLToPath(context.parentURL);
+      if (!parentFile.includes(`${path.sep}node_modules${path.sep}`)) {
+        const target = resolveTsTarget(
+          path.resolve(path.dirname(parentFile), specifier),
+        );
+        if (target) return { url: target, shortCircuit: true };
+      }
     }
     return nextResolve(specifier, context);
   },
@@ -343,7 +362,12 @@ test("AnnouncementsWorkspaceView renders staff, admin, states, receipts/actions 
   assert.match(adminHtml, /Lưu trữ/u);
   assert.match(adminHtml, /Xóa vĩnh viễn/u);
   assert.match(adminHtml, /1\/3 người đã đọc/u);
-  assert.match(adminHtml, /class="announcements-list-heading"/u);
+  const headingMatch = /<h2\b([^>]*)>Danh sách thông báo chung<\/h2>/u.exec(
+    adminHtml,
+  );
+  assert.ok(headingMatch, "list heading h2 must render");
+  assert.match(headingMatch[1], /\btabindex="-1"/u);
+  assert.match(headingMatch[1], /\bfocus:not-sr-only\b/u);
   assert.doesNotMatch(adminHtml, /class="sr-only"/u);
 
   const emptyComposeHtml = renderAnnouncements({

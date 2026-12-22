@@ -14,21 +14,21 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconPlus, IconRefresh } from "@tabler/icons-react";
+import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import { CandidateReadSlot } from "../candidates/lifecycle";
-import { formatTimestamp } from "../format";
 import {
   applicationCommands,
   currentApplicationCommand,
-  stageChoices,
-  stageLabels,
   type ApplicationCommand,
 } from "./commands";
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
-import { AssessmentPanel } from "./review/assessment-panel";
-import "./style.css";
+import {
+  ApplicationDetailSection,
+  ApplicationsTable,
+} from "./workspace-sections";
 
 type Editor = { kind: "create" } | { kind: "move"; base: Application };
 
@@ -111,8 +111,9 @@ export function ApplicationsWorkspace({
     if (!alive.current) return;
     const observed = applicationFailure(error);
     setFailure(observed);
-    if (observed.status === 401 || observed.status === 403)
+    if (observed.status === 401 || observed.status === 403) {
       clearProtectedViews();
+    }
   }
 
   useEffect(() => {
@@ -448,10 +449,13 @@ export function ApplicationsWorkspace({
   if (!canRead)
     return (
       <section
-        className="application-workspace paper-panel"
+        data-cv-screen=""
+        className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-card)] md:p-5 [&_p]:[overflow-wrap:anywhere]"
         aria-label="Ứng tuyển của ứng viên"
       >
-        <h3>Ứng tuyển</h3>
+        <h3 className="mt-0 mb-2 text-lg font-semibold leading-[1.4] text-foreground [overflow-wrap:anywhere]">
+          Ứng tuyển
+        </h3>
         <p role="status">
           {candidate.archived_at
             ? "Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
@@ -462,28 +466,38 @@ export function ApplicationsWorkspace({
 
   return (
     <section
-      className="application-workspace paper-panel"
+      data-cv-screen=""
+      className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-card)] md:p-5 [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
       aria-label="Ứng tuyển của ứng viên"
       aria-busy={loadingList || loadingDetail}
     >
-      <header className="application-heading">
-        <div>
-          <h3 ref={heading} tabIndex={-1}>
+      <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="mt-0 mb-1 text-lg font-semibold leading-[1.4] text-foreground"
+          >
             Ứng tuyển
           </h3>
-          <p>Mỗi vị trí có giai đoạn và lịch sử riêng.</p>
+          <p className="m-0 text-muted-foreground">
+            Mỗi vị trí có giai đoạn và lịch sử riêng.
+          </p>
         </div>
-        <div className="application-actions">
+        <div className="flex flex-wrap items-start justify-start gap-2">
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={working || loadingList}
             onClick={reload}
           >
+            <IconRefresh className="size-4" aria-hidden="true" />
             Tải lại ứng tuyển
           </Button>
           <Button
             type="button"
+            size="sm"
             disabled={
               !canWrite || !canChoosePosition || !page || !!command || working
             }
@@ -492,19 +506,26 @@ export function ApplicationsWorkspace({
               setEditor({ kind: "create" });
             }}
           >
+            <IconPlus className="size-4" aria-hidden="true" />
             Tạo hồ sơ ứng tuyển
           </Button>
         </div>
       </header>
       {success && <p role="status">{success}</p>}
       {failure && !editor && (
-        <p role="alert" className="application-feedback">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {failure.record.message}
         </p>
       )}
       {command && (
-        <div className="application-pending" role="status">
-          <p>
+        <div
+          className="my-3.5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted px-4 py-3.5"
+          role="status"
+        >
+          <p className="m-0">
             {working || command.active
               ? "Đang chờ kết quả thao tác ứng tuyển."
               : "Còn thao tác ứng tuyển chưa xác nhận kết quả. Thử lại sẽ xác nhận lần gửi trước."}
@@ -526,59 +547,11 @@ export function ApplicationsWorkspace({
         <p role="status">Chưa có hồ sơ ứng tuyển cho ứng viên này.</p>
       )}
       {!!page?.items.length && (
-        <div
-          className="application-table-wrap"
-          role="region"
-          aria-label="Danh sách ứng tuyển, có thể cuộn ngang"
-          tabIndex={0}
-        >
-          <table className="application-table">
-            <caption>Ứng tuyển trong phạm vi quyền hiện tại</caption>
-            <thead>
-              <tr>
-                <th scope="col">Vị trí và công ty</th>
-                <th scope="col">Giai đoạn</th>
-                <th scope="col">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.items.map((item) => (
-                <tr key={item.id} aria-selected={item.id === selected}>
-                  <td>
-                    <strong>{item.position_title}</strong>
-                    <span>{item.company_name}</span>
-                  </td>
-                  <td>{item.stage_label}</td>
-                  <td>
-                    <div className="application-row-actions">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={"Xem ứng tuyển " + item.position_title}
-                        aria-pressed={item.id === selected}
-                        onClick={() => {
-                          select(item.id);
-                        }}
-                      >
-                        {item.id === selected ? "Đang xem" : "Xem chi tiết"}
-                      </Button>
-                      <Button variant="link" asChild>
-                        <a
-                          href={`#review/${encodeURIComponent(item.id)}`}
-                          aria-label={
-                            "Mở màn hình đánh giá " + item.position_title
-                          }
-                        >
-                          Mở màn hình đánh giá
-                        </a>
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ApplicationsTable
+          items={page.items}
+          selected={selected}
+          onSelect={select}
+        />
       )}
       {page?.next_after && (
         <Button
@@ -594,113 +567,24 @@ export function ApplicationsWorkspace({
       )}
       {loadingDetail && <p role="status">Đang đọc chi tiết ứng tuyển…</p>}
       {detail && (
-        <section className="application-detail" aria-label="Chi tiết ứng tuyển">
-          <header className="application-heading">
-            <div>
-              <h4>{detail.position_title}</h4>
-              <p>{detail.company_name}</p>
-            </div>
-            <Button
-              type="button"
-              disabled={
-                !canWrite ||
-                !!command ||
-                working ||
-                !page ||
-                !stageChoices(detail.stage, access.identity.role).length
-              }
-              onClick={() => {
-                setFailure(null);
-                setEditor({ kind: "move", base: detail });
-              }}
-            >
-              Chuyển giai đoạn
-            </Button>
-          </header>
-          <dl className="application-facts">
-            <div>
-              <dt>Giai đoạn hiện tại</dt>
-              <dd>{detail.stage_label}</dd>
-            </div>
-            <div>
-              <dt>Phiên bản ứng tuyển</dt>
-              <dd>{detail.revision}</dd>
-            </div>
-            <div>
-              <dt>Mô tả công việc đã ghim</dt>
-              <dd>
-                {detail.jd_version === null
-                  ? "Chưa có bản ghim trong lịch sử"
-                  : "Phiên bản " + String(detail.jd_version)}
-              </dd>
-            </div>
-            <div>
-              <dt>Bộ tiêu chí đã ghim</dt>
-              <dd>
-                {detail.rubric_version === null
-                  ? "Chưa có bản ghim trong lịch sử"
-                  : "Phiên bản " + String(detail.rubric_version)}
-              </dd>
-            </div>
-          </dl>
-          {!stageChoices(detail.stage, access.identity.role).length && (
-            <p className="application-help">
-              Chỉ quản trị viên có quyền mở lại hồ sơ đã tuyển hoặc không tiếp
-              tục, kèm lý do.
-            </p>
-          )}
-          <p className="application-help">
-            Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự chuyển
-            giai đoạn tuyển dụng.
-          </p>
-          <AssessmentPanel
-            key={detail.id}
-            session={session}
-            applicationId={detail.id}
-            canWrite={canWrite}
-          />
-          <h4>Lịch sử giai đoạn</h4>
-          {history && (
-            <ol className="application-history">
-              {history.items.map((event) => (
-                <li key={event.id}>
-                  <strong>
-                    {event.from_stage
-                      ? stageLabels[event.from_stage] + " → "
-                      : "Tạo hồ sơ · "}
-                    {stageLabels[event.to_stage]}
-                  </strong>
-                  <p>
-                    {event.actor_login_name} · Phiên bản {event.revision} ·{" "}
-                    <time dateTime={event.created_at}>
-                      {formatTimestamp(event.created_at)}
-                    </time>
-                  </p>
-                  {event.reason && (
-                    <p className="application-reason">{event.reason}</p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          {history && !history.items.length && (
-            <p>Chưa có sự kiện giai đoạn trong phần lịch sử được trả về.</p>
-          )}
-          {history?.next_after_revision && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={loadingHistory}
-              onClick={() => {
-                void moreHistory();
-              }}
-            >
-              {loadingHistory
-                ? "Đang tải lịch sử…"
-                : "Xem thêm lịch sử giai đoạn"}
-            </Button>
-          )}
-        </section>
+        <ApplicationDetailSection
+          session={session}
+          detail={detail}
+          history={history}
+          role={access.identity.role}
+          canWrite={canWrite}
+          hasCommand={!!command}
+          working={working}
+          hasPage={!!page}
+          loadingHistory={loadingHistory}
+          onMove={(base) => {
+            setFailure(null);
+            setEditor({ kind: "move", base });
+          }}
+          onMoreHistory={() => {
+            void moreHistory();
+          }}
+        />
       )}
       {editor?.kind === "create" && (
         <CreateApplicationDialog

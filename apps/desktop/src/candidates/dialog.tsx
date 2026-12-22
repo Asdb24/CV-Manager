@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@cv/ui/components/ui/dialog";
 
 export function CandidateDialog({
   title,
@@ -9,51 +16,40 @@ export function CandidateDialog({
   children: ReactNode;
   onClose: () => void;
 }) {
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const invoker = document.activeElement;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-      if (invoker instanceof HTMLElement && invoker.isConnected)
-        invoker.focus();
-    };
-  }, []);
+  const opener = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   return (
-    <dialog
-      ref={dialogRef}
-      className="cv-dialog candidate-dialog"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Tab") return;
-        const controls = Array.from(
-          event.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-          ),
-        ).filter(
-          (node) =>
-            node.getClientRects().length &&
-            node.getAttribute("aria-disabled") !== "true",
-        );
-        const first = controls[0];
-        const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
-      {children}
-    </dialog>
+      <DialogContent
+        data-cv-screen=""
+        showCloseButton={false}
+        className="candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
+        // A click beside the form must not drop what was typed; Esc and Hủy still close.
+        onInteractOutside={(event) => {
+          event.preventDefault();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (
+            opener.current instanceof HTMLElement &&
+            opener.current.isConnected
+          ) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
+      >
+        <DialogHeader className="pr-0">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }

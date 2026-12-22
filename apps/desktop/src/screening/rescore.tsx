@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button, Field, Input, StateNotice } from "@cv/ui";
-import { Button as LinkButton } from "@cv/ui/reference/components/ui/button";
+import { UiStateNotice } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
 import { CandidateDialog } from "../candidates/dialog";
 import {
   readCv,
@@ -34,19 +36,21 @@ export function RescoreAction({
   const [open, setOpen] = useState(false);
   const newer = board.newer_rubric;
   if (!newer) return null;
-  if (newer.rescore_run_id)
+  if (newer.rescore_run_id) {
     return (
-      <LinkButton variant="outline" asChild>
+      <Button variant="outline" asChild>
         <a href={`#screening/${encodeURIComponent(newer.rescore_run_id)}`}>
           Mở lượt chấm lại theo phiên bản {newer.rubric_version}
         </a>
-      </LinkButton>
+      </Button>
     );
+  }
   if (!canWrite) return null;
   return (
     <>
       <Button
-        appearance="primary"
+        type="button"
+        variant="default"
         disabled={blocked}
         onClick={() => {
           setOpen(true);
@@ -79,12 +83,13 @@ function RescoreDialog({
   version: number;
   onClose: () => void;
 }) {
+  const inputId = useId();
+  const hintId = useId();
   const [title, setTitle] = useState(() =>
     rescoreTitle(board.run.title, version),
   );
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  // One key per dialog: a resent request after an unknown outcome opens the same run.
   const key = useRef(crypto.randomUUID());
   const [locked, setLocked] = useState(false);
 
@@ -100,9 +105,11 @@ function RescoreDialog({
       );
       window.location.hash = `screening/${encodeURIComponent(result.run.id)}`;
     } catch (error) {
-      if (error instanceof IntakeError && error.refused)
+      if (error instanceof IntakeError && error.refused) {
         key.current = crypto.randomUUID();
-      else setLocked(true);
+      } else {
+        setLocked(true);
+      }
       setMessage(
         error instanceof IntakeError
           ? error.message
@@ -118,7 +125,7 @@ function RescoreDialog({
       onClose={onClose}
     >
       <form
-        className="candidate-form"
+        className="grid min-w-0 gap-4"
         aria-label="Chấm lại theo bộ tiêu chí mới"
         autoComplete="off"
         onSubmit={(event) => {
@@ -126,43 +133,56 @@ function RescoreDialog({
           void start();
         }}
       >
-        <p>
+        <p className="m-0 text-sm text-foreground">
           Ứng dụng mở một lượt mới trên bộ tiêu chí phiên bản {String(version)}{" "}
           với {String(board.items.length)} hồ sơ của lượt này, rồi cho AI đọc
           lại từng hồ sơ theo bộ tiêu chí đó. Lượt hiện tại giữ nguyên.
         </p>
-        <p className="screening-muted">
+        <p className="m-0 text-sm text-muted-foreground">
           Mỗi hồ sơ vẫn được nhân viên chấm theo bộ tiêu chí đã gắn khi tạo hồ
           sơ. Với hồ sơ gắn phiên bản cũ, kết quả AI theo phiên bản{" "}
           {String(version)} chỉ là ước tính để so thứ tự, không phải điểm.
         </p>
-        <fieldset disabled={pending}>
-          <Field
-            label="Tên lượt chấm lại"
-            required
-            hint={
-              locked
-                ? "Giữ nguyên tên để bấm lại không mở thêm một lượt."
-                : null
-            }
-          >
+        <fieldset
+          disabled={pending}
+          className="grid min-w-0 gap-2 border-0 p-0"
+        >
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={inputId}>
+              Tên lượt chấm lại{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
+              id={inputId}
               aria-label="Tên lượt chấm lại"
+              required
               value={title}
               disabled={locked}
               maxLength={120}
-              onChange={(_, data) => {
-                setTitle(data.value);
+              aria-describedby={locked ? hintId : undefined}
+              onChange={(event) => {
+                setTitle(event.target.value);
               }}
             />
-          </Field>
+            {locked && (
+              <p id={hintId} className="m-0 text-xs text-muted-foreground">
+                Giữ nguyên tên để bấm lại không mở thêm một lượt.
+              </p>
+            )}
+          </div>
         </fieldset>
-        {message && <StateNotice kind="error" title={message} />}
-        <div className="cv-dialog-actions">
-          <Button onClick={onClose}>Đóng</Button>
+        {message && (
+          <UiStateNotice kind="error" className="my-0" title={message} />
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
           <Button
-            appearance="primary"
             type="submit"
+            variant="default"
             disabled={pending || title.trim() === ""}
           >
             {pending ? "Đang tạo lượt…" : "Tạo lượt chấm lại"}
@@ -210,10 +230,7 @@ export function useRunAiQueue({
     new Map(),
   );
   const parked = useRef(new Map<string, number>());
-  // CVs read during this visit: the board shows "pending" until its next read.
   const read = useRef(new Set<string>());
-  // CVs whose reading is to be tried again: a reading that failed for a moment is
-  // recorded as failed (the board says "failed", not "pending"), yet it is retried.
   const rereading = useRef(new Set<string>());
   const unknown = useRef(0);
   const sending = useRef(false);
@@ -231,8 +248,9 @@ export function useRunAiQueue({
 
   useEffect(() => {
     const signal = lifetime.current?.signal;
-    if (!active || !board || !signal || paused !== null || sending.current)
+    if (!active || !board || !signal || paused !== null || sending.current) {
       return;
+    }
     const now = Date.now();
     const free = (id: string) =>
       !failures.has(id) && (parked.current.get(id) ?? 0) <= now;
@@ -259,7 +277,6 @@ export function useRunAiQueue({
       const outcome = ask
         ? runAiOutcome(error, unknown.current)
         : readCvOutcome(error, unknown.current);
-      // A busy or passing answer waits its own time and does not grow the wait.
       const busy =
         outcome.kind === "park" &&
         error instanceof IntakeError &&
@@ -275,11 +292,9 @@ export function useRunAiQueue({
             read.current.add(applicationId);
             rereading.current.delete(applicationId);
           }
-          // The board now shows the job or the reading; reading it picks the next row.
           queued.current();
           break;
         case "park":
-          // The next board read (the board's own pace) looks again.
           parked.current.set(applicationId, Date.now() + outcome.ms);
           if (!ask) rereading.current.add(applicationId);
           break;
@@ -339,8 +354,9 @@ export function useRunAiQueue({
       const applicationId = row.application_id;
       parked.current.delete(applicationId);
       read.current.delete(applicationId);
-      if (awaitsReading(row) || row.document.extraction === "failed")
+      if (awaitsReading(row) || row.document.extraction === "failed") {
         rereading.current.add(applicationId);
+      }
       setFailures((previous) => {
         const next = new Map(previous);
         next.delete(applicationId);

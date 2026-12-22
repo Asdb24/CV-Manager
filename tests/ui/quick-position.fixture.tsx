@@ -8,7 +8,10 @@ import {
   staffAuthorityKey,
   type StaffAccess,
 } from "../../packages/api-client/src/company";
-import { PositionWorkspace } from "../../apps/desktop/src/positions/workspace";
+import {
+  PositionWorkspace,
+  type PositionOpenRequest,
+} from "../../apps/desktop/src/positions/workspace";
 import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quick-create-flow";
 
 // Explicit synthetic component fixture, never production settings/defaults.
@@ -30,6 +33,7 @@ export interface QuickPositionProbe {
   mount(options: QuickPositionMountOptions): void;
   setPermissions(permissions: QuickPositionPermissions): void;
   navigate(hash: string): void;
+  openPosition(companyId: string, positionId: string): void;
 }
 
 declare global {
@@ -71,6 +75,7 @@ const session = new MemorySessionState({
 });
 
 let root: Root | null = null;
+let openPositionRef: ((request: PositionOpenRequest) => void) | null = null;
 let updatePermissionsRef:
   ((permissions: QuickPositionPermissions) => void) | null = null;
 
@@ -83,6 +88,16 @@ function Harness({
 }) {
   const [route, setRoute] = useState<RouteState>(initialRoute);
   const [access, setAccess] = useState<StaffAccess>(initialAccess);
+  const [openRequest, setOpenRequest] = useState<PositionOpenRequest | null>(
+    null,
+  );
+
+  useEffect(() => {
+    openPositionRef = setOpenRequest;
+    return () => {
+      openPositionRef = null;
+    };
+  }, []);
 
   useEffect(() => {
     updatePermissionsRef = (permissions: QuickPositionPermissions) => {
@@ -122,6 +137,10 @@ function Harness({
           companyId={route.companyId}
           archived={false}
           appearance={route.appearance}
+          openRequest={openRequest}
+          onOpenRequestTaken={() => {
+            setOpenRequest(null);
+          }}
         />
       </div>
     </UIProvider>
@@ -187,5 +206,9 @@ window.quickPositionProbe = {
   },
   navigate(hash: string) {
     window.location.hash = hash.startsWith("#") ? hash : `#${hash}`;
+  },
+  openPosition(companyId: string, positionId: string) {
+    window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
+    openPositionRef?.({ companyId, positionId });
   },
 };

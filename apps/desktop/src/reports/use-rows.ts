@@ -30,7 +30,7 @@ export function useReportRows(
       .rows({ companyId: null, positionId }, { signal: controller.signal })
       .then(
         (rows) => {
-          setState({ kind: "ready", rows });
+          if (!controller.signal.aborted) setState({ kind: "ready", rows });
         },
         (error: unknown) => {
           if (controller.signal.aborted) return;

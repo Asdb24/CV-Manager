@@ -1,0 +1,818 @@
+// AppShell, permission-filtered nav groups, Ctrl+K quick search, blind redaction,
+// sidebar collapse persistence, data-cv-screen placement, and Light/Dark theme persistence.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const { AppShell, STAFF_NAV_LABELS } = loadTsxModule(
+  "packages/ui/src/components/AppShell.tsx",
+);
+const {
+  DISPLAY_PREFERENCES_STORAGE_KEY,
+  applyDisplayPreferences,
+  defaultDisplayPreferences,
+  loadDisplayPreferences,
+  saveDisplayPreferences,
+} = loadTsxModule("packages/ui/src/presentation.ts");
+const { buildNavGroups } = loadTsxModule("apps/desktop/src/nav-groups.ts");
+const { fetchQuickSearchHits, searchQuickHits } = loadTsxModule(
+  "apps/desktop/src/quick-search.ts",
+);
+const {
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  buildBreadcrumbTrail,
+  loadSidebarCollapsed,
+  resolveEffectiveSidebarCollapsed,
+  saveSidebarCollapsed,
+} = loadTsxModule("apps/desktop/src/shell-preferences.ts");
+const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
+
+function createMemoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null;
+    },
+    setItem(key, value) {
+      map.set(key, String(value));
+    },
+    removeItem(key) {
+      map.delete(key);
+    },
+  };
+}
+
+function fakeSession(handler) {
+  return {
+    identity: () => ({
+      session_id: "sess-app-shell",
+      role: "recruiter",
+      login_name: "nv.1",
+    }),
+    client: () => ({
+      GET: (apiPath, options) => handler(apiPath, options),
+    }),
+  };
+}
+
+function findPathTo(nodes, predicate, path = []) {
+  for (const node of nodes) {
+    if (!node || typeof node !== "object" || !("type" in node)) continue;
+    const nextPath = [...path, node];
+    if (predicate(node)) return nextPath;
+    if (Array.isArray(node.children)) {
+      const found = findPathTo(node.children, predicate, nextPath);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao đổi group by permission", () => {
+  const noComm = buildNavGroups(["company.read"], {
+    unassessedCount: 5,
+    unreadSupportMessages: 3,
+    unreadAnnouncements: 9,
+  });
+  assert.deepEqual(
+    noComm.map((g) => g.title),
+    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ"],
+  );
+  assert.deepEqual(
+    noComm.flatMap((g) => g.items.map((item) => item.id)),
+    [
+      "overview",
+      "companies",
+      "positions",
+      "candidates",
+      "review",
+      "compare",
+      "reports",
+    ],
+  );
+  const reviewItem = noComm[2].items.find((item) => item.id === "review");
+  assert.equal(reviewItem?.badge, 5);
+
+  const supportOnly = buildNavGroups(["support.read"], {
+    unassessedCount: 0,
+    unreadSupportMessages: 2,
+    unreadAnnouncements: 120,
+  });
+  assert.deepEqual(
+    supportOnly.map((g) => g.title),
+    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ", "Trao đổi"],
+  );
+  assert.deepEqual(
+    supportOnly[3].items.map((i) => i.id),
+    ["support"],
+  );
+
+  const announcementOnly = buildNavGroups(["announcement.read"], {
+    unassessedCount: 0,
+    unreadSupportMessages: 2,
+    unreadAnnouncements: 120,
+  });
+  assert.deepEqual(
+    announcementOnly[3].items.map((i) => i.id),
+    ["announcements"],
+  );
+
+  const both = buildNavGroups(["support.manage", "announcement.read"], {
+    unassessedCount: 3,
+    unreadSupportMessages: 4,
+    unreadAnnouncements: 120,
+  });
+  assert.deepEqual(
+    both[3].items.map((i) => [i.id, i.label, i.badge, i.badgeLabel]),
+    [
+      ["support", "Tin nhắn", 4, "4 chưa đọc"],
+      ["announcements", "Thông báo chung", 120, "120 chưa đọc"],
+    ],
+  );
+  assert.equal(STAFF_NAV_LABELS.positions, "Vị trí tuyển dụng");
+  assert.equal(STAFF_NAV_LABELS.compare, "Đối chiếu");
+  assert.equal(STAFF_NAV_LABELS.reports, "Báo cáo");
+  assert.equal(STAFF_NAV_LABELS.support, "Tin nhắn");
+  assert.equal(STAFF_NAV_LABELS.announcements, "Thông báo chung");
+});
+
+function defaultShellProps(overrides = {}) {
+  return {
+    route: "overview",
+    collapsed: false,
+    onToggleCollapse: () => {},
+    theme: "light",
+    onToggleTheme: () => {},
+    onNavigate: () => {},
+    onLogout: () => {},
+    account: "Nguyễn Lan",
+    role: "Quản trị",
+    connection: "OK",
+    notice: null,
+    ...overrides,
+  };
+}
+
+test("AppShell renders separate unread badges with 99+ cap, logo/account navigation, and logout dialog auto-close", async () => {
+  const navigated = [];
+  let logoutCalls = 0;
+  const navGroups = buildNavGroups(["support.read", "announcement.read"], {
+    unassessedCount: 6,
+    unreadSupportMessages: 4,
+    unreadAnnouncements: 120,
+  });
+  const baseProps = defaultShellProps({
+    route: "screening",
+    breadcrumbTrail: buildBreadcrumbTrail({
+      page: "screening",
+      hasReviewDetail: false,
+      hasCandidateDetail: false,
+      hasScreeningRun: true,
+      labels: STAFF_NAV_LABELS,
+    }),
+    onNavigate: (next) => {
+      navigated.push(next);
+    },
+    onLogout: () => {
+      logoutCalls += 1;
+    },
+    role: "Nhân viên tuyển dụng",
+    connection: "Dữ liệu lưu trên máy này",
+    notice: "Chỉ dùng dữ liệu tổng hợp",
+    navGroups,
+    children: HarnessReact.createElement("div", null, "workspace"),
+  });
+
+  const view = mount(AppShell, baseProps);
+  try {
+    // screening highlights positions.
+    const positionsBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Vị trí tuyển dụng"),
+    );
+    assert.equal(positionsBtn?.props["aria-current"], "page");
+
+    // Separate badges for Tin nhắn (4) and Thông báo chung (99+ / 120 chưa đọc).
+    const supportBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Tin nhắn"),
+    );
+    const announcementBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Thông báo chung"),
+    );
+    assert.ok(supportBtn?.text().includes("4"));
+    assert.ok(supportBtn?.text().includes(", 4 chưa đọc"));
+    assert.ok(announcementBtn?.text().includes("99+"));
+    assert.ok(announcementBtn?.text().includes(", 120 chưa đọc"));
+    assert.ok(!announcementBtn?.text().includes("120,"));
+
+    // Logo navigates to overview; account footer button navigates to settings.
+    const logoBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("CV Manager"),
+    );
+    assert.ok(logoBtn);
+    logoBtn.props.onClick();
+    assert.equal(navigated.at(-1), "overview");
+
+    const accountBtn = view.find(
+      (n) => n.props["data-slot"] === "sidebar-account-button",
+    );
+    assert.ok(accountBtn);
+    accountBtn.props.onClick();
+    assert.equal(navigated.at(-1), "settings");
+
+    // Logout button opens confirmation AlertDialog; session ending auto-closes it.
+    const logoutBtn = view.find(
+      (n) => n.type === "button" && n.props["aria-label"] === "Đăng xuất",
+    );
+    assert.ok(logoutBtn);
+    logoutBtn.props.onClick();
+    await view.flush();
+    const alertDialog = view.find((n) => n.props.role === "alertdialog");
+    assert.ok(alertDialog);
+    assert.ok("data-cv-screen" in alertDialog.props);
+    assert.equal(logoutCalls, 0);
+
+    // Session ends -> route="login" closes the dialog and keeps it closed after re-login.
+    view.rerender({ ...baseProps, route: "login", account: null });
+    assert.equal(
+      view.find((n) => n.props.role === "alertdialog"),
+      null,
+    );
+    view.rerender(baseProps);
+    assert.equal(
+      view.find((n) => n.props.role === "alertdialog"),
+      null,
+    );
+
+    // profile highlights candidates.
+    view.rerender({ ...baseProps, route: "profile" });
+    const candidatesBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Ứng viên"),
+    );
+    assert.equal(candidatesBtn?.props["aria-current"], "page");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Ctrl+K opens quick search, Esc closes it, and closing aborts in-flight fetch while keeping quick routes", async () => {
+  const signals = [];
+  let hits = [];
+  let loading = false;
+  let activeAbort = null;
+  let closeCount = 0;
+
+  const session = fakeSession((_apiPath, options) => {
+    signals.push(options.signal);
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        reject(new DOMException("Aborted", "AbortError"));
+      });
+    });
+  });
+
+  function HarnessShell() {
+    const [searchHits, setSearchHits] = HarnessReact.useState(hits);
+    const [searchLoading, setSearchLoading] = HarnessReact.useState(loading);
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        searchHits,
+        searchLoading,
+        onOpenSearch: () => {
+          activeAbort?.abort();
+          const controller = new AbortController();
+          activeAbort = controller;
+          loading = true;
+          setSearchLoading(true);
+          void fetchQuickSearchHits(
+            session,
+            controller.signal,
+            () => controller.signal.aborted,
+            false,
+            {
+              openCandidate: () => {},
+              openPosition: () => {},
+              openCompany: () => {},
+              openReview: () => {},
+            },
+          ).then((result) => {
+            if (result !== null) {
+              hits = result.hits;
+              setSearchHits(result.hits);
+            }
+          });
+        },
+        onCloseSearch: () => {
+          closeCount += 1;
+          activeAbort?.abort();
+          activeAbort = null;
+          loading = false;
+          hits = [];
+          setSearchLoading(false);
+          setSearchHits([]);
+        },
+      }),
+      HarnessReact.createElement("div", null, "body"),
+    );
+  }
+
+  const view = mount(HarnessShell, {});
+  try {
+    // Before opening Ctrl+K: zero API calls!
+    assert.equal(signals.length, 0);
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+
+    // Press Ctrl+K -> opens dialog and starts lazy fetch.
+    let prevented = false;
+    window.dispatchEvent({
+      type: "keydown",
+      key: "k",
+      ctrlKey: true,
+      metaKey: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    await view.flush();
+    assert.equal(prevented, true);
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog, "Ctrl+K must open quick search dialog");
+    assert.ok(
+      "data-cv-screen" in dialog.props,
+      "Quick search dialog must carry data-cv-screen",
+    );
+    assert.ok(
+      signals.length >= 1,
+      "Opening quick search must trigger lazy API requests",
+    );
+    assert.equal(signals[0].aborted, false);
+    // Quick route buttons remain available while loading / on error.
+    assert.ok(
+      dialog.text().includes("Vị trí tuyển dụng"),
+      "Quick routes must stay visible in quick search",
+    );
+
+    // Press Escape -> closes dialog, invokes onCloseSearch, aborts in-flight fetch, clears results.
+    window.dispatchEvent({
+      type: "keydown",
+      key: "Escape",
+      preventDefault: () => {},
+    });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+      "Escape must close quick search dialog",
+    );
+    assert.equal(closeCount, 1);
+    assert.equal(
+      signals.every((sig) => sig.aborted),
+      true,
+      "Closing quick search must abort all in-flight API requests",
+    );
+    assert.deepEqual(hits, []);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("fetchQuickSearchHits masks real candidate names and contacts under blind scoring and survives network errors", async () => {
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/companies") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              id: "comp-1",
+              name: "Công ty Alpha",
+              office_location: "Hà Nội",
+              contact_email: null,
+            },
+          ],
+          next_after: null,
+        },
+      };
+    }
+    if (apiPath === "/staff/v1/candidates") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              id: "cand-secret-1",
+              display_name: "Nguyễn Văn Ẩn Danh",
+              email: "andanh@example.com",
+              phone: "0909123456",
+            },
+          ],
+          next_after: null,
+        },
+      };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              application_id: "app-blind-42",
+              candidate_id: "cand-secret-2",
+              candidate_name: "Trần Thị Bí Mật",
+              company_id: "comp-1",
+              company_name: "Công ty Alpha",
+              position_id: "pos-1",
+              position_title: "Kỹ sư kiểm thử",
+              stage: "evaluating",
+              stage_label: "Đang đánh giá",
+              score_group: "insufficient",
+              assessment: null,
+              ai_job_state: null,
+              rubric_version: 1,
+              application_revision: 1,
+            },
+          ],
+          next_after: null,
+        },
+      };
+    }
+    if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            { id: "pos-1", company_id: "comp-1", title: "Kỹ sư kiểm thử" },
+          ],
+          next_after: null,
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const opened = [];
+  const nav = {
+    openCandidate: () => {},
+    openPosition: (...target) => {
+      opened.push(target);
+    },
+    openCompany: () => {},
+    openReview: () => {},
+  };
+
+  // Blind scoring ON: real names, email, and phone must NEVER appear in any hit.
+  const { hits: blindHits, failed: blindHitsFailed } =
+    await fetchQuickSearchHits(
+      session,
+      new AbortController().signal,
+      () => false,
+      true,
+      nav,
+    );
+  assert.ok(Array.isArray(blindHits) && blindHits.length >= 4);
+  assert.equal(blindHitsFailed, false);
+  for (const hit of blindHits) {
+    for (const secret of [
+      "Nguyễn Văn Ẩn Danh",
+      "Trần Thị Bí Mật",
+      "andanh@example.com",
+      "0909123456",
+    ]) {
+      assert.equal(
+        hit.title.includes(secret) || hit.subtitle.includes(secret),
+        false,
+        `Blind quick search leaked "${secret}" in hit ${hit.id}`,
+      );
+    }
+  }
+  const blindAppHit = blindHits.find((h) => h.id === "hit-app-app-blind-42");
+  assert.equal(blindAppHit?.title, blindAlias("app-blind-42"));
+  const blindCandHit = blindHits.find((h) => h.id === "hit-cand-cand-secret-1");
+  assert.equal(blindCandHit?.title, blindAlias("cand-secret-1"));
+
+  // Blind scoring OFF: real names appear normally.
+  const { hits: openHits, failed: openHitsFailed } = await fetchQuickSearchHits(
+    session,
+    new AbortController().signal,
+    () => false,
+    false,
+    nav,
+  );
+  assert.equal(openHitsFailed, false);
+  assert.equal(
+    openHits?.find((h) => h.id === "hit-app-app-blind-42")?.title,
+    "Trần Thị Bí Mật",
+  );
+  assert.equal(
+    openHits?.find((h) => h.id === "hit-cand-cand-secret-1")?.title,
+    "Nguyễn Văn Ẩn Danh",
+  );
+
+  // A position hit names its company and itself, so the screen opens that position.
+  for (const hit of openHits.filter((h) => h.id.startsWith("hit-pos-"))) {
+    opened.length = 0;
+    hit.onSelect();
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].length, 2);
+    assert.equal(`hit-pos-${opened[0][1]}`, hit.id);
+  }
+  assert.ok(openHits.some((h) => h.id === "hit-pos-pos-1"));
+
+  // A total outage never throws, so quick routes stay usable, and says it could not read.
+  const brokenSession = fakeSession(async () => {
+    throw new Error("NETWORK_DOWN");
+  });
+  const outage = await fetchQuickSearchHits(
+    brokenSession,
+    new AbortController().signal,
+    () => false,
+    false,
+    nav,
+  );
+  assert.deepEqual(outage, { hits: [], failed: true });
+
+  // A list the account may not read is absent, not broken.
+  const forbidden = await fetchQuickSearchHits(
+    fakeSession(async () => ({
+      response: { ok: false, status: 403 },
+      error: { code: "FORBIDDEN", message: "Không có quyền." },
+    })),
+    new AbortController().signal,
+    () => false,
+    false,
+    nav,
+  );
+  assert.deepEqual(forbidden, { hits: [], failed: false });
+});
+
+test("typed text is searched on the server, and never by candidate name under blind scoring", async () => {
+  const calls = [];
+  const session = fakeSession(async (apiPath, options) => {
+    calls.push([apiPath, options.params.query.q]);
+    return {
+      response: { ok: true, status: 200 },
+      data: {
+        items:
+          apiPath === "/staff/v1/candidates"
+            ? [{ id: "cand-99", display_name: "Đỗ Thị Xa", email: null }]
+            : [],
+        next_after: null,
+      },
+    };
+  });
+  const search = (blindOn) =>
+    searchQuickHits(
+      session,
+      new AbortController().signal,
+      () => false,
+      blindOn,
+      {
+        openCandidate: () => {},
+        openPosition: () => {},
+        openCompany: () => {},
+        openReview: () => {},
+      },
+      "Đỗ Thị",
+    );
+  const open = await search(false);
+  assert.equal(open.failed, false);
+  assert.deepEqual(
+    open.hits.map((hit) => [hit.title, hit.matchedTerm]),
+    [["Đỗ Thị Xa", "Đỗ Thị"]],
+  );
+  assert.ok(calls.every(([, q]) => q === "Đỗ Thị"));
+
+  calls.length = 0;
+  const blind = await search(true);
+  assert.deepEqual(blind, { hits: [], failed: false });
+  assert.deepEqual(
+    calls.map(([apiPath]) => apiPath),
+    ["/staff/v1/companies"],
+  );
+});
+
+test("Ctrl+K leaves an open dialog alone, and a failed search says so", async () => {
+  const press = () => {
+    window.dispatchEvent({
+      type: "keydown",
+      key: "k",
+      ctrlKey: true,
+      metaKey: false,
+      preventDefault: () => {},
+    });
+  };
+  const view = mount(AppShell, defaultShellProps({ searchFailed: true }));
+  const before = document.querySelector;
+  try {
+    document.querySelector = () => ({});
+    press();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    document.querySelector = () => null;
+    press();
+    await view.flush();
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Chưa tải được đủ dữ liệu tìm nhanh."));
+  } finally {
+    document.querySelector = before;
+    view.unmount();
+  }
+});
+
+test("review detail auto-collapse never overwrites saved sidebar collapsed preference", () => {
+  const storage = createMemoryStorage();
+  saveSidebarCollapsed(false, storage);
+  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
+  assert.equal(loadSidebarCollapsed(storage), false);
+
+  // Entering #review/<id> forces collapsed=true without touching saved preference.
+  assert.equal(
+    resolveEffectiveSidebarCollapsed(loadSidebarCollapsed(storage), true, null),
+    true,
+  );
+  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
+
+  // Temporary override while on review detail does not overwrite saved preference either.
+  assert.equal(
+    resolveEffectiveSidebarCollapsed(
+      loadSidebarCollapsed(storage),
+      true,
+      false,
+    ),
+    false,
+  );
+  assert.equal(storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY), "false");
+
+  // Leaving #review/<id> restores the user's saved choice (expanded).
+  assert.equal(
+    resolveEffectiveSidebarCollapsed(
+      loadSidebarCollapsed(storage),
+      false,
+      null,
+    ),
+    false,
+  );
+
+  // User saves collapsed=true -> leaving review detail returns to collapsed=true.
+  saveSidebarCollapsed(true, storage);
+  assert.equal(loadSidebarCollapsed(storage), true);
+  assert.equal(
+    resolveEffectiveSidebarCollapsed(loadSidebarCollapsed(storage), true, null),
+    true,
+  );
+  assert.equal(
+    resolveEffectiveSidebarCollapsed(
+      loadSidebarCollapsed(storage),
+      false,
+      null,
+    ),
+    true,
+  );
+});
+
+test("data-cv-screen is set on shell chrome only and NEVER on <main> or any ancestor of <main>", () => {
+  for (const scenario of [
+    { name: "signed-in", route: "overview", account: "Nguyễn Lan" },
+    { name: "login", route: "login", account: null },
+  ]) {
+    const view = mount(
+      AppShell,
+      defaultShellProps({
+        route: scenario.route,
+        account: scenario.account,
+        children: HarnessReact.createElement("div", null, "content"),
+      }),
+    );
+    try {
+      const pathToMain = findPathTo(view.tree(), (n) => n.type === "main");
+      assert.ok(pathToMain, `${scenario.name}: <main> landmark must exist`);
+      const mainNode = pathToMain.at(-1);
+      assert.equal(mainNode.props.id, "workspace-main");
+      assert.equal(mainNode.props.tabIndex, -1);
+
+      for (const ancestorOrMain of pathToMain) {
+        assert.equal(
+          "data-cv-screen" in ancestorOrMain.props,
+          false,
+          `${scenario.name}: neither <main> nor its ancestor <${ancestorOrMain.type}> may carry data-cv-screen`,
+        );
+      }
+
+      const header = view.find((n) => n.type === "header");
+      assert.ok(
+        header && "data-cv-screen" in header.props,
+        `${scenario.name}: <header> must carry data-cv-screen`,
+      );
+
+      if (scenario.route === "overview") {
+        const aside = view.find((n) => n.type === "aside");
+        assert.ok(
+          aside && "data-cv-screen" in aside.props,
+          "signed-in <aside> must carry data-cv-screen",
+        );
+        const legacyBridge = mainNode.children.find(
+          (child) =>
+            child &&
+            typeof child === "object" &&
+            typeof child.props?.className === "string" &&
+            child.props.className.includes("new-workspace") &&
+            child.props.className.includes("live-workspace"),
+        );
+        assert.ok(
+          legacyBridge,
+          "signed-in <main> must keep inner .new-workspace.live-workspace wrapper for legacy screens",
+        );
+      }
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("Light/Dark toggle persists and applies via presentation.ts", async () => {
+  const storage = createMemoryStorage();
+  const classes = new Set();
+  const fakeDoc = {
+    documentElement: {
+      classList: {
+        toggle: (name, force) => {
+          if (force) classes.add(name);
+          else classes.delete(name);
+          return force;
+        },
+      },
+      dataset: {},
+      style: { colorScheme: "" },
+    },
+  };
+  const defaults = defaultDisplayPreferences("reference");
+  let prefs = loadDisplayPreferences(storage, defaults);
+  let effective = applyDisplayPreferences(prefs, fakeDoc, null);
+  assert.equal(effective, "light");
+  assert.equal(classes.has("dark"), false);
+
+  function ThemeShell() {
+    const [theme, setTheme] = HarnessReact.useState(effective);
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        theme,
+        onToggleTheme: () => {
+          const nextTheme = theme === "dark" ? "light" : "dark";
+          prefs = { ...prefs, theme: nextTheme };
+          saveDisplayPreferences(prefs, storage);
+          effective = applyDisplayPreferences(prefs, fakeDoc, null);
+          setTheme(effective);
+        },
+      }),
+      HarnessReact.createElement("div", null, "workspace"),
+    );
+  }
+
+  const view = mount(ThemeShell, {});
+  try {
+    const toDarkBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Chuyển sang chế độ Tối",
+    );
+    assert.ok(toDarkBtn);
+    toDarkBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(classes.has("dark"), true);
+    assert.equal(fakeDoc.documentElement.dataset.theme, "dark");
+    assert.equal(fakeDoc.documentElement.style.colorScheme, "dark");
+    assert.equal(
+      JSON.parse(storage.getItem(DISPLAY_PREFERENCES_STORAGE_KEY)).theme,
+      "dark",
+    );
+    assert.equal(loadDisplayPreferences(storage, defaults).theme, "dark");
+
+    const toLightBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Chuyển sang chế độ Sáng",
+    );
+    assert.ok(toLightBtn);
+    toLightBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(classes.has("dark"), false);
+    assert.equal(fakeDoc.documentElement.dataset.theme, "light");
+    assert.equal(loadDisplayPreferences(storage, defaults).theme, "light");
+  } finally {
+    view.unmount();
+  }
+});

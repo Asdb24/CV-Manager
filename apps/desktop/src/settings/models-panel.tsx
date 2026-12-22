@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
-import { Progress } from "@cv/ui/reference/components/ui/progress";
+import { IconCheck, IconCpu } from "@tabler/icons-react";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import { Progress } from "@cv/ui/components/ui/progress";
 import { focusLost } from "../focus";
 import {
   coverFoundImport,
@@ -37,8 +41,8 @@ export function ModelsPanel({
   onState,
   autoScan = false,
 }: {
-  onState?: (state: { busy: boolean; ready: boolean }) => void;
-  autoScan?: boolean;
+  onState?: ((state: { busy: boolean; ready: boolean }) => void) | undefined;
+  autoScan?: boolean | undefined;
 }) {
   const id = useId();
   const [status, setStatus] = useState<ModelsStatus | null>(null);
@@ -280,165 +284,242 @@ export function ModelsPanel({
   const folderCount = scanProgress
     ? scanProgress.folders.toLocaleString("vi-VN")
     : null;
+  const hasLiveStatus = busy || checking || scanning || message !== "";
 
   return (
-    <section
-      className="settings-form paper-panel"
-      aria-labelledby={`${id}-title`}
-    >
-      <h2 id={`${id}-title`}>Mô hình AI</h2>
-      <p>
-        Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng
-        5,6 GB: tải từ Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có
-        thư mục <code>CV-Manager-models</code> chép từ một máy khác. Đã có sẵn
-        trên máy (ví dụ tải bằng LM Studio) thì bấm quét để dùng lại, khỏi tải.
-        Quét máy chỉ đọc tên và kích thước tệp, không mở nội dung tệp.
-      </p>
-      {status && (
-        <ul className="models-list">
-          {status.models.map((item) => {
-            const hit =
-              item.state === "missing" ? foundByRole.get(item.role) : undefined;
-            return (
-              <li key={item.role}>
-                <strong>{roleLabel(item.role)}</strong>
-                <span>
-                  {gigabytes(item.bytes)} · {stateLabel(item, Boolean(hit))} ·
-                  giấy phép {item.license} ({item.repo})
-                </span>
-                {hit && <code className="models-found-path">{hit.path}</code>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {/* Focus lands here when a job or a check starts, as the button just pressed is then
-          disabled. Only the file, the stage, the drive being scanned and the outcome are live:
-          the share and folder count change frequently and are read only when someone looks. */}
-      <div ref={statusRegion} tabIndex={-1} className="models-progress">
-        <div role="status" aria-live="polite">
-          {busy && (
-            <p>
-              {progress
-                ? progressLabel(progress)
-                : "Đang chuẩn bị tải hoặc nhập mô hình…"}
-            </p>
-          )}
-          {checking && (
-            <p>Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…</p>
-          )}
-          {!busy && !checking && scanning && (
-            <p>
-              {scanProgress ? scanLabel(scanProgress) : "Đang quét các ổ đĩa…"}
-            </p>
-          )}
-          {message && <p>{message}</p>}
-        </div>
-        {busy && progress && (
-          <>
-            <p>{progressShare(progress)}</p>
-            <Progress
-              value={percent(progress.done, progress.total)}
-              aria-label={`Tiến độ ${progress.file}`}
+    <section data-cv-screen="" aria-labelledby={`${id}-title`}>
+      <Card>
+        <CardHeader>
+          <h2
+            id={`${id}-title`}
+            className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground"
+          >
+            <IconCpu
+              className="size-4 text-[var(--brand-text)]"
+              aria-hidden="true"
             />
-          </>
-        )}
-        {!busy && !checking && scanning && folderCount !== null && (
-          <p>Đã duyệt {folderCount} thư mục</p>
-        )}
-      </div>
-      <div className="models-actions">
-        {usableFound.length > 0 && (
-          <Button
-            type="button"
-            disabled={busy || checking || !status}
-            onClick={() => {
-              void begin(
-                () => modelsClient.importFiles(usableFound),
-                (status?.models ?? [])
-                  .filter((m) => usableFound.some((f) => f.role === m.role))
-                  .map((m) => m.file),
-              );
-            }}
+            Mô hình AI
+          </h2>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+            Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng
+            khoảng 5,6 GB: tải từ Hugging Face đúng phiên bản đã kiểm, hoặc nhập
+            từ USB có thư mục{" "}
+            <code className="rounded-[var(--radius-badge)] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              CV-Manager-models
+            </code>{" "}
+            chép từ một máy khác. Đã có sẵn trên máy (ví dụ tải bằng LM Studio)
+            thì bấm quét để dùng lại, khỏi tải. Quét máy chỉ đọc tên và kích
+            thước tệp, không mở nội dung tệp.
+          </p>
+
+          {status && (
+            <ul className="m-0 list-none space-y-2.5 p-0">
+              {status.models.map((item) => {
+                const hit =
+                  item.state === "missing"
+                    ? foundByRole.get(item.role)
+                    : undefined;
+                const badgeVariant =
+                  item.state === "ready"
+                    ? "success"
+                    : item.state === "damaged"
+                      ? "destructive"
+                      : hit
+                        ? "accent"
+                        : item.partial_bytes > 0
+                          ? "warning"
+                          : "secondary";
+                return (
+                  <li
+                    key={item.role}
+                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <strong className="block text-sm font-semibold text-foreground">
+                          {roleLabel(item.role)}
+                        </strong>
+                        <span className="block break-words text-xs text-muted-foreground tabular-nums">
+                          {gigabytes(item.bytes)} · giấy phép {item.license} (
+                          {item.repo})
+                        </span>
+                      </div>
+                      <Badge variant={badgeVariant}>
+                        {item.state === "ready" && (
+                          <IconCheck aria-hidden="true" />
+                        )}
+                        {stateLabel(item, Boolean(hit))}
+                      </Badge>
+                    </div>
+                    {hit && (
+                      <code className="block break-all rounded-[var(--radius-badge)] bg-card px-2.5 py-1.5 font-sans text-xs text-foreground">
+                        {hit.path}
+                      </code>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {/* Focus lands here when a job or a check starts, as the button just pressed is then
+              disabled. Only the file, the stage, the drive being scanned and the outcome are live:
+              the share and folder count change frequently and are read only when someone looks. */}
+          <div
+            ref={statusRegion}
+            tabIndex={-1}
+            className={
+              hasLiveStatus
+                ? "space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5 outline-none"
+                : "outline-none"
+            }
           >
-            Dùng bản có trên máy
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant={usableFound.length > 0 ? "outline" : "default"}
-          disabled={busy || checking || !status}
-          onClick={() => {
-            void begin(() => modelsClient.download());
-          }}
-        >
-          Tải về
-          {status && !allReady ? ` (${gigabytes(remainingBytes(status))})` : ""}
-        </Button>
-        {busy && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void modelsClient.cancel();
-            }}
-          >
-            Dừng
-          </Button>
-        )}
-        {(missingCount > 0 || scanning) && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy || checking}
-            onClick={() => {
-              if (scanning) {
-                userCancelledScan.current = true;
-                void modelsClient.cancelScan().catch(() => undefined);
-              } else {
-                void startScan();
-              }
-            }}
-          >
-            {scanning ? "Dừng quét" : "Quét máy tìm mô hình"}
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy || checking || scanning || !status}
-          onClick={() => {
-            void check();
-          }}
-        >
-          Kiểm tra tệp
-        </Button>
-      </div>
-      <div className="signin-field">
-        <label htmlFor={`${id}-folder`}>Nhập từ thư mục</label>
-        <Input
-          id={`${id}-folder`}
-          value={folder}
-          placeholder="Ví dụ: E:\CV-Manager-models"
-          spellCheck={false}
-          disabled={busy}
-          onChange={(event) => {
-            setFolder(event.target.value);
-          }}
-        />
-      </div>
-      <div className="models-actions">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy || checking || folder.trim() === ""}
-          onClick={() => {
-            void begin(() => modelsClient.importFrom(folder.trim()));
-          }}
-        >
-          Nhập
-        </Button>
-      </div>
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-1 text-sm text-foreground"
+            >
+              {busy && (
+                <p className="m-0 font-medium">
+                  {progress
+                    ? progressLabel(progress)
+                    : "Đang chuẩn bị tải hoặc nhập mô hình…"}
+                </p>
+              )}
+              {checking && (
+                <p className="m-0 font-medium">
+                  Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…
+                </p>
+              )}
+              {!busy && !checking && scanning && (
+                <p className="m-0 font-medium">
+                  {scanProgress
+                    ? scanLabel(scanProgress)
+                    : "Đang quét các ổ đĩa…"}
+                </p>
+              )}
+              {message && <p className="m-0 font-medium">{message}</p>}
+            </div>
+            {busy && progress && (
+              <div className="space-y-1.5">
+                <p className="m-0 text-xs font-medium text-muted-foreground tabular-nums">
+                  {progressShare(progress)}
+                </p>
+                <Progress
+                  value={percent(progress.done, progress.total)}
+                  aria-label={`Tiến độ ${progress.file}`}
+                />
+              </div>
+            )}
+            {!busy && !checking && scanning && folderCount !== null && (
+              <p className="m-0 text-xs text-muted-foreground tabular-nums">
+                Đã duyệt {folderCount} thư mục
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {usableFound.length > 0 && (
+              <Button
+                type="button"
+                variant="default"
+                disabled={busy || checking || !status}
+                onClick={() => {
+                  void begin(
+                    () => modelsClient.importFiles(usableFound),
+                    (status?.models ?? [])
+                      .filter((m) => usableFound.some((f) => f.role === m.role))
+                      .map((m) => m.file),
+                  );
+                }}
+              >
+                Dùng bản có trên máy
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant={usableFound.length > 0 ? "outline" : "default"}
+              disabled={busy || checking || !status}
+              onClick={() => {
+                void begin(() => modelsClient.download());
+              }}
+            >
+              Tải về
+              {status && !allReady
+                ? ` (${gigabytes(remainingBytes(status))})`
+                : ""}
+            </Button>
+            {busy && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void modelsClient.cancel();
+                }}
+              >
+                Dừng
+              </Button>
+            )}
+            {(missingCount > 0 || scanning) && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || checking}
+                onClick={() => {
+                  if (scanning) {
+                    userCancelledScan.current = true;
+                    void modelsClient.cancelScan().catch(() => undefined);
+                  } else {
+                    void startScan();
+                  }
+                }}
+              >
+                {scanning ? "Dừng quét" : "Quét máy tìm mô hình"}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || checking || scanning || !status}
+              onClick={() => {
+                void check();
+              }}
+            >
+              Kiểm tra tệp
+            </Button>
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-4">
+            <Label htmlFor={`${id}-folder`}>Nhập từ thư mục</Label>
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <Input
+                id={`${id}-folder`}
+                className="flex-1"
+                value={folder}
+                placeholder="Ví dụ: E:\CV-Manager-models"
+                spellCheck={false}
+                disabled={busy}
+                onChange={(event) => {
+                  setFolder(event.target.value);
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || checking || folder.trim() === ""}
+                onClick={() => {
+                  void begin(() => modelsClient.importFrom(folder.trim()));
+                }}
+              >
+                Nhập
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </section>
   );
 }

@@ -8,20 +8,17 @@ import {
   type RubricHealthReport,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@cv/ui/reference/components/ui/alert";
-import { Badge } from "@cv/ui/reference/components/ui/badge";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Label } from "@cv/ui/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
+} from "@cv/ui/components/ui/select";
 import {
   Table,
   TableBody,
@@ -30,10 +27,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@cv/ui/reference/components/ui/table";
+} from "@cv/ui/components/ui/table";
 import { formatTimestamp } from "../format";
-import "./style.css";
-import "./rubric-health.css";
 
 export const AI_DISCLAIMER_VI = "AI chưa được kiểm định độc lập";
 export const INSUFFICIENT_SAMPLE_LABEL = "Chưa đủ dữ liệu";
@@ -307,8 +302,11 @@ const Failure = ({
   message: string;
   retry: () => void;
 }) => (
-  <div role="alert" className="report-failure">
-    <p>{message}</p>
+  <div
+    role="alert"
+    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-4 py-3 text-destructive-soft-fg"
+  >
+    <p className="m-0 text-sm font-medium">{message}</p>
     <Button variant="outline" size="sm" onClick={retry}>
       Thử lại
     </Button>
@@ -334,7 +332,7 @@ function VersionSelector(
     return (
       <p
         role={vs.kind === "loading" ? "status" : undefined}
-        className="detail-muted"
+        className="m-0 text-sm text-muted-foreground"
       >
         {msg}
       </p>
@@ -346,8 +344,8 @@ function VersionSelector(
     ? (p.selectedRubricId ?? "")
     : "";
   return (
-    <div className="report-field">
-      <label htmlFor={`${p.id}-version`}>Phiên bản bộ tiêu chí</label>
+    <div className="flex max-w-md min-w-0 flex-col gap-1.5">
+      <Label htmlFor={`${p.id}-version`}>Phiên bản bộ tiêu chí</Label>
       <Select
         value={selectedValue}
         onValueChange={(v) => {
@@ -357,7 +355,7 @@ function VersionSelector(
         <SelectTrigger id={`${p.id}-version`}>
           <SelectValue placeholder="Chọn phiên bản bộ tiêu chí" />
         </SelectTrigger>
-        <SelectContent position="popper">
+        <SelectContent data-cv-screen="" position="popper">
           {p.approvedVersions.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {formatRubricVersionLabel(c, vs.approvedRubricId)}
@@ -374,18 +372,20 @@ function ObservationCell(p: { row: CriterionHealthRow; policy: SamplePolicy }) {
   const n = row.assessed_count;
   if (!policy.sufficient || n < policy.minSampleSize)
     return (
-      <span className="report-muted">
+      <span className="text-sm text-muted-foreground">
         {INSUFFICIENT_SAMPLE_LABEL} (N = {n})
       </span>
     );
   if (row.flags.length === 0 && row.hints_vi.length === 0)
     return (
-      <span className="report-muted">Không có ghi nhận nổi bật (N = {n})</span>
+      <span className="text-sm text-muted-foreground">
+        Không có ghi nhận nổi bật (N = {n})
+      </span>
     );
   return (
-    <div className="rubric-health-obs">
+    <div className="grid gap-1.5">
       {row.flags.length > 0 && (
-        <div className="rubric-health-flags">
+        <div className="flex flex-wrap gap-1">
           {row.flags.map((flag) => (
             <Badge key={flag} variant="secondary" className="report-badge">
               {FLAG_LABELS[flag]}
@@ -394,7 +394,7 @@ function ObservationCell(p: { row: CriterionHealthRow; policy: SamplePolicy }) {
         </div>
       )}
       {row.hints_vi.length > 0 && (
-        <ul className="rubric-health-hints">
+        <ul className="m-0 grid list-disc gap-1 ps-4 text-xs text-foreground">
           {row.hints_vi.map((hint, i) => (
             <li key={i}>{hint}</li>
           ))}
@@ -412,7 +412,7 @@ function RubricHealthBody(p: {
   const n = report.assessed_count;
   return (
     <>
-      <div className="rubric-health-summary">
+      <div className="rubric-health-summary flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-foreground tabular-nums">
         <span>
           Đã chấm theo phiên bản {report.rubric_version}:{" "}
           <strong>{`${String(n)}/${String(report.applications_count)}`}</strong>{" "}
@@ -423,44 +423,57 @@ function RubricHealthBody(p: {
           <strong>{`${String(report.ai_assisted_count)}/${String(n)}`}</strong>{" "}
           hồ sơ
         </span>
-        <span className="report-muted">
+        <span className="text-muted-foreground">
           Số liệu lúc {formatTimestamp(report.as_of)}
         </span>
       </div>
       {!policy.sufficient && (
-        <Alert variant="default" role="status">
-          <IconInfoCircle aria-hidden="true" />
-          <AlertTitle>{INSUFFICIENT_SAMPLE_LABEL}</AlertTitle>
-          <AlertDescription>
+        <UiStateNotice
+          kind="info"
+          title={INSUFFICIENT_SAMPLE_LABEL}
+          className="my-0"
+        >
+          <p className="m-0 text-sm">
             Mới có N = {n} hồ sơ đã chấm theo phiên bản này. Cần tối thiểu{" "}
             {policy.minSampleSize} hồ sơ để hiện ghi nhận phân bố theo tiêu chí.
-          </AlertDescription>
-        </Alert>
+          </p>
+        </UiStateNotice>
       )}
       {report.criteria.length === 0 ? (
-        <p className="detail-muted">
+        <p className="m-0 text-sm text-muted-foreground">
           Bộ tiêu chí này chưa có tiêu chí nào (N = {n}).
         </p>
       ) : (
         <Table
-          className="report-table"
+          className="[&_thead_th]:align-bottom"
           aria-label={`Sức khỏe bộ tiêu chí phiên bản ${String(report.rubric_version)}`}
+          containerLabel={`Sức khỏe bộ tiêu chí phiên bản ${String(report.rubric_version)}, có thể cuộn ngang`}
         >
-          <TableCaption>
+          <TableCaption className="text-left text-muted-foreground">
             Tổng số hồ sơ đã chấm được tính: N = {n}. Phân bố chỉ tính mức 1–5;
             “Chưa rõ” được tách riêng và không bao giờ tính là 0.{" "}
             {policy.disclaimer}.
           </TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">Tiêu chí</TableHead>
-              <TableHead scope="col">Phân bố mức 1–5 (N = {n})</TableHead>
-              <TableHead scope="col">Chưa rõ (tách riêng)</TableHead>
-              <TableHead scope="col">Tiêu chí bắt buộc</TableHead>
-              <TableHead scope="col">
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+                Tiêu chí
+              </TableHead>
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+                Phân bố mức 1–5 (N = {n})
+              </TableHead>
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+                Chưa rõ (tách riêng)
+              </TableHead>
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+                Tiêu chí bắt buộc
+              </TableHead>
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
                 Đối chiếu đề xuất AI (số đếm thô)
               </TableHead>
-              <TableHead scope="col">Ghi nhận mô tả</TableHead>
+              <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+                Ghi nhận mô tả
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -469,29 +482,32 @@ function RubricHealthBody(p: {
               const meta = `${w ? `Trọng số ${w.replace(".", ",")}%` : "Chưa khai báo trọng số"}${row.mandatory_kind ? MANDATORY_LABELS[row.mandatory_kind] : ""}`;
               return (
                 <TableRow key={`${row.criterion_key}-${String(i)}`}>
-                  <TableHead scope="row" className="rubric-health-row-head">
-                    <span className="rubric-health-title">
+                  <TableHead
+                    scope="row"
+                    className="rubric-health-row-head h-auto px-3 py-2.5 text-left align-top text-sm font-normal whitespace-normal text-foreground [overflow-wrap:break-word] [&_small]:mt-0.5 [&_small]:block [&_small]:text-xs [&_small]:text-muted-foreground"
+                  >
+                    <span className="font-semibold text-foreground">
                       {row.criterion_title.trim() || row.criterion_key}
                     </span>
                     <small>{meta}</small>
                   </TableHead>
-                  <TableCell className="rubric-health-num">
-                    <ul className="rubric-health-histogram">
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
+                    <ul className="m-0 grid list-none gap-0.5 p-0 text-xs">
                       {formatLevelHistogram(row).map((item) => (
                         <li key={item.level}>{item.text}</li>
                       ))}
                     </ul>
                   </TableCell>
-                  <TableCell className="rubric-health-num">
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     {row.unknown_count}/{row.assessed_count} hồ sơ
                   </TableCell>
-                  <TableCell className="rubric-health-num">
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     {formatMandatoryCounts(row)}
                   </TableCell>
-                  <TableCell className="rubric-health-num">
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word] tabular-nums">
                     {formatAiCounts(row)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="px-3 py-2.5 align-top whitespace-normal [overflow-wrap:break-word]">
                     <ObservationCell row={row} policy={policy} />
                   </TableCell>
                 </TableRow>
@@ -519,13 +535,19 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
   const disclaimer = policy?.disclaimer ?? AI_DISCLAIMER_VI;
   return (
     <section
-      className="paper-panel rubric-health-panel"
+      data-cv-screen=""
+      className="flex min-w-0 flex-col gap-3.5 rounded-[var(--radius-card)] border border-border bg-card p-5 text-card-foreground shadow-[var(--shadow-card)]"
       aria-labelledby={`${id}-heading`}
     >
-      <div className="rubric-health-header">
-        <div>
-          <h2 id={`${id}-heading`}>Sức khỏe bộ tiêu chí</h2>
-          <p className="report-as-of">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            id={`${id}-heading`}
+            className="m-0 text-[1.0625rem] font-bold text-foreground"
+          >
+            Sức khỏe bộ tiêu chí
+          </h2>
+          <p className="mt-1 mb-0 text-[0.8125rem] text-muted-foreground">
             Số đếm thô theo từng tiêu chí từ các bản đánh giá mới nhất do nhân
             viên xác nhận.
           </p>
@@ -540,7 +562,7 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
       </div>
       <VersionSelector id={id} approvedVersions={approvedVersions} {...props} />
       {hasVersions && reportState.kind === "loading" && (
-        <p role="status" className="detail-muted">
+        <p role="status" className="m-0 text-sm text-muted-foreground">
           Đang tổng hợp số liệu sức khỏe bộ tiêu chí…
         </p>
       )}
@@ -548,9 +570,14 @@ export function RubricHealthContent(props: RubricHealthContentProps) {
         <Failure message={reportState.message} retry={props.onRetryReport} />
       )}
       {report && policy && <RubricHealthBody report={report} policy={policy} />}
-      <div className="report-note">
-        <IconInfoCircle size={18} stroke={1.75} aria-hidden="true" />
-        <p>
+      <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+        <IconInfoCircle
+          size={18}
+          stroke={1.75}
+          className="mt-0.5 shrink-0"
+          aria-hidden="true"
+        />
+        <p className="m-0">
           <strong>{disclaimer}.</strong> Bảng chỉ hiển thị số đếm thô kèm tổng
           số hồ sơ N và ghi nhận mô tả để nhân viên tự quyết định trong trình
           sửa bộ tiêu chí; không tự động thay đổi bộ tiêu chí.

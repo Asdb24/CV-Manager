@@ -1,0 +1,185 @@
+/* AppShell motion, skip link, donut chart transitions, and legacy-workspace bridge. */
+
+/* Prevent Radix react-remove-scroll from double-compensating scrollbar-gutter: stable. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+html body[data-scroll-locked] .right-scroll-bar-position {
+  right: 0 !important;
+}
+
+html body[data-scroll-locked] .width-before-scroll-bar {
+  margin-right: 0 !important;
+}
+
+/* Skip to content link (WCAG 2.4.1) */
+.cv-shell-skip-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 2px solid var(--primary);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--shadow-dialog);
+}
+
+.cv-shell-skip-link:focus {
+  top: 12px;
+}
+
+/* Inside AppShell <main>, keep .new-workspace.live-workspace for unmigrated screens
+   without painting a second full-viewport backdrop over the shell background. */
+.cv-shell .cv-shell-workspace.new-workspace {
+  min-height: 0;
+  background: transparent;
+}
+
+/* Restore v2 Inter typography on migrated screens nested inside .live-workspace,
+   while letting explicit [data-cv-legacy] islands (such as ModelsPanel) keep Arial. */
+html[data-ui="v2"] .cv-shell-workspace [data-cv-screen] {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+}
+
+html[data-ui="v2"] .cv-shell-workspace [data-cv-screen] [data-cv-legacy] {
+  --font-sans: Arial, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Sidebar gliding 2.5D active indicator */
+.cv-shell-nav-indicator {
+  transition-property: transform, opacity;
+  transition-duration: var(--nav-indicator-duration, 380ms), 220ms;
+  transition-timing-function:
+    cubic-bezier(0.32, 0.08, 0.18, 1), cubic-bezier(0.32, 0.08, 0.18, 1);
+  will-change: transform;
+}
+
+.cv-shell-nav-indicator[data-animate="false"] {
+  transition-property: none;
+}
+
+/* View entrance and staggered card reveals */
+@keyframes cv-shell-view-in {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 14px, 0) scale(0.993);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .cv-shell-view-enter {
+    animation: cv-shell-view-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    will-change: transform, opacity;
+  }
+
+  html:not([data-reduced-motion="true"]) .cv-shell-stagger-1 {
+    animation: cv-shell-view-in 340ms cubic-bezier(0.16, 1, 0.3, 1) 45ms both;
+  }
+
+  html:not([data-reduced-motion="true"]) .cv-shell-stagger-2 {
+    animation: cv-shell-view-in 340ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both;
+  }
+
+  html:not([data-reduced-motion="true"]) .cv-shell-stagger-3 {
+    animation: cv-shell-view-in 340ms cubic-bezier(0.16, 1, 0.3, 1) 135ms both;
+  }
+}
+
+/* Donut chart arcs and track */
+.cv-donut-arc {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .cv-donut-arc {
+    transition:
+      opacity 160ms ease-out,
+      stroke-width 160ms ease-out;
+  }
+}
+
+html[data-ui="v2"].high-contrast .cv-donut-track {
+  stroke: var(--border);
+  stroke-opacity: 0.4;
+}
+
+html[data-ui="v2"].high-contrast
+  :is(
+    [data-slot="cv-card"],
+    [data-slot="cv-dialog-content"],
+    [data-slot="cv-alert-dialog-content"],
+    [data-slot="cv-sheet-content"]
+  ) {
+  border: 2px solid var(--border);
+  box-shadow: none;
+}
+
+@media (prefers-contrast: more) {
+  html[data-ui="v2"] .cv-donut-track {
+    stroke: var(--border);
+    stroke-opacity: 0.4;
+  }
+
+  html[data-ui="v2"]
+    :is(
+      [data-slot="cv-card"],
+      [data-slot="cv-dialog-content"],
+      [data-slot="cv-alert-dialog-content"],
+      [data-slot="cv-sheet-content"]
+    ) {
+    border: 2px solid var(--border);
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cv-donut-track {
+    stroke: CanvasText;
+    stroke-opacity: 0.35;
+  }
+
+  html[data-ui="v2"]
+    :is(
+      [data-slot="cv-card"],
+      [data-slot="cv-dialog-content"],
+      [data-slot="cv-alert-dialog-content"],
+      [data-slot="cv-sheet-content"]
+    ) {
+    border: 1px solid CanvasText;
+  }
+}
+
+html[data-reduced-motion="true"] .cv-donut-arc,
+html[data-reduced-motion="true"] .cv-shell-nav-indicator {
+  transition: none;
+}
+
+/* An unknown level is hatched, never drawn as 0. */
+.score-unknown-hatch {
+  border: 1px dashed var(--muted-foreground);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in oklch, var(--muted-foreground) 32%, transparent) 4px 6px
+  );
+}
+
+/* The top bar is sticky: scrolled-to content stops below it. */
+html:has(.cv-shell) {
+  scroll-padding-top: 4.5rem;
+}

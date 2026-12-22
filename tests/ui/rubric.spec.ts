@@ -605,7 +605,7 @@ test.afterEach(async ({ page }) => {
     );
     await logout.click();
     await page
-      .getByRole("dialog")
+      .getByRole("alertdialog")
       .getByRole("button", { name: "Đăng xuất", exact: true })
       .click();
     expect((await closed).status()).toBe(200);
@@ -1219,7 +1219,7 @@ test("a late committed CREATE after logout cannot revive the previous session co
     );
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
     await page
-      .getByRole("dialog")
+      .getByRole("alertdialog")
       .getByRole("button", { name: "Đăng xuất", exact: true })
       .click();
     expect((await closed).status()).toBe(200);
@@ -1464,7 +1464,7 @@ test("a late actual read after logout cannot revive protected position content",
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("alertdialog")
     .getByRole("button", { name: "Đăng xuất", exact: true })
     .click();
   expect((await loggedOut).status()).toBe(200);
@@ -1553,7 +1553,7 @@ test("temporary authority outage retains a scoped draft and logout discards it",
   );
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("alertdialog")
     .getByRole("button", { name: "Đăng xuất", exact: true })
     .click();
   expect((await closed).status()).toBe(200);

@@ -1,0 +1,523 @@
+// OverviewDesk states: ready with metrics & charts, loading, error + retry, 403 forbidden,
+// Unknown never coerced to 0, AI disclaimer, and blind-scoring candidate name masking.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+
+const { OverviewDesk } = loadTsxModule("apps/desktop/src/overview.tsx");
+const { blindAlias, setBlindScoring } = loadTsxModule(
+  "apps/desktop/src/applications/blind.ts",
+);
+
+function sampleSummary(overrides = {}) {
+  return {
+    as_of: "2026-12-22T02:00:00Z",
+    filter: {
+      company_id: null,
+      company_name: null,
+      position_id: null,
+      position_title: null,
+    },
+    applications: 12,
+    rubric_versions: [1],
+    stages: {
+      received: 3,
+      evaluating: 4,
+      interview: 2,
+      hired: 2,
+      not_continuing: 1,
+    },
+    assessments: {
+      scored: 8,
+      not_assessed: 4,
+      total_unknown: 3,
+      ai_assisted: 5,
+    },
+    recommendations: {
+      tot: 3,
+      xem_xet: 2,
+      pending: 2,
+      loai: 1,
+    },
+    mandatory: {
+      pass: 6,
+      fail: 1,
+      unknown: 1,
+      not_required: 0,
+    },
+    ai_jobs: {
+      completed: 7,
+      queued: 1,
+      running: 1,
+      none: 2,
+      failed: 1,
+    },
+    ...overrides,
+  };
+}
+
+function sampleRows() {
+  return [
+    {
+      application_id: "app-scored-1",
+      application_revision: 2,
+      candidate_id: "cand-1",
+      candidate_name: "Phạm Minh Khoa",
+      company_id: "comp-1",
+      company_name: "Công ty An Bình",
+      position_id: "pos-1",
+      position_title: "Kỹ sư hệ thống",
+      stage: "interview",
+      stage_label: "Phỏng vấn",
+      rubric_version: 2,
+      score_group: "scored",
+      ai_job_state: "completed",
+      assessment: {
+        revision: 1,
+        rubric_version: 2,
+        total: "4.25",
+        exact_total: "4.25",
+        recommendation: "tot",
+        mandatory: "pass",
+        ai_assisted: true,
+        assessed_at: "2026-12-22T01:00:00Z",
+      },
+    },
+    {
+      application_id: "app-unknown-2",
+      application_revision: 1,
+      candidate_id: "cand-2",
+      candidate_name: "Lê Thu Hương",
+      company_id: "comp-1",
+      company_name: "Công ty An Bình",
+      position_id: "pos-1",
+      position_title: "Kỹ sư hệ thống",
+      stage: "evaluating",
+      stage_label: "Đang đánh giá",
+      rubric_version: 2,
+      score_group: "insufficient",
+      ai_job_state: "completed",
+      assessment: {
+        revision: 1,
+        rubric_version: 2,
+        total: null,
+        exact_total: null,
+        recommendation: "pending",
+        mandatory: "unknown",
+        ai_assisted: false,
+        assessed_at: "2026-12-22T01:30:00Z",
+      },
+    },
+    {
+      application_id: "app-pending-3",
+      application_revision: 1,
+      candidate_id: "cand-3",
+      candidate_name: "Nguyễn Thị Minh Thư",
+      company_id: "comp-2",
+      company_name: "Công ty Minh Quang",
+      position_id: "pos-2",
+      position_title: "Chuyên viên phân tích",
+      stage: "received",
+      stage_label: "Đã nhận",
+      rubric_version: 1,
+      score_group: "insufficient",
+      ai_job_state: null,
+      assessment: null,
+    },
+  ];
+}
+
+function fakeSession(handler) {
+  return {
+    identity: () => ({
+      session_id: "sess-overview",
+      role: "recruiter",
+      login_name: "nv.overview",
+    }),
+    client: () => ({
+      GET: (apiPath, options) => handler(apiPath, options),
+    }),
+  };
+}
+
+test("OverviewDesk ready state renders 4 KPIs, Unknown badge, AI disclaimer, charts/tables, and primary actions", async () => {
+  setBlindScoring(false);
+  const navigated = [];
+  const openedReviews = [];
+  const loadedCounts = [];
+
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: sampleRows(),
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: (route) => navigated.push(route),
+    openReview: (id) => openedReviews.push(id),
+    onSummaryLoaded: (count) => loadedCounts.push(count),
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Tổng hồ sơ ứng tuyển") &&
+        view.text().includes("Lê Thu Hương"),
+    );
+
+    assert.ok(
+      view.tree()[0]?.props && "data-cv-screen" in view.tree()[0].props,
+      "OverviewDesk root must carry data-cv-screen",
+    );
+    assert.deepEqual(loadedCounts, [4]);
+
+    const text = view.text();
+    assert.match(text, /Tổng hồ sơ ứng tuyển/u);
+    assert.match(text, /Chờ chấm điểm/u);
+    assert.match(text, /Đang phỏng vấn/u);
+    assert.match(text, /Đã tuyển/u);
+    // Unknown count is shown explicitly and never coerced to 0.
+    assert.match(text, /Chưa rõ:\s*3/u);
+    assert.match(text, /Chưa xác định/u);
+    // AI disclaimer stays visible.
+    assert.match(
+      text,
+      /Đề xuất AI chỉ để tham khảo, không được tính là điểm; mức “Chưa rõ” không tính là 0\./u,
+    );
+    // Two donut charts render by default.
+    assert.equal(
+      view.findAll((n) => n.props["data-slot"] === "cv-donut-chart").length,
+      2,
+    );
+    // Workflow step 2 uses main's canonical label.
+    assert.match(text, /Vị trí tuyển dụng/u);
+
+    // "Tạo vị trí" navigates to positions.
+    const createPosBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Tạo vị trí"),
+    );
+    assert.ok(createPosBtn);
+    createPosBtn.props.onClick();
+    assert.equal(navigated.at(-1), "positions");
+
+    // "Chấm hồ sơ" opens the first pending application.
+    const reviewBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Chấm hồ sơ"),
+    );
+    assert.ok(reviewBtn);
+    reviewBtn.props.onClick();
+    assert.equal(openedReviews.at(-1), "app-unknown-2");
+
+    // Switching stage donut to "Bảng số" renders the accessible table.
+    const tableToggle = view.find(
+      (n) => n.type === "button" && n.text().includes("Bảng số"),
+    );
+    assert.ok(tableToggle);
+    tableToggle.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.findAll((n) => n.props["data-slot"] === "cv-donut-chart").length,
+      1,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("OverviewDesk loading state shows status indicators while keeping workflow guide visible", () => {
+  setBlindScoring(false);
+  const pendingSession = fakeSession(
+    () =>
+      new Promise(() => {
+        /* stays pending during loading assertion */
+      }),
+  );
+
+  const view = mount(OverviewDesk, {
+    session: pendingSession,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    const text = view.text();
+    assert.match(text, /Các bước làm việc chính/u);
+    assert.match(text, /Đang đọc số liệu hồ sơ…/u);
+    assert.match(text, /Đang tải danh sách hồ sơ…/u);
+    assert.ok(view.find((n) => n.props.role === "status"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("OverviewDesk error state shows alerts and retry re-fetches cleanly", async () => {
+  setBlindScoring(false);
+  let fail = true;
+  let summaryAttempts = 0;
+  let rowsAttempts = 0;
+
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      summaryAttempts += 1;
+      if (fail) {
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "REPORT_UNAVAILABLE",
+            message: "Dịch vụ báo cáo tạm thời gián đoạn.",
+          },
+        };
+      }
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      rowsAttempts += 1;
+      if (fail) {
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "REPORT_UNAVAILABLE",
+            message: "Chưa tải được danh sách hồ sơ.",
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: sampleRows(),
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Dịch vụ báo cáo tạm thời gián đoạn."),
+    );
+    assert.ok(view.find((n) => n.props.role === "alert"));
+
+    fail = false;
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Thử lại"),
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+
+    await view.waitFor(() => view.text().includes("Tổng hồ sơ ứng tuyển"));
+    assert.equal(summaryAttempts, 2);
+    // Two reads per load: the top scores and the rows without a total.
+    assert.equal(rowsAttempts, 4);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("OverviewDesk 403 forbidden keeps WorkflowGuide and shows permission notice without fake zeros", async () => {
+  setBlindScoring(false);
+  const loadedCounts = [];
+
+  const session = fakeSession(async () => ({
+    response: { ok: false, status: 403 },
+    error: { code: "FORBIDDEN", message: "Không có quyền." },
+  }));
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+    onSummaryLoaded: (count) => loadedCounts.push(count),
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Chưa có quyền xem số liệu.") &&
+        !view.text().includes("Đang tải danh sách hồ sơ"),
+    );
+    const text = view.text();
+    assert.match(text, /Các bước làm việc chính/u);
+    assert.match(text, /Chưa có quyền xem số liệu\./u);
+    assert.equal(text.includes("Tổng hồ sơ ứng tuyển"), false);
+    assert.equal(text.includes("Hồ sơ đang chờ chấm"), false);
+    assert.equal(
+      view.find((n) => n.props["data-slot"] === "cv-donut-chart"),
+      null,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.deepEqual(loadedCounts, [0]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("OverviewDesk masks candidate real names in PendingQueueCard while blind scoring is ON", async () => {
+  setBlindScoring(true);
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: sampleRows(),
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    const alias2 = blindAlias("app-unknown-2");
+    const alias3 = blindAlias("app-pending-3");
+    await view.waitFor(() => view.text().includes(alias2));
+    const text = view.text();
+    assert.ok(text.includes(alias2));
+    assert.ok(text.includes(alias3));
+    assert.equal(text.includes("Lê Thu Hương"), false);
+    assert.equal(text.includes("Nguyễn Thị Minh Thư"), false);
+    assert.equal(text.includes("Phạm Minh Khoa"), false);
+  } finally {
+    view.unmount();
+    setBlindScoring(false);
+  }
+});
+
+test("OverviewDesk lists waiting applications even when a full page of scored rows sorts before them", async () => {
+  setBlindScoring(false);
+  const [scored, , pending] = sampleRows();
+  const queries = [];
+  const session = fakeSession(async (apiPath, options) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return { response: { ok: true, status: 200 }, data: sampleSummary() };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      const query = options.params.query;
+      queries.push(query);
+      // The server's order: every row with a total first. A cursor without a total starts
+      // after all of them.
+      const waitingOnly = Boolean(query.after_id) && !query.after_total;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: waitingOnly ? null : { id: "row-24", total: "4.00" },
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: waitingOnly
+            ? [pending]
+            : Array.from({ length: 25 }, (_, index) => ({
+                ...scored,
+                application_id: `row-${String(index)}`,
+              })),
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes(pending.candidate_name));
+    assert.equal(queries.length, 2);
+    const {
+      not_assessed,
+      total_unknown,
+      scored: total,
+    } = sampleSummary().assessments;
+    const text = view.text();
+    assert.ok(
+      text.includes(`Chờ chấm (${String(not_assessed + total_unknown)})`),
+    );
+    assert.ok(text.includes(`Điểm cao nhất (${String(total)})`));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("the AI tab never says there is no finished proposal when the summary counts some", async () => {
+  setBlindScoring(false);
+  for (const [completed, expected] of [
+    [3, "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây"],
+    [0, "Không có hồ sơ nào trong bộ lọc này."],
+  ]) {
+    const summary = sampleSummary();
+    const session = fakeSession(async (apiPath) =>
+      apiPath === "/staff/v1/reports/summary"
+        ? {
+            response: { ok: true, status: 200 },
+            data: { ...summary, ai_jobs: { ...summary.ai_jobs, completed } },
+          }
+        : {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              constraints: { page_size: 25, max_page_size: 100 },
+              items: sampleRows().map((row) => ({
+                ...row,
+                ai_job_state: null,
+              })),
+            },
+          },
+    );
+    const view = mount(OverviewDesk, {
+      session,
+      navigate: () => {},
+      openReview: () => {},
+    });
+    try {
+      const tab = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Có đề xuất AI",
+        );
+      await view.waitFor(() => tab() && view.find((n) => n.type === "table"));
+      tab().props.onClick();
+      await view.waitFor(() => view.text().includes(expected));
+    } finally {
+      view.unmount();
+    }
+  }
+});

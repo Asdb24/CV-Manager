@@ -10,7 +10,7 @@ import {
 } from "react";
 import { IconEyeOff } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   BLIND_FAILED,
   BlindRequestError,
@@ -24,7 +24,11 @@ import {
 } from "../blind";
 
 export function useBlindScoring(): boolean {
-  return useSyncExternalStore(subscribeBlindScoring, blindScoring);
+  return useSyncExternalStore(
+    subscribeBlindScoring,
+    blindScoring,
+    blindScoring,
+  );
 }
 
 /** The candidate's name on the screen below it, for the blind redaction of CV text. */
@@ -50,13 +54,14 @@ export function BlindToggle() {
   return (
     <Button
       type="button"
+      size="sm"
       variant={on ? "default" : "outline"}
       aria-pressed={on}
       onClick={() => {
         setBlindScoring(!on);
       }}
     >
-      <IconEyeOff aria-hidden="true" />
+      <IconEyeOff className="size-4" aria-hidden="true" />
       Chấm ẩn danh
     </Button>
   );
@@ -160,15 +165,17 @@ export function BlindPane({
 
   if (state.kind === "loading")
     return (
-      <p role="status" className="review-loading">
+      <p role="status" className="m-0 p-4 text-sm text-muted-foreground">
         Đang đọc bản chữ của CV…
       </p>
     );
   if (state.kind === "failed")
     return (
-      <div className="review-document-empty" role="alert">
-        <h2>Chưa mở được bản chữ của CV</h2>
-        <p>{state.message}</p>
+      <div className="grid justify-items-start gap-2 p-2" role="alert">
+        <h2 className="m-0 text-base font-semibold text-foreground">
+          Chưa mở được bản chữ của CV
+        </h2>
+        <p className="m-0 text-muted-foreground">{state.message}</p>
         <Button type="button" variant="outline" onClick={retry}>
           Thử lại
         </Button>
@@ -176,9 +183,11 @@ export function BlindPane({
     );
   if (state.report.state === "unavailable")
     return (
-      <div className="review-document-empty">
-        <h2>Chưa có bản chữ của CV</h2>
-        <p>
+      <div className="grid justify-items-start gap-2 p-2">
+        <h2 className="m-0 text-base font-semibold text-foreground">
+          Chưa có bản chữ của CV
+        </h2>
+        <p className="m-0 text-muted-foreground">
           CV hiện tại chưa được đọc nên chưa có bản chữ để chấm ẩn danh. Tắt
           chấm ẩn danh để xem tệp PDF và đọc CV ở tab Dữ kiện.
         </p>
@@ -189,7 +198,7 @@ export function BlindPane({
   const aiElsewhere =
     aiSource !== null && aiSource.documentId !== state.report.document_id;
   return (
-    <div className="pdf-pane blind-pane">
+    <div className="pdf-pane">
       <header className="pdf-pane-heading">
         <h2 className="pdf-file-name">Bản chữ AI đọc</h2>
         <p>
@@ -243,27 +252,41 @@ export function BlindPane({
           </div>
         </div>
       )}
-      <div ref={pages} className="pdf-viewer-pages blind-pages">
+      <div
+        ref={pages}
+        tabIndex={0}
+        role="region"
+        aria-label="Khung trang bản chữ AI đọc"
+        className="pdf-viewer-pages relative grid content-start gap-3"
+      >
         {state.report.pages.map((item) => (
           <section
             key={item.page}
             data-page={item.page}
-            className="blind-page"
+            className="rounded-[var(--radius)] border border-border bg-card p-4 shadow-[var(--shadow-xs)]"
             aria-label={`Trang ${String(item.page)}`}
           >
-            <h3>Trang {item.page}</h3>
-            <p>
+            <h3 className="mt-0 mb-2 text-xs font-semibold text-muted-foreground tabular-nums">
+              Trang {item.page}
+            </h3>
+            <p className="m-0 text-sm leading-[1.65] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
               {blindPieces(
                 item.text,
                 marker,
                 item.page === page ? cited : null,
               ).map((piece, index) =>
                 piece.kind === "hidden" ? (
-                  <span key={index} className="blind-hidden">
+                  <span
+                    key={index}
+                    className="rounded-[var(--radius-badge)] bg-muted px-1 py-px text-[0.8125rem] font-medium text-muted-foreground"
+                  >
                     {piece.text}
                   </span>
                 ) : piece.kind === "quote" ? (
-                  <mark key={index} className="blind-quote">
+                  <mark
+                    key={index}
+                    className="blind-quote rounded-[var(--radius-badge)] bg-accent px-[3px] py-px text-accent-foreground outline-1 outline-[var(--brand-mark)] forced-colors:outline-[Highlight]"
+                  >
                     {piece.text}
                   </mark>
                 ) : (

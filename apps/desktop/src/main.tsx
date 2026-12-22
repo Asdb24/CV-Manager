@@ -11,66 +11,61 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  readStaffAccess,
-  staffAuthorityKey,
-  StaffAccessUnavailable,
-  type StaffAccess,
-} from "@cv/api-client/company";
-import { UIProvider } from "@cv/ui";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import {
-  StaffFrame,
-  staffLabels,
-  type StaffRoute,
-} from "@cv/ui/reference/StaffFrame";
+  AppShell,
+  UIProvider,
+  applyDisplayPreferences,
+  defaultDisplayPreferences,
+  loadDisplayPreferences,
+  useDisplayPreferences,
+} from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
+import { staffLabels, type StaffRoute } from "@cv/ui/reference/StaffFrame";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
+import type { PositionOpenRequest } from "./positions/workspace";
 import { CompanyLogin } from "./companies/login";
 import { FirstRunSetup } from "./companies/setup";
 import { FirstRunModels } from "./companies/first-run-models";
-import { DefaultPoliciesPanel } from "./companies/default-policies";
-import { ModelsPanel } from "./settings/models-panel";
 import { modelsAvailable } from "./settings/models";
-import { BackupPanel } from "./settings/backup-panel";
-import { backupAvailable } from "./settings/backup";
+import { SettingsSection } from "./settings/shell-settings";
 import { DesktopAccess } from "./companies/access";
-import { CandidateArea } from "./candidates";
-import { candidateAdapter } from "./candidate-adapter";
-import { StaffAccounts } from "./accounts";
 import {
   DEFAULT_PASSWORD_LIMITS,
   PASSWORD_CHANGE_SUCCESS,
   didMandatoryChangeComplete,
   shouldAcceptMandatoryCompletion,
 } from "./accounts/password-change";
-import {
-  PasswordChangeDialog,
-  PasswordChangeScreen,
-} from "./accounts/password-change-form";
+import { PasswordChangeScreen } from "./accounts/password-change-form";
 import { staffLabel } from "./accounts/view";
-import { ReviewStart } from "./unavailable-views";
-import { ComparePage } from "./compare/page";
 import { parseCompareTarget, type CompareTarget } from "./compare/model";
-import { ReportsPage } from "./reports/page";
-import { ReviewScreen } from "./applications/review";
+import { useBlindScoring } from "./applications/review/blind-pane";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
+import "./app-shell.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
-import { ScreeningBoardPage } from "./screening/board";
-import { SupportWorkspace } from "./support/workspace";
 import {
   resolveUnreadRejection,
   useSupportUnread,
 } from "./support/unread-poller";
-import {
-  createShellAccessRetryController,
-  type ShellAccessRetryController,
-} from "./support/shell-access-retry";
-import { AnnouncementsWorkspace } from "./announcements/workspace";
-import { formatTimestamp, staffRoleLabel } from "./format";
-import { dataRefreshMs, developmentProfile } from "./refresh";
+import { staffRoleLabel } from "./format";
+import { developmentProfile } from "./refresh";
 import { clientConfiguration } from "./client-configuration";
+import { buildNavGroups } from "./nav-groups";
+import {
+  buildBreadcrumbTrail,
+  loadSidebarCollapsed,
+  resolveEffectiveSidebarCollapsed,
+  saveSidebarCollapsed,
+} from "./shell-preferences";
+import {
+  CandidateSection,
+  RouteHeading,
+  SecondaryRouteContent,
+} from "./shell-workspace-routes";
+import { ReportRepository } from "@cv/api-client/report";
+import { useQuickSearch } from "./use-quick-search";
+import { useShellAccess } from "./use-shell-access";
 
 const configuration = clientConfiguration();
 const developmentBuild = developmentProfile(configuration);
@@ -135,72 +130,6 @@ function companyHash(page: "companies" | "positions", id: string | null) {
 function candidateHash(id: string | null) {
   return id ? `candidates/${encodeURIComponent(id)}` : "candidates";
 }
-function CandidateSection({
-  selectedId,
-  onSelect,
-}: {
-  selectedId: string | null;
-  onSelect: (id: string | null) => void;
-}) {
-  const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
-  const session = access.session;
-  const client = useMemo(
-    () => candidateAdapter(session),
-    [session, snapshot.identity?.session_id],
-  );
-  return (
-    <CandidateArea
-      access={access}
-      client={client}
-      selectedId={selectedId}
-      onSelect={onSelect}
-      showIdentity={false}
-    />
-  );
-}
-function Heading({
-  route,
-  description,
-}: {
-  route: StaffRoute;
-  description: string;
-}) {
-  return (
-    <header className="work-heading">
-      <div>
-        <h1 tabIndex={-1}>{staffLabels[route]}</h1>
-        <p>{description}</p>
-      </div>
-    </header>
-  );
-}
-/** Rechecks the session on request and says how long it still lasts. */
-function SessionRecheck({ message }: { message: string }) {
-  const [checked, setChecked] = useState("");
-  return (
-    <>
-      <Button
-        onClick={() => {
-          setChecked("");
-          void access.recheck().then((valid) => {
-            const expires = access.snapshot().identity?.expires_at;
-            if (valid && expires)
-              setChecked(
-                `Phiên vẫn còn hiệu lực đến ${formatTimestamp(expires)}.`,
-              );
-          });
-        }}
-      >
-        Kiểm tra lại phiên
-      </Button>
-      {message ? (
-        <p role="status">{message}</p>
-      ) : (
-        checked && <p role="status">{checked}</p>
-      )}
-    </>
-  );
-}
 function ActiveShell() {
   useSyncExternalStore(access.subscribe, access.snapshot);
   return (
@@ -214,10 +143,35 @@ function ActiveShell() {
 }
 function Shell() {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
+  const { resolvedTheme, updatePreferences } = useDisplayPreferences();
+  const blindOn = useBlindScoring();
   const [navigation, setNavigation] = useState(readRoute);
+  const [positionRequest, setPositionRequest] =
+    useState<PositionOpenRequest | null>(null);
+  const clearPositionRequest = useCallback(() => {
+    setPositionRequest(null);
+  }, []);
+  // A request nobody took is dropped once the user goes somewhere else.
+  useEffect(() => {
+    setPositionRequest((request) =>
+      request !== null &&
+      navigation.page === "positions" &&
+      navigation.companyId === request.companyId
+        ? request
+        : null,
+    );
+  }, [navigation]);
   const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [firstRunModels, setFirstRunModels] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    loadSidebarCollapsed(),
+  );
+  const [reviewSidebarOverride, setReviewSidebarOverride] = useState<
+    boolean | null
+  >(null);
+  const [unassessedCount, setUnassessedCount] = useState(0);
+
   useEffect(() => {
     void access.initialize();
     const change = () => {
@@ -228,6 +182,7 @@ function Shell() {
       window.removeEventListener("hashchange", change);
     };
   }, []);
+
   const passwordChangeRequired = Boolean(
     snapshot.identity?.password_change_required,
   );
@@ -238,11 +193,18 @@ function Shell() {
         ? "overview"
         : navigation.page
     : "login";
+  const isReviewDetail = page === "review" && Boolean(navigation.applicationId);
+
+  useEffect(() => {
+    setReviewSidebarOverride(null);
+  }, [isReviewDetail]);
+
   useEffect(() => {
     document.title = passwordChangeRequired
       ? "Đổi mật khẩu — Hồ sơ tuyển dụng"
       : `${staffLabels[page]} — Hồ sơ tuyển dụng`;
   }, [page, passwordChangeRequired]);
+
   // Clear the deep link when a session ends, so the next account does not
   // open the previous account's record.
   const sessionId = snapshot.identity?.session_id;
@@ -251,6 +213,7 @@ function Shell() {
     if (previousSession.current !== sessionId) {
       setPasswordChangedNotice("");
       setPasswordDialogOpen(false);
+      setUnassessedCount(0);
     }
     if (previousSession.current && !sessionId) {
       setFirstRunModels(false);
@@ -294,6 +257,7 @@ function Shell() {
   useEffect(() => {
     if (page !== "settings") setPasswordDialogOpen(false);
   }, [page]);
+
   function go(hash: string) {
     setFirstRunModels(false);
     if (window.location.hash !== `#${hash}`) window.location.hash = hash;
@@ -331,142 +295,73 @@ function Shell() {
     }
     go(hash);
   }
-  const authorityKey =
-    snapshot.identity && access.session && !passwordChangeRequired
-      ? staffAuthorityKey(access.session)
-      : null;
-  const [shellAccess, setShellAccess] = useState<{
-    authority: string | null;
-    state: "loading" | "ready" | "error";
-    value: StaffAccess | null;
-    errorMessage: string;
-  }>({
-    authority: null,
-    state: "loading",
-    value: null,
-    errorMessage: "",
-  });
-  const refreshShellAccess = useCallback(
-    async (signal?: AbortSignal): Promise<StaffAccess | null> => {
-      const currentSession = access.session;
-      const key = currentSession ? staffAuthorityKey(currentSession) : null;
-      if (
-        !currentSession ||
-        !key ||
-        currentSession.identity()?.password_change_required
-      ) {
-        setShellAccess({
-          authority: null,
-          state: "loading",
-          value: null,
-          errorMessage: "",
-        });
-        return null;
-      }
-      const ownController = signal ? null : new AbortController();
-      const effectiveSignal =
-        signal ?? ownController?.signal ?? new AbortController().signal;
-      try {
-        const value = await readStaffAccess(currentSession, effectiveSignal);
-        setShellAccess({
-          authority: key,
-          state: "ready",
-          value,
-          errorMessage: "",
-        });
-        return value;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return null;
-        }
-        if (err instanceof StaffAccessUnavailable && err.status === 401) {
-          void access.recheck();
-        }
-        if (currentSession.identity()?.password_change_required) return null;
-        setShellAccess((prev) =>
-          prev.authority === key && prev.value
-            ? prev
-            : {
-                authority: key,
-                state: "error",
-                value: null,
-                errorMessage: "Chưa kiểm tra được quyền truy cập.",
-              },
-        );
-        return null;
-      }
-    },
-    [],
-  );
-  const recheckAccess = useCallback(async () => {
-    const sessionValid = await access.recheck();
-    if (!sessionValid) return false;
-    return (await refreshShellAccess()) !== null;
-  }, [refreshShellAccess]);
-  useEffect(() => {
-    if (!authorityKey) {
-      setShellAccess({
-        authority: null,
-        state: "loading",
-        value: null,
-        errorMessage: "",
-      });
+
+  const handleToggleSidebarCollapse = useCallback(() => {
+    if (isReviewDetail) {
+      setReviewSidebarOverride((prev) => !(prev ?? true));
       return;
     }
-    setShellAccess({
-      authority: authorityKey,
-      state: "loading",
-      value: null,
-      errorMessage: "",
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      saveSidebarCollapsed(next);
+      return next;
     });
+  }, [isReviewDetail]);
+
+  const {
+    searchHits,
+    searchLoading,
+    searchFailed,
+    handleOpenSearch,
+    handleSearchTermChange,
+    clearSearch,
+  } = useQuickSearch({
+    access,
+    sessionId,
+    passwordChangeRequired,
+    blindOn,
+    navigation: {
+      openCandidate: (candidateId) => {
+        go(candidateHash(candidateId));
+      },
+      openPosition: (companyId, positionId) => {
+        go(companyHash("positions", companyId));
+        setPositionRequest({ companyId, positionId });
+      },
+      openCompany: (companyId) => {
+        go(companyHash("companies", companyId));
+      },
+      openReview: (applicationId) => {
+        go(`review/${encodeURIComponent(applicationId)}`);
+      },
+    },
+  });
+
+  const { authorityKey, activeShellAccess, refreshShellAccess, recheckAccess } =
+    useShellAccess(access, snapshot, passwordChangeRequired);
+
+  // The overview reports its own count; every other screen reads it when it opens, so the
+  // badge is there after a reload and follows the assessments just saved.
+  useEffect(() => {
+    const session = access.session;
+    if (!session || !authorityKey || page === "overview") return;
     const controller = new AbortController();
-    void refreshShellAccess(controller.signal);
-    const onFocus = () => {
-      void refreshShellAccess();
-    };
-    window.addEventListener("focus", onFocus);
+    void new ReportRepository(session)
+      .summary({ companyId: null, positionId: null }, controller.signal)
+      .then(
+        (summary) => {
+          if (!controller.signal.aborted)
+            setUnassessedCount(summary.assessments.not_assessed);
+        },
+        () => {
+          // The badge is a hint: keep the last known count.
+        },
+      );
     return () => {
       controller.abort();
-      window.removeEventListener("focus", onFocus);
     };
-  }, [authorityKey, refreshShellAccess]);
-  const activeShellAccess =
-    authorityKey && shellAccess.authority === authorityKey
-      ? shellAccess
-      : {
-          authority: authorityKey,
-          state: "loading" as const,
-          value: null,
-          errorMessage: "",
-        };
-  const shellRetryBlocked = Boolean(snapshot.message);
-  const shellRetryRef = useRef<ShellAccessRetryController | null>(null);
-  useEffect(() => {
-    const ctrl = createShellAccessRetryController({
-      retry: (signal) => refreshShellAccess(signal),
-    });
-    shellRetryRef.current = ctrl;
-    return () => {
-      ctrl.dispose();
-      if (shellRetryRef.current === ctrl) {
-        shellRetryRef.current = null;
-      }
-    };
-  }, [refreshShellAccess]);
-  useEffect(() => {
-    shellRetryRef.current?.sync({
-      authorityKey,
-      blocked: shellRetryBlocked,
-      accessState: activeShellAccess.state,
-      hasValue: Boolean(activeShellAccess.value),
-    });
-  }, [
-    refreshShellAccess,
-    authorityKey,
-    shellRetryBlocked,
-    activeShellAccess.state,
-    activeShellAccess.value,
-  ]);
+  }, [access, authorityKey, page, navigation.applicationId]);
+
   const { unread, livePollTick, refreshNow } = useSupportUnread({
     session: access.session ?? null,
     permissions: activeShellAccess.value?.permissions ?? null,
@@ -484,6 +379,37 @@ function Shell() {
         },
       }),
   });
+  const navGroups = useMemo(
+    () =>
+      buildNavGroups(activeShellAccess.value?.permissions ?? null, {
+        unassessedCount,
+        unreadSupportMessages: unread.messages,
+        unreadAnnouncements: unread.announcements,
+      }),
+    [
+      activeShellAccess.value?.permissions,
+      unassessedCount,
+      unread.messages,
+      unread.announcements,
+    ],
+  );
+  const breadcrumbTrail = useMemo(
+    () =>
+      buildBreadcrumbTrail({
+        page,
+        hasReviewDetail: isReviewDetail,
+        hasCandidateDetail:
+          page === "profile" && Boolean(navigation.candidateId),
+        hasScreeningRun: page === "screening" && Boolean(navigation.runId),
+        labels: staffLabels,
+      }),
+    [page, isReviewDetail, navigation.candidateId, navigation.runId],
+  );
+  const effectiveSidebarCollapsed = resolveEffectiveSidebarCollapsed(
+    sidebarCollapsed,
+    isReviewDetail,
+    reviewSidebarOverride,
+  );
   const mandatorySessionId = sessionId ?? null;
   const showFirstRunModels =
     firstRunModels &&
@@ -492,16 +418,28 @@ function Shell() {
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
   // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
-  const connection =
-    snapshot.state === "active" && snapshot.message
-      ? "Mất kết nối tạm thời, đang thử lại"
-      : configuration.execution_mode === "standalone"
-        ? "Dữ liệu lưu trên máy này"
-        : "Dữ liệu lưu trên máy chủ của đơn vị";
+  const connectionLost = snapshot.state === "active" && !!snapshot.message;
+  const connection = connectionLost
+    ? "Mất kết nối tạm thời, đang thử lại"
+    : configuration.execution_mode === "standalone"
+      ? "Dữ liệu lưu trên máy này"
+      : "Dữ liệu lưu trên máy chủ của đơn vị";
   return (
-    <StaffFrame
+    <AppShell
       route={page}
-      navigate={navigate}
+      breadcrumbTrail={breadcrumbTrail}
+      collapsed={effectiveSidebarCollapsed}
+      onToggleCollapse={handleToggleSidebarCollapse}
+      theme={resolvedTheme}
+      onToggleTheme={() => {
+        updatePreferences({
+          theme: resolvedTheme === "dark" ? "light" : "dark",
+        });
+      }}
+      onNavigate={navigate}
+      onLogout={() => {
+        void access.logout();
+      }}
       account={
         snapshot.identity && !passwordChangeRequired
           ? staffLabel(snapshot.identity)
@@ -514,22 +452,22 @@ function Shell() {
       }
       role={role}
       connection={connection}
+      connectionLost={connectionLost}
       notice={
         developmentBuild
           ? "Bản chạy thử · dữ liệu giả định"
           : // Every configuration is synthetic-only (settings.py), the installed copy too.
             "Chỉ dùng dữ liệu tổng hợp"
       }
-      // The review screen puts the CV beside the assessment and needs the width.
-      compactNavigation={page === "review" && !!navigation.applicationId}
-      permissions={activeShellAccess.value?.permissions ?? null}
-      unreadBadges={{
-        support: unread.messages,
-        announcements: unread.announcements,
-      }}
-      logout={() => {
-        void access.logout();
-      }}
+      unassessedCount={unassessedCount}
+      navGroups={navGroups}
+      searchHits={searchHits}
+      searchLoading={searchLoading}
+      searchFailed={searchFailed}
+      onSearchTermChange={handleSearchTermChange}
+      onOpenSearch={handleOpenSearch}
+      onCloseSearch={clearSearch}
+      hasOwnMain={Boolean(passwordChangeRequired && access.session)}
     >
       {passwordChangeRequired && access.session ? (
         <PasswordChangeScreen
@@ -570,11 +508,16 @@ function Shell() {
       ) : (
         <div key={snapshot.identity?.session_id} className="live-content">
           {passwordChangedNotice && (
-            <div role="status" className="password-changed-banner">
-              <p>{passwordChangedNotice}</p>
+            <div
+              data-cv-screen=""
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-success/45 bg-success-soft px-4 py-2.5 text-sm font-medium text-success"
+            >
+              <p className="m-0">{passwordChangedNotice}</p>
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 onClick={() => {
                   setPasswordChangedNotice("");
                 }}
@@ -593,13 +536,14 @@ function Shell() {
           )}
           {(page === "candidates" || page === "profile") && (
             <CandidateSection
+              access={access}
               selectedId={navigation.candidateId}
               onSelect={selectCandidate}
             />
           )}
           {page === "positions" && (
             <>
-              <Heading
+              <RouteHeading
                 route={page}
                 description="Chọn công ty để đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
               />
@@ -607,6 +551,8 @@ function Shell() {
                 access={access}
                 showIdentity={false}
                 presentation="positions"
+                positionRequest={positionRequest}
+                onPositionRequestTaken={clearPositionRequest}
                 selectedId={navigation.companyId}
                 onSelect={selectCompany}
               />
@@ -626,208 +572,60 @@ function Shell() {
               <OverviewDesk
                 session={access.session}
                 navigate={navigate}
-                account={snapshot.identity ? staffLabel(snapshot.identity) : ""}
-                role={role}
-                connection={connection}
+                openReview={(applicationId) => {
+                  go(`review/${encodeURIComponent(applicationId)}`);
+                }}
+                onSummaryLoaded={setUnassessedCount}
               />
             ))}
           {page === "settings" && (
-            <>
-              <Heading
-                route={page}
-                description="Xem tài khoản, quyền và nơi lưu dữ liệu của phiên làm việc."
-              />
-              <section className="settings-form paper-panel">
-                <h2>Phiên làm việc</h2>
-                <dl>
-                  <dt>Tài khoản</dt>
-                  <dd>{snapshot.identity?.login_name}</dd>
-                  {snapshot.identity?.display_name && (
-                    <>
-                      <dt>Tên hiển thị</dt>
-                      <dd>{snapshot.identity.display_name}</dd>
-                    </>
-                  )}
-                  <dt>Vai trò</dt>
-                  <dd>{role}</dd>
-                  <dt>Dữ liệu</dt>
-                  <dd>{connection}</dd>
-                </dl>
-                <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
-                <SessionRecheck message={snapshot.message} />
-                {access.session && (
-                  <div className="staff-account-actions">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setPasswordDialogOpen(true);
-                      }}
-                    >
-                      Đổi mật khẩu
-                    </Button>
-                  </div>
-                )}
-              </section>
-              {passwordDialogOpen && access.session && (
-                <PasswordChangeDialog
-                  key={sessionId}
-                  session={access.session}
-                  limits={
-                    activeShellAccess.value?.constraints ??
-                    access.passwordLimits ??
-                    DEFAULT_PASSWORD_LIMITS
-                  }
-                  onCompleted={() => {
-                    if (
-                      !shouldAcceptMandatoryCompletion(
-                        mandatorySessionId,
-                        access.session?.identity()?.session_id ?? null,
-                      )
-                    )
-                      return;
-                    setPasswordDialogOpen(false);
-                    setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
-                  }}
-                  onClose={() => {
-                    setPasswordDialogOpen(false);
-                  }}
-                />
-              )}
-              {snapshot.identity?.role === "admin" && (
-                <DefaultPoliciesPanel access={access} />
-              )}
-              {snapshot.identity?.role === "admin" &&
-                configuration.profile === "standalone" &&
-                modelsAvailable() && <ModelsPanel />}
-              {snapshot.identity?.role === "admin" &&
-                configuration.profile === "standalone" &&
-                backupAvailable() && <BackupPanel />}
-              {access.session && (
-                <StaffAccounts
-                  session={access.session}
-                  blocked={!!snapshot.message}
-                  recheckMs={dataRefreshMs(configuration)}
-                />
-              )}
-            </>
+            <SettingsSection
+              access={access}
+              configuration={configuration}
+              snapshot={snapshot}
+              shellAccessValue={activeShellAccess.value}
+              role={role}
+              connection={connection}
+              sessionId={sessionId}
+              passwordDialogOpen={passwordDialogOpen}
+              onOpenPasswordDialog={() => {
+                setPasswordDialogOpen(true);
+              }}
+              onClosePasswordDialog={() => {
+                setPasswordDialogOpen(false);
+              }}
+              onPasswordChanged={() => {
+                setPasswordDialogOpen(false);
+                setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+              }}
+            />
           )}
-          {page === "review" &&
-            (navigation.applicationId && access.session ? (
-              // Its own compact heading: the split view starts high on the screen.
-              <ReviewScreen
-                key={navigation.applicationId}
-                session={access.session}
-                applicationId={navigation.applicationId}
-                blocked={!!snapshot.message}
-              />
-            ) : (
-              <>
-                <Heading
-                  route={page}
-                  description="Đọc CV bên cạnh bảng chấm theo tiêu chí và đề xuất AI của hồ sơ ứng tuyển."
-                />
-                <ReviewStart
-                  session={access.session}
-                  openCandidates={() => {
-                    navigate("candidates");
-                  }}
-                />
-              </>
-            ))}
-          {page === "screening" &&
-            (navigation.runId && access.session ? (
-              <ScreeningBoardPage
-                key={navigation.runId}
-                session={access.session}
-                runId={navigation.runId}
-                blocked={!!snapshot.message}
-                pollMs={configuration.screening.board_poll_ms}
-                aiQueueOrder={configuration.screening.ai_queue_order}
-              />
-            ) : (
-              <Heading
-                route={page}
-                description="Mở một vị trí tuyển dụng rồi chọn Sàng lọc lô để nạp nhiều CV."
-              />
-            ))}
-          {page === "compare" && (
-            <>
-              <Heading
-                route={page}
-                description="Đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí."
-              />
-              {access.session && (
-                <ComparePage
-                  key={`${navigation.compare.positionId ?? ""}/${navigation.compare.applicationIds.join(",")}`}
-                  session={access.session}
-                  positionId={navigation.compare.positionId}
-                  applicationIds={navigation.compare.applicationIds}
-                />
-              )}
-            </>
-          )}
-          {page === "reports" && (
-            <>
-              <Heading
-                route={page}
-                description="Số liệu hồ sơ theo công ty và vị trí, tổng điểm đã chấm và tệp CSV trong phạm vi được cấp quyền."
-              />
-              {access.session && (
-                <ReportsPage
-                  session={access.session}
-                  blocked={!!snapshot.message}
-                />
-              )}
-            </>
-          )}
-          {page === "support" && (
-            <>
-              <Heading
-                route={page}
-                description="Trao đổi trực tiếp giữa nhân viên tuyển dụng và quản trị viên trung tâm."
-              />
-              {access.session && (
-                <SupportWorkspace
-                  session={access.session}
-                  accessSnapshot={activeShellAccess.value}
-                  accessState={activeShellAccess.state}
-                  accessErrorMessage={activeShellAccess.errorMessage}
-                  selectedThreadId={navigation.supportThreadId}
-                  onSelectThread={selectSupportThread}
-                  blocked={!!snapshot.message}
-                  onAccessRecheck={recheckAccess}
-                  onUnreadChanged={refreshNow}
-                  livePollTick={livePollTick}
-                />
-              )}
-            </>
-          )}
-          {page === "announcements" && (
-            <>
-              <Heading
-                route={page}
-                description="Thông báo chính thức của trung tâm gửi tới các tài khoản nhân viên."
-              />
-              {access.session && (
-                <AnnouncementsWorkspace
-                  session={access.session}
-                  accessSnapshot={activeShellAccess.value}
-                  accessState={activeShellAccess.state}
-                  accessErrorMessage={activeShellAccess.errorMessage}
-                  blocked={!!snapshot.message}
-                  onAccessRecheck={recheckAccess}
-                  onUnreadChanged={refreshNow}
-                  unreadAnnouncementsCount={unread.announcements}
-                />
-              )}
-            </>
-          )}
+          <SecondaryRouteContent
+            page={page}
+            access={access}
+            configuration={configuration}
+            snapshot={snapshot}
+            activeShellAccess={activeShellAccess}
+            applicationId={navigation.applicationId}
+            runId={navigation.runId}
+            compare={navigation.compare}
+            supportThreadId={navigation.supportThreadId}
+            unreadAnnouncementsCount={unread.announcements}
+            livePollTick={livePollTick}
+            navigate={navigate}
+            onSelectSupportThread={selectSupportThread}
+            onAccessRecheck={recheckAccess}
+            onUnreadChanged={refreshNow}
+          />
         </div>
       )}
-    </StaffFrame>
+    </AppShell>
   );
 }
+// Apply saved display preferences before first paint so dark mode never flashes light.
+applyDisplayPreferences(
+  loadDisplayPreferences(undefined, defaultDisplayPreferences("reference")),
+);
 const element = document.getElementById("root");
 if (!element) throw new Error("SHELL_ROOT_MISSING");
 const referenceOnly =

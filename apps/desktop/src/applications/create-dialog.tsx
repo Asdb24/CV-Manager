@@ -7,7 +7,7 @@ import {
 import type { CompanyPage } from "@cv/api-client/company";
 import type { PositionPage } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -15,14 +15,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
+} from "@cv/ui/components/ui/dialog";
+import { Label } from "@cv/ui/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
+} from "@cv/ui/components/ui/select";
 import { CandidateReadSlot } from "../candidates/lifecycle";
 
 function readyForApplications(item: PositionPage["items"][number]) {
@@ -66,7 +67,9 @@ export function CreateApplicationDialog({
   const companyReads = useRef(new CandidateReadSlot()).current;
   const positionReads = useRef(new CandidateReadSlot()).current;
   const alive = useRef(true);
-  const invoker = useRef(document.activeElement);
+  const invoker = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   const companyOperation = useRef<object | null>(null);
   const positionOperation = useRef<object | null>(null);
 
@@ -171,7 +174,8 @@ export function CreateApplicationDialog({
       }}
     >
       <DialogContent
-        className="application-dialog"
+        data-cv-screen=""
+        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=cv-dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -198,7 +202,7 @@ export function CreateApplicationDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="application-form"
+          className="grid min-w-0 gap-4"
           aria-busy={pending}
           onSubmit={(event) => {
             event.preventDefault();
@@ -207,8 +211,8 @@ export function CreateApplicationDialog({
             else if (canSubmit) onSubmit(position);
           }}
         >
-          <div className="application-field">
-            <label htmlFor={id + "-company"}>Công ty</label>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={id + "-company"}>Công ty</Label>
             <Select
               value={company}
               disabled={locked || pending || loadingCompanies}
@@ -227,7 +231,11 @@ export function CreateApplicationDialog({
                   }
                 />
               </SelectTrigger>
-              <SelectContent position="popper" className="application-options">
+              <SelectContent
+                data-cv-screen=""
+                position="popper"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
+              >
                 {companies?.items.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
                     {item.name}
@@ -251,8 +259,8 @@ export function CreateApplicationDialog({
               <p role="status">Chưa có công ty đang hoạt động.</p>
             )}
           </div>
-          <div className="application-field">
-            <label htmlFor={id + "-position"}>Vị trí tuyển dụng</label>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={id + "-position"}>Vị trí tuyển dụng</Label>
             <Select
               value={position}
               disabled={!company || locked || pending || loadingPositions}
@@ -268,7 +276,11 @@ export function CreateApplicationDialog({
                   }
                 />
               </SelectTrigger>
-              <SelectContent position="popper" className="application-options">
+              <SelectContent
+                data-cv-screen=""
+                position="popper"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
+              >
                 {positions?.items.map((item) => {
                   const ready = readyForApplications(item);
                   return (
@@ -299,23 +311,29 @@ export function CreateApplicationDialog({
           </div>
           {chosen &&
             (chosenReady ? (
-              <p className="application-help">
+              <p className="m-0 text-[0.8125rem] text-muted-foreground">
                 Hồ sơ mới bắt đầu ở giai đoạn Đã nhận.
               </p>
             ) : (
-              <p role="status" className="application-help">
+              <p
+                role="status"
+                className="m-0 text-[0.8125rem] text-muted-foreground"
+              >
                 Vị trí này chưa có bộ tiêu chí đã duyệt; chọn vị trí khác hoặc
                 duyệt bộ tiêu chí ở màn hình Vị trí tuyển dụng.
               </p>
             ))}
           {!chosen && someNotReady && (
-            <p className="application-help">
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
               Vị trí ghi “chưa có bộ tiêu chí đã duyệt” chưa nhận hồ sơ mới.
               Duyệt bộ tiêu chí ở màn hình Vị trí tuyển dụng rồi quay lại đây.
             </p>
           )}
           {(error || readError) && (
-            <p role="alert" className="application-feedback">
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+            >
               {(error ?? readError)?.record.message}
             </p>
           )}

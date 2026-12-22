@@ -637,3 +637,68 @@ test("FirstRunSetup calls onCreated only when access.setup() resolves true", asy
     trueView.unmount();
   }
 });
+
+test("FirstRunSetup enforces server passwordLimits and both FirstRunSetup and FirstRunModels expose data-cv-screen on root", async () => {
+  const setupView = mount(FirstRunSetup, {
+    access: {
+      passwordLimits: {
+        password_min_characters: 18,
+        password_max_characters: 64,
+      },
+      setup: async () => true,
+    },
+    snapshot: { state: "setup", message: "", pending: false },
+  });
+  try {
+    assert.ok(
+      setupView.tree()[0]?.props &&
+        "data-cv-screen" in setupView.tree()[0].props,
+      "FirstRunSetup root must carry data-cv-screen",
+    );
+    assert.match(setupView.text(), /Từ 18 đến 64 ký tự/u);
+
+    const inputs = setupView.findAll((n) => n.type === "input");
+    inputs[0].props.onChange({ target: { value: "Cơ quan thử" } });
+    inputs[1].props.onChange({ target: { value: "quantri" } });
+    // 15 chars satisfies default 15 but fails server minimum 18.
+    inputs[2].props.onChange({ target: { value: "123456789012345" } });
+    inputs[3].props.onChange({ target: { value: "123456789012345" } });
+    await setupView.flush();
+    setupView.find((n) => n.props.role === "checkbox").props.onClick();
+    await setupView.flush();
+
+    const submitBefore = setupView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitBefore.props.disabled, true);
+    assert.match(setupView.text(), /mật khẩu từ 18 ký tự/u);
+
+    const inputs2 = setupView.findAll((n) => n.type === "input");
+    inputs2[2].props.onChange({ target: { value: "123456789012345678" } });
+    inputs2[3].props.onChange({ target: { value: "123456789012345678" } });
+    await setupView.flush();
+
+    const submitAfter = setupView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitAfter.props.disabled, false);
+  } finally {
+    setupView.unmount();
+  }
+
+  const tauri = installTauri({ status: twoModels() });
+  const modelsView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await modelsView.waitFor(
+      () => modelsView.find((n) => n.type === "ul") !== null,
+    );
+    assert.ok(
+      modelsView.tree()[0]?.props &&
+        "data-cv-screen" in modelsView.tree()[0].props,
+      "FirstRunModels root must carry data-cv-screen",
+    );
+  } finally {
+    modelsView.unmount();
+    tauri.cleanup();
+  }
+});

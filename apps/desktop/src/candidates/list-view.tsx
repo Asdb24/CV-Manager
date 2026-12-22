@@ -1,0 +1,243 @@
+import { useId } from "react";
+import { IconSearch } from "@tabler/icons-react";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent } from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@cv/ui/components/ui/table";
+import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
+import { consentLabels } from "./detail";
+
+export type CandidateListQuery = {
+  text: string;
+  archived: boolean;
+  after: string | null;
+};
+
+function consentBadgeVariant(status: Candidate["consent_status"]) {
+  if (status === "active") return "success" as const;
+  if (status === "expired") return "warning" as const;
+  return "destructive" as const;
+}
+
+export function CandidateListView({
+  search,
+  onSearchChange,
+  query,
+  onQueryChange,
+  metadata,
+  loading,
+  page,
+  selectedId,
+  syntheticAttestation,
+  onSelect,
+}: {
+  search: string;
+  onSearchChange: (value: string) => void;
+  query: CandidateListQuery;
+  onQueryChange: (next: CandidateListQuery) => void;
+  metadata: CandidateMetadata | null;
+  loading: boolean;
+  page: CandidatePage | null;
+  selectedId: string | null;
+  syntheticAttestation: boolean;
+  onSelect: (id: string | null) => void;
+}) {
+  const idPrefix = useId();
+  const searchInputId = `${idPrefix}-search`;
+  const archivedCheckboxId = `${idPrefix}-archived`;
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 pt-5">
+        <form
+          className="candidate-search flex flex-wrap items-end justify-between gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onQueryChange({ ...query, text: search, after: null });
+          }}
+        >
+          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
+            <div className="flex min-w-[12rem]! flex-1 flex-col gap-1.5">
+              <Label htmlFor={searchInputId}>Tìm theo tên hoặc liên hệ</Label>
+              <div className="relative flex min-w-0 items-center">
+                <IconSearch
+                  className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id={searchInputId}
+                  aria-label="Tìm theo tên hoặc liên hệ"
+                  autoComplete="off"
+                  value={search}
+                  maxLength={metadata?.constraints.search_characters}
+                  onChange={(event) => {
+                    onSearchChange(event.target.value);
+                  }}
+                  placeholder="Tìm theo tên, email hoặc số điện thoại"
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            <Button type="submit" variant="outline">
+              Tìm
+            </Button>
+          </div>
+          <label
+            htmlFor={archivedCheckboxId}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 px-3"
+          >
+            <Checkbox
+              id={archivedCheckboxId}
+              checked={query.archived}
+              onCheckedChange={(checked) => {
+                onQueryChange({
+                  ...query,
+                  archived: checked === true,
+                  after: null,
+                });
+              }}
+            />
+            <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
+              Gồm hồ sơ đã gỡ
+            </span>
+          </label>
+        </form>
+        {loading && (
+          <div
+            className="grid gap-3 py-3 [&>span]:block [&>span]:h-11 [&>span]:rounded-[var(--radius)] [&>span]:bg-muted"
+            role="status"
+            aria-label="Đang tải hồ sơ ứng viên"
+          >
+            <span />
+            <span />
+            <span />
+          </div>
+        )}
+        {page && (
+          <>
+            <Table
+              containerLabel="Danh sách ứng viên, có thể cuộn ngang"
+              className="candidate-table"
+            >
+              <TableCaption className="bg-muted/40 px-4 py-3 text-left text-sm text-muted-foreground">
+                Ứng viên trong phạm vi quyền hiện tại
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ứng viên</TableHead>
+                  <TableHead>Liên hệ</TableHead>
+                  <TableHead>Đồng ý</TableHead>
+                  <TableHead className="text-right">Thao tác</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.items.map((item) => (
+                  <TableRow
+                    key={item.id}
+                    data-state={selectedId === item.id ? "selected" : undefined}
+                  >
+                    <TableCell className="min-w-[8.5rem] whitespace-normal">
+                      <strong className="block font-semibold text-foreground">
+                        {item.display_name ?? "Hồ sơ hạn chế truy cập"}
+                      </strong>
+                      <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
+                        {item.archived_at
+                          ? "Đã gỡ khỏi danh sách"
+                          : "Trong danh sách"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="min-w-[180px]">
+                      <span
+                        className={
+                          item.email
+                            ? "block font-mono text-xs text-foreground"
+                            : "block text-xs text-muted-foreground"
+                        }
+                      >
+                        {item.email ?? "Không hiển thị"}
+                      </span>
+                      <span
+                        className={
+                          item.phone
+                            ? "mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground"
+                            : "mt-0.5 block text-xs text-muted-foreground"
+                        }
+                      >
+                        {item.phone ?? "Không hiển thị"}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Badge
+                        className="whitespace-nowrap"
+                        variant={consentBadgeVariant(item.consent_status)}
+                      >
+                        {consentLabels[item.consent_status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
+                        onClick={() => {
+                          onSelect(item.id);
+                        }}
+                      >
+                        Xem
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {!page.items.length && (
+              <UiStateNotice
+                kind="empty"
+                title="Không có hồ sơ trong kết quả hiện tại"
+              >
+                {syntheticAttestation
+                  ? "Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp lệ."
+                  : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
+              </UiStateNotice>
+            )}
+            <div className="candidate-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <span className="mr-auto text-sm text-muted-foreground tabular-nums">
+                Hiển thị {page.items.length} hồ sơ trong trang này
+              </span>
+              <Button
+                variant="outline"
+                disabled={query.after === null || loading}
+                onClick={() => {
+                  onQueryChange({ ...query, after: null });
+                }}
+              >
+                Về trang đầu
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!page.next_after || loading}
+                onClick={() => {
+                  onQueryChange({ ...query, after: page.next_after });
+                }}
+              >
+                Trang tiếp
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

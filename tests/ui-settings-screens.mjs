@@ -1,0 +1,1017 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { registerHooks } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const h = React.createElement;
+const noop = () => {};
+
+function resolveTsTarget(basePath) {
+  for (const ext of [
+    "",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    "/index.tsx",
+    "/index.ts",
+  ]) {
+    const candidate = basePath + ext;
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return pathToFileURL(candidate).href;
+    }
+  }
+  return null;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.endsWith(".css")) {
+      return {
+        url: "data:text/javascript,export default {};",
+        shortCircuit: true,
+      };
+    }
+    if (specifier === "@cv/ui") {
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/index.tsx"),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/components/")) {
+      const rel = specifier.slice("@cv/ui/components/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/components", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/reference/")) {
+      const rel = specifier.slice("@cv/ui/reference/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/reference", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/lib/")) {
+      const rel = specifier.slice("@cv/ui/lib/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/lib", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier === "@cv/ui/presentation") {
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/presentation.ts"),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/api-client/")) {
+      const rel = specifier.slice("@cv/api-client/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/api-client/src", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentFile = fileURLToPath(context.parentURL);
+      if (!parentFile.includes(`${path.sep}node_modules${path.sep}`)) {
+        const target = resolveTsTarget(
+          path.resolve(path.dirname(parentFile), specifier),
+        );
+        if (target) return { url: target, shortCircuit: true };
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (
+      url.startsWith("file:") &&
+      (url.endsWith(".tsx") || url.endsWith(".ts"))
+    ) {
+      const filePath = fileURLToPath(url);
+      if (!filePath.includes(`${path.sep}node_modules${path.sep}`)) {
+        const source = readFileSync(filePath, "utf8");
+        const { outputText } = ts.transpileModule(source, {
+          fileName: filePath,
+          compilerOptions: {
+            module: ts.ModuleKind.ESNext,
+            target: ts.ScriptTarget.ES2022,
+            jsx: ts.JsxEmit.ReactJSX,
+          },
+        });
+        return { format: "module", source: outputText, shortCircuit: true };
+      }
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const TEST_CONFIG = {
+  profile: "standalone",
+  realm_key: "synthetic-settings-screens",
+  execution_mode: "standalone",
+  api_origin: "http://127.0.0.1:1",
+  request_timeout_ms: 1000,
+  company_ui: { session_recheck_ms: 60_000 },
+  document_upload: { progress_interval_ms: 1000 },
+  batch_screening: { max_files: 20, progress_interval_ms: 1000 },
+  screening: { board_poll_ms: 5000, ai_queue_order: "fifo" },
+};
+
+const { SettingsSection } =
+  await import("../apps/desktop/src/settings/shell-settings.tsx");
+const { ModelsPanel } =
+  await import("../apps/desktop/src/settings/models-panel.tsx");
+const { BackupPanel } =
+  await import("../apps/desktop/src/settings/backup-panel.tsx");
+const { StaffAccounts } =
+  await import("../apps/desktop/src/accounts/workspace.tsx");
+const { PasswordChangeScreen } =
+  await import("../apps/desktop/src/accounts/password-change-form.tsx");
+const { SupportWorkspaceView } =
+  await import("../apps/desktop/src/support/workspace.tsx");
+const { AnnouncementsWorkspaceView } =
+  await import("../apps/desktop/src/announcements/workspace.tsx");
+const { MemorySessionState } = await import("@cv/api-client/session");
+const { UIProvider } = await import("@cv/ui");
+
+const render = (element) =>
+  renderToStaticMarkup(h(UIProvider, { persist: false }, element));
+
+const VIETNAMESE_DIACRITIC =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu;
+
+function assertNoVietnameseInFontMono(html, label) {
+  const re =
+    /<([a-z0-9]+)\b[^>]*class="[^"]*\bfont-mono\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/gu;
+  for (const match of html.matchAll(re)) {
+    const innerText = match[2].replace(/<[^>]+>/gu, "");
+    assert.equal(
+      VIETNAMESE_DIACRITIC.test(innerText),
+      false,
+      `${label}: Vietnamese text must not render inside font-mono (got "${innerText}")`,
+    );
+  }
+}
+
+function makeSession(overrides = {}) {
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000011",
+    tenant_id: "00000000-0000-4000-8000-000000000012",
+    user_id: "00000000-0000-4000-8000-000000000013",
+    session_id: "00000000-0000-4000-8000-000000000014",
+    login_name: "admin.linh",
+    display_name: "Phạm Thùy Linh",
+    role: "admin",
+    expires_at: "2099-01-01T00:00:00Z",
+    ...overrides,
+  };
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: TEST_CONFIG.api_origin,
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), { token: "synthetic-token", identity });
+  return { session, identity };
+}
+
+function makeAccess({ identityOverrides = {}, message = "" } = {}) {
+  const { session, identity } = makeSession(identityOverrides);
+  const snapshot = Object.freeze({
+    state: "active",
+    message,
+    pending: false,
+    identity,
+  });
+  return {
+    configuration: TEST_CONFIG,
+    session,
+    policiesPending: false,
+    passwordLimits: null,
+    snapshot: () => snapshot,
+    subscribe: () => noop,
+    initialize: async () => {},
+    logout: async () => {},
+    recheck: async () => true,
+    ensureDefaultPolicies: async () => true,
+  };
+}
+
+test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, permissions, warnings, and non-monospace Vietnamese copy", async () => {
+  const adminAccess = makeAccess();
+  globalThis.__TAURI__ = {
+    core: { invoke: async () => null },
+    event: { listen: async () => noop },
+  };
+  try {
+    const adminHtml = render(
+      h(SettingsSection, {
+        access: adminAccess,
+        configuration: TEST_CONFIG,
+        snapshot: adminAccess.snapshot(),
+        shellAccessValue: null,
+        role: "Quản trị viên",
+        connection: "Dữ liệu lưu trên máy này",
+        sessionId: adminAccess.snapshot().identity.session_id,
+        passwordDialogOpen: false,
+        onOpenPasswordDialog: noop,
+        onClosePasswordDialog: noop,
+        onPasswordChanged: noop,
+      }),
+    );
+    assert.ok(adminHtml.includes('data-cv-screen=""'));
+    assert.match(adminHtml, /<h1\b[^>]*tabindex="-1"[^>]*>Cài đặt<\/h1>/u);
+    assert.ok(adminHtml.includes("Phiên làm việc"));
+    assert.ok(adminHtml.includes("admin.linh"));
+    assert.ok(adminHtml.includes("Phạm Thùy Linh"));
+    assert.ok(adminHtml.includes("Kiểm tra lại phiên"));
+    assert.ok(adminHtml.includes("Đổi mật khẩu"));
+    assert.ok(adminHtml.includes("Mô hình AI"));
+    assert.ok(adminHtml.includes("Sao lưu và khôi phục"));
+    assert.ok(adminHtml.includes("Chính sách riêng tư mặc định"));
+    assert.ok(adminHtml.includes("Tài khoản nhân viên"));
+    assertNoVietnameseInFontMono(adminHtml, "SettingsSection admin");
+
+    const recruiterAccess = makeAccess({
+      identityOverrides: {
+        login_name: "recruiter.anh",
+        display_name: "Nguyễn Minh Anh",
+        role: "recruiter",
+      },
+      message: "Tạm mất kết nối máy chủ.",
+    });
+    const recruiterHtml = render(
+      h(SettingsSection, {
+        access: recruiterAccess,
+        configuration: TEST_CONFIG,
+        snapshot: recruiterAccess.snapshot(),
+        shellAccessValue: null,
+        role: "Nhân viên tuyển dụng",
+        connection: "Mất kết nối tạm thời, đang thử lại",
+        sessionId: recruiterAccess.snapshot().identity.session_id,
+        passwordDialogOpen: false,
+        onOpenPasswordDialog: noop,
+        onClosePasswordDialog: noop,
+        onPasswordChanged: noop,
+      }),
+    );
+    assert.ok(recruiterHtml.includes("Phiên làm việc"));
+    assert.ok(recruiterHtml.includes("Tạm mất kết nối máy chủ."));
+    assert.equal(recruiterHtml.includes("Mô hình AI"), false);
+    assert.equal(recruiterHtml.includes("Sao lưu và khôi phục"), false);
+    assert.equal(recruiterHtml.includes("Chính sách riêng tư mặc định"), false);
+    assert.ok(recruiterHtml.includes("Tài khoản nhân viên"));
+  } finally {
+    delete globalThis.__TAURI__;
+  }
+
+  const modelsHtml = render(h(ModelsPanel, {}));
+  assert.ok(modelsHtml.includes('data-cv-screen=""'));
+  assert.ok(modelsHtml.includes("Mô hình AI"));
+  assert.ok(modelsHtml.includes("CV-Manager-models"));
+  assert.ok(modelsHtml.includes("Nhập từ thư mục"));
+  assertNoVietnameseInFontMono(modelsHtml, "ModelsPanel");
+
+  const backupHtml = render(h(BackupPanel, {}));
+  assert.ok(backupHtml.includes('data-cv-screen=""'));
+  assert.ok(backupHtml.includes("Sao lưu và khôi phục"));
+  assert.ok(backupHtml.includes("Bản sao lưu không được mã hóa."));
+  assert.ok(
+    backupHtml.includes(
+      "Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở lại.",
+    ),
+  );
+  assert.ok(
+    backupHtml.includes(
+      "những người đó, những tin nhắn và thông báo đó được xóa lại",
+    ),
+  );
+  assertNoVietnameseInFontMono(backupHtml, "BackupPanel SSR");
+
+  // Mounted BackupPanel with stale >30-day backups and restorable/incompatible inspection results.
+  const { BackupPanel: MountedBackupPanel } = loadTsxModule(
+    "apps/desktop/src/settings/backup-panel.tsx",
+  );
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          return {
+            busy: false,
+            checking: null,
+            progress: null,
+            last: null,
+            backups: [
+              {
+                folder: "E:\\Sao lưu cũ\\cv-backup-20250101-080000",
+                created: "2025-01-01T08:00:00Z",
+                reachable: false,
+                root: "E:\\",
+              },
+            ],
+            inspection: {
+              folder: "E:\\Sao lưu cũ",
+              result: {
+                backups: [
+                  {
+                    folder: "E:\\Sao lưu cũ\\cv-backup-20250101-080000",
+                    created: "2025-01-01T08:00:00Z",
+                    documents: 4,
+                    bytes: 1_500_000,
+                    compatible: "same",
+                    changes_after: {
+                      erasure: 2,
+                      withdrawal: 0,
+                      policy_revocation: 0,
+                      message_deletion: 1,
+                      announcement_deletion: 0,
+                    },
+                  },
+                  {
+                    folder: "E:\\Sao lưu cũ\\cv-backup-other",
+                    created: "2025-01-02T08:00:00Z",
+                    compatible: "other_installation",
+                  },
+                ],
+              },
+            },
+          };
+        }
+        return null;
+      },
+    },
+    event: { listen: async () => noop },
+  };
+  const backupView = mount(MountedBackupPanel, {});
+  try {
+    await backupView.waitFor(() =>
+      backupView.text().includes("E:\\Sao lưu cũ\\cv-backup-20250101-080000"),
+    );
+    const text = backupView.text();
+    assert.match(text, /Có 1 bản sao lưu/u);
+    assert.match(text, /Chưa truy cập được E:\\/u);
+    assert.match(text, /Khôi phục được/u);
+    assert.match(text, /Không khôi phục được/u);
+    assert.match(
+      text,
+      /2 lần xóa ứng viên và 1 lần xóa tin nhắn sau thời điểm này sẽ được làm lại khi khôi phục\./u,
+    );
+    const restoreButtons = backupView.findAll(
+      (n) => n.type === "button" && n.text() === "Khôi phục…",
+    );
+    assert.equal(restoreButtons.length, 1);
+  } finally {
+    backupView.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, and warning copy", async () => {
+  const { session } = makeSession();
+  const blockedHtml = render(
+    h(StaffAccounts, { session, blocked: true, recheckMs: 60_000 }),
+  );
+  assert.ok(blockedHtml.includes('data-cv-screen=""'));
+  assert.ok(blockedHtml.includes('role="alert"'));
+  assert.ok(blockedHtml.includes("Kiểm tra lại quyền"));
+
+  const loadingHtml = render(
+    h(StaffAccounts, { session, blocked: false, recheckMs: 60_000 }),
+  );
+  assert.ok(loadingHtml.includes('data-cv-screen=""'));
+  assert.ok(loadingHtml.includes('role="status"'));
+  assert.ok(loadingHtml.includes("Đang xác nhận quyền quản lý…"));
+
+  const screenHtml = render(
+    h(PasswordChangeScreen, {
+      session,
+      onCompleted: noop,
+      onLogout: noop,
+    }),
+  );
+  const mainOpen = /<main\b([^>]*)>/u.exec(screenHtml);
+  assert.ok(mainOpen, "PasswordChangeScreen must render <main>");
+  assert.ok(mainOpen[1].includes('id="workspace-main"'));
+  assert.equal(
+    mainOpen[1].includes("data-cv-screen"),
+    false,
+    "<main id='workspace-main'> must never carry data-cv-screen",
+  );
+  assert.ok(screenHtml.includes('data-cv-screen=""'));
+  assertNoVietnameseInFontMono(screenHtml, "PasswordChangeScreen");
+
+  // Mounted AccountEditorDialog (edit own + disable confirm + revision conflict) & ResetDialog.
+  const { AccountEditorDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const { ResetDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/reset-dialog.tsx",
+  );
+  const { SessionsDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/sessions-dialog.tsx",
+  );
+  const sampleStaff = {
+    user_id: "00000000-0000-4000-8000-000000000099",
+    login_name: "lan.nguyen",
+    display_name: "Nguyễn Lan",
+    role: "admin",
+    active: true,
+    revision: 2,
+  };
+  const sampleAccess = {
+    identity: session.identity(),
+    permissions: ["staff.manage"],
+    assignable_roles: [
+      { value: "admin", label: "Quản trị viên" },
+      { value: "recruiter", label: "Tuyển dụng" },
+    ],
+    constraints: {
+      password_min_characters: 15,
+      password_max_characters: 128,
+      login_min_characters: 3,
+      login_max_characters: 64,
+      login_pattern: "^[a-z0-9._-]+$",
+      page_size: 50,
+      staff_limit: 200,
+    },
+  };
+
+  const editorView = mount(AccountEditorDialog, {
+    editor: {
+      kind: "edit",
+      base: sampleStaff,
+      role: "admin",
+      active: false,
+      displayName: "Nguyễn Lan",
+    },
+    access: sampleAccess,
+    own: true,
+    locked: false,
+    password: "",
+    visible: false,
+    nameProblem: "",
+    formError: "",
+    conflict: true,
+    confirmedDisable: false,
+    command: null,
+    reading: false,
+    error: "",
+    more: false,
+    latest: { ...sampleStaff, revision: 3 },
+    onEditorChange: noop,
+    onPasswordChange: noop,
+    onToggleVisible: noop,
+    onNameProblemChange: noop,
+    onConfirmedDisableChange: noop,
+    onSubmit: noop,
+    onRetryCommand: noop,
+    onReloadList: noop,
+    onLoadMore: noop,
+    onUseLatest: noop,
+    onClose: noop,
+  });
+  try {
+    const dialog = editorView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    assert.ok(editorView.text().includes("Xác nhận vô hiệu hóa tài khoản này"));
+    assert.ok(
+      editorView
+        .text()
+        .includes("Bạn chỉ đổi được tên hiển thị của chính mình."),
+    );
+    assert.ok(editorView.text().includes("Dùng phiên bản hiện tại"));
+  } finally {
+    editorView.unmount();
+  }
+
+  const resetView = mount(ResetDialog, {
+    base: sampleStaff,
+    limits: sampleAccess.constraints,
+    password: "",
+    repeat: "",
+    onPassword: noop,
+    onRepeat: noop,
+    error: "",
+    command: null,
+    locked: false,
+    onSubmit: noop,
+    onRetry: noop,
+    onClose: noop,
+  });
+  try {
+    const dialog = resetView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    assert.match(resetView.text(), /bắt buộc phải đặt mật khẩu mới/u);
+    assert.match(resetView.text(), /quản trị viên/u);
+  } finally {
+    resetView.unmount();
+  }
+
+  const sessionServer = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === `/staff/v1/users/${sampleStaff.user_id}/sessions`) {
+      res.end(
+        JSON.stringify({
+          user_id: sampleStaff.user_id,
+          as_of: "2026-12-20T09:00:00Z",
+          sessions: [
+            {
+              session_id: "sess-1",
+              created_at: "2026-12-20T08:00:00Z",
+              expires_at: "2026-12-20T16:00:00Z",
+              state: "active",
+              end_reason: null,
+              ended_at: null,
+              current: false,
+            },
+            {
+              session_id: "sess-2",
+              created_at: "2026-12-19T08:00:00Z",
+              expires_at: "2026-12-19T16:00:00Z",
+              state: "ended",
+              end_reason: "logout",
+              ended_at: "2026-12-19T12:00:00Z",
+              current: false,
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    res.statusCode = 404;
+    res.end("{}");
+  });
+  await new Promise((resolve) => sessionServer.listen(0, "127.0.0.1", resolve));
+  const liveSession = new MemorySessionState({
+    instanceId: session.identity().instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: `http://127.0.0.1:${sessionServer.address().port}`,
+    timeoutMs: 1000,
+  });
+  liveSession.accept(liveSession.ticket(), {
+    token: "synthetic-sessions-token",
+    identity: session.identity(),
+  });
+  const sessionsView = mount(SessionsDialog, {
+    session: liveSession,
+    base: sampleStaff,
+    own: false,
+    command: null,
+    reloadToken: 0,
+    notice: null,
+    onRevokeAll: noop,
+    onRetry: noop,
+    onClose: noop,
+  });
+  try {
+    await sessionsView.waitFor(() =>
+      sessionsView.text().includes("Thu hồi mọi phiên"),
+    );
+    const dialog = sessionsView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    assert.match(
+      sessionsView.text(),
+      /ứng dụng không ghi địa chỉ mạng hay tên máy/u,
+    );
+    assert.ok(sessionsView.text().includes("Thu hồi phiên"));
+    const revokeAllBtn = sessionsView.find(
+      (n) => n.type === "button" && n.text() === "Thu hồi mọi phiên",
+    );
+    assert.ok(revokeAllBtn);
+    revokeAllBtn.props.onClick();
+    await sessionsView.flush();
+    assert.match(sessionsView.text(), /Người này phải đăng nhập lại\./u);
+    assert.ok(
+      sessionsView.find(
+        (n) => n.type === "button" && n.text() === "Xác nhận thu hồi",
+      ),
+    );
+  } finally {
+    sessionsView.unmount();
+    liveSession.clear();
+    sessionServer.closeAllConnections();
+    await new Promise((resolve) => sessionServer.close(resolve));
+  }
+});
+
+test("Support and Announcements views and dialogs preserve data-cv-screen, responsive mobile layout, states, and ARIA", () => {
+  const sampleMsg = {
+    id: "m-1",
+    seq: 1,
+    author_id: "u-staff",
+    author_login_name: "recruiter.one",
+    author_side: "staff",
+    body: "Nhờ quản trị viên kiểm tra hồ sơ giúp.",
+    created_at: "2026-12-15T09:00:00Z",
+    reference: {
+      state: "visible",
+      application_id: "app-1",
+      candidate_id: "cand-1",
+      candidate_name: "Trần Văn An",
+      position_title: "Kỹ sư Kiểm thử",
+    },
+  };
+  const sampleThread = {
+    staff_user_id: "u-staff",
+    login_name: "recruiter.one",
+    active: true,
+    created_at: "2026-12-15T08:00:00Z",
+    last_seq: 1,
+    last_message_at: "2026-12-15T09:00:00Z",
+    last_message_preview: "Nhờ quản trị viên kiểm tra hồ sơ giúp.",
+    last_message_side: "staff",
+    read_seq: 0,
+    unread: 1,
+  };
+
+  for (const accessState of ["loading", "denied", "error"]) {
+    const stateHtml = render(
+      h(SupportWorkspaceView, {
+        accessState,
+        canManage: false,
+        canWrite: false,
+        canPickNewStaff: false,
+        viewerUserId: "u-staff",
+        activeThreadId: null,
+        activePartnerLoginName: null,
+        activeThreadIsActive: true,
+        blocked: false,
+        threads: { status: "idle", items: [] },
+        messages: {
+          status: "idle",
+          error: "",
+          items: [],
+          hasMore: false,
+          loadingMore: false,
+          hasNewBelow: false,
+          announcement: "",
+        },
+        composer: { draft: "", sending: false, error: "" },
+        actions: { onRetryAccess: noop },
+      }),
+    );
+    assert.ok(stateHtml.includes('data-cv-screen=""'));
+  }
+
+  const adminChatHtml = render(
+    h(SupportWorkspaceView, {
+      accessState: "ready",
+      canManage: true,
+      canWrite: true,
+      canPickNewStaff: true,
+      viewerUserId: "u-admin",
+      activeThreadId: "u-staff",
+      activePartnerLoginName: "recruiter.one",
+      activeThreadIsActive: true,
+      blocked: false,
+      mobileShowList: false,
+      threads: { status: "ready", items: [sampleThread] },
+      messages: {
+        status: "ready",
+        error: "",
+        items: [sampleMsg],
+        hasMore: true,
+        loadingMore: false,
+        hasNewBelow: true,
+        announcement: "",
+      },
+      composer: { draft: "", sending: false, error: "" },
+      actions: {
+        onBackToThreads: noop,
+        onOpenNewChat: noop,
+        onLoadOlder: noop,
+        onRequestDelete: noop,
+        onJumpToLatest: noop,
+      },
+    }),
+  );
+  assert.ok(adminChatHtml.includes('data-cv-screen=""'));
+  assert.ok(adminChatHtml.includes('aria-current="true"'));
+  assert.ok(adminChatHtml.includes("cv-selected-25d"));
+  assert.ok(adminChatHtml.includes("Quay lại"));
+  assert.ok(adminChatHtml.includes("Nhắn cho nhân viên"));
+  assert.ok(adminChatHtml.includes("Xem tin cũ hơn"));
+  assert.ok(adminChatHtml.includes("Có tin mới"));
+  assert.ok(adminChatHtml.includes("Hồ sơ: Trần Văn An · Kỹ sư Kiểm thử"));
+  assertNoVietnameseInFontMono(adminChatHtml, "SupportWorkspaceView admin");
+
+  const { SupportDeleteDialog, SupportPickerDialog } = loadTsxModule(
+    "apps/desktop/src/support/dialogs.tsx",
+  );
+  let escapeBlocked = false;
+  const delView = mount(SupportDeleteDialog, {
+    target: sampleMsg,
+    deleting: true,
+    error: "",
+    onCancel: noop,
+    onConfirm: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const dialog = delView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    dialog.props.onEscapeKeyDown({
+      preventDefault() {
+        escapeBlocked = true;
+      },
+    });
+    assert.equal(escapeBlocked, true);
+  } finally {
+    delView.unmount();
+  }
+
+  const pickerView = mount(SupportPickerDialog, {
+    open: true,
+    status: "ready",
+    withoutThread: [
+      {
+        user_id: "u-new",
+        login_name: "recruiter.two",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+    ],
+    withThread: [],
+    onRetry: noop,
+    onPick: noop,
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const dialog = pickerView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    assert.ok(pickerView.text().includes("Chưa có cuộc trò chuyện"));
+    assert.ok(pickerView.text().includes("recruiter.two"));
+  } finally {
+    pickerView.unmount();
+  }
+
+  const sampleAnnouncement = {
+    id: "ann-1",
+    title: "Thông báo cập nhật quy trình",
+    body: "Vui lòng đọc kỹ và xác nhận.",
+    author_id: "u-admin",
+    author_login_name: "admin.linh",
+    created_at: "2026-12-15T09:00:00Z",
+    archived_at: null,
+    read_at: null,
+    read_count: 1,
+    recipient_count: 4,
+  };
+  const annHtml = render(
+    h(AnnouncementsWorkspaceView, {
+      accessState: "ready",
+      canManage: true,
+      includeArchived: false,
+      blocked: false,
+      listState: "ready",
+      listError: "",
+      items: [sampleAnnouncement],
+      hasMore: true,
+      loadingMore: false,
+      markingId: null,
+      compose: { title: "", body: "", submitting: false, error: "" },
+      actions: { onRefresh: noop, onLoadMore: noop },
+    }),
+  );
+  assert.ok(annHtml.includes('data-cv-screen=""'));
+  assert.ok(annHtml.includes("Đăng thông báo mới"));
+  assert.ok(annHtml.includes("Hiện thông báo đã lưu trữ"));
+  assert.ok(annHtml.includes("Chưa đọc"));
+  assert.ok(annHtml.includes("1/4 người đã đọc"));
+  assert.ok(annHtml.includes("Xem ai đã đọc"));
+  assert.ok(annHtml.includes("Lưu trữ"));
+  assert.ok(annHtml.includes("Xóa vĩnh viễn"));
+  assertNoVietnameseInFontMono(annHtml, "AnnouncementsWorkspaceView");
+
+  const { AnnouncementReceiptsDialog, AnnouncementConfirmDialog } =
+    loadTsxModule("apps/desktop/src/announcements/dialogs.tsx");
+  const receiptsView = mount(AnnouncementReceiptsDialog, {
+    target: sampleAnnouncement,
+    status: "ready",
+    items: [
+      {
+        user_id: "u-1",
+        login_name: "recruiter.one",
+        role: "recruiter",
+        read_at: "2026-12-15T10:00:00Z",
+      },
+    ],
+    onRetry: noop,
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const dialog = receiptsView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    assert.ok(receiptsView.text().includes("recruiter.one"));
+  } finally {
+    receiptsView.unmount();
+  }
+
+  const confirmView = mount(AnnouncementConfirmDialog, {
+    dialog: {
+      kind: "delete",
+      target: sampleAnnouncement,
+      pending: true,
+      error: "",
+    },
+    blocked: false,
+    onCancel: noop,
+    onConfirm: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const dialog = confirmView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.equal(dialog.props["data-cv-screen"], "");
+    let confirmEscaped = false;
+    dialog.props.onEscapeKeyDown({
+      preventDefault() {
+        confirmEscaped = true;
+      },
+    });
+    assert.equal(confirmEscaped, true);
+  } finally {
+    confirmView.unmount();
+  }
+});
+
+function wave4bFiles() {
+  const files = [];
+  for (const dir of ["settings", "accounts", "support", "announcements"]) {
+    const absDir = path.join(ROOT, "apps/desktop/src", dir);
+    for (const entry of readdirSync(absDir)) {
+      if (entry.endsWith(".ts") || entry.endsWith(".tsx")) {
+        files.push(path.join(absDir, entry));
+      }
+    }
+  }
+  return files;
+}
+
+const hasAttr = (openingEl, name) =>
+  openingEl.attributes.properties.some(
+    (prop) =>
+      ts.isJsxAttribute(prop) &&
+      ts.isIdentifier(prop.name) &&
+      prop.name.text === name,
+  );
+
+test("Wave 4b AST invariants: <= 700 lines, portals, focus return, no legacy CSS/imports/sketch", () => {
+  const PORTALS = new Set([
+    "DialogContent",
+    "SelectContent",
+    "PopoverContent",
+    "TooltipContent",
+  ]);
+  const LEGACY_CLASSES =
+    /\b(?:cv-dialog|cv-dialog-actions|cv-muted|cv-field|staff-accounts|staff-account-dialog|paper-panel|settings-form|work-heading|signin-scene|password-changed-banner|support-workspace|announcements-workspace)\b/u;
+  const dialogsChecked = new Set();
+  const selectsChecked = new Set();
+
+  for (const filePath of wave4bFiles()) {
+    const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
+    const source = readFileSync(filePath, "utf8");
+    const lines = source.split("\n").length;
+    if (filePath.endsWith(".tsx")) {
+      assert.ok(lines <= 700, `${rel} exceeds 700 lines (${String(lines)})`);
+      assert.equal(
+        LEGACY_CLASSES.test(source),
+        false,
+        `${rel} must not use legacy CSS classes`,
+      );
+    }
+    assert.equal(/sketch/iu.test(source), false, `${rel} mentions "sketch"`);
+
+    const sf = ts.createSourceFile(
+      filePath,
+      source,
+      ts.ScriptTarget.Latest,
+      true,
+      filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+
+    const visit = (node) => {
+      if (
+        ts.isImportDeclaration(node) &&
+        ts.isStringLiteral(node.moduleSpecifier)
+      ) {
+        const mod = node.moduleSpecifier.text;
+        assert.equal(
+          mod.startsWith("@cv/ui/reference/components/ui/"),
+          false,
+          `${rel} must not import legacy reference UI primitive ${mod}`,
+        );
+        assert.notEqual(
+          mod,
+          "./style.css",
+          `${rel} must not import legacy ./style.css`,
+        );
+        if (
+          mod === "@cv/ui" &&
+          node.importClause?.namedBindings &&
+          ts.isNamedImports(node.importClause.namedBindings)
+        ) {
+          for (const spec of node.importClause.namedBindings.elements) {
+            assert.notEqual(
+              (spec.propertyName ?? spec.name).text,
+              "StateNotice",
+              `${rel} must import UiStateNotice, not legacy StateNotice`,
+            );
+          }
+        }
+      }
+
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText(sf);
+        if (PORTALS.has(tag)) {
+          assert.ok(
+            hasAttr(node, "data-cv-screen"),
+            `${rel}: <${tag}> must carry data-cv-screen`,
+          );
+          if (tag === "DialogContent") {
+            assert.ok(
+              hasAttr(node, "onCloseAutoFocus"),
+              `${rel}: <DialogContent> must define onCloseAutoFocus`,
+            );
+            dialogsChecked.add(rel);
+          }
+          if (tag === "SelectContent") {
+            selectsChecked.add(rel);
+          }
+        }
+        if (tag === "main") {
+          assert.equal(
+            hasAttr(node, "data-cv-screen"),
+            false,
+            `${rel}: <main> must never carry data-cv-screen`,
+          );
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+
+  for (const dialogFile of [
+    "apps/desktop/src/accounts/dialog.tsx",
+    "apps/desktop/src/support/dialogs.tsx",
+    "apps/desktop/src/announcements/dialogs.tsx",
+  ]) {
+    assert.ok(
+      dialogsChecked.has(dialogFile),
+      `Missing DialogContent check: ${dialogFile}`,
+    );
+  }
+  assert.ok(
+    selectsChecked.has("apps/desktop/src/accounts/editor-dialog.tsx"),
+    "Missing SelectContent check in accounts/editor-dialog.tsx",
+  );
+
+  const mainSource = readFileSync(
+    path.join(ROOT, "apps/desktop/src/main.tsx"),
+    "utf8",
+  );
+  assert.equal(
+    mainSource.includes("@cv/ui/reference/components/ui/"),
+    false,
+    "main.tsx must not import legacy reference UI primitives",
+  );
+  assert.equal(
+    mainSource.includes("password-changed-banner"),
+    false,
+    "main.tsx must not use legacy password-changed-banner class",
+  );
+
+  const firstRunModelsSource = readFileSync(
+    path.join(ROOT, "apps/desktop/src/companies/first-run-models.tsx"),
+    "utf8",
+  );
+  assert.equal(
+    firstRunModelsSource.includes("data-cv-legacy"),
+    false,
+    "first-run-models.tsx must not wrap migrated ModelsPanel in data-cv-legacy",
+  );
+});

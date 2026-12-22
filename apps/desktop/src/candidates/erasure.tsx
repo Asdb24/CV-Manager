@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { IconTrash } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -8,8 +10,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
-import { Input } from "@cv/ui/reference/components/ui/input";
+} from "@cv/ui/components/ui/dialog";
+import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
@@ -54,6 +58,7 @@ export function EraseCandidate({
   label?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "closed" });
+  const opener = useRef<HTMLElement | null>(null);
   const inputId = useId();
   const erase = useCallback(() => {
     setStep({ kind: "erasing" });
@@ -83,15 +88,20 @@ export function EraseCandidate({
   }, [session, candidateId]);
   const open = step.kind !== "closed";
   return (
-    <section className="candidate-erasure" aria-label="Xóa dữ liệu ứng viên">
+    <section
+      className="candidate-erasure my-1"
+      aria-label="Xóa dữ liệu ứng viên"
+    >
       <Button
         type="button"
         variant="destructive"
         disabled={disabled}
-        onClick={() => {
+        onClick={(event) => {
+          opener.current = event.currentTarget;
           setStep({ kind: "confirm", typed: "", failure: null });
         }}
       >
+        <IconTrash className="size-4" aria-hidden="true" />
         {label}
       </Button>
       <Dialog
@@ -103,49 +113,69 @@ export function EraseCandidate({
         }}
       >
         <DialogContent
-          className="candidate-erasure-dialog"
+          data-cv-screen=""
+          className="candidate-erasure-dialog max-w-lg"
           showCloseButton={step.kind !== "erasing"}
+          onEscapeKeyDown={(event) => {
+            if (step.kind === "erasing") event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (step.kind === "erasing") event.preventDefault();
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current?.isConnected) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
         >
           <DialogHeader>
             <DialogTitle>Xóa vĩnh viễn dữ liệu ứng viên</DialogTitle>
             <DialogDescription>{ERASE_WARNING}</DialogDescription>
           </DialogHeader>
           {step.kind === "done" ? (
-            <p role="status">
+            <p role="status" className="text-sm text-foreground">
               {step.receipt ? receiptText(step.receipt) : ERASED_BEFORE}
             </p>
           ) : (
             <form
-              className="candidate-erasure-form"
+              className="candidate-erasure-form space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (step.kind === "confirm" && confirmationMatches(step.typed))
                   erase();
               }}
             >
-              <label htmlFor={inputId}>
-                Nhập {ERASE_CONFIRMATION} để xác nhận
-              </label>
-              <Input
-                id={inputId}
-                autoComplete="off"
-                value={step.kind === "confirm" ? step.typed : ""}
-                disabled={step.kind === "erasing"}
-                onChange={(event) => {
-                  setStep({
-                    kind: "confirm",
-                    typed: event.target.value,
-                    failure: null,
-                  });
-                }}
-              />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={inputId}>
+                  Nhập {ERASE_CONFIRMATION} để xác nhận
+                </Label>
+                <Input
+                  id={inputId}
+                  autoComplete="off"
+                  value={step.kind === "confirm" ? step.typed : ""}
+                  disabled={step.kind === "erasing"}
+                  onChange={(event) => {
+                    setStep({
+                      kind: "confirm",
+                      typed: event.target.value,
+                      failure: null,
+                    });
+                  }}
+                />
+              </div>
               {step.kind === "confirm" && step.failure && (
-                <p role="alert" className="application-feedback">
+                <p
+                  role="alert"
+                  className="application-feedback m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+                >
                   {step.failure}
                 </p>
               )}
               {step.kind === "erasing" && (
-                <p role="status">Đang xóa dữ liệu…</p>
+                <p role="status" className="m-0 text-sm text-muted-foreground">
+                  Đang xóa dữ liệu…
+                </p>
               )}
               <DialogFooter>
                 <Button
@@ -164,6 +194,7 @@ export function EraseCandidate({
             <DialogFooter>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   setStep({ kind: "closed" });
                   onErased();
@@ -179,10 +210,153 @@ export function EraseCandidate({
   );
 }
 
-type DueState =
+export type ErasureDueState =
   | { kind: "loading" }
   | { kind: "ready"; due: ErasureDue }
   | { kind: "failed"; message: string };
+
+/** Presentational view for `ErasureDuePanel` (loading, error, empty, and due list). */
+export function ErasureDueView({
+  state,
+  session,
+  disabled,
+  onRetry,
+  onOpen,
+  onErased,
+}: {
+  state: ErasureDueState;
+  session: MemorySessionState;
+  disabled: boolean;
+  onRetry: () => void;
+  onOpen: (candidateId: string) => void;
+  onErased: (candidateId: string) => void;
+}) {
+  return (
+    <Card>
+      <section className="erasure-due" aria-label="Hồ sơ hết hạn đồng ý">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+              Hồ sơ hết hạn đồng ý
+            </h2>
+            <InfoHint label="Thông tin Hồ sơ hết hạn đồng ý">
+              {DUE_INTRO}
+            </InfoHint>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {state.kind === "loading" && (
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              Đang tải danh sách…
+            </p>
+          )}
+          {state.kind === "failed" && (
+            <div
+              role="alert"
+              className="space-y-2 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-3.5 text-sm text-destructive-soft-fg"
+            >
+              <p className="m-0">{state.message}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRetry}
+              >
+                Thử lại
+              </Button>
+            </div>
+          )}
+          {state.kind === "ready" && (
+            <>
+              {state.due.files_pending > 0 && (
+                <p className="m-0 text-sm text-muted-foreground">
+                  Còn {state.due.files_pending} lần xóa đang chờ xóa tệp CV trên
+                  máy.
+                </p>
+              )}
+              {state.due.items.length === 0 ? (
+                <p className="m-0 text-sm text-muted-foreground">
+                  Không có hồ sơ nào hết hạn đồng ý.
+                </p>
+              ) : (
+                <ul className="erasure-due-list m-0 list-none divide-y divide-border p-0">
+                  {state.due.items.map((item) => {
+                    const endedText = item.consent_ended_at
+                      ? formatTimestamp(item.consent_ended_at)
+                      : null;
+                    return (
+                      <li
+                        key={item.candidate_id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0 text-sm">
+                          <strong className="font-semibold text-foreground tabular-nums">
+                            {shortCandidateId(item.candidate_id)}
+                          </strong>{" "}
+                          · {dueStatusText(item)}
+                          {item.consent_ended_at && endedText && (
+                            <>
+                              {" "}
+                              từ{" "}
+                              <time
+                                dateTime={item.consent_ended_at}
+                                className={
+                                  /^\d/u.test(endedText)
+                                    ? "font-mono text-xs tabular-nums"
+                                    : "text-xs"
+                                }
+                              >
+                                {endedText}
+                              </time>
+                            </>
+                          )}
+                          <br />
+                          <span className="text-xs text-muted-foreground">
+                            {item.applications > 0
+                              ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
+                              : "Chưa có hồ sơ ứng tuyển"}
+                            {item.erasure_allowed
+                              ? ""
+                              : " · Chính sách xóa của hồ sơ không cho phép xóa"}
+                          </span>
+                        </div>
+                        <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
+                          {item.consent_status !== "policy_ended" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                onOpen(item.candidate_id);
+                              }}
+                            >
+                              Mở hồ sơ
+                            </Button>
+                          )}
+                          {item.erasure_allowed && (
+                            <EraseCandidate
+                              session={session}
+                              candidateId={item.candidate_id}
+                              disabled={disabled}
+                              label="Xóa vĩnh viễn"
+                              onErased={() => {
+                                onErased(item.candidate_id);
+                              }}
+                            />
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </CardContent>
+      </section>
+    </Card>
+  );
+}
 
 /**
  * For admins: the candidates staff can no longer open (consent expired or withdrawn, or a
@@ -203,7 +377,7 @@ export function ErasureDuePanel({
   onOpen: (candidateId: string) => void;
   onErased: (candidateId: string) => void;
 }) {
-  const [state, setState] = useState<DueState>({ kind: "loading" });
+  const [state, setState] = useState<ErasureDueState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -229,94 +403,18 @@ export function ErasureDuePanel({
     };
   }, [session, refreshKey, attempt]);
   return (
-    <section
-      className="paper-panel erasure-due"
-      aria-label="Hồ sơ hết hạn đồng ý"
-    >
-      <h2>Hồ sơ hết hạn đồng ý</h2>
-      <p className="cv-muted">{DUE_INTRO}</p>
-      {state.kind === "loading" && <p role="status">Đang tải danh sách…</p>}
-      {state.kind === "failed" && (
-        <div role="alert">
-          <p>{state.message}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Thử lại
-          </Button>
-        </div>
-      )}
-      {state.kind === "ready" && (
-        <>
-          {state.due.files_pending > 0 && (
-            <p className="cv-muted">
-              Còn {state.due.files_pending} lần xóa đang chờ xóa tệp CV trên
-              máy.
-            </p>
-          )}
-          {state.due.items.length === 0 ? (
-            <p>Không có hồ sơ nào hết hạn đồng ý.</p>
-          ) : (
-            <ul className="erasure-due-list">
-              {state.due.items.map((item) => (
-                <li key={item.candidate_id}>
-                  <div>
-                    <strong>{shortCandidateId(item.candidate_id)}</strong> ·{" "}
-                    {dueStatusText(item)}
-                    {item.consent_ended_at && (
-                      <>
-                        {" "}
-                        từ{" "}
-                        <time dateTime={item.consent_ended_at}>
-                          {formatTimestamp(item.consent_ended_at)}
-                        </time>
-                      </>
-                    )}
-                    <br />
-                    <span className="cv-muted">
-                      {item.applications > 0
-                        ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
-                        : "Chưa có hồ sơ ứng tuyển"}
-                      {item.erasure_allowed
-                        ? ""
-                        : " · Chính sách xóa của hồ sơ không cho phép xóa"}
-                    </span>
-                  </div>
-                  <div className="erasure-due-actions">
-                    {item.consent_status !== "policy_ended" && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          onOpen(item.candidate_id);
-                        }}
-                      >
-                        Mở hồ sơ
-                      </Button>
-                    )}
-                    {item.erasure_allowed && (
-                      <EraseCandidate
-                        session={session}
-                        candidateId={item.candidate_id}
-                        disabled={disabled}
-                        label="Xóa vĩnh viễn"
-                        onErased={() => {
-                          setAttempt((value) => value + 1);
-                          onErased(item.candidate_id);
-                        }}
-                      />
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
+    <ErasureDueView
+      state={state}
+      session={session}
+      disabled={disabled}
+      onRetry={() => {
+        setAttempt((value) => value + 1);
+      }}
+      onOpen={onOpen}
+      onErased={(candidateId) => {
+        setAttempt((value) => value + 1);
+        onErased(candidateId);
+      }}
+    />
   );
 }

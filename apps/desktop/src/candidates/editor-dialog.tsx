@@ -1,0 +1,169 @@
+import { useId } from "react";
+import { UiStateNotice } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
+import { Label } from "@cv/ui/components/ui/label";
+import { Textarea } from "@cv/ui/components/ui/textarea";
+import { staleRefreshNotice } from "../refresh";
+import type { CandidateFailure, CandidateMetadata } from "./client";
+import type { CandidateEditor } from "./command-helpers";
+import { actionLabels } from "./detail";
+import { CandidateDialog } from "./dialog";
+import { CandidateForm, type CandidateDraft } from "./form";
+
+export function CandidateEditorDialog({
+  editor,
+  metadata,
+  blocked,
+  stale,
+  conflict,
+  draft,
+  onDraftChange,
+  reason,
+  onReasonChange,
+  syntheticAttestation,
+  formBusy,
+  pending,
+  formFailure,
+  policiesPending,
+  onSubmit,
+  onPoliciesMore,
+  onReloadConflict,
+  onClose,
+}: {
+  editor: CandidateEditor;
+  metadata: CandidateMetadata;
+  blocked: boolean;
+  stale: boolean;
+  conflict: boolean;
+  draft: CandidateDraft;
+  onDraftChange: (next: CandidateDraft) => void;
+  reason: string;
+  onReasonChange: (value: string) => void;
+  syntheticAttestation: boolean;
+  formBusy: boolean;
+  pending: boolean;
+  formFailure: CandidateFailure | null;
+  policiesPending: boolean;
+  onSubmit: () => void;
+  onPoliciesMore: () => void;
+  onReloadConflict: () => void;
+  onClose: () => void;
+}) {
+  const idPrefix = useId();
+  const reasonTextareaId = `${idPrefix}-action-reason`;
+
+  return (
+    <CandidateDialog
+      title={
+        editor.kind === "create"
+          ? "Thêm ứng viên"
+          : editor.kind === "edit"
+            ? "Hiệu chỉnh ứng viên"
+            : actionLabels[editor.kind]
+      }
+      onClose={onClose}
+    >
+      {blocked ? (
+        <UiStateNotice kind="info" title="Chưa xác nhận được phiên">
+          Bản nháp vẫn được giữ. Biểu mẫu mở lại để lưu khi kết nối ổn định.
+        </UiStateNotice>
+      ) : (
+        stale && <UiStateNotice kind="info" title={staleRefreshNotice} />
+      )}
+      {conflict && (
+        <UiStateNotice kind="conflict" title="Hồ sơ đã thay đổi">
+          <p className="m-0">
+            Bản nháp chưa được lưu. Đóng biểu mẫu, tải lại hồ sơ rồi mở hiệu
+            chỉnh từ phiên bản mới.
+          </p>
+          <div className="mt-3">
+            <Button variant="outline" onClick={onReloadConflict}>
+              Đọc phiên bản hiện tại
+            </Button>
+          </div>
+        </UiStateNotice>
+      )}
+      {editor.kind === "create" || editor.kind === "edit" ? (
+        <CandidateForm
+          draft={draft}
+          onChange={onDraftChange}
+          metadata={metadata}
+          editing={editor.kind === "edit"}
+          syntheticAttestation={syntheticAttestation}
+          busy={formBusy}
+          failure={formFailure}
+          onSubmit={onSubmit}
+          onPoliciesMore={onPoliciesMore}
+          policiesPending={policiesPending}
+          onClose={onClose}
+        />
+      ) : (
+        <form
+          className="grid min-w-0 max-w-full gap-5 [&_fieldset]:m-0 [&_fieldset]:grid [&_fieldset]:min-w-0 [&_fieldset]:gap-4 [&_fieldset]:border-0 [&_fieldset]:p-0 [&_fieldset+fieldset]:border-t [&_fieldset+fieldset]:border-border [&_fieldset+fieldset]:pt-4 [&_legend]:mb-3 [&_legend]:p-0 [&_legend]:text-base [&_legend]:font-semibold [&_legend]:leading-6 [&_legend]:text-foreground [&_p]:min-w-0 [&_p]:max-w-full [&_p]:whitespace-normal [&_p]:[overflow-wrap:anywhere] [&_label]:min-w-0 [&_label]:max-w-full [&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]"
+          aria-label="Thay đổi trạng thái ứng viên"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          {editor.kind === "withdraw" ? (
+            <UiStateNotice kind="conflict" title="Không thể hoàn tác">
+              Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm chấm và
+              đề xuất AI của ứng viên này bị khóa vĩnh viễn và không dùng được
+              cho tuyển dụng nữa. Không thể sửa hồ sơ hay gia hạn đồng ý, và đưa
+              lại vào danh sách cũng không khôi phục đồng ý đã rút.
+            </UiStateNotice>
+          ) : (
+            <p className="m-0 text-sm text-foreground">
+              {editor.kind === "archive"
+                ? "Gỡ khỏi danh sách vẫn giữ lịch sử. Thao tác này không xóa dữ liệu riêng tư."
+                : "Chỉ khôi phục khi đồng ý, chính sách và quyền hiện tại cho phép. Không khôi phục dữ liệu đã bị xóa."}
+            </p>
+          )}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={reasonTextareaId} className="text-base">
+              Lý do thao tác
+              <span aria-hidden="true" className="text-destructive">
+                *
+              </span>
+            </Label>
+            <Textarea
+              id={reasonTextareaId}
+              aria-label="Lý do thao tác"
+              aria-required="true"
+              value={reason}
+              disabled={formBusy}
+              maxLength={metadata.constraints.reason_characters}
+              onChange={(event) => {
+                onReasonChange(event.target.value);
+              }}
+              className="resize-y text-base sm:text-base"
+            />
+          </div>
+          {formFailure && (
+            <UiStateNotice kind="error" title={formFailure.message} />
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Đóng
+            </Button>
+            {editor.kind === "withdraw" ? (
+              <Button
+                variant="destructive"
+                size="lg"
+                type="submit"
+                disabled={formBusy}
+              >
+                {pending ? "Đang lưu…" : "Rút lại đồng ý vĩnh viễn"}
+              </Button>
+            ) : (
+              <Button variant="default" type="submit" disabled={formBusy}>
+                {pending ? "Đang lưu…" : "Xác nhận"}
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+    </CandidateDialog>
+  );
+}

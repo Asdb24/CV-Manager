@@ -580,7 +580,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       if (await logout.isVisible()) {
         await logout.click();
         await sharedPage
-          .getByRole("dialog")
+          .getByRole("alertdialog")
           .getByRole("button", { name: "Đăng xuất", exact: true })
           .click();
       }

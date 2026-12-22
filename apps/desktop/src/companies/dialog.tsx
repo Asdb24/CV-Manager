@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
+} from "@cv/ui/components/ui/dialog";
 
 export function RestoreDialog({
   title,
@@ -29,7 +29,8 @@ export function RestoreDialog({
       }}
     >
       <DialogContent
-        className="company-dialog"
+        data-cv-screen=""
+        className="company-dialog max-w-lg"
         onCloseAutoFocus={(event) => {
           if (
             opener.current instanceof HTMLElement &&
@@ -61,48 +62,43 @@ export function CompanyDialog({
   onClose: () => void;
   pending: boolean;
 }) {
-  const id = useId();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => {
-      dialog?.close();
-    };
-  }, []);
+  const opener = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   return (
-    <dialog
-      ref={ref}
-      className="cv-dialog company-dialog"
-      aria-labelledby={id}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!pending) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Tab") return;
-        const controls = Array.from(
-          event.currentTarget.querySelectorAll<HTMLElement>(
-            'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]',
-          ),
-        ).filter(
-          (node) =>
-            node.getClientRects().length &&
-            node.getAttribute("aria-disabled") !== "true",
-        );
-        const first = controls[0];
-        const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last?.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first?.focus();
-        }
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
       }}
     >
-      <h2 id={id}>{title}</h2>
-      {children}
-    </dialog>
+      <DialogContent
+        data-cv-screen=""
+        showCloseButton={false}
+        className="company-dialog w-[min(44rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
+        onEscapeKeyDown={(event) => {
+          if (pending) event.preventDefault();
+        }}
+        // A click beside the form must not drop what was typed; Esc and Hủy still close.
+        onInteractOutside={(event) => {
+          event.preventDefault();
+        }}
+        onCloseAutoFocus={(event) => {
+          if (
+            opener.current instanceof HTMLElement &&
+            opener.current.isConnected
+          ) {
+            event.preventDefault();
+            opener.current.focus();
+          }
+        }}
+      >
+        <DialogHeader className="pr-0">
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }

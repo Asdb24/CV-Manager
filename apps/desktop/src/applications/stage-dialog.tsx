@@ -5,7 +5,7 @@ import type {
   ApplicationMove,
   ApplicationRequestError,
 } from "@cv/api-client/application";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -13,15 +13,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
+} from "@cv/ui/components/ui/dialog";
+import { Label } from "@cv/ui/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
-import { Textarea } from "@cv/ui/reference/components/ui/textarea";
+} from "@cv/ui/components/ui/select";
+import { Textarea } from "@cv/ui/components/ui/textarea";
 import { stageChoices, stageLabels, stageReasonRequired } from "./commands";
 
 export function StageDialog({
@@ -50,7 +51,9 @@ export function StageDialog({
   onRestoreFocus: () => void;
 }) {
   const id = useId();
-  const invoker = useRef(document.activeElement);
+  const invoker = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   const choices = stageChoices(record.stage, role);
   const [target, setTarget] = useState<ApplicationMove["target_stage"] | "">(
     "",
@@ -70,7 +73,8 @@ export function StageDialog({
       }}
     >
       <DialogContent
-        className="application-dialog"
+        data-cv-screen=""
+        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=cv-dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -97,7 +101,7 @@ export function StageDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="application-form"
+          className="grid min-w-0 gap-4"
           aria-busy={pending}
           onSubmit={(event) => {
             event.preventDefault();
@@ -114,8 +118,8 @@ export function StageDialog({
               });
           }}
         >
-          <div className="application-field">
-            <label htmlFor={id + "-stage"}>Giai đoạn mới</label>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={id + "-stage"}>Giai đoạn mới</Label>
             <Select
               value={target}
               disabled={locked || pending}
@@ -127,7 +131,11 @@ export function StageDialog({
               <SelectTrigger id={id + "-stage"}>
                 <SelectValue placeholder="Chọn giai đoạn" />
               </SelectTrigger>
-              <SelectContent position="popper" className="application-options">
+              <SelectContent
+                data-cv-screen=""
+                position="popper"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
+              >
                 {choices.map((stage) => (
                   <SelectItem key={stage} value={stage}>
                     {stageLabels[stage]}
@@ -136,12 +144,13 @@ export function StageDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="application-field">
-            <label htmlFor={id + "-reason"}>
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor={id + "-reason"}>
               Lý do{required ? " (bắt buộc)" : " (không bắt buộc)"}
-            </label>
+            </Label>
             <Textarea
               id={id + "-reason"}
+              className="m-0 min-h-24 max-h-[40dvh] resize-y"
               value={reason}
               required={required}
               disabled={locked || pending}
@@ -150,13 +159,19 @@ export function StageDialog({
                 setReason(event.target.value);
               }}
             />
-            <p id={id + "-reason-limit"} className="application-help">
+            <p
+              id={id + "-reason-limit"}
+              className="m-0 text-[0.8125rem] text-muted-foreground"
+            >
               {characters}/{constraints.reason_characters} ký tự.
               {required ? " Nhập lý do để quay lại hoặc mở lại hồ sơ." : ""}
             </p>
           </div>
           {error && (
-            <p role="alert" className="application-feedback">
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+            >
               {error.record.message}
             </p>
           )}

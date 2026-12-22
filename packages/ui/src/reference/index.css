@@ -2,6 +2,7 @@
 @source "./";
 @source "../components/";
 @source "../lib/";
+@source "../../../../apps/desktop/src";
 @import "tw-animate-css";
 @import "./vendor/shadcn-tailwind.css";
 @import "./fonts/inter.css";
@@ -85,6 +86,9 @@
   --radius-badge: 0.25rem;
   --shadow-card:
     0 1px 3px rgb(14 20 43 / 0.08), 0 8px 20px -6px rgb(14 20 43 / 0.14),
+    0 0 0 1px rgb(14 20 43 / 0.06);
+  --shadow-panel:
+    0 3px 8px rgb(14 20 43 / 0.1), 0 16px 32px -8px rgb(14 20 43 / 0.18),
     0 0 0 1px rgb(14 20 43 / 0.06);
   --shadow-dialog:
     0 10px 24px rgb(14 20 43 / 0.16), 0 28px 56px -12px rgb(14 20 43 / 0.32);
@@ -182,6 +186,9 @@
   --shadow-card:
     0 3px 8px rgb(0 0 0 / 0.6), 0 12px 26px -6px rgb(0 0 0 / 0.76),
     0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --shadow-panel:
+    0 6px 18px rgb(0 0 0 / 0.72), 0 22px 42px -10px rgb(0 0 0 / 0.86),
+    0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.1);
   --shadow-dialog:
     0 14px 34px rgb(0 0 0 / 0.82), 0 32px 60px -12px rgb(0 0 0 / 0.94),
     0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.12);
@@ -228,6 +235,11 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-brand-mark: var(--brand-mark);
+  --color-brand-text: var(--brand-text);
+  --color-brand-vivid: var(--brand-vivid);
+  --color-input-bg: var(--input-bg);
+  --color-control-border: var(--control-border);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-soft-fg: var(--success-soft-fg);
@@ -261,6 +273,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-card: var(--radius-card);
+  --radius-badge: var(--radius-badge);
 
   --shadow-2xs: var(--shadow-2xs);
   --shadow-xs: var(--shadow-xs);
@@ -270,6 +284,9 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
+  --shadow-card: var(--shadow-card);
+  --shadow-panel: var(--shadow-panel);
+  --shadow-dialog: var(--shadow-dialog);
 
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -291,6 +308,14 @@
 body {
   margin: 0;
   font-family: var(--font-sans);
+}
+
+/* Tailwind keeps this gap in a zero-specificity margin, so an "m-0" on a child (needed here
+   to undo the older paragraph margins) would remove it. The gap wins over that reset. */
+@utility space-y-* {
+  & > :not(:last-child) {
+    margin-block-end: calc(var(--spacing) * --value(number));
+  }
 }
 
 @utility cv-selected-25d {
@@ -349,4 +374,22 @@ body {
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+}
+
+/* A flex <summary> loses its list marker: draw one, so the row still reads as open/close. */
+[data-cv-screen] summary.flex::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline: 0.25rem 0.5rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+  content: "";
+}
+[data-cv-screen] details[open] > summary.flex::before {
+  transform: rotate(45deg);
+}
+[data-cv-screen] summary.flex > :first-child {
+  margin-inline-end: auto;
 }

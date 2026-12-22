@@ -1692,15 +1692,9 @@ function liveNavigationThemes() {
       label: resolveTokenColor("--foreground", theme.html),
       accent: resolveTokenColor("--accent", theme.html),
       sidebar: resolveTokenColor("--sidebar", theme.html),
-      background: resolveTokenColor("--background", theme.html),
-      // var(--accent-soft, var(--live-changed-row)): v2 defines the first, the
-      // reference themes only the second.
-      changedRow: resolveTokenColor(
-        theme.html.some((scope) => scope.has("--accent-soft"))
-          ? "--accent-soft"
-          : "--live-changed-row",
-        theme.html,
-      ),
+      card: resolveTokenColor("--card", theme.html),
+      changedRow: resolveTokenColor("--warning-soft", theme.html),
+      changedText: resolveTokenColor("--warning", theme.html),
     };
   });
 }
@@ -1766,40 +1760,58 @@ test("the live sidebar's current item keeps its label readable in every theme", 
   // Light keeps its exact grey.
   const light = liveNavigationThemes().find((theme) => theme.name === "light");
   assert.equal(parseCssColor(light.selection).join(","), "236,238,242");
-});
 
-test("a changed row in the assessment comparison keeps its text readable in every theme", () => {
-  // --accent-soft exists only under data-ui="v2"; the old hex fallback painted a light
-  // yellow row under the light .dark text (1.07:1).
-  const style = "apps/desktop/src/applications/style.css";
-  const rule = parseCssRules(stripCssComments(readRepoFile(style))).find(
-    (candidate) =>
-      candidate.atContext === null &&
-      candidate.selectors.includes(".assessment-table tr.changed"),
+  // Desktop enables v2 palette on <html> and applies v2 .live-workspace overrides to .cv-shell too.
+  assert.match(
+    readRepoFile("apps/desktop/index.html"),
+    /<html\b[^>]*\bdata-ui="v2"/u,
+    'apps/desktop/index.html must opt into data-ui="v2"',
   );
-  assert(rule, `${style} must keep .assessment-table tr.changed`);
-  assert.equal(
-    parseDeclarations(rule.body).find(
-      (declaration) => declaration.property === "background",
-    )?.value,
-    "var(--accent-soft, var(--live-changed-row))",
-    "the changed row takes a theme token, not a fixed colour",
-  );
-  for (const theme of liveNavigationThemes()) {
-    const onRow = contrastRatio(theme.label, theme.changedRow);
+  for (const [atContext, selector] of [
+    [null, 'html[data-ui="v2"].dark .cv-shell'],
+    [null, 'html[data-ui="v2"].high-contrast .cv-shell'],
+    [null, 'html[data-ui="v2"].dark.high-contrast .cv-shell'],
+    ["@media (prefers-contrast: more)", 'html[data-ui="v2"] .cv-shell'],
+    ["@media (prefers-contrast: more)", 'html[data-ui="v2"].dark .cv-shell'],
+  ]) {
     assert(
-      onRow >= 7,
-      `${theme.name}: text ${theme.label} on changed row ${theme.changedRow} is ${onRow.toFixed(2)}:1, below 7:1`,
-    );
-    const apart = contrastRatio(theme.changedRow, theme.background);
-    assert(
-      apart >= 1.05,
-      `${theme.name}: changed row ${theme.changedRow} is indistinguishable from the page ${theme.background} (${apart.toFixed(2)}:1)`,
+      tokenRules.some(
+        (rule) =>
+          rule.atContext === atContext && rule.selectors.includes(selector),
+      ),
+      `tokens.css must scope ${selector} (${atContext ?? "top"}) alongside .live-workspace`,
     );
   }
-  // Light keeps its exact pale amber.
-  const light = liveNavigationThemes().find((theme) => theme.name === "light");
-  assert.equal(parseCssColor(light.changedRow).join(","), "255,245,214");
+});
+
+/** The utilities of the changed row, read from the component so the test follows it. */
+function changedRowClasses() {
+  const file = "apps/desktop/src/applications/review/history-tab.tsx";
+  const match = /changed\s*\?\s*"([^"]+)"/u.exec(readRepoFile(file));
+  assert(match, `${file} must mark a changed row`);
+  return match[1];
+}
+
+test("a changed row in the assessment comparison keeps its text readable in every theme", () => {
+  const classes = changedRowClasses();
+  assert.match(classes, /(?:^|\s)bg-warning-soft(?:\s|$)/u);
+  for (const cell of ["td", "th"])
+    assert(
+      classes.split(" ").includes(`[&>${cell}]:text-warning`),
+      `the changed row's ${cell} takes the colour paired with its surface`,
+    );
+  for (const theme of liveNavigationThemes()) {
+    const onRow = contrastRatio(theme.changedText, theme.changedRow);
+    assert(
+      onRow >= 7,
+      `${theme.name}: text ${theme.changedText} on changed row ${theme.changedRow} is ${onRow.toFixed(2)}:1, below 7:1`,
+    );
+    const apart = contrastRatio(theme.changedRow, theme.card);
+    assert(
+      apart >= 1.05,
+      `${theme.name}: changed row ${theme.changedRow} is indistinguishable from the card ${theme.card} (${apart.toFixed(2)}:1)`,
+    );
+  }
 });
 
 test("the built desktop CSS paints a readable current sidebar item and changed row (Chromium)", async (t) => {
@@ -1851,7 +1863,7 @@ test("the built desktop CSS paints a readable current sidebar item and changed r
     .join("\n");
   assert(css.includes(".live-workspace"), "built CSS carries the live styles");
   assert(
-    css.includes(".assessment-table"),
+    css.includes(".bg-warning-soft"),
     "built CSS carries the review styles",
   );
 
@@ -1903,9 +1915,9 @@ test("the built desktop CSS paints a readable current sidebar item and changed r
             `<nav class="animated-navigation" data-indicator-ready="${String(ready)}">` +
             `<span class="nav-selection" aria-hidden="true"></span>` +
             `<button id="before">Tổng quan</button><button id="current" aria-current="page">Ứng viên</button><button>Vị trí</button>` +
-            `</nav></aside><main class="application-workspace"><table class="assessment-table"><tbody>` +
+            `</nav></aside><main><table data-cv-screen=""><tbody>` +
             `<tr id="unchanged-row"><th scope="row">Kinh nghiệm</th><td>3</td><td>3</td></tr>` +
-            `<tr id="changed-row" class="changed"><th scope="row">Kỹ năng</th><td>2</td><td>4</td></tr>` +
+            `<tr id="changed-row" class="${changedRowClasses()}"><th scope="row">Kỹ năng</th><td>2</td><td>4</td></tr>` +
             `</tbody></table></main></div></div></body></html>`,
         );
         const colours = await page.evaluate((indicatorReady) => {
@@ -2010,8 +2022,6 @@ test("the built desktop CSS paints a readable current sidebar item and changed r
     // Light keeps its appearance: the same grey under the same near-black label.
     assert.deepEqual(results.light.surface, [236, 238, 242]);
     assert.deepEqual(results.light.label, [13, 13, 18]);
-    assert.deepEqual(results.light.row.surface, [255, 245, 214]);
-    assert.deepEqual(results.light.row.label, [13, 13, 18]);
   } finally {
     await browser.close();
   }

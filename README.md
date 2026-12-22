@@ -419,8 +419,8 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 - Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch, và chưa thử nâng cấp giữa hai bộ
   cài thật vì mới có phiên bản 0.1.0.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
-  dừng (thiết kế lại giao diện đợt B–C, giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại
-  lệ được ghi ở
+  dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao
+  diện mới) được ghi ở
   [docs/product/DEFERRED_SCOPE.md](docs/product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20).
 
 ## Tài liệu

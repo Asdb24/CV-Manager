@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { Button } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
 import { DesktopAccess } from "./access";
 import { CompanyLogin } from "./login";
 import { CompanyWorkspace } from "./workspace";
 import { staffRoleLabel } from "../format";
 import { staffLabel } from "../accounts/view";
+import type { PositionOpenRequest } from "../positions/workspace";
 import "./style.css";
 
 export function CompanyArea({
@@ -13,14 +14,22 @@ export function CompanyArea({
   onSelect,
   showIdentity = true,
   presentation = "companies",
+  positionRequest,
+  onPositionRequestTaken,
 }: {
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   showIdentity?: boolean;
   presentation?: "companies" | "positions";
+  positionRequest?: PositionOpenRequest | null | undefined;
+  onPositionRequestTaken?: (() => void) | undefined;
 }) {
-  const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
+  const snapshot = useSyncExternalStore(
+    access.subscribe,
+    access.snapshot,
+    access.snapshot,
+  );
   useEffect(() => {
     void access.initialize();
   }, [access]);
@@ -29,11 +38,17 @@ export function CompanyArea({
   return (
     <>
       {showIdentity && (
-        <div className="company-identity">
-          <span>{staffLabel(snapshot.identity)}</span>
+        <div
+          data-cv-screen=""
+          className="company-identity mb-4 flex flex-wrap items-center justify-end gap-3 text-sm text-muted-foreground"
+        >
+          <span className="font-medium text-foreground">
+            {staffLabel(snapshot.identity)}
+          </span>
           <span>{staffRoleLabel(snapshot.identity.role)}</span>
           <Button
-            appearance="subtle"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               void access.logout();
             }}
@@ -49,6 +64,8 @@ export function CompanyArea({
         onSelect={onSelect}
         blocked={!!snapshot.message}
         presentation={presentation}
+        positionRequest={positionRequest}
+        onPositionRequestTaken={onPositionRequestTaken}
       />
     </>
   );

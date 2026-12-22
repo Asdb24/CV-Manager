@@ -100,6 +100,7 @@ function Harness() {
         disabled={false}
         onApply={(next) => {
           setDraft(next);
+          setDefinition(structuredClone(next));
         }}
       />
       {draft && (

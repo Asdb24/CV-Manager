@@ -340,7 +340,7 @@ và đề xuất mức cho từng tiêu chí. Mỗi lúc chỉ một mô hình �
 
 ### Mục "Mô hình AI" trong Cài đặt
 
-Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** ở màn **Tổng quan**). Kéo xuống khối
+Bấm **Cài đặt** ở cuối thanh bên trái. Kéo xuống khối
 **Mô hình AI**, nằm dưới khối **Chính sách riêng tư mặc định**. Khối này chỉ hiện khi bạn đăng
 nhập bằng tài khoản **Quản trị viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này.
 Khối ghi: "Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng 5,6 GB: tải từ

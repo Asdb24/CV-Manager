@@ -8,16 +8,17 @@ import {
   type ReportSummary,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
+import { Label } from "@cv/ui/components/ui/label";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
-import { formatTimestamp } from "../format";
+} from "@cv/ui/components/ui/select";
 import { stageLabels } from "../applications/commands";
+import { formatTimestamp } from "../format";
 import { RubricHealthPanel } from "./rubric-health";
 import { ReportTable } from "./table";
 
@@ -68,25 +69,38 @@ function Count({
   of?: number;
 }) {
   return (
-    <div>
-      <dt>{label}</dt>
-      <dd>
+    <div className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
+      <dt className="text-foreground">{label}</dt>
+      <dd className="m-0 whitespace-nowrap font-mono font-semibold text-foreground tabular-nums">
         {value}
-        {of !== undefined && <small>{percent(value, of)}</small>}
+        {of !== undefined && (
+          <small className="font-sans font-normal text-muted-foreground">
+            {percent(value, of)}
+          </small>
+        )}
       </dd>
     </div>
   );
 }
+
+const REPORT_CARD_CLASS =
+  "flex flex-col rounded-[var(--radius-card)] border border-border bg-card px-5 py-[18px] text-card-foreground shadow-[var(--shadow-card)] [&>h3]:m-0 [&>h3]:mb-1.5 [&>h3]:text-[0.8125rem] [&>h3]:font-semibold [&>h3]:text-muted-foreground [&>dl]:m-0 [&>dl]:grid [&>dl]:gap-2 [&>dl]:border-t [&>dl]:border-border [&>dl]:pt-3";
+
+const REPORT_CARD_TOTAL_CLASS =
+  "m-0 mb-3.5 text-[0.8125rem] text-muted-foreground [&_strong]:font-mono [&_strong]:text-2xl [&_strong]:font-bold [&_strong]:text-foreground [&_strong]:tabular-nums";
 
 function SummaryCards({ summary }: { summary: ReportSummary }) {
   const total = summary.applications;
   const assessed =
     summary.assessments.scored + summary.assessments.total_unknown;
   return (
-    <div className="report-cards">
-      <section className="report-card" aria-labelledby="report-stage-title">
+    <div className="report-cards grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.5rem),1fr))] gap-4">
+      <section
+        className={REPORT_CARD_CLASS}
+        aria-labelledby="report-stage-title"
+      >
         <h3 id="report-stage-title">Giai đoạn</h3>
-        <p className="report-card-total">
+        <p className={REPORT_CARD_TOTAL_CLASS}>
           <strong>{total}</strong> hồ sơ trong phạm vi
         </p>
         <dl>
@@ -102,9 +116,12 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
           )}
         </dl>
       </section>
-      <section className="report-card" aria-labelledby="report-assess-title">
+      <section
+        className={REPORT_CARD_CLASS}
+        aria-labelledby="report-assess-title"
+      >
         <h3 id="report-assess-title">Đánh giá đã chấm</h3>
-        <p className="report-card-total">
+        <p className={REPORT_CARD_TOTAL_CLASS}>
           <strong>{summary.assessments.scored}</strong> / {total} hồ sơ có tổng
           điểm
         </p>
@@ -126,9 +143,9 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
           />
         </dl>
       </section>
-      <section className="report-card" aria-labelledby="report-rec-title">
+      <section className={REPORT_CARD_CLASS} aria-labelledby="report-rec-title">
         <h3 id="report-rec-title">Khuyến nghị</h3>
-        <p className="report-card-total">
+        <p className={REPORT_CARD_TOTAL_CLASS}>
           Trên <strong>{assessed}</strong> hồ sơ đã chấm
         </p>
         <dl>
@@ -154,9 +171,9 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
           />
         </dl>
       </section>
-      <section className="report-card" aria-labelledby="report-ai-title">
+      <section className={REPORT_CARD_CLASS} aria-labelledby="report-ai-title">
         <h3 id="report-ai-title">Đề xuất AI</h3>
-        <p className="report-card-total">
+        <p className={REPORT_CARD_TOTAL_CLASS}>
           <strong>{summary.assessments.ai_assisted}</strong> / {assessed} bản
           chấm có tham khảo AI
         </p>
@@ -314,13 +331,16 @@ export function ReportsPage({
 
   const summary = loaded.kind === "ready" ? loaded.summary : null;
   return (
-    <div className="report-page">
+    <div
+      data-cv-screen=""
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+    >
       <section
-        className="paper-panel report-filters"
+        className="grid grid-cols-1 items-start gap-4 rounded-[var(--radius-card)] border border-border bg-card p-5 shadow-[var(--shadow-card)] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
         aria-label="Bộ lọc báo cáo"
       >
-        <div className="report-field">
-          <label htmlFor={`${id}-company`}>Công ty</label>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${id}-company`}>Công ty</Label>
           <Select
             value={scope.companyId ?? ALL}
             onValueChange={(value) => {
@@ -333,7 +353,7 @@ export function ReportsPage({
             <SelectTrigger id={`${id}-company`}>
               <SelectValue placeholder="Tất cả công ty" />
             </SelectTrigger>
-            <SelectContent position="popper">
+            <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả công ty</SelectItem>
               {companies.map((company) => (
                 <SelectItem key={company.id} value={company.id}>
@@ -343,8 +363,8 @@ export function ReportsPage({
             </SelectContent>
           </Select>
         </div>
-        <div className="report-field">
-          <label htmlFor={`${id}-position`}>Vị trí</label>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${id}-position`}>Vị trí</Label>
           <Select
             value={scope.positionId ?? ALL}
             disabled={!scope.companyId}
@@ -363,7 +383,7 @@ export function ReportsPage({
             >
               <SelectValue placeholder="Tất cả vị trí" />
             </SelectTrigger>
-            <SelectContent position="popper">
+            <SelectContent data-cv-screen="" position="popper">
               <SelectItem value={ALL}>Tất cả vị trí</SelectItem>
               {positions.map((position) => (
                 <SelectItem key={position.id} value={position.id}>
@@ -373,25 +393,43 @@ export function ReportsPage({
             </SelectContent>
           </Select>
           {!scope.companyId && (
-            <small id={`${id}-position-help`}>
+            <small
+              id={`${id}-position-help`}
+              className="text-xs text-muted-foreground"
+            >
               Chọn công ty để lọc theo vị trí.
             </small>
           )}
         </div>
-        <div className="report-actions">
-          <Button
-            onClick={() => {
-              void saveCsv();
-            }}
-            disabled={
-              blocked || download.kind === "busy" || loaded.kind !== "ready"
-            }
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span
+            aria-hidden="true"
+            className="hidden text-sm font-semibold leading-snug select-none md:block"
           >
-            <IconDownload size={18} aria-hidden="true" />
-            {download.kind === "busy" ? "Đang tạo tệp…" : "Tải CSV"}
-          </Button>
+            &nbsp;
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-3 md:justify-end">
+            <Button
+              onClick={() => {
+                void saveCsv();
+              }}
+              disabled={
+                blocked || download.kind === "busy" || loaded.kind !== "ready"
+              }
+            >
+              <IconDownload className="size-4" aria-hidden="true" />
+              {download.kind === "busy" ? "Đang tạo tệp…" : "Tải CSV"}
+            </Button>
+          </div>
           {(download.kind === "done" || download.kind === "failed") && (
-            <p role={download.kind === "failed" ? "alert" : "status"}>
+            <p
+              role={download.kind === "failed" ? "alert" : "status"}
+              className={
+                download.kind === "failed"
+                  ? "m-0 text-[0.8125rem] font-medium text-destructive md:text-right"
+                  : "m-0 text-[0.8125rem] font-medium text-success md:text-right"
+              }
+            >
               {download.text}
             </p>
           )}
@@ -399,13 +437,16 @@ export function ReportsPage({
       </section>
 
       {loaded.kind === "loading" && (
-        <p role="status" className="detail-muted">
+        <p role="status" className="text-sm text-muted-foreground">
           Đang tổng hợp báo cáo…
         </p>
       )}
       {loaded.kind === "failed" && (
-        <div role="alert" className="paper-panel report-failure">
-          <p>{loaded.message}</p>
+        <div
+          role="alert"
+          className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-destructive/35 bg-destructive-soft px-4 py-3.5 text-destructive-soft-fg shadow-[var(--shadow-card)]"
+        >
+          <p className="m-0 text-sm font-medium">{loaded.message}</p>
           <Button
             variant="outline"
             onClick={() => {
@@ -418,19 +459,24 @@ export function ReportsPage({
       )}
       {summary && loaded.kind === "ready" && (
         <>
-          <p className="report-as-of">
+          <p className="m-0 text-[0.8125rem] text-muted-foreground tabular-nums">
             Số liệu lúc {formatTimestamp(summary.as_of)}
             {summary.rubric_versions.length > 0 &&
               ` · Bộ tiêu chí phiên bản ${summary.rubric_versions.join(", ")}`}
           </p>
           <SummaryCards summary={summary} />
           <section
-            className="paper-panel report-rows"
+            className="flex min-w-0 flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-card p-5 text-card-foreground shadow-[var(--shadow-card)]"
             aria-labelledby={`${id}-rows`}
           >
-            <h2 id={`${id}-rows`}>Hồ sơ ứng tuyển</h2>
+            <h2
+              id={`${id}-rows`}
+              className="m-0 text-[1.0625rem] font-bold text-foreground"
+            >
+              Hồ sơ ứng tuyển
+            </h2>
             {loaded.rows.length === 0 ? (
-              <p className="detail-muted">
+              <p className="m-0 text-sm text-muted-foreground">
                 Chưa có hồ sơ ứng tuyển trong phạm vi đã chọn.
               </p>
             ) : (
@@ -448,9 +494,14 @@ export function ReportsPage({
         companyId={scope.companyId}
         positionId={scope.positionId}
       />
-      <div className="report-note">
-        <IconInfoCircle size={18} stroke={1.75} aria-hidden="true" />
-        <p>
+      <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
+        <IconInfoCircle
+          size={18}
+          stroke={1.75}
+          className="mt-0.5 shrink-0"
+          aria-hidden="true"
+        />
+        <p className="m-0">
           Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
           không được tính là 0, và báo cáo không tự chuyển giai đoạn hay tự
           tuyển, loại ứng viên.

@@ -368,7 +368,12 @@ test("two applications side by side: confirmed levels, AI labels, Unknown never 
 
   const python = cell(page, 2, "Kinh nghiệm Python", 0);
   // Hidden words around the visible 4/5: a screen reader says "Mức 4 trên 5".
-  await expect(python.locator(".compare-level")).toHaveText("Mức 4/5 trên 5");
+  await expect(
+    python
+      .locator("span")
+      .filter({ hasText: /^Mức 4/u })
+      .first(),
+  ).toHaveText("Mức 4/5 trên 5");
   await expect(python.getByText("AI đề xuất: Mức 4")).toBeVisible();
   await expect(cell(page, 2, "Kinh nghiệm Python", 1)).toContainText(
     "AI đề xuất: Chưa rõ",

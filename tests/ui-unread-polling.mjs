@@ -40,6 +40,20 @@ registerHooks({
       );
       if (target) return { url: target, shortCircuit: true };
     }
+    if (specifier.startsWith("@cv/ui/components/")) {
+      const rel = specifier.slice("@cv/ui/components/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/components", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/lib/")) {
+      const rel = specifier.slice("@cv/ui/lib/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/lib", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
     if (specifier.startsWith("@cv/ui/reference/")) {
       const rel = specifier.slice("@cv/ui/reference/".length);
       const target = resolveTsTarget(
@@ -102,7 +116,8 @@ const { createShellAccessRetryController } =
   await import("../apps/desktop/src/support/shell-access-retry.ts");
 const { StaffFrame, formatUnreadBadge } =
   await import("@cv/ui/reference/StaffFrame");
-const { UIProvider } = await import("@cv/ui");
+const { AppShell, UIProvider } = await import("@cv/ui");
+const { buildNavGroups } = await import("../apps/desktop/src/nav-groups.ts");
 
 function createFakeClock() {
   let time = 1_000_000;
@@ -686,6 +701,102 @@ test("StaffFrame SSR renders permissions-filtered nav and unread badges with 99+
   );
   assert.match(withBadgesHtml, /<span class="sr-only">, 4 chưa đọc<\/span>/u);
   assert.match(withBadgesHtml, /<span class="sr-only">, 120 chưa đọc<\/span>/u);
+});
+
+test("AppShell SSR renders permission-filtered navGroups and separate support/announcements unread badges with 99+ cap", () => {
+  const shellProps = {
+    route: "overview",
+    collapsed: false,
+    onToggleCollapse: () => {},
+    theme: "light",
+    onToggleTheme: () => {},
+    onNavigate: () => {},
+    onLogout: () => {},
+    account: "staff",
+    role: "Nhân viên tuyển dụng",
+    connection: "OK",
+    notice: null,
+  };
+
+  const noPermsHtml = renderToStaticMarkup(
+    React.createElement(
+      UIProvider,
+      { appearance: "reference" },
+      React.createElement(
+        AppShell,
+        {
+          ...shellProps,
+          navGroups: buildNavGroups(["company.read"], {
+            unassessedCount: 0,
+            unreadSupportMessages: 3,
+            unreadAnnouncements: 2,
+          }),
+        },
+        React.createElement("div", null, "content"),
+      ),
+    ),
+  );
+  assert.doesNotMatch(noPermsHtml, /Tin nhắn/u);
+  assert.doesNotMatch(noPermsHtml, /Thông báo chung/u);
+  assert.doesNotMatch(noPermsHtml, /Trao đổi/u);
+  assert.doesNotMatch(noPermsHtml, /data-slot="sidebar-nav-badge"/u);
+
+  const undefinedPermsHtml = renderToStaticMarkup(
+    React.createElement(
+      UIProvider,
+      { appearance: "reference" },
+      React.createElement(
+        AppShell,
+        {
+          ...shellProps,
+          navGroups: buildNavGroups(undefined, {
+            unassessedCount: 0,
+            unreadSupportMessages: 5,
+            unreadAnnouncements: 5,
+          }),
+        },
+        React.createElement("div", null, "content"),
+      ),
+    ),
+  );
+  assert.doesNotMatch(undefinedPermsHtml, /Tin nhắn/u);
+  assert.doesNotMatch(undefinedPermsHtml, /Thông báo chung/u);
+  assert.doesNotMatch(undefinedPermsHtml, /Trao đổi/u);
+
+  const withBadgesHtml = renderToStaticMarkup(
+    React.createElement(
+      UIProvider,
+      { appearance: "reference" },
+      React.createElement(
+        AppShell,
+        {
+          ...shellProps,
+          route: "support",
+          navGroups: buildNavGroups(["support.read", "announcement.read"], {
+            unassessedCount: 7,
+            unreadSupportMessages: 4,
+            unreadAnnouncements: 120,
+          }),
+        },
+        React.createElement("div", null, "content"),
+      ),
+    ),
+  );
+  assert.match(withBadgesHtml, /Trao đổi/u);
+  assert.match(withBadgesHtml, /Tin nhắn/u);
+  assert.match(withBadgesHtml, /Thông báo chung/u);
+  assert.match(withBadgesHtml, /Vị trí tuyển dụng/u);
+  assert.match(withBadgesHtml, /Đối chiếu/u);
+  assert.match(withBadgesHtml, /Báo cáo/u);
+  assert.match(withBadgesHtml, />4<\/span>/u);
+  assert.match(withBadgesHtml, />99\+<\/span>/u);
+  assert.match(withBadgesHtml, />7<\/span>/u);
+  assert.match(withBadgesHtml, /<span class="sr-only">, 4 chưa đọc<\/span>/u);
+  assert.match(withBadgesHtml, /<span class="sr-only">, 120 chưa đọc<\/span>/u);
+  assert.match(
+    withBadgesHtml,
+    /<span class="sr-only">, 7 hồ sơ chưa chấm<\/span>/u,
+  );
 });
 
 test("a rejected unread poll rechecks the session, then the access, and stops or backs off", () => {

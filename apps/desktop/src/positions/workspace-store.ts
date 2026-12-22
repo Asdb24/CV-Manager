@@ -1,0 +1,478 @@
+import type { RefObject } from "react";
+import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
+import {
+  positionRecord,
+  rubricRecord,
+  type Definition,
+  type JobSource,
+  type Position,
+  type PositionRestoreCommand,
+  type Quality,
+  type Rubric,
+} from "@cv/api-client/position";
+import { staffAuthorityKey } from "@cv/api-client/company";
+import {
+  clearQuickPositionHandoff,
+  saveQuickPositionHandoff,
+} from "./quick-create-flow";
+import type {
+  QuickPositionCreated,
+  QuickPositionProgress,
+  QuickPositionProgressStore,
+} from "./quick-create";
+
+export type { QuickPositionProgress };
+
+/** One request to open a position, such as a quick-search result; each request is a new object. */
+export type PositionOpenRequest = { companyId: string; positionId: string };
+
+export interface PositionCompanyHeader {
+  name: string;
+  hint: string;
+  readOnly: boolean;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onChangeCompany: () => void;
+}
+
+export interface DeferredQuickNotice {
+  message: string;
+  positionId: string;
+}
+
+export class RequestFailure extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly quality?: Quality,
+  ) {
+    super(message);
+  }
+}
+
+export async function read<T>(
+  operation: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
+  const result = await operation;
+  if (result.data !== undefined && result.response.ok) return result.data;
+  const error = result.error as
+    { code?: unknown; message?: unknown; quality?: Quality } | undefined;
+  const messages: Record<string, string> = {
+    RUBRIC_NOT_FOUND: "Chưa tìm thấy bộ tiêu chí bạn được phép xem.",
+    RUBRIC_INPUT_INVALID: "Kiểm tra các trường trong bộ tiêu chí.",
+    RUBRIC_APPROVAL_INCOMPLETE:
+      "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục được báo bên dưới.",
+    RUBRIC_LINEAGE_CONFLICT:
+      "Bộ tiêu chí đã có phiên bản mới. Chọn “Đọc bản mới” rồi đối chiếu bản sửa.",
+    RUBRIC_IDEMPOTENCY_CONFLICT:
+      "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
+  };
+  throw new RequestFailure(
+    result.response.status,
+    (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
+      ? messages[error.code]
+      : undefined) ??
+      (typeof error?.message === "string"
+        ? error.message
+        : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
+    error?.quality ?? undefined,
+  );
+}
+
+export function qualityMessage(issue: Quality["issues"][number]): string {
+  if (issue.code === "ENGINE_REFERENCE_MISSING") {
+    return "Nhập mã cấu hình chấm điểm dự kiến. Việc khai báo chưa cho phép chấm điểm.";
+  }
+  if (issue.code === "POLICY_PRECEDENCE_MISSING") {
+    return "Khai báo thứ tự xử lý khi thiếu chính sách, kết quả chưa xác định, điều kiện bắt buộc và khoảng điểm.";
+  }
+  return issue.message;
+}
+
+export type CommandResult = {
+  position?: Position;
+  positionRevision?: number;
+  created?: true;
+  source?: JobSource;
+  rubric?: Rubric;
+  restore?: PositionRestoreCommand["restore"];
+};
+
+export type TransportResult = {
+  position?: Parameters<typeof positionRecord>[0];
+  positionRevision?: number;
+  created?: true;
+  source?: JobSource;
+  rubric?: Parameters<typeof rubricRecord>[0];
+  restore?: PositionRestoreCommand["restore"];
+};
+
+export type Completion =
+  { ok: true; value: CommandResult } | { ok: false; error: unknown };
+
+export type Pending = {
+  authority: string | null;
+  key: string;
+  position: string | null;
+  ticket: SessionTicket;
+  execute: () => Promise<TransportResult>;
+  completion: Promise<Completion> | null;
+  active: boolean;
+  kind: "write" | "restore";
+};
+
+// Memory-only commands stay bound to the exact session generation and company/record authority.
+// Leaving this view cannot accidentally mint a new key after an uncertain response.
+export const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
+
+export function blankDefinition(): Definition {
+  return {
+    title: "",
+    jd_id: "",
+    calculation: "ordinal-1-5-unknown-v1",
+    unknown:
+      "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
+    rounding: "half_up_once_two_decimal_places",
+    criteria: [],
+    policy: null,
+    declared_engine: null,
+  };
+}
+
+export const blankSource = {
+  title: "",
+  content: "",
+  provenance: "",
+  license: "",
+};
+
+export type SourceDraft = typeof blankSource;
+
+export type DraftSnapshot = {
+  authority: string | null;
+  ticket: SessionTicket;
+  selected: string | null;
+  position: Position | null;
+  dirty: boolean;
+  title: string;
+  jdContent: string;
+  jdSource: string;
+  referenceDate: string;
+  sourceDraft: SourceDraft;
+  sourceBase: string | null;
+  definition: Definition;
+  definitionBase: string | null;
+  report: Quality | null;
+  reviewed: string[];
+  rubricEditor: boolean;
+  conflict: boolean;
+};
+
+// Rechecking current rights may unmount this view. Retain authored text only in
+// this exact in-memory session/scope; logout/expiry removes all cached drafts.
+const drafts = new WeakMap<MemorySessionState, Map<string, DraftSnapshot>>();
+
+type KeptQuickPositionProgress = QuickPositionProgress & {
+  authority: string;
+  ticket: SessionTicket;
+};
+
+const quickProgress = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptQuickPositionProgress>
+>();
+
+type QuickPositionRun = {
+  authority: string;
+  ticket: SessionTicket;
+  settled: Promise<QuickPositionCreated | null>;
+};
+
+const quickRuns = new WeakMap<
+  MemorySessionState,
+  Map<string, QuickPositionRun>
+>();
+
+type QuickPositionFailure = {
+  authority: string;
+  ticket: SessionTicket;
+  message: string;
+};
+
+const quickFailures = new WeakMap<
+  MemorySessionState,
+  Map<string, QuickPositionFailure>
+>();
+
+export function equalContent(left: unknown, right: unknown): boolean {
+  const stable = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(
+        Object.entries(value)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, child]) => [key, stable(child)]),
+      );
+    }
+    return value;
+  };
+  return JSON.stringify(stable(left)) === JSON.stringify(stable(right));
+}
+
+function hasQuickPositionProgress(progress: QuickPositionProgress): boolean {
+  return (
+    progress.draft !== null ||
+    progress.checkpoint.companyId !== null ||
+    progress.checkpoint.positionId !== null
+  );
+}
+
+/**
+ * Keeps (or, with null or an untouched form, forgets) the quick position
+ * progress of one company workspace, only while `authority` is still the
+ * session's current account and tenant. Memory only, never browser storage.
+ */
+export function keepQuickPositionProgress(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  progress: QuickPositionProgress | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = quickProgress.get(session);
+  if (!store) {
+    store = new Map();
+    quickProgress.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId]);
+  if (progress === null || !hasQuickPositionProgress(progress)) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    authority,
+    ticket: session.ticket(),
+    checkpoint: progress.checkpoint,
+    draft: progress.draft,
+  });
+}
+
+/** The progress kept for this company by the session's current account, if any. */
+export function keptQuickPositionProgress(
+  session: MemorySessionState,
+  companyId: string,
+): QuickPositionProgress | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = quickProgress.get(session);
+  const key = JSON.stringify([authority, companyId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return { checkpoint: kept.checkpoint, draft: kept.draft };
+}
+
+/**
+ * Marks a quick position run of this company workspace in flight until
+ * `settled`, only while `authority` is still the session's current account.
+ */
+export function trackQuickPositionRun(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  settled: Promise<QuickPositionCreated | null>,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = quickRuns.get(session);
+  if (!store) {
+    store = new Map();
+    quickRuns.set(session, store);
+  }
+  const captured = store;
+  const key = JSON.stringify([authority, companyId]);
+  const run = { authority, ticket: session.ticket(), settled };
+  captured.set(key, run);
+  quickFailures.get(session)?.delete(key);
+  const forget = () => {
+    if (captured.get(key) === run) captured.delete(key);
+  };
+  settled.then(forget, forget);
+}
+
+/** The run still in flight for this company by the current account, if any. */
+export function pendingQuickPositionRun(
+  session: MemorySessionState,
+  companyId: string,
+): Promise<QuickPositionCreated | null> | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = quickRuns.get(session);
+  const key = JSON.stringify([authority, companyId]);
+  const run = store?.get(key);
+  if (!run) return null;
+  if (!session.isCurrent(run.ticket) || run.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return run.settled;
+}
+
+/**
+ * Keeps (or, with null, forgets) why the last quick position run of this
+ * company stopped after its dialog had left, only while `authority` is still
+ * the session's current account.
+ */
+export function keepQuickPositionFailure(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  message: string | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = quickFailures.get(session);
+  if (!store) {
+    store = new Map();
+    quickFailures.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId]);
+  if (message === null) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, { authority, ticket: session.ticket(), message });
+}
+
+/** Why the last run of this company stopped away from its dialog, if it did. */
+export function quickPositionFailure(
+  session: MemorySessionState,
+  companyId: string,
+): string | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = quickFailures.get(session);
+  const key = JSON.stringify([authority, companyId]);
+  const failure = store?.get(key);
+  if (!failure) return null;
+  if (!session.isCurrent(failure.ticket) || failure.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return failure.message;
+}
+
+export function createdQuickPositionMessage(
+  created: QuickPositionCreated,
+): string {
+  return created.hasJd
+    ? created.jdStatus === "approved"
+      ? "Đã tạo vị trí và duyệt mô tả công việc."
+      : "Đã tạo vị trí và lưu nháp mô tả công việc."
+    : "Đã tạo vị trí mới.";
+}
+
+export function quickPositionProgressStore(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+): QuickPositionProgressStore {
+  return {
+    keep(progress) {
+      keepQuickPositionProgress(session, authority, companyId, progress);
+    },
+    track(settled) {
+      trackQuickPositionRun(session, authority, companyId, settled);
+    },
+    createdAway(created) {
+      if (authority === null || staffAuthorityKey(session) !== authority) {
+        return;
+      }
+      saveQuickPositionHandoff({
+        authority,
+        companyId: created.companyId,
+        positionId: created.positionId,
+        message: createdQuickPositionMessage(created),
+      });
+    },
+    failedAway(message) {
+      keepQuickPositionFailure(session, authority, companyId, message);
+    },
+    leftRunning() {},
+  };
+}
+
+export function draftStore(
+  session: MemorySessionState,
+): Map<string, DraftSnapshot> {
+  let store = drafts.get(session);
+  if (!store) {
+    store = new Map();
+    drafts.set(session, store);
+    const captured = store;
+    let lastAuthority = staffAuthorityKey(session);
+    session.subscribe(() => {
+      const currentAuthority = staffAuthorityKey(session);
+      if (currentAuthority === null || currentAuthority !== lastAuthority) {
+        clearQuickPositionHandoff();
+        lastAuthority = currentAuthority;
+      }
+      for (const [key, draft] of captured) {
+        if (
+          !session.isCurrent(draft.ticket) ||
+          draft.authority !== currentAuthority
+        ) {
+          captured.delete(key);
+        }
+      }
+      const kept = quickProgress.get(session);
+      if (kept) {
+        for (const [key, progress] of kept) {
+          if (
+            !session.isCurrent(progress.ticket) ||
+            progress.authority !== currentAuthority
+          ) {
+            kept.delete(key);
+          }
+        }
+      }
+      const runs = quickRuns.get(session);
+      if (runs) {
+        for (const [key, run] of runs) {
+          if (
+            !session.isCurrent(run.ticket) ||
+            run.authority !== currentAuthority
+          ) {
+            runs.delete(key);
+          }
+        }
+      }
+      const failures = quickFailures.get(session);
+      if (failures) {
+        for (const [key, failure] of failures) {
+          if (
+            !session.isCurrent(failure.ticket) ||
+            failure.authority !== currentAuthority
+          ) {
+            failures.delete(key);
+          }
+        }
+      }
+      const pending = commands.get(session);
+      if (pending) {
+        for (const [key, command] of pending) {
+          if (
+            !session.isCurrent(command.ticket) ||
+            command.authority !== currentAuthority
+          ) {
+            pending.delete(key);
+          }
+        }
+      }
+    });
+  }
+  return store;
+}

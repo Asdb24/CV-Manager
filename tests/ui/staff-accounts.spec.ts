@@ -267,7 +267,7 @@ for (const width of [1280, 1024]) {
         .getByRole("button", { name: "Đăng xuất", exact: true })
         .click();
       await page
-        .getByRole("dialog")
+        .getByRole("alertdialog")
         .getByRole("button", { name: "Đăng xuất", exact: true })
         .click();
       await login(page, name);

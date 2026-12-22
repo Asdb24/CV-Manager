@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
-import { Textarea } from "@cv/ui/reference/components/ui/textarea";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Textarea } from "@cv/ui/components/ui/textarea";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   PdfRequestError,
@@ -17,6 +18,7 @@ import { formatTimestamp } from "../format";
 import { LevelHeading, type HeadingLevel } from "../heading-level";
 import { focusLost } from "../focus";
 import { factActionLabel } from "../applications/review/draft";
+import "./style.css";
 
 export const KIND: Record<string, string> = {
   skill: "Kỹ năng",
@@ -278,24 +280,16 @@ export function usePdfFacts({
 
 export type PdfFactsState = ReturnType<typeof usePdfFacts>;
 
-/** Extracted CV facts with page citations; staff confirm, correct or reject each. */
-export function PdfFacts({
-  session,
-  target,
-  documentId,
+/** Presentational view for `PdfFacts` (missing, loading, empty, error, and fact list). */
+export function PdfFactsView({
+  state,
   canWrite,
   goTo,
-  onChanged,
   headingLevel = 3,
 }: {
-  session: MemorySessionState;
-  target: PdfTarget;
-  documentId: string;
+  state: PdfFactsState;
   canWrite: boolean;
-  /** Opens the cited page; `quote` is the fact's text in the CV. */
   goTo: (page: number, quote?: string) => void;
-  /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
-  onChanged?: () => void;
   headingLevel?: HeadingLevel;
 }) {
   const {
@@ -313,7 +307,7 @@ export function PdfFacts({
     confirmAll,
     startCorrection,
     cancel,
-  } = usePdfFacts({ session, target, documentId, onChanged });
+  } = state;
   // Focus stays on the list while facts are reviewed: a decision button stays focusable
   // while it saves, the correction form takes focus and gives it back to its "Sửa", and
   // "Xác nhận tất cả" hands it to the count it changes.
@@ -338,13 +332,20 @@ export function PdfFacts({
   }, [busy, draft, list]);
   if (missing)
     return (
-      <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
+      <aside
+        data-cv-screen=""
+        className="pdf-facts"
+        aria-label="Dữ kiện trích xuất"
+      >
         <LevelHeading level={headingLevel} className="pdf-facts-title">
           Dữ kiện trong CV
         </LevelHeading>
-        <p>Tài liệu chưa được trích xuất dữ kiện.</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          Tài liệu chưa được trích xuất dữ kiện.
+        </p>
         {canWrite && (
           <Button
+            variant="default"
             disabled={busy}
             onClick={() => {
               void extract();
@@ -353,27 +354,58 @@ export function PdfFacts({
             {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
           </Button>
         )}
-        {message && <p role="alert">{message}</p>}
+        {message && (
+          <p
+            role="alert"
+            className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg"
+          >
+            {message}
+          </p>
+        )}
       </aside>
     );
   if (!list)
     return (
-      <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
+      <aside
+        data-cv-screen=""
+        className="pdf-facts"
+        aria-label="Dữ kiện trích xuất"
+      >
         <LevelHeading level={headingLevel} className="pdf-facts-title">
           Dữ kiện trong CV
         </LevelHeading>
-        <p role="status">{message || "Đang đọc dữ kiện…"}</p>
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          {message || "Đang đọc dữ kiện…"}
+        </p>
       </aside>
     );
 
   const reviewed = list.facts.filter((f) => f.history.length > 0).length;
   const open = list.facts.filter((f) => f.history.length === 0);
   return (
-    <aside className="pdf-facts" aria-label="Dữ kiện trích xuất">
-      <LevelHeading level={headingLevel} className="pdf-facts-title">
-        Dữ kiện trong CV
-      </LevelHeading>
-      <p ref={progressLine} tabIndex={-1} className="pdf-facts-progress">
+    <aside
+      data-cv-screen=""
+      className="pdf-facts"
+      aria-label="Dữ kiện trích xuất"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <LevelHeading level={headingLevel} className="pdf-facts-title">
+          Dữ kiện trong CV
+        </LevelHeading>
+        <Badge
+          variant={
+            list.facts.length > 0 && open.length === 0 ? "success" : "secondary"
+          }
+          className="font-mono tabular-nums"
+        >
+          {reviewed}/{list.facts.length}
+        </Badge>
+      </div>
+      <p
+        ref={progressLine}
+        tabIndex={-1}
+        className="pdf-facts-progress text-xs"
+      >
         {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
@@ -381,6 +413,7 @@ export function PdfFacts({
       {canWrite && open.length > 0 && (
         <Button
           size="sm"
+          variant="default"
           disabled={busy}
           onClick={() => {
             // This button is disabled, then gone once nothing is left to confirm: focus
@@ -396,13 +429,20 @@ export function PdfFacts({
         </Button>
       )}
       {!list.facts.length && (
-        <p>
+        <p className="m-0 text-xs text-muted-foreground">
           Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
           được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
           xuất; bạn cũng có thể chấm tay ở mục Ứng tuyển.
         </p>
       )}
-      {message && <p role="alert">{message}</p>}
+      {message && (
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg"
+        >
+          {message}
+        </p>
+      )}
       <ol className="pdf-facts-list">
         {list.facts.map((fact) => {
           const latest = fact.history[0];
@@ -410,9 +450,12 @@ export function PdfFacts({
           const editing = draft?.item === fact.item;
           const needsNote = fact.history.length > 0;
           return (
-            <li key={fact.item}>
+            <li
+              key={fact.item}
+              className="rounded-[var(--radius)] border border-border bg-muted/35 p-3"
+            >
               <div className="pdf-fact-head">
-                <span>
+                <span className="text-xs font-semibold text-foreground">
                   {KIND[a.kind] ?? a.kind}
                   {a.alias ? ` · ${a.alias}` : ""}
                   {months(a) ? ` · ${months(a)}` : ""}
@@ -427,27 +470,33 @@ export function PdfFacts({
                   Trang {a.locator.page}
                 </Button>
               </div>
-              <blockquote>{a.quote}</blockquote>
+              <blockquote className="text-sm text-foreground">
+                {a.quote}
+              </blockquote>
               {a.polarity !== "asserted" && (
-                <p className="pdf-fact-flag">
+                <p className="pdf-fact-flag text-xs font-medium text-warning">
                   {a.polarity === "negated"
                     ? "CV nói không có điều này."
                     : "Câu trong CV chưa rõ nghĩa."}
                 </p>
               )}
-              <p className="pdf-fact-state">
+              <p className="pdf-fact-state text-xs">
                 {latest
                   ? `${DECISION[latest.decision] ?? latest.decision}${
                       latest.value ? `: ${latest.value}` : ""
                     } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · ${formatTimestamp(latest.created_at)}`
                   : "Chưa duyệt"}
               </p>
-              {latest?.note && <p>Ghi chú: {latest.note}</p>}
+              {latest?.note && (
+                <p className="m-0 text-xs text-foreground">
+                  Ghi chú: {latest.note}
+                </p>
+              )}
               {canWrite &&
                 (editing ? (
                   <div className="pdf-fact-form">
                     {draft.decision === "corrected" && (
-                      <label>
+                      <label className="text-xs font-semibold text-foreground">
                         Giá trị đúng
                         <Input
                           ref={valueInput}
@@ -463,19 +512,21 @@ export function PdfFacts({
                       </label>
                     )}
                     {needsNote && (
-                      <label>
+                      <label className="text-xs font-semibold text-foreground">
                         Ghi chú (không bắt buộc)
                         <Textarea
                           value={note}
                           onChange={(event) => {
                             setNote(event.target.value);
                           }}
+                          className="resize-y"
                         />
                       </label>
                     )}
                     <div className="pdf-fact-actions">
                       <Button
                         size="sm"
+                        variant="default"
                         disabled={
                           busy ||
                           (draft.decision === "corrected" && !value.trim())
@@ -562,5 +613,36 @@ export function PdfFacts({
         })}
       </ol>
     </aside>
+  );
+}
+
+/** Extracted CV facts with page citations; staff confirm, correct or reject each. */
+export function PdfFacts({
+  session,
+  target,
+  documentId,
+  canWrite,
+  goTo,
+  onChanged,
+  headingLevel = 3,
+}: {
+  session: MemorySessionState;
+  target: PdfTarget;
+  documentId: string;
+  canWrite: boolean;
+  /** Opens the cited page; `quote` is the fact's text in the CV. */
+  goTo: (page: number, quote?: string) => void;
+  /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
+  onChanged?: () => void;
+  headingLevel?: HeadingLevel;
+}) {
+  const state = usePdfFacts({ session, target, documentId, onChanged });
+  return (
+    <PdfFactsView
+      state={state}
+      canWrite={canWrite}
+      goTo={goTo}
+      headingLevel={headingLevel}
+    />
   );
 }

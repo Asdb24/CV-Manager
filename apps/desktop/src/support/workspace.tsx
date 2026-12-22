@@ -1,29 +1,20 @@
 import {
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button, StateNotice } from "@cv/ui";
-import { Badge } from "@cv/ui/reference/components/ui/badge";
-import { Button as DialogButton } from "@cv/ui/reference/components/ui/button";
+import { UiStateNotice } from "@cv/ui";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
-import { Textarea } from "@cv/ui/reference/components/ui/textarea";
-import { formatTimestamp } from "../format";
+  SupportWorkspaceView,
+  type SupportMessagesViewState,
+  type SupportViewActions,
+  type SupportViewProps,
+} from "./chat-view";
 import {
   SupportApiError,
   deleteSupportMessage,
@@ -42,69 +33,30 @@ import {
   type SupportComposerViewState,
   type SupportControllerContext,
   type SupportControllerState,
-  type SupportMessagesViewState as ControllerMessagesViewState,
   type SupportScrollPlan,
   type SupportThreadsViewState,
 } from "./controller";
+import { SupportDeleteDialog, SupportPickerDialog } from "./dialogs";
 import {
-  SUPPORT_BODY_MAX_CHARS,
   classifyComposerKeyDown,
   filterRecruitersForNewChat,
-  formatReferenceDisplay,
   nextFocusTargetAfterDelete,
   scrollTopAfterPrepend,
-  senderDisplayName,
-  validateChatBody,
   type DeleteFocusTarget,
   type StaffAccess,
   type StaffRecord,
   type SupportMessageRecord,
 } from "./model";
-import "./style.css";
 
-export type { LoadStatus, SupportComposerViewState, SupportThreadsViewState };
-
-export type SupportMessagesViewState = Omit<
-  ControllerMessagesViewState,
-  "announcementNonce"
-> &
-  Readonly<{ announcementNonce?: number | undefined }>;
-
-export type SupportViewActions = Readonly<{
-  onRetryAccess?: (() => void) | undefined;
-  onRetryThreads?: (() => void) | undefined;
-  onSelectThread?: ((staffUserId: string) => void) | undefined;
-  onOpenNewChat?: (() => void) | undefined;
-  onLoadOlder?: (() => void) | undefined;
-  onRetryMessages?: (() => void) | undefined;
-  onStreamScroll?: (() => void) | undefined;
-  onJumpToLatest?: (() => void) | undefined;
-  onDraftChange?: ((value: string) => void) | undefined;
-  onComposerKeyDown?:
-    ((event: KeyboardEvent<HTMLTextAreaElement>) => void) | undefined;
-  onSend?: (() => void) | undefined;
-  onRequestDelete?: ((message: SupportMessageRecord) => void) | undefined;
-}>;
-
-export type SupportViewProps = Readonly<{
-  accessState: "loading" | "ready" | "denied" | "error";
-  accessErrorMessage?: string | undefined;
-  canManage: boolean;
-  canWrite: boolean;
-  canPickNewStaff: boolean;
-  viewerUserId: string;
-  activeThreadId: string | null;
-  activePartnerLoginName: string | null;
-  activeThreadIsActive: boolean;
-  blocked: boolean;
-  threads: SupportThreadsViewState;
-  messages: SupportMessagesViewState;
-  composer: SupportComposerViewState;
-  muteControl?: ReactNode | undefined;
-  streamRef?: RefObject<HTMLDivElement | null> | undefined;
-  composerRef?: RefObject<HTMLTextAreaElement | null> | undefined;
-  actions?: SupportViewActions | undefined;
-}>;
+export {
+  SupportWorkspaceView,
+  type LoadStatus,
+  type SupportComposerViewState,
+  type SupportMessagesViewState,
+  type SupportThreadsViewState,
+  type SupportViewActions,
+  type SupportViewProps,
+};
 
 const isAbortError = (err: unknown): boolean =>
   err instanceof DOMException && err.name === "AbortError";
@@ -137,420 +89,6 @@ function focusMessageCardOrComposer(
     return;
   }
   composer?.focus();
-}
-
-function ThreadListPane({
-  threads,
-  activeThreadId,
-  canPickNewStaff,
-  actions,
-}: Pick<
-  SupportViewProps,
-  "threads" | "activeThreadId" | "canPickNewStaff" | "actions"
->) {
-  return (
-    <aside
-      className="support-threads-pane"
-      aria-label="Danh sách cuộc trò chuyện"
-    >
-      <div className="support-threads-header">
-        <h2>Cuộc trò chuyện</h2>
-        {canPickNewStaff && actions?.onOpenNewChat && (
-          <Button
-            appearance="outline"
-            className="support-new-chat-btn"
-            onClick={actions.onOpenNewChat}
-          >
-            Nhắn cho nhân viên
-          </Button>
-        )}
-      </div>
-      {threads.status === "loading" && threads.items.length === 0 ? (
-        <div className="support-thread-pane-state">
-          <StateNotice kind="loading" title="Đang tải cuộc trò chuyện…" />
-        </div>
-      ) : threads.status === "error" && threads.items.length === 0 ? (
-        <div className="support-thread-pane-state">
-          <StateNotice
-            kind="error"
-            title="Chưa tải được danh sách cuộc trò chuyện."
-          >
-            {actions?.onRetryThreads && (
-              <Button appearance="outline" onClick={actions.onRetryThreads}>
-                Thử lại
-              </Button>
-            )}
-          </StateNotice>
-        </div>
-      ) : threads.items.length === 0 ? (
-        <div className="support-thread-pane-state">
-          <StateNotice
-            kind="empty"
-            title="Chưa có cuộc trò chuyện nào với nhân viên."
-          />
-        </div>
-      ) : (
-        <ul className="support-thread-list">
-          {threads.items.map((thread) => (
-            <li key={thread.staff_user_id}>
-              <button
-                type="button"
-                className="support-thread-item"
-                aria-current={
-                  thread.staff_user_id === activeThreadId ? "true" : undefined
-                }
-                onClick={() => {
-                  actions?.onSelectThread?.(thread.staff_user_id);
-                }}
-              >
-                <div className="support-thread-top">
-                  <span className="support-thread-name">
-                    {senderDisplayName(thread.login_name)}
-                  </span>
-                  <span className="support-thread-badges">
-                    {!thread.active && (
-                      <Badge variant="outline">Ngừng hoạt động</Badge>
-                    )}
-                    {thread.unread > 0 && (
-                      <Badge variant="default">{thread.unread}</Badge>
-                    )}
-                  </span>
-                </div>
-                {thread.last_message_preview && (
-                  <p className="support-thread-preview">
-                    {thread.last_message_preview}
-                  </p>
-                )}
-                {thread.last_message_at && (
-                  <span className="support-thread-time">
-                    {formatTimestamp(thread.last_message_at)}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </aside>
-  );
-}
-
-export function SupportWorkspaceView(props: SupportViewProps) {
-  const composerId = useId();
-  const hintId = useId();
-  const blockedNoteId = useId();
-  const inactiveNoteId = useId();
-  const errorNoteId = useId();
-  const { actions, composer, messages } = props;
-  const validation = useMemo(
-    () => validateChatBody(composer.draft),
-    [composer.draft],
-  );
-  const showDraftError =
-    !validation.ok &&
-    validation.reason !== "empty" &&
-    composer.draft.length > 0;
-  const sendBlocked =
-    composer.sending ||
-    props.blocked ||
-    !props.activeThreadIsActive ||
-    !validation.ok;
-  const composerDescribedBy = [
-    hintId,
-    props.blocked ? blockedNoteId : null,
-    !props.activeThreadIsActive ? inactiveNoteId : null,
-    composer.error || showDraftError ? errorNoteId : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  if (props.accessState === "loading") {
-    return (
-      <section className="support-workspace" aria-label="Tin nhắn hỗ trợ">
-        <StateNotice
-          kind="loading"
-          title="Đang kiểm tra quyền truy cập Tin nhắn…"
-        />
-      </section>
-    );
-  }
-  if (props.accessState === "denied") {
-    return (
-      <section className="support-workspace" aria-label="Tin nhắn hỗ trợ">
-        <StateNotice
-          kind="denied"
-          title="Bạn chưa được cấp quyền truy cập mục Tin nhắn."
-        />
-      </section>
-    );
-  }
-  if (props.accessState === "error") {
-    return (
-      <section className="support-workspace" aria-label="Tin nhắn hỗ trợ">
-        <StateNotice
-          kind="error"
-          title={
-            props.accessErrorMessage || "Chưa kiểm tra được quyền truy cập."
-          }
-        >
-          {actions?.onRetryAccess && (
-            <Button appearance="outline" onClick={actions.onRetryAccess}>
-              Thử lại
-            </Button>
-          )}
-        </StateNotice>
-      </section>
-    );
-  }
-
-  const headerTitle = props.canManage
-    ? props.activeThreadId
-      ? props.activePartnerLoginName
-        ? senderDisplayName(props.activePartnerLoginName)
-        : "Cuộc trò chuyện"
-      : "Chọn cuộc trò chuyện"
-    : "Hỗ trợ quản trị viên";
-
-  return (
-    <section className="support-workspace" aria-label="Tin nhắn hỗ trợ">
-      <div
-        className={
-          props.canManage ? "support-layout has-threads" : "support-layout"
-        }
-      >
-        {props.canManage && (
-          <ThreadListPane
-            threads={props.threads}
-            activeThreadId={props.activeThreadId}
-            canPickNewStaff={props.canPickNewStaff}
-            actions={actions}
-          />
-        )}
-        <div className="support-chat-pane">
-          <header className="support-thread-header">
-            <div>
-              <h2>{headerTitle}</h2>
-              {props.canManage &&
-                props.activeThreadId &&
-                !props.activeThreadIsActive && (
-                  <p className="support-thread-meta-sub">
-                    Tài khoản đã ngừng hoạt động
-                  </p>
-                )}
-            </div>
-            {props.muteControl}
-          </header>
-
-          {!props.activeThreadId ? (
-            <div className="support-stream">
-              <StateNotice
-                kind="empty"
-                title={
-                  props.canPickNewStaff
-                    ? "Chọn một cuộc trò chuyện bên trái hoặc bấm Nhắn cho nhân viên."
-                    : "Chọn một cuộc trò chuyện bên trái để bắt đầu."
-                }
-              />
-            </div>
-          ) : (
-            <>
-              <div
-                ref={props.streamRef}
-                className="support-stream"
-                onScroll={actions?.onStreamScroll}
-              >
-                <div className="sr-only" aria-live="polite" aria-atomic="true">
-                  <span key={messages.announcementNonce ?? 0}>
-                    {messages.announcement}
-                  </span>
-                </div>
-                {messages.status === "loading" &&
-                messages.items.length === 0 ? (
-                  <StateNotice kind="loading" title="Đang tải tin nhắn…" />
-                ) : messages.status === "error" &&
-                  messages.items.length === 0 ? (
-                  <StateNotice
-                    kind="error"
-                    title={messages.error || "Chưa tải được tin nhắn."}
-                  >
-                    {actions?.onRetryMessages && (
-                      <Button
-                        appearance="outline"
-                        onClick={actions.onRetryMessages}
-                      >
-                        Thử lại
-                      </Button>
-                    )}
-                  </StateNotice>
-                ) : (
-                  <>
-                    {messages.hasMore && actions?.onLoadOlder && (
-                      <div className="support-load-older">
-                        <Button
-                          appearance="outline"
-                          disabledFocusable={messages.loadingMore}
-                          onClick={actions.onLoadOlder}
-                        >
-                          {messages.loadingMore
-                            ? "Đang tải tin cũ…"
-                            : "Xem tin cũ hơn"}
-                        </Button>
-                      </div>
-                    )}
-                    {messages.items.length === 0 ? (
-                      <StateNotice
-                        kind="empty"
-                        title="Chưa có tin nhắn nào. Nhập nội dung bên dưới để gửi tin đầu tiên."
-                      />
-                    ) : (
-                      messages.items.map((msg) => {
-                        const own = msg.author_id === props.viewerUserId;
-                        const refDisplay = formatReferenceDisplay(
-                          msg.reference,
-                        );
-                        return (
-                          <article
-                            key={msg.id}
-                            tabIndex={-1}
-                            data-message-id={msg.id}
-                            className={
-                              own
-                                ? "support-message-card is-own"
-                                : "support-message-card"
-                            }
-                          >
-                            <div className="support-message-head">
-                              <div className="support-message-author">
-                                <span>
-                                  {senderDisplayName(msg.author_login_name)}
-                                </span>
-                                <Badge variant="outline">
-                                  {msg.author_side === "admin"
-                                    ? "Quản trị viên"
-                                    : "Nhân viên"}
-                                </Badge>
-                                <span className="support-message-time">
-                                  {formatTimestamp(msg.created_at)}
-                                </span>
-                              </div>
-                              {props.canManage && actions?.onRequestDelete && (
-                                <Button
-                                  appearance="subtle"
-                                  size="small"
-                                  className="support-delete-btn"
-                                  onClick={() => {
-                                    actions.onRequestDelete?.(msg);
-                                  }}
-                                >
-                                  Xóa tin
-                                </Button>
-                              )}
-                            </div>
-                            <p className="support-message-body">{msg.body}</p>
-                            {refDisplay?.state === "unavailable" && (
-                              <p className="support-reference-unavailable">
-                                {refDisplay.text}
-                              </p>
-                            )}
-                            {refDisplay?.state === "visible" && (
-                              <a
-                                className="support-reference-link"
-                                href={refDisplay.href}
-                              >
-                                Hồ sơ: {refDisplay.candidateName} ·{" "}
-                                {refDisplay.positionTitle}
-                              </a>
-                            )}
-                          </article>
-                        );
-                      })
-                    )}
-                  </>
-                )}
-              </div>
-
-              {messages.hasNewBelow && (
-                <div className="support-new-below-bar">
-                  <button
-                    type="button"
-                    className="support-new-below-btn"
-                    onClick={actions?.onJumpToLatest}
-                  >
-                    Có tin mới
-                  </button>
-                </div>
-              )}
-
-              {props.canWrite && (
-                <form
-                  className="support-composer"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!sendBlocked) actions?.onSend?.();
-                  }}
-                >
-                  {(composer.error || showDraftError) && (
-                    <p
-                      id={errorNoteId}
-                      className="support-composer-error"
-                      role="alert"
-                    >
-                      {composer.error ||
-                        (!validation.ok ? validation.message : "")}
-                    </p>
-                  )}
-                  {props.blocked && (
-                    <p id={blockedNoteId} className="support-composer-error">
-                      Mất kết nối máy chủ, tạm thời chưa gửi được tin mới.
-                    </p>
-                  )}
-                  {!props.activeThreadIsActive && (
-                    <p id={inactiveNoteId} className="support-composer-hint">
-                      Tài khoản này đã ngừng hoạt động nên không thể gửi tin
-                      mới.
-                    </p>
-                  )}
-                  <label className="sr-only" htmlFor={composerId}>
-                    Nội dung tin nhắn
-                  </label>
-                  <Textarea
-                    id={composerId}
-                    ref={props.composerRef}
-                    rows={3}
-                    value={composer.draft}
-                    readOnly={!props.activeThreadIsActive}
-                    placeholder="Nhập tin nhắn trao đổi…"
-                    aria-describedby={composerDescribedBy}
-                    aria-invalid={
-                      showDraftError || !!composer.error || undefined
-                    }
-                    onChange={(event) => {
-                      actions?.onDraftChange?.(event.target.value);
-                    }}
-                    onKeyDown={actions?.onComposerKeyDown}
-                  />
-                  <div className="support-composer-footer">
-                    <p id={hintId} className="support-composer-hint">
-                      Không ghi thông tin cá nhân của ứng viên ·{" "}
-                      {validation.length}/
-                      {SUPPORT_BODY_MAX_CHARS.toLocaleString("vi-VN")} ký tự
-                    </p>
-                    <Button
-                      appearance="primary"
-                      type="submit"
-                      disabledFocusable={sendBlocked}
-                    >
-                      {composer.sending ? "Đang gửi…" : "Gửi"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </section>
-  );
 }
 
 export function SupportWorkspace({
@@ -606,6 +144,7 @@ export function SupportWorkspace({
     actionNotice: "",
     nextBefore: null,
   }));
+  const [mobileShowList, setMobileShowList] = useState(!selectedThreadId);
   const [draftPartner, setDraftPartner] = useState<{
     userId: string;
     loginName: string;
@@ -624,6 +163,8 @@ export function SupportWorkspace({
 
   const streamRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const threadListHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const chatHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const isNearBottomRef = useRef(true);
   const controllerRef = useRef<SupportController | null>(null);
   const scrollPlanCounterRef = useRef(0);
@@ -689,8 +230,14 @@ export function SupportWorkspace({
   useEffect(() => {
     const controller = createSupportController({
       client: apiClient,
-      getVisibilityState: () =>
-        typeof document !== "undefined" ? document.visibilityState : "visible",
+      getVisibilityState: () => {
+        // One column with the list in front: the messages are on screen for nobody, so an
+        // arrival must stay unread.
+        if (streamRef.current?.clientHeight === 0) return "hidden";
+        return typeof document !== "undefined"
+          ? document.visibilityState
+          : "visible";
+      },
       getIsNearBottom: () => isNearBottomRef.current,
       captureStreamScrollHeight: () => streamRef.current?.scrollHeight ?? null,
       captureStreamScrollTop: () => streamRef.current?.scrollTop ?? null,
@@ -742,6 +289,7 @@ export function SupportWorkspace({
 
   useEffect(() => {
     setDraftPartner(null);
+    setMobileShowList(true);
     pickerOpenRef.current = false;
     pickerGenRef.current += 1;
     pickerCtrlRef.current?.abort();
@@ -749,6 +297,12 @@ export function SupportWorkspace({
     setPickerDialog({ open: false, status: "idle", users: [] });
     setDeleteDialog({ target: null, deleting: false, error: "" });
   }, [authority]);
+
+  useEffect(() => {
+    if (selectedThreadId) {
+      setMobileShowList(false);
+    }
+  }, [selectedThreadId]);
 
   useEffect(() => {
     return () => {
@@ -773,6 +327,22 @@ export function SupportWorkspace({
     document.addEventListener("visibilitychange", onVis);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [ctrlState.activeThreadId]);
+
+  // Someone at the newest message stays there when the frame changes size: the pane comes back
+  // from behind the list, a notice or a taller composer takes room, or the window shrinks.
+  useEffect(() => {
+    const el = streamRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.clientHeight === 0 || !isNearBottomRef.current) return;
+      el.scrollTop = el.scrollHeight;
+      controllerRef.current?.handleStreamScroll(true);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
     };
   }, [ctrlState.activeThreadId]);
 
@@ -906,10 +476,15 @@ export function SupportWorkspace({
   return (
     <>
       {ctrlState.actionNotice && (
-        <div className="support-action-notice">
-          <StateNotice kind="info" title={ctrlState.actionNotice} />
+        <div data-cv-screen="" className="mb-3">
+          <UiStateNotice
+            kind="info"
+            title={ctrlState.actionNotice}
+            className="my-0"
+          />
         </div>
       )}
+
       <SupportWorkspaceView
         accessState={resolvedAccess}
         accessErrorMessage={accessErrorMessage}
@@ -924,9 +499,12 @@ export function SupportWorkspace({
         threads={ctrlState.threads}
         messages={ctrlState.messages}
         composer={ctrlState.composer}
+        mobileShowList={mobileShowList}
         muteControl={muteControl}
         streamRef={streamRef}
         composerRef={composerRef}
+        threadListHeadingRef={threadListHeadingRef}
+        chatHeadingRef={chatHeadingRef}
         actions={{
           onRetryAccess: () => {
             void onAccessRecheckRef.current();
@@ -936,7 +514,19 @@ export function SupportWorkspace({
           },
           onSelectThread: (id) => {
             setDraftPartner(null);
+            setMobileShowList(false);
             onSelectThread(id);
+            requestAnimationFrame(() => {
+              // One column: the button just pressed is hidden with the list.
+              if (threadListHeadingRef.current?.offsetParent === null)
+                chatHeadingRef.current?.focus();
+            });
+          },
+          onBackToThreads: () => {
+            setMobileShowList(true);
+            requestAnimationFrame(() => {
+              threadListHeadingRef.current?.focus();
+            });
           },
           onOpenNewChat: () => {
             if (!pickerOpenRef.current) {
@@ -997,226 +587,79 @@ export function SupportWorkspace({
         }}
       />
 
-      <Dialog
-        open={deleteDialog.target !== null}
-        onOpenChange={(open) => {
-          if (!open && !deleteDialog.deleting) {
-            setDeleteDialog({ target: null, deleting: false, error: "" });
+      <SupportDeleteDialog
+        target={deleteDialog.target}
+        deleting={deleteDialog.deleting}
+        error={deleteDialog.error}
+        onCancel={() => {
+          setDeleteDialog({ target: null, deleting: false, error: "" });
+        }}
+        onConfirm={() => {
+          void handleConfirmDelete();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const target = focusAfterDeleteRef.current;
+          focusAfterDeleteRef.current = null;
+          const opener = dialogOpenerRef.current;
+          dialogOpenerRef.current = null;
+          if (target) {
+            if (target.kind === "composer") {
+              composerRef.current?.focus();
+            } else {
+              focusMessageCardOrComposer(
+                streamRef.current,
+                target.id,
+                composerRef.current,
+              );
+            }
+            return;
+          }
+          if (opener && opener.isConnected) {
+            opener.focus();
+          } else {
+            composerRef.current?.focus();
           }
         }}
-      >
-        <DialogContent
-          showCloseButton={!deleteDialog.deleting}
-          onEscapeKeyDown={(event) => {
-            if (deleteDialog.deleting) event.preventDefault();
-          }}
-          onInteractOutside={(event) => {
-            if (deleteDialog.deleting) event.preventDefault();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const target = focusAfterDeleteRef.current;
-            focusAfterDeleteRef.current = null;
-            const opener = dialogOpenerRef.current;
-            dialogOpenerRef.current = null;
-            if (target) {
-              if (target.kind === "composer") {
-                composerRef.current?.focus();
-              } else {
-                focusMessageCardOrComposer(
-                  streamRef.current,
-                  target.id,
-                  composerRef.current,
-                );
-              }
-              return;
-            }
-            if (opener && opener.isConnected) {
-              opener.focus();
-            } else {
-              composerRef.current?.focus();
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Xóa tin nhắn?</DialogTitle>
-            <DialogDescription>
-              Tin nhắn này sẽ bị xóa khỏi cuộc trò chuyện và không thể khôi
-              phục.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteDialog.error && (
-            <p className="support-composer-error" role="alert">
-              {deleteDialog.error}
-            </p>
-          )}
-          <DialogFooter>
-            <DialogButton
-              type="button"
-              variant="outline"
-              aria-disabled={deleteDialog.deleting || undefined}
-              onClick={() => {
-                if (!deleteDialog.deleting) {
-                  setDeleteDialog({ target: null, deleting: false, error: "" });
-                }
-              }}
-            >
-              Hủy
-            </DialogButton>
-            <DialogButton
-              type="button"
-              variant="destructive"
-              aria-disabled={deleteDialog.deleting || undefined}
-              onClick={() => {
-                if (!deleteDialog.deleting) {
-                  void handleConfirmDelete();
-                }
-              }}
-            >
-              {deleteDialog.deleting ? "Đang xóa…" : "Xóa tin"}
-            </DialogButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      />
 
-      <Dialog
+      <SupportPickerDialog
         open={pickerDialog.open}
-        onOpenChange={(open) => {
-          if (!open) closePickerDialog();
+        status={pickerDialog.status}
+        withoutThread={recruiterGroups.withoutThread}
+        withThread={recruiterGroups.withThread}
+        onRetry={() => {
+          void loadNewChatUsers();
         }}
-      >
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            const opener = dialogOpenerRef.current;
-            dialogOpenerRef.current = null;
-            if (focusComposerAfterPickerRef.current) {
-              focusComposerAfterPickerRef.current = false;
-              composerRef.current?.focus();
-              return;
-            }
-            if (opener && opener.isConnected) {
-              opener.focus();
-            } else {
-              composerRef.current?.focus();
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Nhắn cho nhân viên</DialogTitle>
-            <DialogDescription>
-              Chọn tài khoản nhân viên tuyển dụng đang hoạt động để mở khung
-              soạn tin.
-            </DialogDescription>
-          </DialogHeader>
-          {pickerDialog.status === "loading" && (
-            <StateNotice kind="loading" title="Đang tải danh sách nhân viên…" />
-          )}
-          {pickerDialog.status === "error" && (
-            <StateNotice
-              kind="error"
-              title="Chưa tải được danh sách nhân viên."
-            >
-              <DialogButton
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  void loadNewChatUsers();
-                }}
-              >
-                Thử lại
-              </DialogButton>
-            </StateNotice>
-          )}
-          {pickerDialog.status === "ready" &&
-            recruiterGroups.withoutThread.length === 0 &&
-            recruiterGroups.withThread.length === 0 && (
-              <StateNotice
-                kind="empty"
-                title="Không có nhân viên tuyển dụng nào đang hoạt động."
-              />
-            )}
-          {pickerDialog.status === "ready" &&
-            (recruiterGroups.withoutThread.length > 0 ||
-              recruiterGroups.withThread.length > 0) && (
-              <div>
-                {[
-                  {
-                    key: "new",
-                    label: "Chưa có cuộc trò chuyện",
-                    badge: "Cuộc trò chuyện mới",
-                    variant: "outline" as const,
-                    rows: recruiterGroups.withoutThread.map((u) => ({
-                      userId: u.user_id,
-                      loginName: u.login_name,
-                      isNew: true,
-                    })),
-                  },
-                  {
-                    key: "existing",
-                    label: "Đã có cuộc trò chuyện",
-                    badge: "Mở lại",
-                    variant: "secondary" as const,
-                    rows: recruiterGroups.withThread.map(
-                      ({ user, thread }) => ({
-                        userId: thread.staff_user_id,
-                        loginName: user.login_name,
-                        isNew: false,
-                      }),
-                    ),
-                  },
-                ]
-                  .filter((group) => group.rows.length > 0)
-                  .map((group) => (
-                    <div key={group.key}>
-                      <p className="support-picker-section-label">
-                        {group.label}
-                      </p>
-                      <ul className="support-picker-list">
-                        {group.rows.map((row) => (
-                          <li key={row.userId}>
-                            <button
-                              type="button"
-                              className="support-picker-item"
-                              onClick={() => {
-                                setDraftPartner(
-                                  row.isNew
-                                    ? {
-                                        userId: row.userId,
-                                        loginName: row.loginName,
-                                      }
-                                    : null,
-                                );
-                                if (row.isNew) {
-                                  focusComposerAfterPickerRef.current = true;
-                                }
-                                closePickerDialog();
-                                onSelectThread(row.userId);
-                              }}
-                            >
-                              <span>{senderDisplayName(row.loginName)}</span>
-                              <Badge variant={group.variant}>
-                                {group.badge}
-                              </Badge>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-              </div>
-            )}
-          <DialogFooter>
-            <DialogButton
-              type="button"
-              variant="outline"
-              onClick={closePickerDialog}
-            >
-              Đóng
-            </DialogButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onPick={(row) => {
+          setDraftPartner(
+            row.isNew ? { userId: row.userId, loginName: row.loginName } : null,
+          );
+          if (row.isNew) {
+            focusComposerAfterPickerRef.current = true;
+          }
+          setMobileShowList(false);
+          closePickerDialog();
+          onSelectThread(row.userId);
+        }}
+        onClose={closePickerDialog}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const opener = dialogOpenerRef.current;
+          dialogOpenerRef.current = null;
+          if (focusComposerAfterPickerRef.current) {
+            focusComposerAfterPickerRef.current = false;
+            composerRef.current?.focus();
+            return;
+          }
+          // In one column the opener is still there but hidden with the list.
+          if (opener?.isConnected && opener.offsetParent !== null) {
+            opener.focus();
+          } else {
+            composerRef.current?.focus();
+          }
+        }}
+      />
     </>
   );
 }

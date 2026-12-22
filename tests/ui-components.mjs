@@ -419,6 +419,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
     /@source\s+"\.\.\/lib\/";/u,
     'reference/index.css must include @source "../lib/";',
   );
+  assert.match(
+    css,
+    /@source\s+"\.\.\/\.\.\/\.\.\/\.\.\/apps\/desktop\/src";/u,
+    'reference/index.css must include @source "../../../../apps/desktop/src";',
+  );
 
   const themeMatch = /@theme\s+inline\s*\{([\s\S]*?)\n\}/u.exec(css);
   assert(themeMatch, "reference/index.css must define an @theme inline block");
@@ -426,6 +431,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
 
   for (const mapping of [
     "--color-primary-hover: var(--primary-hover);",
+    "--color-brand-mark: var(--brand-mark);",
+    "--color-brand-text: var(--brand-text);",
+    "--color-brand-vivid: var(--brand-vivid);",
+    "--color-input-bg: var(--input-bg);",
+    "--color-control-border: var(--control-border);",
     "--color-success: var(--success);",
     "--color-success-soft: var(--success-soft);",
     "--color-success-soft-fg: var(--success-soft-fg);",
@@ -434,6 +444,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
     "--color-warning-soft-fg: var(--warning-soft-fg);",
     "--color-destructive-soft: var(--destructive-soft);",
     "--color-destructive-soft-fg: var(--destructive-soft-fg);",
+    "--radius-card: var(--radius-card);",
+    "--radius-badge: var(--radius-badge);",
+    "--shadow-card: var(--shadow-card);",
+    "--shadow-panel: var(--shadow-panel);",
+    "--shadow-dialog: var(--shadow-dialog);",
   ]) {
     assert(
       themeBlock.includes(mapping),
@@ -2005,7 +2020,7 @@ test("built desktop CSS (when dist is present) emits scanned Tailwind component 
  *   such as .logo-mark > svg);
  * - per-screen apps/desktop/src/<screen>/style.css (12 files, 4,108 lines, 208 bare-tag-subject
  *   selectors incl. support/style.css [308 lines, 3 bare-tag] and announcements/style.css
- *   [195 lines, 0 bare-tag] from PR #73), plus 4 auxiliary screen CSS files (overview.css,
+ *   [195 lines, 0 bare-tag] from PR #73), plus 4 auxiliary screen CSS files, since removed (overview.css,
  *   candidates/reference-profile.css, companies/reference-layout.css,
  *   positions/reference-details.css: 539 lines, 41 bare-tag-subject), these legacy rules stay
  *   as they are until the screens move to the new interface in the future.
@@ -3114,6 +3129,16 @@ function focusCompoundSpecificity(parsed) {
   return [list[0], list[1] + 1, list[2]];
 }
 
+/** The redesigned toggle group (slot "cv-…") shares the rules of the reference one. */
+function withoutToggleTwin(css) {
+  return css
+    .replace(
+      /:is\(\s*(\[data-slot="toggle-group(?:-item)?"\]),\s*\[data-slot="cv-toggle-group(?:-item)?"\]\s*\)/gu,
+      "$1",
+    )
+    .replace(/:not\(\s*(\[data-slot="toggle-group-item"\])\s*\)/gu, ":not($1)");
+}
+
 test("tokens.css rules are identical to main 720c7bf8 once the wrapper is removed, and its v2 focus rules skip marked primitives", () => {
   const fixtureBytes = readFileSync(repoPath(TOKENS_FIXTURE.fixture));
   assert.equal(
@@ -3125,16 +3150,61 @@ test("tokens.css rules are identical to main 720c7bf8 once the wrapper is remove
   const baselineRules = flattenCssRules(
     parseCssRules(fixtureBytes.toString("utf8")),
   );
+  // Normalize out the primitive focus wrapper and the 5 .cv-shell companion selectors
+  // added for the AppShell sidebar (outside .live-workspace), then assert every rule
+  // still matches main 720c7bf8.
+  const expectedShellCompanionSelectors = [
+    { context: "", selector: 'html[data-ui="v2"].dark .cv-shell' },
+    { context: "", selector: 'html[data-ui="v2"].high-contrast .cv-shell' },
+    {
+      context: "",
+      selector: 'html[data-ui="v2"].dark.high-contrast .cv-shell',
+    },
+    {
+      context: "@media (prefers-contrast: more)",
+      selector: 'html[data-ui="v2"] .cv-shell',
+    },
+    {
+      context: "@media (prefers-contrast: more)",
+      selector: 'html[data-ui="v2"].dark .cv-shell',
+    },
+  ];
+  const shellCompanionSet = new Set(
+    expectedShellCompanionSelectors.map(
+      ({ context, selector }) => `${context} | ${selector}`,
+    ),
+  );
   const strippedRules = flattenCssRules(
-    parseCssRules(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
+    parseCssRules(
+      withoutToggleTwin(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
+    ),
+  );
+  const matchedShellCompanions = new Set();
+  const normalizedRules = strippedRules.map((rule) => {
+    if (!rule.selectors) return rule;
+    const ctx = rule.context.join(" ");
+    const remaining = rule.selectors.filter((sel) => {
+      const key = `${ctx} | ${sel}`;
+      if (shellCompanionSet.has(key)) {
+        matchedShellCompanions.add(key);
+        return false;
+      }
+      return true;
+    });
+    return { ...rule, selectors: remaining };
+  });
+  assert.equal(
+    matchedShellCompanions.size,
+    expectedShellCompanionSelectors.length,
+    "tokens.css must include all 5 .cv-shell companion selectors on v2 .live-workspace rules",
   );
   assert(baselineRules.length > 50, "tokens.main.css must parse into rules");
-  assert.equal(strippedRules.length, baselineRules.length);
+  assert.equal(normalizedRules.length, baselineRules.length);
   baselineRules.forEach((baselineRule, position) => {
     assert.deepEqual(
-      strippedRules[position],
+      normalizedRules[position],
       baselineRule,
-      `${TOKENS_CSS} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper`,
+      `${TOKENS_CSS} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper and .cv-shell companion selectors`,
     );
   });
 
