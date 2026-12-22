@@ -53,7 +53,9 @@ CV Manager xử lý theo cách sau:
 - Doanh nghiệp khách hàng: tạo, tìm, sửa, lưu trữ và khôi phục. Khi hai người cùng sửa một bản
   ghi, ứng dụng hiện bản mới nhất để chọn tải lại hoặc ghi đè.
 - Vị trí và JD: JD có phiên bản và lịch sử. Duyệt JD mới thì vị trí cần bộ tiêu chí mới trước khi
-  nhận hồ sơ tiếp.
+  nhận hồ sơ tiếp. Có hộp thoại tạo vị trí nhanh: chọn hoặc tạo doanh nghiệp, nhập tên vị trí
+  và JD (có thể để trống) trong một biểu mẫu. Ứng dụng lưu lần lượt từng phần; nếu lỗi giữa chừng
+  thì bấm thử lại chỉ làm tiếp phần còn thiếu.
 - Bộ tiêu chí: trọng số, mô tả 5 mức, quy tắc bắt buộc (mức tối thiểu hoặc phải có căn cứ), chính
   sách khuyến nghị theo khoảng điểm. Mỗi tiêu chí cần nguồn kiến thức đã duyệt. Ứng dụng kiểm chất
   lượng trước khi cho duyệt và chặn tiêu chí chứa cụm từ về thuộc tính được bảo vệ (giới tính, tôn
@@ -75,6 +77,12 @@ CV Manager xử lý theo cách sau:
   vấn, Đã tuyển, Không tiếp tục, có lý do và lịch sử.
 - Sàng lọc lô: kéo thả tối đa 100 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
   xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI.
+- Hàng đợi và tiến độ AI trên bảng sàng lọc: các CV đang chờ AI của cùng một lượt sàng lọc (cùng
+  bộ tiêu chí và JD) được đọc theo mức khớp từ khóa, khớp nhiều đọc trước. Mọi CV đang chờ vẫn
+  được đọc; điểm từ khóa không được lưu, không hiện ra và không đổi thứ tự bảng xếp hạng. Bảng hiện
+  thanh tiến độ của đợt AI hiện tại (`AI đã xong x/y hồ sơ (p%)`, tính cả hồ sơ AI đọc không được)
+  và bước của từng CV: bước 1/2 tìm câu trích, chờ bước 2, bước 2/2 đề xuất mức. Hai bước đang chạy
+  có kèm số phút đã chạy.
 
 Bảng xếp hạng của lô tự cập nhật mỗi 5 giây khi còn việc đang chạy và khoảng 30 giây một lần khi
 không còn việc gì đang chạy. Hồ sơ đã chấm xếp theo tổng điểm của nhân viên. Hồ sơ chưa chấm xếp
@@ -118,11 +126,25 @@ Thẻ số liệu theo giai đoạn, khuyến nghị và trạng thái AI; bản
 điểm đã xác nhận. Xuất CSV mở được bằng Excel với tiếng Việt hiển thị đúng. Báo cáo chỉ tính điểm
 nhân viên đã xác nhận, không có ước tính của AI.
 
+Mục **Sức khỏe bộ tiêu chí** thống kê theo phiên bản bộ tiêu chí đã duyệt: số đếm thô từng mức
+1–5 kèm cỡ mẫu `N`, tách riêng số "Chưa rõ", số hồ sơ không đạt tiêu chí bắt buộc, và số hồ sơ mà
+mức nhân viên lưu gần nhất trùng hay khác đề xuất AI đã gắn. Khi `N ≥ 5` có ghi chú mô tả; mục này
+không tính độ chính xác hay chiều lệch của AI.
+
 ### Quản trị
 
 - Hai vai trò: quản trị viên và nhân viên tuyển dụng. Quản trị viên tạo tài khoản, đổi vai trò,
-  khóa tài khoản. Bản cài không có tài khoản hay mật khẩu mặc định.
+  đặt tên hiển thị, khóa tài khoản, đặt lại mật khẩu cho tài khoản khác (không tự đặt lại cho
+  mình), xem danh sách phiên và thu hồi từng phiên hoặc toàn bộ phiên của một tài khoản. Bản cài
+  không có tài khoản hay mật khẩu mặc định.
+- Khi tài khoản bị quản trị viên đặt lại mật khẩu, lần đăng nhập tiếp theo bắt buộc phải đổi mật
+  khẩu trước khi mở các màn hình làm việc; nhân viên và quản trị viên cũng có thể tự đổi mật khẩu
+  trong Cài đặt, và các phiên đăng nhập khác của tài khoản tự kết thúc sau khi đổi.
 - Khi một tài khoản mở quá nhiều phiên, ứng dụng cho chọn **Đóng phiên cũ nhất và đăng nhập**.
+- Hộp thư nội bộ và thông báo chung: mỗi nhân viên có một luồng trao đổi với quản trị viên; quản
+  trị viên đăng, lưu trữ hoặc xóa thông báo chung và xem ai đã đọc. Thanh bên tự hỏi định kỳ số tin
+  nhắn và thông báo chưa đọc. Tin nhắn hay thông báo đã xóa được ghi vào hàng rào riêng tư, nên khôi
+  phục bản sao lưu cũ không làm chúng xuất hiện lại.
 - Có danh sách ứng viên đã hết hạn đồng ý hoặc đã rút đồng ý. Ứng dụng không tự xóa; quản trị viên xóa vĩnh
   viễn từng ứng viên và nhận biên nhận cho biết tệp CV đã bị xóa khỏi đĩa chưa.
 - Cài đặt > Mô hình AI: tải gói mô hình hoặc nhập từ thư mục `CV-Manager-models`. Kích thước và mã
@@ -158,8 +180,8 @@ flowchart LR
   lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ tự.
 - API (FastAPI) chỉ nghe ở 127.0.0.1, đọc PDF và xếp hàng các lượt AI.
 - PostgreSQL 18 giữ các quy tắc quan trọng ngay trong cơ sở dữ liệu: ai được xem gì, hồ sơ chuyển
-  giai đoạn ra sao, lịch sử không được sửa. Phần này có 62 migration với khoảng 16.600 dòng SQL (kể
-  cả phần hoàn tác) và khoảng 270 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
+  giai đoạn ra sao, lịch sử không được sửa. Phần này có 64 migration với khoảng 17.200 dòng SQL (kể
+  cả phần hoàn tác) và khoảng 280 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
   sở hữu hàm, nên API không cần quyền đọc ghi trực tiếp vào bảng.
 - llama.cpp chạy mô hình AI trên máy, mỗi lúc một mô hình, và tắt ngay khi xong việc để trả lại bộ
   nhớ.
@@ -315,8 +337,9 @@ cả thư mục dữ liệu về trạng thái cũ bằng System Restore hay ch�
 được.
 
 Trước khi một bản mới đổi cấu trúc cơ sở dữ liệu, ứng dụng tự sao dữ liệu cũ. Bản sao này bị xóa ở
-lần kiểm đầu tiên sau 7 ngày, hoặc sớm hơn nếu có ứng viên bị xóa sau đó; ứng dụng chỉ kiểm khi
-đang mở, nên nếu không mở ứng dụng thì bản sao vẫn còn trên đĩa.
+lần kiểm đầu tiên sau 7 ngày, hoặc sớm hơn nếu sau đó có ứng viên bị xóa hay quản trị viên xóa một
+tin nhắn hoặc thông báo; ứng dụng chỉ kiểm khi đang mở, nên nếu không mở ứng dụng thì bản sao vẫn
+còn trên đĩa.
 
 ## Kiểm thử
 
@@ -392,6 +415,10 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
 - Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch, và chưa thử nâng cấp giữa hai bộ
   cài thật vì mới có phiên bản 0.1.0.
+- Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
+  dừng (thiết kế lại giao diện đợt B–C, giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại
+  lệ được ghi ở
+  [docs/product/DEFERRED_SCOPE.md](docs/product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20).
 
 ## Tài liệu
 

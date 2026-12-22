@@ -1,6 +1,7 @@
 # Trạng thái dự án
 
-Cập nhật 13/12/2026. Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 22/12/2026 (đối chiếu với `main` tại commit `c1ad91a6`, sau PR #80; head schema
+`0064_password_change`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -35,96 +36,29 @@ Quyết định của chủ dự án còn hiệu lực:
 - Giao diện Gemini thiết kế lại (13/12/2026): khi xong, chủ dự án gửi thẳng vào phiên Claude chính
   (không qua phiên đánh giá Gemini như ghi chú 12/12); phiên chính kiểm tra, migrate, chạy CI và mở
   PR; merge vẫn theo quy tắc trên.
+- Chốt tính năng để ổn định (20/12/2026): không thêm tính năng mới sau PR #76, #78 và #80; tạm
+  dừng thiết kế lại giao diện đợt B–C, giao lô CV cho nhân viên (`FEAT-004`) và thư mục `apps/web`.
+  Ngoại lệ duyệt ngày 22/12/2026: màn thêm AI ở lần mở đầu, có quét máy tìm mô hình (xem
+  [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)).
 
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 18/12/2026.
+đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `c1ad91a6`, sau PR #80).
 
-- **Đang làm: tiến độ AI trên bảng sàng lọc** (nhánh `claude/ai-progress` từ `main` `e6de7c90`,
-  không migration, không đổi SQL; chủ dự án đồng ý 18/12/2026):
-  - thanh "AI đã xong {x}/{y} hồ sơ ({p}%)" cho đợt việc AI đang chạy của lượt;
-  - dòng của hồ sơ đang chạy ghi bước: "AI bước 1/2: tìm câu trích trong CV", "AI xong bước 1/2,
-    chờ bước 2", "AI bước 2/2: đề xuất mức cho từng tiêu chí", kèm số phút đã chạy;
-  - bước lấy từ bộ nhớ của bộ chạy AI (`AiJobRunner.steps`), không lưu, không có chữ CV; không có
-    phần trăm trong một CV và không hiện tên mô hình.
-  - đã sửa 5 lỗi rà soát (18/12): CV xong bước 2 ghi "AI xong bước 2/2, đang chờ lưu kết quả"
-    thay vì vẫn đếm giờ; CV hỏng ở bước 1 hoặc không có câu trích không ghi "chờ bước 2"; thanh
-    tiến độ không lùi khi có CV mới vào giữa đợt; trình đọc màn hình đọc đúng số trên màn hình;
-    CV chạy theo bộ tiêu chí của hồ sơ cũng hiện bước;
-- **Đã merge (18/12/2026):** PR #69 khung tạo vị trí nhanh, #71 màu thanh bên ở chế độ tối, #72
-  đặt lại mật khẩu, phiên đăng nhập và tên hiển thị (0062), #73 màn tin nhắn hỗ trợ và thông báo
-  chung, #74 thứ tự hàng đợi AI theo từ khóa (G5), #75 CSS tách quy tắc cũ cho giao diện mới.
-- **Đã merge (14–15/12/2026):**
-  - PR #60 (`f53ca037`): log không chứa chữ CV hay bí mật; `pg_dump`/`pg_restore` chạy bằng tiếng
-    Anh và chỉ giữ dòng của chính chương trình.
-  - PR #61 (`7feea123`): sửa 16 lỗi trợ năng ở các màn mới.
-  - PR #62 (`8666fa67`): bảng truy vết yêu cầu `docs/product/TRUY_VET_YEU_CAU.md`.
-  - PR #64 (`3b66b5c9`): lô 100 CV đã đo, ước tính AI một phần trên bảng sàng lọc, ngưỡng AI 2
-    0,40/0,10, README có số liệu thật. CUDA 100/100 CV đạt, 0 lỗi, 92,5 phút, khoảng 54,5 s mỗi
-    CV. CPU 40/40 CV đạt, 0 lỗi, 127,9 phút, p50 192 s mỗi CV. AI trên CPU cần máy không chạy
-    việc nặng khác: 12 lõi bận thì llama-server không khởi động kịp (`AI_START_TIMEOUT`).
-  - PR #65 (`b87f21d2`, 15/12): dọn công cụ, báo cáo và cấu hình của các giai đoạn đã xong và ghi
-    chép demo giữa kỳ; test `tests/auth` mang số giai đoạn đổi tên theo chức năng.
-- **Nhánh Gemini `ui-sketch` (nhận 15/12/2026):** giao diện mới (shadcn, Tailwind, Radix), tạo vị
-  trí nhanh, chat, thông báo chung, âm báo, phân quyền hai lớp, giao lô, giám sát máy trạm, AI
-  Worker qua mạng LAN. Nhánh dựng từ `main` lúc PR #58. Chủ dự án quyết ngày 15/12/2026:
-  - giữ mô hình một máy offline; bỏ AI Worker qua mạng LAN, Tailscale, cầu HTTPS, phần máy trạm,
-    MachineGuid, online, IP và thông báo Windows; giữ đặt lại mật khẩu và thu hồi phiên;
-  - không bớt quyền nào của nhân viên; giao lô hoãn đến sau phần giao diện; `apps/web` làm sau,
-    trong PR riêng; màn "Trung tâm vị trí" để sau;
-  - quản trị viên được xóa hẳn tin nhắn, nhật ký ghi ai và lúc nào, không ghi nội dung;
-  - cách làm: Gemini tự sửa phần giao diện theo file yêu cầu (`YEU_CAU_GEMINI_SUA_LAI.md` trong
-    `.local/batch100-keep`), mỗi phần một nhánh `gemini/*` từ `main`: giao diện mới, hộp thoại
-    tạo vị trí nhanh, âm báo và thông báo nổi, giao diện chat. Claude làm phần cơ sở dữ liệu và
-    bảo mật (PR-A1, PR-A4), rà soát nhánh của Gemini, mở PR và hỏi chủ dự án trước khi merge.
-- **Đang làm: PR-A4, đặt lại mật khẩu, phiên đăng nhập và tên hiển thị** (nhánh
-  `claude/account-admin` từ `main` 720c7bf8, migration `0062_staff_sessions`; quyết định của chủ
-  dự án 15/12/2026):
-  - quản trị viên (`staff.manage`) đặt lại mật khẩu tài khoản khác, không tự đặt lại cho mình
-    (`STAFF_SELF_ACCESS_DENIED`); mật khẩu mới theo chính sách, băm như lúc tạo tài khoản, ngoài
-    khóa ghi; mọi phiên của người đó đóng; nhật ký không có mật khẩu; không hiện lại gì;
-  - xem phiên của một tài khoản (bắt đầu, hết hạn, trạng thái, lý do kết thúc; không IP, không tên
-    máy, không "lần cuối dùng"), thu hồi một phiên hoặc mọi phiên; phiên ghi lý do kết thúc
-    (`logout`, `revoked`, `password_reset`, `account_changed`, `replaced`, `restore`);
-  - tên hiển thị không bắt buộc (NULL thì hiện tên đăng nhập), quản trị viên đặt khi tạo và sửa,
-    kể cả tên của chính mình; lưu tài khoản chỉ đóng phiên khi đổi vai trò hoặc trạng thái;
-  - đã xong: migration, API, giao diện (màn Tài khoản nhân viên, nút tài khoản, Cài đặt), test
-    (`tests/auth/test_staff_sessions.py`, `tests/python/test_staff_account_contracts.py`,
-    `tests/staff-accounts-view.mjs`), tài liệu;
-  - 17/12/2026: đã sửa theo lần rà soát (đặt lại mật khẩu xóa bộ đếm đăng nhập của tên đó; so cả
-    hai cờ hoạt động; đổi tên ghi nhật ký `staff-rename`; ràng buộc tên hiển thị chặn đủ Cf; thu
-    hồi mọi phiên khi chưa rõ kết quả vẫn có nút thử lại; tiêu điểm giữ khi đang chờ; test thêm),
-    và ghi rõ rủi ro: chưa có tự đổi mật khẩu hay bắt đổi ở lần đăng nhập sau, người đặt lại vẫn
-    biết mật khẩu; khôi phục bản cũ làm mật khẩu đã đặt lại dùng được trở lại;
-  - việc tiếp: mở PR (lớn, CI trên GitHub), chờ Codex, hỏi chủ dự án trước khi merge.
-    Để sau: tự đổi mật khẩu và bắt đổi ở lần đăng nhập sau (cột mới, migration sau), hỏi lại mật
-    khẩu trước khi đặt lại cho quản trị viên, liệt kê tài khoản đã đặt lại khi khôi phục; tên hiển
-    thị trong chat, lịch sử và chủ công ty; làm mới nút tài khoản ngay khi tự đổi tên.
-- **Trước đó: PR-A1, hộp thư nội bộ và thông báo chung** (đã merge, PR #66, `0061_staff_chat`):
-  - mỗi nhân viên có một hộp thư với quản trị viên, tạo khi gửi tin đầu tiên; nhân viên chỉ thấy
-    hộp thư của mình, quản trị viên thấy và trả lời mọi hộp thư; tin 1–2000 ký tự, không sửa;
-  - tin có thể gắn một hồ sơ ứng tuyển người gửi đang mở được; tin gắn hồ sơ nằm trong phạm vi
-    riêng tư của hồ sơ nên mọi đường xóa ứng viên đều xóa nó; người đọc không còn quyền chỉ thấy
-    mã `unavailable`, không thấy tên;
-  - thông báo chung do quản trị viên đăng, lưu trữ, xóa; mọi người đánh dấu đã đọc; đếm chưa đọc
-    để giao diện hỏi định kỳ (không dùng SSE); danh sách chia trang, mới nhất trước, trang sau hỏi
-    bằng `next_before` của trang trước (`before_at`, `before_id`) nên đọc được mọi thông báo;
-  - quản trị viên xóa tin nhắn hay thông báo thì ghi vào hàng rào riêng tư (loại
-    `message_deletion`, `announcement_deletion`, chỉ mã và thời điểm; quyết định của chủ dự án
-    15/12/2026): khôi phục bản sao lưu cũ hơn sẽ xóa lại chúng và giữ khóa gửi của người gửi;
-    lần xóa như vậy cũng làm bản sao trước nâng cấp hết hạn như xóa ứng viên (bản trước 0061
-    không đọc được hai loại mới); hộp xác nhận khôi phục, `README.txt` và hướng dẫn đã nói rõ;
-  - đã merge 16/12/2026 (PR #66, `131261d0`); PR-A4 nối tiếp ở trên.
-- **Chờ chủ dự án:**
-  - merge PR #63 (file giao việc Gemini `docs/process/GIAO_VIEC_GEMINI.md`; Codex không góp ý);
-  - thử sao lưu, xóa, khôi phục trên bản cài thật; chạy `release.yml`; giữ hay bỏ bản portable
-    (`PACKAGING.md` mục 15); máy Windows sạch; test đầu-cuối `tests/ui/m1-evaluation.spec.ts`; thử
-    trợ năng trong trình duyệt ở 1280×800 và 1024×768; đổi mật khẩu tài khoản demo đã lộ.
-- **Sau các merge:** cập nhật các dòng MỘT PHẦN trong bảng truy vết (OWN-4, REP-003, AI-010,
-  SEC-008, QAL-005).
-- Bằng chứng đo (báo cáo lô, 100 CV tổng hợp, sweep ngưỡng) ở `.local/batch100-keep` của worktree
-  `project-audit-codex-review-535c72`; mọi nhánh đã đẩy lên GitHub.
+- **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
+  sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
+  đóng gói và chốt tài liệu sản phẩm.
+- **Ngoại lệ đang làm (duyệt 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai mô
+  hình đã có trên máy; bộ cài hiện tiếng Việt. Nhánh `gemini/first-run-ai` từ `c1ad91a6`, chưa mở PR.
+- **Ba phần tạm dừng** (chi tiết ở
+  [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
+  - thiết kế lại từng màn hình theo giao diện mới (đợt B và C): đã merge token v2 (PR #67, bật bằng
+    `data-ui="v2"`), component nguyên thủy shadcn (PR #70, để riêng) và CSS khoanh vùng quy tắc cũ
+    (PR #75, #77, theo dấu `data-cv-screen`), nhưng chưa màn hình nào chuyển sang dùng;
+  - giao lô CV cho nhân viên (`FEAT-004`): chưa có gì trên `main`;
+  - thư mục `apps/web`: mã Next.js cũ nằm lại trong repo, không dùng và nằm ngoài bộ cài desktop.
+- **Chờ chủ dự án:** xem mục "Việc của chủ dự án" cuối tệp.
 
 ## Đã xong
 
@@ -252,12 +186,56 @@ cài riêng từng máy bằng `uv run python -m scripts.gpu_backend install`.
 
 Mỗi PR có test, một lượt rà soát độc lập và kiểm tra đầy đủ ở máy (format, lint, tsc, mypy,
 migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI thật chạy trên
-`main` sau mỗi đợt và đều xanh. Head schema hiện tại: `0057_fairness_check`.
+`main` sau mỗi đợt và đều xanh. Head schema cuối đợt này: `0057_fairness_check`.
+
+### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80; 14/12–21/12/2026)
+
+PR #63 vẫn còn mở; PR #79 đã đóng không merge. Head schema hiện tại: `0064_password_change`.
+
+- PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
+  `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
+  chương trình.
+- PR #61 (`7feea123`, 14/12): sửa 16 lỗi trợ năng ở các màn hình thêm sau demo giữa kỳ
+  (`apps/desktop/src/focus.ts`, vùng thông báo trực tiếp).
+- PR #62 (`8666fa67`, 14/12): bảng truy vết yêu cầu `docs/product/TRUY_VET_YEU_CAU.md`, biên bản
+  quét phụ thuộc và cập nhật `STATUS.md`.
+- PR #64 (`3b66b5c9`, 14/12): nâng trần lô sàng lọc lên 100 CV, công cụ đo `scripts/batch100.py`,
+  ước tính AI một phần trên bảng sàng lọc, hạ ngưỡng AI 2 xuống 0,40/0,10 và ghi số đo thực tế vào
+  `README.md` (CUDA 100/100 CV đạt, CPU 40/40 CV đạt; migration `0060_screening_board_v3`).
+- PR #65 (`b87f21d2`, 15/12): dọn công cụ, báo cáo và cấu hình các giai đoạn đã xong cùng ghi chép
+  demo giữa kỳ; đổi tên test `tests/auth` theo chức năng.
+- PR #66 (`131261d0`, 16/12): hộp thư nội bộ nhân viên – quản trị viên và thông báo chung của trung
+  tâm kèm hàng rào xóa (migration `0061_staff_chat`).
+- PR #67 (`fb685e04`, 16/12): token thiết kế v2 và tùy chọn hiển thị, bật thử dưới `data-ui="v2"`.
+- PR #68 (`720c7bf8`, 16/12): âm báo offline và ngăn thông báo nổi có hỗ trợ trợ năng
+  (`apps/desktop/src/notifications/`, chưa nối vào màn hình chính).
+- PR #69 (`4ce1d5e7`, 18/12): hộp thoại tạo vị trí nhanh theo từng bước, mỗi bước có khóa riêng.
+- PR #70 (`d624e732`, 17/12): bộ component nguyên thủy shadcn cho đợt thiết kế lại, tách biệt khỏi
+  các màn hình hiện tại.
+- PR #71 (`df88e6a4`, 18/12): sửa tương phản mục đang chọn ở thanh bên và dòng thay đổi khi so sánh
+  trong chế độ tối.
+- PR #72 (`19086a5b`, 18/12): quản trị viên đặt lại mật khẩu tài khoản khác, xem và thu hồi phiên
+  đăng nhập, đặt tên hiển thị (migration `0062_staff_sessions`).
+- PR #73 (`b8c1e366`, 18/12): màn hình hộp thư nội bộ và thông báo chung kèm tự hỏi định kỳ số chưa
+  đọc.
+- PR #74 (`ac0ad996`, 18/12): thứ tự hàng đợi AI theo từ khóa cho lượt sàng lọc (G5; không lưu,
+  không hiện điểm và không đổi thứ tự bảng xếp hạng).
+- PR #75 (`e6de7c90`, 18/12): khoanh vùng quy tắc thẻ CSS cũ để các màn thiết kế lại bắt đầu từ bộ
+  chữ sạch.
+- PR #76 (`d9cea9b7`, 21/12): tiến độ AI trên bảng sàng lọc gồm số lượng theo đợt và bước đang chạy
+  của từng CV (`AiJobRunner.steps`, không migration).
+- PR #77 (`3d910629`, 21/12): khoanh vùng nốt quy tắc thẻ CSS cũ trong `workspace.css` và
+  `details.css`, sửa các điểm nhỏ sau PR #75. `screens.css`, `reference-live.css` và CSS riêng từng
+  màn chưa khoanh vùng (xem ghi chú trong `packages/ui/src/index.tsx`).
+- PR #78 (`50ba2f3d`, 21/12): mục Sức khỏe bộ tiêu chí trong Báo cáo với số đếm thô theo từng tiêu
+  chí (migration `0063_rubric_health`).
+- PR #80 (`c1ad91a6`, 21/12): bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp sau khi quản trị viên
+  đặt lại và tự đổi mật khẩu trong Cài đặt (migration `0064_password_change`).
 
 ## Còn lại
 
-Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`. Thứ tự dưới đây là thứ tự
-sẽ làm; mỗi mục một PR.
+Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên `main`; cập nhật 22/12/2026. Mục 1–5
+đã xong, còn phần thiếu của mục 6–8.
 
 ### 1. Tài liệu và giấy phép (xong, PR #36)
 
@@ -293,12 +271,20 @@ sẽ làm; mỗi mục một PR.
   trang, tiêu chí bắt buộc, tổng và khuyến nghị do máy chủ tính, phiên bản bộ tiêu chí, người
   chấm và thời điểm in. Ứng dụng không ghi tệp nào, nên không để lại bản xuất trên máy.
 
-### 5. Lô 100 CV và đo tài nguyên (phase 32, 44)
+### 5. Lô 100 CV và đo tài nguyên (phase 32, 44) (xong, PR #64)
 
-- Trần một lượt sàng lọc hiện là 50 CV; nâng lên 100.
-- Sinh 100 CV PDF tổng hợp; script chạy cả lô qua API thật, ghi thời gian, lỗi, trích dẫn và đỉnh
-  bộ nhớ của cả cây tiến trình (PostgreSQL, API, llama-server, desktop); ghi thêm VRAM khi chạy
-  GPU.
+- Trần một lượt sàng lọc đã nâng từ 50 lên 100 CV trong `infra/config/standalone.json`;
+  `scripts/batch100_cvs.py` sinh 100 CV PDF tổng hợp có nhãn, `scripts/batch100.py` và
+  `scripts/batch100_probe.py` chạy cả lô qua API thật và đo thời gian, trích dẫn, đỉnh RAM (chống
+  đếm trùng trang dùng chung) và VRAM.
+- Kết quả ghi trong `README.md` (mục "Hiệu năng đo thực tế"): CUDA 100/100 CV đạt (0 lỗi, 92,5
+  phút, trung vị 54,5 s/CV, RAM đỉnh 3.893,8 MiB, VRAM đỉnh 3.383 MiB); CPU 40/40 CV đạt (0 lỗi,
+  127,9 phút, trung vị 192,3 s/CV, RAM đỉnh 4.054,5 MiB). Lưu ý `batch100.py` đo PostgreSQL, API
+  và `llama-server`, chưa mở cửa sổ desktop.
+- Đã hạ ngưỡng xác suất AI 2 xuống 0,40 (giữ margin 0,10) và thêm ước tính AI một phần trên bảng
+  sàng lọc.
+- Bằng chứng đo (báo cáo lô, 100 CV tổng hợp, sweep ngưỡng) nằm ngoài git, ở `.local/batch100-keep`
+  của worktree `project-audit-codex-review-535c72`; đừng xóa worktree này khi chưa chép ra chỗ khác.
 
 ### 6. Đóng gói và bộ cài (phase 34–36, 40) (phần mã đã xong; còn việc chờ chủ dự án)
 
@@ -358,27 +344,35 @@ sẽ làm; mỗi mục một PR.
 - Quét lỗ hổng phụ thuộc: xong ở PR #49 (OSV cho `uv.lock` và `Cargo.lock`, `npm audit`), quét
   lại ngày 13/12/2026; kết quả, từng thông báo và ngoại lệ (glib 0.18 chỉ Linux, hai crate không
   còn bảo trì) ghi ở [DEPENDENCY_SCAN.md](DEPENDENCY_SCAN.md). Chưa có bước quét tự động trong CI.
-- Rà log không chứa chữ CV hay bí mật: đang làm ở nhánh `claude/log-safety`, chưa merge.
-- Rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768): đang làm ở nhánh
-  `claude/a11y-new-screens`, chưa merge.
+- Rà log không chứa chữ CV hay bí mật: phần chính đã xong ở PR #60 (`f53ca037`; `safe_logging.py`,
+  `tool_log.py` lọc log API, AI runner, `standalone-error.log` và `pg_dump`/`pg_restore`, kiểm
+  bằng `tests/python/test_safe_logging.py`). Còn lại: bài khói chạy một lượt AI với runtime thật
+  rồi quét nhật ký riêng của `llama-server` trong `tmp\`.
+- Rà trợ năng các màn hình mới (bàn phím, focus, 1280×800 và 1024×768): đã sửa 16 lỗi trong mã ở
+  PR #61 (`7feea123`) và tương phản chế độ tối ở PR #71. Còn lại: chủ dự án thử trực tiếp trên
+  trình duyệt hoặc cửa sổ Windows thật ở 1280×800 và 1024×768 cho các màn sau 04/12 và các màn mới
+  (PR #69, #72, #73, #78, #80).
 - Đã có: hướng dẫn sử dụng (`docs/guide/HUONG_DAN_SU_DUNG.md`) và hướng dẫn vận hành
   (`docs/guide/HUONG_DAN_VAN_HANH.md`: cài, dữ liệu nằm đâu, mô hình AI, GPU, nâng cấp, xóa dữ
   liệu, sao lưu và khôi phục, sự cố).
-- Bảng truy vết yêu cầu → mã/test/bằng chứng (xong, 13/12/2026):
+- Bảng truy vết yêu cầu → mã/test/bằng chứng (cập nhật 22/12/2026 theo `main` tại `c1ad91a6`):
   [TRUY_VET_YEU_CAU.md](../product/TRUY_VET_YEU_CAU.md), một dòng cho mỗi ID trong ACCEPTANCE_LEDGER
-  (93 ID: 47 XONG, 18 MỘT PHẦN, 2 CHỜ CHỦ DỰ ÁN, 15 BỎ, 1 KHÔNG CHẠY, 10 QUY TRÌNH) và một bảng
-  phụ cho các yêu cầu không có ID gốc. `scripts/traceability_check.py` kiểm bảng và các liên kết
-  trong `docs/product`, `docs/process`; CI chạy nó qua `tests/python/test_traceability.py`.
+  (93 ID: 48 XONG, 17 MỘT PHẦN, 2 CHỜ CHỦ DỰ ÁN, 15 BỎ, 1 KHÔNG CHẠY, 10 QUY TRÌNH) và bảng phụ
+  24 dòng (23 XONG, 1 CHỜ CHỦ DỰ ÁN) cho các yêu cầu không có ID gốc. `scripts/traceability_check.py`
+  kiểm bảng và các liên kết trong `docs/product`, `docs/process`; CI chạy nó qua
+  `tests/python/test_traceability.py`.
 - Kiểm định trên máy Windows sạch, ngắt mạng (bộ cài, và bản portable nếu giữ): chờ chủ dự án, cần
   bộ cài tải về được (mục 6) và máy hoặc VM sạch.
 
 ## Cách làm tiếp
 
-Làm lần lượt các mục ở phần "Còn lại", từ mục 1. Mỗi mục là một nhánh và một PR:
+Từ 20/12/2026 đã chốt tính năng: chỉ sửa lỗi, kiểm thử, đóng gói và tài liệu. Làm tiếp phần còn
+thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) để sau đợt chốt này. Mỗi việc là một
+nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0061`); mỗi
-   migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0064`,
+   `0064_password_change`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua
@@ -419,6 +413,11 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 ## Việc của chủ dự án
 
 - Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây (chưa có xác nhận đã đổi).
+- Quyết định PR #63 (tệp giao việc Gemini lập ngày 14/12): một số việc trong đó (G-1, G-8, G-9) là
+  tính năng mới, trái với quyết định chốt tính năng, nên đóng hoặc sửa lại trước khi merge.
+- Thử sao lưu, xóa, khôi phục trên bản cài thật (mục 3 phần "Còn lại").
+- Thử trợ năng trực tiếp ở 1280×800 và 1024×768 cho các màn sau 04/12 và các màn của PR #69, #72,
+  #73, #78, #80 (mục 8 phần "Còn lại").
 - Quyết định có chạy `release.yml` bằng tay để có bộ cài tải về không (artifact công khai, giữ 14
   ngày).
 - Chốt giữ hay bỏ bản portable và trả lời các câu ở mục 15 của
