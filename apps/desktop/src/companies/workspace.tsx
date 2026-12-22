@@ -24,7 +24,6 @@ export function CompanyWorkspace({
   onSelect,
   blocked,
   presentation = "companies",
-  onCreatePosition,
   positionRequest,
   onPositionRequestTaken,
 }: {
@@ -34,7 +33,6 @@ export function CompanyWorkspace({
   onSelect: (id: string | null) => void;
   blocked: boolean;
   presentation?: "companies" | "positions";
-  onCreatePosition?: ((companyId: string) => void) | undefined;
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
 }) {
@@ -165,7 +163,6 @@ export function CompanyWorkspace({
                   canWrite={canWrite}
                   actionProps={actionProps}
                   onOpen={open}
-                  onCreatePosition={canWrite ? onCreatePosition : undefined}
                 />
               )}
               {company && (

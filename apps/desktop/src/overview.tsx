@@ -222,6 +222,7 @@ export function OverviewDesk({
           rows={rows}
           pendingRows={pendingRows}
           counts={summary?.assessments ?? null}
+          aiCompleted={summary?.ai_jobs.completed ?? null}
           navigate={navigate}
           openReview={openReview}
           onRetry={handleRetry}

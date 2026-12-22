@@ -318,6 +318,7 @@ export function QuickSearchDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  openedScreenRef.current = true;
                   onNavigate(target.id);
                   onOpenChange(false);
                   setSearchTerm("");

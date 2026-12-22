@@ -3,7 +3,6 @@ import {
   IconBriefcase2,
   IconCheck,
   IconEye,
-  IconPlus,
 } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -24,14 +23,12 @@ export function CompanyDetailCard({
   canWrite = true,
   actionProps,
   onOpen,
-  onCreatePosition,
 }: {
   company: Company;
   owners: CompanyOwner[];
   canWrite?: boolean;
   actionProps: (kind: CompanyActionKind) => CompanyActionButtonProps;
   onOpen: (kind: CompanyActionKind) => void;
-  onCreatePosition?: ((companyId: string) => void) | undefined;
 }) {
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere]">
@@ -184,19 +181,6 @@ export function CompanyDetailCard({
           >
             Xem vị trí tuyển dụng
           </a>
-          {canWrite && !company.archived_at && onCreatePosition && (
-            <Button
-              type="button"
-              size="default"
-              variant="default"
-              onClick={() => {
-                onCreatePosition(company.id);
-              }}
-            >
-              <IconPlus className="size-4" aria-hidden="true" />
-              Tạo vị trí mới
-            </Button>
-          )}
         </div>
       </section>
     </div>

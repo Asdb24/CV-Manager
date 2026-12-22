@@ -60,6 +60,7 @@ export function PendingQueueCard({
   rows,
   pendingRows,
   counts,
+  aiCompleted,
   navigate,
   openReview,
   onRetry,
@@ -72,6 +73,8 @@ export function PendingQueueCard({
     ReportSummary["assessments"],
     "not_assessed" | "total_unknown" | "scored"
   > | null;
+  /** Finished AI proposals in the whole scope; null while the summary is unread. */
+  aiCompleted: number | null;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
   onRetry: () => void;
@@ -212,7 +215,9 @@ export function PendingQueueCard({
             <p className="m-0 text-sm text-muted-foreground">
               {rows.length === 0
                 ? "Chưa có hồ sơ ứng tuyển nào. Mở mục Ứng viên để tạo hồ sơ ứng tuyển mới."
-                : "Không có hồ sơ nào trong bộ lọc này."}
+                : queueTab === "ai" && aiCompleted !== 0
+                  ? "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây. Mở mục Báo cáo để xem toàn bộ."
+                  : "Không có hồ sơ nào trong bộ lọc này."}
             </p>
             <Button
               variant="outline"

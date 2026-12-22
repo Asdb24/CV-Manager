@@ -3196,3 +3196,58 @@ test("a quick-search result opens its position, in this company or another, and 
   await expect(heading("Vị trí hiện có Công ty Beta")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a quick-search result refused by an unconfirmed command says so when the screen opens", async ({
+  page,
+}) => {
+  const { errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-beta",
+      permissions: ["position.read", "position.write"],
+      appearance: "reference",
+      role: "recruiter",
+    },
+    {
+      onArchivePosition: async (route) => {
+        await json(route, 503, {
+          code: "TEMPORARY_FAILURE",
+          message: "Máy chủ chưa xác nhận lưu trữ vị trí.",
+        });
+      },
+    },
+  );
+  await page
+    .getByRole("button", { name: /Vị trí hiện có Công ty Beta/u })
+    .click();
+  await page
+    .getByRole("button", { name: "Lưu trữ vị trí", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Xác nhận lưu trữ vị trí", exact: true })
+    .click();
+  await expect(
+    page.getByText("Máy chủ chưa xác nhận lưu trữ vị trí.").first(),
+  ).toBeVisible();
+
+  await page.evaluate(() => {
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
+  });
+  await expect(
+    page.getByRole("button", { name: /Vị trí hiện có Alpha/u }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    window.quickPositionProbe.openPosition("comp-beta", "pos-other");
+  });
+  await expect(
+    page.getByText("Chưa mở được vị trí vừa chọn vì thao tác trước chưa xong", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("article")
+      .getByRole("heading", { name: "Vị trí hiện có Công ty Beta" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});

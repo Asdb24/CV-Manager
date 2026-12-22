@@ -1,7 +1,10 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { DraftSnapshot, PositionOpenRequest } from "./workspace-store";
 
-/** Opens the position another screen asked for, under the same rules as a click in the list. */
+/**
+ * Opens the position another screen asked for, under the same rules as a click in the list.
+ * Returns true while a refused request is still unanswered: the user has opened no position since.
+ */
 export function usePositionOpenRequest({
   openRequest,
   onOpenRequestTaken,
@@ -12,7 +15,6 @@ export function usePositionOpenRequest({
   dirty,
   restoredRef,
   focusSelectedHeadingRef,
-  onBlocked,
   onOpen,
   onRefresh,
 }: {
@@ -25,10 +27,13 @@ export function usePositionOpenRequest({
   dirty: boolean;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   focusSelectedHeadingRef: RefObject<boolean>;
-  onBlocked: (message: string) => void;
   onOpen: (positionId: string) => void;
   onRefresh: () => void;
-}) {
+}): boolean {
+  // Its own state: a load or a settled command clears the shared message.
+  const [refusedOn, setRefusedOn] = useState<{
+    selected: string | null;
+  } | null>(null);
   const handled = useRef<PositionOpenRequest | null>(null);
   // Runs after every render; the ref takes each request once.
   useEffect(() => {
@@ -42,11 +47,10 @@ export function usePositionOpenRequest({
     handled.current = openRequest;
     onOpenRequestTaken?.();
     if (selectionLocked) {
-      onBlocked(
-        "Chưa mở được vị trí vừa chọn vì thao tác trước chưa xong. Hãy mở vị trí đó từ danh sách sau khi thao tác xong.",
-      );
+      setRefusedOn({ selected });
       return;
     }
+    setRefusedOn(null);
     if (openRequest.positionId !== selected) {
       // Until the saved records are read, only the restored snapshot knows whether the draft is saved.
       const unsaved = restoredRef.current?.dirty ?? dirty;
@@ -62,4 +66,5 @@ export function usePositionOpenRequest({
     }
     focusSelectedHeadingRef.current = true;
   });
+  return refusedOn !== null && refusedOn.selected === selected;
 }

@@ -330,7 +330,7 @@ export function usePositionWorkspace({
     };
   }, []);
 
-  usePositionOpenRequest({
+  const openRequestRefused = usePositionOpenRequest({
     openRequest,
     onOpenRequestTaken,
     companyId,
@@ -340,7 +340,6 @@ export function usePositionWorkspace({
     dirty: draft.dirty || draft.aiDraft !== null,
     restoredRef: restored,
     focusSelectedHeadingRef,
-    onBlocked: setMessage,
     onOpen: (id) => {
       resetEditorState();
       resetStatusBanners();
@@ -525,6 +524,7 @@ export function usePositionWorkspace({
     !!position?.archived_at;
 
   return {
+    openRequestRefused,
     canRead,
     canQuickCreate,
     canWrite,

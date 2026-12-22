@@ -630,7 +630,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   assertNoVietnameseInFontMono(readyHtml, "ErasureDueView");
 });
 
-test("Company screens render data-cv-screen, staffLabel, optional onCreatePosition, and all states", () => {
+test("Company screens render data-cv-screen, staffLabel, and all states", () => {
   const access = makeAccess({
     identityOverrides: {
       login_name: "admin.ha",
@@ -743,7 +743,7 @@ test("Company screens render data-cv-screen, staffLabel, optional onCreatePositi
   assertNoVietnameseInFontMono(listDataHtml, "CompanyListView");
 
   const btnProps = () => ({ disabled: false, "aria-describedby": undefined });
-  const detailWithoutCreate = render(
+  const detailHtml = render(
     h(CompanyDetailCard, {
       company: sampleCompany({ contact_email: null, contact_phone: null }),
       owners: OWNERS,
@@ -752,25 +752,8 @@ test("Company screens render data-cv-screen, staffLabel, optional onCreatePositi
       onOpen: noop,
     }),
   );
-  assert.equal(
-    detailWithoutCreate.includes("Tạo vị trí mới"),
-    false,
-    "onCreatePosition omitted must hide 'Tạo vị trí mới'",
-  );
-  assert.ok(detailWithoutCreate.includes("Xem vị trí tuyển dụng"));
-  assertNoVietnameseInFontMono(detailWithoutCreate, "CompanyDetailCard");
-
-  const detailWithCreate = render(
-    h(CompanyDetailCard, {
-      company: sampleCompany(),
-      owners: OWNERS,
-      canWrite: true,
-      actionProps: btnProps,
-      onOpen: noop,
-      onCreatePosition: noop,
-    }),
-  );
-  assert.ok(detailWithCreate.includes("Tạo vị trí mới"));
+  assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
+  assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
 
   const conflictFormHtml = render(
     h(CompanyForm, {

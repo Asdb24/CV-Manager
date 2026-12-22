@@ -14,7 +14,6 @@ export function CompanyArea({
   onSelect,
   showIdentity = true,
   presentation = "companies",
-  onCreatePosition,
   positionRequest,
   onPositionRequestTaken,
 }: {
@@ -23,7 +22,6 @@ export function CompanyArea({
   onSelect: (id: string | null) => void;
   showIdentity?: boolean;
   presentation?: "companies" | "positions";
-  onCreatePosition?: ((companyId: string) => void) | undefined;
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
 }) {
@@ -66,7 +64,6 @@ export function CompanyArea({
         onSelect={onSelect}
         blocked={!!snapshot.message}
         presentation={presentation}
-        onCreatePosition={onCreatePosition}
         positionRequest={positionRequest}
         onPositionRequestTaken={onPositionRequestTaken}
       />

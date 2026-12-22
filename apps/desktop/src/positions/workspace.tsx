@@ -415,6 +415,17 @@ export function PositionWorkspace({
       className="grid min-w-0 gap-4"
     >
       {companyHeaderRow}
+      {ws.openRequestRefused && (
+        <UiStateNotice
+          kind="info"
+          className="my-0"
+          title="Chưa mở được vị trí vừa chọn vì thao tác trước chưa xong"
+        >
+          <p className="m-0 text-sm text-muted-foreground">
+            Hãy mở vị trí đó từ danh sách sau khi thao tác xong.
+          </p>
+        </UiStateNotice>
+      )}
       {ws.message && (
         <UiStateNotice kind="error" className="my-0" title={ws.message} />
       )}

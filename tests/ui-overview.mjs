@@ -474,3 +474,50 @@ test("OverviewDesk lists waiting applications even when a full page of scored ro
     view.unmount();
   }
 });
+
+test("the AI tab never says there is no finished proposal when the summary counts some", async () => {
+  setBlindScoring(false);
+  for (const [completed, expected] of [
+    [3, "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây"],
+    [0, "Không có hồ sơ nào trong bộ lọc này."],
+  ]) {
+    const summary = sampleSummary();
+    const session = fakeSession(async (apiPath) =>
+      apiPath === "/staff/v1/reports/summary"
+        ? {
+            response: { ok: true, status: 200 },
+            data: { ...summary, ai_jobs: { ...summary.ai_jobs, completed } },
+          }
+        : {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              constraints: { page_size: 25, max_page_size: 100 },
+              items: sampleRows().map((row) => ({
+                ...row,
+                ai_job_state: null,
+              })),
+            },
+          },
+    );
+    const view = mount(OverviewDesk, {
+      session,
+      navigate: () => {},
+      openReview: () => {},
+    });
+    try {
+      const tab = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Có đề xuất AI",
+        );
+      await view.waitFor(() => tab() && view.find((n) => n.type === "table"));
+      tab().props.onClick();
+      await view.waitFor(() => view.text().includes(expected));
+    } finally {
+      view.unmount();
+    }
+  }
+});
