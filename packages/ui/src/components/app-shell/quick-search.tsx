@@ -54,6 +54,7 @@ export function QuickSearchDialog({
 }: QuickSearchDialogProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  const openedScreenRef = useRef(false);
   const searchOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const resolvedQuickRoutes: readonly AppQuickRoute[] =
     quickRoutes && quickRoutes.length > 0
@@ -105,6 +106,7 @@ export function QuickSearchDialog({
   }, [open, resolvedActiveIndex]);
 
   const selectSearchHit = (hit: AppSearchHit) => {
+    openedScreenRef.current = true;
     hit.onSelect();
     onOpenChange(false);
     setSearchTerm("");
@@ -148,7 +150,19 @@ export function QuickSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-cv-screen="" className="max-w-xl">
+      <DialogContent
+        data-cv-screen=""
+        className="max-w-xl"
+        onCloseAutoFocus={(event) => {
+          // Dismissed: back to the search button. A chosen result: the new screen's title.
+          if (!openedScreenRef.current) return;
+          openedScreenRef.current = false;
+          event.preventDefault();
+          document
+            .querySelector<HTMLElement>("#workspace-main h1")
+            ?.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Tìm nhanh</DialogTitle>
           <DialogDescription>

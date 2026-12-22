@@ -437,7 +437,7 @@ export function ReviewScreen({
               actions={back}
             />
           ) : record && shown ? (
-            <div data-cv-legacy="" className="flex min-h-0 flex-auto flex-col">
+            <div className="flex min-h-0 flex-auto flex-col">
               <PdfPane
                 key={record.id}
                 session={session}

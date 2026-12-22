@@ -168,3 +168,13 @@ html[data-reduced-motion="true"] .cv-donut-arc,
 html[data-reduced-motion="true"] .cv-shell-nav-indicator {
   transition: none;
 }
+
+/* An unknown level is hatched, never drawn as 0. */
+.score-unknown-hatch {
+  border: 1px dashed var(--muted-foreground);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in oklch, var(--muted-foreground) 32%, transparent) 4px 6px
+  );
+}

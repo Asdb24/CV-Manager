@@ -80,11 +80,13 @@ export function SettingsSection({
   const mandatorySessionId = sessionId ?? null;
   return (
     <>
-      <header className="work-heading">
-        <div>
-          <h1 tabIndex={-1}>{staffLabels.settings}</h1>
-          <p>Xem tài khoản, quyền và nơi lưu dữ liệu của phiên làm việc.</p>
-        </div>
+      <header data-cv-screen="" className="mb-5 min-w-0 space-y-1 pt-2">
+        <h1 tabIndex={-1} className="m-0 text-2xl font-bold text-foreground">
+          {staffLabels.settings}
+        </h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          Xem tài khoản, quyền và nơi lưu dữ liệu của phiên làm việc.
+        </p>
       </header>
       <section className="settings-form paper-panel">
         <h2>Phiên làm việc</h2>

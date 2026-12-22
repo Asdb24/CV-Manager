@@ -250,7 +250,7 @@ export function CandidatePdfs({
               {canWrite && limits && (
                 <>
                   <input
-                    className="sr-only"
+                    className="sr-only w-px! min-w-0! p-0!"
                     type="file"
                     accept=".pdf,application/pdf"
                     multiple

@@ -33,7 +33,7 @@ export function ScoreBar({
 
   return (
     <div
-      className="sticky bottom-0 z-[2] mt-2 grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius-card)] border border-border bg-[color-mix(in_oklab,var(--muted)_88%,var(--card))] px-3.5 py-3 shadow-[var(--shadow-card)] forced-colors:border-[CanvasText]"
+      className="sticky bottom-0 z-[12] mt-2 grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius-card)] border border-border bg-[color-mix(in_oklab,var(--muted)_88%,var(--card))] px-3.5 py-3 shadow-[var(--shadow-card)] forced-colors:border-[CanvasText]"
       role="group"
       aria-label="Tổng điểm và lưu đánh giá"
     >

@@ -71,7 +71,7 @@ export * from "./presentation";
  *   .logo-mark > svg);
  * - per-screen apps/desktop/src/<screen>/style.css (12 files, 4,108 lines, 208 bare-tag-subject
  *   selectors incl. support/style.css [308 lines, 3 bare-tag] and announcements/style.css
- *   [195 lines, 0 bare-tag] from PR #73), plus 4 auxiliary screen CSS files (overview.css,
+ *   [195 lines, 0 bare-tag] from PR #73), plus 4 auxiliary screen CSS files, since removed (overview.css,
  *   candidates/reference-profile.css, companies/reference-layout.css,
  *   positions/reference-details.css: 539 lines, 41 bare-tag-subject), these legacy rules
  *   stay as they are until the screens move to the new interface in the future.

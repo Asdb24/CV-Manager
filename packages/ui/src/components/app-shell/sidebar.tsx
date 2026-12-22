@@ -98,6 +98,7 @@ export interface SidebarNavContentProps {
   account: string | null | undefined;
   role: string | undefined;
   connection: string | undefined;
+  connectionLost?: boolean | undefined;
   onNavigate: (next: StaffRoute) => void;
   onOpenLogout: () => void;
   closeDrawer?: () => void;
@@ -111,6 +112,7 @@ export function SidebarNavContent({
   account,
   role,
   connection,
+  connectionLost = false,
   onNavigate,
   onOpenLogout,
   closeDrawer,
@@ -176,11 +178,11 @@ export function SidebarNavContent({
       <nav
         aria-label="Điều hướng chính"
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 pb-5",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-3",
           isCompact ? "px-1" : "px-3",
         )}
       >
-        <div ref={navContainerRef} className="relative pb-3">
+        <div ref={navContainerRef} className="relative pb-1">
           {/* GPU-composited gliding active sidebar indicator */}
           <div
             ref={indicatorRef}
@@ -203,13 +205,13 @@ export function SidebarNavContent({
             />
           </div>
 
-          <div className={cn(isCompact ? "space-y-3.5" : "space-y-5")}>
+          <div className={cn(isCompact ? "space-y-3.5" : "space-y-3")}>
             {visibleGroups.map((group) => (
               <div
                 key={group.title}
                 className={cn(
                   "relative z-10",
-                  isCompact ? "space-y-0" : "space-y-1.5",
+                  isCompact ? "space-y-0" : "space-y-0.5",
                 )}
               >
                 <p
@@ -218,7 +220,7 @@ export function SidebarNavContent({
                     "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
                     isCompact
                       ? "max-h-0 pb-0 opacity-0"
-                      : "max-h-6 pb-1 opacity-100",
+                      : "max-h-6 pb-0.5 opacity-100",
                   )}
                 >
                   {group.title}
@@ -226,7 +228,7 @@ export function SidebarNavContent({
                 <ul
                   className={cn(
                     "m-0 list-none p-0",
-                    isCompact ? "space-y-1.5" : "space-y-2",
+                    isCompact ? "space-y-1.5" : "space-y-0.5",
                   )}
                 >
                   {group.items.map((item) => {
@@ -375,17 +377,37 @@ export function SidebarNavContent({
 
       <div
         className={cn(
-          "shrink-0 space-y-3 border-t border-sidebar-border bg-sidebar shadow-[0_-4px_14px_-6px_rgb(14_20_43_/_0.12)] dark:shadow-[0_-6px_18px_-6px_rgb(0_0_0_/_0.6)]",
+          "shrink-0 space-y-2 border-t border-sidebar-border bg-sidebar shadow-[0_-4px_14px_-6px_rgb(14_20_43_/_0.12)] dark:shadow-[0_-6px_18px_-6px_rgb(0_0_0_/_0.6)]",
           isCompact ? "px-1 pt-3 pb-3.5" : "px-3 pt-3 pb-3.5",
         )}
       >
-        {!isCompact && connection && (
-          <p className="m-0 flex items-center gap-2 truncate px-2 text-xs text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 rounded-full bg-success"
-            />
-            <span className="truncate">{connection}</span>
+        {connection && (!isCompact || connectionLost) && (
+          <p
+            data-slot="sidebar-connection"
+            data-lost={connectionLost ? "true" : undefined}
+            title={connection}
+            className={cn(
+              "m-0 flex items-center gap-2 px-2 pb-1 text-xs",
+              isCompact && "justify-center px-0",
+              connectionLost
+                ? "font-semibold text-warning"
+                : "text-muted-foreground",
+            )}
+          >
+            {connectionLost ? (
+              <IconAlertTriangle
+                aria-hidden="true"
+                className="size-4 shrink-0"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full bg-success"
+              />
+            )}
+            <span className={isCompact ? "sr-only" : "min-w-0"}>
+              {connection}
+            </span>
           </p>
         )}
 

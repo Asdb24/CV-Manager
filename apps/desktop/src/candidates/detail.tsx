@@ -103,15 +103,15 @@ export function CandidateDetail({
       aria-label="Chi tiết ứng viên"
     >
       <Card className="border-[var(--brand-mark)]/25 shadow-[var(--shadow-panel)] dark:border-border">
-        <CardContent className="candidate-detail-heading profile-banner flex flex-wrap items-center justify-between gap-4 pt-5">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-5">
           <div className="flex min-w-0 items-center gap-3.5">
             <span
-              className="initial-circle grid size-12 shrink-0 place-items-center rounded-[var(--radius)] bg-primary text-base font-bold text-primary-foreground shadow-[var(--shadow-xs)]"
+              className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] bg-primary text-base font-bold text-primary-foreground shadow-[var(--shadow-xs)]"
               aria-hidden="true"
             >
               {initials}
             </span>
-            <div className="live-profile-title min-w-0">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   ref={heading}

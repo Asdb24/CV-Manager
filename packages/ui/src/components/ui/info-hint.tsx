@@ -35,6 +35,7 @@ export function InfoHint({
         </button>
       </PopoverTrigger>
       <PopoverContent
+        data-cv-screen=""
         align={align}
         className="w-72 text-xs leading-relaxed text-popover-foreground"
       >

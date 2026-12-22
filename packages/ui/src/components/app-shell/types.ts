@@ -59,6 +59,8 @@ export interface AppShellProps {
   statusLabel?: string | undefined;
   role?: string | undefined;
   connection?: string | undefined;
+  /** An outage: the line turns into a warning and shows on the compact sidebar too. */
+  connectionLost?: boolean | undefined;
   notice?: string | null | undefined;
   unassessedCount?: number | undefined;
   statusMessage?: string | undefined;

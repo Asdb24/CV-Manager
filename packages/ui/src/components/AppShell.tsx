@@ -77,6 +77,7 @@ export function AppShell({
   statusLabel,
   role,
   connection,
+  connectionLost = false,
   notice = null,
   unassessedCount = 0,
   statusMessage = "",
@@ -369,6 +370,7 @@ export function AppShell({
               account={account}
               role={role}
               connection={connection}
+              connectionLost={connectionLost}
               onNavigate={onNavigate}
               onOpenLogout={() => {
                 setConfirmLogout(true);
@@ -532,6 +534,7 @@ export function AppShell({
               account={account}
               role={role}
               connection={connection}
+              connectionLost={connectionLost}
               onNavigate={onNavigate}
               onOpenLogout={() => {
                 setConfirmLogout(true);

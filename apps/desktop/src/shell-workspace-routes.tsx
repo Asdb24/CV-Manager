@@ -22,11 +22,11 @@ export function RouteHeading({
   description: string;
 }) {
   return (
-    <header className="work-heading">
-      <div>
-        <h1 tabIndex={-1}>{staffLabels[route]}</h1>
-        <p>{description}</p>
-      </div>
+    <header data-cv-screen="" className="mb-5 min-w-0 space-y-1 pt-2">
+      <h1 tabIndex={-1} className="m-0 text-2xl font-bold text-foreground">
+        {staffLabels[route]}
+      </h1>
+      <p className="m-0 text-sm text-muted-foreground">{description}</p>
     </header>
   );
 }

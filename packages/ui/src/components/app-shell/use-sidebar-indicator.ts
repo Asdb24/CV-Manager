@@ -346,6 +346,17 @@ export function useSidebarIndicator(
     };
   }, [indicator.animate, indicator.top, indicator.height, indicator.visible]);
 
+  // A short window scrolls the list: keep the current item in view.
+  useEffect(() => {
+    if (!activeNavId) return;
+    const item:
+      Partial<Pick<HTMLElement, "scrollIntoView">> | null | undefined =
+      itemRefs.current.get(activeNavId);
+    if (item && typeof item.scrollIntoView === "function") {
+      item.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeNavId, isCompact, navLayoutKey]);
+
   useEffect(() => {
     return () => {
       barAnimRef.current?.cancel();
