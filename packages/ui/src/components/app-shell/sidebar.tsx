@@ -1,0 +1,469 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import {
+  IconAlertTriangle,
+  IconCircleFilled,
+  IconLogout,
+  IconSettings,
+} from "@tabler/icons-react";
+import { cn } from "../../lib/utils";
+import { BrandLogo } from "../BrandLogo";
+import { Badge, type BadgeProps } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { STAFF_NAV_ICONS } from "./icons";
+import type {
+  AppNavBadgeTone,
+  AppNavGroup,
+  AppNavItem,
+  StaffRoute,
+} from "./types";
+import { useSidebarIndicator } from "./use-sidebar-indicator";
+
+interface ResolvedNavBadge {
+  count: number;
+  displayText: string;
+  compactText: string;
+  tone: AppNavBadgeTone;
+  accessibleLabel: string;
+}
+
+function resolveNavBadge(item: AppNavItem): ResolvedNavBadge | null {
+  const raw = item.badge ?? item.badgeCount;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
+    return null;
+  }
+  const count = Math.floor(raw);
+  const displayText = count > 999 ? "999+" : String(count);
+  const compactText = count > 99 ? "99+" : String(count);
+  const tone: AppNavBadgeTone = item.badgeTone ?? "default";
+  const customLabel = item.badgeLabel?.trim();
+  const accessibleLabel =
+    customLabel && customLabel.length > 0
+      ? customLabel
+      : item.id === "review"
+        ? `${String(count)} hồ sơ chờ chấm`
+        : `${String(count)} mục`;
+  return {
+    count,
+    displayText,
+    compactText,
+    tone,
+    accessibleLabel,
+  };
+}
+
+function resolveBadgeVariant(
+  tone: AppNavBadgeTone,
+  active: boolean,
+  isCompact: boolean,
+): NonNullable<BadgeProps["variant"]> {
+  if (tone === "success") return "success";
+  if (tone === "warning") return "warning";
+  return isCompact || active ? "default" : "accent";
+}
+
+function accountInitials(account: string | null | undefined): string {
+  const trimmed = account?.trim();
+  if (!trimmed) return "NV";
+  const parts = trimmed.split(/\s+/u).filter(Boolean);
+  if (parts.length === 1) {
+    return trimmed.slice(0, 2).toLocaleUpperCase("vi");
+  }
+  return (
+    parts
+      .slice(0, 2)
+      .map((part) => part.slice(0, 1))
+      .join("")
+      .toLocaleUpperCase("vi") || "NV"
+  );
+}
+
+const ACTIVE_NAV_ICON_CHIP_CLASS =
+  "border-[var(--brand-mark)]/30 bg-white/95 text-[var(--brand-text)] shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.88),0_1.5px_0_0_rgb(18_63_196_/_0.18),0_2px_4px_-2px_rgb(15_23_42_/_0.14)] dark:border-white/16 dark:bg-[#232836] dark:text-[var(--brand-text)] dark:shadow-[inset_0_1px_0_0_rgb(255_255_255_/_0.14),0_1.5px_0_0_rgb(4_5_8_/_0.88),0_3px_6px_-2px_rgb(0_0_0_/_0.6)]";
+
+export interface SidebarNavContentProps {
+  navGroups: readonly AppNavGroup[];
+  route: StaffRoute;
+  settingsLabel: string;
+  isCompact: boolean;
+  account: string | null | undefined;
+  role: string | undefined;
+  connection: string | undefined;
+  onNavigate: (next: StaffRoute) => void;
+  onOpenLogout: () => void;
+  closeDrawer?: () => void;
+}
+
+export function SidebarNavContent({
+  navGroups,
+  route,
+  settingsLabel,
+  isCompact,
+  account,
+  role,
+  connection,
+  onNavigate,
+  onOpenLogout,
+  closeDrawer,
+}: SidebarNavContentProps) {
+  const navLayoutKey = navGroups
+    .map((group) => group.items.map((item) => item.id).join(","))
+    .join("|");
+
+  const {
+    activeNavId,
+    navContainerRef,
+    indicatorRef,
+    accentBarRef,
+    indicator,
+    glideTo,
+    setItemRef,
+  } = useSidebarIndicator(route, isCompact, navLayoutKey);
+
+  const displayAccount = account?.trim() || "Nhân viên";
+  const displayRole = role?.trim() || "Phiên làm việc";
+  const initials = accountInitials(account);
+
+  return (
+    <div className="flex h-full flex-col">
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-3 border-b border-sidebar-border px-3.5 py-3.5 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          isCompact && "justify-center px-2",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            glideTo("overview");
+            onNavigate("overview");
+            closeDrawer?.();
+          }}
+          aria-label={isCompact ? "Về trang Tổng quan CV Manager" : undefined}
+          className={cn(
+            "relative z-10 flex min-h-11 cursor-pointer items-center rounded-[var(--radius)] text-left text-sidebar-foreground",
+            isCompact ? "gap-0" : "gap-2.5",
+          )}
+        >
+          <BrandLogo size="sm" />
+          <span
+            aria-hidden={isCompact}
+            className={cn(
+              "min-w-0 overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              isCompact ? "max-w-0 opacity-0" : "max-w-40 opacity-100",
+            )}
+          >
+            <span className="block truncate text-sm font-bold leading-tight text-sidebar-foreground">
+              CV Manager
+            </span>{" "}
+            <span className="block truncate text-xs font-medium text-muted-foreground">
+              Quản lý tuyển dụng
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <nav
+        aria-label="Điều hướng chính"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 pb-5",
+          isCompact ? "px-1" : "px-3",
+        )}
+      >
+        <div ref={navContainerRef} className="relative pb-3">
+          {/* GPU-composited gliding active sidebar indicator */}
+          <div
+            ref={indicatorRef}
+            data-slot="sidebar-active-indicator"
+            data-animate={indicator.animate ? "true" : "false"}
+            aria-hidden="true"
+            style={
+              {
+                transform: `translate3d(0, ${String(indicator.top)}px, 0)`,
+                height: `${String(Math.max(44, indicator.height))}px`,
+                opacity: indicator.visible ? 1 : 0,
+                "--nav-indicator-duration": `${String(indicator.durationMs)}ms`,
+              } as CSSProperties
+            }
+            className="sketch-nav-indicator cv-selected-25d pointer-events-none absolute inset-x-0 top-0 z-0 rounded-[var(--radius)] border border-[var(--selected-surface-border)] bg-sidebar-accent"
+          >
+            <span
+              ref={accentBarRef}
+              className="cv-nav-accent-bar absolute top-2 bottom-2 left-0 z-10 w-[3.5px] origin-center rounded-full bg-[var(--brand-mark)]"
+            />
+          </div>
+
+          <div className={cn(isCompact ? "space-y-3.5" : "space-y-5")}>
+            {navGroups.map((group) => (
+              <div
+                key={group.title}
+                className={cn(
+                  "relative z-10",
+                  isCompact ? "space-y-0" : "space-y-1.5",
+                )}
+              >
+                <p
+                  aria-hidden={isCompact}
+                  className={cn(
+                    "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    isCompact
+                      ? "max-h-0 pb-0 opacity-0"
+                      : "max-h-6 pb-1 opacity-100",
+                  )}
+                >
+                  {group.title}
+                </p>
+                <ul
+                  className={cn(
+                    "m-0 list-none p-0",
+                    isCompact ? "space-y-1.5" : "space-y-2",
+                  )}
+                >
+                  {group.items.map((item) => {
+                    const Icon = item.icon ?? STAFF_NAV_ICONS[item.id];
+                    const active = activeNavId === item.id;
+                    const badge = resolveNavBadge(item);
+                    const expandedBadgeVariant = badge
+                      ? resolveBadgeVariant(badge.tone, active, false)
+                      : "accent";
+                    const compactBadgeVariant = badge
+                      ? resolveBadgeVariant(badge.tone, active, true)
+                      : "default";
+                    const button = (
+                      <button
+                        ref={(el) => {
+                          setItemRef(item.id, el);
+                        }}
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => {
+                          glideTo(item.id);
+                          onNavigate(item.id);
+                          closeDrawer?.();
+                        }}
+                        className={cn(
+                          "relative z-10 flex w-full cursor-pointer items-center rounded-[var(--radius)] border border-transparent py-2 text-sm font-semibold transition-[color,background-color,padding,gap,transform] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)] active:scale-[0.985]",
+                          isCompact
+                            ? "min-h-12 justify-center gap-0 px-0"
+                            : "min-h-11 gap-2.5 px-2.5",
+                          active
+                            ? "bg-transparent text-sidebar-accent-foreground active:translate-y-px motion-reduce:active:translate-y-0"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent/55 hover:text-sidebar-accent-foreground",
+                        )}
+                      >
+                        <span
+                          data-slot="sidebar-nav-icon"
+                          className={cn(
+                            "grid size-7 shrink-0 place-items-center rounded-[var(--radius-badge)] border transition-[color,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)]",
+                            active
+                              ? ACTIVE_NAV_ICON_CHIP_CLASS
+                              : "border-transparent text-muted-foreground",
+                          )}
+                        >
+                          <Icon
+                            className="size-[18px]"
+                            stroke={active ? 2.1 : 1.75}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span
+                          aria-hidden={isCompact}
+                          className={cn(
+                            "flex min-w-0 items-center gap-2 overflow-hidden whitespace-nowrap transition-[opacity,max-width,flex-grow] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                            isCompact
+                              ? "max-w-0 flex-none opacity-0"
+                              : "max-w-44 flex-1 opacity-100",
+                          )}
+                        >
+                          <span className="flex-1 truncate text-left">
+                            {item.label}
+                          </span>
+                          {badge && (
+                            <Badge
+                              variant={expandedBadgeVariant}
+                              size="sm"
+                              aria-hidden="true"
+                              className="tabular-nums"
+                            >
+                              {badge.tone === "success" && (
+                                <IconCircleFilled
+                                  className="size-2 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {badge.tone === "warning" && (
+                                <IconAlertTriangle
+                                  className="size-3 shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span>{badge.displayText}</span>
+                            </Badge>
+                          )}
+                        </span>
+                        {!isCompact && badge && (
+                          <span className="sr-only">
+                            , {badge.accessibleLabel}
+                          </span>
+                        )}
+                        {isCompact && badge && (
+                          <Badge
+                            data-slot="sidebar-compact-badge"
+                            variant={compactBadgeVariant}
+                            size="compact"
+                            aria-hidden="true"
+                            className={cn(
+                              "pointer-events-none absolute top-1 h-[1.125rem] min-w-[1.125rem] justify-center font-bold leading-none tabular-nums ring-2",
+                              badge.tone === "warning"
+                                ? "rounded-[4px] border-[1.5px]"
+                                : badge.tone === "success"
+                                  ? "rounded-full border-[1.5px]"
+                                  : "rounded-full",
+                              badge.compactText.length > 2
+                                ? "right-0 px-0.5 text-[0.625rem] tracking-tighter"
+                                : badge.compactText.length > 1
+                                  ? "right-0.5 px-0.5 text-[0.6875rem]"
+                                  : "right-1 px-1 text-[0.6875rem]",
+                              active ? "ring-sidebar-accent" : "ring-sidebar",
+                            )}
+                          >
+                            <span>{badge.compactText}</span>
+                          </Badge>
+                        )}
+                        {isCompact && (
+                          <span className="sr-only">
+                            {item.label}
+                            {badge ? `, ${badge.accessibleLabel}` : ""}
+                          </span>
+                        )}
+                      </button>
+                    );
+                    return (
+                      <li key={item.id}>
+                        {isCompact ? (
+                          <Tooltip>
+                            <TooltipTrigger asChild>{button}</TooltipTrigger>
+                            <TooltipContent side="right">
+                              {item.label}
+                              {badge ? ` (${badge.accessibleLabel})` : ""}
+                            </TooltipContent>
+                          </Tooltip>
+                        ) : (
+                          button
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      <div
+        className={cn(
+          "shrink-0 space-y-3 border-t border-sidebar-border bg-sidebar shadow-[0_-4px_14px_-6px_rgb(14_20_43_/_0.12)] dark:shadow-[0_-6px_18px_-6px_rgb(0_0_0_/_0.6)]",
+          isCompact ? "px-1 pt-3 pb-3.5" : "px-3 pt-3 pb-3.5",
+        )}
+      >
+        {!isCompact && connection && (
+          <p className="m-0 flex items-center gap-2 truncate px-2 text-xs text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full bg-success"
+            />
+            <span className="truncate">{connection}</span>
+          </p>
+        )}
+
+        <button
+          type="button"
+          aria-current={route === "settings" ? "page" : undefined}
+          onClick={() => {
+            glideTo(null);
+            onNavigate("settings");
+            closeDrawer?.();
+          }}
+          className={cn(
+            "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            isCompact ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5",
+            route === "settings"
+              ? "z-10 cv-selected-25d cv-selected-25d-lift border-[var(--selected-surface-border)] bg-sidebar-accent text-sidebar-accent-foreground"
+              : "border-transparent text-sidebar-foreground hover:bg-sidebar-accent/60",
+          )}
+        >
+          {route === "settings" && (
+            <span
+              aria-hidden="true"
+              className="cv-nav-accent-bar absolute top-2 bottom-2 left-0 z-10 w-[3.5px] rounded-full bg-[var(--brand-mark)]"
+            />
+          )}
+          <span
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-[var(--radius-badge)] border transition-[color,background-color,border-color,box-shadow] duration-200",
+              route === "settings"
+                ? ACTIVE_NAV_ICON_CHIP_CLASS
+                : "border-transparent text-muted-foreground",
+            )}
+          >
+            <IconSettings
+              className="size-[18px]"
+              stroke={route === "settings" ? 2.1 : 1.75}
+              aria-hidden="true"
+            />
+          </span>
+          <span
+            aria-hidden={isCompact}
+            className={cn(
+              "overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              isCompact ? "max-w-0 opacity-0" : "max-w-36 opacity-100",
+            )}
+          >
+            {settingsLabel}
+          </span>
+          {isCompact && <span className="sr-only">{settingsLabel}</span>}
+        </button>
+
+        {!isCompact ? (
+          <div className="flex items-center gap-2.5 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 shadow-[var(--shadow-xs)]">
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-xs font-bold text-accent-foreground"
+            >
+              {initials}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="m-0 truncate text-xs font-semibold text-foreground">
+                {displayAccount}
+              </p>
+              <p className="m-0 truncate text-xs text-muted-foreground">
+                {displayRole}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onOpenLogout}
+              aria-label="Đăng xuất khỏi phiên làm việc"
+            >
+              <IconLogout className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="w-full"
+            onClick={onOpenLogout}
+            aria-label="Đăng xuất"
+          >
+            <IconLogout className="size-5" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

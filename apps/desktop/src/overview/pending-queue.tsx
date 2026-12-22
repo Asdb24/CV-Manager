@@ -1,0 +1,354 @@
+import { useMemo, useState } from "react";
+import { IconArrowRight } from "@tabler/icons-react";
+import type { ReportRow } from "@cv/api-client/report";
+import type { StaffRoute } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
+import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@cv/ui/components/ui/table";
+import { cn } from "@cv/ui/lib/utils";
+import { candidateName } from "../applications/blind";
+import { useBlindScoring } from "../applications/review/blind-pane";
+
+const AI_STATE_LABELS: Record<
+  NonNullable<ReportRow["ai_job_state"]>,
+  string
+> = {
+  queued: "AI đang chờ",
+  running: "AI đang chạy",
+  completed: "Đã có đề xuất AI",
+  failed: "AI lỗi",
+};
+
+const scoreFormat = new Intl.NumberFormat("vi-VN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/u).filter(Boolean);
+  if (parts.length === 0) return "UV";
+  return (
+    parts
+      .slice(-2)
+      .map((part) => part.slice(0, 1))
+      .join("")
+      .toLocaleUpperCase("vi") || "UV"
+  );
+}
+
+export function isPendingRow(row: ReportRow): boolean {
+  return !row.assessment || row.assessment.total === null;
+}
+
+export type RowsState =
+  | { kind: "loading" }
+  | { kind: "ready"; rows: ReportRow[] }
+  | { kind: "failed"; message: string };
+
+export function PendingQueueCard({
+  rowsState,
+  rows,
+  pendingRows,
+  navigate,
+  openReview,
+  onRetry,
+}: {
+  rowsState: RowsState;
+  rows: ReportRow[];
+  pendingRows: ReportRow[];
+  navigate: (route: StaffRoute) => void;
+  openReview: (applicationId: string) => void;
+  onRetry: () => void;
+}) {
+  const blindOn = useBlindScoring();
+  const [queueTab, setQueueTab] = useState<"pending" | "ai" | "top">("pending");
+
+  const aiCompletedRows = useMemo(
+    () => rows.filter((row) => row.ai_job_state === "completed"),
+    [rows],
+  );
+  const scoredRows = useMemo(
+    () => rows.filter((row) => row.assessment && row.assessment.total !== null),
+    [rows],
+  );
+
+  const queueRows = useMemo(() => {
+    const source =
+      queueTab === "pending"
+        ? pendingRows
+        : queueTab === "ai"
+          ? aiCompletedRows
+          : scoredRows;
+    return source.slice(0, 6);
+  }, [queueTab, pendingRows, aiCompletedRows, scoredRows]);
+
+  return (
+    <Card className="sketch-stagger-3">
+      <CardHeader className="flex-col gap-3 pb-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+            Hồ sơ đang chờ chấm
+          </h2>
+          <InfoHint label="Hướng dẫn danh sách hồ sơ đang chờ chấm">
+            Chọn một hồ sơ để mở màn hình đọc CV và chấm điểm trực tiếp theo bộ
+            tiêu chí đã duyệt.
+          </InfoHint>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div
+            role="group"
+            aria-label="Lọc danh sách hồ sơ cần xử lý"
+            className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-2.5 rounded-[var(--radius)] border border-border bg-muted px-1.5 pt-1.5 pb-2"
+          >
+            <Button
+              variant={queueTab === "pending" ? "default" : "ghost"}
+              size="sm"
+              aria-pressed={queueTab === "pending"}
+              className={cn(queueTab === "pending" && "cv-selected-pill-25d")}
+              onClick={() => {
+                setQueueTab("pending");
+              }}
+            >
+              <span>
+                Chờ chấm
+                {rowsState.kind === "ready"
+                  ? ` (${String(pendingRows.length)})`
+                  : ""}
+              </span>
+            </Button>
+            <Button
+              variant={queueTab === "ai" ? "default" : "ghost"}
+              size="sm"
+              aria-pressed={queueTab === "ai"}
+              className={cn(queueTab === "ai" && "cv-selected-pill-25d")}
+              onClick={() => {
+                setQueueTab("ai");
+              }}
+            >
+              <span>
+                Có đề xuất AI
+                {rowsState.kind === "ready"
+                  ? ` (${String(aiCompletedRows.length)})`
+                  : ""}
+              </span>
+            </Button>
+            <Button
+              variant={queueTab === "top" ? "default" : "ghost"}
+              size="sm"
+              aria-pressed={queueTab === "top"}
+              className={cn(queueTab === "top" && "cv-selected-pill-25d")}
+              onClick={() => {
+                setQueueTab("top");
+              }}
+            >
+              <span>
+                Điểm cao nhất
+                {rowsState.kind === "ready"
+                  ? ` (${String(scoredRows.length)})`
+                  : ""}
+              </span>
+            </Button>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              navigate("reports");
+            }}
+          >
+            Xem báo cáo
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {rowsState.kind === "loading" && (
+          <p
+            role="status"
+            className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground"
+          >
+            Đang tải danh sách hồ sơ…
+          </p>
+        )}
+
+        {rowsState.kind === "failed" && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
+          >
+            <p className="m-0 text-sm font-medium text-destructive-soft-fg">
+              {rowsState.message}
+            </p>
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              Thử lại
+            </Button>
+          </div>
+        )}
+
+        {rowsState.kind === "ready" && queueRows.length === 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
+            <p className="m-0 text-sm text-muted-foreground">
+              {rows.length === 0
+                ? "Chưa có hồ sơ ứng tuyển nào. Mở mục Ứng viên để tạo hồ sơ ứng tuyển mới."
+                : "Không có hồ sơ nào trong bộ lọc này."}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                navigate("candidates");
+              }}
+            >
+              Mở danh sách ứng viên
+            </Button>
+          </div>
+        )}
+
+        {rowsState.kind === "ready" && queueRows.length > 0 && (
+          <Table containerLabel="Danh sách hồ sơ đang chờ chấm">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Ứng viên</TableHead>
+                <TableHead>Vị trí &amp; Công ty</TableHead>
+                <TableHead>Giai đoạn</TableHead>
+                <TableHead>Điểm đã chấm</TableHead>
+                <TableHead>Trạng thái AI</TableHead>
+                <TableHead className="text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {queueRows.map((row) => {
+                const displayName = candidateName(
+                  row,
+                  blindOn,
+                  "Chưa xác định",
+                );
+                const numericScore =
+                  row.assessment?.total != null
+                    ? Number(row.assessment.total)
+                    : null;
+                const reviewHref = `#review/${encodeURIComponent(row.application_id)}`;
+
+                return (
+                  <TableRow key={row.application_id}>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] border border-border bg-muted font-mono text-xs font-bold text-foreground"
+                        >
+                          {getInitials(displayName)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="m-0 whitespace-nowrap font-semibold text-foreground">
+                            {displayName}
+                          </p>
+                          {row.rubric_version !== null && (
+                            <p className="m-0 font-mono text-xs text-muted-foreground">
+                              Bộ tiêu chí v{row.rubric_version}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="min-w-[200px]">
+                      <p className="m-0 font-medium text-foreground">
+                        {row.position_title}
+                      </p>
+                      <p className="m-0 text-xs text-muted-foreground">
+                        {row.company_name}
+                      </p>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Badge variant="secondary">{row.stage_label}</Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-mono font-semibold tabular-nums">
+                      {row.assessment ? (
+                        numericScore !== null &&
+                        Number.isFinite(numericScore) ? (
+                          <div className="space-y-1">
+                            <span>{scoreFormat.format(numericScore)} / 5</span>
+                            <div
+                              className="flex w-20 gap-0.5"
+                              aria-hidden="true"
+                            >
+                              {[1, 2, 3, 4, 5].map((seg) => (
+                                <span
+                                  key={seg}
+                                  className={cn(
+                                    "h-1 flex-1 rounded-[2px]",
+                                    seg <= Math.round(numericScore)
+                                      ? "bg-[var(--brand-mark)]"
+                                      : "bg-muted",
+                                  )}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <Badge variant="warning">Chưa xác định</Badge>
+                        )
+                      ) : (
+                        <span className="font-sans text-xs font-medium text-muted-foreground">
+                          Chưa chấm
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {row.ai_job_state ? (
+                        <Badge
+                          variant={
+                            row.ai_job_state === "completed"
+                              ? "accent"
+                              : row.ai_job_state === "failed"
+                                ? "destructive"
+                                : "warning"
+                          }
+                        >
+                          {AI_STATE_LABELS[row.ai_job_state]}
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">Chưa chạy AI</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      <Button asChild size="sm" variant="outline">
+                        <a
+                          href={reviewHref}
+                          onClick={(event) => {
+                            if (
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            openReview(row.application_id);
+                          }}
+                        >
+                          Chấm điểm
+                          <IconArrowRight
+                            className="size-4"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
