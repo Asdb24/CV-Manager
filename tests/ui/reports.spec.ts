@@ -386,7 +386,7 @@ test.describe.serial("Reports", () => {
     await expect(table.locator("caption")).toContainText(
       "Sắp xếp theo tổng điểm đã chấm",
     );
-    const names = table.locator(".report-candidate");
+    const names = table.locator("tbody tr:has(td) td:nth-child(1)");
     await expect(names).toHaveText([
       "Nguyễn Văn Cao (hư cấu)",
       "Trần Thị Thấp (hư cấu)",
@@ -397,16 +397,16 @@ test.describe.serial("Reports", () => {
     expect(seen.rows.length).toBeGreaterThanOrEqual(2);
     expect(seen.rows.at(-1)?.searchParams.get("after_id")).toBe(IDS.low);
     expect(seen.rows.at(-1)?.searchParams.get("after_total")).toBe("2");
-    await expect(table.locator(".report-group-row")).toHaveText(
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
       "Chưa đủ dữ liệu (2)",
     );
     const unknown = table.getByRole("row", { name: /Lê Văn Chưa Rõ/u });
     // A missing total is "Chưa xác định", never 0.
-    await expect(unknown.locator(".report-total")).toHaveText("Chưa xác định");
+    await expect(unknown.getByRole("cell").nth(3)).toHaveText("Chưa xác định");
     await expect(unknown).not.toContainText("0,00");
     await expect(unknown).toContainText("AI lỗi");
     const high = table.getByRole("row", { name: /Nguyễn Văn Cao/u });
-    await expect(high.locator(".report-total")).toHaveText("4,25");
+    await expect(high.getByRole("cell").nth(3)).toHaveText("4,25");
     await expect(high).toContainText("Tuyển");
     await expect(high).toContainText("Có đề xuất AI");
     await expect(high).toContainText("Điểm đã chấm có tham khảo đề xuất AI");
@@ -418,7 +418,9 @@ test.describe.serial("Reports", () => {
   test("3. Filters reach the server and Tải CSV saves the server's file", async () => {
     const seen = await routeReports(page, true);
     await go(page, "reports");
-    await expect(page.locator(".report-candidate").first()).toBeVisible();
+    await expect(
+      page.getByRole("table", { name: "Hồ sơ ứng tuyển trong báo cáo" }),
+    ).toBeVisible();
     await page.getByRole("combobox", { name: "Công ty" }).click();
     await page
       .getByRole("option", { name: "Công ty Mẫu An Bình (hư cấu)" })
@@ -472,19 +474,24 @@ test.describe.serial("Reports", () => {
     });
     await expect(alert).toBeVisible();
     await expect(alert.getByRole("button", { name: "Thử lại" })).toBeVisible();
-    await expect(page.locator(".report-cards")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Giai đoạn" })).toHaveCount(
+      0,
+    );
   });
 
   test("5. The position tab lists its applications by confirmed total", async () => {
     const seen = await routeReports(page);
     await go(page, `positions/${seededCompany}`);
-    const adapter = page.locator(".live-position-details");
-    await adapter.locator(".staff-position-list button").first().click();
-    const detail = adapter.locator(".staff-position-detail");
+    await page
+      .getByRole("region", { name: "Danh sách vị trí", exact: true })
+      .locator("button[aria-pressed]")
+      .first()
+      .click();
+    const detail = page.getByRole("article");
     await expect(detail.getByRole("heading", { level: 2 })).toBeVisible();
     await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
     const table = detail.getByRole("table");
-    await expect(table.locator(".report-candidate")).toHaveText([
+    await expect(table.locator("tbody tr:has(td) td:nth-child(2)")).toHaveText([
       "Nguyễn Văn Cao (hư cấu)",
       "Trần Thị Thấp (hư cấu)",
       "Lê Văn Chưa Rõ (hư cấu)",
@@ -493,7 +500,7 @@ test.describe.serial("Reports", () => {
     await expect(table.locator("caption")).toContainText(
       "Sắp xếp theo tổng điểm đã chấm",
     );
-    await expect(table.locator(".report-group-row")).toHaveText(
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
       "Chưa đủ dữ liệu (2)",
     );
     // The tab reads only the selected position.
@@ -512,11 +519,11 @@ test.describe.serial("Reports", () => {
     await routeReports(page);
     await go(page, "overview");
     const figures = page.getByRole("region", { name: "Số liệu hồ sơ" });
-    await expect(figures).toContainText("Hồ sơ ứng tuyển4");
-    await expect(figures).toContainText("Có tổng điểm đã chấm2");
-    await expect(figures).toContainText("Chưa chấm1");
-    await expect(figures).toContainText("Có tiêu chí Chưa rõ1");
-    await figures.getByRole("button", { name: "Xem báo cáo" }).click();
+    await expect(figures).toContainText("Tổng hồ sơ ứng tuyển4");
+    await expect(figures).toContainText("Đã chấm: 2");
+    await expect(figures).toContainText("Chờ chấm điểm1");
+    await expect(figures).toContainText("Chưa rõ: 1");
+    await page.getByRole("button", { name: "Xem báo cáo" }).click();
     await expect(page).toHaveURL(/#reports$/u);
   });
 });

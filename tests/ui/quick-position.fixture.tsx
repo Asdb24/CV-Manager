@@ -164,10 +164,12 @@ window.quickPositionProbe = {
       login_name: "synthetic-recruiter",
       role: options.role ?? "recruiter",
       expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      password_change_required: false,
     };
     session.accept(session.ticket(), {
       identity,
       token: "synthetic-component-only-not-a-real-token",
+      password_change_required: false,
     });
 
     const access: StaffAccess = {

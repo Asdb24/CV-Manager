@@ -59,36 +59,28 @@ for (const width of [1280, 1024]) {
     );
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page
-      .getByRole("navigation", { name: "Điều hướng phần mềm" })
+      .getByRole("navigation", { name: "Điều hướng chính" })
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
     await page.getByRole("link", { name: companyName, exact: true }).click();
-    const adapter = page.locator(".live-position-details");
-    const editor = adapter.getByRole("region", {
-      name: "Vị trí và tiêu chí đánh giá",
-      exact: true,
-    });
-    const title = "SYNTHETIC role job " + randomUUID();
-    await editor.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
-    await editor
-      .getByRole("button", { name: "Tạo vị trí", exact: true })
+    await page
+      .getByRole("button", { name: "Tạo vị trí mới", exact: true })
       .click();
-    await adapter
-      .locator(".staff-position-list button")
+    const title = "SYNTHETIC role job " + randomUUID();
+    await page.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
+    await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+    await page
+      .getByRole("region", { name: "Danh sách vị trí", exact: true })
+      .locator("button[aria-pressed]")
       .filter({ hasText: title })
       .click();
-    await expect(adapter.locator(".staff-position-detail")).toContainText(
-      title,
-    );
-    await adapter
-      .getByText("Quản lý vị trí, mô tả công việc và bộ tiêu chí", {
-        exact: true,
-      })
-      .click();
+    const detail = page.getByRole("article");
+    await expect(detail).toContainText(title);
+    await detail.getByRole("tab", { name: "Mô tả", exact: true }).click();
     const content =
       "SYNTHETIC yêu cầu công việc được ghi nhận, không phải năng lực ứng viên đã xác minh.";
-    await editor.getByLabel("Nội dung JD", { exact: true }).fill(content);
-    await editor
+    await detail.getByLabel("Nội dung JD", { exact: true }).fill(content);
+    await detail
       .getByLabel("Nguồn JD", { exact: true })
       .fill("SYNTHETIC staff authored source");
     const jdWrite = page.waitForResponse(
@@ -96,7 +88,7 @@ for (const width of [1280, 1024]) {
         reply.url().endsWith("/jd-versions") &&
         reply.request().method() === "POST",
     );
-    await editor
+    await detail
       .getByRole("button", { name: "Duyệt JD mới", exact: true })
       .click();
     const jdReply = await jdWrite;

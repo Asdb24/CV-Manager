@@ -44,7 +44,7 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `6cceb490`, sau PR #82).
+đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `b018dbe9`, sau PR #83).
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
@@ -52,11 +52,18 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
 - **Ngoại lệ 1, đã merge (PR #82, 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai
   mô hình đã có trên máy; bộ cài hiện tiếng Việt. Đã thử giao diện với vỏ giả ở 1280×800 và
   1024×768; chưa thử trên bản cài thật với mô hình thật.
-- **Ngoại lệ 2, đang ở PR (duyệt 22/12/2026):** chuyển mọi màn hình sang giao diện mới, nhánh
-  `claude/ui-new`, một PR. Không đổi API, quyền hay cơ sở dữ liệu. Đã rà soát từng màn, chụp ở
-  1280×800 (sáng, tối) và 1024×768, và chạy lại các kịch bản trình duyệt không cần máy chủ (tạo vị
-  trí nhanh, trợ lý tiêu chí, đối chiếu). Các kịch bản `tests/ui` cần máy chủ thật chưa chạy lại trên
-  giao diện mới; ảnh cũ trong `docs/demo` chụp giao diện trước đó.
+- **Ngoại lệ 2, đã merge (PR #83, 22/12/2026):** mọi màn hình dùng giao diện mới. Không đổi API,
+  quyền hay cơ sở dữ liệu. Đã rà soát từng màn, chụp ở 1280×800 (sáng, tối) và 1024×768, và chạy
+  lại các kịch bản trình duyệt không cần máy chủ (tạo vị trí nhanh, trợ lý tiêu chí, đối chiếu).
+- **Kịch bản `tests/ui` cần máy chủ thật:** đã cập nhật theo giao diện mới và chạy ngày 22/12/2026
+  trên máy chủ dùng một lần với dữ liệu tổng hợp. Đạt: m2 (đề xuất AI, đánh giá, báo cáo, sàng lọc),
+  m1 (chấm điểm đầu cuối), công ty, bộ tiêu chí, ứng viên, tài khoản nhân viên và phase 12 (hai bài
+  website công khai của phase 12 bị bỏ qua vì ngoài phạm vi). Lượt chạy tìm ra và sửa hai lỗi ứng
+  dụng: mở trích dẫn trong CV cuộn quá dòng cần xem; nút tài khoản ở thanh bên có tên đọc máy khác
+  chữ hiển thị. `shell.spec.ts` đạt phần kiểm giao diện nhưng bước lưu ảnh cần khung kiểm định riêng.
+  `design.spec.ts` lạc hậu từ trước PR #83: nó kiểm trang mẫu thiết kế không còn trong ứng dụng.
+- **Ảnh trong `docs/demo`:** `m1/01`–`03`, `m2/01`–`06`, `review/01`–`06` và hai ảnh `reports` đã chụp lại
+  trên giao diện mới bằng dữ liệu giả; các ảnh còn lại là ảnh giao diện cũ, giữ làm lịch sử.
 - **Hai phần tạm dừng** (chi tiết ở
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
   - giao lô CV cho nhân viên (`FEAT-004`): chưa có gì trên `main`;

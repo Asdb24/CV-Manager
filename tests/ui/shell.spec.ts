@@ -37,6 +37,14 @@ for (const colorScheme of ["light", "dark"] as const) {
         page.on("pageerror", (error) => {
           errors.push(error.message);
         });
+        // Staff choose the theme on their device; "system" follows the emulated scheme.
+        if (kind === "desktop")
+          await page.addInitScript(() => {
+            window.localStorage.setItem(
+              "cv-manager-display-preferences",
+              JSON.stringify({ theme: "system" }),
+            );
+          });
         const response = await page.goto(origin);
         if (kind === "public") {
           const headers = response?.headers();
@@ -50,28 +58,47 @@ for (const colorScheme of ["light", "dark"] as const) {
         }
         // The build notice says what this build is not yet: the staff app's AI has
         // not been independently qualified, and the public site takes no applications.
-        await expect(page.locator(".demo-strip")).toContainText(
-          kind === "desktop"
-            ? "AI chưa qua kiểm định độc lập"
-            : "Chưa tiếp nhận hồ sơ",
-        );
+        await expect(
+          page.getByText(
+            kind === "desktop"
+              ? "AI chưa qua kiểm định độc lập"
+              : "Chưa tiếp nhận hồ sơ",
+          ),
+        ).toBeVisible();
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        const button = page.getByRole("button", { name: "Kiểm tra kết nối" });
-        await expect(button).toBeVisible();
-        await button.focus();
-        await expect(button).toBeFocused();
-        await page.keyboard.press("Enter");
-        await expect(page.getByRole("status")).toContainText(
-          "Dịch vụ có phản hồi",
-        );
-        await expect(page.getByRole("status")).toContainText("chưa khả dụng");
-        await expect(button).toBeEnabled();
-        // Capture the settled enabled control, after Fluent's state transitions.
-        await button.evaluate(async (node) => {
-          await Promise.allSettled(
-            node.getAnimations().map((animation) => animation.finished),
+        if (kind === "public") {
+          const button = page.getByRole("button", { name: "Kiểm tra kết nối" });
+          await expect(button).toBeVisible();
+          await button.focus();
+          await expect(button).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(page.getByRole("status")).toContainText(
+            "Dịch vụ có phản hồi",
           );
-        });
+          await expect(page.getByRole("status")).toContainText("chưa khả dụng");
+          await expect(button).toBeEnabled();
+          // Capture the settled enabled control, after Fluent's state transitions.
+          await button.evaluate(async (node) => {
+            await Promise.allSettled(
+              node.getAnimations().map((animation) => animation.finished),
+            );
+          });
+        } else {
+          // The form opens only after the service has answered.
+          await expect(
+            page.getByLabel("Tên đăng nhập", { exact: true }),
+          ).toBeEnabled();
+          const reveal = page.getByRole("button", {
+            name: "Hiện mật khẩu",
+            exact: true,
+          });
+          await reveal.focus();
+          await expect(reveal).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(
+            page.getByRole("button", { name: "Ẩn mật khẩu", exact: true }),
+          ).toBeVisible();
+        }
         const contrast = await page.evaluate(() => {
           // WCAG relative luminance and alpha compositing, not a product threshold.
           const rgba = (value: string) => {
@@ -137,7 +164,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         }));
         expect(geometry.scroll).toBeLessThanOrEqual(geometry.width);
         expect(geometry.scale).toBe(1);
-        expect(geometry.theme).toBe(colorScheme);
+        // The public site has no theme of its own.
+        if (kind === "desktop") expect(geometry.theme).toBe(colorScheme);
         expect(errors).toEqual([]);
         await page.screenshot({
           path: path.join(
@@ -150,56 +178,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     }
   }
 }
-
-test("desktop discard an old reply after changing selection", async ({
-  page,
-}) => {
-  // Deliberately detach abort in this isolated fixture to exercise the stale-owner
-  // guard even when a transport delivers a late successful reply.
-  await page.addInitScript((origin) => {
-    const original = window.fetch.bind(window);
-    window.fetch = async (...args: Parameters<typeof fetch>) => {
-      const url = args[0] instanceof Request ? args[0].url : String(args[0]);
-      if (url === `${origin}/live`) {
-        const response = await original(args[0], {
-          ...args[1],
-          signal: new AbortController().signal,
-        });
-        document.documentElement.dataset["oldReplySettled"] = "true";
-        return response;
-      }
-      return original(...args);
-    };
-  }, client.api_origin);
-  await page.goto(client.desktop_origin);
-  let release: (() => void) | undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let intercepted: (() => void) | undefined;
-  const started = new Promise<void>((resolve) => {
-    intercepted = resolve;
-  });
-  await page.route(`${client.api_origin}/live`, async (route) => {
-    const response = await route.fetch();
-    const body = await response.body();
-    intercepted?.();
-    await gate;
-    await route.fulfill({ response, body });
-  });
-  await page.getByRole("button", { name: "Kiểm tra kết nối" }).click();
-  await started;
-  await page.getByRole("button", { name: "Kết nối", exact: true }).click();
-  release?.();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-old-reply-settled",
-    "true",
-  );
-  await expect(page.getByRole("status")).toContainText("Chưa kiểm tra kết nối");
-  await expect(page.getByRole("status")).not.toContainText(
-    "Dịch vụ có phản hồi",
-  );
-});
 
 test("public connection loss is actionable and exposes no data", async ({
   page,

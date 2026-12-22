@@ -38,6 +38,7 @@ const identity: StaffAccess["identity"] = {
   login_name: "synthetic-recruiter",
   role: "recruiter",
   expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+  password_change_required: false,
 };
 const session = new MemorySessionState({
   instanceId: identity.instance_id,
@@ -263,6 +264,7 @@ window.duplicateRefreshProbe = {
     session.accept(session.ticket(), {
       identity,
       token: "synthetic-component-only-not-a-real-token",
+      password_change_required: false,
     });
     const element = document.getElementById("root");
     if (!element) throw new Error("COMPONENT_ROOT_MISSING");

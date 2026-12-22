@@ -5,7 +5,11 @@ import { environment } from "../../scripts/config.mjs";
 const client = environment("desktop");
 export default defineConfig({
   testDir: ".",
-  testMatch: ["candidates.spec.ts", "role-business.spec.ts"],
+  testMatch: [
+    "candidates.spec.ts",
+    "role-business.spec.ts",
+    "staff-accounts.spec.ts",
+  ],
   fullyParallel: false,
   workers: 1,
   timeout: client.request_timeout_ms * 12,

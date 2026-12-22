@@ -61,7 +61,7 @@ for (const width of [1280, 1024]) {
     const saved = (await authored.json()) as { position: Position; jd: JD };
     expect(saved.position.readiness.total_out_of_5).toBeNull();
     await page
-      .getByRole("navigation", { name: "Điều hướng phần mềm" })
+      .getByRole("navigation", { name: "Điều hướng chính" })
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
     await page
@@ -70,25 +70,40 @@ for (const width of [1280, 1024]) {
     await expect(page).toHaveURL(
       new RegExp(`#positions/${fixture.company.id}$`),
     );
-    const adapter = page.locator(".live-position-details");
-    await adapter
+    await page
       .getByRole("searchbox", { name: "Tìm vị trí tuyển dụng", exact: true })
       .fill(title);
-    await adapter.getByRole("button", { name: "Tìm", exact: true }).click();
-    await adapter
-      .locator(".staff-position-list button")
+    await page.getByRole("button", { name: "Tìm", exact: true }).click();
+    await page
+      .getByRole("region", { name: "Danh sách vị trí", exact: true })
+      .locator("button[aria-pressed]")
       .filter({ hasText: title })
       .click();
-    const detail = adapter.locator(".staff-position-detail");
+    const detail = page.getByRole("article");
     await expect(
       detail.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
-    await expect(detail.locator(".live-position-content")).toHaveText(content);
-    const tabs = adapter.getByRole("tablist", {
+    await expect(
+      detail
+        .locator("section")
+        .filter({
+          has: page.getByRole("heading", {
+            name: "Mô tả công việc hiện tại",
+            exact: true,
+          }),
+        })
+        .locator("p")
+        .first(),
+    ).toHaveText(content);
+    const tabs = detail.getByRole("tablist", {
       name: "Chi tiết vị trí tuyển dụng",
       exact: true,
     });
     await tabs.getByRole("tab", { name: "Mô tả", exact: true }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      tabs.getByRole("tab", { name: "Nguồn", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("ArrowRight");
     await expect(
       tabs.getByRole("tab", { name: "Tiêu chí", exact: true }),
@@ -110,24 +125,25 @@ for (const width of [1280, 1024]) {
       path: evidenceScratch(`live-position-detail-${String(width)}.png`),
       fullPage: true,
     });
-    await adapter
-      .getByText("Quản lý vị trí, mô tả công việc và bộ tiêu chí", {
-        exact: true,
-      })
-      .click();
-    const editor = adapter.getByRole("region", {
-      name: "Vị trí và tiêu chí đánh giá",
+    await detail.getByRole("button", { name: "Sửa tên", exact: true }).click();
+    const renameDialog = page.getByRole("dialog", {
+      name: "Đổi tên vị trí",
       exact: true,
     });
     const renamed = `${title} saved`;
-    await editor.getByLabel("Tên vị trí để sửa", { exact: true }).fill(renamed);
+    await renameDialog
+      .getByLabel("Tên vị trí để sửa", { exact: true })
+      .fill(renamed);
     const writing = page.waitForResponse(
       (reply) =>
         reply.request().method() === "POST" &&
         reply.url() === `${endpoint}/${initial.position.id}`,
     );
-    await editor.getByRole("button", { name: "Lưu tên", exact: true }).click();
+    await renameDialog
+      .getByRole("button", { name: "Lưu tên", exact: true })
+      .click();
     expect((await writing).status()).toBe(200);
+    await expect(renameDialog).toHaveCount(0);
     await expect(
       detail.getByRole("heading", { name: renamed, exact: true }),
     ).toBeVisible();
@@ -146,7 +162,7 @@ for (const width of [1280, 1024]) {
       width,
       synthetic: true,
       retained_positions_route: true,
-      tabs_keyboard: ["ArrowRight", "End", "Home"],
+      tabs_keyboard: ["ArrowRight", "ArrowRight", "End", "Home"],
       position: current,
       source_jd_id: saved.jd.id,
       javascript_errors: errors,
@@ -412,6 +428,14 @@ test("a late committed company response after session revocation cannot revive i
     await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
     await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+    // The ended session cleared the address, so the new one starts on Tổng quan.
+    await page
+      .getByRole("navigation", { name: "Điều hướng chính" })
+      .getByRole("button", { name: "Công ty", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Thêm công ty", exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByText("Chưa xác nhận kết quả lưu", { exact: true }),
     ).toHaveCount(0);
@@ -769,7 +793,9 @@ for (const job of [
       .click();
     const jdReply = await jdResponse;
     expect(jdReply.status()).toBe(201);
-    const savedJD = (await jdReply.json()) as { jd: { id: string } };
+    const savedJD = (await jdReply.json()) as {
+      jd: { id: string; version: number };
+    };
     await workspace
       .getByText("Nguồn năng lực và kiến thức của vị trí", { exact: true })
       .click();
@@ -827,22 +853,32 @@ for (const job of [
       .getByLabel("Tên bộ tiêu chí", { exact: true })
       .fill(job.name + " rubric");
     await workspace
-      .getByLabel("JD được tham chiếu", { exact: true })
-      .selectOption(savedJD.jd.id);
+      .getByRole("combobox", { name: "JD được tham chiếu", exact: true })
+      .click();
+    await page
+      .getByRole("option", {
+        name: `JD ${String(savedJD.jd.version)} (đã duyệt)`,
+        exact: true,
+      })
+      .click();
     await workspace
       .getByLabel("Mã cấu hình chấm điểm dự kiến", { exact: true })
       .fill("SYNTHETIC three-role intended profile; UNQUALIFIED");
-    for (const [index, criterion] of job.criteria.entries()) {
+    for (const criterion of job.criteria) {
       await workspace
         .getByRole("button", { name: "Thêm tiêu chí", exact: true })
         .click();
-      const editor = workspace.locator("fieldset.criterion-author").nth(index);
+      await workspace
+        .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+        .getByLabel("Tên tiêu chí", { exact: true })
+        .fill(criterion.title);
+      const editor = workspace.getByRole("group", {
+        name: criterion.title,
+        exact: true,
+      });
       await editor
         .getByLabel("Mã tiêu chí ổn định", { exact: true })
         .fill(criterion.key);
-      await editor
-        .getByLabel("Tên tiêu chí", { exact: true })
-        .fill(criterion.title);
       await editor
         .getByLabel("Trọng số chính xác", { exact: true })
         .fill(criterion.weight);
@@ -865,13 +901,26 @@ for (const job of [
           );
     }
     await workspace
-      .getByLabel("Khi không đạt điều kiện bắt buộc", { exact: true })
-      .selectOption("xem_xet");
+      .getByRole("combobox", {
+        name: "Khi không đạt điều kiện bắt buộc",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("option", { name: "Khuyến nghị xem xét", exact: true })
+      .click();
     const intervalEditor = workspace.getByRole("group", {
       name: "Thêm khoảng khuyến nghị",
       exact: true,
     });
-    for (const [index, label] of ["loai", "xem_xet", "tot"].entries()) {
+    const recommendationLabels = {
+      loai: "Loại",
+      xem_xet: "Xem xét",
+      tot: "Tuyển",
+    } as const;
+    for (const [index, label] of (
+      ["loai", "xem_xet", "tot"] as const
+    ).entries()) {
       const lower = job.boundaries[index],
         upper = job.boundaries[index + 1];
       if (lower === undefined || upper === undefined)
@@ -883,14 +932,36 @@ for (const job of [
         .getByLabel("Cận trên chính xác", { exact: true })
         .fill(upper);
       await intervalEditor
-        .getByLabel("Cận dưới có thuộc khoảng", { exact: true })
-        .selectOption("yes");
+        .getByRole("combobox", {
+          name: "Cận dưới có thuộc khoảng",
+          exact: true,
+        })
+        .click();
+      await page.getByRole("option", { name: "Có", exact: true }).click();
       await intervalEditor
-        .getByLabel("Cận trên có thuộc khoảng", { exact: true })
-        .selectOption(index === 2 ? "yes" : "no");
+        .getByRole("combobox", {
+          name: "Cận trên có thuộc khoảng",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("option", {
+          name: index === 2 ? "Có" : "Không",
+          exact: true,
+        })
+        .click();
       await intervalEditor
-        .getByLabel("Khuyến nghị của khoảng", { exact: true })
-        .selectOption(label);
+        .getByRole("combobox", {
+          name: "Khuyến nghị của khoảng",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("option", {
+          name: recommendationLabels[label],
+          exact: true,
+        })
+        .click();
       await intervalEditor
         .getByRole("button", { name: "Thêm khoảng", exact: true })
         .click();
