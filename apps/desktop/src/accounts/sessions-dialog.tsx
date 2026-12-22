@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@cv/ui/components/ui/table";
+import { neighbourAfterRemoval } from "../focus";
+import { formatTimestamp } from "../format";
 import {
   authorityScope,
   type PendingAccount,
@@ -8,8 +20,6 @@ import {
   type StaffSessionRecord,
 } from "./commands";
 import { AccountDialog } from "./dialog";
-import { neighbourAfterRemoval } from "../focus";
-import { formatTimestamp } from "../format";
 import {
   REVOKE_ALL_UNCERTAIN,
   revocable,
@@ -77,7 +87,7 @@ export function SessionsDialog({
       scope === authorityScope(session);
     // The table stays while it reloads (marked busy), so a focused row button is not lost.
     setState("loading");
-    let status: number | null = null;
+    let responseStatus: number | null = null;
     let code: string | null = null;
     try {
       const result = await session
@@ -87,7 +97,7 @@ export function SessionsDialog({
           params: { path: { user_id: base.user_id } },
         });
       if (!current()) return;
-      status = result.response.status;
+      responseStatus = result.response.status;
       const error: unknown = result.error;
       code =
         typeof error === "object" &&
@@ -109,7 +119,11 @@ export function SessionsDialog({
         setItems([]);
         setProblem(
           sessionsReadProblem(
-            status !== null && status >= 200 && status < 300 ? null : status,
+            responseStatus !== null &&
+              responseStatus >= 200 &&
+              responseStatus < 300
+              ? null
+              : responseStatus,
             code,
           ),
         );
@@ -177,9 +191,10 @@ export function SessionsDialog({
       )
         return;
       setStatus(revokeOneText(result.response.status));
-      if (result.response.ok)
+      if (result.response.ok) {
         focusAfter.current =
           neighbourAfterRemoval(ids, item.session_id) ?? "reload";
+      }
     } catch {
       if (alive.current) setStatus(revokeOneText(null));
     } finally {
@@ -196,114 +211,173 @@ export function SessionsDialog({
       title={`Phiên đăng nhập của ${label}`}
       pending={pending || busy !== null}
       onClose={onClose}
+      className="w-[min(52rem,calc(100vw-2rem))]"
     >
-      <div className="staff-sessions">
-        <p>
-          Tài khoản: <strong>{label}</strong> ({base.login_name})
-        </p>
-        <p>
-          Chỉ ghi thời điểm bắt đầu, hết hạn và lý do kết thúc; ứng dụng không
-          ghi địa chỉ mạng hay tên máy.
-        </p>
-        {state === "loading" && <p role="status">Đang tải phiên…</p>}
-        {state === "error" && <p role="alert">{problem}</p>}
+      <div className="space-y-4">
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p className="m-0">
+            Tài khoản:{" "}
+            <strong className="font-semibold text-foreground">{label}</strong> (
+            {base.login_name})
+          </p>
+          <p className="m-0">
+            Chỉ ghi thời điểm bắt đầu, hết hạn và lý do kết thúc; ứng dụng không
+            ghi địa chỉ mạng hay tên máy.
+          </p>
+        </div>
+
+        {state === "loading" && (
+          <p role="status" className="m-0 text-sm text-muted-foreground">
+            Đang tải phiên…
+          </p>
+        )}
+        {state === "error" && (
+          <p
+            role="alert"
+            className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+          >
+            {problem}
+          </p>
+        )}
         {shown &&
           (shown.alert ? (
-            <p role="alert">{shown.text}</p>
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+            >
+              {shown.text}
+            </p>
           ) : (
-            <p role="status">{shown.text}</p>
+            <p
+              role="status"
+              className="m-0 rounded-[var(--radius)] border border-success/45 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
+            >
+              {shown.text}
+            </p>
           ))}
+
         {command &&
           command.editor.kind === "revoke-all" &&
           (command.active || command.outcome?.kind === "uncertain") && (
-            <div className="staff-account-notice" role="status">
-              <strong>
+            <div
+              role="status"
+              className="space-y-2.5 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm"
+            >
+              <strong className="block font-semibold text-foreground">
                 {pending ? "Đang chờ kết quả thu hồi" : "Chưa xác nhận kết quả"}
               </strong>
-              {!pending && <p>{REVOKE_ALL_UNCERTAIN}</p>}
-              <Button
-                variant="outline"
-                aria-disabled={pending}
-                onClick={() => {
-                  if (!pending) onRetry();
-                }}
-              >
-                {pending ? "Đang thu hồi…" : "Thử lại thao tác"}
-              </Button>
+              {!pending && (
+                <p className="m-0 text-muted-foreground">
+                  {REVOKE_ALL_UNCERTAIN}
+                </p>
+              )}
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-disabled={pending}
+                  onClick={() => {
+                    if (!pending) onRetry();
+                  }}
+                >
+                  {pending ? "Đang thu hồi…" : "Thử lại thao tác"}
+                </Button>
+              </div>
             </div>
           )}
+
         {state === "ready" && !items.length && (
-          <p role="status">
+          <p role="status" className="m-0 text-sm text-muted-foreground">
             Không có phiên nào đang mở hoặc vừa kết thúc trong 7 ngày.
           </p>
         )}
+
         {state !== "error" && items.length > 0 && (
-          <div
-            className="staff-accounts-table-wrap"
-            role="region"
-            aria-label="Danh sách phiên, có thể cuộn ngang"
+          <Table
+            scrollable
+            containerLabel="Danh sách phiên, có thể cuộn ngang"
             aria-busy={state === "loading"}
-            tabIndex={0}
           >
-            <table>
-              <caption>
-                Phiên đang mở trước, sau đó các phiên kết thúc trong 7 ngày qua
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Bắt đầu</th>
-                  <th scope="col">Hết hạn</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.session_id}>
-                    <td>{formatTimestamp(item.created_at)}</td>
-                    <td>
-                      {formatTimestamp(item.expires_at)}
+            <TableCaption>
+              Phiên đang mở trước, sau đó các phiên kết thúc trong 7 ngày qua
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bắt đầu</TableHead>
+                <TableHead>Hết hạn</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((item) => (
+                <TableRow key={item.session_id}>
+                  <TableCell className="tabular-nums">
+                    {formatTimestamp(item.created_at)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-0.5 tabular-nums">
+                      <span>{formatTimestamp(item.expires_at)}</span>
                       {item.ended_at && item.state === "ended" && (
-                        <small>Kết thúc {formatTimestamp(item.ended_at)}</small>
+                        <small className="text-xs text-muted-foreground">
+                          Kết thúc {formatTimestamp(item.ended_at)}
+                        </small>
                       )}
-                    </td>
-                    <td>{sessionStateLabel(item)}</td>
-                    <td>
-                      {revocable(item) && (
-                        <Button
-                          ref={(node) => {
-                            if (node)
-                              rowButtons.current.set(item.session_id, node);
-                            else rowButtons.current.delete(item.session_id);
-                          }}
-                          variant="ghost"
-                          aria-label={`Thu hồi phiên bắt đầu lúc ${formatTimestamp(item.created_at)}`}
-                          aria-disabled={locked}
-                          onClick={() => {
-                            if (!locked) void revokeOne(item);
-                          }}
-                        >
-                          {busy === item.session_id
-                            ? "Đang thu hồi…"
-                            : "Thu hồi phiên"}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        item.state === "active"
+                          ? item.current
+                            ? "accent"
+                            : "success"
+                          : "secondary"
+                      }
+                    >
+                      {sessionStateLabel(item)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {revocable(item) && (
+                      <Button
+                        ref={(node) => {
+                          if (node)
+                            rowButtons.current.set(item.session_id, node);
+                          else rowButtons.current.delete(item.session_id);
+                        }}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Thu hồi phiên bắt đầu lúc ${formatTimestamp(item.created_at)}`}
+                        aria-disabled={locked}
+                        onClick={() => {
+                          if (!locked) void revokeOne(item);
+                        }}
+                      >
+                        {busy === item.session_id
+                          ? "Đang thu hồi…"
+                          : "Thu hồi phiên"}
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
+
         {confirming && (
-          <div className="staff-account-notice">
-            <p>
+          <div className="space-y-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm">
+            <p className="m-0 font-medium text-foreground">
               Thu hồi {live.length} phiên đang mở của {label} ({base.login_name}
               )? Người này phải đăng nhập lại.
             </p>
-            <div className="staff-account-actions">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 ref={confirmRef}
+                type="button"
+                variant="destructive"
                 disabled={locked}
                 onClick={() => {
                   setConfirming(false);
@@ -315,6 +389,7 @@ export function SessionsDialog({
                 Xác nhận thu hồi
               </Button>
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => {
                   restoreRevokeAll.current = true;
@@ -326,9 +401,11 @@ export function SessionsDialog({
             </div>
           </div>
         )}
-        <div className="staff-account-actions">
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           <Button
             ref={reloadRef}
+            type="button"
             variant="outline"
             aria-disabled={busy !== null}
             onClick={() => {
@@ -342,6 +419,7 @@ export function SessionsDialog({
           {!own && live.length > 0 && !confirming && (
             <Button
               ref={revokeAllRef}
+              type="button"
               variant="outline"
               disabled={locked}
               onClick={() => {
@@ -352,6 +430,7 @@ export function SessionsDialog({
             </Button>
           )}
           <Button
+            type="button"
             variant="outline"
             disabled={pending || busy !== null}
             onClick={onClose}

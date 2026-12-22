@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
 import type { PendingAccount, StaffRecord } from "./commands";
 import { AccountDialog } from "./dialog";
 import {
@@ -45,16 +46,20 @@ export function ResetDialog({
   const [problem, setProblem] = useState("");
   const pending = command?.active === true;
   const label = staffLabel(base);
+
   function checkMatch() {
     setMismatchShown(repeat !== "" && password !== repeat);
   }
+
   return (
     <AccountDialog title="Đặt lại mật khẩu" pending={pending} onClose={onClose}>
-      <p>
-        Tài khoản: <strong>{label}</strong> ({base.login_name})
+      <p className="m-0 text-sm text-muted-foreground">
+        Tài khoản:{" "}
+        <strong className="font-semibold text-foreground">{label}</strong> (
+        {base.login_name})
       </p>
       <form
-        className="staff-account-form"
+        className="space-y-4"
         aria-busy={pending}
         onSubmit={(event) => {
           event.preventDefault();
@@ -65,8 +70,8 @@ export function ResetDialog({
           if (!found) onSubmit();
         }}
       >
-        <div>
-          <label htmlFor={`${id}-password`}>Mật khẩu mới</label>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-password`}>Mật khẩu mới</Label>
           <Input
             id={`${id}-password`}
             type={visible ? "text" : "password"}
@@ -84,13 +89,17 @@ export function ResetDialog({
               if (repeat !== "") checkMatch();
             }}
           />
-          <p id={`${id}-password-help`}>
+          <p
+            id={`${id}-password-help`}
+            className="m-0 text-xs text-muted-foreground"
+          >
             Từ {limits.password_min_characters} đến{" "}
             {limits.password_max_characters} ký tự theo chính sách hiện tại.
           </p>
         </div>
-        <div>
-          <label htmlFor={`${id}-repeat`}>Nhập lại mật khẩu mới</label>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-repeat`}>Nhập lại mật khẩu mới</Label>
           <Input
             id={`${id}-repeat`}
             type={visible ? "text" : "password"}
@@ -108,49 +117,77 @@ export function ResetDialog({
           />
           {/* Always in the page so the message is announced when it appears, only after
               the field is left, never while typing. */}
-          <p id={`${id}-repeat-error`} aria-live="polite">
+          <p
+            id={`${id}-repeat-error`}
+            aria-live="polite"
+            className="m-0 min-h-[1rem] text-xs font-medium text-destructive"
+          >
             {mismatchShown ? "Hai mật khẩu chưa khớp." : ""}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={locked}
-          aria-controls={`${id}-password ${id}-repeat`}
-          aria-pressed={visible}
-          onClick={() => {
-            setVisible((value) => !value);
-          }}
-        >
-          {visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-        </Button>
-        {resetWarnings(base.role).map((text) => (
-          <p key={text}>{text}</p>
-        ))}
-        {(problem || error) && <p role="alert">{problem || error}</p>}
+
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={locked}
+            aria-controls={`${id}-password ${id}-repeat`}
+            aria-pressed={visible}
+            onClick={() => {
+              setVisible((value) => !value);
+            }}
+          >
+            {visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+          </Button>
+        </div>
+
+        <div className="space-y-1.5 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm leading-relaxed text-foreground">
+          {resetWarnings(base.role).map((text) => (
+            <p key={text} className="m-0">
+              {text}
+            </p>
+          ))}
+        </div>
+
+        {(problem || error) && (
+          <p
+            role="alert"
+            className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+          >
+            {problem || error}
+          </p>
+        )}
+
         {command && (
-          <div className="staff-account-notice" role="status">
-            <strong>
+          <div
+            role="status"
+            className="space-y-2.5 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm"
+          >
+            <strong className="block font-semibold text-foreground">
               {pending
                 ? "Đang chờ kết quả lưu"
                 : "Chưa xác nhận kết quả thao tác"}
             </strong>
-            <p>
+            <p className="m-0 text-muted-foreground">
               Chọn “Thử lại thao tác” để tiếp tục lần lưu đang chờ xác nhận.
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              aria-disabled={pending}
-              onClick={() => {
-                if (!pending) onRetry();
-              }}
-            >
-              {pending ? "Đang lưu…" : "Thử lại thao tác"}
-            </Button>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={pending}
+                onClick={() => {
+                  if (!pending) onRetry();
+                }}
+              >
+                {pending ? "Đang lưu…" : "Thử lại thao tác"}
+              </Button>
+            </div>
           </div>
         )}
-        <div className="staff-account-actions">
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           <Button
             type="button"
             variant="outline"

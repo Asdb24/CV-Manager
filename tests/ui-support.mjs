@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -40,7 +40,7 @@ function resolveTsTarget(basePath) {
     "/index.ts",
   ]) {
     const candidate = basePath + ext;
-    if (existsSync(candidate)) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
       return pathToFileURL(candidate).href;
     }
   }
@@ -61,10 +61,24 @@ registerHooks({
       );
       if (target) return { url: target, shortCircuit: true };
     }
+    if (specifier.startsWith("@cv/ui/components/")) {
+      const rel = specifier.slice("@cv/ui/components/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/components", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
     if (specifier.startsWith("@cv/ui/reference/")) {
       const rel = specifier.slice("@cv/ui/reference/".length);
       const target = resolveTsTarget(
         path.join(ROOT, "packages/ui/src/reference", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/lib/")) {
+      const rel = specifier.slice("@cv/ui/lib/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/lib", rel),
       );
       if (target) return { url: target, shortCircuit: true };
     }
@@ -79,9 +93,13 @@ registerHooks({
       (specifier.startsWith("./") || specifier.startsWith("../")) &&
       context.parentURL?.startsWith("file:")
     ) {
-      const parentDir = path.dirname(fileURLToPath(context.parentURL));
-      const target = resolveTsTarget(path.resolve(parentDir, specifier));
-      if (target) return { url: target, shortCircuit: true };
+      const parentFile = fileURLToPath(context.parentURL);
+      if (!parentFile.includes(`${path.sep}node_modules${path.sep}`)) {
+        const target = resolveTsTarget(
+          path.resolve(path.dirname(parentFile), specifier),
+        );
+        if (target) return { url: target, shortCircuit: true };
+      }
     }
     return nextResolve(specifier, context);
   },
