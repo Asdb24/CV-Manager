@@ -202,7 +202,9 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     .getByRole("textbox")
     .fill("Cần backend Python, SQL, Docker; Python bắt buộc.");
   await send.click();
-  await expect(panel.getByText("còn 1 việc trước")).toBeVisible();
+  await expect(
+    panel.getByRole("list").getByText("còn 1 việc trước"),
+  ).toBeVisible();
   await expect(
     panel.getByText("Lập trình Python: trọng số 50, bắt buộc"),
   ).toBeVisible();

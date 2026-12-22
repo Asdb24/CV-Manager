@@ -567,6 +567,50 @@ async function mountWorkspace(
 }
 
 // Case 1: Permissions + company search (empty disables submit) + pagination + selection preserved on clear
+const COMPANY_NAMES: Record<string, string> = {
+  "comp-alpha": "Công ty Mẫu Alpha",
+  "comp-beta": "Công ty Mẫu Beta",
+  "comp-gamma": "Công ty Gamma Phân Trang",
+};
+
+/** The company the picker shows; "" is the placeholder. */
+async function expectCompany(select: Locator, id: string) {
+  await expect(select).toHaveText(
+    id === "" ? "Chọn công ty khách hàng" : (COMPANY_NAMES[id] ?? id),
+  );
+}
+
+async function pickCompany(select: Locator, id: string) {
+  await select.click();
+  await select
+    .page()
+    .getByRole("option", { name: COMPANY_NAMES[id] ?? id, exact: true })
+    .click();
+}
+
+/** Whether the open list offers a company; the list is closed again. */
+async function expectOffered(select: Locator, id: string, count: number) {
+  await select.click();
+  const list = select.page().getByRole("listbox");
+  await expect(list).toBeVisible();
+  await expect(
+    list.getByRole("option", { name: COMPANY_NAMES[id] ?? id, exact: true }),
+  ).toHaveCount(count);
+  await select.page().keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+}
+
+/** The text of the position's current JD. */
+function currentJd(page: Page) {
+  return page
+    .locator("section")
+    .filter({
+      has: page.getByRole("heading", { name: "Mô tả công việc hiện tại" }),
+    })
+    .locator("p")
+    .first();
+}
+
 test("case 1: permissions gating, empty search disables submit, pagination loads next_after, and clearing search preserves selection", async ({
   page,
 }) => {
@@ -596,7 +640,7 @@ test("case 1: permissions gating, empty search disables submit, pagination loads
     name: "Công ty khách hàng",
     exact: true,
   });
-  await expect(companySelect).toHaveValue("comp-alpha");
+  await expectCompany(companySelect, "comp-alpha");
 
   // Search with zero matches disables submit (New #4)
   const searchInput = dialog.getByRole("searchbox", {
@@ -625,19 +669,17 @@ test("case 1: permissions gating, empty search disables submit, pagination loads
   await expect(loadMoreButton).toBeVisible();
   await loadMoreButton.click();
   await expect(loadMoreButton).toHaveCount(0);
-  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveCount(
-    1,
-  );
+  await expectOffered(companySelect, "comp-gamma", 1);
 
-  // Search for Gamma, explicitly pick comp-gamma, then clear search -> selection stays comp-gamma (New #4)
+  // Explicitly pick comp-gamma, search for it, then clear search -> selection stays comp-gamma (New #4)
+  await pickCompany(companySelect, "comp-gamma");
   await searchInput.fill("Gamma");
-  await expect(companySelect).toHaveValue("comp-gamma");
-  await companySelect.selectOption("comp-gamma");
+  await expectCompany(companySelect, "comp-gamma");
   await dialog
     .getByRole("button", { name: "Xóa từ khóa", exact: true })
     .click();
   await expect(searchInput).toHaveValue("");
-  await expect(companySelect).toHaveValue("comp-gamma");
+  await expectCompany(companySelect, "comp-gamma");
 
   // Granting company.write reveals "Tạo công ty mới"
   await page.evaluate(() => {
@@ -659,7 +701,9 @@ test("case 1: permissions gating, empty search disables submit, pagination loads
     window.quickPositionProbe.setPermissions(["position.read"]);
   });
   await expect(trigger).toHaveCount(0);
-  await expect(page.locator(".quick-position-heading")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Tạo vị trí nhanh", exact: true }),
+  ).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -708,11 +752,11 @@ test("case 2: 3-step create company + position + approved JD verifies payloads, 
   // Hash switched to the newly created company and selected the new position
   await expect(page).toHaveURL(/#positions\/comp-new-1$/u);
   const heading = page
-    .locator(".live-position-details .staff-position-detail")
+    .getByRole("article")
     .getByRole("heading", { name: "Kỹ sư Backend Cao Cấp", exact: true });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
-  await expect(page.locator(".live-position-content")).toHaveText(
+  await expect(currentJd(page)).toHaveText(
     "Thiết kế API Python và tối ưu PostgreSQL.",
   );
   await expect(
@@ -864,7 +908,7 @@ test("case 3: JD 503 retry reuses identical Idempotency-Key without duplicate co
     jdPostsFinal[0]?.idempotencyKey,
   );
 
-  await expect(page.locator(".live-position-content")).toHaveText(
+  await expect(currentJd(page)).toHaveText(
     "Nội dung JD đã chỉnh sửa để thử lại.",
   );
   expect(errors).toEqual([]);
@@ -928,7 +972,9 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
   });
   await titleInput.fill("Vị trí kiểm tra Focus và Details");
 
-  const details = dialog.locator("details.quick-position-advanced");
+  const details = dialog
+    .locator("details")
+    .filter({ hasText: "Tùy chọn nâng cao" });
   const summary = details.locator("summary");
   const refDateInput = dialog.getByRole("textbox", {
     name: "Ngày tham chiếu cố định",
@@ -971,12 +1017,10 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
   gate.release();
   await expect(dialog).toHaveCount(0);
 
-  const heading = page
-    .locator(".live-position-details .staff-position-detail")
-    .getByRole("heading", {
-      name: "Vị trí kiểm tra Focus và Details",
-      exact: true,
-    });
+  const heading = page.getByRole("article").getByRole("heading", {
+    name: "Vị trí kiểm tra Focus và Details",
+    exact: true,
+  });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
   const activeTagAfterCreate = await page.evaluate(
@@ -1093,9 +1137,10 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
     .click();
   const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
   await expect(dialog).toBeVisible();
-  await dialog
-    .getByRole("combobox", { name: "Công ty khách hàng", exact: true })
-    .selectOption("comp-beta");
+  await pickCompany(
+    dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
+    "comp-beta",
+  );
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí mới gửi sang Beta");
@@ -1211,9 +1256,10 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
     .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  await dialog
-    .getByRole("combobox", { name: "Công ty khách hàng", exact: true })
-    .selectOption("comp-beta");
+  await pickCompany(
+    dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
+    "comp-beta",
+  );
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí chờ thao tác Beta");
@@ -1312,9 +1358,10 @@ test("locked company step skips the company list and keeps submit available", as
   });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  await expect(
+  await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
-  ).toHaveValue("comp-alpha");
+    "comp-alpha",
+  );
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí giữ công ty Alpha");
@@ -1486,7 +1533,7 @@ test("starting over from a locked checkpoint reloads the company list once and k
     name: "Công ty khách hàng",
     exact: true,
   });
-  await expect(companySelect).toHaveValue("comp-alpha");
+  await expectCompany(companySelect, "comp-alpha");
   const positionTitle = dialog.getByRole("textbox", {
     name: "Tên vị trí tuyển dụng",
     exact: true,
@@ -1527,7 +1574,7 @@ test("starting over from a locked checkpoint reloads the company list once and k
     dialog.getByRole("heading", { name: "Tạo vị trí nhanh", exact: true }),
   ).toBeFocused();
   await expect(startOver).toHaveCount(0);
-  await expect(companySelect).toHaveValue("comp-alpha");
+  await expectCompany(companySelect, "comp-alpha");
   await expect(positionTitle).toHaveValue("");
   const submit = dialog.getByRole("button", {
     name: "Tạo vị trí",
@@ -1575,9 +1622,10 @@ test("kept progress survives leaving the company and resumes with the same keys 
   });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  await expect(
+  await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
-  ).toHaveValue("comp-alpha");
+    "comp-alpha",
+  );
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí giữ tiến trình");
@@ -1652,7 +1700,7 @@ test("kept progress survives leaving the company and resumes with the same keys 
   expect((jdPosts[1]?.body as { content?: string } | null)?.content).toBe(
     jdText,
   );
-  await expect(page.locator(".live-position-content")).toHaveText(jdText);
+  await expect(currentJd(page)).toHaveText(jdText);
   expect(errors).toEqual([]);
 });
 
@@ -2142,15 +2190,13 @@ async function chooseGammaAndClose(
     name: "Công ty khách hàng",
     exact: true,
   });
-  await expect(companySelect).toHaveValue("comp-alpha");
-  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveCount(
-    0,
-  );
+  await expectCompany(companySelect, "comp-alpha");
+  await expectOffered(companySelect, "comp-gamma", 0);
   await dialog
     .getByRole("searchbox", { name: "Tìm công ty", exact: true })
     .fill("Gamma");
-  await expect(companySelect).toHaveValue("comp-gamma");
-  await companySelect.selectOption("comp-gamma");
+  await expectCompany(companySelect, "comp-gamma");
+  await pickCompany(companySelect, "comp-gamma");
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Kế toán Gamma");
@@ -2186,10 +2232,7 @@ test("a reopened draft keeps the company chosen through search beyond page one",
     name: "Công ty khách hàng",
     exact: true,
   });
-  await expect(companySelect).toHaveValue("comp-gamma");
-  await expect(companySelect.locator('option[value="comp-gamma"]')).toHaveText(
-    "Công ty Gamma Phân Trang",
-  );
+  await expectCompany(companySelect, "comp-gamma");
   await expect(
     dialog.getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true }),
   ).toHaveValue("Kế toán Gamma");
@@ -2263,7 +2306,7 @@ for (const gone of ["not-found", "archived"] as const) {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(companySelect).toHaveValue("");
+    await expectCompany(companySelect, "");
     await expect(
       dialog.getByRole("textbox", {
         name: "Tên vị trí tuyển dụng",
@@ -2296,23 +2339,19 @@ for (const gone of ["not-found", "archived"] as const) {
       exact: true,
     });
     await searchInput.fill("Beta");
-    await expect(
-      companySelect.locator('option[value="comp-beta"]'),
-    ).toHaveCount(1);
-    await expect(companySelect).toHaveValue("");
+    await expectOffered(companySelect, "comp-beta", 1);
+    await expectCompany(companySelect, "");
     // The status line read it once; a search does not read it again.
     await expect(dialog.getByRole("status")).toHaveText("");
     await dialog
       .getByRole("button", { name: "Xóa từ khóa", exact: true })
       .click();
-    await expect(
-      companySelect.locator('option[value="comp-alpha"]'),
-    ).toHaveCount(1);
-    await expect(companySelect).toHaveValue("");
+    await expectOffered(companySelect, "comp-alpha", 1);
+    await expectCompany(companySelect, "");
     await expect(submit).toHaveAttribute("aria-disabled", "true");
 
     // Choosing again clears the notice and creates under that company.
-    await companySelect.selectOption("comp-beta");
+    await pickCompany(companySelect, "comp-beta");
     await expect(
       dialog.getByText("Công ty đã chọn trước đó không còn khả dụng", {
         exact: true,
@@ -2384,7 +2423,7 @@ test("a gone company stays to be chosen again on every later reopen", async ({
     await trigger.click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(GONE_TITLE, { exact: true })).toBeVisible();
-    await expect(companySelect).toHaveValue("");
+    await expectCompany(companySelect, "");
     await expect(
       dialog.getByRole("textbox", {
         name: "Tên vị trí tuyển dụng",
@@ -2457,7 +2496,7 @@ test("a saved company that fails to load offers a retry, then is kept", async ({
   await expect(companySelect).toHaveCount(0);
 
   await retry.click();
-  await expect(companySelect).toHaveValue("comp-gamma");
+  await expectCompany(companySelect, "comp-gamma");
   await expect(dialog.getByText(GONE_TITLE, { exact: true })).toHaveCount(0);
   await expect(submit).not.toHaveAttribute("aria-disabled", "true");
   await submit.click();
@@ -2537,7 +2576,7 @@ for (const outcome of ["found", "gone"] as const) {
       name: "Công ty khách hàng",
       exact: true,
     });
-    await expect(companySelect).toHaveValue("comp-alpha");
+    await expectCompany(companySelect, "comp-alpha");
     await expect(dialog.getByText(GONE_TITLE, { exact: true })).toHaveCount(0);
     const submit = dialog.getByRole("button", {
       name: "Tạo vị trí",
@@ -2592,7 +2631,7 @@ test("a draft left on a new company still returns to the company chosen through 
     name: "Công ty khách hàng",
     exact: true,
   });
-  await expect(companySelect).toHaveValue("comp-gamma");
+  await expectCompany(companySelect, "comp-gamma");
   await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const posts = backend.seen.filter(
@@ -2648,9 +2687,10 @@ async function openAlphaAfterBeta(page: Page) {
     .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  await expect(
+  await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
-  ).toHaveValue("comp-alpha");
+    "comp-alpha",
+  );
   return dialog;
 }
 

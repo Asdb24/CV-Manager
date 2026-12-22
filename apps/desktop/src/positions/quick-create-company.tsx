@@ -143,7 +143,6 @@ export function QuickPositionCompanySection({
               <Input
                 id={companySearchId}
                 type="search"
-                aria-label="Tìm công ty theo tên"
                 readOnly={pending}
                 value={companySearch}
                 placeholder="Tìm công ty theo tên..."
