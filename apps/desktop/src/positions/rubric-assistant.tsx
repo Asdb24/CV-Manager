@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Field, Select, StateNotice, Textarea } from "@cv/ui";
+import { useEffect, useId, useRef, useState } from "react";
+import { IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   Definition,
@@ -7,6 +7,26 @@ import type {
   JobSource,
   RubricDraftResult,
 } from "@cv/api-client/position";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Label } from "@cv/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@cv/ui/components/ui/select";
+import { Textarea } from "@cv/ui/components/ui/textarea";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
 
 const POLL_MS = 3000;
@@ -56,24 +76,45 @@ function DraftSummary({
     (issue) => issue.severity === "warning",
   );
   return (
-    <div className="rubric-assistant-draft">
-      <p>
-        Bản nháp lượt {result.turn}: {result.definition.criteria.length} tiêu
-        chí, tổng trọng số {result.quality.weight_total}.
-      </p>
-      <ul>
+    <div className="mt-2 grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/30 p-3.5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 font-semibold text-foreground">
+          Bản nháp lượt{" "}
+          <span className="font-mono tabular-nums">{result.turn}</span>:{" "}
+          <span className="font-mono tabular-nums">
+            {result.definition.criteria.length}
+          </span>{" "}
+          tiêu chí, tổng trọng số{" "}
+          <span className="font-mono tabular-nums">
+            {result.quality.weight_total}
+          </span>
+          .
+        </p>
+        <Badge variant="estimate">Đề xuất AI — cần duyệt</Badge>
+      </div>
+      <ul className="m-0 grid list-disc gap-1 pl-5 text-foreground">
         {result.definition.criteria.map((criterion) => (
           <li key={criterion.key}>
-            {criterion.title}: trọng số {criterion.weight}
+            {criterion.title}: trọng số{" "}
+            <span className="font-mono tabular-nums">{criterion.weight}</span>
             {criterion.mandatory ? ", bắt buộc" : ""}
           </li>
         ))}
       </ul>
-      {result.notes_vi && <p>Ghi chú của AI: {result.notes_vi}</p>}
+      {result.notes_vi && (
+        <p className="m-0 text-sm text-muted-foreground">
+          Ghi chú của AI: {result.notes_vi}
+        </p>
+      )}
       {errors.length > 0 && (
-        <div role="alert">
-          <p>Cần nhân viên bổ sung trước khi duyệt:</p>
-          <ul>
+        <div
+          role="alert"
+          className="rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft p-3 text-sm text-destructive-soft-fg"
+        >
+          <p className="m-0 font-semibold">
+            Cần nhân viên bổ sung trước khi duyệt:
+          </p>
+          <ul className="mt-1 mb-0 list-disc pl-5">
             {errors.map((issue) => (
               <li key={issue.id}>
                 {issue.message}
@@ -84,14 +125,16 @@ function DraftSummary({
         </div>
       )}
       {warnings.length > 0 && (
-        <p>
+        <p className="m-0 text-xs font-medium text-warning">
           {warnings.length} cảnh báo cần nhân viên xem lại và xác nhận trong
           biểu mẫu.
         </p>
       )}
-      <Button disabled={disabled} onClick={onApply}>
-        Đưa vào biểu mẫu
-      </Button>
+      <div>
+        <Button type="button" disabled={disabled} onClick={onApply}>
+          Đưa vào biểu mẫu
+        </Button>
+      </div>
     </div>
   );
 }
@@ -117,6 +160,7 @@ export function RubricAssistant({
   disabled: boolean;
   onApply: (definition: Definition, result: RubricDraftResult) => void;
 }) {
+  const idPrefix = useId();
   const [jdId, setJdId] = useState(defaultJdId);
   const [sourceIds, setSourceIds] = useState<string[]>(() =>
     sources
@@ -131,12 +175,14 @@ export function RubricAssistant({
   const turnItems = useRef<(HTMLLIElement | null)[]>([]);
   const focusTurn = useRef<number | null>(null);
   const requirementBox = useRef<HTMLTextAreaElement>(null);
+
   useEffect(() => {
     const index = focusTurn.current;
     if (index === null) return;
     focusTurn.current = null;
     turnItems.current[index]?.focus();
   }, [turns.length]);
+
   const last = turns.at(-1);
   const waiting =
     last?.draftId != null &&
@@ -265,151 +311,215 @@ export function RubricAssistant({
   }
 
   return (
-    <section aria-label="Trợ lý soạn bộ tiêu chí" className="rubric-assistant">
-      <h4>Trợ lý AI soạn bộ tiêu chí</h4>
-      <p>
-        Mô tả điều vị trí cần; AI trên máy này soạn bản nháp để bạn sửa và tự
-        duyệt. AI không lưu và không duyệt bộ tiêu chí.
-      </p>
-      <div className="position-fields">
-        <Field label="JD cho trợ lý đọc">
-          <Select
-            value={jdId}
-            disabled={disabled || turns.length > 0}
-            onChange={(_, d) => {
-              setJdId(d.value);
-            }}
+    <Card>
+      <section aria-label="Trợ lý soạn bộ tiêu chí">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2">
+            <IconSparkles
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            Trợ lý AI soạn bộ tiêu chí
+          </CardTitle>
+          <CardDescription>
+            Mô tả điều vị trí cần; AI trên máy này soạn bản nháp để bạn sửa và
+            tự duyệt. AI không lưu và không duyệt bộ tiêu chí.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
+            <Label htmlFor={`${idPrefix}-jd`}>JD cho trợ lý đọc</Label>
+            <Select
+              value={jdId}
+              disabled={disabled || turns.length > 0}
+              onValueChange={setJdId}
+            >
+              <SelectTrigger id={`${idPrefix}-jd`}>
+                <SelectValue placeholder="Chọn một bản JD" />
+              </SelectTrigger>
+              <SelectContent data-cv-screen="" position="popper">
+                {jds.map((jd) => (
+                  <SelectItem key={jd.id} value={jd.id}>
+                    JD {jd.version} (
+                    {jd.status === "approved" ? "đã duyệt" : "nháp"})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <fieldset
+            disabled={disabled}
+            className="grid min-w-0 gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3"
           >
-            <option value="">Chọn một bản JD</option>
-            {jds.map((jd) => (
-              <option key={jd.id} value={jd.id}>
-                JD {jd.version} (
-                {jd.status === "approved" ? "đã duyệt" : "nháp"})
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <fieldset disabled={disabled}>
-        <legend>Nguồn gắn cho các tiêu chí của bản nháp</legend>
-        {sources.length === 0 && (
-          <p>Vị trí chưa có nguồn; thêm nguồn trước khi duyệt bộ tiêu chí.</p>
-        )}
-        {sources.map((source) => (
-          <Checkbox
-            key={source.id}
-            label={`${source.title} (bản ${String(source.version)})`}
-            checked={sourceIds.includes(source.id)}
-            onChange={(_, d) => {
-              setSourceIds((old) =>
-                d.checked === true
-                  ? [...old, source.id]
-                  : old.filter((id) => id !== source.id),
-              );
-            }}
-          />
-        ))}
-      </fieldset>
-      {/* One status line that stays in the page says each step once and then what the draft
-          holds; the notices in the turns below are not live, so nothing is said twice. */}
-      <p role="status" aria-live="polite" className="sr-only">
-        {assistantStatus(last)}
-      </p>
-      <ol className="rubric-assistant-turns" aria-label="Cuộc trao đổi">
-        {turns.map((turn, index) => (
-          <li
-            key={index}
-            tabIndex={-1}
-            ref={(item) => {
-              turnItems.current[index] = item;
-            }}
-          >
-            <p>
-              <strong>Bạn:</strong> {turn.requirement}
-            </p>
-            {turn.error && <StateNotice kind="error" title={turn.error} />}
-            {turn.draftId && turn.state === null && !turn.error && (
-              <StateNotice
-                kind="loading"
-                live={false}
-                title="Đã gửi yêu cầu cho AI."
-              />
+            <legend className="px-1 text-xs font-semibold text-foreground">
+              Nguồn gắn cho các tiêu chí của bản nháp
+            </legend>
+            {sources.length === 0 ? (
+              <p className="m-0 text-sm text-muted-foreground">
+                Vị trí chưa có nguồn; thêm nguồn trước khi duyệt bộ tiêu chí.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-3">
+                {sources.map((source) => {
+                  const boxId = `${idPrefix}-src-${source.id}`;
+                  return (
+                    <div key={source.id} className="flex items-center gap-2.5">
+                      <Checkbox
+                        id={boxId}
+                        disabled={disabled}
+                        checked={sourceIds.includes(source.id)}
+                        onCheckedChange={(checked) => {
+                          setSourceIds((old) =>
+                            checked === true
+                              ? [...old, source.id]
+                              : old.filter((id) => id !== source.id),
+                          );
+                        }}
+                      />
+                      <Label
+                        htmlFor={boxId}
+                        className="cursor-pointer font-medium"
+                      >
+                        {source.title} (bản {String(source.version)})
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-            {turn.state?.state === "queued" && (
-              <StateNotice
-                kind="loading"
-                live={false}
-                title={`Đang chờ lượt chạy AI (còn ${String(turn.state.queue_ahead)} việc trước).`}
-              />
-            )}
-            {turn.state?.state === "running" && (
-              <StateNotice
-                kind="loading"
-                live={false}
-                title="AI đang soạn bản nháp; việc này có thể mất vài phút."
-              />
-            )}
-            {(turn.state?.state === "failed" ||
-              turn.state?.state === "expired") && (
-              <StateNotice
-                kind="error"
-                title={turn.state.message ?? "AI chưa soạn được bản nháp."}
-              />
-            )}
-            {turn.state?.state === "completed" && turn.state.result && (
-              <DraftSummary
-                result={turn.state.result}
-                disabled={disabled}
-                onApply={() => {
-                  const result = turn.state?.result;
-                  if (result)
-                    onApply(structuredClone(result.definition), result);
-                }}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-      <Field
-        label={
-          previous
-            ? "Yêu cầu chỉnh bản nháp"
-            : "Yêu cầu tuyển dụng (ví dụ: kỹ năng, kinh nghiệm, điều bắt buộc)"
-        }
-      >
-        <Textarea
-          textarea={{ ref: requirementBox }}
-          value={text}
-          maxLength={REQUIREMENT_MAX}
-          disabled={disabled || waiting || sending}
-          onChange={(_, d) => {
-            setText(d.value);
-          }}
-        />
-      </Field>
-      <div className="position-actions">
-        <Button
-          disabled={
-            disabled || waiting || sending || !text.trim() || jdId === ""
-          }
-          onClick={() => {
-            void send();
-          }}
-        >
-          {previous ? "Gửi yêu cầu chỉnh" : "Gửi cho AI soạn"}
-        </Button>
-        <Button
-          disabled={waiting || sending || turns.length === 0}
-          onClick={() => {
-            setTurns([]);
-            setText("");
-            // This button is disabled once the conversation is empty: the next step is typing.
-            requirementBox.current?.focus();
-          }}
-        >
-          Bắt đầu cuộc trao đổi mới
-        </Button>
-      </div>
-    </section>
+          </fieldset>
+
+          {/* One status line that stays in the page says each step once and then what the draft
+              holds; the notices in the turns below are not live, so nothing is said twice. */}
+          <p role="status" aria-live="polite" className="sr-only">
+            {assistantStatus(last)}
+          </p>
+
+          {turns.length > 0 && (
+            <ol
+              className="m-0 grid list-none gap-3 p-0"
+              aria-label="Cuộc trao đổi"
+            >
+              {turns.map((turn, index) => (
+                <li
+                  key={index}
+                  tabIndex={-1}
+                  ref={(item) => {
+                    turnItems.current[index] = item;
+                  }}
+                  className="rounded-[var(--radius,0.5rem)] border border-border bg-card p-3.5 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <p className="m-0 text-sm text-foreground">
+                    <strong>Bạn:</strong> {turn.requirement}
+                  </p>
+                  {turn.error && (
+                    <UiStateNotice
+                      kind="error"
+                      className="mt-2 mb-0"
+                      title={turn.error}
+                    />
+                  )}
+                  {turn.draftId && turn.state === null && !turn.error && (
+                    <UiStateNotice
+                      kind="loading"
+                      live={false}
+                      className="mt-2 mb-0"
+                      title="Đã gửi yêu cầu cho AI."
+                    />
+                  )}
+                  {turn.state?.state === "queued" && (
+                    <UiStateNotice
+                      kind="loading"
+                      live={false}
+                      className="mt-2 mb-0"
+                      title={`Đang chờ lượt chạy AI (còn ${String(turn.state.queue_ahead)} việc trước).`}
+                    />
+                  )}
+                  {turn.state?.state === "running" && (
+                    <UiStateNotice
+                      kind="loading"
+                      live={false}
+                      className="mt-2 mb-0"
+                      title="AI đang soạn bản nháp; việc này có thể mất vài phút."
+                    />
+                  )}
+                  {(turn.state?.state === "failed" ||
+                    turn.state?.state === "expired") && (
+                    <UiStateNotice
+                      kind="error"
+                      className="mt-2 mb-0"
+                      title={
+                        turn.state.message ?? "AI chưa soạn được bản nháp."
+                      }
+                    />
+                  )}
+                  {turn.state?.state === "completed" && turn.state.result && (
+                    <DraftSummary
+                      result={turn.state.result}
+                      disabled={disabled}
+                      onApply={() => {
+                        const result = turn.state?.result;
+                        if (result) {
+                          onApply(structuredClone(result.definition), result);
+                        }
+                      }}
+                    />
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={`${idPrefix}-requirement`}>
+              {previous
+                ? "Yêu cầu chỉnh bản nháp"
+                : "Yêu cầu tuyển dụng (ví dụ: kỹ năng, kinh nghiệm, điều bắt buộc)"}
+            </Label>
+            <Textarea
+              ref={requirementBox}
+              id={`${idPrefix}-requirement`}
+              rows={3}
+              value={text}
+              maxLength={REQUIREMENT_MAX}
+              disabled={disabled || waiting || sending}
+              onChange={(event) => {
+                setText(event.target.value);
+              }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              disabled={
+                disabled || waiting || sending || !text.trim() || jdId === ""
+              }
+              onClick={() => {
+                void send();
+              }}
+            >
+              <IconSend className="size-4" aria-hidden="true" />
+              {previous ? "Gửi yêu cầu chỉnh" : "Gửi cho AI soạn"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={waiting || sending || turns.length === 0}
+              onClick={() => {
+                setTurns([]);
+                setText("");
+                // This button is disabled once the conversation is empty: the next step is typing.
+                requirementBox.current?.focus();
+              }}
+            >
+              <IconRefresh className="size-4" aria-hidden="true" />
+              Bắt đầu cuộc trao đổi mới
+            </Button>
+          </div>
+        </CardContent>
+      </section>
+    </Card>
   );
 }

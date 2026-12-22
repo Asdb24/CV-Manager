@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { IconUpload } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button, Field, Input, StateNotice } from "@cv/ui";
+import { UiStateNotice, cn } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
 import type { CandidateMetadata } from "../candidates/client";
 import { CandidateDialog } from "../candidates/dialog";
 import {
@@ -88,12 +92,13 @@ export function IntakeDialog({
   onClose: () => void;
   onStarted: (runId: string) => void;
 }) {
+  const titleInputId = useId();
+  const titleHintId = useId();
   const [phase, setPhase] = useState<Phase>("pick");
   const [title, setTitle] = useState(
     () => `Lô ${formatDate(localDateOf(new Date()))}`,
   );
   const [rows, setRows] = useState<readonly DraftRow[]>([]);
-  // The rows as last set, read by checks that started before a later render.
   const [drafts] = useState(() => new DraftRows(setRows));
   const updateRows = (
     change: (rows: readonly DraftRow[]) => readonly DraftRow[],
@@ -108,22 +113,20 @@ export function IntakeDialog({
     candidateDraft(null),
   );
   const [policiesPending, setPoliciesPending] = useState(false);
-  // One key for the run, so a retried start never opens a second run.
   const runKey = useRef(crypto.randomUUID());
-  // After a start whose outcome is unknown the title must stay as sent, so the
-  // retry with the same key returns that run instead of a conflict.
   const [titleLocked, setTitleLocked] = useState(false);
   const maxBytes = useRef<number | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   // Where focus goes once a removed row has left the table: the next row's "Bỏ", else the
   // previous row's, else (null) the file button; undefined when no row was just removed.
   const afterRemoval = useRef<string | null | undefined>(undefined);
+
   useEffect(() => {
     const next = afterRemoval.current;
     if (next === undefined) return;
     afterRemoval.current = undefined;
     picker.current
-      ?.closest("dialog")
+      ?.closest('[role="dialog"]')
       ?.querySelector<HTMLElement>(
         next === null
           ? "[data-choose-files]"
@@ -131,6 +134,7 @@ export function IntakeDialog({
       )
       ?.focus();
   }, [rows]);
+
   const alive = useRef(new AbortController());
   useEffect(() => {
     const controller = new AbortController();
@@ -172,16 +176,14 @@ export function IntakeDialog({
         return merged;
       });
     } catch {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setMessage("Chưa đọc được chính sách ứng viên. Kiểm tra kết nối.");
+      }
     } finally {
       if (!signal.aborted) setPoliciesPending(false);
     }
   }
 
-  /** Check the row's current email and phone, read by id when the check starts.
-   * Only the newest check of a row may set its matches; a failed check leaves it
-   * unchecked, never "no duplicates". */
   async function checkDuplicates(id: string) {
     const started = drafts.beginCheck(id);
     if (!started) return;
@@ -204,8 +206,6 @@ export function IntakeDialog({
     drafts.endCheck(id, started.token, matches);
   }
 
-  /** The preview shares the PDF slot with uploads and answers busy at once:
-   * wait and ask again rather than give up on the file. */
   async function preview(file: File, signal: AbortSignal) {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -216,20 +216,17 @@ export function IntakeDialog({
           error.code !== "PDF_UPLOAD_BUSY" ||
           attempt >= PREVIEW_BUSY_TRIES ||
           signal.aborted
-        )
+        ) {
           throw error;
+        }
         await wait(PREVIEW_BUSY_WAIT_MS);
       }
     }
   }
 
-  /** One drop at a time: a second drop while the first still reads would see
-   * the same room and let the batch pass its limit. */
   const reading = useRef(false);
   async function readFiles(files: File[]) {
     if (reading.current) {
-      // Never drop files silently: the drop zone is disabled while reading,
-      // so this only answers a drop that arrives in the same moment.
       setMessage(
         "Đang đọc các tệp vừa thả. Thả lại các tệp này sau khi đọc xong.",
       );
@@ -241,19 +238,17 @@ export function IntakeDialog({
     try {
       added = await readDropped(files);
     } finally {
-      // The rows are in the table now, so the next drop counts them: release
-      // before the duplicate checks, which can take a while.
       reading.current = false;
-      setPhase((phase) => (phase === "reading" ? "confirm" : phase));
+      setPhase((currentPhase) =>
+        currentPhase === "reading" ? "confirm" : currentPhase,
+      );
     }
     for (const row of added) await checkDuplicates(row.id);
   }
 
-  /** Read the dropped files into rows; returns the rows it added. */
   async function readDropped(files: File[]): Promise<readonly DraftRow[]> {
     const signal = alive.current.signal;
     setMessage("");
-    // An empty file can never be stored: drop it like the CV upload list does.
     const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
     try {
       maxBytes.current ??= await intakeLimits(session, signal);
@@ -269,12 +264,14 @@ export function IntakeDialog({
     const room = Math.max(maxFiles - drafts.rows().length, 0);
     const taken = pdfs.slice(0, room);
     const notes: string[] = [];
-    if (skipped > 0)
+    if (skipped > 0) {
       notes.push(`Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`);
-    if (pdfs.length > room)
+    }
+    if (pdfs.length > room) {
       notes.push(
         `Một lô nhận tối đa ${String(maxFiles)} CV; bỏ qua ${String(pdfs.length - room)} tệp.`,
       );
+    }
     if (taken.length === 0) {
       setMessage(notes.join(" ") || "Chọn ít nhất một tệp PDF.");
       return [];
@@ -283,28 +280,33 @@ export function IntakeDialog({
     setRead(0);
     const added: DraftRow[] = [];
     for (const file of taken) {
-      let read: IntakePreview | null = null;
+      let readPreview: IntakePreview | null = null;
       let note: string | null = null;
-      // The upload refuses this file however the preview goes: block it first.
       let blocked = fileProblem(file, limit);
-      if (blocked === null)
+      if (blocked === null) {
         try {
-          read = await preview(file, signal);
+          readPreview = await preview(file, signal);
         } catch (error) {
           if (signal.aborted) return [];
-          // A refusal of the bytes blocks the row; anything else only means the
-          // fields could not be prefilled, and the file can still be stored.
-          if (error instanceof IntakeError && refusesFile(error.code))
+          if (error instanceof IntakeError && refusesFile(error.code)) {
             blocked = error.message;
-          else
+          } else {
             note = failureText(
               error,
               "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
             );
+          }
         }
+      }
       if (signal.aborted) return [];
       added.push(
-        draftRow(crypto.randomUUID(), file, personOf(read), note, blocked),
+        draftRow(
+          crypto.randomUUID(),
+          file,
+          personOf(readPreview),
+          note,
+          blocked,
+        ),
       );
       setRead((value) => value + 1);
     }
@@ -374,9 +376,11 @@ export function IntakeDialog({
       );
       onStarted(run.id);
     } catch (error) {
-      if (error instanceof IntakeError && error.refused)
+      if (error instanceof IntakeError && error.refused) {
         runKey.current = crypto.randomUUID();
-      else setTitleLocked(true);
+      } else {
+        setTitleLocked(true);
+      }
       setMessage(
         failureText(error, "Chưa mở được lượt sàng lọc. Kiểm tra kết nối."),
       );
@@ -385,10 +389,16 @@ export function IntakeDialog({
   }
 
   const busy = phase === "reading" || phase === "starting";
+
   return (
-    <CandidateDialog title={`Sàng lọc lô · ${positionTitle}`} onClose={onClose}>
+    <CandidateDialog
+      title={`Sàng lọc lô · ${positionTitle}`}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <form
-        className="candidate-form"
+        className="grid min-w-0 gap-4"
         aria-label="Sàng lọc lô"
         autoComplete="off"
         onSubmit={(event) => {
@@ -396,30 +406,47 @@ export function IntakeDialog({
           void start();
         }}
       >
-        <fieldset disabled={busy}>
-          <legend>CV của lô</legend>
-          <Field
-            label="Tên lượt sàng lọc"
-            required
-            hint={
-              titleLocked
-                ? "Giữ nguyên tên để bấm Bắt đầu lại không mở thêm một lượt."
-                : null
-            }
-          >
+        <fieldset
+          disabled={busy}
+          className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/20 p-4"
+        >
+          <legend className="px-1.5 text-sm font-semibold text-foreground">
+            CV của lô
+          </legend>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={titleInputId}>
+              Tên lượt sàng lọc{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
+              id={titleInputId}
               aria-label="Tên lượt sàng lọc"
+              required
               value={title}
               disabled={titleLocked}
               maxLength={120}
-              onChange={(_, data) => {
-                setTitle(data.value);
+              aria-describedby={titleLocked ? titleHintId : undefined}
+              onChange={(event) => {
+                setTitle(event.target.value);
               }}
             />
-          </Field>
+            {titleLocked && (
+              <p id={titleHintId} className="m-0 text-xs text-muted-foreground">
+                Giữ nguyên tên để bấm Bắt đầu lại không mở thêm một lượt.
+              </p>
+            )}
+          </div>
+
           <div
-            className="screening-drop"
             data-over={over}
+            className={cn(
+              "grid justify-items-start gap-2.5 rounded-[var(--radius,0.5rem)] border-2 border-dashed p-4 transition-colors motion-reduce:transition-none",
+              over
+                ? "border-primary bg-accent/55 forced-colors:outline-2 forced-colors:outline-[Highlight]"
+                : "border-border bg-card",
+            )}
             onDragOver={(event) => {
               event.preventDefault();
               setOver(true);
@@ -433,7 +460,7 @@ export function IntakeDialog({
               if (!busy) void readFiles([...event.dataTransfer.files]);
             }}
           >
-            <p>
+            <p className="m-0 text-sm text-muted-foreground">
               Thả các tệp PDF vào đây, tối đa {maxFiles} CV mỗi lô. CV chỉ được
               đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm Bắt đầu.
             </p>
@@ -441,7 +468,7 @@ export function IntakeDialog({
                 open it from a Vietnamese button. The input keeps its label. */}
             <input
               ref={picker}
-              className="sr-only"
+              className="sr-only w-px! min-w-0! p-0!"
               tabIndex={-1}
               type="file"
               aria-label="Chọn tệp CV dạng PDF"
@@ -455,21 +482,26 @@ export function IntakeDialog({
               }}
             />
             <Button
-              data-choose-files
+              type="button"
+              variant="outline"
+              data-choose-files=""
               disabled={busy}
               onClick={() => {
                 picker.current?.click();
               }}
             >
+              <IconUpload className="size-4" aria-hidden="true" />
               Chọn tệp CV dạng PDF
             </Button>
           </div>
+
           {phase === "reading" && (
-            <p role="status">
+            <p role="status" className="m-0 text-sm text-muted-foreground">
               Đang đọc CV {read + 1} trên tổng số tệp đã chọn…
             </p>
           )}
         </fieldset>
+
         {rows.length > 0 && (
           <ConfirmTable
             rows={rows}
@@ -488,9 +520,10 @@ export function IntakeDialog({
                 ),
               );
             }}
-            onRecheck={(id) => void checkDuplicates(id)}
+            onRecheck={(id) => {
+              void checkDuplicates(id);
+            }}
             onRemove={(id) => {
-              // The pressed "Bỏ" leaves with its row: focus moves on, not to the page.
               afterRemoval.current = neighbourAfterRemoval(
                 rows.map((item) => item.id),
                 id,
@@ -499,6 +532,7 @@ export function IntakeDialog({
             }}
           />
         )}
+
         {metadata ? (
           <CandidatePolicyFields
             draft={draft}
@@ -507,24 +541,38 @@ export function IntakeDialog({
             syntheticAttestation={syntheticAttestation}
             busy={busy}
             failure={null}
-            onPoliciesMore={() =>
-              void loadPolicies(metadata.next_after, alive.current.signal)
-            }
+            onPoliciesMore={() => {
+              void loadPolicies(metadata.next_after, alive.current.signal);
+            }}
             policiesPending={policiesPending}
           />
         ) : (
-          <p role="status">Đang tải chính sách ứng viên…</p>
+          <p role="status" className="m-0 text-sm text-muted-foreground">
+            Đang tải chính sách ứng viên…
+          </p>
         )}
-        <p className="screening-muted">
+
+        <p className="m-0 text-xs text-muted-foreground">
           Nguồn, chính sách và sự đồng ý trên áp dụng cho từng ứng viên mới của
           lô; mỗi ứng viên vẫn được ghi nhận đồng ý riêng.
         </p>
-        {message && <StateNotice kind="error" title={message} />}
-        <div className="cv-dialog-actions">
-          <Button onClick={onClose}>Đóng</Button>
+
+        {message && (
+          <UiStateNotice kind="error" className="my-0" title={message} />
+        )}
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
           <Button
-            appearance="primary"
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Đóng
+          </Button>
+          <Button
             type="submit"
+            variant="default"
             disabled={busy || rows.length === 0 || !metadata}
           >
             {phase === "starting"

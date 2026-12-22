@@ -1,4 +1,22 @@
-import { Button, Field, Input, Select } from "@cv/ui";
+import { useId } from "react";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@cv/ui/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@cv/ui/components/ui/table";
 import { batchConflicts, rowProblem, type DraftRow } from "./matching";
 import type { IntakePerson } from "./orchestrator";
 
@@ -19,71 +37,115 @@ export function ConfirmTable({
   onRecheck: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const idPrefix = useId();
   const conflicts = batchConflicts(rows);
+
   return (
-    <table className="screening-confirm" aria-label="Xác nhận ứng viên của lô">
-      <thead>
-        <tr>
-          <th scope="col">Tệp CV</th>
-          <th scope="col">Thông tin ứng viên</th>
-          <th scope="col">Ứng viên trùng</th>
-          <th scope="col">
+    <Table aria-label="Xác nhận ứng viên của lô">
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col" className="px-3 py-2.5">
+            Tệp CV
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5">
+            Thông tin ứng viên
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5">
+            Ứng viên trùng
+          </TableHead>
+          <TableHead scope="col" className="px-3 py-2.5 text-right">
             <span className="sr-only">Thao tác</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {rows.map((row) => {
           const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+          const nameId = `${idPrefix}-${row.id}-name`;
+          const problemId = `${idPrefix}-${row.id}-problem`;
+          const emailId = `${idPrefix}-${row.id}-email`;
+          const phoneId = `${idPrefix}-${row.id}-phone`;
+          const matchId = `${idPrefix}-${row.id}-match`;
           const change = (key: keyof IntakePerson, value: string) => {
             onPerson(row.id, { ...row.person, [key]: value });
           };
-          const contact = (key: "email" | "phone", label: string) => (
-            <Field label={label}>
+          const contact = (
+            key: "email" | "phone",
+            label: string,
+            inputId: string,
+          ) => (
+            <div className="flex min-w-0 flex-col gap-1">
+              <Label htmlFor={inputId} className="text-xs">
+                {label}
+              </Label>
               <Input
+                id={inputId}
                 aria-label={`${label} của ${row.file.name}`}
                 value={row.person[key]}
                 disabled={disabled || row.blocked !== null}
-                onChange={(_, data) => {
-                  change(key, data.value);
+                onChange={(event) => {
+                  change(key, event.target.value);
                 }}
                 onBlur={() => {
                   if (row.check === "stale") onRecheck(row.id);
                 }}
               />
-            </Field>
+            </div>
           );
+
           return (
-            <tr key={row.id}>
-              <td>
-                {row.file.name}
+            <TableRow key={row.id}>
+              <TableCell className="px-3 py-2 align-top">
+                <span className="font-medium text-foreground [overflow-wrap:anywhere]">
+                  {row.file.name}
+                </span>
                 {row.note && (
-                  <small className="screening-muted">{row.note}</small>
+                  <small className="mt-1 block text-xs text-muted-foreground">
+                    {row.note}
+                  </small>
                 )}
-              </td>
-              <td>
-                <Field
-                  label="Họ và tên"
-                  validationState={problem ? "error" : "none"}
-                  validationMessage={problem}
-                >
-                  <Input
-                    aria-label={`Họ và tên của ${row.file.name}`}
-                    value={row.person.display_name}
-                    disabled={disabled || row.blocked !== null}
-                    onChange={(_, data) => {
-                      change("display_name", data.value);
-                    }}
-                  />
-                </Field>
-                {contact("email", "Email")}
-                {contact("phone", "Số điện thoại")}
-              </td>
-              <td>
+              </TableCell>
+              <TableCell className="px-3 py-2 align-top">
+                <div className="grid min-w-[14rem] gap-2">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <Label htmlFor={nameId} className="text-xs">
+                      Họ và tên
+                    </Label>
+                    <Input
+                      id={nameId}
+                      aria-label={`Họ và tên của ${row.file.name}`}
+                      value={row.person.display_name}
+                      disabled={disabled || row.blocked !== null}
+                      aria-invalid={problem !== null || undefined}
+                      aria-describedby={problem ? problemId : undefined}
+                      onChange={(event) => {
+                        change("display_name", event.target.value);
+                      }}
+                    />
+                    {problem && (
+                      <p
+                        id={problemId}
+                        role="alert"
+                        className="m-0 text-xs font-medium text-destructive"
+                      >
+                        {problem}
+                      </p>
+                    )}
+                  </div>
+                  {contact("email", "Email", emailId)}
+                  {contact("phone", "Số điện thoại", phoneId)}
+                </div>
+              </TableCell>
+              <TableCell className="px-3 py-2 align-top">
                 {row.blocked !== null ? (
-                  <span className="screening-muted">Không nạp được tệp</span>
+                  <span className="text-xs text-muted-foreground">
+                    Không nạp được tệp
+                  </span>
                 ) : row.check === "failed" || row.check === "stale" ? (
                   <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     disabled={disabled}
                     onClick={() => {
                       onRecheck(row.id);
@@ -92,37 +154,52 @@ export function ConfirmTable({
                     Kiểm tra lại
                   </Button>
                 ) : row.check === "running" || row.matches === null ? (
-                  <span className="screening-muted">Đang kiểm tra…</span>
+                  <span className="text-xs text-muted-foreground">
+                    Đang kiểm tra…
+                  </span>
                 ) : row.matches.length === 0 ? (
-                  <span className="screening-muted">Không trùng</span>
+                  <span className="text-xs text-muted-foreground">
+                    Không trùng
+                  </span>
                 ) : (
-                  <Field label="Đã có ứng viên cùng email hoặc số điện thoại">
+                  <div className="flex min-w-[13rem] flex-col gap-1">
+                    <Label htmlFor={matchId} className="text-xs">
+                      Đã có ứng viên cùng email hoặc số điện thoại
+                    </Label>
                     <Select
-                      aria-label={`Ứng viên trùng với ${row.file.name}`}
                       value={row.choice}
                       disabled={disabled}
-                      onChange={(_, data) => {
-                        onChoice(row.id, data.value);
+                      onValueChange={(nextValue) => {
+                        onChoice(row.id, nextValue);
                       }}
                     >
-                      <option value="">Chọn cách xử lý</option>
-                      {row.matches.map((match) => (
-                        <option key={match.id} value={match.id}>
-                          Dùng ứng viên có sẵn:{" "}
-                          {match.display_name ?? "Chưa có tên"}
-                          {match.email ? ` · ${match.email}` : ""}
-                        </option>
-                      ))}
-                      <option value="new">Tạo mới</option>
+                      <SelectTrigger
+                        id={matchId}
+                        aria-label={`Ứng viên trùng với ${row.file.name}`}
+                      >
+                        <SelectValue placeholder="Chọn cách xử lý" />
+                      </SelectTrigger>
+                      <SelectContent data-cv-screen="" position="popper">
+                        {row.matches.map((match) => (
+                          <SelectItem key={match.id} value={match.id}>
+                            Dùng ứng viên có sẵn:{" "}
+                            {match.display_name ?? "Chưa có tên"}
+                            {match.email ? ` · ${match.email}` : ""}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="new">Tạo mới</SelectItem>
+                      </SelectContent>
                     </Select>
-                  </Field>
+                  </div>
                 )}
-              </td>
-              <td>
+              </TableCell>
+              <TableCell className="px-3 py-2 text-right align-top">
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   disabled={disabled}
                   aria-label={`Bỏ ${row.file.name} khỏi lô`}
-                  // Found by the dialog to take focus when the row before it is removed.
                   data-remove-row={row.id}
                   onClick={() => {
                     onRemove(row.id);
@@ -130,11 +207,11 @@ export function ConfirmTable({
                 >
                   Bỏ
                 </Button>
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           );
         })}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

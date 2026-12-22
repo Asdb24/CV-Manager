@@ -88,6 +88,13 @@ export function CompanyWorkspace({
       />
     );
 
+  const mergePositionHeader =
+    presentation === "positions" &&
+    selectedId !== null &&
+    canRead &&
+    roleAccess !== null &&
+    company !== null;
+
   return (
     <div data-cv-screen="" className="company-workspace min-w-0 space-y-5">
       <CompanyWorkspaceBanners
@@ -95,6 +102,7 @@ export function CompanyWorkspace({
         selectedId={selectedId}
         company={company}
         headerRef={header}
+        hideHeading={mergePositionHeader}
         canRead={canRead}
         canWrite={canWrite}
         accessLoading={accessLoading}
@@ -128,19 +136,21 @@ export function CompanyWorkspace({
         <>
           {selectedId ? (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    onSelect(null);
-                  }}
-                >
-                  <IconArrowLeft className="size-4" aria-hidden="true" />
-                  {presentation === "positions"
-                    ? "Đổi công ty"
-                    : "Về danh sách"}
-                </Button>
-              </div>
+              {!mergePositionHeader && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      onSelect(null);
+                    }}
+                  >
+                    <IconArrowLeft className="size-4" aria-hidden="true" />
+                    {presentation === "positions"
+                      ? "Đổi công ty"
+                      : "Về danh sách"}
+                  </Button>
+                </div>
+              )}
               {company && presentation === "companies" && (
                 <CompanyDetailCard
                   company={company}
@@ -152,18 +162,31 @@ export function CompanyWorkspace({
                 />
               )}
               {company && (
-                <div data-cv-legacy="">
-                  <PositionWorkspace
-                    key={JSON.stringify([authority, company.id])}
-                    session={session}
-                    access={roleAccess}
-                    companyId={company.id}
-                    archived={company.archived_at !== null}
-                    appearance={
-                      presentation === "positions" ? "reference" : "authoring"
-                    }
-                  />
-                </div>
+                <PositionWorkspace
+                  key={JSON.stringify([authority, company.id])}
+                  session={session}
+                  access={roleAccess}
+                  companyId={company.id}
+                  archived={company.archived_at !== null}
+                  appearance={
+                    presentation === "positions" ? "reference" : "authoring"
+                  }
+                  companyHeader={
+                    mergePositionHeader
+                      ? {
+                          name: company.name,
+                          hint: canWrite
+                            ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
+                            : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
+                          readOnly: !canWrite,
+                          headingRef: header,
+                          onChangeCompany: () => {
+                            onSelect(null);
+                          },
+                        }
+                      : undefined
+                  }
+                />
               )}
             </div>
           ) : (

@@ -1,7 +1,10 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
-  IconCheck,
-  IconLoader2,
+  IconArchive,
+  IconEdit,
+  IconPlus,
+  IconRefresh,
+  IconRestore,
   IconSearch,
   IconShieldCheck,
 } from "@tabler/icons-react";
@@ -11,17 +14,21 @@ import type {
   PositionPage,
   Rubric,
 } from "@cv/api-client/position";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
-import { Input } from "@cv/ui/reference/components/ui/input";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@cv/ui/reference/components/ui/tabs";
-import "./reference-details.css";
+} from "@cv/ui/components/ui/tabs";
 import { formatDate } from "../format";
+import { PositionMasterList } from "./reference-master-list";
 
 export type LivePositionDetailsProps = {
   page: PositionPage | null;
@@ -33,6 +40,17 @@ export type LivePositionDetailsProps = {
   loading: boolean;
   unavailable: boolean;
   disabled: boolean;
+  canWrite?: boolean;
+  companyArchived?: boolean;
+  canCreate: boolean;
+  manualCreateOpen?: boolean;
+  manualCreatePanel?: ReactNode;
+  dirty?: boolean;
+  conflictBanner?: ReactNode;
+  jdPanel?: ReactNode;
+  sourcesPanel?: ReactNode;
+  rubricPanel?: ReactNode;
+  applicants: ReactNode;
   onSearch: (value: string) => void;
   onSelect: (id: string | null) => void;
   onNextPage: () => void;
@@ -40,12 +58,11 @@ export type LivePositionDetailsProps = {
   hasPreviousPage: boolean;
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
-  authoring: ReactNode;
-  /** The host reads the position's applications; null until a position is shown. */
-  applicants: ReactNode;
-  canCreate: boolean;
   onCreate: () => void;
   onRefresh: () => void;
+  onRename?: () => void;
+  onArchive?: () => void;
+  onRestore?: () => void;
 };
 
 function statusLabel(status: JD["status"]): string {
@@ -65,6 +82,17 @@ export function LivePositionDetails({
   loading,
   unavailable,
   disabled,
+  canWrite = false,
+  companyArchived = false,
+  canCreate,
+  manualCreateOpen = false,
+  manualCreatePanel,
+  dirty = false,
+  conflictBanner,
+  jdPanel,
+  sourcesPanel,
+  rubricPanel,
+  applicants,
   onSearch,
   onSelect,
   onNextPage,
@@ -72,44 +100,50 @@ export function LivePositionDetails({
   hasPreviousPage,
   includeArchived,
   onArchived,
-  authoring,
-  applicants,
-  canCreate,
   onCreate,
   onRefresh,
+  onRename,
+  onArchive,
+  onRestore,
 }: LivePositionDetailsProps) {
   const id = useId();
   const [query, setQuery] = useState(search);
   const [tab, setTab] = useState("description");
+
   useEffect(() => {
     setQuery(search);
   }, [search]);
+
   useEffect(() => {
     setTab("description");
   }, [selected]);
 
   if (unavailable) {
     return (
-      <section
-        className="positions-detail live-position-details detail-empty"
-        role="alert"
+      <UiStateNotice
+        kind="error"
+        className="my-0"
+        title="Chưa thể hiển thị dữ liệu vị trí"
       >
-        <IconShieldCheck size={28} aria-hidden="true" />
-        <h2>Chưa thể hiển thị dữ liệu vị trí</h2>
-        <p>
+        <p className="m-0 text-sm text-muted-foreground">
           Kiểm tra kết nối và đăng nhập lại. Nếu vẫn không xem được, liên hệ
           quản trị viên để kiểm tra quyền truy cập.
         </p>
-        <Button
-          variant="outline"
-          disabled={disabled || loading}
-          onClick={onRefresh}
-        >
-          Tải lại vị trí
-        </Button>
-      </section>
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || loading}
+            onClick={onRefresh}
+          >
+            <IconRefresh className="size-4" aria-hidden="true" />
+            Tải lại vị trí
+          </Button>
+        </div>
+      </UiStateNotice>
     );
   }
+
   const current = !loading && position?.id === selected ? position : null;
   const jd = current
     ? jds.find(
@@ -128,6 +162,7 @@ export function LivePositionDetails({
     rubric && rubric.definition.jd_id === current?.current_jd_id
       ? rubric
       : undefined;
+
   function clearSearch() {
     if (disabled) return;
     setQuery("");
@@ -135,345 +170,437 @@ export function LivePositionDetails({
   }
 
   return (
-    <div className="positions-detail live-position-details" aria-busy={loading}>
-      <div className="live-position-topbar">
-        {selected && canCreate && (
-          <Button
-            type="button"
-            disabled={disabled || loading}
-            onClick={onCreate}
-          >
-            Tạo vị trí mới
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || loading}
-          onClick={onRefresh}
-        >
-          Tải lại vị trí
-        </Button>
-      </div>
-      {!selected && <div className="live-position-create">{authoring}</div>}
-      <form
-        className="positions-toolbar"
-        aria-label="Tìm vị trí tuyển dụng"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!disabled) onSearch(query);
-        }}
-      >
-        <label className="position-search" htmlFor={`${id}-search`}>
-          <IconSearch size={18} aria-hidden="true" />
-          <span className="sr-only">Tìm vị trí tuyển dụng</span>
-          <Input
-            id={`${id}-search`}
-            type="search"
-            value={query}
-            maxLength={page?.constraints.search_characters}
-            disabled={disabled}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-            placeholder="Nhập tên vị trí"
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={disabled}>
-          Tìm
-        </Button>
-        <span role="status">
-          {loading
-            ? "Đang tải danh sách vị trí…"
-            : page
-              ? `${String(page.items.length)} vị trí trong trang hiện tại`
-              : "Chưa tải danh sách vị trí"}
-        </span>
-      </form>
-      <div className="live-position-filters">
-        <Checkbox
-          id={`${id}-archived`}
-          checked={includeArchived}
-          disabled={disabled}
-          onCheckedChange={(checked) => {
-            onArchived(checked === true);
-          }}
-        />
-        <label htmlFor={`${id}-archived`}>Gồm vị trí đã lưu trữ</label>
-        {search && !loading && !!page?.items.length && (
-          <Button
-            type="button"
-            variant="link"
-            disabled={disabled}
-            onClick={clearSearch}
-          >
-            Xóa từ khóa vị trí
-          </Button>
-        )}
-      </div>
-      <div className="positions-workbench">
-        <section
-          className="position-master"
-          aria-labelledby={`${id}-list-heading`}
-        >
-          <h2 id={`${id}-list-heading`}>Danh sách vị trí</h2>
-          <div className="staff-position-list">
-            {!loading &&
-              page?.items.map((item) => (
-                // ai-design-check-ignore-next-line use-shared-components -- a full-width row with a title and meta lines, not a Button variant
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`staff-position-item ${selected === item.id ? "is-current" : ""}`}
-                  aria-pressed={selected === item.id}
+    <div className="grid min-w-0 gap-4" aria-busy={loading}>
+      <Card>
+        <CardContent className="grid gap-3 pt-4 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <form
+              className="flex min-w-[16rem] flex-1 flex-wrap items-center gap-2.5"
+              aria-label="Tìm vị trí tuyển dụng"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!disabled) onSearch(query);
+              }}
+            >
+              <div className="relative min-w-[14rem] flex-1">
+                <IconSearch
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Label htmlFor={`${id}-search`} className="sr-only">
+                  Tìm vị trí tuyển dụng
+                </Label>
+                <Input
+                  id={`${id}-search`}
+                  type="search"
+                  className="pl-9"
+                  value={query}
+                  maxLength={page?.constraints.search_characters}
                   disabled={disabled}
-                  onClick={() => {
-                    onSelect(item.id);
+                  onChange={(event) => {
+                    setQuery(event.target.value);
                   }}
-                >
-                  <span className="staff-position-team">
-                    {item.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
-                  </span>
-                  <strong>{item.title}</strong>
-                  <span className="staff-position-tools">
-                    {item.readiness.rubric_id
-                      ? "Đã có bộ tiêu chí hiện hành"
-                      : "Chưa có bộ tiêu chí hiện hành"}
-                  </span>
-                  <span className="staff-position-bottom">
-                    <span>Phiên bản {item.revision}</span>
-                    {selected === item.id && (
-                      <span>
-                        <IconCheck size={15} aria-hidden="true" />
-                        Đang xem
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-          </div>
-          {loading ? (
-            <div className="detail-empty" role="status">
-              <IconLoader2
-                size={28}
-                className="pending-spinner"
-                aria-hidden="true"
-              />
-              <h3>Đang tải danh sách vị trí…</h3>
-            </div>
-          ) : !page ? (
-            <div className="detail-empty" role="status">
-              <h3>Chưa có dữ liệu vị trí</h3>
-              <p>Chọn một công ty bạn được phép xem để tải danh sách vị trí.</p>
-            </div>
-          ) : (
-            !page.items.length && (
-              <div className="detail-empty" role="status">
-                <IconSearch size={28} aria-hidden="true" />
-                <h3>
-                  {search
-                    ? "Không có vị trí khớp từ khóa"
-                    : "Chưa có vị trí trong trang hiện tại"}
-                </h3>
-                <p>
-                  {search
-                    ? "Thử tên vị trí khác hoặc xóa từ khóa."
-                    : "Tạo vị trí ở đầu trang hoặc kiểm tra bộ lọc lưu trữ."}
-                </p>
-                {search && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={clearSearch}
-                  >
-                    Xóa từ khóa vị trí
-                  </Button>
-                )}
+                  placeholder="Nhập tên vị trí"
+                />
               </div>
-            )
-          )}
-          <div
-            className="live-position-pagination"
-            aria-label="Phân trang vị trí"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled || loading || !hasPreviousPage}
-              onClick={onFirstPage}
-            >
-              Trang đầu
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled || loading || !page?.next_after}
-              onClick={onNextPage}
-            >
-              Trang tiếp
-            </Button>
+              <Button type="submit" variant="outline" disabled={disabled}>
+                Tìm
+              </Button>
+              <span role="status" className="text-xs text-muted-foreground">
+                {loading
+                  ? "Đang tải danh sách vị trí…"
+                  : page
+                    ? `${String(page.items.length)} vị trí trong trang hiện tại`
+                    : "Chưa tải danh sách vị trí"}
+              </span>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreate && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={disabled || loading}
+                  onClick={onCreate}
+                >
+                  <IconPlus className="size-4" aria-hidden="true" />
+                  Tạo vị trí mới
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || loading}
+                onClick={onRefresh}
+              >
+                <IconRefresh className="size-4" aria-hidden="true" />
+                Tải lại vị trí
+              </Button>
+            </div>
           </div>
-        </section>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <Checkbox
+                id={`${id}-archived`}
+                checked={includeArchived}
+                disabled={disabled}
+                onCheckedChange={(checked) => {
+                  onArchived(checked === true);
+                }}
+              />
+              <Label
+                htmlFor={`${id}-archived`}
+                className="cursor-pointer font-medium"
+              >
+                Gồm vị trí đã lưu trữ
+              </Label>
+            </div>
+            {search && !loading && !!page?.items.length && (
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                disabled={disabled}
+                onClick={clearSearch}
+              >
+                Xóa từ khóa vị trí
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {manualCreateOpen && manualCreatePanel}
+
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)] lg:items-start">
+        <PositionMasterList
+          headingId={`${id}-list-heading`}
+          page={page}
+          selected={selected}
+          search={search}
+          loading={loading}
+          disabled={disabled}
+          hasPreviousPage={hasPreviousPage}
+          onSelect={onSelect}
+          onClearSearch={clearSearch}
+          onFirstPage={onFirstPage}
+          onNextPage={onNextPage}
+        />
+
         {current ? (
-          <article
-            className="staff-position-detail"
-            aria-labelledby={`${id}-title`}
-          >
-            <header className="staff-position-header">
-              <p className="detail-overline">Thông tin vị trí</p>
-              <h2 id={`${id}-title`}>{current.title}</h2>
-              <p>
-                Phiên bản {current.revision}. Hồ sơ ứng tuyển vào vị trí được
-                chấm theo bộ tiêu chí đã duyệt.
-              </p>
-              <dl className="position-facts">
-                <div>
-                  <dt>Trạng thái</dt>
-                  <dd>
-                    {current.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Mô tả công việc</dt>
-                  <dd>
-                    {jd
-                      ? `Phiên bản ${String(jd.version)} · ${statusLabel(jd.status)}`
-                      : current.current_jd_id
-                        ? "Phiên bản hiện tại chưa được tải"
-                        : "Chưa có mô tả hiện tại"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Bộ tiêu chí</dt>
-                  <dd>
-                    {rubric
-                      ? `Phiên bản ${String(rubric.version)} · ${statusLabel(rubric.status)}`
-                      : current.readiness.rubric_id
-                        ? "Phiên bản hiện tại chưa được tải"
-                        : "Chưa có bộ tiêu chí hiện hành"}
-                  </dd>
-                </div>
-              </dl>
-            </header>
-            <Tabs
-              value={tab}
-              onValueChange={setTab}
-              className="review-tabs position-detail-tabs"
-            >
-              <TabsList variant="line" aria-label="Chi tiết vị trí tuyển dụng">
-                <TabsTrigger value="description">Mô tả</TabsTrigger>
-                <TabsTrigger value="criteria">Tiêu chí</TabsTrigger>
-                <TabsTrigger value="applicants">Hồ sơ</TabsTrigger>
-              </TabsList>
-              <TabsContent value="description">
-                <section className="staff-job-section">
-                  <h3>Mô tả công việc hiện tại</h3>
-                  {jd ? (
-                    <>
-                      <p className="live-position-content">{jd.content}</p>
-                      <dl className="live-position-provenance">
-                        <div>
-                          <dt>Nguồn</dt>
-                          <dd>{jd.source}</dd>
-                        </div>
-                        <div>
-                          <dt>Ngày tham chiếu</dt>
-                          <dd>{formatDate(jd.reference_date)}</dd>
-                        </div>
-                      </dl>
-                    </>
-                  ) : (
-                    <p className="detail-muted">
-                      {current.current_jd_id
-                        ? "Chưa tải được mô tả công việc hiện tại. Mở phần quản lý bên dưới để xem đúng phiên bản."
-                        : "Chưa có mô tả công việc hiện tại. Mở phần quản lý bên dưới để soạn mô tả."}
+          <Card className="min-w-0">
+            <article aria-labelledby={`${id}-title`} className="grid min-w-0">
+              <CardHeader className="gap-4 border-b border-border pb-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-1">
+                    <p className="m-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Thông tin vị trí
                     </p>
+                    <h2
+                      id={`${id}-title`}
+                      data-position-detail-heading=""
+                      tabIndex={-1}
+                      className="m-0 text-xl font-bold leading-snug text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {current.title}
+                    </h2>
+                    <p className="m-0 text-sm text-muted-foreground">
+                      Phiên bản{" "}
+                      <span className="font-mono tabular-nums">
+                        {current.revision}
+                      </span>
+                      . Hồ sơ ứng tuyển vào vị trí được chấm theo bộ tiêu chí đã
+                      duyệt.
+                    </p>
+                  </div>
+
+                  {canWrite && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!current.archived_at ? (
+                        <>
+                          {onRename && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={disabled || companyArchived}
+                              onClick={onRename}
+                            >
+                              <IconEdit className="size-4" aria-hidden="true" />
+                              Sửa tên
+                            </Button>
+                          )}
+                          {onArchive && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={disabled || companyArchived}
+                              onClick={onArchive}
+                            >
+                              <IconArchive
+                                className="size-4"
+                                aria-hidden="true"
+                              />
+                              Lưu trữ vị trí
+                            </Button>
+                          )}
+                        </>
+                      ) : (
+                        onRestore && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={disabled || companyArchived}
+                            onClick={onRestore}
+                          >
+                            <IconRestore
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                            Khôi phục vị trí
+                          </Button>
+                        )
+                      )}
+                    </div>
                   )}
-                </section>
-              </TabsContent>
-              <TabsContent value="criteria">
-                <section className="staff-job-section">
-                  <h3>
-                    {matchingRubric
-                      ? matchingRubric.definition.title
-                      : "Bộ tiêu chí hiện hành"}
-                  </h3>
-                  {matchingRubric ? (
-                    <>
-                      <p className="detail-muted">
-                        Phiên bản {matchingRubric.version} ·{" "}
-                        {statusLabel(matchingRubric.status)}. Hồ sơ ứng tuyển
-                        ghim bộ tiêu chí đã duyệt khi được tạo; nhân viên chấm
-                        từng tiêu chí trong màn hình đánh giá hồ sơ.
-                      </p>
-                      <div className="position-criteria-list">
-                        {matchingRubric.definition.criteria.map((criterion) => (
-                          <div key={criterion.key}>
-                            <span>
-                              <strong>{criterion.title}</strong>
-                              <small>{criterion.description}</small>
-                              <small>
-                                Yêu cầu bằng chứng:{" "}
-                                {criterion.evidence_requirement}
-                              </small>
-                              <small>
-                                {criterion.mandatory
-                                  ? "Tiêu chí bắt buộc"
-                                  : "Tiêu chí không bắt buộc"}
-                              </small>
-                            </span>
-                            <strong>{criterion.weight}%</strong>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <p className="detail-muted">
+                </div>
+
+                {current.archived_at && companyArchived && (
+                  <p className="m-0 text-xs font-medium text-warning">
+                    Cần khôi phục công ty trước khi khôi phục vị trí.
+                  </p>
+                )}
+
+                <dl className="m-0 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
+                    <dt className="text-xs font-semibold text-muted-foreground">
+                      Trạng thái
+                    </dt>
+                    <dd className="mt-1 ml-0">
+                      <Badge
+                        variant={current.archived_at ? "secondary" : "success"}
+                        size="sm"
+                      >
+                        {current.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
+                      </Badge>
+                    </dd>
+                  </div>
+                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
+                    <dt className="text-xs font-semibold text-muted-foreground">
+                      Mô tả công việc
+                    </dt>
+                    <dd className="mt-1 ml-0 text-sm font-medium text-foreground">
+                      {jd
+                        ? `Phiên bản ${String(jd.version)} · ${statusLabel(jd.status)}`
+                        : current.current_jd_id
+                          ? "Phiên bản hiện tại chưa được tải"
+                          : "Chưa có mô tả hiện tại"}
+                    </dd>
+                  </div>
+                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
+                    <dt className="text-xs font-semibold text-muted-foreground">
+                      Bộ tiêu chí
+                    </dt>
+                    <dd className="mt-1 ml-0 text-sm font-medium text-foreground">
                       {rubric
-                        ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Mở phần quản lý bên dưới để kiểm tra lịch sử trước khi sử dụng."
+                        ? `Phiên bản ${String(rubric.version)} · ${statusLabel(rubric.status)}`
                         : current.readiness.rubric_id
-                          ? "Chưa tải được bộ tiêu chí hiện hành. Mở phần quản lý bên dưới để xem đúng phiên bản."
-                          : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."}
-                    </p>
-                  )}
-                </section>
-              </TabsContent>
-              <TabsContent value="applicants">{applicants}</TabsContent>
-            </Tabs>
-            <footer className="position-detail-footer">
-              <IconShieldCheck size={18} aria-hidden="true" />
-              <p>
-                Bộ tiêu chí chưa phải kết quả đánh giá. Chỉ bản đánh giá do nhân
-                viên lưu mới được tính điểm; đề xuất AI không được tính.
-              </p>
-            </footer>
-          </article>
+                          ? "Phiên bản hiện tại chưa được tải"
+                          : "Chưa có bộ tiêu chí hiện hành"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {dirty && (
+                  <div>
+                    <Badge variant="warning">Có nội dung chưa lưu.</Badge>
+                  </div>
+                )}
+                {conflictBanner}
+              </CardHeader>
+
+              <CardContent className="grid min-w-0 gap-4 pt-4">
+                <Tabs value={tab} onValueChange={setTab}>
+                  <TabsList
+                    variant="line"
+                    aria-label="Chi tiết vị trí tuyển dụng"
+                  >
+                    <TabsTrigger value="description">Mô tả</TabsTrigger>
+                    <TabsTrigger value="sources">Nguồn</TabsTrigger>
+                    <TabsTrigger value="criteria">Tiêu chí</TabsTrigger>
+                    <TabsTrigger value="applicants">Hồ sơ</TabsTrigger>
+                  </TabsList>
+
+                  <TabsContent value="description" className="grid gap-4">
+                    <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
+                      <h3 className="m-0 text-base font-semibold text-foreground">
+                        Mô tả công việc hiện tại
+                      </h3>
+                      {jd ? (
+                        <>
+                          <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                            {jd.content}
+                          </p>
+                          <dl className="m-0 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                            <div>
+                              <dt className="text-xs font-semibold text-muted-foreground">
+                                Nguồn
+                              </dt>
+                              <dd className="mt-0.5 ml-0 text-sm text-foreground">
+                                {jd.source ??
+                                  "Chưa có thuộc tính nguồn lịch sử"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs font-semibold text-muted-foreground">
+                                Ngày tham chiếu
+                              </dt>
+                              <dd className="mt-0.5 ml-0 text-sm text-foreground">
+                                {jd.reference_date
+                                  ? formatDate(jd.reference_date)
+                                  : "Không dùng ngày"}
+                              </dd>
+                            </div>
+                          </dl>
+                        </>
+                      ) : (
+                        <p className="m-0 text-sm text-muted-foreground">
+                          {current.current_jd_id
+                            ? "Chưa tải được mô tả công việc hiện tại. Xem danh sách lịch sử bên dưới để đối chiếu đúng phiên bản."
+                            : "Chưa có mô tả công việc hiện tại. Soạn phiên bản JD mới ngay bên dưới."}
+                        </p>
+                      )}
+                    </section>
+                    {jdPanel}
+                  </TabsContent>
+
+                  <TabsContent value="sources" className="grid gap-4">
+                    <section className="grid gap-3">
+                      <h3 className="m-0 text-base font-semibold text-foreground">
+                        Nguồn năng lực và kiến thức của vị trí
+                      </h3>
+                      {sourcesPanel}
+                    </section>
+                  </TabsContent>
+
+                  <TabsContent value="criteria" className="grid gap-4">
+                    <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
+                      <h3 className="m-0 text-base font-semibold text-foreground">
+                        {matchingRubric
+                          ? matchingRubric.definition.title
+                          : "Bộ tiêu chí hiện hành"}
+                      </h3>
+                      {matchingRubric ? (
+                        <>
+                          <p className="m-0 text-sm text-muted-foreground">
+                            Phiên bản {matchingRubric.version} ·{" "}
+                            {statusLabel(matchingRubric.status)}. Hồ sơ ứng
+                            tuyển ghim bộ tiêu chí đã duyệt khi được tạo; nhân
+                            viên chấm từng tiêu chí trong màn hình đánh giá hồ
+                            sơ.
+                          </p>
+                          <div className="grid gap-2.5">
+                            {matchingRubric.definition.criteria.map(
+                              (criterion) => (
+                                <div
+                                  key={criterion.key}
+                                  className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-card p-3"
+                                >
+                                  <div className="grid min-w-0 flex-1 gap-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <strong className="text-sm font-semibold text-foreground">
+                                        {criterion.title}
+                                      </strong>
+                                      <Badge
+                                        variant={
+                                          criterion.mandatory
+                                            ? "warning"
+                                            : "secondary"
+                                        }
+                                        size="sm"
+                                      >
+                                        {criterion.mandatory
+                                          ? "Tiêu chí bắt buộc"
+                                          : "Tiêu chí không bắt buộc"}
+                                      </Badge>
+                                    </div>
+                                    <small className="text-xs text-foreground">
+                                      {criterion.description}
+                                    </small>
+                                    <small className="text-xs text-muted-foreground">
+                                      Yêu cầu bằng chứng:{" "}
+                                      {criterion.evidence_requirement}
+                                    </small>
+                                  </div>
+                                  <strong className="font-mono text-sm font-semibold text-foreground tabular-nums">
+                                    {criterion.weight}%
+                                  </strong>
+                                </div>
+                              ),
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="m-0 text-sm text-muted-foreground">
+                          {rubric
+                            ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Kiểm tra lịch sử bộ tiêu chí bên dưới trước khi sử dụng."
+                            : current.readiness.rubric_id
+                              ? "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản."
+                              : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."}
+                        </p>
+                      )}
+                    </section>
+                    {rubricPanel}
+                  </TabsContent>
+
+                  <TabsContent value="applicants" className="grid gap-4">
+                    {applicants}
+                  </TabsContent>
+                </Tabs>
+              </CardContent>
+
+              <footer className="flex items-start gap-2.5 border-t border-border bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground">
+                <IconShieldCheck
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <p className="m-0">
+                  Bộ tiêu chí chưa phải kết quả đánh giá. Chỉ bản đánh giá do
+                  nhân viên lưu mới được tính điểm; đề xuất AI không được tính.
+                </p>
+              </footer>
+            </article>
+          </Card>
         ) : (
-          <section className="staff-position-detail detail-empty" role="status">
-            <h2>
-              {loading
-                ? "Đang tải thông tin vị trí…"
-                : selected
-                  ? "Chưa tải được vị trí đã chọn"
-                  : "Chọn vị trí để xem chi tiết"}
-            </h2>
-            <p>
-              {loading
-                ? "Đang tải chi tiết cho vị trí bạn đã chọn."
-                : selected
-                  ? "Chọn lại vị trí trong danh sách để tải chi tiết. Nếu vẫn lỗi, kiểm tra kết nối và đăng nhập lại."
-                  : "Chọn một vị trí trong danh sách hoặc tạo vị trí ở đầu trang."}
-            </p>
-          </section>
+          <Card>
+            <section
+              className="grid justify-items-center gap-2 p-8 text-center"
+              role="status"
+            >
+              <h2
+                data-position-detail-heading=""
+                tabIndex={-1}
+                className="m-0 text-lg font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {loading
+                  ? "Đang tải thông tin vị trí…"
+                  : selected
+                    ? "Chưa tải được vị trí đã chọn"
+                    : "Chọn vị trí để xem chi tiết"}
+              </h2>
+              <p className="m-0 max-w-md text-sm text-muted-foreground">
+                {loading
+                  ? "Đang tải chi tiết cho vị trí bạn đã chọn."
+                  : selected
+                    ? "Chọn lại vị trí trong danh sách để tải chi tiết. Nếu vẫn lỗi, kiểm tra kết nối và đăng nhập lại."
+                    : "Chọn một vị trí trong danh sách bên trái, hoặc tạo vị trí mới bằng nút Tạo vị trí nhanh ở đầu trang."}
+              </p>
+            </section>
+          </Card>
         )}
       </div>
-      {selected && (
-        <details className="live-position-authoring">
-          <summary>Quản lý vị trí, mô tả công việc và bộ tiêu chí</summary>
-          {authoring}
-        </details>
-      )}
     </div>
   );
 }

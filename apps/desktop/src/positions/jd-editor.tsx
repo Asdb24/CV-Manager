@@ -1,0 +1,199 @@
+import { useId } from "react";
+import type { JD, Position, PositionPage } from "@cv/api-client/position";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import { Textarea } from "@cv/ui/components/ui/textarea";
+import { formatDate } from "../format";
+
+export function JdHistoryDetails({
+  position,
+  jds,
+  jdAfter,
+  disabled,
+  onUseJd,
+  onMore,
+}: {
+  position: Position;
+  jds: JD[];
+  jdAfter: number | null;
+  disabled: boolean;
+  onUseJd: (jd: JD) => void;
+  onMore: () => void;
+}) {
+  return (
+    <details className="rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <span>JD đã lưu và lịch sử</span>
+        <Badge variant="secondary" size="sm">
+          <span className="font-mono tabular-nums">{jds.length}</span> bản
+        </Badge>
+      </summary>
+      <div className="mt-3 grid gap-3">
+        {jds.length === 0 ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            Chưa có phiên bản JD nào được lưu cho vị trí này.
+          </p>
+        ) : (
+          jds.map((jd) => (
+            <article
+              key={jd.id}
+              className="grid gap-2.5 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="m-0 text-sm font-semibold text-foreground">
+                  JD {jd.version}:{" "}
+                  {jd.status === "approved" ? "đã duyệt" : "nháp"}
+                  {position.current_jd_id === jd.id ? " (đang dùng)" : ""}
+                </h4>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    variant={jd.status === "approved" ? "success" : "secondary"}
+                    size="sm"
+                  >
+                    {jd.status === "approved" ? "Đã duyệt" : "Bản nháp"}
+                  </Badge>
+                  {position.current_jd_id === jd.id && (
+                    <Badge variant="accent" size="sm">
+                      Đang dùng
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <pre className="m-0 overflow-x-auto rounded-[var(--radius,0.5rem)] border border-border bg-card p-3 font-sans text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+                {jd.content}
+              </pre>
+              <p className="m-0 text-xs text-muted-foreground">
+                Nguồn: {jd.source ?? "Chưa có thuộc tính nguồn lịch sử"}. Ngày
+                tham chiếu:{" "}
+                {jd.reference_date
+                  ? formatDate(jd.reference_date)
+                  : "Không dùng ngày"}
+                .
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => {
+                    onUseJd(jd);
+                  }}
+                >
+                  Soạn bản mới từ JD {jd.version}
+                </Button>
+              </div>
+            </article>
+          ))
+        )}
+        {jdAfter !== null && (
+          <div>
+            <Button type="button" variant="outline" size="sm" onClick={onMore}>
+              Thêm lịch sử JD
+            </Button>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+export function JdComposerFieldset({
+  disabled,
+  jdContent,
+  jdSource,
+  referenceDate,
+  constraints,
+  onJdContentChange,
+  onJdSourceChange,
+  onReferenceDateChange,
+  onRequestSave,
+}: {
+  disabled: boolean;
+  jdContent: string;
+  jdSource: string;
+  referenceDate: string;
+  constraints: PositionPage["constraints"] | undefined;
+  onJdContentChange: (value: string) => void;
+  onJdSourceChange: (value: string) => void;
+  onReferenceDateChange: (value: string) => void;
+  onRequestSave: (status: "draft" | "approved") => void;
+}) {
+  const idPrefix = useId();
+
+  return (
+    <fieldset
+      disabled={disabled}
+      className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
+    >
+      <legend className="px-1.5 text-sm font-semibold text-foreground">
+        Soạn phiên bản JD mới
+      </legend>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <Label htmlFor={`${idPrefix}-content`}>Nội dung JD</Label>
+        <Textarea
+          id={`${idPrefix}-content`}
+          rows={5}
+          value={jdContent}
+          maxLength={constraints?.jd_content_characters}
+          onChange={(event) => {
+            onJdContentChange(event.target.value);
+          }}
+        />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-source`}>Nguồn JD</Label>
+          <Input
+            id={`${idPrefix}-source`}
+            value={jdSource}
+            maxLength={constraints?.jd_source_characters}
+            onChange={(event) => {
+              onJdSourceChange(event.target.value);
+            }}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-ref-date`}>
+            Ngày tham chiếu cố định
+          </Label>
+          <Input
+            id={`${idPrefix}-ref-date`}
+            value={referenceDate}
+            placeholder="YYYY-MM-DD"
+            onChange={(event) => {
+              onReferenceDateChange(event.target.value);
+            }}
+          />
+          <p className="m-0 text-xs text-muted-foreground">
+            YYYY-MM-DD hoặc để trống nếu không dùng ngày.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => {
+            onRequestSave("draft");
+          }}
+        >
+          Lưu nháp JD
+        </Button>
+        <Button
+          type="button"
+          variant="default"
+          disabled={disabled}
+          onClick={() => {
+            onRequestSave("approved");
+          }}
+        >
+          Duyệt JD mới
+        </Button>
+      </div>
+    </fieldset>
+  );
+}
