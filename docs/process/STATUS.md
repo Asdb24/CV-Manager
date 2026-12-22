@@ -44,19 +44,20 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `5599552c`, sau PR #81).
+đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `6cceb490`, sau PR #82).
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
   đóng gói và chốt tài liệu sản phẩm.
-- **Ngoại lệ, mã đã xong, chờ rà soát và merge (duyệt 22/12/2026):** màn thêm AI ở lần mở đầu và quét
-  các ổ đĩa tìm hai mô hình đã có trên máy; bộ cài hiện tiếng Việt. Nhánh `claude/first-run-ai`. Đã
-  thử giao diện với vỏ giả ở 1280×800 và 1024×768; chưa thử trên bản cài thật với mô hình thật.
-- **Ba phần tạm dừng** (chi tiết ở
+- **Ngoại lệ 1, đã merge (PR #82, 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai
+  mô hình đã có trên máy; bộ cài hiện tiếng Việt. Đã thử giao diện với vỏ giả ở 1280×800 và
+  1024×768; chưa thử trên bản cài thật với mô hình thật.
+- **Ngoại lệ 2, đang làm (duyệt 22/12/2026):** chuyển mọi màn hình sang giao diện mới, nhánh
+  `claude/ui-new`. Khung ứng dụng, Tổng quan, đăng nhập, công ty, ứng viên, chấm điểm, đối chiếu và
+  báo cáo đã chuyển và đã rà soát; vị trí, sàng lọc, cài đặt, tài khoản, tin nhắn và thông báo đang
+  chuyển.
+- **Hai phần tạm dừng** (chi tiết ở
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
-  - thiết kế lại từng màn hình theo giao diện mới (đợt B và C): đã merge token v2 (PR #67, bật bằng
-    `data-ui="v2"`), component nguyên thủy shadcn (PR #70, để riêng) và CSS khoanh vùng quy tắc cũ
-    (PR #75, #77, theo dấu `data-cv-screen`), nhưng chưa màn hình nào chuyển sang dùng;
   - giao lô CV cho nhân viên (`FEAT-004`): chưa có gì trên `main`;
   - thư mục `apps/web`: mã Next.js cũ nằm lại trong repo, không dùng và nằm ngoài bộ cài desktop.
 - **Chờ chủ dự án:** xem mục "Việc của chủ dự án" cuối tệp.
