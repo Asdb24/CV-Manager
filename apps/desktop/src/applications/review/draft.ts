@@ -77,12 +77,37 @@ export function unreviewedText(shownFacts: number | null): string {
     : "CV có dữ kiện chưa được duyệt.";
 }
 
+/** What a fact says, whichever upload or line it was read from; mirrors the server's
+ * `EvidenceFact.statement`. */
+function statement(fact: Fact): string {
+  const text = fact.value ?? fact.quote;
+  return JSON.stringify([
+    fact.kind,
+    fact.alias,
+    text === null
+      ? fact.review_id
+      : text.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " "),
+  ]);
+}
+
+/** How many different things the cited facts say: a line repeated in the CV, or in another
+ * upload of it, is one piece of evidence. */
+function distinctFacts(context: AssessmentContext, cited: string[]): number {
+  return new Set(
+    cited.map((id) => {
+      const fact = context.facts.find((f) => f.review_id === id);
+      return fact ? statement(fact) : id;
+    }),
+  ).size;
+}
+
 /** Highest level the cited facts allow; mirrors the server rule in level_cap. */
 export function levelCap(context: AssessmentContext, cited: string[]): number {
   if (cited.length === 0) return 5;
   const policy = context.evidence_policy;
   const levels = policy.levels_by_citations;
-  let cap = levels[Math.min(cited.length, levels.length) - 1] ?? 5;
+  const distinct = distinctFacts(context, cited);
+  let cap = levels[Math.min(distinct, levels.length) - 1] ?? 5;
   if (!hasExperience(context, cited))
     cap = Math.min(cap, policy.skill_only_max_level);
   return cap;
@@ -106,9 +131,12 @@ export function capText(
 ): string | null {
   const cap = levelCap(context, cited);
   if (cap >= LEVELS.length) return null;
-  return cited.length > 0 && !hasExperience(context, cited)
-    ? `Tối đa mức ${String(cap)}: căn cứ mới chỉ là kỹ năng hoặc học vấn, chưa có dữ kiện kinh nghiệm.`
-    : `Tối đa mức ${String(cap)} với ${String(cited.length)} dữ kiện. Chọn thêm dữ kiện để mở mức cao hơn.`;
+  if (!hasExperience(context, cited))
+    return `Tối đa mức ${String(cap)}: căn cứ mới chỉ là kỹ năng hoặc học vấn, chưa có dữ kiện kinh nghiệm.`;
+  const distinct = distinctFacts(context, cited);
+  const repeated =
+    distinct < cited.length ? " (dữ kiện trùng nội dung chỉ tính một lần)" : "";
+  return `Tối đa mức ${String(cap)} với ${String(distinct)} dữ kiện${repeated}. Chọn thêm dữ kiện khác để mở mức cao hơn.`;
 }
 
 /** The entry rests on a basis: a cited fact, or the attestation when there is none to cite. */
