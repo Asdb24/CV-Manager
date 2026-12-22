@@ -837,7 +837,7 @@ test("DesktopAccess.recheck() syncs password_change_required flips without clear
 });
 
 test("SSR renders PasswordChangeScreen and PasswordChangeDialog with bound labels, autocomplete, single prompt, and buttons", () => {
-  const { PasswordChangeScreen, PasswordChangeDialog } = loadSsrModule(
+  const { PasswordChangeScreen } = loadSsrModule(
     "apps/desktop/src/accounts/password-change-form.tsx",
   );
   const dummySession = new MemorySessionState({
@@ -886,34 +886,52 @@ test("SSR renders PasswordChangeScreen and PasswordChangeDialog with bound label
     /<button\b[^>]*type="submit"[^>]*>Đổi mật khẩu<\/button>/u,
   );
 
-  const dialogHtml = renderToStaticMarkup(
-    React.createElement(PasswordChangeDialog, {
-      session: dummySession,
-      onCompleted: () => {},
-      onClose: () => {},
-    }),
+  const { PasswordChangeDialog: MountedPasswordChangeDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/password-change-form.tsx",
   );
-  const dialogInputs = findElements(dialogHtml, "input");
-  const dialogLabels = findElements(dialogHtml, "label");
-  assert.match(dialogHtml, /<dialog\b/u);
-  assert.equal(dialogInputs.length, 3);
-  assert.equal(dialogLabels.length, 3);
-  for (const input of dialogInputs) {
-    assert.ok(input.id, "every dialog input must have an id");
-    assert.ok(
-      dialogLabels.some((label) => label.for === input.id),
-      `dialog input ${input.id} must have a matching <label for="...">`,
+  const dialogView = mount(MountedPasswordChangeDialog, {
+    session: dummySession,
+    onCompleted: () => {},
+    onClose: () => {},
+  });
+  try {
+    const dialogNode = dialogView.find((n) => n.props.role === "dialog");
+    assert.ok(dialogNode, "PasswordChangeDialog must render role=dialog");
+    assert.equal(dialogNode.props["data-cv-screen"], "");
+    const dialogInputs = dialogView.findAll((n) => n.type === "input");
+    const dialogLabels = dialogView.findAll((n) => n.type === "label");
+    assert.equal(dialogInputs.length, 3);
+    assert.equal(dialogLabels.length, 3);
+    for (const input of dialogInputs) {
+      assert.ok(input.props.id, "every dialog input must have an id");
+      assert.ok(
+        dialogLabels.some((label) => label.props.htmlFor === input.props.id),
+        `dialog input ${input.props.id} must have a matching <label htmlFor="...">`,
+      );
+    }
+    assert.deepEqual(
+      dialogInputs.map((input) => input.props.autoComplete),
+      ["current-password", "new-password", "new-password"],
     );
+    assert.ok(
+      dialogView.find(
+        (n) =>
+          n.type === "button" &&
+          n.props.type === "button" &&
+          n.text() === "Đóng",
+      ),
+    );
+    assert.ok(
+      dialogView.find(
+        (n) =>
+          n.type === "button" &&
+          n.props.type === "submit" &&
+          n.text() === "Đổi mật khẩu",
+      ),
+    );
+  } finally {
+    dialogView.unmount();
   }
-  assert.deepEqual(
-    dialogInputs.map((input) => input.autocomplete),
-    ["current-password", "new-password", "new-password"],
-  );
-  assert.match(dialogHtml, /<button\b[^>]*type="button"[^>]*>Đóng<\/button>/u);
-  assert.match(
-    dialogHtml,
-    /<button\b[^>]*type="submit"[^>]*>Đổi mật khẩu<\/button>/u,
-  );
 });
 
 async function fillAndSubmitPasswordForm(view, current, next, repeat = next) {
@@ -2284,14 +2302,19 @@ test("Pass1 Bug #4 & Dialog edge cases: same-tick double-submit sends 1 POST, vi
         view.findAll((n) => n.type === "input").map((i) => i.props.type),
         ["password", "password", "password"],
       );
+      const pendingDialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(pendingDialog);
       let escapePrevented = false;
-      view
-        .find((n) => n.type === "dialog")
-        .props.onCancel({
-          preventDefault() {
-            escapePrevented = true;
-          },
-        });
+      pendingDialog.props.onEscapeKeyDown({
+        preventDefault() {
+          escapePrevented = true;
+        },
+      });
+      globalThis.window.dispatchEvent({
+        type: "keydown",
+        key: "Escape",
+        preventDefault() {},
+      });
       await view.flush();
       assert.equal(escapePrevented, true);
       assert.equal(
@@ -2299,7 +2322,7 @@ test("Pass1 Bug #4 & Dialog edge cases: same-tick double-submit sends 1 POST, vi
         0,
         "Escape key MUST NOT close PasswordChangeDialog while pending",
       );
-      assert.ok(view.find((n) => n.type === "dialog"));
+      assert.ok(view.find((n) => n.props.role === "dialog"));
 
       // Wait for 503 uncertain to settle; assert ONLY ONE POST was fired despite synchronous double-submit!
       await view.waitFor(
@@ -2319,15 +2342,15 @@ test("Pass1 Bug #4 & Dialog edge cases: same-tick double-submit sends 1 POST, vi
       );
 
       // Now Escape while idle closes dialog and restores focus to opener!
-      view
-        .find((n) => n.type === "dialog")
-        .props.onCancel({
-          preventDefault() {},
-        });
+      globalThis.window.dispatchEvent({
+        type: "keydown",
+        key: "Escape",
+        preventDefault() {},
+      });
       await view.flush();
       assert.equal(closeCalls, 1);
       assert.equal(
-        view.find((n) => n.type === "dialog"),
+        view.find((n) => n.props.role === "dialog"),
         null,
       );
       assert.equal(
@@ -2365,7 +2388,7 @@ test("Pass1 Bug #4 & Dialog edge cases: same-tick double-submit sends 1 POST, vi
       await view.waitFor(() => completed === 1);
       await view.flush();
       assert.equal(
-        view.find((n) => n.type === "dialog"),
+        view.find((n) => n.props.role === "dialog"),
         null,
       );
       assert.equal(

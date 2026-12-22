@@ -1043,7 +1043,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
       "same-scope refresh must not flash alert while Edit dialog is open",
     );
     assert.ok(
-      view.find((n) => n.type === "dialog"),
+      view.find((n) => n.props.role === "dialog"),
       "Edit dialog must stay open",
     );
     assert.equal(
@@ -1078,7 +1078,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
       null,
     );
     assert.ok(
-      view.find((n) => n.type === "dialog"),
+      view.find((n) => n.props.role === "dialog"),
       "ResetDialog must stay open",
     );
     assert.equal(
@@ -1109,7 +1109,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
       null,
     );
     assert.ok(
-      view.find((n) => n.type === "dialog"),
+      view.find((n) => n.props.role === "dialog"),
       "SessionsDialog must stay open across same-scope refresh",
     );
     // Pagination button re-enabled for reloading page 2 cleanly.

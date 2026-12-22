@@ -18,7 +18,7 @@ import {
   loadDisplayPreferences,
   useDisplayPreferences,
 } from "@cv/ui";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import { staffLabels, type StaffRoute } from "@cv/ui/reference/StaffFrame";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
@@ -460,11 +460,16 @@ function Shell() {
       ) : (
         <div key={snapshot.identity?.session_id} className="live-content">
           {passwordChangedNotice && (
-            <div role="status" className="password-changed-banner">
-              <p>{passwordChangedNotice}</p>
+            <div
+              data-cv-screen=""
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-success/45 bg-success-soft px-4 py-2.5 text-sm font-medium text-success"
+            >
+              <p className="m-0">{passwordChangedNotice}</p>
               <Button
                 type="button"
                 variant="ghost"
+                size="sm"
                 onClick={() => {
                   setPasswordChangedNotice("");
                 }}

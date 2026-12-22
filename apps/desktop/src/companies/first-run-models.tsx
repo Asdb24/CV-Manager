@@ -49,9 +49,7 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
             : "Phần mềm đã sẵn sàng để chấm tay. Muốn AI đọc CV và đề xuất mức thì thêm hai tệp mô hình, khoảng 5,6 GB. Cần khoảng 6,2 GB ổ trống và từ 16 GB RAM."}
         </p>
       </header>
-      <div data-cv-legacy="">
-        <ModelsPanel autoScan onState={handleState} />
-      </div>
+      <ModelsPanel autoScan onState={handleState} />
       <div className="first-run-models-footer flex flex-wrap items-center gap-3 pt-1">
         <Button
           type="button"
