@@ -27,6 +27,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     MB_YESNO, SW_RESTORE,
 };
 
+use crate::runtime::STOP_WAIT;
+
 fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text).encode_wide().chain(once(0)).collect()
 }
@@ -41,8 +43,9 @@ pub enum Instance {
     StillClosing,
 }
 
-/// How long a new copy waits for a closing one: its API and database stop first.
-const CLOSING_WAIT_MS: u32 = 120_000;
+/// How long a new copy waits for a closing one: the time its runtime has to stop, and some
+/// more for the windows and the process itself.
+const CLOSING_WAIT_MS: u32 = STOP_WAIT.as_millis() as u32 + 30_000;
 
 /// The mutex is owned by the first copy until that process ends, which is after it has
 /// stopped its database. A later copy brings the running window forward, or, when the first

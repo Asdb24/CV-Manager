@@ -6,9 +6,8 @@
 //! standalone); this side starts it, reads it, asks it for a proof, and stops it.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -17,9 +16,14 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use crate::jobs;
+
 const PROOF_WAIT: Duration = Duration::from_secs(60);
-const STOP_WAIT: Duration = Duration::from_secs(90);
+/// How long `run` has to stop before it is killed, which would cut the database off. Longer
+/// than its own steps may take together (supervisor.py: shutdown_timeout_ms and
+/// STOP_MARGIN_SECONDS, KILL_SECONDS, the last journal pass; cluster.py: STOP_SECONDS), as
+/// tests/python/test_packaging_consistency.py checks.
+pub const STOP_WAIT: Duration = Duration::from_secs(150);
 
 /// Where the installed copy's parts are. Development runs of the shell point at a payload
 /// built from the repository through environment variables; an installed copy finds its
@@ -117,34 +121,12 @@ pub struct Runtime {
     logs: PathBuf,
 }
 
-fn arguments(paths: &Paths) -> Vec<std::ffi::OsString> {
-    let mut list: Vec<std::ffi::OsString> = vec![
-        "-I".into(),
-        "-m".into(),
-        "cv_api.standalone".into(),
-        "run".into(),
-        "--payload".into(),
-        paths.payload.clone().into_os_string(),
-        "--data".into(),
-        paths.data.clone().into_os_string(),
-    ];
-    if let Some(bin) = &paths.postgres_bin {
-        list.push("--postgres-bin".into());
-        list.push(bin.clone().into_os_string());
-    }
-    list
-}
-
 impl Runtime {
     /// Starts `run`; the receiver gets the startup outcome once.
     pub fn start(paths: &Paths) -> Result<(Arc<Runtime>, Receiver<Startup>), String> {
-        let mut child = Command::new(&paths.python)
-            .args(arguments(paths))
-            .current_dir(&paths.payload)
+        let mut child = jobs::command(paths, &["run".to_string()])
+            // Its commands go here; closing it stops `run`.
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|_| "RUNTIME_START_FAILED".to_string())?;
         let stdout = child.stdout.take().ok_or("RUNTIME_START_FAILED")?;
