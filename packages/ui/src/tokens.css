@@ -914,12 +914,16 @@ html[data-ui="v2"]
   }
 
   html:not([data-reduced-motion="true"])
-    .cv-selected-pill-25d:not([data-slot="toggle-group-item"]) {
+    .cv-selected-pill-25d:not(
+      :is([data-slot="toggle-group-item"], [data-slot="cv-toggle-group-item"])
+    ) {
     transform: translate3d(0, var(--selected-lift), 0);
   }
 
   html:not([data-reduced-motion="true"])
-    .cv-selected-pill-25d:not([data-slot="toggle-group-item"]):active {
+    .cv-selected-pill-25d:not(
+      :is([data-slot="toggle-group-item"], [data-slot="cv-toggle-group-item"])
+    ):active {
     transform: translate3d(0, 1.5px, 0);
     translate: none;
     scale: none;
@@ -928,17 +932,19 @@ html[data-ui="v2"]
 }
 
 html:not([data-reduced-motion="true"])
-  [data-slot="toggle-group"]
+  :is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
   .cv-selected-pill-25d,
-[data-slot="toggle-group"] .cv-selected-pill-25d {
+:is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
+  .cv-selected-pill-25d {
   box-shadow: var(--selected-pill-inset-shadow-25d);
   transform: none;
 }
 
 html:not([data-reduced-motion="true"])
-  [data-slot="toggle-group"]
+  :is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
   .cv-selected-pill-25d:active,
-[data-slot="toggle-group"] .cv-selected-pill-25d:active {
+:is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
+  .cv-selected-pill-25d:active {
   box-shadow: var(--selected-pill-inset-shadow-25d-pressed);
   transform: none;
 }
@@ -958,7 +964,7 @@ html[data-ui="v2"].high-contrast .cv-selected-25d,
 html[data-ui="v2"].high-contrast .cv-selected-pill-25d,
 html[data-ui="v2"].high-contrast .cv-selected-tab-line-25d,
 html[data-ui="v2"].high-contrast
-  [data-slot="toggle-group"]
+  :is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
   .cv-selected-pill-25d {
   background-image: none;
   box-shadow: none;
@@ -1177,7 +1183,9 @@ html[data-ui="v2"].high-contrast
   html[data-ui="v2"] .cv-selected-25d,
   html[data-ui="v2"] .cv-selected-pill-25d,
   html[data-ui="v2"] .cv-selected-tab-line-25d,
-  html[data-ui="v2"] [data-slot="toggle-group"] .cv-selected-pill-25d {
+  html[data-ui="v2"]
+    :is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
+    .cv-selected-pill-25d {
     background-image: none;
     box-shadow: none;
     border: 2px solid var(--foreground);
@@ -1247,7 +1255,9 @@ html[data-ui="v2"].high-contrast
   html[data-ui="v2"] .cv-selected-25d,
   html[data-ui="v2"] .cv-selected-pill-25d,
   html[data-ui="v2"] .cv-selected-tab-line-25d,
-  html[data-ui="v2"] [data-slot="toggle-group"] .cv-selected-pill-25d {
+  html[data-ui="v2"]
+    :is([data-slot="toggle-group"], [data-slot="cv-toggle-group"])
+    .cv-selected-pill-25d {
     background-image: none;
     box-shadow: none;
     border: 2px solid Highlight;

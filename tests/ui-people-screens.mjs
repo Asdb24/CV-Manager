@@ -134,6 +134,8 @@ const TEST_CONFIG = {
 
 // Required by screening/entry.tsx when positions/workspace.tsx is imported.
 globalThis.__CLIENT_CONFIGURATION__ = TEST_CONFIG;
+// screening/store.ts registers its unload guard when it is imported.
+globalThis.window ??= new EventTarget();
 
 const { CandidateArea } =
   await import("../apps/desktop/src/candidates/index.tsx");

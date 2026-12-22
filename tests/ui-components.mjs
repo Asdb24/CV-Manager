@@ -3129,6 +3129,16 @@ function focusCompoundSpecificity(parsed) {
   return [list[0], list[1] + 1, list[2]];
 }
 
+/** The redesigned toggle group (slot "cv-…") shares the rules of the reference one. */
+function withoutToggleTwin(css) {
+  return css
+    .replace(
+      /:is\(\s*(\[data-slot="toggle-group(?:-item)?"\]),\s*\[data-slot="cv-toggle-group(?:-item)?"\]\s*\)/gu,
+      "$1",
+    )
+    .replace(/:not\(\s*(\[data-slot="toggle-group-item"\])\s*\)/gu, ":not($1)");
+}
+
 test("tokens.css rules are identical to main 720c7bf8 once the wrapper is removed, and its v2 focus rules skip marked primitives", () => {
   const fixtureBytes = readFileSync(repoPath(TOKENS_FIXTURE.fixture));
   assert.equal(
@@ -3165,7 +3175,9 @@ test("tokens.css rules are identical to main 720c7bf8 once the wrapper is remove
     ),
   );
   const strippedRules = flattenCssRules(
-    parseCssRules(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
+    parseCssRules(
+      withoutToggleTwin(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
+    ),
   );
   const matchedShellCompanions = new Set();
   const normalizedRules = strippedRules.map((rule) => {

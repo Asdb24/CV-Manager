@@ -259,7 +259,7 @@ function AssessmentComparison({
               key={criterion.key}
               className={
                 changed
-                  ? "bg-warning-soft [&>td]:font-semibold [&>td]:text-warning [&>th]:font-semibold [&>th]:text-warning"
+                  ? "bg-warning-soft [&>td]:font-semibold [&>td]:text-warning [&>th]:font-semibold [&>th]:text-warning forced-colors:bg-[Mark] forced-colors:[&>td]:text-[color:MarkText] forced-colors:[&>th]:text-[color:MarkText]"
                   : undefined
               }
             >
