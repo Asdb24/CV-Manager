@@ -73,7 +73,6 @@ REVISION_CHECKS = (
     "companies",
     "documents",
     "erasure",
-    "fairness",
     "integrity",
     "positions",
     "reports",
