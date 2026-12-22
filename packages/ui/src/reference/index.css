@@ -375,3 +375,21 @@ body {
     transition: none;
   }
 }
+
+/* A flex <summary> loses its list marker: draw one, so the row still reads as open/close. */
+[data-cv-screen] summary.flex::before {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline: 0.25rem 0.5rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+  content: "";
+}
+[data-cv-screen] details[open] > summary.flex::before {
+  transform: rotate(45deg);
+}
+[data-cv-screen] summary.flex > :first-child {
+  margin-inline-end: auto;
+}

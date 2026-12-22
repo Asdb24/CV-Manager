@@ -66,7 +66,7 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[12rem]">
             Ứng viên
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5">
@@ -291,13 +291,13 @@ export function PendingTable({
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[12rem]">
             Ứng viên
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[12rem]">
             Tình trạng
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="min-w-[11rem] px-3 py-2.5">
             Ước tính AI
           </TableHead>
           {changes && (
@@ -382,7 +382,7 @@ export function PendingTable({
                   </TableCell>
                 )}
                 <TableCell className="w-px px-3 py-2 text-right whitespace-nowrap">
-                  <span className="inline-flex min-w-max items-center justify-end gap-1.5">
+                  <span className="inline-flex min-w-max flex-col items-end justify-end gap-1.5 xl:flex-row xl:items-center">
                     {(failed || ask) && (
                       <Button
                         type="button"

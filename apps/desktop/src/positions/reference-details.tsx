@@ -282,7 +282,7 @@ export function LivePositionDetails({
 
       {manualCreateOpen && manualCreatePanel}
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <PositionMasterList
           headingId={`${id}-list-heading`}
           page={page}
@@ -395,7 +395,7 @@ export function LivePositionDetails({
                   </UiStateNotice>
                 )}
 
-                <dl className="m-0 grid gap-3 sm:grid-cols-3">
+                <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
                   <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
                     <dt className="text-xs font-semibold text-muted-foreground">
                       Trạng thái
