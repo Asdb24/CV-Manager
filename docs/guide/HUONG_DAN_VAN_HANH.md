@@ -177,7 +177,9 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
 2. Màn **Thiết lập lần đầu** hiện ra. Người cài máy điền tên cơ quan, tên đăng nhập và mật khẩu
    của quản trị viên. Các bước chi tiết ở
    [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
-3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu.
+3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu. Ngay sau đó, màn
+   **Thêm AI đề xuất điểm** mở ra và tự quét máy tìm mô hình AI còn thiếu để quản trị viên chọn
+   dùng bản có trên máy, tải về, nhập từ thư mục hoặc bấm **Để sau** (xem [mục 4](#4-mô-hình-ai)).
 
 > **Cảnh báo: mật khẩu của quản trị viên duy nhất không đặt lại được khi đã quên.** Màn hình ghi:
 > "Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Người dùng còn
@@ -338,10 +340,6 @@ nguồn: `contracts/model-manifest.json`).
 AI 1 đọc CV, viết trích dẫn và giải thích; AI 1 không chấm điểm. AI 2 đọc các câu trích đã kiểm
 và đề xuất mức cho từng tiêu chí. Mỗi lúc chỉ một mô hình được nạp.
 
-Lưu ý: ở phiên bản này, dòng mô tả vai trò trên màn hình chưa khớp với cách AI thật sự chạy. Màn
-hình ghi AI 1 "đọc CV và đề xuất mức", AI 2 "kiểm tra căn cứ trích dẫn". Cách chạy đúng là như
-đoạn trên.
-
 ### Mục "Mô hình AI" trong Cài đặt
 
 Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** ở màn **Tổng quan**). Kéo xuống khối
@@ -349,20 +347,22 @@ Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** �
 nhập bằng tài khoản **Quản trị viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này.
 Khối ghi: "Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng 5,6 GB: tải từ
 Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có thư mục CV-Manager-models chép từ một máy
-khác."
+khác. Đã có sẵn trên máy (ví dụ tải bằng LM Studio) thì bấm quét để dùng lại, khỏi tải. Quét máy
+chỉ đọc tên và kích thước tệp, không mở nội dung tệp."
 
 Mỗi tệp có một dòng ghi vai trò, dung lượng ("2,74 GB", "2,87 GB"), trạng thái, giấy phép và kho
 gốc. Trạng thái là một trong:
 
-- "Đã có": tệp có đủ số byte;
-- "Chưa có";
+- "Đã cài": tệp có đủ số byte;
+- "Chưa cài";
+- "Có trên máy, chưa đưa vào phần mềm": kết quả của lần quét máy, kèm đường dẫn tệp bên dưới;
 - "Tải dở {n}%": lần tải trước dừng giữa chừng, phần đã tải còn giữ;
 - "Tệp hỏng, cần tải hoặc nhập lại": một lần **Kiểm tra tệp** từ lúc mở ứng dụng thấy mã SHA-256
   không khớp.
 
-Trạng thái thường ngày chỉ so số byte, nên "Đã có" không bảo đảm tệp nguyên vẹn. Trạng thái "Tệp
+Trạng thái thường ngày chỉ so số byte, nên "Đã cài" không bảo đảm tệp nguyên vẹn. Trạng thái "Tệp
 hỏng, cần tải hoặc nhập lại" chỉ giữ tới khi đóng ứng dụng; mở lại, tệp hỏng mà đủ số byte lại hiện
-"Đã có". Khi đã thấy tệp hỏng, hãy tải hoặc nhập lại ngay. Mở lại ứng dụng thì bấm **Kiểm tra tệp**
+"Đã cài". Khi đã thấy tệp hỏng, hãy tải hoặc nhập lại ngay. Mở lại ứng dụng thì bấm **Kiểm tra tệp**
 lần nữa để biết tệp còn hỏng không; nếu AI báo lỗi về tệp mô hình, cũng bấm **Kiểm tra tệp** (xem
 dưới).
 
@@ -391,20 +391,20 @@ Cách ứng dụng tải:
 - Tệp đã có và nguyên vẹn thì không tải lại. Vì vậy trước khi tải, ứng dụng kiểm mã từng tệp đang
   có; lúc này màn hình hiện "Đang kiểm tra {tệp}: {n}%".
 
-### Cách 2: nhập từ USB
+### Cách 2: quét máy tìm mô hình hoặc nhập từ USB
 
-Dùng cách này khi máy không có mạng, hoặc khi Hugging Face không cho tải.
+Dùng cách này khi máy không có mạng, khi Hugging Face không cho tải, hoặc khi máy đã có sẵn tệp
+mô hình (ví dụ đã tải bằng LM Studio hay chép sẵn trên USB).
 
-1. Cắm USB đã chuẩn bị (xem phần sau).
-2. Bấm **Tìm trên USB**. Ứng dụng tìm thư mục `CV-Manager-models` nằm ngay ở ngoài cùng của mỗi ổ
-   từ D: đến Z: (ví dụ `E:\CV-Manager-models`; không tìm trong thư mục con như
-   `E:\Tai lieu\CV-Manager-models`). Thư mục phải có đủ hai tệp đúng tên và đúng số byte.
-   - Tìm thấy: "Tìm thấy gói mô hình ở {thư mục}." Đường dẫn được điền sẵn vào ô **Nhập từ thư
-     mục**.
-   - Không thấy: "Không thấy thư mục CV-Manager-models ở gốc ổ USB nào." Khi đó gõ đường dẫn thư
-     mục chứa hai tệp vào ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`.
-3. Bấm **Nhập**.
-4. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
+1. Nếu nhập từ USB, cắm USB đã chuẩn bị (xem phần sau).
+2. Bấm **Quét máy tìm mô hình** (bấm **Dừng quét** nếu muốn dừng). Ứng dụng chỉ đọc tên và kích
+   thước tệp (không mở nội dung tệp) để tìm các mô hình còn thiếu trong gói `CV-Manager-models` ở
+   gốc các ổ, trong thư mục người dùng và trên các ổ đĩa cố định hay ổ rời của máy.
+   - Tìm thấy: trạng thái mô hình đổi thành "Có trên máy, chưa đưa vào phần mềm" kèm đường dẫn tệp.
+     Bấm **Dùng bản có trên máy** để chép vào phần mềm.
+   - Không thấy, hoặc muốn nhập trực tiếp từ một thư mục: gõ đường dẫn thư mục chứa đủ hai tệp vào
+     ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm **Nhập**.
+3. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
    sang tên thật. Xong thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
    (vài giây)."
 

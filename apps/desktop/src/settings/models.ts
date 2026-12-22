@@ -114,8 +114,6 @@ async function listenPair(
 
 export const modelsClient = {
   status: (verify = false) => call<ModelsStatus>("models_status", { verify }),
-  // removed with the panel change
-  find: () => call<{ packs: string[] }>("models_find"),
   scan: () => call<null>("models_scan"),
   cancelScan: () => call<null>("models_scan_cancel"),
   importFrom: (folder: string) => call<null>("models_import", { folder }),
@@ -210,9 +208,21 @@ export function withKnownDamage(
   };
 }
 
-/** After a download or an import that succeeded: every file was checked and replaced. */
-export function forgetDamage(): void {
-  knownDamaged.clear();
+/**
+ * After a job that succeeded. A download or a pack import checked and replaced every file; an
+ * import of files found on the machine replaced only `files`.
+ */
+export function forgetDamage(files?: readonly string[]): void {
+  if (files) for (const file of files) knownDamaged.delete(file);
+  else knownDamaged.clear();
+}
+
+/** After a job that succeeded: AI needs both models, and a file import may bring only one. */
+export function doneMessage(status: ModelsStatus | null): string {
+  const left = status?.models.filter((item) => item.state !== "ready") ?? [];
+  if (left.length === 0)
+    return "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây).";
+  return `Đã đưa vào phần mềm. AI cần đủ hai mô hình, còn thiếu ${String(left.length)}: bấm “Tải về” hoặc nhập từ thư mục.`;
 }
 
 /**
@@ -283,6 +293,15 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODELS_SCAN_BUSY: "Đang quét máy rồi.",
   MODELS_SCAN_CANCELLED: "Đã dừng quét.",
 };
+
+/** Why files found on this machine could not be taken; null when the general message fits. */
+export function foundFileMessage(code: string | null): string | null {
+  if (code === "MODEL_DIGEST_MISMATCH")
+    return "Tệp tìm thấy không khớp mã kiểm tra nên không dùng được. Hãy tải về.";
+  if (code === "MODEL_SOURCE_NOT_FOUND" || code === "MODEL_SOURCE_WRONG_SIZE")
+    return "Tệp tìm thấy đã bị chuyển chỗ, xóa hoặc thay đổi. Hãy quét lại hoặc tải về.";
+  return null;
+}
 
 export function modelMessage(code: string | null): string {
   return (

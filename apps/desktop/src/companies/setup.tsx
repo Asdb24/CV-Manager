@@ -16,9 +16,11 @@ const PASSWORD_MIN = 15;
 export function FirstRunSetup({
   access,
   snapshot,
+  onCreated,
 }: {
   access: DesktopAccess;
   snapshot: AccessSnapshot;
+  onCreated?: () => void;
 }) {
   const [agency, setAgency] = useState("");
   const [login, setLogin] = useState("");
@@ -89,7 +91,10 @@ export function FirstRunSetup({
           onSubmit={(event) => {
             event.preventDefault();
             if (!ready) return;
-            void access.setup(agency.trim(), login, password);
+            const request = access.setup(agency.trim(), login, password);
+            void request.then((created) => {
+              if (created) onCreated?.();
+            });
           }}
         >
           <h2 id={`${id}-heading`}>Thiết lập lần đầu</h2>

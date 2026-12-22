@@ -218,9 +218,7 @@ test("the calls and events go through the shell", async () => {
       invoke: async (command, args) => {
         calls.push([command, args]);
         if (command === "models_import") throw "MODEL_SOURCE_NOT_FOUND";
-        return command === "models_find"
-          ? { packs: ["E:\\CV-Manager-models"] }
-          : null;
+        return null;
       },
     },
     event: {
@@ -234,9 +232,6 @@ test("the calls and events go through the shell", async () => {
   };
   try {
     assert.equal(modelsAvailable(), true);
-    assert.deepEqual(await modelsClient.find(), {
-      packs: ["E:\\CV-Manager-models"],
-    });
     await assert.rejects(
       modelsClient.importFrom("F:\\nowhere"),
       /MODEL_SOURCE_NOT_FOUND/u,
@@ -251,7 +246,6 @@ test("the calls and events go through the shell", async () => {
     await modelsClient.download();
     await modelsClient.cancel();
     assert.deepEqual(calls, [
-      ["models_find", undefined],
       ["models_import", { folder: "F:\\nowhere" }],
       ["models_status", { verify: true }],
       ["models_scan", undefined],

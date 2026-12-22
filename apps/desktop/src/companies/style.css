@@ -237,3 +237,21 @@
   display: grid;
   gap: 0.25rem;
 }
+
+.models-found-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.first-run-models-footer {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.first-run-models-footer p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #52606d);
+}
