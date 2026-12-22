@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { IconPrinter } from "@tabler/icons-react";
 import { AssessmentRepository } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../../format";
 import { useRedact } from "./blind-pane";
 import { factText } from "./draft";
@@ -12,6 +12,7 @@ import {
   reportTitle,
   type AssessmentReport,
 } from "./report-model";
+import "../print.css";
 
 type State =
   | { kind: "idle" }
@@ -108,10 +109,11 @@ export function ReportPrintButton({
       <Button
         type="button"
         variant="outline"
+        size="sm"
         disabled={state.kind === "loading"}
         onClick={open}
       >
-        <IconPrinter aria-hidden="true" />
+        <IconPrinter className="size-4" aria-hidden="true" />
         In hoặc lưu PDF
       </Button>
       {state.kind === "failed" && (

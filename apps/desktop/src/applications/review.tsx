@@ -6,7 +6,9 @@ import {
 } from "@cv/api-client/assessment";
 import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconArrowLeft } from "@tabler/icons-react";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import {
   listPdfs,
@@ -36,7 +38,7 @@ import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
 import { ReportPrintButton } from "./review/report-print";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import { useShownFacts } from "./review/use-shown-facts";
-import "./style.css";
+import { AiWorkerStatusChip } from "../operations/ai-worker-card";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
 type Documents =
@@ -51,11 +53,23 @@ type Loaded = {
   candidate: Pick<Candidate, "id" | "display_name">;
   target: PdfTarget;
   documents: Documents;
-  /** Permissions, consent and archive allow writing; a session problem is applied later. */
+  /** Permissions allow scoring assessments (Admin candidate.write or Recruiter application.read.assigned). */
   canWriteBase: boolean;
+  /** Permissions allow queueing / re-running AI jobs (`ai.queue`, Admin only). */
+  canQueueAi: boolean;
+  /** Permissions allow managing AI Worker (`ai.worker.manage`, Admin only). */
+  canManageWorker: boolean;
+  /** Permissions allow opening the global candidate profile (`candidate.read`, Admin only). */
+  canOpenCandidate: boolean;
 };
 
-type Failure = { message: string; candidateId: string | null; retry: boolean };
+type Failure = {
+  message: string;
+  candidateId: string | null;
+  retry: boolean;
+  revoked?: boolean;
+  canOpenCandidate?: boolean;
+};
 
 /** The page on view and, after a jump from a citation, the quote cited there. */
 type Shown = { id: string; page: number; quote: string | null; seq: number };
@@ -130,18 +144,34 @@ export function ReviewScreen({
     const client = session.client();
     void (async () => {
       let candidateId: string | null = null;
+      let canOpenCandidate = false;
       try {
         const access = await readStaffAccess(session, signal);
+        const matched = staffAccessMatches(session, access);
+        canOpenCandidate =
+          matched && access.permissions.includes("candidate.read");
         const applicationResult = await client.GET(
           "/staff/v1/applications/{application_id}",
           { params: { path: { application_id: applicationId } }, signal },
         );
         if (!applicationResult.response.ok || !applicationResult.data) {
+          const errRecord = applicationResult.error as
+            { code?: unknown; message?: unknown } | undefined;
+          const revoked =
+            applicationResult.response.status === 403 &&
+            errRecord?.code === "BATCH_ACCESS_REVOKED";
+          setLoaded(null);
+          setSource(null);
+          setShown(null);
           setFailure({
-            message:
-              "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+            message: revoked
+              ? typeof errRecord.message === "string"
+                ? errRecord.message
+                : "Lô chấm này đã được thu hồi hoặc chuyển giao cho nhân viên khác."
+              : "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
             candidateId: null,
             retry: false,
+            revoked,
           });
           return;
         }
@@ -155,22 +185,38 @@ export function ReviewScreen({
           },
         );
         if (!candidateResult.response.ok || !candidateResult.data) {
+          const errRecord = candidateResult.error as
+            { code?: unknown; message?: unknown } | undefined;
+          const revoked =
+            candidateResult.response.status === 403 &&
+            errRecord?.code === "BATCH_ACCESS_REVOKED";
+          setLoaded(null);
+          setSource(null);
+          setShown(null);
           setFailure({
-            message: "Không đọc được thông tin ứng viên của hồ sơ này.",
-            candidateId,
-            retry: true,
+            message: revoked
+              ? "Lô chấm chứa hồ sơ này đã bị thu hồi hoặc chuyển giao cho nhân viên khác."
+              : "Không đọc được thông tin ứng viên của hồ sơ này.",
+            candidateId: revoked ? null : candidateId,
+            retry: !revoked,
+            revoked,
+            canOpenCandidate: revoked ? false : canOpenCandidate,
           });
           return;
         }
         const candidate = candidateResult.data;
         // Same rule and wording as the applications of the candidate profile.
         if (candidate.consent_status !== "active" || candidate.archived_at) {
+          setLoaded(null);
+          setSource(null);
+          setShown(null);
           setFailure({
             message: candidate.archived_at
               ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
               : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
             candidateId,
             retry: false,
+            canOpenCandidate,
           });
           return;
         }
@@ -214,9 +260,12 @@ export function ReviewScreen({
         }
         if (signal.aborted) return;
         const canWriteBase =
-          staffAccessMatches(session, access) &&
-          access.permissions.includes("candidate.read") &&
-          access.permissions.includes("candidate.write");
+          matched &&
+          (access.permissions.includes("candidate.write") ||
+            access.permissions.includes("application.read.assigned"));
+        const canQueueAi = matched && access.permissions.includes("ai.queue");
+        const canManageWorker =
+          matched && access.permissions.includes("ai.worker.manage");
         const records =
           documents.state === "ready" ? documents.records : ([] as PdfRecord[]);
         const fromSource =
@@ -230,6 +279,9 @@ export function ReviewScreen({
           target,
           documents,
           canWriteBase,
+          canQueueAi,
+          canManageWorker,
+          canOpenCandidate,
         });
         setSource((previous) =>
           sameSource(previous, latest) ? previous : latest,
@@ -245,7 +297,12 @@ export function ReviewScreen({
         setFailure(null);
       } catch {
         if (!signal.aborted)
-          setFailure({ message: CONNECTION, candidateId, retry: true });
+          setFailure({
+            message: CONNECTION,
+            candidateId,
+            retry: true,
+            canOpenCandidate,
+          });
       }
     })();
     return () => {
@@ -303,16 +360,40 @@ export function ReviewScreen({
     setFactsVersion((version) => version + 1);
   }, []);
 
+  const handleAccessRevoked = useCallback((revokedMessage: string) => {
+    setLoaded(null);
+    setSource(null);
+    setShown(null);
+    setFailure({
+      message: revokedMessage,
+      candidateId: null,
+      retry: false,
+      revoked: true,
+    });
+  }, []);
+
   const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
   const integrityReport =
     integrity.state.kind === "ready" ? integrity.state.report : null;
   const heading = (
-    <header className="work-heading review-heading">
-      <div>
-        <h1 tabIndex={-1}>Đánh giá hồ sơ</h1>
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
+      <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1
+            tabIndex={-1}
+            className="m-0 text-lg font-bold leading-[1.3] text-foreground"
+          >
+            Đánh giá hồ sơ
+          </h1>
+          {loaded && (
+            <Badge variant="secondary" className="whitespace-nowrap">
+              {loaded.application.stage_label}
+            </Badge>
+          )}
+        </div>
         {loaded && (
-          <p>
-            <strong>
+          <p className="m-0 text-[0.8125rem] leading-[1.45] text-muted-foreground">
+            <strong className="font-semibold text-foreground">
               {blindOn
                 ? blindAlias(loaded.application.id)
                 : (loaded.candidate.display_name ??
@@ -323,6 +404,13 @@ export function ReviewScreen({
             {loaded.application.stage_label}
           </p>
         )}
+        {blindOn && (
+          <p className="m-0 text-xs font-medium text-[var(--brand-text)]">
+            {BLIND_NOTE}
+          </p>
+        )}
+      </div>
+      <div className="flex min-w-0 max-w-full flex-[0_1_auto] flex-wrap items-center gap-2">
         {loaded && integrityReport && (
           <IntegrityBadge
             summary={{
@@ -334,11 +422,8 @@ export function ReviewScreen({
             }}
           />
         )}
-        {blindOn && <p className="review-blind-note">{BLIND_NOTE}</p>}
-      </div>
-      <div className="review-heading-actions">
         <BlindToggle />
-        {loaded && (
+        {loaded && loaded.canQueueAi && (
           <FairnessCheckButton
             session={session}
             applicationId={loaded.application.id}
@@ -360,10 +445,19 @@ export function ReviewScreen({
             stageLabel={loaded.application.stage_label}
           />
         )}
-        {candidateId && (
-          <Button variant="outline" asChild>
+        {candidateId &&
+        (loaded?.canOpenCandidate ?? failure?.canOpenCandidate) ? (
+          <Button variant="outline" size="sm" asChild>
             <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
+              <IconArrowLeft className="size-4" aria-hidden="true" />
               Về hồ sơ ứng viên
+            </a>
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" asChild>
+            <a href="#review">
+              <IconArrowLeft className="size-4" aria-hidden="true" />
+              Về danh sách đánh giá
             </a>
           </Button>
         )}
@@ -375,12 +469,14 @@ export function ReviewScreen({
     if (failure)
       return (
         <section
-          className="paper-panel capability-summary review-failure"
+          className="grid justify-items-start gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-card p-5 shadow-[var(--shadow-card)]"
           role="alert"
         >
-          <h2>Chưa mở được màn hình đánh giá</h2>
-          <p>{failure.message}</p>
-          <div className="review-failure-actions">
+          <h2 className="m-0 text-[1.0625rem] font-bold text-foreground">
+            Chưa mở được màn hình đánh giá
+          </h2>
+          <p className="m-0 text-muted-foreground">{failure.message}</p>
+          <div className="flex flex-wrap gap-2">
             {failure.retry && (
               <Button
                 type="button"
@@ -393,17 +489,23 @@ export function ReviewScreen({
                 Thử lại
               </Button>
             )}
-            {!failure.candidateId && (
+            {failure.revoked ? (
               <Button variant="outline" asChild>
-                <a href="#candidates">Mở danh sách ứng viên</a>
+                <a href="#overview">Về trang Tổng quan</a>
               </Button>
+            ) : (
+              !failure.candidateId && (
+                <Button variant="outline" asChild>
+                  <a href="#review">Về danh sách đánh giá</a>
+                </Button>
+              )
             )}
           </div>
         </section>
       );
     if (!loaded)
       return (
-        <p role="status" className="review-loading">
+        <p role="status" className="m-0 p-4 text-sm text-muted-foreground">
           Đang mở hồ sơ ứng tuyển…
         </p>
       );
@@ -454,14 +556,17 @@ export function ReviewScreen({
     );
 
     return (
-      <div className="review-split">
+      <div className="review-split grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section
           ref={pane}
-          className="review-document"
+          className="static flex min-w-0 max-h-none flex-col gap-2.5 overflow-visible rounded-[var(--radius-card)] border border-border bg-card p-3.5 shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px] lg:max-h-[calc(100dvh-88px)] lg:overflow-auto [&>.pdf-pane]:flex! [&>.pdf-pane]:min-h-0 [&>.pdf-pane]:flex-auto [&>.pdf-pane]:flex-col [&_.pdf-viewer-pages]:min-h-48! [&_.pdf-viewer-pages]:max-h-[55dvh]! [&_.pdf-viewer-pages]:flex-none! [&_.pdf-viewer-pages]:rounded-[var(--radius)] [&_.pdf-viewer-pages]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]! [&_.pdf-viewer-pages]:p-2 lg:[&_.pdf-viewer-pages]:max-h-none! lg:[&_.pdf-viewer-pages]:flex-auto! [&_.pdf-viewer-pages_canvas]:shadow-[var(--shadow-card)]"
           aria-label={blindOn ? "Bản chữ AI đọc của CV" : "CV của ứng viên"}
         >
           {paneNotice && (
-            <p role="alert" className="application-feedback">
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+            >
               {paneNotice}
             </p>
           )}
@@ -508,9 +613,11 @@ export function ReviewScreen({
               actions={back}
             />
           ) : documents.state === "failed" ? (
-            <div className="review-document-empty" role="alert">
-              <h2>Chưa mở được CV</h2>
-              <p>{documents.message}</p>
+            <div className="grid justify-items-start gap-2 p-2" role="alert">
+              <h2 className="m-0 text-base font-semibold text-foreground">
+                Chưa mở được CV
+              </h2>
+              <p className="m-0 text-muted-foreground">{documents.message}</p>
               <Button
                 type="button"
                 variant="outline"
@@ -522,20 +629,27 @@ export function ReviewScreen({
               </Button>
             </div>
           ) : (
-            <div className="review-document-empty">
-              <h2>Chưa có CV để xem</h2>
-              <p>
+            <div className="grid justify-items-start gap-2 p-2">
+              <h2 className="m-0 text-base font-semibold text-foreground">
+                Chưa có CV để xem
+              </h2>
+              <p className="m-0 text-muted-foreground">
                 Ứng viên chưa có tệp CV PDF mở được. Tải CV trong hồ sơ ứng
                 viên, mục Tài liệu CV; bạn vẫn có thể chấm theo bộ tiêu chí.
               </p>
             </div>
           )}
         </section>
-        <div ref={work} className="application-workspace review-work">
+        <div
+          ref={work}
+          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel)] [&_.assessment-panel]:my-0 [&_.pdf-facts]:max-h-none! [&_.pdf-facts]:overflow-visible! [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
+        >
           <AssessmentPanel
             session={session}
             applicationId={application.id}
             canWrite={canWrite}
+            canQueueAi={!blocked && loaded.canQueueAi}
+            onAccessRevoked={handleAccessRevoked}
             headingLevel={2}
             refreshKey={factsVersion}
             shownFacts={shownFacts}
@@ -593,9 +707,15 @@ export function ReviewScreen({
       <CvAiSource.Provider value={reportSource}>
         {/* One tree in every state, so the focused page heading is never replaced. */}
         <BlindNameProvider value={loaded?.candidate.display_name ?? null}>
-          <div className="review-screen">
+          <div className="flex min-w-0 flex-col gap-3">
             {heading}
             {body()}
+            {loaded?.canManageWorker && (
+              <AiWorkerStatusChip
+                session={session}
+                enabled={loaded.canManageWorker}
+              />
+            )}
           </div>
         </BlindNameProvider>
       </CvAiSource.Provider>

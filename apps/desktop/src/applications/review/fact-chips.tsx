@@ -1,21 +1,21 @@
 import { useContext, useId, useState } from "react";
 import { IconPlus, IconX } from "@tabler/icons-react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
-import { Input } from "@cv/ui/reference/components/ui/input";
+import { Button } from "@cv/ui/components/ui/button";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Input } from "@cv/ui/components/ui/input";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@cv/ui/reference/components/ui/popover";
+} from "@cv/ui/components/ui/popover";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
+} from "@cv/ui/components/ui/select";
 import { CvPageTarget } from "../../documents/page-target";
 import { factText, kindLabel, type Fact } from "./draft";
 import { useRedact } from "./blind-pane";
@@ -70,17 +70,24 @@ export function FactChips({
   }
 
   return (
-    <div className="fact-chips">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       {chosen.length > 0 && (
-        <ul className="fact-chip-list" aria-label={`Căn cứ của ${title}`}>
+        <ul
+          className="m-0 contents list-none p-0"
+          aria-label={`Căn cứ của ${title}`}
+        >
           {chosen.map((fact) => {
             const text = redact(factText(fact));
             return (
-              <li key={fact.review_id} className="fact-chip" title={text}>
+              <li
+                key={fact.review_id}
+                className="fact-chip inline-flex max-w-full min-w-0 items-center rounded-[var(--radius)] border border-border bg-muted ps-2.5 text-[0.8125rem] text-foreground"
+                title={text}
+              >
                 {showCvPage && fact.page !== null ? (
                   <button
                     type="button"
-                    className="fact-chip-text"
+                    className="fact-chip-text inline-flex min-h-11 min-w-0 max-w-[min(22rem,100%)] flex-auto cursor-pointer items-center border-0 bg-transparent px-0 py-1.5 text-start font-[inherit] text-inherit [overflow-wrap:normal] hover:underline focus-visible:rounded-[var(--radius-badge)] focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-offset-2"
                     aria-label={`Xem trang ${String(fact.page)} trong CV: ${text}`}
                     onClick={() => {
                       if (fact.page !== null)
@@ -91,16 +98,22 @@ export function FactChips({
                         });
                     }}
                   >
-                    {text}
+                    <span className="fact-chip-label block min-w-0 truncate [overflow-wrap:normal]">
+                      {text}
+                    </span>
                   </button>
                 ) : (
-                  <span className="fact-chip-text">{text}</span>
+                  <span className="fact-chip-text inline-flex min-w-0 max-w-[min(22rem,100%)] flex-auto items-center [overflow-wrap:normal]">
+                    <span className="fact-chip-label block min-w-0 truncate [overflow-wrap:normal]">
+                      {text}
+                    </span>
+                  </span>
                 )}
                 {onChange && (
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-xs"
+                    size="icon"
                     aria-label={`Bỏ căn cứ: ${text}`}
                     disabled={disabled}
                     onClick={() => {
@@ -128,25 +141,27 @@ export function FactChips({
             <Button
               type="button"
               variant="outline"
-              size="xs"
+              size="sm"
               disabled={disabled}
-              aria-label={`Chọn dữ kiện làm căn cứ cho ${title}`}
+              aria-label={
+                chosen.length > 0
+                  ? `Thêm căn cứ — Chọn dữ kiện làm căn cứ cho ${title}`
+                  : `Chọn dữ kiện làm căn cứ cho ${title}`
+              }
             >
               <IconPlus aria-hidden="true" />
               {chosen.length > 0 ? "Thêm căn cứ" : "Chọn dữ kiện làm căn cứ"}
             </Button>
           </PopoverTrigger>
-          <PopoverContent
-            className="fact-picker"
-            aria-label={`Dữ kiện làm căn cứ cho ${title}`}
-          >
-            <div className="fact-picker-filters">
+          <PopoverContent aria-label={`Dữ kiện làm căn cứ cho ${title}`}>
+            <div className="flex gap-1.5">
               <label className="sr-only" htmlFor={searchId}>
                 Tìm dữ kiện
               </label>
               <Input
                 id={searchId}
                 type="search"
+                className="min-w-0 flex-auto"
                 value={query}
                 placeholder="Tìm dữ kiện"
                 onChange={(event) => {
@@ -155,7 +170,7 @@ export function FactChips({
               />
               {kinds.length > 1 && (
                 <Select value={kind} onValueChange={setKind}>
-                  <SelectTrigger size="sm" aria-label="Loại dữ kiện">
+                  <SelectTrigger aria-label="Loại dữ kiện">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper">
@@ -170,11 +185,12 @@ export function FactChips({
               )}
             </div>
             {shown.length > 0 ? (
-              <ul className="fact-picker-list">
+              <ul className="m-0 grid max-h-64 list-none gap-0.5 overflow-y-auto p-0">
                 {shown.map((fact) => (
                   <li key={fact.review_id}>
-                    <label className="fact-picker-item">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground hover:bg-accent">
                       <Checkbox
+                        className="mt-0.5"
                         checked={cited.includes(fact.review_id)}
                         onCheckedChange={(checked) => {
                           toggle(fact.review_id, checked === true);
@@ -186,7 +202,9 @@ export function FactChips({
                 ))}
               </ul>
             ) : (
-              <p className="fact-picker-empty">Không có dữ kiện khớp bộ lọc.</p>
+              <p className="m-0 text-muted-foreground">
+                Không có dữ kiện khớp bộ lọc.
+              </p>
             )}
           </PopoverContent>
         </Popover>

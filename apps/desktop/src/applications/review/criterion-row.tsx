@@ -11,11 +11,12 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@cv/ui/reference/components/ui/accordion";
-import { Badge } from "@cv/ui/reference/components/ui/badge";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
-import { Textarea } from "@cv/ui/reference/components/ui/textarea";
+} from "@cv/ui/components/ui/accordion";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Label } from "@cv/ui/components/ui/label";
+import { Textarea } from "@cv/ui/components/ui/textarea";
 import {
   appliedItem,
   capText,
@@ -69,15 +70,17 @@ function AiExplanation({
   const reason = REASON_LABELS[item.reason];
   const sourceUnavailable = ai.proposal?.source.state === "unavailable";
   return (
-    <div className="criterion-explanation">
-      <p className="criterion-explanation-status">
+    <div className="grid gap-2 [&_p]:m-0">
+      <p className="criterion-explanation-status m-0 flex flex-wrap items-center gap-1.5 text-muted-foreground">
         <Badge
           variant={
             item.status === "MATCH"
-              ? "default"
+              ? "success"
               : item.status === "PARTIAL"
-                ? "secondary"
-                : "outline"
+                ? "accent"
+                : item.status === "UNKNOWN"
+                  ? "warning"
+                  : "secondary"
           }
         >
           {STATUS_LABELS[item.status]}
@@ -93,7 +96,10 @@ function AiExplanation({
         </p>
       )}
       {item.jd_keywords.length > 0 && (
-        <ul className="ai-keyword-list" aria-label="Từ khóa mô tả công việc">
+        <ul
+          className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+          aria-label="Từ khóa mô tả công việc"
+        >
           {item.jd_keywords.map((keyword, index) => (
             <li key={`${String(index)}-${keyword}`}>
               <Badge variant="outline">{keyword}</Badge>
@@ -102,16 +108,16 @@ function AiExplanation({
         </ul>
       )}
       {item.quotes.length > 0 && (
-        <ul className="ai-quote-list">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {item.quotes.map((quote, index) => (
             <li
               key={`${String(quote.page)}-${String(quote.start)}-${String(index)}`}
-              className="ai-quote-item"
+              className="grid min-w-0 gap-1.5 rounded-e-[var(--radius)] rounded-s-none border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5"
             >
-              <blockquote className="ai-quote-text">
+              <blockquote className="m-0 text-[0.8125rem] whitespace-pre-wrap text-foreground">
                 {redact(quote.text)}
               </blockquote>
-              <div className="ai-quote-meta">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">
                   {QUOTE_KIND_LABELS[quote.kind]}
                 </Badge>
@@ -189,20 +195,26 @@ export function CriterionRow({
   const overriding = appliedAi !== undefined && value.level !== appliedAi.level;
 
   return (
-    <li className="criterion-row" aria-labelledby={`${id}-title`}>
-      <div className="criterion-head">
-        <div className="criterion-name">
-          <span id={`${id}-title`} className="criterion-title">
+    <li
+      className="grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius)] border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-xs)]"
+      aria-labelledby={`${id}-title`}
+    >
+      <div className="criterion-head flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            id={`${id}-title`}
+            className="text-sm font-bold text-foreground"
+          >
             {criterion.title}
           </span>
-          <span className="criterion-meta">
+          <span className="text-[0.8125rem] text-muted-foreground">
             Trọng số {criterion.weight.replace(".", ",")}%
             {mandatory ? ` · ${mandatory}` : ""}
           </span>
         </div>
         {proposal !== null && aiItem && ai.rubricReady && (
-          <div className="criterion-ai">
-            <Badge variant="outline" className="criterion-ai-level">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="estimate" className="criterion-ai-level">
               AI:{" "}
               {aiItem.level === null
                 ? "Chưa rõ"
@@ -210,7 +222,7 @@ export function CriterionRow({
             </Badge>
             <Button
               type="button"
-              size="xs"
+              size="sm"
               variant={applied ? "secondary" : "outline"}
               disabled={
                 busy ||
@@ -228,7 +240,7 @@ export function CriterionRow({
         )}
       </div>
 
-      <div className="criterion-level">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <LevelSegments
           criterion={criterion}
           level={value.level}
@@ -241,7 +253,10 @@ export function CriterionRow({
             review.setLevel(criterion.key, level);
           }}
         />
-        <small id={`${id}-anchor`} className="criterion-anchor">
+        <small
+          id={`${id}-anchor`}
+          className="min-w-0 flex-[1_1_12rem] text-[0.8125rem] text-muted-foreground"
+        >
           {!based
             ? citing
               ? "Chọn dữ kiện làm căn cứ để chọn mức."
@@ -252,9 +267,11 @@ export function CriterionRow({
         </small>
       </div>
 
-      <div className="criterion-basis">
+      <div className="min-w-0">
         {reviewFirst ? (
-          <small className="criterion-anchor">Chưa có dữ kiện đã duyệt.</small>
+          <small className="text-[0.8125rem] text-muted-foreground">
+            Chưa có dữ kiện đã duyệt.
+          </small>
         ) : citing ? (
           <FactChips
             context={context}
@@ -266,7 +283,7 @@ export function CriterionRow({
             }}
           />
         ) : (
-          <label className="criterion-check">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
             <Checkbox
               checked={value.evidence}
               disabled={busy}
@@ -280,16 +297,22 @@ export function CriterionRow({
       </div>
 
       {based && cap < 5 && (
-        <small className="criterion-cap">{capText(context, value.facts)}</small>
+        <small className="text-[0.8125rem] font-medium text-warning">
+          {capText(context, value.facts)}
+        </small>
       )}
-      {hint && <small className="criterion-cap">{hint}</small>}
+      {hint && (
+        <small className="text-[0.8125rem] font-medium text-warning">
+          {hint}
+        </small>
+      )}
 
       {overriding && (
-        <div className="criterion-override">
-          <label htmlFor={`${id}-override`}>
+        <div className="grid min-w-0 gap-1">
+          <Label htmlFor={`${id}-override`}>
             Lý do khác đề xuất AI (không bắt buộc)
-          </label>
-          <small className="criterion-anchor">
+          </Label>
+          <small className="text-[0.8125rem] text-muted-foreground">
             {appliedAi.level === null
               ? "AI đề xuất: Chưa rõ. Lịch sử ghi nhận bạn chọn mức khác."
               : `AI đề xuất: Mức ${String(appliedAi.level)}/5. Lịch sử ghi nhận bạn chọn mức khác.`}
@@ -297,6 +320,7 @@ export function CriterionRow({
           <Textarea
             id={`${id}-override`}
             rows={2}
+            className="min-h-11 resize-y"
             value={review.overrideReasons[criterion.key] ?? ""}
             maxLength={context.reason_characters}
             disabled={busy}
@@ -309,10 +333,15 @@ export function CriterionRow({
       )}
 
       {aiItem && (
-        <Accordion type="single" collapsible className="criterion-why">
-          <AccordionItem value="why">
-            <AccordionTrigger>Giải thích của AI</AccordionTrigger>
-            <AccordionContent>
+        <Accordion type="single" collapsible>
+          <AccordionItem
+            value="why"
+            className="rounded-[var(--radius)] bg-[color-mix(in_oklab,var(--muted)_35%,var(--card))] shadow-none"
+          >
+            <AccordionTrigger className="min-h-11 px-3 py-2 text-[0.8125rem] text-muted-foreground">
+              Giải thích của AI
+            </AccordionTrigger>
+            <AccordionContent className="px-3 py-2.5">
               <AiExplanation item={aiItem} ai={ai} />
             </AccordionContent>
           </AccordionItem>

@@ -14,7 +14,9 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconArrowRight, IconPlus, IconRefresh } from "@tabler/icons-react";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import { CandidateReadSlot } from "../candidates/lifecycle";
 import { formatTimestamp } from "../format";
@@ -28,7 +30,6 @@ import {
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
 import { AssessmentPanel } from "./review/assessment-panel";
-import "./style.css";
 
 type Editor = { kind: "create" } | { kind: "move"; base: Application };
 
@@ -53,6 +54,7 @@ export function ApplicationsWorkspace({
     candidate.consent_status === "active" &&
     candidate.archived_at === null;
   const canWrite = canRead && access.permissions.includes("candidate.write");
+  const canQueueAi = canRead && access.permissions.includes("ai.queue");
   const canChoosePosition =
     access.permissions.includes("company.read") &&
     access.permissions.includes("position.read");
@@ -111,8 +113,10 @@ export function ApplicationsWorkspace({
     if (!alive.current) return;
     const observed = applicationFailure(error);
     setFailure(observed);
-    if (observed.status === 401 || observed.status === 403)
+    if (observed.status === 401 || observed.status === 403) {
+      if (observed.record.code === "BATCH_ACCESS_REVOKED") setSelected(null);
       clearProtectedViews();
+    }
   }
 
   useEffect(() => {
@@ -448,10 +452,12 @@ export function ApplicationsWorkspace({
   if (!canRead)
     return (
       <section
-        className="application-workspace paper-panel"
+        className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-card)] md:p-5 [&_p]:[overflow-wrap:anywhere]"
         aria-label="Ứng tuyển của ứng viên"
       >
-        <h3>Ứng tuyển</h3>
+        <h3 className="mt-0 mb-3 text-lg font-semibold leading-[1.4] text-foreground [overflow-wrap:anywhere]">
+          Ứng tuyển
+        </h3>
         <p role="status">
           {candidate.archived_at
             ? "Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
@@ -462,28 +468,37 @@ export function ApplicationsWorkspace({
 
   return (
     <section
-      className="application-workspace paper-panel"
+      className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-card)] md:p-5 [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
       aria-label="Ứng tuyển của ứng viên"
       aria-busy={loadingList || loadingDetail}
     >
-      <header className="application-heading">
-        <div>
-          <h3 ref={heading} tabIndex={-1}>
+      <header className="mb-[18px] flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3
+            ref={heading}
+            tabIndex={-1}
+            className="mt-0 mb-3 text-lg font-semibold leading-[1.4] text-foreground"
+          >
             Ứng tuyển
           </h3>
-          <p>Mỗi vị trí có giai đoạn và lịch sử riêng.</p>
+          <p className="m-0 text-muted-foreground">
+            Mỗi vị trí có giai đoạn và lịch sử riêng.
+          </p>
         </div>
-        <div className="application-actions">
+        <div className="flex flex-wrap items-start justify-start gap-3">
           <Button
             type="button"
             variant="outline"
+            size="sm"
             disabled={working || loadingList}
             onClick={reload}
           >
+            <IconRefresh className="size-4" aria-hidden="true" />
             Tải lại ứng tuyển
           </Button>
           <Button
             type="button"
+            size="sm"
             disabled={
               !canWrite || !canChoosePosition || !page || !!command || working
             }
@@ -492,19 +507,26 @@ export function ApplicationsWorkspace({
               setEditor({ kind: "create" });
             }}
           >
+            <IconPlus className="size-4" aria-hidden="true" />
             Tạo hồ sơ ứng tuyển
           </Button>
         </div>
       </header>
       {success && <p role="status">{success}</p>}
       {failure && !editor && (
-        <p role="alert" className="application-feedback">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {failure.record.message}
         </p>
       )}
       {command && (
-        <div className="application-pending" role="status">
-          <p>
+        <div
+          className="my-3.5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted px-4 py-3.5"
+          role="status"
+        >
+          <p className="m-0">
             {working || command.active
               ? "Đang chờ kết quả thao tác ứng tuyển."
               : "Còn thao tác ứng tuyển chưa xác nhận kết quả. Thử lại sẽ xác nhận lần gửi trước."}
@@ -527,42 +549,70 @@ export function ApplicationsWorkspace({
       )}
       {!!page?.items.length && (
         <div
-          className="application-table-wrap"
+          className="my-4 max-w-full overflow-x-auto rounded-[var(--radius-card)] border border-border bg-card"
           role="region"
           aria-label="Danh sách ứng tuyển, có thể cuộn ngang"
           tabIndex={0}
         >
-          <table className="application-table">
-            <caption>Ứng tuyển trong phạm vi quyền hiện tại</caption>
+          <table className="w-full min-w-[420px] border-collapse text-start [&_tbody_tr:last-child_td]:border-b-0">
+            <caption className="border-b border-border px-3.5 py-2.5 text-start text-[0.8125rem] text-muted-foreground">
+              Ứng tuyển trong phạm vi quyền hiện tại
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Vị trí và công ty</th>
-                <th scope="col">Giai đoạn</th>
-                <th scope="col">Thao tác</th>
+                <th
+                  scope="col"
+                  className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_85%,var(--card))] px-3.5 py-3 text-start align-middle text-xs font-semibold text-muted-foreground"
+                >
+                  Vị trí và công ty
+                </th>
+                <th
+                  scope="col"
+                  className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_85%,var(--card))] px-3.5 py-3 text-start align-middle text-xs font-semibold text-muted-foreground"
+                >
+                  Giai đoạn
+                </th>
+                <th
+                  scope="col"
+                  className="w-[1%] border-b border-border bg-[color-mix(in_oklab,var(--muted)_85%,var(--card))] px-3.5 py-3 text-end align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground"
+                >
+                  Thao tác
+                </th>
               </tr>
             </thead>
             <tbody>
               {page.items.map((item) => (
-                <tr key={item.id} aria-selected={item.id === selected}>
-                  <td>
+                <tr
+                  key={item.id}
+                  aria-selected={item.id === selected}
+                  className="aria-selected:bg-accent forced-colors:aria-selected:outline-2 forced-colors:aria-selected:outline-[Highlight]"
+                >
+                  <td className="border-b border-border px-3.5 py-3 text-start align-middle">
                     <strong>{item.position_title}</strong>
-                    <span>{item.company_name}</span>
+                    <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">
+                      {item.company_name}
+                    </span>
                   </td>
-                  <td>{item.stage_label}</td>
-                  <td>
-                    <div className="application-row-actions">
+                  <td className="border-b border-border px-3.5 py-3 text-start align-middle">
+                    <Badge variant="secondary" className="whitespace-nowrap">
+                      {item.stage_label}
+                    </Badge>
+                  </td>
+                  <td className="w-[1%] border-b border-border px-3.5 py-3 text-end align-middle whitespace-nowrap">
+                    <div className="flex flex-col items-stretch gap-1 [&>[data-slot=button]]:justify-center [&>[data-slot=button]]:whitespace-nowrap [&>[data-slot=button]]:[overflow-wrap:normal]">
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         aria-label={"Xem ứng tuyển " + item.position_title}
                         aria-pressed={item.id === selected}
                         onClick={() => {
                           select(item.id);
                         }}
                       >
-                        {item.id === selected ? "Đang xem" : "Xem chi tiết"}
+                        Xem ứng tuyển
                       </Button>
-                      <Button variant="link" asChild>
+                      <Button variant="link" size="sm" asChild>
                         <a
                           href={`#review/${encodeURIComponent(item.id)}`}
                           aria-label={
@@ -570,6 +620,10 @@ export function ApplicationsWorkspace({
                           }
                         >
                           Mở màn hình đánh giá
+                          <IconArrowRight
+                            className="size-4"
+                            aria-hidden="true"
+                          />
                         </a>
                       </Button>
                     </div>
@@ -594,11 +648,16 @@ export function ApplicationsWorkspace({
       )}
       {loadingDetail && <p role="status">Đang đọc chi tiết ứng tuyển…</p>}
       {detail && (
-        <section className="application-detail" aria-label="Chi tiết ứng tuyển">
-          <header className="application-heading">
-            <div>
-              <h4>{detail.position_title}</h4>
-              <p>{detail.company_name}</p>
+        <section
+          className="mt-5 border-t border-border pt-5"
+          aria-label="Chi tiết ứng tuyển"
+        >
+          <header className="mb-[18px] flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="mt-0 mb-3 text-base font-semibold leading-[1.4] text-foreground">
+                {detail.position_title}
+              </h4>
+              <p className="m-0 text-muted-foreground">{detail.company_name}</p>
             </div>
             <Button
               type="button"
@@ -617,26 +676,38 @@ export function ApplicationsWorkspace({
               Chuyển giai đoạn
             </Button>
           </header>
-          <dl className="application-facts">
+          <dl className="my-4 grid grid-cols-1 gap-x-5 gap-y-3.5 rounded-[var(--radius)] border border-border bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-4 py-3.5 md:grid-cols-2">
             <div>
-              <dt>Giai đoạn hiện tại</dt>
-              <dd>{detail.stage_label}</dd>
+              <dt className="text-xs font-semibold text-muted-foreground">
+                Giai đoạn hiện tại
+              </dt>
+              <dd className="mt-1 mb-0 font-semibold text-foreground">
+                {detail.stage_label}
+              </dd>
             </div>
             <div>
-              <dt>Phiên bản ứng tuyển</dt>
-              <dd>{detail.revision}</dd>
+              <dt className="text-xs font-semibold text-muted-foreground">
+                Phiên bản ứng tuyển
+              </dt>
+              <dd className="mt-1 mb-0 font-semibold text-foreground">
+                {detail.revision}
+              </dd>
             </div>
             <div>
-              <dt>Mô tả công việc đã ghim</dt>
-              <dd>
+              <dt className="text-xs font-semibold text-muted-foreground">
+                Mô tả công việc đã ghim
+              </dt>
+              <dd className="mt-1 mb-0 font-semibold text-foreground">
                 {detail.jd_version === null
                   ? "Chưa có bản ghim trong lịch sử"
                   : "Phiên bản " + String(detail.jd_version)}
               </dd>
             </div>
             <div>
-              <dt>Bộ tiêu chí đã ghim</dt>
-              <dd>
+              <dt className="text-xs font-semibold text-muted-foreground">
+                Bộ tiêu chí đã ghim
+              </dt>
+              <dd className="mt-1 mb-0 font-semibold text-foreground">
                 {detail.rubric_version === null
                   ? "Chưa có bản ghim trong lịch sử"
                   : "Phiên bản " + String(detail.rubric_version)}
@@ -644,12 +715,12 @@ export function ApplicationsWorkspace({
             </div>
           </dl>
           {!stageChoices(detail.stage, access.identity.role).length && (
-            <p className="application-help">
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
               Chỉ quản trị viên có quyền mở lại hồ sơ đã tuyển hoặc không tiếp
               tục, kèm lý do.
             </p>
           )}
-          <p className="application-help">
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
             Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự chuyển
             giai đoạn tuyển dụng.
           </p>
@@ -658,26 +729,42 @@ export function ApplicationsWorkspace({
             session={session}
             applicationId={detail.id}
             canWrite={canWrite}
+            canQueueAi={canQueueAi}
+            onAccessRevoked={(revokedMessage) => {
+              setSelected(null);
+              clearProtectedViews();
+              setFailure(
+                new ApplicationRequestError(403, {
+                  code: "BATCH_ACCESS_REVOKED",
+                  message: revokedMessage,
+                  field: null,
+                }),
+              );
+            }}
           />
-          <h4>Lịch sử giai đoạn</h4>
+          <h4 className="mt-0 mb-3 text-base font-semibold leading-[1.4] text-foreground">
+            Lịch sử giai đoạn
+          </h4>
           {history && (
-            <ol className="application-history">
+            <ol className="m-0 ps-5">
               {history.items.map((event) => (
-                <li key={event.id}>
+                <li key={event.id} className="py-2">
                   <strong>
                     {event.from_stage
                       ? stageLabels[event.from_stage] + " → "
                       : "Tạo hồ sơ · "}
                     {stageLabels[event.to_stage]}
                   </strong>
-                  <p>
+                  <p className="my-1 text-muted-foreground">
                     {event.actor_login_name} · Phiên bản {event.revision} ·{" "}
                     <time dateTime={event.created_at}>
                       {formatTimestamp(event.created_at)}
                     </time>
                   </p>
                   {event.reason && (
-                    <p className="application-reason">{event.reason}</p>
+                    <p className="my-1 whitespace-pre-wrap text-foreground">
+                      {event.reason}
+                    </p>
                   )}
                 </li>
               ))}

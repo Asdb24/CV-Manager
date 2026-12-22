@@ -39,8 +39,11 @@ export function useAssessmentDraft(
   applicationId: string,
   /** Changed by the host after facts were reviewed beside the panel: read them again. */
   refreshKey: number,
+  onAccessRevoked?: (message: string) => void,
 ) {
   const repository = useRef(new AssessmentRepository(session));
+  const onAccessRevokedRef = useRef(onAccessRevoked);
+  onAccessRevokedRef.current = onAccessRevoked;
   const [context, setContext] = useState<AssessmentContext | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [reason, setReason] = useState("");
@@ -69,6 +72,20 @@ export function useAssessmentDraft(
         setMessage(null);
       } catch (error) {
         if (signal?.aborted) return;
+        if (
+          error instanceof AssessmentRequestError &&
+          error.code === "BATCH_ACCESS_REVOKED"
+        ) {
+          setContext(null);
+          setDraft({});
+          clearApplied();
+          const detail =
+            error.detail ||
+            "Lô chấm này đã được thu hồi hoặc giao cho nhân viên khác.";
+          setMessage(detail);
+          onAccessRevokedRef.current?.(detail);
+          return;
+        }
         setMessage(
           error instanceof AssessmentRequestError
             ? error.detail
@@ -193,7 +210,16 @@ export function useAssessmentDraft(
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (!failure || !outcomeUnknown(failure.status))
         pendingKey.current = null;
-      if (failure?.code === "ASSESSMENT_REVISION_CONFLICT") {
+      if (failure?.code === "BATCH_ACCESS_REVOKED") {
+        setContext(null);
+        setDraft({});
+        clearApplied();
+        const detail =
+          failure.detail ||
+          "Lô chấm này đã được thu hồi hoặc giao cho nhân viên khác.";
+        setMessage(detail);
+        onAccessRevokedRef.current?.(detail);
+      } else if (failure?.code === "ASSESSMENT_REVISION_CONFLICT") {
         // load() replaces the draft and clears the message, so explain afterwards.
         await load();
         setMessage(

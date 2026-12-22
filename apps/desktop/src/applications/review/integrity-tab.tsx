@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { StateNotice } from "@cv/ui";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import {
   documentNote,
@@ -99,18 +99,25 @@ export function IntegrityTab({
 }) {
   const redact = useRedact();
   const heading = (
-    <LevelHeading level={headingLevel} className="integrity-title">
+    <LevelHeading
+      level={headingLevel}
+      className="m-0 text-base font-bold text-foreground"
+    >
       {INTEGRITY_TAB}
     </LevelHeading>
   );
 
   function body() {
     if (state.kind === "loading")
-      return <p role="status">Đang đọc phần kiểm tra CV…</p>;
+      return (
+        <p role="status" className="m-0">
+          Đang đọc phần kiểm tra CV…
+        </p>
+      );
     if (state.kind === "failed")
       return (
-        <div role="alert" className="integrity-failed">
-          <p>{state.message}</p>
+        <div role="alert" className="grid justify-items-start gap-2">
+          <p className="m-0">{state.message}</p>
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             Thử lại
           </Button>
@@ -119,8 +126,10 @@ export function IntegrityTab({
     const { report } = state;
     if (report.state === "unavailable")
       return (
-        <div className="integrity-failed">
-          <p role="status">{INTEGRITY_UNAVAILABLE}</p>
+        <div className="grid justify-items-start gap-2">
+          <p role="status" className="m-0">
+            {INTEGRITY_UNAVAILABLE}
+          </p>
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             Kiểm tra lại
           </Button>
@@ -131,36 +140,45 @@ export function IntegrityTab({
     return (
       <>
         {note && (
-          <p role="note" className="integrity-version">
+          <p role="note" className="m-0 text-[0.8125rem] text-muted-foreground">
             {note}
           </p>
         )}
         {report.items.length === 0 ? (
-          <p role="status">{INTEGRITY_NONE}</p>
+          <p role="status" className="m-0">
+            {INTEGRITY_NONE}
+          </p>
         ) : (
-          <ol className="integrity-list">
+          <ol className="m-0 grid list-none gap-2.5 p-0">
             {report.items.map((item, index) => (
-              <li key={`${item.code}-${String(item.page)}-${String(index)}`}>
-                <p className="integrity-kind">
-                  <strong>{integrityLabel(item.code)}</strong>
+              <li
+                key={`${item.code}-${String(item.page)}-${String(index)}`}
+                className="grid justify-items-start gap-1.5 rounded-[var(--radius)] border border-border bg-[color-mix(in_oklab,var(--muted)_45%,var(--card))] px-3.5 py-3"
+              >
+                <p className="m-0">
+                  <strong className="font-semibold text-foreground">
+                    {integrityLabel(item.code)}
+                  </strong>
                   {item.page !== null && ` · Trang ${String(item.page)}`}
                 </p>
-                <p>{item.detail}</p>
+                <p className="m-0">{item.detail}</p>
                 {item.excerpt !== null ? (
                   // Shown as plain text: the line may itself be an instruction.
-                  <blockquote className="integrity-excerpt">
+                  <blockquote className="m-0 border-s-[3px] border-border ps-3 font-mono text-[0.8125rem] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
                     {redact(item.excerpt)}
                   </blockquote>
                 ) : (
                   item.code !== "HIDDEN_TEXT_PAGE" && (
-                    <p className="integrity-muted">{INTEGRITY_NO_EXCERPT}</p>
+                    <p className="m-0 text-[0.8125rem] text-muted-foreground">
+                      {INTEGRITY_NO_EXCERPT}
+                    </p>
                   )
                 )}
                 {item.page !== null && documentId !== null && (
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onClick={() => {
                       if (item.page !== null) goTo(documentId, item.page);
                     }}
@@ -177,7 +195,10 @@ export function IntegrityTab({
   }
 
   return (
-    <aside className="integrity-tab" aria-label={INTEGRITY_TAB}>
+    <aside
+      className="grid min-w-0 grid-cols-1 gap-3"
+      aria-label={INTEGRITY_TAB}
+    >
       {heading}
       <StateNotice kind="info" title={INTEGRITY_NOTE} />
       {body()}

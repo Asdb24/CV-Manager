@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { IconScale } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@cv/ui/reference/components/ui/dialog";
+} from "@cv/ui/components/ui/dialog";
 import { formatTimestamp } from "../../format";
 import { useBlindScoring } from "./blind-pane";
 import {
@@ -77,12 +77,12 @@ export function FairnessCheckButton({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline">
-          <IconScale aria-hidden="true" />
+        <Button type="button" variant="outline" size="sm">
+          <IconScale className="size-4" aria-hidden="true" />
           Kiểm tra công bằng
         </Button>
       </DialogTrigger>
-      <DialogContent className="fairness-dialog">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-2rem))] max-w-[min(48rem,calc(100vw-2rem))] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Kiểm tra công bằng</DialogTitle>
           <DialogDescription>{FAIRNESS_INTRO}</DialogDescription>
@@ -210,8 +210,8 @@ function FairnessBody({
     run.kind === "starting" || (run.kind === "shown" && run.taskId !== null);
   const check = run.kind === "shown" ? run.check : null;
   return (
-    <div className="fairness-body">
-      <div className="fairness-actions">
+    <div className="grid min-w-0 gap-3">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           disabled={!canWrite || busy}
@@ -232,7 +232,7 @@ function FairnessBody({
           Chạy AI cho cả hai bản
         </Button>
       </div>
-      <p className="fairness-help">
+      <p className="m-0 text-[0.8125rem] text-muted-foreground">
         So sánh đầu vào cho kết quả ngay. Chạy AI mất vài phút cho mỗi bản và
         chờ sau các việc AI đang xếp hàng; có thể đóng hộp thoại, mở lại sẽ xem
         tiếp kết quả.
@@ -244,7 +244,10 @@ function FairnessBody({
         </p>
       )}
       {run.kind === "failed" && (
-        <p role="alert" className="application-feedback">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {run.message}
         </p>
       )}
@@ -252,19 +255,25 @@ function FairnessBody({
         <p role="status">Đang đọc lại lượt chạy AI trước…</p>
       )}
       {run.kind === "shown" && run.notice && (
-        <p role="status" className="fairness-help">
+        <p role="status" className="m-0 text-[0.8125rem] text-muted-foreground">
           {run.notice}
         </p>
       )}
       {check && <CheckResult check={check} blindOn={blindOn} />}
-      <section className="fairness-history" aria-label="Các lần kiểm tra">
-        <h3>Các lần kiểm tra</h3>
+      <section aria-label="Các lần kiểm tra">
+        <h3 className="mt-0 mb-1.5 text-sm font-semibold text-foreground">
+          Các lần kiểm tra
+        </h3>
         {history === null ? (
-          <p>Chưa đọc được các lần kiểm tra trước.</p>
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
+            Chưa đọc được các lần kiểm tra trước.
+          </p>
         ) : history.length === 0 ? (
-          <p>Hồ sơ này chưa được kiểm tra lần nào.</p>
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
+            Hồ sơ này chưa được kiểm tra lần nào.
+          </p>
         ) : (
-          <ul>
+          <ul className="m-0 grid gap-1 ps-5 text-[0.8125rem] text-muted-foreground">
             {history.map((record) => (
               <li key={record.id}>
                 <time dateTime={record.created_at}>
@@ -276,7 +285,9 @@ function FairnessBody({
           </ul>
         )}
       </section>
-      <p className="fairness-help">{FAIRNESS_NOTE}</p>
+      <p className="m-0 text-[0.8125rem] text-muted-foreground">
+        {FAIRNESS_NOTE}
+      </p>
     </div>
   );
 }
@@ -294,35 +305,64 @@ function CheckResult({
 }) {
   if (check.state === "unavailable")
     return (
-      <p role="status" className="fairness-verdict">
+      <p
+        role="status"
+        className="m-0 rounded-[var(--radius)] border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5 font-semibold text-foreground"
+      >
         CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Dữ kiện
         rồi thử lại.
       </p>
     );
   return (
-    <section className="fairness-result" aria-label="Kết quả kiểm tra">
-      <p className="pdf-pane-note">
+    <section className="grid gap-3" aria-label="Kết quả kiểm tra">
+      <p className="m-0 text-[0.8125rem] text-muted-foreground">
         CV phiên bản {check.version_number} · bộ tiêu chí phiên bản{" "}
         {check.rubric_version}
       </p>
       {check.swaps.length > 0 && (
-        <table className="fairness-table">
-          <caption>Thông tin đã đổi</caption>
+        <table className="w-full border-collapse text-sm">
+          <caption className="pb-1.5 text-start text-[0.8125rem] font-semibold text-muted-foreground">
+            Thông tin đã đổi
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Thông tin</th>
-              <th scope="col">CV</th>
-              <th scope="col">Bản sinh đôi</th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                Thông tin
+              </th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                CV
+              </th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                Bản sinh đôi
+              </th>
             </tr>
           </thead>
           <tbody>
             {check.swaps.map((swap) => (
               <tr key={`${swap.kind}:${swap.original}`}>
-                <th scope="row">{SWAP_LABELS[swap.kind]}</th>
-                <td>{blindOn ? "Đã ẩn" : swap.original}</td>
+                <th
+                  scope="row"
+                  className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]"
+                >
+                  {SWAP_LABELS[swap.kind]}
+                </th>
+                <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                  {blindOn ? "Đã ẩn" : swap.original}
+                </td>
                 {/* A twin value tells the original (a year shifted by 15, the other
                     gender, the other of two names): hidden with it. */}
-                <td>{blindOn ? "Đã ẩn" : swap.twin}</td>
+                <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                  {blindOn ? "Đã ẩn" : swap.twin}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -330,40 +370,66 @@ function CheckResult({
       )}
       <p
         role="status"
-        className="fairness-verdict"
+        className="m-0 rounded-[var(--radius)] border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5 font-semibold text-foreground data-[same=true]:border-[color-mix(in_oklab,var(--success)_35%,var(--border))] data-[same=true]:border-s-success data-[same=true]:bg-success-soft data-[same=true]:text-success"
         data-same={check.same_input || check.swaps.length === 0}
       >
         {inputVerdict(check)}
       </p>
       {check.differences.length > 0 && blindOn && (
-        <p className="fairness-help">
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
           Đang chấm ẩn danh nên các dòng này không hiện ở đây; tắt chấm ẩn danh
           để xem.
         </p>
       )}
       {check.differences.length > 0 && !blindOn && (
-        <table className="fairness-table">
-          <caption>Những dòng AI đọc khác nhau</caption>
+        <table className="w-full border-collapse text-sm">
+          <caption className="pb-1.5 text-start text-[0.8125rem] font-semibold text-muted-foreground">
+            Những dòng AI đọc khác nhau
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Trang</th>
-              <th scope="col">CV</th>
-              <th scope="col">Bản sinh đôi</th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                Trang
+              </th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                CV
+              </th>
+              <th
+                scope="col"
+                className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+              >
+                Bản sinh đôi
+              </th>
             </tr>
           </thead>
           <tbody>
             {check.differences.map((item, index) => (
               <tr key={index}>
-                <td>{item.page}</td>
-                <td>{item.original || "—"}</td>
-                <td>{item.twin || "—"}</td>
+                <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                  {item.page}
+                </td>
+                <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                  {item.original || "—"}
+                </td>
+                <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                  {item.twin || "—"}
+                </td>
               </tr>
             ))}
           </tbody>
           {check.differences_omitted > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={3}>
+                <td
+                  colSpan={3}
+                  className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]"
+                >
                   Còn {check.differences_omitted} dòng khác không hiện ở đây.
                 </td>
               </tr>
@@ -380,37 +446,71 @@ function CheckResult({
         </p>
       )}
       {check.state === "failed" && (
-        <p role="alert" className="application-feedback">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {failureText(check)}
         </p>
       )}
       {check.levels && (
         <>
-          <p role="status" className="fairness-verdict">
+          <p
+            role="status"
+            className="m-0 rounded-[var(--radius)] border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5 font-semibold text-foreground"
+          >
             {aiVerdict(check.levels)}
           </p>
-          <table className="fairness-table">
-            <caption>Mức AI đề xuất cho từng tiêu chí</caption>
+          <table className="w-full border-collapse text-sm">
+            <caption className="pb-1.5 text-start text-[0.8125rem] font-semibold text-muted-foreground">
+              Mức AI đề xuất cho từng tiêu chí
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Tiêu chí</th>
-                <th scope="col">CV</th>
-                <th scope="col">Bản sinh đôi</th>
+                <th
+                  scope="col"
+                  className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+                >
+                  Tiêu chí
+                </th>
+                <th
+                  scope="col"
+                  className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+                >
+                  CV
+                </th>
+                <th
+                  scope="col"
+                  className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
+                >
+                  Bản sinh đôi
+                </th>
               </tr>
             </thead>
             <tbody>
               {check.levels.map((item) => {
                 const differs = item.original !== item.twin;
                 return (
-                  <tr key={item.criterion_key} data-differs={differs}>
-                    <th scope="row">
+                  <tr
+                    key={item.criterion_key}
+                    data-differs={differs}
+                    className="data-[differs=true]:bg-warning-soft data-[differs=true]:[&>td]:text-warning data-[differs=true]:[&>th]:text-warning"
+                  >
+                    <th
+                      scope="row"
+                      className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]"
+                    >
                       {item.title}
                       {differs && (
-                        <span className="fairness-differs"> · khác mức</span>
+                        <span className="font-medium"> · khác mức</span>
                       )}
                     </th>
-                    <td>{levelText(item.original)}</td>
-                    <td>{levelText(item.twin)}</td>
+                    <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                      {levelText(item.original)}
+                    </td>
+                    <td className="border-b border-border px-2.5 py-2 text-start align-top [overflow-wrap:anywhere]">
+                      {levelText(item.twin)}
+                    </td>
                   </tr>
                 );
               })}

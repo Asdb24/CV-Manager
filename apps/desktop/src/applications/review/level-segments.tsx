@@ -1,12 +1,12 @@
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@cv/ui/reference/components/ui/toggle-group";
+} from "@cv/ui/components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@cv/ui/reference/components/ui/tooltip";
+} from "@cv/ui/components/ui/tooltip";
 import { LEVELS, type Criterion } from "./draft";
 
 const UNKNOWN = "unknown";
@@ -37,8 +37,7 @@ export function LevelSegments({
   return (
     <ToggleGroup
       type="single"
-      size="sm"
-      className="level-segments"
+      className="max-w-full flex-wrap"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       value={level === null ? UNKNOWN : String(level)}
@@ -62,6 +61,7 @@ export function LevelSegments({
             value={String(value)}
             aria-label={`Mức ${String(value)}`}
             disabled={closed}
+            className="font-mono font-bold tabular-nums"
           >
             {value}
           </ToggleGroupItem>
@@ -70,18 +70,23 @@ export function LevelSegments({
         return tip && !disabled ? (
           <Tooltip key={value}>
             <TooltipTrigger asChild>
-              <span className="level-segment">{item}</span>
+              <span className="inline-flex">{item}</span>
             </TooltipTrigger>
             <TooltipContent>{tip}</TooltipContent>
           </Tooltip>
         ) : (
-          <span key={value} className="level-segment">
+          <span key={value} className="inline-flex">
             {item}
           </span>
         );
       })}
-      <span className="level-segment">
-        <ToggleGroupItem value={UNKNOWN}>Chưa rõ</ToggleGroupItem>
+      <span className="inline-flex">
+        <ToggleGroupItem
+          value={UNKNOWN}
+          className="score-unknown-hatch border-dashed text-foreground data-[state=on]:border-warning! data-[state=on]:bg-warning-soft! data-[state=on]:text-warning! data-[state=on]:[background-image:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklch,var(--warning)_20%,transparent)_4px_6px)]! data-[state=on]:hover:bg-warning-soft! data-[state=on]:hover:text-warning!"
+        >
+          Chưa rõ
+        </ToggleGroupItem>
       </span>
     </ToggleGroup>
   );
