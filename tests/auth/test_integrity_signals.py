@@ -28,7 +28,7 @@ from test_companies import disable_staff
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"
-HEAD = "0064_password_change"
+HEAD = "0065_audit_repairs"
 EMAIL = "an.nguyen.hu.cau@example.invalid"
 PHONE = "0912 345 678"
 CV = [

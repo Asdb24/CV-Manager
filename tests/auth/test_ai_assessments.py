@@ -501,16 +501,17 @@ def review(r: Recruitment, application: dict[str, Any], item: int) -> str:
         db.execute(
             "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
             "definition_digest,item,revision,decision,actor_id) "
-            "SELECT tenant_id,scope_id,%s,%s,%s,%s,%s,1,'confirmed',%s "
-            "FROM cv.application WHERE id=%s",
+            "SELECT a.tenant_id,a.scope_id,%s,i.storage_document_id,i.content_digest,%s,%s,1,"
+            "'confirmed',%s FROM cv.application a JOIN cv.file_intent i "
+            "ON (i.tenant_id,i.scope_id)=(a.tenant_id,a.scope_id) "
+            "WHERE a.id=%s AND i.content_digest=%s",
             (
                 identity,
-                uuid4(),
-                CONTENT,
                 parser_digest(r),
                 item,
                 r.recruiter.user,
                 application_id(application),
+                CONTENT,
             ),
         )
     return str(identity)

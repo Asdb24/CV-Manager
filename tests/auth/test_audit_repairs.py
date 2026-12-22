@@ -1,0 +1,312 @@
+"""Migration 0065 and the services around it: evidence of removed CVs, a PC clock set back,
+reads that race an erasure or an edit, and the longest report cursor."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from conftest import AuthWorkspace
+from cv_api.authentication import Authentication
+from cv_foundation.database import Transaction, configured_database
+from cv_foundation.rubric_contracts import EXACT_TOTAL_CHARACTERS
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from psycopg.types.json import Jsonb
+from role_business_fixture import create_candidate, headers
+from test_applications import APPLICATIONS, approved_position, authority, checked, refusal
+from test_fact_review import review
+from test_pdf_extraction_runs import path, upload
+from test_pdf_upload import base, client, pdf
+from test_storage_integration import Scenario, scenario
+
+assert scenario is not None and client is not None
+
+EXPERIENCE = [b"Experience", b"3 years Python"]
+CANDIDATES = "/staff/v1/candidates"
+
+
+def application(api: TestClient, case: Scenario) -> str:
+    position = approved_position(case.workspace, authority(case.business.admin))
+    body = {"candidate_id": case.candidate["id"], "position_id": position["position_id"]}
+    created = api.post(APPLICATIONS, headers=headers(case.business.recruiter), json=body)
+    return f"{APPLICATIONS}/{checked(created, 201)['application']['id']}/assessments"
+
+
+def reviewed_cv(
+    api: TestClient, case: Scenario, *, width: int = 300
+) -> tuple[dict[str, Any], str, str]:
+    """An uploaded CV with its "3 years Python" line confirmed: the document, the address of
+    its extraction and the review's id."""
+    document = upload(api, case, pdf(message=b") Tj 0 -20 Td (".join(EXPERIENCE), width=width))
+    url = path(case, document)
+    h = headers(case.business.recruiter)
+    checked(api.post(url + "?revision=1", headers=h))
+    facts = checked(api.get(url + "/facts?revision=1", headers=h))["facts"]
+    [item] = [fact["item"] for fact in facts if fact["assertion"]["kind"] == "quantity"]
+    confirmed = review(api, case, url, item, {"expected_revision": 0, "decision": "confirmed"})
+    return document, url, checked(confirmed, 201)["review"]["id"]
+
+
+def rate(
+    api: TestClient,
+    case: Scenario,
+    url: str,
+    level: int,
+    evidence: list[str],
+    *,
+    expected: int = 0,
+    key: str | None = None,
+) -> Response:
+    rating = {
+        "criterion_key": "practice",
+        "level": level,
+        "evidence_confirmed": True,
+        "evidence": evidence,
+    }
+    return api.post(
+        url,
+        headers=headers(case.business.recruiter, key),
+        json={
+            "expected_revision": expected,
+            "reason": "SYNTHETIC second reading" if expected else None,
+            "ratings": [rating],
+        },
+    )
+
+
+@pytest.mark.parametrize("ending", ["removed", "damaged"])
+def test_a_cv_staff_can_no_longer_open_is_no_evidence(
+    scenario: Scenario, client: TestClient, ending: str
+) -> None:
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    document, _, cited = reviewed_cv(api, case)
+    checked(rate(api, case, url, 3, [cited]), 201)
+    before = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in before["facts"]] == [cited]
+    assert before["reviewable_facts"] > 0
+
+    item = f"{base(case)}/{document['document_id']}"
+    if ending == "removed":
+        body = {"document_revision": document["revision"]}
+        checked(api.post(f"{item}/remove?revision=1", headers=h, json=body))
+    else:
+        with case.workspace.connect() as db:
+            row = db.execute(
+                "SELECT id FROM cv.file_intent WHERE storage_document_id=%s",
+                (document["document_id"],),
+            ).fetchone()
+        assert row is not None
+        case.disk_path(row[0], "objects").write_bytes(b"damaged")
+        assert api.get(f"{item}/content?revision=1", headers=h).status_code >= 400
+
+    after = checked(api.get(url, headers=h))
+    assert (after["facts"], after["reviewable_facts"]) == ([], 0)
+    # The stored assessment keeps the citation it was saved with.
+    assert after["history"] == before["history"]
+    refusal(rate(api, case, url, 3, [cited], expected=1), 409, "ASSESSMENT_EVIDENCE_INVALID")
+    # Nothing is left to cite, so the staff attestation applies again.
+    checked(rate(api, case, url, 2, [], expected=1), 201)
+
+
+def test_a_line_cited_from_two_uploads_counts_once(scenario: Scenario, client: TestClient) -> None:
+    api, case = client, scenario
+    url = application(api, case)
+    cited = [reviewed_cv(api, case, width=width)[2] for width in (300, 301, 302)]
+    refused = rate(api, case, url, 4, cited)
+    refusal(refused, 422, "ASSESSMENT_LEVEL_ABOVE_EVIDENCE")
+    checked(rate(api, case, url, 3, cited), 201)
+
+
+def test_a_repeated_save_returns_its_result_after_its_fact_changed(
+    scenario: Scenario, client: TestClient
+) -> None:
+    api, case = client, scenario
+    url = application(api, case)
+    _, extraction, cited = reviewed_cv(api, case)
+    key = str(uuid4())
+    saved = checked(rate(api, case, url, 3, [cited], key=key), 201)
+    with case.workspace.connect() as db:
+        row = db.execute("SELECT item FROM cv.fact_review WHERE id=%s", (cited,)).fetchone()
+    assert row is not None
+    corrected = {"expected_revision": 1, "decision": "corrected", "value": "4 years", "note": "x"}
+    checked(review(api, case, extraction, row[0], corrected), 201)
+    again = checked(rate(api, case, url, 3, [cited], key=key), 201)
+    assert again["replayed"] is True and again["assessment"] == saved["assessment"]
+    # A new save still cannot cite the review that was replaced.
+    stale = rate(api, case, url, 3, [cited], expected=1)
+    refusal(stale, 409, "ASSESSMENT_EVIDENCE_INVALID")
+
+
+def sign_in(w: AuthWorkspace) -> int:
+    body = {
+        "instance_id": w.instance_id,
+        "login_name": "synthetic-admin",
+        "password": w.password,
+        "replace_oldest_session": True,
+    }
+    return w.client.post("/auth/v1/login", json=body).status_code
+
+
+def test_a_sign_in_window_from_the_future_has_expired(workspace: AuthWorkspace) -> None:
+    w = workspace
+    w.bootstrap()
+    policy = Authentication(None, w.settings).policy
+    assert sign_in(w) == 200
+    # The PC clock was a year ahead when the account used up its attempts, then corrected.
+    with w.connect() as db:
+        db.execute(
+            "UPDATE cv.auth_attempt SET window_started=window_started+interval '1 year',"
+            "attempts=%s",
+            (policy.account_attempt_limit,),
+        )
+        db.execute(
+            "UPDATE cv.auth_installation SET window_started=window_started+interval '1 year',"
+            "attempts=%s",
+            (policy.global_attempt_limit,),
+        )
+    assert sign_in(w) == 200
+    # The window that replaced it still closes at the limit.
+    answers = [sign_in(w) for _ in range(policy.account_attempt_limit)]
+    assert answers == [200] * (policy.account_attempt_limit - 1) + [401]
+
+
+def test_default_policies_from_the_future_are_replaced(workspace: AuthWorkspace) -> None:
+    w = workspace
+    w.bootstrap()
+    admin = w.login()
+    defaults = "/staff/v1/policies/defaults"
+    first = checked(w.client.post(defaults, headers=headers(admin)))
+    with w.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.policy_version SET activated_at=activated_at+interval '1 year',"
+            "expires_at=expires_at+interval '1 year'"
+        )
+    second = checked(w.client.post(defaults, headers=headers(admin)))
+    assert sorted(second["created"]) == sorted(first["created"])
+    pins = {f"{kind}_policy_id": second[kind] for kind in second["created"]}
+    listed = checked_list(w.client.get("/staff/v1/policies", headers=headers(admin)))
+    assert {p["policy_id"] for p in listed} >= set(pins.values())
+    checked(w.client.post(CANDIDATES, headers=headers(admin), json=person(pins)), 201)
+
+
+def checked_list(response: Response) -> list[dict[str, Any]]:
+    assert response.status_code == 200, response.text
+    value: list[dict[str, Any]] = response.json()
+    return value
+
+
+def person(pins: dict[str, str]) -> dict[str, Any]:
+    return {
+        "display_name": "Ứng viên SYNTHETIC",
+        "email": "synthetic-clock@example.invalid",
+        "phone": None,
+        "source_kind": "staff_entry",
+        "source_description": "SYNTHETIC attributed source assertion",
+        **pins,
+        "consent_confirmed": True,
+        "synthetic": True,
+        "consent_expires_at": (datetime.now(UTC) + timedelta(days=5)).isoformat(),
+    }
+
+
+@contextmanager
+def held(case: Scenario, token: str) -> Iterator[Transaction]:
+    """A staff transaction the test keeps open while another request runs."""
+    settings = case.workspace.settings
+    with Authentication(configured_database(settings), settings).staff(token) as tx:
+        yield tx
+
+
+def wait_until_blocked(w: AuthWorkspace) -> None:
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with w.connect() as db:
+            row = db.execute(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE usename='cv_runtime' AND wait_event_type='Lock'"
+            ).fetchone()
+        if row is not None and row[0] > 0:
+            return
+        time.sleep(0.01)
+    raise AssertionError("no request waits for the open transaction")
+
+
+def during(case: Scenario, token: str, change: str, parameters: tuple[Any, ...], url: str) -> Any:
+    """The answer to a read of `url` that starts while `change` is not committed yet."""
+    w = case.workspace
+    with ThreadPoolExecutor(1) as pool:
+        with held(case, token) as tx:
+            tx.execute(change, parameters)
+            answer = pool.submit(w.client.get, url, headers=headers(case.business.recruiter))
+            wait_until_blocked(w)
+        return answer.result(timeout=30)
+
+
+ERASE = "SELECT cv.candidate_erase_v1(%s)"
+EDIT = (
+    "SELECT cv.candidate_write_v2('edit',%s,1,%s,%s,cv.candidate_installed_limits()->'definition')"
+)
+
+
+@pytest.mark.parametrize("read", ["list", "duplicates"])
+def test_a_list_leaves_out_a_person_erased_meanwhile(scenario: Scenario, read: str) -> None:
+    case = scenario
+    # The same contact as the scenario's candidate, so each is the other's duplicate.
+    gone = create_candidate(case.workspace, case.business)
+    url = CANDIDATES if read == "list" else f"{CANDIDATES}/{case.candidate['id']}/duplicates"
+    answer = checked(during(case, case.admin, ERASE, (gone["id"],), url))
+    left = [case.candidate["id"]] if read == "list" else []
+    assert [item["id"] for item in answer["items"]] == left
+
+
+def test_the_page_cursor_moves_past_an_erased_person(scenario: Scenario) -> None:
+    case = scenario
+    people = [create_candidate(case.workspace, case.business)["id"] for _ in range(2)]
+    first, second, third = sorted([case.candidate["id"], *people])
+    url = f"{CANDIDATES}?limit=2"
+    page = checked(during(case, case.admin, ERASE, (second,), url))
+    assert [item["id"] for item in page["items"]] == [first]
+    rest = case.workspace.client.get(
+        f"{url}&after={page['next_after']}", headers=headers(case.business.recruiter)
+    )
+    assert [item["id"] for item in checked(rest)["items"]] == [third]
+
+
+@pytest.mark.parametrize("read", ["list", "detail"])
+def test_a_read_shows_a_person_as_edited_meanwhile(scenario: Scenario, read: str) -> None:
+    case = scenario
+    target = case.candidate["id"]
+    body = {**case.business.body, "display_name": "Tên đã sửa", "correction_reason": "SYNTHETIC"}
+    url = CANDIDATES if read == "list" else f"{CANDIDATES}/{target}"
+    parameters = (target, uuid4(), Jsonb(body))
+    answer = checked(during(case, case.recruiter, EDIT, parameters, url))
+    record = answer["items"][0] if read == "list" else answer
+    assert (record["id"], record["revision"]) == (target, 2)
+    assert record["display_name"] == "Tên đã sửa"
+
+
+def test_a_detail_read_during_an_erasure_finds_nobody(scenario: Scenario) -> None:
+    case = scenario
+    target = case.candidate["id"]
+    answer = during(case, case.admin, ERASE, (target,), f"{CANDIDATES}/{target}")
+    refusal(answer, 404, "CANDIDATE_NOT_FOUND")
+
+
+def test_a_report_page_follows_the_longest_exact_total(scenario: Scenario) -> None:
+    case = scenario
+    total = "3." + "9" * (EXACT_TOTAL_CHARACTERS - 2)
+    answer = case.workspace.client.get(
+        f"/staff/v1/reports/applications?after_id={uuid4()}&after_total={total}",
+        headers=headers(case.business.recruiter),
+    )
+    assert checked(answer)["items"] == []
