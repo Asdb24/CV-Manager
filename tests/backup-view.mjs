@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
+import { loadTsxModule } from "./helpers/react-harness.mjs";
+
+const {
   backupAvailable,
   backupClient,
   backupMessage,
@@ -22,7 +24,7 @@ import {
   restorable,
   staleBackups,
   BACKUP_MESSAGES,
-} from "../apps/desktop/src/settings/backup.ts";
+} = loadTsxModule("apps/desktop/src/settings/backup.ts");
 
 test("each stage of a backup reads as what it is doing", () => {
   assert.equal(

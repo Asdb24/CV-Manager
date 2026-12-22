@@ -1,8 +1,11 @@
 // The model pack as the settings screen words it, and the calls it makes to the desktop shell
 // (a fake window.__TAURI__ stands in for it).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
+import { loadTsxModule } from "./helpers/react-harness.mjs";
+
+const {
   forgetDamage,
   gigabytes,
   modelMessage,
@@ -19,7 +22,7 @@ import {
   verifiedMessage,
   withKnownDamage,
   MODEL_MESSAGES,
-} from "../apps/desktop/src/settings/models.ts";
+} = loadTsxModule("apps/desktop/src/settings/models.ts");
 
 const item = (overrides) => ({
   role: "ai1",
