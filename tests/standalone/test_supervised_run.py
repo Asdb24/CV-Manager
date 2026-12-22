@@ -158,10 +158,11 @@ def test_the_owner_going_away_stops_everything(installation: Installation) -> No
     assert not (installation.data / "pg" / "postmaster.pid").exists()
 
 
-def test_a_proxy_and_foreign_python_settings_do_not_reach_the_runtime(
+def test_foreign_settings_of_the_windows_account_do_not_reach_the_runtime(
     installation: Installation,
 ) -> None:
-    # A school PC with a proxy, and an account whose Python settings point at other packages.
+    # A school PC with a proxy, and an account whose Python settings point at other packages and
+    # whose PostgreSQL settings describe another server.
     foreign = installation.data.parent / "foreign"
     (foreign / "pydantic").mkdir(parents=True)
     (foreign / "pydantic" / "__init__.py").write_text(
@@ -173,6 +174,10 @@ def test_a_proxy_and_foreign_python_settings_do_not_reach_the_runtime(
         HTTPS_PROXY="http://127.0.0.1:9",
         http_proxy="http://127.0.0.1:9",
         PYTHONPATH=str(foreign),
+        PGSSLMODE="require",
+        PGSERVICE="mydb",
+        PGOPTIONS="-c search_path=other",
+        PGCLIENTENCODING="WIN1258",
     )
     run = Supervised(installation, environment)
     try:

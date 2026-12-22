@@ -5,8 +5,8 @@ and CONTEXT fields hold row values ("Key (email)=(...)", "COPY candidate, line 3
 "..."); the server's own log_error_verbosity=terse does not reach what a client prints. So the
 program's stderr goes to a pipe that a thread reads into memory, never to a file, and
 logs/<program>.log gets only what `cv_foundation.safe_logging.postgres_tool_log` keeps. Every
-caller starts the program with `ENGLISH` in its environment, as that reduction reads the
-untranslated text.
+caller starts the program with `tool_environment`, as that reduction reads the untranslated
+text.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 
 from cv_foundation.safe_logging import postgres_tool_log
 
+from cv_api.standalone import cluster
 from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
@@ -33,6 +34,20 @@ ENGLISH = {"LANGUAGE": "C", "LC_MESSAGES": "C", "LANG": "C"}
 MAX_BYTES = 1024 * 1024
 # The programs start no children of their own, so the pipe closes when they exit.
 DRAIN_SECONDS = 10.0
+
+
+def tool_environment(password: str | None = None) -> dict[str, str]:
+    """The environment every one of these programs is started with. The administrator's
+    password goes here and never on the command line, where other programs of this user could
+    read it; a program that only reads an archive gets none."""
+    environment = {**os.environ, **ENGLISH}
+    if password is not None:
+        environment.update(
+            PGPASSWORD=password,
+            PGREQUIREAUTH="scram-sha-256",
+            PGCONNECT_TIMEOUT=str(cluster.CONNECT_SECONDS),
+        )
+    return environment
 
 
 def _aliases(layout: Layout, name: str) -> dict[str, str]:

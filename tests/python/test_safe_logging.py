@@ -27,6 +27,7 @@ import uvicorn
 from cv_api.ai_assessments import RUNNER_FAILED, AiJobRunner, ModelTask
 from cv_api.standalone import cli
 from cv_api.standalone import tool_log as tool_log_module
+from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.tool_log import tool_log
 from cv_foundation import safe_logging
@@ -542,19 +543,38 @@ def test_every_caller_starts_the_programs_in_english(
     layout = Layout(tmp_path / "payload", tmp_path / "data", tmp_path / "pgsql")
     layout.logs.mkdir(parents=True)
     layout.postgres_bin.mkdir(parents=True)
-    (layout.postgres_bin / "pg_restore.exe").write_bytes(b"")
+    for name in ("pg_dump", "pg_restore"):
+        (layout.postgres_bin / f"{name}.exe").write_bytes(b"")
     seen: list[dict[str, str]] = []
 
     def run(arguments: list[str], **options: Any) -> subprocess.CompletedProcess[bytes]:
         seen.append(options["env"])
         return subprocess.CompletedProcess(arguments, 0, b"", b"")
 
+    class Ended:
+        """A program that has printed nothing and exited with 0."""
+
+        def __init__(self) -> None:
+            self.stdin, self.stdout = io.BytesIO(), io.BytesIO()
+
+        def wait(self) -> int:
+            return 0
+
+    def popen(arguments: list[str], **options: Any) -> Ended:
+        seen.append(options["env"])
+        return Ended()
+
     monkeypatch.setattr(subprocess, "run", run)
     restore._tool(layout, "pg_restore", ["--list"], "x")
     upgrade._tool(layout, "pg_restore", ["--list"], "x")
     upgrade._tool(layout, "pg_restore", ["--list"])
-    seen.append(backup._environment("x"))
-    assert len(seen) == 4
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    archive = tmp_path / "database.dump"
+    archive.write_bytes(b"")
+    assert backup.listable(layout, archive)
+    with pytest.raises(StandaloneError, match="^BACKUP_DUMP_FAILED$"):
+        backup._dump(layout, 1, "x", "snapshot", tmp_path / "copy.dump")
+    assert len(seen) == 5
     for environment in seen:
         assert (
             {name: environment[name] for name in ENGLISH}

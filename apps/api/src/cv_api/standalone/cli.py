@@ -31,7 +31,7 @@ from typing import Any
 from cv_foundation import safe_logging
 from cv_foundation.database import PersistenceError
 from cv_foundation.server import serve as run_server
-from cv_foundation.settings import Component, Profile, Settings, client_projection, load_settings
+from cv_foundation.settings import Component, client_projection
 
 from cv_api.authentication import AuthenticationError
 from cv_api.documents import DocumentStorageUnavailable
@@ -90,13 +90,6 @@ def prepare_locked(layout: Layout) -> dict[str, Any]:
     return result
 
 
-def settings_of(layout: Layout) -> Settings:
-    try:
-        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
-    except (OSError, ValueError):
-        raise StandaloneError("NOT_PREPARED") from None
-
-
 def _postgres_port(layout: Layout) -> int:
     port = cluster.running_port(layout) if cluster.initialized(layout) else None
     if port is None:
@@ -110,7 +103,7 @@ def serve(layout: Layout) -> dict[str, Any]:
     # Before the app is built: a warning or a crashed thread while it starts goes to api.log
     # without its message too.
     safe_logging.install()
-    settings = settings_of(layout)
+    settings = runtime.settings_of(layout)
     with serving(layout):
         os.environ[runtime.DATABASE_SECRET_ENV] = runtime.database_secret(
             settings, _postgres_port(layout), secrets.runtime(layout.secrets)
@@ -139,7 +132,7 @@ def serve(layout: Layout) -> dict[str, Any]:
 
 
 def proof(layout: Layout) -> dict[str, Any]:
-    settings = settings_of(layout)
+    settings = runtime.settings_of(layout)
     owner = secrets.owner(layout.secrets)
     return {"startup": installation.proof(layout, _postgres_port(layout), owner, settings)}
 
@@ -301,6 +294,7 @@ def main(arguments: list[str] | None = None) -> int:
         damage_after_write=args.damage_after_write,
     )
     events.FAIL_AT = args.fail_at
+    cluster.forget_client_settings()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

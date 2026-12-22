@@ -47,6 +47,8 @@ SERVER_SETTINGS = {
     "log_error_verbosity": "terse",
 }
 START_SECONDS, STOP_SECONDS = 120, 60
+# How long a client waits for the server to take its connection.
+CONNECT_SECONDS = 10
 # How long a server still replaying its log after an unclean stop is waited for when a start
 # must tell recovery apart from damage (recover-secrets, restore).
 RECOVERY_SECONDS = 3600
@@ -70,6 +72,15 @@ def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
         )
     if result.returncode != 0:
         raise StandaloneError(failure)
+
+
+def forget_client_settings() -> None:
+    """Drop the PG* variables of the Windows account from this process, and so from every
+    program it starts. libpq (psycopg, pg_dump, pg_restore) takes from them each setting a
+    caller does not give, and what the account set for another PostgreSQL (PGSSLMODE,
+    PGSERVICE, PGOPTIONS, PGCLIENTENCODING...) is wrong for this one."""
+    for name in [name for name in os.environ if name.upper().startswith("PG")]:
+        del os.environ[name]
 
 
 def initialized(layout: Layout) -> bool:
@@ -234,7 +245,7 @@ def connect(
             dbname=database,
             user=user,
             password=password,
-            connect_timeout=10,
+            connect_timeout=CONNECT_SECONDS,
             # Never answer a server on this port that asks for the password in clear.
             require_auth="scram-sha-256",
             autocommit=True,

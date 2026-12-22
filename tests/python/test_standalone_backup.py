@@ -5,6 +5,7 @@ and the SCRAM verifier."""
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import json
 from datetime import UTC, datetime
@@ -186,6 +187,28 @@ def test_a_destination_must_be_an_existing_folder_outside_the_installation(
     outside.mkdir()
     assert backup._destination(place, outside) == outside.resolve()
     assert list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        # What a write through Python's file objects gives: errno alone, no winerror.
+        (OSError(errno.ENOSPC, "No space left on device"), "BACKUP_NO_ROOM"),
+        (OSError(None, "handle disk full", None, 39), "BACKUP_NO_ROOM"),
+        (OSError(None, "disk full", None, 112), "BACKUP_NO_ROOM"),
+        (PermissionError(errno.EACCES, "denied"), "BACKUP_DESTINATION_INVALID"),
+    ],
+)
+def test_a_drive_that_fills_up_is_told_as_no_room(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: OSError, expected: str
+) -> None:
+    def full(descriptor: int) -> None:
+        raise error
+
+    monkeypatch.setattr("os.fsync", full)
+    with pytest.raises(StandaloneError) as caught:
+        backup._write(tmp_path / backup.MANIFEST, b"{}")
+    assert code(caught) == expected
 
 
 def test_a_backup_is_refused_while_a_restore_is_pending(tmp_path: Path) -> None:
