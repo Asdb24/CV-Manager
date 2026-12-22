@@ -726,6 +726,22 @@ test.describe.serial("Review split screen", () => {
     // The quote is found in the page text and marked where it stands.
     await expect(documentPane.locator(".pdf-quote-mark").first()).toBeVisible();
     await expect(strip).not.toContainText("Không định vị được đoạn này");
+    // The jump leaves the marked line inside the page box, not cut by its edge.
+    await expect
+      .poll(() =>
+        documentPane
+          .getByRole("region", { name: "Khung trang tài liệu PDF" })
+          .evaluate((box) => {
+            const mark = box.querySelector(".pdf-quote-mark");
+            if (!mark) return false;
+            const outer = box.getBoundingClientRect();
+            const inner = mark.getBoundingClientRect();
+            return (
+              inner.top >= outer.top + 8 && inner.bottom <= outer.bottom - 8
+            );
+          }),
+      )
+      .toBe(true);
     await page.screenshot({
       path: path.join(shotsDir, "05-trich-dan.png"),
     });

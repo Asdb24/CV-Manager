@@ -49,7 +49,9 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+/* Positioned: the jump to a cited quote measures the page from this box. */
 .pdf-viewer-pages {
+  position: relative;
   width: 100%;
   overflow: auto;
   min-height: 4rem;

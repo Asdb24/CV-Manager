@@ -707,6 +707,8 @@ test.describe.serial("Batch screening", () => {
         exact: true,
       })
       .click();
+    // The closed list hands focus back to its control; typing before that would blur the email.
+    await expect(choice).toBeFocused();
 
     // Editing an email and pressing Enter (no blur) never files the row with the
     // old duplicate check: it waits for a check of the new email.

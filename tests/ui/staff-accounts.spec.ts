@@ -11,7 +11,7 @@ import {
 const file = process.env["STAFF_ACCOUNTS_FIXTURE"];
 if (!file) throw new Error("OWNED_ACCOUNTS_FIXTURE_REQUIRED");
 const fixture = JSON.parse(readFileSync(evidencePrivatePath(file), "utf8")) as {
-  login: string;
+  admin_login: string;
   password: string;
   api_origin: string;
   employee: string;
@@ -41,6 +41,15 @@ declare global {
   }
 }
 async function auditAccounts(page: Page, phase: string) {
+  // A dialog fades in: colours are measured once it stands still.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
+        .map((item) => item.finished),
+    ),
+  );
   await page.addScriptTag({ path: axeScript });
   const result = await page.evaluate(async () => {
     const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -151,11 +160,28 @@ async function keyboardFocus(page: Page, target: Locator, phase: string) {
   ).toBe(true);
 }
 
+// An account may hold only a few open sessions, so every case signs out of its own.
+const sessions: string[] = [];
+test.afterEach(async ({ request }) => {
+  for (const token of sessions.splice(0))
+    await request.post(`${fixture.api_origin}/auth/v1/logout`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+});
+
 async function login(page: Page, name: string) {
   await page.goto("/#settings");
   await page.getByLabel("Tên đăng nhập", { exact: true }).fill(name);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
+  const reply = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/auth/v1/login",
+  );
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const signedIn = await reply;
+  expect(signedIn.status()).toBe(200);
+  sessions.push(((await signedIn.json()) as { token: string }).token);
 }
 for (const width of [1280, 1024]) {
   test(`actual admin creates an employee without purpose and preserves pending Escape ${String(width)}`, async ({
@@ -166,7 +192,7 @@ for (const width of [1280, 1024]) {
     page.on("pageerror", (error) => {
       errors.push(error.message);
     });
-    await login(page, fixture.login);
+    await login(page, fixture.admin_login);
     const area = page.getByRole("region", {
       name: "Tài khoản nhân viên",
       exact: true,
@@ -423,7 +449,7 @@ for (const width of [1280, 1024]) {
       },
     );
     try {
-      await login(page, fixture.login);
+      await login(page, fixture.admin_login);
       await page
         .getByRole("button", { name: "Tải thêm tài khoản", exact: true })
         .click();

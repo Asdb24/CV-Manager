@@ -477,7 +477,6 @@ export function SidebarNavContent({
             <button
               type="button"
               data-slot="sidebar-account-button"
-              aria-label={`Mở cài đặt cho ${displayAccount}, ${displayRole}`}
               onClick={() => {
                 glideTo(null);
                 onNavigate("settings");
@@ -492,6 +491,7 @@ export function SidebarNavContent({
                 {initials}
               </span>
               <span className="min-w-0 flex-1">
+                <span className="sr-only">Mở cài đặt cho </span>
                 <span className="block truncate text-xs font-semibold text-foreground">
                   {displayAccount}
                 </span>

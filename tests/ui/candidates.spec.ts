@@ -977,7 +977,8 @@ test("account disabled while a real edit is held refuses final write and clears 
     await started;
     await operator("account-disable", person.id);
     release?.();
-    expect(await denied).toBe(403);
+    // Disabling the account ends its sessions, so the write is refused as signed out.
+    expect(await denied).toBe(401);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("article")).toHaveCount(0);
     await expect(

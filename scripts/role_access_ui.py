@@ -17,6 +17,7 @@ import pytest
 import uvicorn
 from cv_api.app import create_app
 from cv_foundation.auth_contracts import StaffRecord
+from cv_foundation.database import SCHEMA_REVISION
 from cv_foundation.settings import DatabaseTestSettings, Settings
 from cv_foundation.staff_access_contracts import StaffAccess
 
@@ -150,7 +151,7 @@ def main() -> int:
     directory.mkdir(parents=True, exist_ok=False)
     sys.path.insert(0, str(child.root / "tests/auth"))
     from conftest import make_workspace
-    from role_business_fixture import HEAD, bootstrap_business
+    from role_business_fixture import bootstrap_business
 
     config = pytest.Config.fromdictargs({"database_config": selected}, [])
     with (
@@ -160,7 +161,7 @@ def main() -> int:
         # Current head only: no predecessor patch, grant seed or purpose route.
         with workspace.connect() as db:
             revision = db.execute("SELECT version_num FROM public.alembic_version").fetchone()
-        fail("ROLE_UI_SCHEMA_MISMATCH", revision == (HEAD,))
+        fail("ROLE_UI_SCHEMA_MISMATCH", revision == (SCHEMA_REVISION,))
         fixture = bootstrap_business(workspace)
         fixture.body["phone"] = None
         admin = verified_access(workspace, fixture.admin)
@@ -184,7 +185,7 @@ def main() -> int:
             "fixture-authority.json",
             {
                 "database_owner": database_owner,
-                "schema_revision": HEAD,
+                "schema_revision": SCHEMA_REVISION,
                 "admin": admin.model_dump(mode="json"),
                 "recruiter": employee.model_dump(mode="json"),
                 "synthetic_only": True,
@@ -592,7 +593,7 @@ def main() -> int:
                         "operator_thread_stopped": not operator_thread.is_alive(),
                         "seconds": time.monotonic() - started,
                         "synthetic_only": True,
-                        "schema_revision": HEAD,
+                        "schema_revision": SCHEMA_REVISION,
                         "database_owner": database_owner,
                         "api_port_closed": api_closed,
                         "ui_port_closed": ui_closed,
