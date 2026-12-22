@@ -831,7 +831,8 @@ Mức bị giới hạn theo căn cứ. Mức vượt giới hạn bị khóa, v
 | Chỉ có dữ kiện "Kỹ năng" hoặc "Học vấn" | 2                                            |
 
 Dữ kiện kinh nghiệm là các loại "Số lượng", "Thời gian làm việc" và "Mô tả công việc". Bỏ hết căn
-cứ thì mức trở về "Chưa rõ". Bớt căn cứ có thể hạ mức.
+cứ thì mức trở về "Chưa rõ". Bớt căn cứ có thể hạ mức. Dữ kiện trùng nội dung (ví dụ cùng một dòng
+trong hai lần tải CV) chỉ tính một lần.
 
 #### Dùng đề xuất AI
 
