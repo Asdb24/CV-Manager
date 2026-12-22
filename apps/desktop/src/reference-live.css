@@ -87,54 +87,6 @@ html:has(.live-workspace) {
 }
 
 /* Reference Login composition; the realm card is configured, not a switch. */
-.live-workspace .company-login {
-  min-width: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.live-workspace .company-login > section {
-  min-width: 0;
-}
-.live-workspace .company-login-form {
-  display: block;
-  width: 100%;
-}
-@media (max-width: 760px) {
-  .live-workspace .company-login {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .live-workspace .company-login .signin-side {
-    grid-row: 1;
-    padding-block: 0;
-  }
-  .live-workspace .company-login .signin-form h2 {
-    margin-block: 0 var(--cv-space-3);
-  }
-  .live-workspace .company-login .configured-realm {
-    margin-block-start: var(--cv-space-4);
-  }
-  .live-workspace .company-login .realm-help {
-    min-height: 0;
-    margin-block: var(--cv-space-2) var(--cv-space-4);
-  }
-  .live-workspace .company-login .signin-field {
-    margin-block-end: var(--cv-space-4);
-  }
-}
-.live-workspace .company-login-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-.live-workspace .company-login-brand > svg {
-  flex-shrink: 0;
-  color: var(--action-background);
-}
-.live-workspace .company-login .signin-field > label {
-  display: block;
-  font-size: 0.875rem;
-  line-height: 1.65;
-}
 .live-workspace .configured-realm {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -184,9 +136,6 @@ html:has(.live-workspace) {
   display: grid;
   gap: 16px;
   justify-items: start;
-}
-.live-workspace .company-login [role="alert"] {
-  overflow-wrap: anywhere;
 }
 
 /* Shared density, reading scale and controls for remaining live forms. */
@@ -270,10 +219,6 @@ html:has(.live-workspace) {
 @media (max-width: 767px) {
   .live-workspace .cv-dialog {
     padding: 20px;
-  }
-
-  .live-workspace .company-login-brand {
-    align-items: flex-start;
   }
 }
 @media (prefers-reduced-motion: reduce) {

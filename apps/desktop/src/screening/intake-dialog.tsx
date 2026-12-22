@@ -31,6 +31,7 @@ import {
   fileProblem,
   refusesFile,
   rowProblem,
+  RUN_TITLE_CHARACTERS,
   withPerson,
   type DraftRow,
 } from "./matching";
@@ -428,7 +429,7 @@ export function IntakeDialog({
               required
               value={title}
               disabled={titleLocked}
-              maxLength={120}
+              maxLength={RUN_TITLE_CHARACTERS}
               aria-describedby={titleLocked ? titleHintId : undefined}
               onChange={(event) => {
                 setTitle(event.target.value);

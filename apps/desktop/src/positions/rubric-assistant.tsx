@@ -27,23 +27,20 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
 
 const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
 // longer requirement against its own setting.
-const REQUIREMENT_MAX = 1500;
+export const REQUIREMENT_MAX = 1500;
 
 // Why the assistant cannot run now (the `reason` of RUBRIC_ASSIST_UNAVAILABLE).
 const REASONS: Record<string, string> = {
+  ...LOCAL_AI_UNAVAILABLE_REASONS,
   RUBRIC_ASSIST_DISABLED: "Trợ lý AI đang tắt trên máy này.",
   RUBRIC_ASSIST_PROMPT_MISMATCH:
     "Cấu hình trợ lý AI chưa được kiểm định; liên hệ người quản trị.",
-  LOCAL_AI_CHECKING: "Đang kiểm tra tệp mô hình AI; thử lại sau ít phút.",
-  LOCAL_AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
-  LOCAL_AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
-  LOCAL_AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
-  LOCAL_AI_RUNNER_STOPPED: "Bộ chạy AI chưa sẵn sàng; khởi động lại ứng dụng.",
 };
 
 type Turn = AssistantTurn;

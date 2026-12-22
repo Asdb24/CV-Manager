@@ -11,6 +11,7 @@ import type { Candidate } from "../candidates/client";
 import {
   listPdfs,
   PdfRequestError,
+  viewablePdf,
   type PdfRecord,
   type PdfTarget,
 } from "../documents/client";
@@ -28,6 +29,7 @@ import {
 } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
+import { MISSING_UPLOAD } from "./review/quote-pdf";
 import { ReviewHeader } from "./review/review-header";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import { useShownFacts } from "./review/use-shown-facts";
@@ -57,14 +59,6 @@ type Failure = {
 
 /** The page on view and, after a jump from a citation, the quote cited there. */
 type Shown = { id: string; page: number; quote: string | null; seq: number };
-
-function viewable(record: PdfRecord): boolean {
-  return (
-    !record.removed_at &&
-    !record.invalidated_at &&
-    record.security_state === "not_required"
-  );
-}
 
 function sameSource(
   a: AiProposalSource | null,
@@ -192,7 +186,7 @@ export function ReviewScreen({
           let after: number | undefined;
           do {
             const page = await listPdfs(session, target, signal, after);
-            records.push(...page.items.filter(viewable));
+            records.push(...page.items.filter(viewablePdf));
             after = page.next_after ?? undefined;
           } while (after !== undefined);
           records.sort((a, b) => b.version_number - a.version_number);
@@ -278,9 +272,7 @@ export function ReviewScreen({
         return;
       }
       if (!record) {
-        setPaneNotice(
-          "Không mở được bản CV của trích dẫn này: tệp đã bị gỡ hoặc không còn được phép mở.",
-        );
+        setPaneNotice(MISSING_UPLOAD);
         return;
       }
       setPaneNotice(null);

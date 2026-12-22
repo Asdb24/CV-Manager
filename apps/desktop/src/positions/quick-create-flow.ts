@@ -4,6 +4,12 @@ export const DEFAULT_JD_SOURCE = "Nhân viên nhập trực tiếp";
 
 export const QUICK_POSITION_HANDOFF_TTL_MS = 15_000;
 
+export const QUICK_CREATE_POSITION_ERROR =
+  "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục.";
+
+export const QUICK_CREATE_JD_ERROR =
+  "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.";
+
 export type PermissionCollection = readonly string[] | ReadonlySet<string>;
 
 export type QuickCreateStep = "company" | "position" | "jd";
@@ -700,7 +706,7 @@ export async function runQuickCreateFlow(
         step: "position",
         message: readQuickCreateErrorMessage(
           error,
-          "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục.",
+          QUICK_CREATE_POSITION_ERROR,
         ),
         checkpoint: next,
       };
@@ -746,10 +752,7 @@ export async function runQuickCreateFlow(
       return {
         ok: false,
         step: "jd",
-        message: readQuickCreateErrorMessage(
-          error,
-          "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
-        ),
+        message: readQuickCreateErrorMessage(error, QUICK_CREATE_JD_ERROR),
         ...(error instanceof QuickCreateStaleError ? { stale: true } : {}),
         checkpoint: next,
       };

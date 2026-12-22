@@ -1072,7 +1072,13 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
     path.join(ROOT, "apps/desktop/src/companies/style.css"),
     "utf8",
   );
-  for (const kept of [
+  for (const kept of [".first-run-models-footer"]) {
+    assert.ok(companyCss.includes(kept), `companies/style.css missing ${kept}`);
+  }
+  for (const removed of [
+    ".company-table",
+    ".company-detail",
+    ".company-dialog",
     ".company-login",
     ".company-login-form",
     ".session-limit",
@@ -1082,14 +1088,6 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
     ".models-actions",
     ".models-progress",
     ".models-found-path",
-    ".first-run-models-footer",
-  ]) {
-    assert.ok(companyCss.includes(kept), `companies/style.css missing ${kept}`);
-  }
-  for (const removed of [
-    ".company-table",
-    ".company-detail",
-    ".company-dialog",
   ]) {
     assert.equal(companyCss.includes(removed), false);
   }

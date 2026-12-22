@@ -180,17 +180,20 @@ test("the wording stays neutral and says it is not a score", () => {
   assert.match(FAIRNESS_NOTE, /không phải điểm/u);
 });
 
-test("a running AI check is remembered until it ends", () => {
+test("a running AI check is remembered until it ends, for the authority that started it", () => {
   const { pendingCheck, rememberCheck, forgetCheck } = fairness;
-  assert.equal(pendingCheck("app"), null);
-  rememberCheck("app", check({ state: "running", task_id: "t1" }));
-  assert.equal(pendingCheck("app"), "t1");
-  assert.equal(pendingCheck("other"), null);
-  rememberCheck("app", check({ state: "done", task_id: "t1" }));
-  assert.equal(pendingCheck("app"), null);
-  rememberCheck("app", check({ state: "running", task_id: "t2" }));
-  forgetCheck("app");
-  assert.equal(pendingCheck("app"), null);
+  const running = (task_id) => check({ state: "running", task_id });
+  assert.equal(pendingCheck("a", "app"), null);
+  rememberCheck("a", "app", running("t1"));
+  assert.equal(pendingCheck("a", "app"), "t1");
+  assert.equal(pendingCheck("a", "other"), null);
+  // Another account cannot read that check, so it must not be offered to it.
+  assert.equal(pendingCheck("b", "app"), null);
+  rememberCheck("b", "app", running("t2"));
+  forgetCheck("b", "app");
+  assert.equal(pendingCheck("a", "app"), "t1");
+  rememberCheck("a", "app", check({ state: "done", task_id: "t1" }));
+  assert.equal(pendingCheck("a", "app"), null);
   // A moment's failure keeps the dialog reading; a refusal ends it.
   assert.ok(fairness.PASSING_CODES.has("DATABASE_BUSY"));
   assert.ok(!fairness.PASSING_CODES.has("APPLICATION_NOT_FOUND"));

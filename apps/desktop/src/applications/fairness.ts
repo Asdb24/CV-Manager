@@ -104,24 +104,37 @@ export const PASSING_CODES = new Set([
 ]);
 
 // The AI check running for each application, so that the dialog takes it up again when it is
-// opened again: the server records a check only when it is read after it ends.
+// opened again: the server records a check only when it is read after it ends. Only the
+// signed-in authority that started a check can read it, so the entry belongs to both.
 const pending = new Map<string, string>();
 
-export function pendingCheck(applicationId: string): string | null {
-  return pending.get(applicationId) ?? null;
+function pendingKey(authority: string | null, applicationId: string): string {
+  return JSON.stringify([authority, applicationId]);
+}
+
+export function pendingCheck(
+  authority: string | null,
+  applicationId: string,
+): string | null {
+  return pending.get(pendingKey(authority, applicationId)) ?? null;
 }
 
 export function rememberCheck(
+  authority: string | null,
   applicationId: string,
   check: FairnessCheck,
 ): void {
+  const key = pendingKey(authority, applicationId);
   if (check.state === "running" && check.task_id)
-    pending.set(applicationId, check.task_id);
-  else pending.delete(applicationId);
+    pending.set(key, check.task_id);
+  else pending.delete(key);
 }
 
-export function forgetCheck(applicationId: string): void {
-  pending.delete(applicationId);
+export function forgetCheck(
+  authority: string | null,
+  applicationId: string,
+): void {
+  pending.delete(pendingKey(authority, applicationId));
 }
 
 /** The failure text of a check, also when the server gave only a code. */

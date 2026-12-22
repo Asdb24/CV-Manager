@@ -1,20 +1,5 @@
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
-
-export function sessionScope(session: MemorySessionState): string | null {
-  const identity = session.identity();
-  if (!identity) return null;
-  return JSON.stringify([
-    session.context.realmKey,
-    session.context.mode,
-    session.context.origin,
-    session.context.instanceId,
-    session.ticket().generation,
-    identity.tenant_id,
-    identity.user_id,
-    identity.session_id,
-    identity.role,
-  ]);
-}
 
 /** Private memory only. The owning command type is derived from generated DTOs. */
 export class CandidateCommandVault<T> {
@@ -29,7 +14,7 @@ export class CandidateCommandVault<T> {
   >();
 
   #scope(session: MemorySessionState): string | null {
-    return sessionScope(session);
+    return staffAuthorityKey(session);
   }
 
   activate(session: MemorySessionState): T | null {
@@ -115,7 +100,7 @@ export class CandidateReadSlot {
     this.#active = controller;
     const generation = this.#generation;
     const ticket: SessionTicket = session.ticket();
-    const scope = sessionScope(session);
+    const scope = staffAuthorityKey(session);
     if (!scope) return undefined;
     try {
       const result = await read(controller.signal);
@@ -123,7 +108,7 @@ export class CandidateReadSlot {
         controller.signal.aborted ||
         generation !== this.#generation ||
         !session.isCurrent(ticket) ||
-        scope !== sessionScope(session)
+        scope !== staffAuthorityKey(session)
       )
         return undefined;
       return result;
@@ -132,7 +117,7 @@ export class CandidateReadSlot {
         controller.signal.aborted ||
         generation !== this.#generation ||
         !session.isCurrent(ticket) ||
-        scope !== sessionScope(session)
+        scope !== staffAuthorityKey(session)
       )
         return undefined;
       throw error;

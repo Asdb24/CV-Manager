@@ -5,6 +5,14 @@ import { pdfUploadTimeoutMs } from "./timeouts";
 export type PdfRecord = components["schemas"]["PdfRecord"];
 export type PdfTarget = { candidate_id: string; revision: number };
 
+export function viewablePdf(record: PdfRecord): boolean {
+  return (
+    !record.removed_at &&
+    !record.invalidated_at &&
+    record.security_state === "not_required"
+  );
+}
+
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
 export class PdfRequestError extends Error {

@@ -26,7 +26,13 @@ import {
 import { Progress } from "@cv/ui/components/ui/progress";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
-import { changePdf, listPdfs, pdfLimits, type PdfRecord } from "./client";
+import {
+  changePdf,
+  listPdfs,
+  pdfLimits,
+  viewablePdf,
+  type PdfRecord,
+} from "./client";
 import { usePdfUploads, type UploadItem } from "./uploads";
 import { PdfFacts } from "./facts";
 import { PdfViewer } from "./viewer";
@@ -413,10 +419,7 @@ export function CandidatePdfs({
               {records.map((record) => {
                 const preview =
                   previews[`${record.id}:${String(record.revision)}`];
-                const viewable =
-                  !record.removed_at &&
-                  !record.invalidated_at &&
-                  record.security_state === "not_required";
+                const viewable = viewablePdf(record);
                 return (
                   <li
                     key={record.id}

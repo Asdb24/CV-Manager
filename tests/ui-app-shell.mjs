@@ -153,6 +153,11 @@ function defaultShellProps(overrides = {}) {
     role: "Quản trị",
     connection: "OK",
     notice: null,
+    navGroups: buildNavGroups(["support.read", "announcement.read"], {
+      unassessedCount: 0,
+      unreadSupportMessages: 0,
+      unreadAnnouncements: 0,
+    }),
     ...overrides,
   };
 }

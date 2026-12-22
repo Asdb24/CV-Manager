@@ -76,7 +76,7 @@ const { ReviewScreen } =
   await import("../apps/desktop/src/applications/review.tsx");
 const { ReviewHeader } =
   await import("../apps/desktop/src/applications/review/review-header.tsx");
-const { AiTab } =
+const { AiTab, JOB_ERROR_MESSAGES } =
   await import("../apps/desktop/src/applications/review/ai-tab.tsx");
 const { BlindNameProvider } =
   await import("../apps/desktop/src/applications/review/blind-pane.tsx");
@@ -934,4 +934,36 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "utf8",
   );
   assert.ok(draftSrc.includes("beforeunload"));
+});
+
+test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except rubric-assistant-only codes", () => {
+  const supervisorSrc = readFileSync(
+    path.join(REPO_ROOT, "apps/worker/src/cv_worker/local_ai/supervisor.py"),
+    "utf8",
+  );
+  const blockMatch = supervisorSrc.match(
+    /MESSAGES_VI\s*=\s*\{([\s\S]*?)\r?\n\}/u,
+  );
+  assert.ok(blockMatch, "MESSAGES_VI dictionary must exist in supervisor.py");
+  const excluded = new Set(["AI_TASK_BUSY", "RUBRIC_DRAFT_INPUT_TOO_LONG"]);
+  const codes = [...blockMatch[1].matchAll(/^\s*"([A-Z0-9_]+)"\s*:/gmu)].map(
+    (match) => match[1],
+  );
+  assert.ok(codes.length >= 16, "Expected MESSAGES_VI error codes");
+  for (const code of codes) {
+    if (excluded.has(code)) continue;
+    assert.equal(
+      typeof JOB_ERROR_MESSAGES[code],
+      "string",
+      `JOB_ERROR_MESSAGES missing ${code}`,
+    );
+    assert.ok(
+      JOB_ERROR_MESSAGES[code].trim().length > 0,
+      `JOB_ERROR_MESSAGES[${code}] must be non-empty`,
+    );
+  }
+  assert.equal(
+    JOB_ERROR_MESSAGES.AI_DEVICE_UNAVAILABLE,
+    "Không dùng được GPU đã chọn cho AI. Kiểm tra GPU hoặc chọn chạy bằng CPU, rồi bấm “Chạy lại”.",
+  );
 });

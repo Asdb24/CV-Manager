@@ -459,7 +459,6 @@ function Shell() {
           : // Every configuration is synthetic-only (settings.py), the installed copy too.
             "Chỉ dùng dữ liệu tổng hợp"
       }
-      unassessedCount={unassessedCount}
       navGroups={navGroups}
       searchHits={searchHits}
       searchLoading={searchLoading}

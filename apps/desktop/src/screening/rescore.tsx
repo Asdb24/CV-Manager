@@ -17,6 +17,7 @@ import {
   needsRunAi,
   readableNow,
   rescoreTitle,
+  RUN_TITLE_CHARACTERS,
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
@@ -162,7 +163,7 @@ function RescoreDialog({
               required
               value={title}
               disabled={locked}
-              maxLength={120}
+              maxLength={RUN_TITLE_CHARACTERS}
               aria-describedby={locked ? hintId : undefined}
               onChange={(event) => {
                 setTitle(event.target.value);
@@ -232,6 +233,8 @@ export function useRunAiQueue({
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
+  // Counts up to look for the next row when nothing else changed.
+  const [turn, setTurn] = useState(0);
   const parked = useRef(new Map<string, number>());
   const read = useRef(new Set<string>());
   const rereading = useRef(new Set<string>());
@@ -255,21 +258,32 @@ export function useRunAiQueue({
       return;
     }
     const now = Date.now();
-    const free = (id: string) =>
-      !failures.has(id) && (parked.current.get(id) ?? 0) <= now;
-    const ask = board.items.find(
-      (item) => needsRunAi(item) && free(item.application_id),
+    const parkedUntil = (item: BoardRow) =>
+      parked.current.get(item.application_id) ?? 0;
+    const open = board.items.filter(
+      (item) =>
+        !failures.has(item.application_id) &&
+        (needsRunAi(item) ||
+          (readableNow(item, rereading.current.has(item.application_id)) &&
+            !read.current.has(item.application_id))),
     );
-    const unread = ask
-      ? undefined
-      : board.items.find(
-          (item) =>
-            readableNow(item, rereading.current.has(item.application_id)) &&
-            !read.current.has(item.application_id) &&
-            free(item.application_id),
-        );
-    const row = ask ?? unread;
-    if (!row) return;
+    const ready = open.filter((item) => parkedUntil(item) <= now);
+    const ask = ready.find(needsRunAi);
+    const row = ask ?? ready[0];
+    if (!row) {
+      if (open.length === 0) return;
+      // Every row left was busy: go on when the first of them may be tried again. The board
+      // itself may not change until then, and is not read at all while the window is hidden.
+      const timer = setTimeout(
+        () => {
+          setTurn((value) => value + 1);
+        },
+        Math.min(...open.map(parkedUntil)) - now,
+      );
+      return () => {
+        clearTimeout(timer);
+      };
+    }
     const runId = board.run.id;
     const applicationId = row.application_id;
     sending.current = true;
@@ -298,6 +312,7 @@ export function useRunAiQueue({
         case "park":
           parked.current.set(applicationId, Date.now() + outcome.ms);
           if (!ask) rereading.current.add(applicationId);
+          setTurn((value) => value + 1);
           break;
         case "pause":
           setPaused(outcome.message);
@@ -324,7 +339,7 @@ export function useRunAiQueue({
         settle(null);
       }, settle);
     }
-  }, [session, board, active, paused, failures]);
+  }, [session, board, active, paused, failures, turn]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board

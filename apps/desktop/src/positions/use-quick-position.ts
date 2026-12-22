@@ -4,6 +4,8 @@ import {
   canCreateCompanyInQuickPosition,
   createQuickCreateCheckpoint,
   isQuickCreateStaleFailure,
+  QUICK_CREATE_JD_ERROR,
+  QUICK_CREATE_POSITION_ERROR,
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
   runQuickCreateFlow,
@@ -335,7 +337,7 @@ export function useQuickPositionDialog({
           throw new Error(
             readQuickCreateErrorMessage(
               result.error,
-              "Chưa tạo được vị trí tuyển dụng. Kiểm tra quyền và thử lại.",
+              QUICK_CREATE_POSITION_ERROR,
             ),
           );
         }
@@ -360,7 +362,7 @@ export function useQuickPositionDialog({
         if (!result.response.ok || !result.data) {
           const message = readQuickCreateErrorMessage(
             result.error,
-            "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
+            QUICK_CREATE_JD_ERROR,
           );
           throw isQuickCreateStaleFailure(result.response.status, result.error)
             ? new QuickCreateStaleError(message)

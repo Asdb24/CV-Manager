@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -14,7 +15,6 @@ import {
 import { neighbourAfterRemoval } from "../focus";
 import { formatTimestamp } from "../format";
 import {
-  authorityScope,
   type PendingAccount,
   type StaffRecord,
   type StaffSessionRecord,
@@ -72,7 +72,7 @@ export function SessionsDialog({
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
 
   const load = useCallback(async () => {
-    const scope = authorityScope(session);
+    const scope = staffAuthorityKey(session);
     if (!scope) return;
     const ticket = session.ticket();
     const mine = ++generation.current;
@@ -84,7 +84,7 @@ export function SessionsDialog({
       !controller.signal.aborted &&
       mine === generation.current &&
       session.isCurrent(ticket) &&
-      scope === authorityScope(session);
+      scope === staffAuthorityKey(session);
     // The table stays while it reloads (marked busy), so a focused row button is not lost.
     setState("loading");
     let responseStatus: number | null = null;
@@ -171,7 +171,7 @@ export function SessionsDialog({
   const locked = !!command || busy !== null;
 
   async function revokeOne(item: StaffSessionRecord) {
-    const scope = authorityScope(session);
+    const scope = staffAuthorityKey(session);
     if (!scope || locked) return;
     const ticket = session.ticket();
     const ids = live.map((entry) => entry.session_id);
@@ -187,7 +187,7 @@ export function SessionsDialog({
       if (
         !alive.current ||
         !session.isCurrent(ticket) ||
-        scope !== authorityScope(session)
+        scope !== staffAuthorityKey(session)
       )
         return;
       setStatus(revokeOneText(result.response.status));

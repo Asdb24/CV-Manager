@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { IconShieldCheck } from "@tabler/icons-react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { BrandLogo } from "@cv/ui/components/BrandLogo";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { authorityScope } from "./commands";
 import { AccountDialog } from "./dialog";
 import {
   DEFAULT_PASSWORD_LIMITS,
@@ -33,7 +33,7 @@ const retryKeys = new WeakMap<
 >();
 
 function readRetryKey(session: MemorySessionState): string | null {
-  const scope = authorityScope(session);
+  const scope = staffAuthorityKey(session);
   const saved = retryKeys.get(session);
   if (!scope || !saved || saved.scope !== scope) {
     retryKeys.delete(session);
@@ -126,7 +126,7 @@ function PasswordChangeFields({
           return;
         }
         const ticket = session.ticket();
-        const scope = authorityScope(session);
+        const scope = staffAuthorityKey(session);
         const savedKey = readRetryKey(session);
         const retained = savedKey !== null;
         const key = savedKey ?? crypto.randomUUID();
@@ -143,7 +143,7 @@ function PasswordChangeFields({
               if (
                 outcome.kind === "uncertain" &&
                 scope &&
-                scope === authorityScope(session)
+                scope === staffAuthorityKey(session)
               ) {
                 retryKeys.set(session, { scope, key });
               } else {

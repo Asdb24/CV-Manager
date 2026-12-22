@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { IconScale } from "@tabler/icons-react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import {
@@ -111,9 +112,10 @@ function FairnessBody({
   applicationId: string;
   canWrite: boolean;
 }) {
+  const authority = staffAuthorityKey(session);
   // An AI run started before the dialog last closed is taken up again.
   const [run, setRun] = useState<Run>(() => {
-    const taskId = pendingCheck(applicationId);
+    const taskId = pendingCheck(authority, applicationId);
     return taskId
       ? { kind: "shown", check: null, taskId, notice: null }
       : { kind: "idle" };
@@ -155,7 +157,7 @@ function FairnessBody({
         ).then(
           (check) => {
             if (controller.signal.aborted) return;
-            rememberCheck(applicationId, check);
+            rememberCheck(authority, applicationId, check);
             setRun(shown(check));
             if (check.state !== "running")
               setHistoryVersion((value) => value + 1);
@@ -166,7 +168,7 @@ function FairnessBody({
               error instanceof FairnessRequestError &&
               !PASSING_CODES.has(error.code)
             ) {
-              forgetCheck(applicationId);
+              forgetCheck(authority, applicationId);
               setRun({ kind: "failed", message: error.message });
               return;
             }
@@ -188,14 +190,14 @@ function FairnessBody({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [session, applicationId, taskId, run]);
+  }, [session, authority, applicationId, taskId, run]);
 
   const start = useCallback(
     (runAi: boolean) => {
       setRun({ kind: "starting", runAi });
       startFairnessCheck(session, applicationId, runAi).then(
         (check) => {
-          rememberCheck(applicationId, check);
+          rememberCheck(authority, applicationId, check);
           setRun(shown(check));
           if (check.state !== "running")
             setHistoryVersion((value) => value + 1);
@@ -205,7 +207,7 @@ function FairnessBody({
         },
       );
     },
-    [session, applicationId],
+    [session, authority, applicationId],
   );
 
   const blindOn = useBlindScoring();

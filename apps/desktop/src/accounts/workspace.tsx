@@ -6,10 +6,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { staffAccessMatches, staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   accountCommands,
-  authorityScope,
   subscribeAuthorityScope,
   type StaffAccess,
   type StaffRecord,
@@ -119,7 +119,7 @@ export function StaffAccounts({
     async (metadata: StaffAccess, after: string | null = null) => {
       if (blockedRef.current || !metadata.permissions.includes("staff.manage"))
         return;
-      const scope = authorityScope(session);
+      const scope = staffAuthorityKey(session);
       if (!scope) return;
       const ticket = session.ticket();
       const generation = ++listGeneration.current;
@@ -132,7 +132,7 @@ export function StaffAccounts({
         !controller.signal.aborted &&
         generation === listGeneration.current &&
         session.isCurrent(ticket) &&
-        scope === authorityScope(session) &&
+        scope === staffAuthorityKey(session) &&
         accessRef.current?.permissions.includes("staff.manage") === true;
       setReading(true);
       setError("");
@@ -180,7 +180,7 @@ export function StaffAccounts({
   const refreshAccess = useCallback(
     async (loadList = false) => {
       if (blockedRef.current || !intervalValid) return;
-      const scope = authorityScope(session);
+      const scope = staffAuthorityKey(session);
       if (!scope) {
         clearView();
         setState("error");
@@ -197,7 +197,7 @@ export function StaffAccounts({
         !controller.signal.aborted &&
         generation === accessGeneration.current &&
         session.isCurrent(ticket) &&
-        scope === authorityScope(session);
+        scope === staffAuthorityKey(session);
       try {
         const result = await session
           .client()
@@ -205,21 +205,8 @@ export function StaffAccounts({
         if (!current()) return;
         if (!result.response.ok || !result.data || !validAccess(result.data))
           throw new Error("STAFF_ACCESS_UNAVAILABLE");
-        const identity = session.identity();
         const metadata = result.data;
-        const identityFields = [
-          "instance_id",
-          "tenant_id",
-          "user_id",
-          "session_id",
-          "role",
-          "expires_at",
-          "login_name",
-        ] as const;
-        if (
-          !identity ||
-          identityFields.some((key) => metadata.identity[key] !== identity[key])
-        ) {
+        if (!staffAccessMatches(session, metadata)) {
           session.clear();
           return;
         }
@@ -310,7 +297,7 @@ export function StaffAccounts({
       !command ||
       command.active ||
       !command.outcome ||
-      command.scope !== authorityScope(session)
+      command.scope !== staffAuthorityKey(session)
     )
       return;
     const outcome = command.outcome;

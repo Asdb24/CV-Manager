@@ -1,7 +1,11 @@
 import type { RefObject } from "react";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
-import type { QuickCreateCheckpoint } from "./quick-create-flow";
+import {
+  QUICK_CREATE_JD_ERROR,
+  QUICK_CREATE_POSITION_ERROR,
+  type QuickCreateCheckpoint,
+} from "./quick-create-flow";
 import type { QuickPositionError } from "./quick-create-types";
 
 export function QuickPositionFeedbackNotices({
@@ -67,8 +71,7 @@ export function QuickPositionFeedbackNotices({
               tác mà không tạo trùng công ty.
             </p>
             {!positionFieldError &&
-              error.message !==
-                "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục." && (
+              error.message !== QUICK_CREATE_POSITION_ERROR && (
                 <p className="mt-1 mb-0 text-sm text-muted-foreground">
                   {error.message}
                 </p>
@@ -108,13 +111,11 @@ export function QuickPositionFeedbackNotices({
                 ? "Vị trí vừa tạo đã được lưu trữ, đã thay đổi hoặc không còn, nên thử lại cũng không lưu được mô tả công việc này. Chọn “Mở vị trí vừa tạo” để kiểm tra, hoặc “Bắt đầu lại từ đầu” để tạo vị trí mới."
                 : "Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc bằng cùng khóa thao tác mà không tạo trùng vị trí."}
             </p>
-            {!jdFieldError &&
-              error.message !==
-                "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc." && (
-                <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                  {error.message}
-                </p>
-              )}
+            {!jdFieldError && error.message !== QUICK_CREATE_JD_ERROR && (
+              <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                {error.message}
+              </p>
+            )}
           </UiStateNotice>
         </div>
       )}

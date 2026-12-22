@@ -1711,6 +1711,7 @@ test("Item #6: AppShell renders statusLabel when account is null, defaults to si
     role: "Tuyển dụng",
     connection: "Dữ liệu lưu trên máy này",
     notice: null,
+    navGroups: [],
     hasOwnMain: true,
   };
 
