@@ -346,15 +346,7 @@ switch (task) {
     appEnvironment("desktop");
     js(
       "@playwright/test/cli.js",
-      [
-        "test",
-        "-c",
-        task === "verify:ui"
-          ? "tests/ui/playwright.config.ts"
-          : task === "verify:ui:dev"
-            ? "tests/ui/playwright.dev.config.ts"
-            : "tests/ui/playwright.audit.config.ts",
-      ],
+      ["test", "-c", "tests/ui/playwright.audit.config.ts"],
       root,
       appEnvironment("web"),
     );

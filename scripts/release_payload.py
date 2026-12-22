@@ -42,6 +42,8 @@ from scripts.standalone_payload import write_app  # noqa: E402
 
 LEDGER = ROOT / "contracts/release-payload.json"
 MODEL_MANIFEST = ROOT / "contracts/model-manifest.json"
+# The EDB build the ledger pins, as the licence notices name it.
+POSTGRESQL_VERSION = "18.6-1"
 CHUNK = 1024 * 1024
 WINDOWS_SETS = ("api-ms-win-", "ext-ms-win-")
 
@@ -269,7 +271,7 @@ def build(out: Path) -> None:
         release_licenses.collect(
             payload,
             downloads,
-            {"postgresql": "18.6-1", "llama_cpu": ledger["llama_tag"]},
+            {"postgresql": POSTGRESQL_VERSION, "llama_cpu": ledger["llama_tag"]},
         )
     # Alembic loads the migrations from source; compiled now, the installed copy never writes
     # __pycache__ into its own folder (which an uninstall would then leave behind).

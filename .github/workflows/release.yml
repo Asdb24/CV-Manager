@@ -22,12 +22,14 @@ on:
       - apps/desktop/src-tauri/**
       - apps/desktop/src/companies/**
       - apps/desktop/vite.config.ts
-      - tests/installer-smoke.mjs
       - tests/installer-smoke.ps1
       - uv.lock
       - pyproject.toml
       - package-lock.json
       - contracts/model-manifest.json
+      - contracts/model-manifest-cuda.json
+      - contracts/model-manifest-vulkan.json
+      - contracts/rubric-assistant-manifest.json
       - infra/config/release-installed.json
       - apps/api/migrations/**
       - packages/**
@@ -175,8 +177,6 @@ jobs:
             $api = (Get-Content (Join-Path $data 'state.json') | ConvertFrom-Json).api
             (Invoke-WebRequest -UseBasicParsing -NoProxy "http://127.0.0.1:$api/ready").Content
           } catch { "no answer: $_" }
-          '--- DevTools pages'
-          try { (Invoke-WebRequest -UseBasicParsing -NoProxy 'http://127.0.0.1:29333/json/list').Content } catch { "no answer: $_" }
           '--- windows of the shell, with their text'
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
           $shell = Get-Process agency-cv-shell -ErrorAction SilentlyContinue

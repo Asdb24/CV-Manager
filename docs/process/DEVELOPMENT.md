@@ -603,6 +603,7 @@ song song trên cùng một cluster: Windows có thể dừng tiến trình con 
 `tests/verification`, `scripts/verification/` và các script `scripts/phase*.py` còn lại thuộc
 quy trình bằng chứng cũ. Một số test Node (`tests/runtime.mjs`, `tests/ui-accessibility-repair.mjs`,
 `tests/quality-ci.mjs`) và lệnh `scripts/clients.mjs check` cần "evidence context" của công
-cụ đó. CI không chạy các phần này. Các test trong `tests/auth` chỉ ghi
+cụ đó. CI không chạy các phần này; máy khách API được CI kiểm bằng cách chạy `clients.mjs generate`
+rồi xem `git diff` có rỗng không. Các test trong `tests/auth` chỉ ghi
 bằng chứng khi có `CV_EVIDENCE_CONTEXT`; không có thì chạy như test thường. Workflow
 `quality.yml` (chạy tay) được giữ nguyên cho hồ sơ cũ.
