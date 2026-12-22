@@ -457,9 +457,12 @@ test("fetchQuickSearchHits masks real candidate names and contacts under blind s
     return { response: { ok: false, status: 404 }, error: {} };
   });
 
+  const opened = [];
   const nav = {
     openCandidate: () => {},
-    openPosition: () => {},
+    openPosition: (...target) => {
+      opened.push(target);
+    },
     openCompany: () => {},
     openReview: () => {},
   };
@@ -511,6 +514,16 @@ test("fetchQuickSearchHits masks real candidate names and contacts under blind s
     openHits?.find((h) => h.id === "hit-cand-cand-secret-1")?.title,
     "Nguyễn Văn Ẩn Danh",
   );
+
+  // A position hit names its company and itself, so the screen opens that position.
+  for (const hit of openHits.filter((h) => h.id.startsWith("hit-pos-"))) {
+    opened.length = 0;
+    hit.onSelect();
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].length, 2);
+    assert.equal(`hit-pos-${opened[0][1]}`, hit.id);
+  }
+  assert.ok(openHits.some((h) => h.id === "hit-pos-pos-1"));
 
   // A total outage never throws, so quick routes stay usable, and says it could not read.
   const brokenSession = fakeSession(async () => {

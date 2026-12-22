@@ -19,6 +19,8 @@ import { describeRestore } from "../restore-summary";
 import { canOpenQuickPosition } from "./quick-create-flow";
 import { usePositionCommandRunner } from "./use-position-command-runner";
 import { usePositionDraft } from "./use-position-draft";
+import { usePositionFocus } from "./use-position-focus";
+import { usePositionOpenRequest } from "./use-position-open-request";
 import { usePositionQuickHandoff } from "./use-position-quick-handoff";
 import {
   archivePositionCommand,
@@ -38,6 +40,7 @@ import {
   RequestFailure,
   commands,
   draftStore,
+  type PositionOpenRequest,
   type SourceDraft,
 } from "./workspace-store";
 
@@ -47,12 +50,16 @@ export function usePositionWorkspace({
   companyId,
   archived,
   appearance,
+  openRequest,
+  onOpenRequestTaken,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
   companyId: string;
   archived: boolean;
   appearance: "authoring" | "reference";
+  openRequest: PositionOpenRequest | null;
+  onOpenRequestTaken: (() => void) | undefined;
 }) {
   const authority = staffAuthorityKey(session);
   const authorityMatches = staffAccessMatches(session, access);
@@ -323,6 +330,26 @@ export function usePositionWorkspace({
     };
   }, []);
 
+  usePositionOpenRequest({
+    openRequest,
+    onOpenRequestTaken,
+    companyId,
+    selectionLocked,
+    selected,
+    loading,
+    dirty: draft.dirty || draft.aiDraft !== null,
+    restoredRef: restored,
+    focusSelectedHeadingRef,
+    onBlocked: setMessage,
+    onOpen: (id) => {
+      resetEditorState();
+      resetStatusBanners();
+      setDeferredQuickNotice(null);
+      selectQuickPosition(id);
+    },
+    onRefresh: refresh,
+  });
+
   const load = useCallback(async () => {
     if (!canRead) {
       setPage(null);
@@ -417,59 +444,18 @@ export function usePositionWorkspace({
     };
   }, [load, serial]);
 
-  useEffect(() => {
-    if (!focusSelectedHeadingRef.current || selected === null) return;
-    if (appearance === "reference") {
-      const frame = requestAnimationFrame(() => {
-        const root = workspaceRootRef.current;
-        if (!root) return;
-        const heading = root.querySelector<HTMLElement>(
-          "[data-position-detail-heading]",
-        );
-        if (heading) {
-          heading.tabIndex = -1;
-          heading.focus();
-          if (!loading && position?.id === selected) {
-            focusSelectedHeadingRef.current = false;
-          }
-        }
-      });
-      return () => {
-        cancelAnimationFrame(frame);
-      };
-    }
-    if (loading || position?.id !== selected) return;
-    const frame = requestAnimationFrame(() => {
-      if (authoringPositionHeadingRef.current) {
-        authoringPositionHeadingRef.current.focus();
-        focusSelectedHeadingRef.current = false;
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [appearance, selected, position, loading]);
-
-  useEffect(() => {
-    if (
-      selected ||
-      loading ||
-      !focusCreation.current ||
-      (appearance === "reference" && !manualCreateOpen)
-    ) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      const input = creationFormRef.current?.querySelector("input");
-      if (input && !input.disabled) {
-        input.focus();
-        focusCreation.current = false;
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [selected, loading, appearance, manualCreateOpen]);
+  usePositionFocus({
+    appearance,
+    selected,
+    position,
+    loading,
+    manualCreateOpen,
+    workspaceRootRef,
+    authoringPositionHeadingRef,
+    creationFormRef,
+    focusSelectedHeadingRef,
+    focusCreationRef: focusCreation,
+  });
 
   async function more(kind: "jd" | "source" | "rubric") {
     if (!selected || loading || runner.busy || runner.uncertain) return;

@@ -25,7 +25,10 @@ import {
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
 } from "./workspace-notices";
-import type { PositionCompanyHeader } from "./workspace-store";
+import type {
+  PositionCompanyHeader,
+  PositionOpenRequest,
+} from "./workspace-store";
 
 export {
   keepQuickPositionFailure,
@@ -35,6 +38,7 @@ export {
   quickPositionFailure,
   trackQuickPositionRun,
   type PositionCompanyHeader,
+  type PositionOpenRequest,
   type QuickPositionProgress,
 } from "./workspace-store";
 
@@ -45,6 +49,8 @@ export function PositionWorkspace({
   archived,
   appearance = "authoring",
   companyHeader,
+  openRequest = null,
+  onOpenRequestTaken,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
@@ -52,6 +58,8 @@ export function PositionWorkspace({
   archived: boolean;
   appearance?: "authoring" | "reference";
   companyHeader?: PositionCompanyHeader | undefined;
+  openRequest?: PositionOpenRequest | null | undefined;
+  onOpenRequestTaken?: (() => void) | undefined;
 }) {
   const idPrefix = useId();
   const ws = usePositionWorkspace({
@@ -60,6 +68,8 @@ export function PositionWorkspace({
     companyId,
     archived,
     appearance,
+    openRequest,
+    onOpenRequestTaken,
   });
 
   const companyHeaderRow =

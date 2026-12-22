@@ -22,6 +22,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { staffLabels, type StaffRoute } from "@cv/ui/reference/StaffFrame";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
+import type { PositionOpenRequest } from "./positions/workspace";
 import { CompanyLogin } from "./companies/login";
 import { FirstRunSetup } from "./companies/setup";
 import { FirstRunModels } from "./companies/first-run-models";
@@ -145,6 +146,21 @@ function Shell() {
   const { resolvedTheme, updatePreferences } = useDisplayPreferences();
   const blindOn = useBlindScoring();
   const [navigation, setNavigation] = useState(readRoute);
+  const [positionRequest, setPositionRequest] =
+    useState<PositionOpenRequest | null>(null);
+  const clearPositionRequest = useCallback(() => {
+    setPositionRequest(null);
+  }, []);
+  // A request nobody took is dropped once the user goes somewhere else.
+  useEffect(() => {
+    setPositionRequest((request) =>
+      request !== null &&
+      navigation.page === "positions" &&
+      navigation.companyId === request.companyId
+        ? request
+        : null,
+    );
+  }, [navigation]);
   const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [firstRunModels, setFirstRunModels] = useState(false);
@@ -308,8 +324,9 @@ function Shell() {
       openCandidate: (candidateId) => {
         go(candidateHash(candidateId));
       },
-      openPosition: (companyId) => {
+      openPosition: (companyId, positionId) => {
         go(companyHash("positions", companyId));
+        setPositionRequest({ companyId, positionId });
       },
       openCompany: (companyId) => {
         go(companyHash("companies", companyId));
@@ -534,6 +551,8 @@ function Shell() {
                 access={access}
                 showIdentity={false}
                 presentation="positions"
+                positionRequest={positionRequest}
+                onPositionRequestTaken={clearPositionRequest}
                 selectedId={navigation.companyId}
                 onSelect={selectCompany}
               />

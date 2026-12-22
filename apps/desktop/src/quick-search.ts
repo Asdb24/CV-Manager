@@ -6,7 +6,7 @@ import { candidateName } from "./applications/blind";
 
 export type QuickSearchNavigation = {
   openCandidate: (candidateId: string) => void;
-  openPosition: (companyId: string) => void;
+  openPosition: (companyId: string, positionId: string) => void;
   openCompany: (companyId: string) => void;
   openReview: (applicationId: string) => void;
 };
@@ -190,7 +190,7 @@ export async function fetchQuickSearchHits(
         title: row.position_title,
         subtitle: row.company_name,
         onSelect: () => {
-          navigation.openPosition(row.company_id);
+          navigation.openPosition(row.company_id, row.position_id);
         },
       });
     }
@@ -236,7 +236,7 @@ export async function fetchQuickSearchHits(
           title: pos.title,
           subtitle: companyNames.get(pos.company_id) ?? comp.name,
           onSelect: () => {
-            navigation.openPosition(pos.company_id);
+            navigation.openPosition(pos.company_id, pos.id);
           },
         });
       }

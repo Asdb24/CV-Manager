@@ -2,7 +2,10 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "./access";
-import { PositionWorkspace } from "../positions/workspace";
+import {
+  PositionWorkspace,
+  type PositionOpenRequest,
+} from "../positions/workspace";
 import { pendingCompanyCommand } from "./commands";
 import { CompanyDetailCard } from "./detail-card";
 import { CompanyEditorDialogs } from "./editor-dialogs";
@@ -22,6 +25,8 @@ export function CompanyWorkspace({
   blocked,
   presentation = "companies",
   onCreatePosition,
+  positionRequest,
+  onPositionRequestTaken,
 }: {
   session: MemorySessionState;
   access: DesktopAccess;
@@ -30,6 +35,8 @@ export function CompanyWorkspace({
   blocked: boolean;
   presentation?: "companies" | "positions";
   onCreatePosition?: ((companyId: string) => void) | undefined;
+  positionRequest?: PositionOpenRequest | null | undefined;
+  onPositionRequestTaken?: (() => void) | undefined;
 }) {
   const {
     roleAccess,
@@ -168,6 +175,8 @@ export function CompanyWorkspace({
                   access={roleAccess}
                   companyId={company.id}
                   archived={company.archived_at !== null}
+                  openRequest={positionRequest}
+                  onOpenRequestTaken={onPositionRequestTaken}
                   appearance={
                     presentation === "positions" ? "reference" : "authoring"
                   }

@@ -3160,3 +3160,39 @@ test("a dialog removed mid-run while the workspace stays shows the created posit
   expect(positionPosts()).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test("a quick-search result opens its position, in this company or another, and asks before dropping a draft", async ({
+  page,
+}) => {
+  const { errors } = await mountWorkspace(page, {
+    companyId: "comp-alpha",
+    permissions: ["position.read", "position.write"],
+    appearance: "reference",
+    role: "recruiter",
+  });
+  const open = (companyId: string, positionId: string) =>
+    page.evaluate(
+      ([company, position]) => {
+        window.quickPositionProbe.openPosition(company, position);
+      },
+      [companyId, positionId] as const,
+    );
+  const heading = (name: string) =>
+    page.getByRole("article").getByRole("heading", { name, exact: true });
+
+  await open("comp-alpha", "pos-alpha-1");
+  await expect(heading("Vị trí hiện có Alpha")).toBeFocused();
+
+  // Another company: the workspace opens on that position, not on its list.
+  await open("comp-beta", "pos-beta-1");
+  await expect(heading("Vị trí hiện có Công ty Beta")).toBeFocused();
+
+  // Coming back restores the unsaved draft; keeping it keeps its position too.
+  const jd = page.getByRole("textbox", { name: "Nội dung JD", exact: true });
+  await jd.fill("JD đang soạn dở.");
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await open("comp-beta", "pos-other");
+  await expect(jd).toHaveValue("JD đang soạn dở.");
+  await expect(heading("Vị trí hiện có Công ty Beta")).toBeVisible();
+  expect(errors).toEqual([]);
+});

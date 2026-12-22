@@ -23,6 +23,9 @@ import type {
 
 export type { QuickPositionProgress };
 
+/** One request to open a position, such as a quick-search result; each request is a new object. */
+export type PositionOpenRequest = { companyId: string; positionId: string };
+
 export interface PositionCompanyHeader {
   name: string;
   hint: string;

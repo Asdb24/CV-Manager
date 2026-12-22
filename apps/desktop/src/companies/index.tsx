@@ -5,6 +5,7 @@ import { CompanyLogin } from "./login";
 import { CompanyWorkspace } from "./workspace";
 import { staffRoleLabel } from "../format";
 import { staffLabel } from "../accounts/view";
+import type { PositionOpenRequest } from "../positions/workspace";
 import "./style.css";
 
 export function CompanyArea({
@@ -14,6 +15,8 @@ export function CompanyArea({
   showIdentity = true,
   presentation = "companies",
   onCreatePosition,
+  positionRequest,
+  onPositionRequestTaken,
 }: {
   access: DesktopAccess;
   selectedId: string | null;
@@ -21,6 +24,8 @@ export function CompanyArea({
   showIdentity?: boolean;
   presentation?: "companies" | "positions";
   onCreatePosition?: ((companyId: string) => void) | undefined;
+  positionRequest?: PositionOpenRequest | null | undefined;
+  onPositionRequestTaken?: (() => void) | undefined;
 }) {
   const snapshot = useSyncExternalStore(
     access.subscribe,
@@ -62,6 +67,8 @@ export function CompanyArea({
         blocked={!!snapshot.message}
         presentation={presentation}
         onCreatePosition={onCreatePosition}
+        positionRequest={positionRequest}
+        onPositionRequestTaken={onPositionRequestTaken}
       />
     </>
   );
