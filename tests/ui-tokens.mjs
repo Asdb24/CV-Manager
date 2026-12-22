@@ -1766,6 +1766,28 @@ test("the live sidebar's current item keeps its label readable in every theme", 
   // Light keeps its exact grey.
   const light = liveNavigationThemes().find((theme) => theme.name === "light");
   assert.equal(parseCssColor(light.selection).join(","), "236,238,242");
+
+  // Desktop enables v2 palette on <html> and applies v2 .live-workspace overrides to .cv-shell too.
+  assert.match(
+    readRepoFile("apps/desktop/index.html"),
+    /<html\b[^>]*\bdata-ui="v2"/u,
+    'apps/desktop/index.html must opt into data-ui="v2"',
+  );
+  for (const [atContext, selector] of [
+    [null, 'html[data-ui="v2"].dark .cv-shell'],
+    [null, 'html[data-ui="v2"].high-contrast .cv-shell'],
+    [null, 'html[data-ui="v2"].dark.high-contrast .cv-shell'],
+    ["@media (prefers-contrast: more)", 'html[data-ui="v2"] .cv-shell'],
+    ["@media (prefers-contrast: more)", 'html[data-ui="v2"].dark .cv-shell'],
+  ]) {
+    assert(
+      tokenRules.some(
+        (rule) =>
+          rule.atContext === atContext && rule.selectors.includes(selector),
+      ),
+      `tokens.css must scope ${selector} (${atContext ?? "top"}) alongside .live-workspace`,
+    );
+  }
 });
 
 test("a changed row in the assessment comparison keeps its text readable in every theme", () => {

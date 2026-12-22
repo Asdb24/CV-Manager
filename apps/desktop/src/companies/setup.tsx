@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 import { IconLoader2, IconShieldCheck } from "@tabler/icons-react";
-import { BrandMark } from "@cv/ui/reference/BrandAssets";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Checkbox } from "@cv/ui/reference/components/ui/checkbox";
-import { Input } from "@cv/ui/reference/components/ui/input";
+import { BrandLogo } from "@cv/ui/components/BrandLogo";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent } from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import { DEFAULT_PASSWORD_LIMITS } from "../accounts/password-change";
 import type { AccessSnapshot, DesktopAccess } from "./access";
-
-/** The installed policy's bounds; the server still decides (PASSWORD_POLICY). */
-const PASSWORD_MIN = 15;
 
 /**
  * First run of an installed copy: name the agency and create its first administrator. The
@@ -20,203 +20,294 @@ export function FirstRunSetup({
 }: {
   access: DesktopAccess;
   snapshot: AccessSnapshot;
-  onCreated?: () => void;
+  onCreated?: (() => void) | undefined;
 }) {
   const [agency, setAgency] = useState("");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [synthetic, setSynthetic] = useState(false);
-  // Errors are told once the person leaves a field, never while they type: a short password
-  // after leaving it, and two passwords that differ after leaving either once both are
-  // typed. A fix clears the message at once.
+  // Errors are told once the person leaves a field, never while they type: an invalid
+  // password length after leaving it, and two passwords that differ after leaving either
+  // once both are typed. A fix clears the message at once.
   const [passwordLeft, setPasswordLeft] = useState(false);
   const [mismatchShown, setMismatchShown] = useState(false);
   const id = useId();
-  const short =
-    passwordLeft && password !== "" && password.length < PASSWORD_MIN;
+
+  const limits = access.passwordLimits ?? DEFAULT_PASSWORD_LIMITS;
+  const minChars = limits.password_min_characters;
+  const maxChars = limits.password_max_characters;
+  const passwordLength = Array.from(password).length;
+  const tooShort = passwordLength < minChars;
+  const tooLong = passwordLength > maxChars;
+  const passwordInvalid =
+    passwordLeft && password !== "" && (tooShort || tooLong);
+
   const checkMatch = () => {
     setMismatchShown(repeat !== "" && repeat !== password);
   };
+
   const missing = [
     agency.trim() === "" && "tên cơ quan",
     login === "" && "tên đăng nhập",
-    password.length < PASSWORD_MIN &&
-      `mật khẩu từ ${String(PASSWORD_MIN)} ký tự`,
+    tooShort && `mật khẩu từ ${String(minChars)} ký tự`,
+    tooLong && `mật khẩu tối đa ${String(maxChars)} ký tự`,
     (repeat === "" || repeat !== password) && "nhập lại đúng mật khẩu",
     !synthetic && "đánh dấu ô xác nhận dữ liệu tổng hợp",
   ].filter((item): item is string => typeof item === "string");
+
   const ready =
     !snapshot.pending &&
     agency.trim() !== "" &&
     login !== "" &&
-    password.length >= PASSWORD_MIN &&
+    !tooShort &&
+    !tooLong &&
     repeat === password &&
     synthetic;
+
   return (
-    <main
-      id="workspace-main"
-      tabIndex={-1}
-      className="company-login signin-scene"
+    <div
+      data-cv-screen=""
+      className="mx-auto flex w-full max-w-5xl flex-1 items-center py-1"
       aria-label="Thiết lập lần đầu"
     >
-      <section className="signin-story" aria-labelledby={`${id}-story`}>
-        <span className="signin-label company-login-brand">
-          <BrandMark size={38} />
-          Lần đầu mở ứng dụng
-        </span>
-        <h1 id={`${id}-story`} tabIndex={-1}>
-          Tạo không gian
-          <br />
-          làm việc trên máy này.
-        </h1>
-        <p>
-          Dữ liệu được lưu riêng trên máy và tài khoản Windows này, không gửi
-          lên mạng. Tài khoản tạo ở đây là quản trị viên: thêm nhân viên, quản
-          lý chính sách và xóa dữ liệu theo yêu cầu.
-        </p>
-        <div className="signin-assurance">
-          <IconShieldCheck aria-hidden="true" />
-          <span>
-            Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị
-            viên duy nhất.
-          </span>
-        </div>
-      </section>
-      <section className="signin-side" aria-labelledby={`${id}-heading`}>
-        <form
-          className="signin-form company-login-form"
-          aria-label="Tạo quản trị viên đầu tiên"
-          aria-busy={snapshot.pending}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!ready) return;
-            const request = access.setup(agency.trim(), login, password);
-            void request.then((created) => {
-              if (created) onCreated?.();
-            });
-          }}
+      <div className="cv-shell-view-enter grid w-full grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
+        <section
+          aria-labelledby={`${id}-story`}
+          className="flex min-w-0 flex-col justify-center rounded-[var(--radius-card)] border border-[var(--brand-mark)]/25 bg-card p-5 shadow-[var(--shadow-panel)] sm:p-6 dark:border-border"
         >
-          <h2 id={`${id}-heading`}>Thiết lập lần đầu</h2>
-          <p>Bước này chỉ làm một lần.</p>
-          <div className="signin-field">
-            <label htmlFor={`${id}-agency`}>Tên cơ quan</label>
-            <Input
-              id={`${id}-agency`}
-              value={agency}
-              maxLength={200}
-              required
-              disabled={snapshot.pending}
-              onChange={(event) => {
-                setAgency(event.target.value);
-              }}
-            />
+          <div className="space-y-5">
+            <div className="inline-flex items-center gap-3">
+              <BrandLogo size="md" />
+              <div className="min-w-0">
+                <p className="m-0 text-base font-bold text-foreground">
+                  CV Manager
+                </p>
+                <p className="m-0 text-xs font-medium text-muted-foreground">
+                  Lần đầu mở ứng dụng
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <h1
+                id={`${id}-story`}
+                tabIndex={-1}
+                className="text-2xl font-bold leading-tight text-foreground sm:text-3xl"
+              >
+                Tạo không gian làm việc trên máy này.
+              </h1>
+              <p className="max-w-[44ch] text-sm leading-relaxed text-muted-foreground">
+                Dữ liệu được lưu riêng trên máy và tài khoản Windows này, không
+                gửi lên mạng. Tài khoản tạo ở đây là quản trị viên: thêm nhân
+                viên, quản lý chính sách và xóa dữ liệu theo yêu cầu.
+              </p>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-[var(--radius)] border border-warning/35 bg-warning-soft p-3.5 text-xs leading-relaxed text-foreground">
+              <IconShieldCheck
+                className="mt-0.5 size-5 shrink-0 text-warning"
+                aria-hidden="true"
+              />
+              <span>
+                Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản
+                trị viên duy nhất.
+              </span>
+            </div>
           </div>
-          <div className="signin-field">
-            <label htmlFor={`${id}-user`}>
-              Tên đăng nhập của quản trị viên
-            </label>
-            <Input
-              id={`${id}-user`}
-              value={login}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-describedby={`${id}-user-help`}
-              required
-              disabled={snapshot.pending}
-              onChange={(event) => {
-                setLogin(event.target.value.toLowerCase());
+        </section>
+
+        <Card className="flex min-w-0 flex-col justify-center shadow-[var(--shadow-panel)]">
+          <CardContent className="p-5 sm:p-6">
+            <form
+              className="space-y-3"
+              aria-label="Tạo quản trị viên đầu tiên"
+              aria-busy={snapshot.pending}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!ready) return;
+                const request = access.setup(agency.trim(), login, password);
+                void request.then((created) => {
+                  if (created) onCreated?.();
+                });
               }}
-            />
-            <small id={`${id}-user-help`}>
-              Chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.
-            </small>
-          </div>
-          <div className="signin-field">
-            <label htmlFor={`${id}-password`}>Mật khẩu</label>
-            <Input
-              id={`${id}-password`}
-              type="password"
-              value={password}
-              autoComplete="new-password"
-              aria-describedby={`${id}-password-help`}
-              aria-invalid={short}
-              required
-              disabled={snapshot.pending}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                if (event.target.value === repeat) setMismatchShown(false);
-              }}
-              onBlur={() => {
-                setPasswordLeft(true);
-                if (repeat !== "") checkMatch();
-              }}
-            />
-            <small id={`${id}-password-help`}>
-              Ít nhất {PASSWORD_MIN} ký tự. Một câu dễ nhớ là lựa chọn tốt.
-            </small>
-          </div>
-          <div className="signin-field">
-            <label htmlFor={`${id}-repeat`}>Nhập lại mật khẩu</label>
-            <Input
-              id={`${id}-repeat`}
-              type="password"
-              value={repeat}
-              autoComplete="new-password"
-              aria-invalid={mismatchShown}
-              aria-describedby={`${id}-repeat-error`}
-              required
-              disabled={snapshot.pending}
-              onChange={(event) => {
-                setRepeat(event.target.value);
-                if (event.target.value === password) setMismatchShown(false);
-              }}
-              onBlur={checkMatch}
-            />
-            {/* Stays in the page so the message is said when it appears, without
-                interrupting: it appears only after the field is left. */}
-            <small id={`${id}-repeat-error`} aria-live="polite">
-              {mismatchShown ? "Hai mật khẩu chưa khớp." : ""}
-            </small>
-          </div>
-          <label className="setup-attestation" htmlFor={`${id}-synthetic`}>
-            <Checkbox
-              id={`${id}-synthetic`}
-              checked={synthetic}
-              disabled={snapshot.pending}
-              onCheckedChange={(checked) => {
-                setSynthetic(checked === true);
-              }}
-            />
-            <span>
-              Tôi hiểu bản này chỉ dùng cho dữ liệu tổng hợp, không dùng cho hồ
-              sơ ứng viên thật.
-            </span>
-          </label>
-          {snapshot.message && <p role="alert">{snapshot.message}</p>}
-          {!snapshot.pending && missing.length > 0 && (
-            <p id={`${id}-missing`} className="setup-missing">
-              Còn thiếu: {missing.join(", ")}.
-            </p>
-          )}
-          <Button
-            className="signin-submit"
-            type="submit"
-            disabled={!ready}
-            aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
-          >
-            {snapshot.pending ? (
-              <>
-                <IconLoader2 className="pending-spinner" aria-hidden="true" />
-                Đang tạo…
-              </>
-            ) : (
-              "Tạo và đăng nhập"
-            )}
-          </Button>
-        </form>
-      </section>
-    </main>
+            >
+              <div>
+                <h2
+                  id={`${id}-heading`}
+                  className="m-0 text-xl font-bold text-foreground"
+                >
+                  Thiết lập lần đầu
+                </h2>
+                <p className="mt-0.5 mb-0 text-sm text-muted-foreground">
+                  Bước này chỉ làm một lần.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-agency`}>Tên cơ quan</Label>
+                <Input
+                  id={`${id}-agency`}
+                  value={agency}
+                  maxLength={200}
+                  required
+                  disabled={snapshot.pending}
+                  onChange={(event) => {
+                    setAgency(event.target.value);
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-user`}>
+                  Tên đăng nhập của quản trị viên
+                </Label>
+                <Input
+                  id={`${id}-user`}
+                  value={login}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-describedby={`${id}-user-help`}
+                  required
+                  disabled={snapshot.pending}
+                  onChange={(event) => {
+                    setLogin(event.target.value.toLowerCase());
+                  }}
+                />
+                <p
+                  id={`${id}-user-help`}
+                  className="m-0 text-xs text-muted-foreground"
+                >
+                  Chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-password`}>Mật khẩu</Label>
+                <Input
+                  id={`${id}-password`}
+                  type="password"
+                  value={password}
+                  autoComplete="new-password"
+                  aria-describedby={`${id}-password-help`}
+                  aria-invalid={passwordInvalid}
+                  required
+                  disabled={snapshot.pending}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (event.target.value === repeat) setMismatchShown(false);
+                  }}
+                  onBlur={() => {
+                    setPasswordLeft(true);
+                    if (repeat !== "") checkMatch();
+                  }}
+                />
+                <p
+                  id={`${id}-password-help`}
+                  className="m-0 text-xs text-muted-foreground"
+                >
+                  Từ {minChars} đến {maxChars} ký tự. Một câu dễ nhớ là lựa chọn
+                  tốt.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor={`${id}-repeat`}>Nhập lại mật khẩu</Label>
+                <Input
+                  id={`${id}-repeat`}
+                  type="password"
+                  value={repeat}
+                  autoComplete="new-password"
+                  aria-invalid={mismatchShown}
+                  aria-describedby={`${id}-repeat-error`}
+                  required
+                  disabled={snapshot.pending}
+                  onChange={(event) => {
+                    setRepeat(event.target.value);
+                    if (event.target.value === password)
+                      setMismatchShown(false);
+                  }}
+                  onBlur={checkMatch}
+                />
+                {/* Stays in the page so the message is said when it appears, without
+                    interrupting: it appears only after the field is left. */}
+                <p
+                  id={`${id}-repeat-error`}
+                  aria-live="polite"
+                  className={
+                    mismatchShown
+                      ? "m-0 text-xs font-semibold text-destructive-soft-fg"
+                      : "sr-only"
+                  }
+                >
+                  {mismatchShown ? "Hai mật khẩu chưa khớp." : ""}
+                </p>
+              </div>
+
+              <label
+                htmlFor={`${id}-synthetic`}
+                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-border bg-muted/50 p-2.5 text-sm text-foreground"
+              >
+                <Checkbox
+                  id={`${id}-synthetic`}
+                  className="mt-0.5"
+                  checked={synthetic}
+                  disabled={snapshot.pending}
+                  onCheckedChange={(checked) => {
+                    setSynthetic(checked === true);
+                  }}
+                />
+                <span>
+                  Tôi hiểu bản này chỉ dùng cho dữ liệu tổng hợp, không dùng cho
+                  hồ sơ ứng viên thật.
+                </span>
+              </label>
+
+              {snapshot.message && (
+                <p
+                  role="alert"
+                  className="m-0 break-words rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+                >
+                  {snapshot.message}
+                </p>
+              )}
+
+              {!snapshot.pending && missing.length > 0 && (
+                <p
+                  id={`${id}-missing`}
+                  className="m-0 text-xs text-muted-foreground"
+                >
+                  Còn thiếu: {missing.join(", ")}.
+                </p>
+              )}
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={!ready}
+                  aria-describedby={
+                    missing.length > 0 ? `${id}-missing` : undefined
+                  }
+                >
+                  {snapshot.pending ? (
+                    <>
+                      <IconLoader2
+                        className="size-4 motion-safe:animate-spin"
+                        aria-hidden="true"
+                      />
+                      Đang tạo…
+                    </>
+                  ) : (
+                    "Tạo và đăng nhập"
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }

@@ -1,249 +1,227 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IconArrowRight,
-  IconChartBar,
-  IconBriefcase2,
-  IconBuilding,
-  IconInfoCircle,
-  IconUserCircle,
-  IconUsers,
+  IconClipboardCheck,
+  IconPlus,
+  IconUserPlus,
 } from "@tabler/icons-react";
-import type { StaffRoute } from "@cv/ui/reference/StaffFrame";
-import { ReportRepository, type ReportSummary } from "@cv/api-client/report";
+import {
+  ReportRepository,
+  ReportRequestError,
+  type ReportCursor,
+  type ReportRow,
+} from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import "./overview.css";
+import type { StaffRoute } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
+import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import {
+  AnalyticsSection,
+  MetricsStrip,
+  type SummaryState,
+} from "./overview/metrics-strip";
+import {
+  PendingQueueCard,
+  isPendingRow,
+  type RowsState,
+} from "./overview/pending-queue";
+import { WorkflowGuide } from "./overview/workflow-guide";
 
 export type OverviewDeskProps = {
   session: MemorySessionState | undefined;
   navigate: (route: StaffRoute) => void;
-  account: string;
-  role: string;
-  connection: string;
+  openReview: (applicationId: string) => void;
+  onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
 };
 
-type Figures =
-  | { kind: "loading" }
-  | { kind: "ready"; summary: ReportSummary }
-  | { kind: "failed" };
-
-/** Agency-wide counts from the report summary; nothing is shown as 0 when unread. */
-function OverviewFigures({
-  session,
-  navigate,
-}: {
-  session: MemorySessionState;
-  navigate: (route: StaffRoute) => void;
-}) {
-  const id = useId();
-  const [figures, setFigures] = useState<Figures>({ kind: "loading" });
-  useEffect(() => {
-    const controller = new AbortController();
-    new ReportRepository(session)
-      .summary({ companyId: null, positionId: null }, controller.signal)
-      .then(
-        (summary) => {
-          setFigures({ kind: "ready", summary });
-        },
-        () => {
-          if (!controller.signal.aborted) setFigures({ kind: "failed" });
-        },
-      );
-    return () => {
-      controller.abort();
-    };
-  }, [session]);
-  const summary = figures.kind === "ready" ? figures.summary : null;
-  return (
-    <section
-      className="overview-desk-figures"
-      aria-labelledby={`${id}-figures`}
-    >
-      <div className="overview-desk-section-heading">
-        <h2 id={`${id}-figures`}>Số liệu hồ sơ</h2>
-      </div>
-      {figures.kind === "loading" && (
-        <p role="status" className="overview-desk-figures-note">
-          Đang đọc số liệu…
-        </p>
-      )}
-      {figures.kind === "failed" && (
-        <p role="status" className="overview-desk-figures-note">
-          Chưa đọc được số liệu. Mở mục Báo cáo để thử lại.
-        </p>
-      )}
-      {summary && (
-        <dl className="overview-desk-figure-list">
-          <div>
-            <dt>Hồ sơ ứng tuyển</dt>
-            <dd>{summary.applications}</dd>
-          </div>
-          <div>
-            <dt>Có tổng điểm đã chấm</dt>
-            <dd>{summary.assessments.scored}</dd>
-          </div>
-          <div>
-            <dt>Chưa chấm</dt>
-            <dd>{summary.assessments.not_assessed}</dd>
-          </div>
-          <div>
-            <dt>Có tiêu chí Chưa rõ</dt>
-            <dd>{summary.assessments.total_unknown}</dd>
-          </div>
-          <div>
-            <dt>Đang phỏng vấn</dt>
-            <dd>{summary.stages.interview}</dd>
-          </div>
-          <div>
-            <dt>Đã tuyển</dt>
-            <dd>{summary.stages.hired}</dd>
-          </div>
-        </dl>
-      )}
-      {summary && summary.assessments.not_assessed > 0 && (
-        <p className="overview-desk-figures-note">
-          Để chấm, mở Ứng viên, chọn hồ sơ, rồi bấm “Mở màn hình đánh giá”.
-        </p>
-      )}
-      <Button
-        type="button"
-        variant="link"
-        onClick={() => {
-          navigate("reports");
-        }}
-      >
-        <IconChartBar size={16} aria-hidden="true" />
-        Xem báo cáo
-        <IconArrowRight size={16} aria-hidden="true" />
-      </Button>
-    </section>
-  );
-}
-
-/** Navigation, session context and agency-wide counts read by the authenticated host. */
+/**
+ * Staff Overview Dashboard shared across all roles: guided workflow, report-scoped KPIs,
+ * stage/evaluation donuts, and pending review queue. Never fabricates 0 on 403 or Unknown.
+ */
 export function OverviewDesk({
   session,
   navigate,
-  account,
-  role,
-  connection,
+  openReview,
+  onSummaryLoaded,
 }: OverviewDeskProps) {
-  const id = useId();
+  const [attempt, setAttempt] = useState(0);
+  const [summaryState, setSummaryState] = useState<SummaryState>({
+    kind: "loading",
+  });
+  const [rowsState, setRowsState] = useState<RowsState>({ kind: "loading" });
+
+  const onSummaryLoadedRef = useRef(onSummaryLoaded);
+  onSummaryLoadedRef.current = onSummaryLoaded;
+
+  useEffect(() => {
+    if (!session) return;
+    const controller = new AbortController();
+    const repo = new ReportRepository(session);
+    const scope = { companyId: null, positionId: null };
+
+    setSummaryState({ kind: "loading" });
+    setRowsState({ kind: "loading" });
+
+    void repo.summary(scope, controller.signal).then(
+      (summary) => {
+        if (controller.signal.aborted) return;
+        setSummaryState({ kind: "ready", summary });
+        onSummaryLoadedRef.current?.(summary.assessments.not_assessed);
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ReportRequestError && error.status === 403) {
+          setSummaryState({ kind: "forbidden" });
+          onSummaryLoadedRef.current?.(0);
+          return;
+        }
+        setSummaryState({
+          kind: "failed",
+          message:
+            error instanceof ReportRequestError
+              ? error.detail
+              : "Chưa đọc được số liệu. Kiểm tra kết nối hoặc mở mục Báo cáo để thử lại.",
+        });
+      },
+    );
+
+    void (async () => {
+      try {
+        const collected: ReportRow[] = [];
+        let after: ReportCursor | null = null;
+        // Fetch up to 3 pages (bounded) so unassessed rows sorted at the end are included.
+        for (let step = 0; step < 3; step += 1) {
+          const page = await repo.page(scope, {
+            sort: "total_desc",
+            after,
+            limit: 25,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return;
+          collected.push(...page.items);
+          after = page.next_after;
+          const pendingFound = collected.filter(isPendingRow).length;
+          if (!after || pendingFound >= 5) break;
+        }
+        if (!controller.signal.aborted) {
+          setRowsState({ kind: "ready", rows: collected });
+        }
+      } catch (error: unknown) {
+        if (controller.signal.aborted) return;
+        if (error instanceof ReportRequestError && error.status === 403) {
+          setRowsState({ kind: "forbidden" });
+          return;
+        }
+        setRowsState({
+          kind: "failed",
+          message:
+            error instanceof ReportRequestError
+              ? error.detail
+              : "Chưa tải được danh sách hồ sơ đang chờ chấm.",
+        });
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [session, attempt]);
+
+  const summary = summaryState.kind === "ready" ? summaryState.summary : null;
+  const rows = useMemo(
+    () => (rowsState.kind === "ready" ? rowsState.rows : []),
+    [rowsState],
+  );
+  const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
+  const firstPending = pendingRows[0] ?? null;
+  const bothForbidden =
+    summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
+
+  const handleRetry = () => {
+    setAttempt((value) => value + 1);
+  };
+
   return (
-    <div className="overview-desk">
-      <header className="overview-desk-heading">
-        <h1 tabIndex={-1}>Tổng quan</h1>
-        <p>
-          Mở hồ sơ hoặc chuẩn bị thông tin tuyển dụng cho công việc tiếp theo.
-        </p>
-      </header>
-
-      <div className="overview-desk-layout">
-        <section className="overview-desk-work" aria-labelledby={`${id}-work`}>
-          <div className="overview-desk-section-heading">
-            <h2 id={`${id}-work`}>Hồ sơ và tuyển dụng</h2>
-          </div>
-          <ul className="overview-desk-worklist">
-            <li className="overview-desk-primary">
-              <IconUsers size={28} stroke={1.75} aria-hidden="true" />
-              <div className="overview-desk-primary-copy">
-                <h3>Hồ sơ ứng viên</h3>
-                <p>
-                  Xem thông tin và lịch sử của hồ sơ bạn được phép truy cập.
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    navigate("candidates");
-                  }}
-                >
-                  Xem ứng viên
-                  <IconArrowRight size={18} aria-hidden="true" />
-                </Button>
-              </div>
-            </li>
-            <li className="overview-desk-workrow">
-              <IconBuilding size={20} stroke={1.5} aria-hidden="true" />
-              <div className="overview-desk-row-copy">
-                <Button
-                  type="button"
-                  variant="link"
-                  onClick={() => {
-                    navigate("companies");
-                  }}
-                >
-                  Xem công ty
-                  <IconArrowRight size={16} aria-hidden="true" />
-                </Button>
-                <p>Xem doanh nghiệp và thông tin liên hệ.</p>
-              </div>
-            </li>
-            <li className="overview-desk-workrow">
-              <IconBriefcase2 size={20} stroke={1.5} aria-hidden="true" />
-              <div className="overview-desk-row-copy">
-                <Button
-                  type="button"
-                  variant="link"
-                  onClick={() => {
-                    navigate("positions");
-                  }}
-                >
-                  Quản lý vị trí tuyển dụng
-                  <IconArrowRight size={16} aria-hidden="true" />
-                </Button>
-                <p>Chọn công ty, xem vị trí và bộ tiêu chí.</p>
-              </div>
-            </li>
-          </ul>
-        </section>
-
-        <aside
-          className="overview-desk-session"
-          aria-labelledby={`${id}-session`}
-        >
-          <div className="overview-desk-session-heading">
-            <IconUserCircle size={22} stroke={1.75} aria-hidden="true" />
-            <h2 id={`${id}-session`}>Phiên làm việc</h2>
-          </div>
-          <p className="overview-desk-session-intro">
-            Thông tin của phiên đang đăng nhập.
-          </p>
-          <dl className="overview-desk-session-facts">
-            <div>
-              <dt>Tài khoản</dt>
-              <dd>{account}</dd>
+    <div data-cv-screen="" className="cv-shell-view-enter space-y-5">
+      {/* Compact Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 tabIndex={-1} className="text-2xl font-bold text-foreground">
+            Tổng quan
+          </h1>
+          <InfoHint label="Nguyên tắc chấm điểm và thông tin trang Tổng quan">
+            <div className="space-y-1.5">
+              <p className="m-0">
+                Xem số lượng hồ sơ theo từng giai đoạn, kết quả đã chấm và các
+                hồ sơ đang chờ xử lý.
+              </p>
+              <p className="m-0">
+                Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ
+                để tham khảo và không được tính là điểm. Mức “Chưa rõ” không
+                được tính là 0.
+              </p>
             </div>
-            <div>
-              <dt>Vai trò</dt>
-              <dd>{role}</dd>
-            </div>
-            <div>
-              <dt>Dữ liệu</dt>
-              <dd>{connection}</dd>
-            </div>
-          </dl>
+          </InfoHint>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
-            type="button"
             variant="outline"
             onClick={() => {
-              navigate("settings");
+              navigate("positions");
             }}
           >
-            Xem cài đặt
+            <IconPlus className="size-4" aria-hidden="true" />
+            Tạo vị trí
           </Button>
-        </aside>
-      </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              navigate("candidates");
+            }}
+          >
+            <IconUserPlus className="size-4" aria-hidden="true" />
+            Quản lý ứng viên
+          </Button>
+          <Button
+            onClick={() => {
+              if (firstPending) {
+                openReview(firstPending.application_id);
+              } else {
+                navigate("review");
+              }
+            }}
+          >
+            <IconClipboardCheck className="size-4" aria-hidden="true" />
+            Chấm hồ sơ
+            <IconArrowRight className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </header>
 
-      {session && <OverviewFigures session={session} navigate={navigate} />}
+      {/* Collapsible 4-Step Guided Workflow */}
+      <WorkflowGuide summary={summary} navigate={navigate} />
 
-      <div className="overview-desk-availability">
-        <IconInfoCircle size={18} stroke={1.75} aria-hidden="true" />
-        <p>
-          Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để tham
-          khảo và không được tính là điểm. Mức “Chưa rõ” không được tính là 0.
-          Phân công hồ sơ cho từng nhân viên chưa có trong phiên bản này.
-        </p>
-      </div>
+      {/* Synchronized 4-Column Metric Strip */}
+      <MetricsStrip
+        summaryState={summaryState}
+        navigate={navigate}
+        onRetry={handleRetry}
+      />
+
+      {/* 12-Col Analytics Row: 6 cols Stage Donut + 6 cols Evaluation Donut */}
+      {summary && <AnalyticsSection summary={summary} />}
+
+      {/* Pending Assessment Queue (hidden when both summary and rows are 403) */}
+      {!bothForbidden && (
+        <PendingQueueCard
+          rowsState={rowsState}
+          rows={rows}
+          pendingRows={pendingRows}
+          navigate={navigate}
+          openReview={openReview}
+          onRetry={handleRetry}
+        />
+      )}
     </div>
   );
 }

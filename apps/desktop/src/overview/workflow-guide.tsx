@@ -37,7 +37,7 @@ export function WorkflowGuide({
     },
     {
       step: "2",
-      title: "Vị trí & Tiêu chí",
+      title: "Vị trí tuyển dụng",
       icon: IconBriefcase2,
       route: "positions" as const,
       badgeCount: 0,
@@ -107,7 +107,7 @@ export function WorkflowGuide({
                       onClick={() => {
                         navigate(item.route);
                       }}
-                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground shadow-[var(--shadow-xs)] transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-primary hover:bg-accent hover:text-accent-foreground hover:shadow-[var(--shadow-card)]"
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground shadow-[var(--shadow-xs)] transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-primary hover:bg-accent hover:text-accent-foreground hover:shadow-[var(--shadow-card)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       <span className="grid size-6 shrink-0 place-items-center rounded-[var(--radius-badge)] border border-[var(--brand-mark)]/30 bg-accent font-mono text-xs font-bold text-accent-foreground">
                         {item.step}
@@ -116,7 +116,7 @@ export function WorkflowGuide({
                         className="size-4 shrink-0 text-[var(--brand-text)]"
                         aria-hidden="true"
                       />
-                      <span className="whitespace-nowrap">{item.title}</span>
+                      <span className="truncate">{item.title}</span>
                       {item.badgeCount > 0 ? (
                         <Badge
                           variant="accent"

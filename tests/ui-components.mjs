@@ -419,6 +419,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
     /@source\s+"\.\.\/lib\/";/u,
     'reference/index.css must include @source "../lib/";',
   );
+  assert.match(
+    css,
+    /@source\s+"\.\.\/\.\.\/\.\.\/\.\.\/apps\/desktop\/src";/u,
+    'reference/index.css must include @source "../../../../apps/desktop/src";',
+  );
 
   const themeMatch = /@theme\s+inline\s*\{([\s\S]*?)\n\}/u.exec(css);
   assert(themeMatch, "reference/index.css must define an @theme inline block");
@@ -426,6 +431,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
 
   for (const mapping of [
     "--color-primary-hover: var(--primary-hover);",
+    "--color-brand-mark: var(--brand-mark);",
+    "--color-brand-text: var(--brand-text);",
+    "--color-brand-vivid: var(--brand-vivid);",
+    "--color-input-bg: var(--input-bg);",
+    "--color-control-border: var(--control-border);",
     "--color-success: var(--success);",
     "--color-success-soft: var(--success-soft);",
     "--color-success-soft-fg: var(--success-soft-fg);",
@@ -434,6 +444,11 @@ test("reference/index.css configures Tailwind scanning, @theme inline semantic c
     "--color-warning-soft-fg: var(--warning-soft-fg);",
     "--color-destructive-soft: var(--destructive-soft);",
     "--color-destructive-soft-fg: var(--destructive-soft-fg);",
+    "--radius-card: var(--radius-card);",
+    "--radius-badge: var(--radius-badge);",
+    "--shadow-card: var(--shadow-card);",
+    "--shadow-panel: var(--shadow-panel);",
+    "--shadow-dialog: var(--shadow-dialog);",
   ]) {
     assert(
       themeBlock.includes(mapping),
@@ -3125,16 +3140,59 @@ test("tokens.css rules are identical to main 720c7bf8 once the wrapper is remove
   const baselineRules = flattenCssRules(
     parseCssRules(fixtureBytes.toString("utf8")),
   );
+  // Normalize out the primitive focus wrapper and the 5 .cv-shell companion selectors
+  // added for the AppShell sidebar (outside .live-workspace), then assert every rule
+  // still matches main 720c7bf8.
+  const expectedShellCompanionSelectors = [
+    { context: "", selector: 'html[data-ui="v2"].dark .cv-shell' },
+    { context: "", selector: 'html[data-ui="v2"].high-contrast .cv-shell' },
+    {
+      context: "",
+      selector: 'html[data-ui="v2"].dark.high-contrast .cv-shell',
+    },
+    {
+      context: "@media (prefers-contrast: more)",
+      selector: 'html[data-ui="v2"] .cv-shell',
+    },
+    {
+      context: "@media (prefers-contrast: more)",
+      selector: 'html[data-ui="v2"].dark .cv-shell',
+    },
+  ];
+  const shellCompanionSet = new Set(
+    expectedShellCompanionSelectors.map(
+      ({ context, selector }) => `${context} | ${selector}`,
+    ),
+  );
   const strippedRules = flattenCssRules(
     parseCssRules(currentCss.split(CV_PRIMITIVE_WHERE).join("")),
   );
+  const matchedShellCompanions = new Set();
+  const normalizedRules = strippedRules.map((rule) => {
+    if (!rule.selectors) return rule;
+    const ctx = rule.context.join(" ");
+    const remaining = rule.selectors.filter((sel) => {
+      const key = `${ctx} | ${sel}`;
+      if (shellCompanionSet.has(key)) {
+        matchedShellCompanions.add(key);
+        return false;
+      }
+      return true;
+    });
+    return { ...rule, selectors: remaining };
+  });
+  assert.equal(
+    matchedShellCompanions.size,
+    expectedShellCompanionSelectors.length,
+    "tokens.css must include all 5 .cv-shell companion selectors on v2 .live-workspace rules",
+  );
   assert(baselineRules.length > 50, "tokens.main.css must parse into rules");
-  assert.equal(strippedRules.length, baselineRules.length);
+  assert.equal(normalizedRules.length, baselineRules.length);
   baselineRules.forEach((baselineRule, position) => {
     assert.deepEqual(
-      strippedRules[position],
+      normalizedRules[position],
       baselineRule,
-      `${TOKENS_CSS} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper`,
+      `${TOKENS_CSS} rule #${String(position + 1)} must equal main 720c7bf8 after removing the wrapper and .cv-shell companion selectors`,
     );
   });
 

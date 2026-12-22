@@ -77,6 +77,20 @@ export * from "./presentation";
  *   stay as they are until the screens move to the new interface in the future.
  */
 export { cn } from "./lib/utils";
+export {
+  AppShell,
+  STAFF_NAV_ICONS,
+  STAFF_NAV_LABELS,
+  type AppNavBadgeFormat,
+  type AppNavBadgeTone,
+  type AppNavGroup,
+  type AppNavIcon,
+  type AppNavItem,
+  type AppQuickRoute,
+  type AppSearchHit,
+  type AppShellProps,
+  type StaffRoute,
+} from "./components/AppShell";
 export { BrandLogo, type BrandLogoProps } from "./components/BrandLogo";
 export {
   StateNotice as UiStateNotice,

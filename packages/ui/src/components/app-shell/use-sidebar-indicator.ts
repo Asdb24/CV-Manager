@@ -16,7 +16,7 @@ function measureNavButton(
   container: HTMLDivElement,
 ): { top: number; height: number } | null {
   const height = btn.offsetHeight;
-  if (height < 1 || container.offsetHeight < 1) {
+  if (!(height >= 1) || !(container.offsetHeight >= 1)) {
     return null;
   }
   let top = 0;
@@ -33,8 +33,12 @@ function measureNavButton(
 
 function isReducedMotionPreferred(): boolean {
   if (typeof window === "undefined") return false;
+  const browserWindow: Partial<Pick<Window, "matchMedia">> = window;
+  const reducedByMedia =
+    typeof browserWindow.matchMedia === "function" &&
+    browserWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    reducedByMedia ||
     document.documentElement.dataset["reducedMotion"] === "true"
   );
 }
@@ -157,13 +161,15 @@ export function useSidebarIndicator(
 
     barAnimRef.current?.cancel();
     barAnimRef.current = null;
+    const accentBar: Partial<Pick<Element, "animate">> | null =
+      accentBarRef.current;
     if (
       distance > 12 &&
-      accentBarRef.current &&
-      typeof accentBarRef.current.animate === "function" &&
+      accentBar &&
+      typeof accentBar.animate === "function" &&
       !reduced
     ) {
-      barAnimRef.current = accentBarRef.current.animate(
+      barAnimRef.current = accentBar.animate(
         [
           { transform: "scaleY(1)" },
           { transform: "scaleY(1.24)", offset: 0.35 },
@@ -193,7 +199,7 @@ export function useSidebarIndicator(
   useLayoutEffect(() => {
     const syncAllMetrics = (syncCurrentWithoutAnim: boolean) => {
       const container = navContainerRef.current;
-      if (!container || container.offsetHeight < 1) return;
+      if (!container || !(container.offsetHeight >= 1)) return;
       const nextMap = new Map<StaffRoute, { top: number; height: number }>();
       for (const [id, btn] of itemRefs.current.entries()) {
         if (!btn) continue;

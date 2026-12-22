@@ -1,24 +1,14 @@
 import type { ReactNode } from "react";
 import type { IconLayoutDashboard } from "@tabler/icons-react";
+import type { StaffRoute } from "../../reference/StaffFrame";
 
-export type StaffRoute =
-  | "overview"
-  | "companies"
-  | "positions"
-  | "candidates"
-  | "profile"
-  | "review"
-  | "compare"
-  | "screening"
-  | "operations-staff"
-  | "support"
-  | "reports"
-  | "settings"
-  | "login";
+export type { StaffRoute };
 
 export type AppNavIcon = typeof IconLayoutDashboard;
 
 export type AppNavBadgeTone = "default" | "success" | "warning";
+
+export type AppNavBadgeFormat = "count" | "unread";
 
 export interface AppNavItem {
   id: StaffRoute;
@@ -29,9 +19,11 @@ export interface AppNavItem {
   badge?: number | undefined;
   /** Legacy alias for `badge` retained for backward compatibility. */
   badgeCount?: number | undefined;
+  /** Badge formatting strategy (`"unread"` caps at `"99+"` via `formatUnreadBadge`). */
+  badgeFormat?: AppNavBadgeFormat | undefined;
   /** Visual and semantic badge tone (`"default" | "success" | "warning"`). */
   badgeTone?: AppNavBadgeTone | undefined;
-  /** Screen-reader and collapsed-tooltip text (e.g. `"3 nhân viên đang trực tuyến"`). */
+  /** Screen-reader and collapsed-tooltip text (e.g. `"4 chưa đọc"`). */
   badgeLabel?: string | undefined;
 }
 
@@ -63,6 +55,8 @@ export interface AppShellProps {
   onNavigate: (next: StaffRoute) => void;
   onLogout: () => void;
   account?: string | null | undefined;
+  /** Optional topbar status label shown when `account` is null (defaults to sign-in prompt). */
+  statusLabel?: string | undefined;
   role?: string | undefined;
   connection?: string | undefined;
   notice?: string | null | undefined;
@@ -71,7 +65,10 @@ export interface AppShellProps {
   searchHits?: readonly AppSearchHit[] | undefined;
   searchLoading?: boolean | undefined;
   onOpenSearch?: (() => void) | undefined;
+  onCloseSearch?: (() => void) | undefined;
   navGroups?: readonly AppNavGroup[] | undefined;
   mainId?: string | undefined;
+  /** Set when login/gate content renders its own `<main id={mainId}>` landmark. */
+  hasOwnMain?: boolean | undefined;
   children: ReactNode;
 }

@@ -27,9 +27,9 @@ const QUICK_SEARCH_ROUTES = [
   "candidates",
   "review",
   "compare",
-  "operations-staff",
-  "support",
   "reports",
+  "support",
+  "announcements",
   "settings",
 ] as const;
 
@@ -60,6 +60,13 @@ export function QuickSearchDialog({
       ? quickRoutes
       : QUICK_SEARCH_ROUTES.map((id) => ({ id, label: navLabels[id] }));
 
+  useEffect(() => {
+    if (!open) {
+      setSearchTerm("");
+      setActiveIndex(-1);
+    }
+  }, [open]);
+
   const normalizedQuery = searchTerm.trim().toLocaleLowerCase("vi");
   const filteredHits = normalizedQuery
     ? searchHits.filter(
@@ -89,7 +96,9 @@ export function QuickSearchDialog({
 
   useEffect(() => {
     if (!open || resolvedActiveIndex < 0) return;
-    const option = searchOptionRefs.current[resolvedActiveIndex];
+    type ScrollableOption = Partial<Pick<HTMLElement, "scrollIntoView">>;
+    const option: ScrollableOption | null | undefined =
+      searchOptionRefs.current[resolvedActiveIndex];
     if (option && typeof option.scrollIntoView === "function") {
       option.scrollIntoView({ block: "nearest" });
     }
@@ -139,7 +148,7 @@ export function QuickSearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent data-cv-screen="" className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Tìm nhanh</DialogTitle>
           <DialogDescription>
@@ -219,7 +228,7 @@ export function QuickSearchDialog({
                     selectSearchHit(hit);
                   }}
                   className={cn(
-                    "flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius)] border px-3 py-2 text-left transition-colors",
+                    "flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius)] border px-3 py-2 text-left transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
                     isActive
                       ? "border-[var(--ring)] bg-accent text-foreground shadow-[inset_3px_0_0_0_var(--ring)]"
                       : "border-transparent hover:border-border hover:bg-accent",

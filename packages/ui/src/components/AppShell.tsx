@@ -11,6 +11,8 @@ import {
   IconSun,
 } from "@tabler/icons-react";
 import { cn } from "../lib/utils";
+import { staffLabels } from "../reference/StaffFrame";
+import { skipToContent } from "../reference/skip-to-content";
 import { BrandLogo } from "./BrandLogo";
 import { STAFF_NAV_ICONS } from "./app-shell/icons";
 import { QuickSearchDialog } from "./app-shell/quick-search";
@@ -49,6 +51,7 @@ import {
 
 export { STAFF_NAV_ICONS } from "./app-shell/icons";
 export type {
+  AppNavBadgeFormat,
   AppNavBadgeTone,
   AppNavGroup,
   AppNavIcon,
@@ -59,21 +62,7 @@ export type {
   StaffRoute,
 } from "./app-shell/types";
 
-export const STAFF_NAV_LABELS: Record<StaffRoute, string> = {
-  overview: "Tổng quan",
-  companies: "Công ty",
-  positions: "Vị trí & Tiêu chí",
-  candidates: "Ứng viên",
-  profile: "Hồ sơ ứng viên",
-  review: "Đánh giá hồ sơ",
-  compare: "So sánh ứng viên",
-  screening: "Sàng lọc lô",
-  "operations-staff": "Nhân sự & Phiên",
-  support: "Hỗ trợ & Thông báo",
-  reports: "Báo cáo & Xuất file",
-  settings: "Cài đặt",
-  login: "Đăng nhập",
-};
+export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
 
 export function AppShell({
   route,
@@ -85,6 +74,7 @@ export function AppShell({
   onNavigate,
   onLogout,
   account,
+  statusLabel,
   role,
   connection,
   notice = null,
@@ -93,41 +83,60 @@ export function AppShell({
   searchHits = [],
   searchLoading = false,
   onOpenSearch,
+  onCloseSearch,
   navGroups: customNavGroups,
   mainId = "workspace-main",
+  hasOwnMain = false,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const isAuthGate = route === "login" || !account;
+  const searchOpenRef = useRef(searchOpen);
+  searchOpenRef.current = searchOpen;
   const onOpenSearchRef = useRef(onOpenSearch);
   onOpenSearchRef.current = onOpenSearch;
+  const onCloseSearchRef = useRef(onCloseSearch);
+  onCloseSearchRef.current = onCloseSearch;
+
+  const setSearchState = (open: boolean) => {
+    if (open === searchOpenRef.current) return;
+    searchOpenRef.current = open;
+    setSearchOpen(open);
+    if (open) onOpenSearchRef.current?.();
+    else onCloseSearchRef.current?.();
+  };
 
   useEffect(() => {
-    if (route === "login") {
-      setConfirmLogout(false);
+    if (!isAuthGate) return;
+    setConfirmLogout(false);
+    setMobileMenuOpen(false);
+    if (searchOpenRef.current) {
+      searchOpenRef.current = false;
       setSearchOpen(false);
-      setMobileMenuOpen(false);
+      onCloseSearchRef.current?.();
     }
-  }, [route]);
+  }, [isAuthGate]);
 
   useEffect(() => {
-    if (route === "login") return;
+    if (isAuthGate) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setSearchOpen((open) => {
-          const next = !open;
-          if (next) onOpenSearchRef.current?.();
-          return next;
-        });
+        const next = !searchOpenRef.current;
+        searchOpenRef.current = next;
+        setSearchOpen(next);
+        if (next) onOpenSearchRef.current?.();
+        else onCloseSearchRef.current?.();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [route]);
+  }, [isAuthGate]);
 
   const defaultNavGroups: readonly AppNavGroup[] = useMemo(
     () => [
@@ -171,6 +180,7 @@ export function AppShell({
             ...(unassessedCount > 0
               ? {
                   badge: unassessedCount,
+                  badgeFormat: "count" as const,
                   badgeLabel: `${String(unassessedCount)} hồ sơ chờ chấm`,
                 }
               : {}),
@@ -180,21 +190,6 @@ export function AppShell({
             label: STAFF_NAV_LABELS.compare,
             icon: STAFF_NAV_ICONS.compare,
           },
-        ],
-      },
-      {
-        title: "Vận hành trung tâm",
-        items: [
-          {
-            id: "operations-staff",
-            label: STAFF_NAV_LABELS["operations-staff"],
-            icon: STAFF_NAV_ICONS["operations-staff"],
-          },
-          {
-            id: "support",
-            label: STAFF_NAV_LABELS.support,
-            icon: STAFF_NAV_ICONS.support,
-          },
           {
             id: "reports",
             label: STAFF_NAV_LABELS.reports,
@@ -202,11 +197,33 @@ export function AppShell({
           },
         ],
       },
+      {
+        title: "Trao đổi",
+        items: [
+          {
+            id: "support",
+            label: STAFF_NAV_LABELS.support,
+            icon: STAFF_NAV_ICONS.support,
+          },
+          {
+            id: "announcements",
+            label: STAFF_NAV_LABELS.announcements,
+            icon: STAFF_NAV_ICONS.announcements,
+          },
+        ],
+      },
     ],
     [unassessedCount],
   );
 
-  const navGroups = customNavGroups ?? defaultNavGroups;
+  const navGroups = useMemo(
+    () =>
+      (customNavGroups ?? defaultNavGroups).filter(
+        (group) => group.items.length > 0,
+      ),
+    [customNavGroups, defaultNavGroups],
+  );
+
   const quickRoutes = useMemo<readonly AppQuickRoute[]>(() => {
     const seen = new Set<StaffRoute>();
     const items: AppQuickRoute[] = [];
@@ -222,18 +239,14 @@ export function AppShell({
     }
     return items;
   }, [navGroups]);
+
   const resolvedBreadcrumb =
     breadcrumbTrail && breadcrumbTrail.length > 0
       ? breadcrumbTrail
       : [STAFF_NAV_LABELS[route]];
 
-  const handleSearchOpenChange = (open: boolean) => {
-    setSearchOpen(open);
-    if (open) onOpenSearchRef.current?.();
-  };
-
   const complianceNotice = (
-    <div className="demo-strip inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[var(--radius-badge)] border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+    <div className="cv-shell-notice inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[var(--radius-badge)] border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
       {notice && (
         <>
           <span className="truncate">{notice}</span>
@@ -270,22 +283,22 @@ export function AppShell({
     </Tooltip>
   );
 
-  if (route === "login") {
+  if (isAuthGate) {
     return (
       <TooltipProvider delayDuration={250}>
-        <div className="flex min-h-dvh flex-col bg-background text-foreground">
+        <div className="cv-shell flex min-h-dvh flex-col bg-background text-foreground">
           <a
             href={`#${mainId}`}
-            className="sketch-skip-link"
-            onClick={(event) => {
-              event.preventDefault();
-              document.getElementById(mainId)?.focus();
-            }}
+            className="cv-shell-skip-link"
+            onClick={skipToContent}
           >
             Đến nội dung chính
           </a>
 
-          <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-2 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6">
+          <header
+            data-cv-screen=""
+            className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-2 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6"
+          >
             <div className="flex min-w-0 items-center gap-2.5">
               <BrandLogo size="sm" />
               <div className="min-w-0">
@@ -297,19 +310,31 @@ export function AppShell({
                 </p>
               </div>
             </div>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span
+                data-slot="cv-shell-status-label"
+                className="truncate text-sm font-semibold text-foreground"
+              >
+                {statusLabel ?? "Đăng nhập để tiếp tục"}
+              </span>
               {complianceNotice}
               {themeToggle}
             </div>
           </header>
 
-          <main
-            id={mainId}
-            tabIndex={-1}
-            className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col px-4 py-6 outline-none lg:px-6"
-          >
-            {children}
-          </main>
+          {hasOwnMain ? (
+            <div className="new-workspace live-workspace cv-shell-workspace flex flex-1 flex-col">
+              {children}
+            </div>
+          ) : (
+            <main
+              id={mainId}
+              tabIndex={-1}
+              className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col px-4 py-4 outline-none focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring lg:px-6"
+            >
+              {children}
+            </main>
+          )}
         </div>
       </TooltipProvider>
     );
@@ -317,14 +342,11 @@ export function AppShell({
 
   return (
     <TooltipProvider delayDuration={250}>
-      <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <div className="cv-shell flex min-h-dvh flex-col bg-background text-foreground">
         <a
           href={`#${mainId}`}
-          className="sketch-skip-link"
-          onClick={(event) => {
-            event.preventDefault();
-            document.getElementById(mainId)?.focus();
-          }}
+          className="cv-shell-skip-link"
+          onClick={skipToContent}
         >
           Đến nội dung chính
         </a>
@@ -332,6 +354,7 @@ export function AppShell({
         <div className="flex min-h-0 flex-1">
           {/* Desktop Sidebar (strictly user-controlled via collapsed prop) */}
           <aside
+            data-cv-screen=""
             aria-label="Thanh điều hướng bên trái"
             className={cn(
               "sticky top-0 z-20 hidden h-dvh shrink-0 self-start overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block",
@@ -356,7 +379,10 @@ export function AppShell({
           {/* Main Column */}
           <div className="flex min-w-0 flex-1 flex-col">
             {/* Unified Topbar with compact compliance strip */}
-            <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-1.5 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6">
+            <header
+              data-cv-screen=""
+              className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-1.5 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <Button
                   variant="ghost"
@@ -400,7 +426,7 @@ export function AppShell({
                         onClick={() => {
                           onNavigate("overview");
                         }}
-                        className="inline-flex min-h-11 cursor-pointer items-center rounded-[var(--radius-badge)] px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-[var(--radius-badge)] px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         Trang chủ
                       </button>
@@ -438,7 +464,7 @@ export function AppShell({
                 <Button
                   variant="outline"
                   onClick={() => {
-                    handleSearchOpenChange(true);
+                    setSearchState(true);
                   }}
                   className="gap-2.5 px-3"
                 >
@@ -457,9 +483,12 @@ export function AppShell({
             <main
               id={mainId}
               tabIndex={-1}
-              className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-5 outline-none lg:px-6"
+              className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 px-4 py-5 outline-none focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring lg:px-6"
             >
-              {children}
+              {/* Keep legacy workspace classes inside <main> so unmigrated screens stay styled. */}
+              <div className="new-workspace live-workspace cv-shell-workspace">
+                {children}
+              </div>
             </main>
           </div>
         </div>
@@ -488,6 +517,7 @@ export function AppShell({
         {/* Mobile Sidebar Drawer */}
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetContent
+            data-cv-screen=""
             side="left"
             className="w-72 gap-0 overflow-hidden bg-sidebar p-0"
           >
@@ -516,7 +546,7 @@ export function AppShell({
         {/* Quick Search Dialog (Ctrl+K) */}
         <QuickSearchDialog
           open={searchOpen}
-          onOpenChange={handleSearchOpenChange}
+          onOpenChange={setSearchState}
           searchHits={searchHits}
           searchLoading={searchLoading}
           navLabels={STAFF_NAV_LABELS}
@@ -526,7 +556,7 @@ export function AppShell({
 
         {/* Logout Confirmation AlertDialog (WCAG 3.3.6) */}
         <AlertDialog open={confirmLogout} onOpenChange={setConfirmLogout}>
-          <AlertDialogContent>
+          <AlertDialogContent data-cv-screen="">
             <AlertDialogHeader>
               <AlertDialogTitle>
                 Đăng xuất khỏi phiên làm việc?

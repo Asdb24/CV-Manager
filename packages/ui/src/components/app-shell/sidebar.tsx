@@ -8,6 +8,7 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { cn } from "../../lib/utils";
+import { formatUnreadBadge } from "../../reference/StaffFrame";
 import { BrandLogo } from "../BrandLogo";
 import { Badge, type BadgeProps } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -35,13 +36,19 @@ function resolveNavBadge(item: AppNavItem): ResolvedNavBadge | null {
     return null;
   }
   const count = Math.floor(raw);
-  const displayText = count > 999 ? "999+" : String(count);
-  const compactText = count > 99 ? "99+" : String(count);
+  const isUnread =
+    item.badgeFormat === "unread" ||
+    item.id === "support" ||
+    item.id === "announcements";
+  const unreadText = isUnread ? formatUnreadBadge(count) : null;
+  const displayText = unreadText ?? (count > 999 ? "999+" : String(count));
+  const compactText = unreadText ?? (count > 99 ? "99+" : String(count));
   const tone: AppNavBadgeTone = item.badgeTone ?? "default";
   const customLabel = item.badgeLabel?.trim();
-  const accessibleLabel =
-    customLabel && customLabel.length > 0
-      ? customLabel
+  const accessibleLabel = customLabel
+    ? customLabel
+    : isUnread
+      ? `${String(count)} chưa đọc`
       : item.id === "review"
         ? `${String(count)} hồ sơ chờ chấm`
         : `${String(count)} mục`;
@@ -108,7 +115,8 @@ export function SidebarNavContent({
   onOpenLogout,
   closeDrawer,
 }: SidebarNavContentProps) {
-  const navLayoutKey = navGroups
+  const visibleGroups = navGroups.filter((group) => group.items.length > 0);
+  const navLayoutKey = visibleGroups
     .map((group) => group.items.map((item) => item.id).join(","))
     .join("|");
 
@@ -143,7 +151,7 @@ export function SidebarNavContent({
           }}
           aria-label={isCompact ? "Về trang Tổng quan CV Manager" : undefined}
           className={cn(
-            "relative z-10 flex min-h-11 cursor-pointer items-center rounded-[var(--radius)] text-left text-sidebar-foreground",
+            "relative z-10 flex min-h-11 cursor-pointer items-center rounded-[var(--radius)] text-left text-sidebar-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring",
             isCompact ? "gap-0" : "gap-2.5",
           )}
         >
@@ -187,7 +195,7 @@ export function SidebarNavContent({
                 "--nav-indicator-duration": `${String(indicator.durationMs)}ms`,
               } as CSSProperties
             }
-            className="sketch-nav-indicator cv-selected-25d pointer-events-none absolute inset-x-0 top-0 z-0 rounded-[var(--radius)] border border-[var(--selected-surface-border)] bg-sidebar-accent"
+            className="cv-shell-nav-indicator cv-selected-25d pointer-events-none absolute inset-x-0 top-0 z-0 rounded-[var(--radius)] border border-[var(--selected-surface-border)] bg-sidebar-accent"
           >
             <span
               ref={accentBarRef}
@@ -196,7 +204,7 @@ export function SidebarNavContent({
           </div>
 
           <div className={cn(isCompact ? "space-y-3.5" : "space-y-5")}>
-            {navGroups.map((group) => (
+            {visibleGroups.map((group) => (
               <div
                 key={group.title}
                 className={cn(
@@ -244,7 +252,7 @@ export function SidebarNavContent({
                           closeDrawer?.();
                         }}
                         className={cn(
-                          "relative z-10 flex w-full cursor-pointer items-center rounded-[var(--radius)] border border-transparent py-2 text-sm font-semibold transition-[color,background-color,padding,gap,transform] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)] active:scale-[0.985]",
+                          "relative z-10 flex w-full cursor-pointer items-center rounded-[var(--radius)] border border-transparent py-2 text-sm font-semibold transition-[color,background-color,padding,gap,transform] duration-300 ease-[cubic-bezier(0.32,0.08,0.18,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring active:scale-[0.985]",
                           isCompact
                             ? "min-h-12 justify-center gap-0 px-0"
                             : "min-h-11 gap-2.5 px-2.5",
@@ -282,6 +290,7 @@ export function SidebarNavContent({
                           </span>
                           {badge && (
                             <Badge
+                              data-slot="sidebar-nav-badge"
                               variant={expandedBadgeVariant}
                               size="sm"
                               aria-hidden="true"
@@ -305,7 +314,7 @@ export function SidebarNavContent({
                         </span>
                         {!isCompact && badge && (
                           <span className="sr-only">
-                            , {badge.accessibleLabel}
+                            {`, ${badge.accessibleLabel}`}
                           </span>
                         )}
                         {isCompact && badge && (
@@ -334,8 +343,9 @@ export function SidebarNavContent({
                         )}
                         {isCompact && (
                           <span className="sr-only">
-                            {item.label}
-                            {badge ? `, ${badge.accessibleLabel}` : ""}
+                            {badge
+                              ? `${item.label}, ${badge.accessibleLabel}`
+                              : item.label}
                           </span>
                         )}
                       </button>
@@ -388,7 +398,7 @@ export function SidebarNavContent({
             closeDrawer?.();
           }}
           className={cn(
-            "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            "relative flex min-h-11 w-full cursor-pointer items-center rounded-[var(--radius)] border py-2 text-sm font-semibold transition-[color,background-color,border-color,box-shadow,transform,padding,gap] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
             isCompact ? "justify-center gap-0 px-0" : "gap-2.5 px-2.5",
             route === "settings"
               ? "z-10 cv-selected-25d cv-selected-25d-lift border-[var(--selected-surface-border)] bg-sidebar-accent text-sidebar-accent-foreground"
@@ -428,21 +438,33 @@ export function SidebarNavContent({
         </button>
 
         {!isCompact ? (
-          <div className="flex items-center gap-2.5 rounded-[var(--radius)] border border-border bg-card px-2.5 py-2 shadow-[var(--shadow-xs)]">
-            <span
-              aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-xs font-bold text-accent-foreground"
+          <div className="flex items-center gap-1.5 rounded-[var(--radius)] border border-border bg-card p-1.5 shadow-[var(--shadow-xs)]">
+            <button
+              type="button"
+              data-slot="sidebar-account-button"
+              aria-label={`Mở cài đặt cho ${displayAccount}`}
+              onClick={() => {
+                glideTo(null);
+                onNavigate("settings");
+                closeDrawer?.();
+              }}
+              className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[var(--radius)] px-1.5 py-1 text-left transition-colors hover:bg-accent/65 focus-visible:outline-[3px] focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             >
-              {initials}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="m-0 truncate text-xs font-semibold text-foreground">
-                {displayAccount}
-              </p>
-              <p className="m-0 truncate text-xs text-muted-foreground">
-                {displayRole}
-              </p>
-            </div>
+              <span
+                aria-hidden="true"
+                className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-xs font-bold text-accent-foreground"
+              >
+                {initials}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-foreground">
+                  {displayAccount}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {displayRole}
+                </span>
+              </span>
+            </button>
             <Button
               variant="ghost"
               size="icon"

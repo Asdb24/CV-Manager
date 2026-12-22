@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import { ModelsPanel } from "../settings/models-panel";
 
 type PanelState = { busy: boolean; ready: boolean };
@@ -34,21 +34,25 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
       : "Có thể thêm sau ở Cài đặt > Mô hình AI.";
 
   return (
-    <>
-      <header className="work-heading">
-        <div>
-          <h1 ref={heading} tabIndex={-1}>
-            Thêm AI đề xuất điểm
-          </h1>
-          <p>
-            {state.ready
-              ? "Hai mô hình AI đã có trên máy này."
-              : "Phần mềm đã sẵn sàng để chấm tay. Muốn AI đọc CV và đề xuất mức thì thêm hai tệp mô hình, khoảng 5,6 GB. Cần khoảng 6,2 GB ổ trống và từ 16 GB RAM."}
-          </p>
-        </div>
+    <div data-cv-screen="" className="cv-shell-view-enter space-y-5">
+      <header className="space-y-1.5">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="m-0 text-2xl font-bold text-foreground"
+        >
+          Thêm AI đề xuất điểm
+        </h1>
+        <p className="m-0 max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
+          {state.ready
+            ? "Hai mô hình AI đã có trên máy này."
+            : "Phần mềm đã sẵn sàng để chấm tay. Muốn AI đọc CV và đề xuất mức thì thêm hai tệp mô hình, khoảng 5,6 GB. Cần khoảng 6,2 GB ổ trống và từ 16 GB RAM."}
+        </p>
       </header>
-      <ModelsPanel autoScan onState={handleState} />
-      <div className="first-run-models-footer">
+      <div data-cv-legacy="">
+        <ModelsPanel autoScan onState={handleState} />
+      </div>
+      <div className="first-run-models-footer flex flex-wrap items-center gap-3 pt-1">
         <Button
           type="button"
           variant={!state.busy && !state.ready ? "outline" : "default"}
@@ -56,8 +60,8 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
         >
           {label}
         </Button>
-        {note && <p>{note}</p>}
+        {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
       </div>
-    </>
+    </div>
   );
 }

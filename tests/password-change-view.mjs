@@ -69,6 +69,8 @@ function resolveSsrTsFile(fromFilePath, specifier) {
   let base = null;
   if (specifier.startsWith(".")) {
     base = path.resolve(path.dirname(fromFilePath), specifier);
+  } else if (specifier === "@cv/ui") {
+    base = path.join(ROOT, "packages/ui/src/index.tsx");
   } else if (specifier.startsWith("@cv/ui/")) {
     base = path.join(
       ROOT,
@@ -1676,53 +1678,60 @@ test("Item #3/#4 singleton MemorySessionState reuse: clear+accept clears retryKe
     },
   ));
 
-test("Item #6: StaffFrame renders statusLabel when account is null, defaults to sign-in prompt, and hides Settings", () => {
-  const { StaffFrame } = loadSsrModule(
-    "packages/ui/src/reference/StaffFrame.tsx",
-  );
+test("Item #6: AppShell renders statusLabel when account is null, defaults to sign-in prompt, and hides sidebar/Settings/Logout", () => {
+  const { AppShell } = loadSsrModule("packages/ui/src/components/AppShell.tsx");
   const { staffLabel } = loadSsrModule("apps/desktop/src/accounts/view.ts");
   const baseProps = {
     route: "login",
-    navigate: () => {},
+    collapsed: false,
+    onToggleCollapse: () => {},
+    theme: "light",
+    onToggleTheme: () => {},
+    onNavigate: () => {},
+    onLogout: () => {},
     account: null,
     role: "Tuyển dụng",
     connection: "Dữ liệu lưu trên máy này",
     notice: null,
-    logout: () => {},
+    hasOwnMain: true,
   };
 
   // (a) Mandatory password-change header: account=null + statusLabel with display_name.
   const mandatoryHtml = renderToStaticMarkup(
     React.createElement(
-      StaffFrame,
+      AppShell,
       {
         ...baseProps,
         statusLabel: `Đổi mật khẩu cho ${staffLabel({ login_name: "lan.nguyen", display_name: "Nguyễn Lan" })}`,
       },
-      React.createElement("main", null, "gate"),
+      React.createElement(
+        "main",
+        { id: "workspace-main", tabIndex: -1 },
+        "gate",
+      ),
     ),
   );
   assert.match(
     mandatoryHtml,
-    /<span class="signin-label">Đổi mật khẩu cho Nguyễn Lan<\/span>/u,
+    /data-slot="cv-shell-status-label"[^>]*>Đổi mật khẩu cho Nguyễn Lan<\/span>/u,
   );
   assert.doesNotMatch(mandatoryHtml, /Đăng nhập để tiếp tục/u);
-  assert.doesNotMatch(mandatoryHtml, /class="account-button"/u);
+  assert.doesNotMatch(mandatoryHtml, /data-slot="sidebar-account-button"/u);
   assert.doesNotMatch(mandatoryHtml, /Cài đặt/u);
 
   // (b) Default sign-in screen: account=null without statusLabel preserves default text.
   const defaultHtml = renderToStaticMarkup(
     React.createElement(
-      StaffFrame,
-      baseProps,
-      React.createElement("main", null, "login"),
+      AppShell,
+      { ...baseProps, hasOwnMain: false },
+      React.createElement("div", null, "login"),
     ),
   );
   assert.match(
     defaultHtml,
-    /<span class="signin-label">Đăng nhập để tiếp tục<\/span>/u,
+    /data-slot="cv-shell-status-label"[^>]*>Đăng nhập để tiếp tục<\/span>/u,
   );
-  assert.doesNotMatch(defaultHtml, /class="account-button"/u);
+  assert.doesNotMatch(defaultHtml, /data-slot="sidebar-account-button"/u);
   assert.doesNotMatch(defaultHtml, /Cài đặt/u);
 
   // (c) Fallback to login_name when display_name is null or blank.
@@ -1732,42 +1741,48 @@ test("Item #6: StaffFrame renders statusLabel when account is null, defaults to 
   ]) {
     const fallbackHtml = renderToStaticMarkup(
       React.createElement(
-        StaffFrame,
+        AppShell,
         {
           ...baseProps,
           statusLabel: `Đổi mật khẩu cho ${staffLabel(identity)}`,
         },
-        React.createElement("main", null, "gate"),
+        React.createElement(
+          "main",
+          { id: "workspace-main", tabIndex: -1 },
+          "gate",
+        ),
       ),
     );
     assert.match(
       fallbackHtml,
-      /<span class="signin-label">Đổi mật khẩu cho lan\.nguyen<\/span>/u,
+      /data-slot="cv-shell-status-label"[^>]*>Đổi mật khẩu cho lan\.nguyen<\/span>/u,
     );
   }
 
-  // (d) Signed-in header (account != null) renders account button and ignores statusLabel.
+  // (d) Signed-in shell (account != null) renders sidebar account button and ignores statusLabel.
   const signedInHtml = renderToStaticMarkup(
     React.createElement(
-      StaffFrame,
+      AppShell,
       {
         ...baseProps,
         route: "overview",
         account: "Nguyễn Lan",
         statusLabel: "Should not appear",
+        hasOwnMain: false,
       },
-      React.createElement("main", null, "workspace"),
+      React.createElement("div", null, "workspace"),
     ),
   );
-  assert.match(signedInHtml, /class="account-button"/u);
-  assert.doesNotMatch(signedInHtml, /class="signin-label"/u);
+  assert.match(signedInHtml, /data-slot="sidebar-account-button"/u);
+  assert.match(signedInHtml, /Nguyễn Lan/u);
+  assert.doesNotMatch(signedInHtml, /data-slot="cv-shell-status-label"/u);
   assert.doesNotMatch(signedInHtml, /Should not appear/u);
   assert.match(
     mandatoryHtml,
-    /<a class="skip-link" href="#workspace-main">/u,
+    /<a href="#workspace-main" class="cv-shell-skip-link">/u,
     "skip-to-content link must target #workspace-main",
   );
-  assert.doesNotMatch(mandatoryHtml, /workspace-nav/u);
+  assert.doesNotMatch(mandatoryHtml, /Thanh điều hướng bên trái/u);
   assert.doesNotMatch(mandatoryHtml, /Đăng xuất/u);
 });
 

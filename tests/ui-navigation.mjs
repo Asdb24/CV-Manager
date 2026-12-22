@@ -171,3 +171,47 @@ test("skip link focuses the current main without changing the route", () => {
     assert.deepEqual(actions, ["prevent", "focus", "scroll"]);
   }
 });
+
+test("AppShell reuses StaffFrame StaffRoute, staffLabels, and skipToContent without re-declaring routes", () => {
+  const typesSource = readFileSync(
+    new URL(
+      "../packages/ui/src/components/app-shell/types.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const shellSource = readFileSync(
+    new URL("../packages/ui/src/components/AppShell.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    typesSource,
+    /import type \{ StaffRoute \} from "\.\.\/\.\.\/reference\/StaffFrame"/u,
+    "app-shell/types.ts must import StaffRoute from StaffFrame.tsx",
+  );
+  assert.doesNotMatch(
+    typesSource,
+    /\btype\s+StaffRoute\s*=/u,
+    "app-shell/types.ts must not re-declare StaffRoute",
+  );
+  assert.doesNotMatch(
+    shellSource,
+    /operations-staff/u,
+    "AppShell.tsx must not reference removed operations-staff route",
+  );
+  assert.match(
+    shellSource,
+    /export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;/u,
+    "AppShell.tsx must bind STAFF_NAV_LABELS directly to staffLabels",
+  );
+  assert.match(
+    shellSource,
+    /import \{ skipToContent \} from "\.\.\/reference\/skip-to-content"/u,
+    "AppShell.tsx must reuse skipToContent",
+  );
+  assert.match(
+    shellSource,
+    /onClick=\{skipToContent\}/u,
+    "AppShell.tsx skip link must call skipToContent",
+  );
+});

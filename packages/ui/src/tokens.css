@@ -486,7 +486,9 @@ html[data-ui="v2"].dark {
 }
 
 /* The live workspace sets --navigation-selection from the reference palette
-   (apps/desktop/src/reference-live.css); v2 dark replaces it with its own. */
+   (apps/desktop/src/reference-live.css); v2 dark replaces it for both the new
+   shell (sidebar outside .live-workspace) and legacy live workspace surfaces. */
+html[data-ui="v2"].dark .cv-shell,
 html[data-ui="v2"].dark .live-workspace {
   --navigation-selection: #1f293b;
   --colorNeutralForegroundOnBrand: var(--primary-foreground);
@@ -649,10 +651,12 @@ html[data-ui="v2"].dark.high-contrast {
     inset 4px 0 0 0 #ffffff, inset 0 2px 0 0 #ffffff, inset 0 -2px 0 0 #ffffff;
 }
 
+html[data-ui="v2"].high-contrast .cv-shell,
 html[data-ui="v2"].high-contrast .live-workspace {
   --navigation-selection: #e6ecff;
 }
 
+html[data-ui="v2"].dark.high-contrast .cv-shell,
 html[data-ui="v2"].dark.high-contrast .live-workspace {
   --navigation-selection: #0d1f3d;
 }
@@ -1150,10 +1154,12 @@ html[data-ui="v2"].high-contrast
       inset 4px 0 0 0 #ffffff, inset 0 2px 0 0 #ffffff, inset 0 -2px 0 0 #ffffff;
   }
 
+  html[data-ui="v2"] .cv-shell,
   html[data-ui="v2"] .live-workspace {
     --navigation-selection: #e6ecff;
   }
 
+  html[data-ui="v2"].dark .cv-shell,
   html[data-ui="v2"].dark .live-workspace {
     --navigation-selection: #0d1f3d;
   }

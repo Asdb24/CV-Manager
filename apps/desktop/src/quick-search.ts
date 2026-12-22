@@ -2,57 +2,40 @@ import { CompanyRepository } from "@cv/api-client/company";
 import { ReportRepository } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { AppSearchHit } from "@cv/ui";
+import { candidateName } from "./applications/blind";
 
 export type QuickSearchNavigation = {
   openCandidate: (candidateId: string) => void;
-  openPosition: (companyId: string, positionId: string) => void;
+  openPosition: (companyId: string) => void;
   openCompany: (companyId: string) => void;
-  openScreeningRun: (runId: string) => void;
-  openRecruiterChat?: (recruiterUserId: string) => void;
-  openOperationsStaff?: () => void;
+  openReview: (applicationId: string) => void;
 };
 
 /**
- * Fetches companies, screening runs, staff, candidates, and positions lazily when the user opens Quick Search (Ctrl+K).
- * Returns null if the session/request became stale before completion.
+ * Lazily fetches companies, candidates, positions, and applications when the user opens
+ * Quick Search (Ctrl+K). Returns null when aborted or when the session became stale.
  */
 export async function fetchQuickSearchHits(
   session: MemorySessionState,
   signal: AbortSignal,
   isStale: () => boolean,
+  blindOn: boolean,
   navigation: QuickSearchNavigation,
 ): Promise<AppSearchHit[] | null> {
-  const isAdmin = session.identity()?.role === "admin";
-  const [
-    companiesResult,
-    candidatesResult,
-    reportsResult,
-    screeningRunsResult,
-    sessionsResult,
-  ] = await Promise.allSettled([
-    new CompanyRepository(session).list("", false, null, signal),
-    isAdmin
-      ? session.client().GET("/staff/v1/candidates", {
-          signal,
-          params: { query: { include_archived: false } },
-        })
-      : Promise.resolve(null),
-    isAdmin
-      ? new ReportRepository(session).page(
-          { companyId: null, positionId: null },
-          { limit: 30, signal },
-        )
-      : Promise.resolve(null),
-    session.client().GET("/staff/v1/screening-runs", {
-      signal,
-    }),
-    isAdmin
-      ? session.client().GET("/staff/v1/sessions", {
-          signal,
-          params: { query: { limit: 1 } },
-        })
-      : Promise.resolve(null),
-  ]);
+  if (isStale()) return null;
+
+  const [companiesResult, candidatesResult, reportsResult] =
+    await Promise.allSettled([
+      new CompanyRepository(session).list("", false, null, signal),
+      session.client().GET("/staff/v1/candidates", {
+        signal,
+        params: { query: { include_archived: false } },
+      }),
+      new ReportRepository(session).page(
+        { companyId: null, positionId: null },
+        { limit: 30, signal },
+      ),
+    ]);
 
   if (isStale()) return null;
 
@@ -70,16 +53,24 @@ export async function fetchQuickSearchHits(
 
   if (
     candidatesResult.status === "fulfilled" &&
-    candidatesResult.value &&
     candidatesResult.value.response.ok &&
     candidatesResult.value.data
   ) {
     for (const cand of candidatesResult.value.data.items.slice(0, 15)) {
+      // Never expose real candidate names or contact info while blind scoring is active.
+      const title = candidateName(
+        { application_id: cand.id, candidate_name: cand.display_name },
+        blindOn,
+        "Ứng viên đã ẩn tên",
+      );
+      const subtitle = blindOn
+        ? "Hồ sơ ứng viên trong phạm vi"
+        : (cand.email ?? cand.phone ?? "Hồ sơ ứng viên trong phạm vi");
       hits.push({
         id: `hit-cand-${cand.id}`,
         group: "Ứng viên",
-        title: cand.display_name ?? "Ứng viên đã ẩn tên",
-        subtitle: cand.email ?? cand.phone ?? "Hồ sơ ứng viên trong phạm vi",
+        title,
+        subtitle,
         onSelect: () => {
           navigation.openCandidate(cand.id);
         },
@@ -87,79 +78,28 @@ export async function fetchQuickSearchHits(
     }
   }
 
-  if (
-    screeningRunsResult.status === "fulfilled" &&
-    screeningRunsResult.value.response.ok &&
-    screeningRunsResult.value.data &&
-    Array.isArray(screeningRunsResult.value.data.items)
-  ) {
-    for (const run of screeningRunsResult.value.data.items.slice(0, 15)) {
-      const progress = `${String(run.scored_count)}/${String(run.total_count)} đã chấm`;
-      const subtitleParts = [run.position_title, progress].filter(Boolean);
-      if (isAdmin) {
-        const assignee =
-          run.assigned_to_display_name ||
-          (run.assigned_to_login_name ? `@${run.assigned_to_login_name}` : "");
-        if (assignee) subtitleParts.push(assignee);
-      }
-      hits.push({
-        id: `hit-run-${run.id}`,
-        group: "Lô sàng lọc",
-        title: run.title,
-        subtitle: subtitleParts.join(" · "),
-        onSelect: () => {
-          navigation.openScreeningRun(run.id);
-        },
-      });
-    }
-  }
-
-  if (
-    sessionsResult.status === "fulfilled" &&
-    sessionsResult.value &&
-    sessionsResult.value.response.ok &&
-    sessionsResult.value.data &&
-    Array.isArray(sessionsResult.value.data.staff)
-  ) {
-    for (const member of sessionsResult.value.data.staff) {
-      if (!member.active) continue;
-      const statusLabel = member.online ? "Online" : "Offline";
-      const station =
-        member.workstation_label &&
-        member.machine_name &&
-        member.workstation_label !== member.machine_name
-          ? `${member.workstation_label} (${member.machine_name})`
-          : (member.workstation_label ?? member.machine_name ?? null);
-      const subtitleParts = [`@${member.login_name}`, statusLabel];
-      if (station) subtitleParts.push(station);
-      const isRecruiterMember = member.role === "recruiter";
-      hits.push({
-        id: `hit-staff-${member.user_id}`,
-        group: "Nhân sự",
-        title: member.display_name || member.login_name,
-        subtitle: subtitleParts.join(" · "),
-        onSelect: () => {
-          if (isRecruiterMember && navigation.openRecruiterChat) {
-            navigation.openRecruiterChat(member.user_id);
-          } else {
-            navigation.openOperationsStaff?.();
-          }
-        },
-      });
-    }
-  }
-
-  if (reportsResult.status === "fulfilled" && reportsResult.value) {
+  if (reportsResult.status === "fulfilled") {
     for (const row of reportsResult.value.items) {
+      const displayName = candidateName(row, blindOn, "Chưa xác định");
+      hits.push({
+        id: `hit-app-${row.application_id}`,
+        group: "Hồ sơ ứng tuyển",
+        title: displayName,
+        subtitle: `${row.position_title} · ${row.company_name}`,
+        onSelect: () => {
+          navigation.openReview(row.application_id);
+        },
+      });
+
       if (seenPositions.has(row.position_id)) continue;
       seenPositions.add(row.position_id);
       hits.push({
         id: `hit-pos-${row.position_id}`,
-        group: "Vị trí",
+        group: "Vị trí tuyển dụng",
         title: row.position_title,
         subtitle: row.company_name,
         onSelect: () => {
-          navigation.openPosition(row.company_id, row.position_id);
+          navigation.openPosition(row.company_id);
         },
       });
     }
@@ -195,11 +135,11 @@ export async function fetchQuickSearchHits(
         seenPositions.add(pos.id);
         hits.push({
           id: `hit-pos-${pos.id}`,
-          group: "Vị trí",
+          group: "Vị trí tuyển dụng",
           title: pos.title,
           subtitle: companyNames.get(pos.company_id) ?? comp.name,
           onSelect: () => {
-            navigation.openPosition(pos.company_id, pos.id);
+            navigation.openPosition(pos.company_id);
           },
         });
       }

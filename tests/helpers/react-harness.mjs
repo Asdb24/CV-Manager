@@ -11,6 +11,7 @@ const ROOT = path.resolve(
 );
 const ELEM = Symbol("harness.element");
 const Fragment = Symbol("harness.fragment");
+const CONTEXT_PROVIDER = Symbol("harness.contextProvider");
 const REACT_FRAGMENT = Symbol.for("react.fragment");
 const cache = new Map();
 
@@ -27,6 +28,19 @@ class HostNode {
     this.children = [];
     this.isConnected = true;
     this.focused = false;
+    this.offsetHeight = 0;
+    this.offsetTop = 0;
+    this.offsetParent = null;
+    this.scrollWidth = 0;
+    this.clientWidth = 0;
+    const style = {};
+    style.setProperty = (name, value) => {
+      style[name] = value;
+    };
+    this.style = style;
+  }
+  setAttribute(name, value) {
+    this.attributes = { ...this.attributes, [name]: String(value) };
   }
   focus() {
     if (this.props?.disabled) return;
@@ -49,6 +63,21 @@ class HostNode {
   }
 }
 
+function createClassList() {
+  const set = new Set();
+  return {
+    add: (...names) => names.forEach((name) => set.add(name)),
+    remove: (...names) => names.forEach((name) => set.delete(name)),
+    contains: (name) => set.has(name),
+    toggle: (name, force) => {
+      const next = force === undefined ? !set.has(name) : Boolean(force);
+      if (next) set.add(name);
+      else set.delete(name);
+      return next;
+    },
+  };
+}
+
 function toggleGlobals(install) {
   if (install) {
     if (mountedRoots++ > 0) return;
@@ -59,12 +88,22 @@ function toggleGlobals(install) {
       HTMLElement: globalThis.HTMLElement,
     };
     globalThis.HTMLElement ??= HostNode;
-    globalThis.document ??= { activeElement: null };
+    globalThis.document ??= {
+      activeElement: null,
+      documentElement: {
+        dataset: {},
+        classList: createClassList(),
+        style: { colorScheme: "" },
+      },
+      getElementById: () => null,
+    };
     globalThis.window ??= {
       addEventListener: (t, fn) =>
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
       dispatchEvent: (e) => listeners.get(e.type)?.forEach((fn) => fn(e)),
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
     };
   } else if (--mountedRoots <= 0 && savedGlobals) {
     for (const [k, v] of Object.entries(savedGlobals))
@@ -139,6 +178,19 @@ function useSyncExternalStore(subscribe, getSnapshot) {
   return s.snapshot;
 }
 
+function createContext(defaultValue) {
+  const ctx = {
+    _currentValue: defaultValue,
+    defaultValue,
+    Provider: null,
+  };
+  ctx.Provider = { $$typeof: CONTEXT_PROVIDER, _context: ctx };
+  return ctx;
+}
+function useContext(ctx) {
+  return ctx._currentValue;
+}
+
 const jsx = (type, props, key) => ({
   $$typeof: ELEM,
   type,
@@ -151,13 +203,46 @@ function createElement(type, props, ...children) {
   else if (children.length > 1) merged.children = children;
   return jsx(type, merged, merged.key);
 }
+const isValidElement = (node) =>
+  node !== null &&
+  typeof node === "object" &&
+  "type" in node &&
+  "props" in node;
+function cloneElement(element, props, ...children) {
+  const nextProps = { ...element.props, ...(props ?? {}) };
+  if (children.length === 1) nextProps.children = children[0];
+  else if (children.length > 1) nextProps.children = children;
+  return { ...element, props: nextProps };
+}
+function flattenChildren(children, out = []) {
+  if (children == null || typeof children === "boolean") return out;
+  if (Array.isArray(children)) {
+    for (const c of children) flattenChildren(c, out);
+  } else {
+    out.push(children);
+  }
+  return out;
+}
+const Children = {
+  toArray: (children) => flattenChildren(children),
+  map: (children, fn) => {
+    if (children == null) return children;
+    return flattenChildren(children).map((child, idx) => fn(child, idx));
+  },
+};
 
 const ReactShim = {
   Fragment,
   createElement,
+  cloneElement,
+  isValidElement,
+  Children,
+  createContext,
+  useContext,
   forwardRef: (render) => ({ render }),
   useState,
   useEffect,
+  useLayoutEffect: useEffect,
   useRef,
   useCallback,
   useMemo,
@@ -168,14 +253,209 @@ ReactShim.default = ReactShim;
 export { ReactShim as React };
 const JsxRuntime = { Fragment, jsx, jsxs: jsx, jsxDEV: jsx };
 
+function mergeSlotProps(parentProps, childProps) {
+  const merged = { ...parentProps, ...childProps };
+  if (parentProps.className && childProps.className) {
+    merged.className = `${parentProps.className} ${childProps.className}`;
+  }
+  if (
+    typeof parentProps.onClick === "function" &&
+    typeof childProps.onClick === "function"
+  ) {
+    merged.onClick = (event) => {
+      childProps.onClick(event);
+      parentProps.onClick(event);
+    };
+  }
+  return merged;
+}
+
+const DialogContext = createContext({ open: false, onOpenChange: undefined });
+const AlertDialogContext = createContext({
+  open: false,
+  onOpenChange: undefined,
+});
+
+function createRadixMock() {
+  return {
+    Checkbox: {
+      Root: ({ children, checked, onCheckedChange, ...rest }) =>
+        jsx("button", {
+          type: "button",
+          role: "checkbox",
+          "aria-checked": Boolean(checked),
+          ...rest,
+          onClick: () => onCheckedChange?.(!checked),
+          children,
+        }),
+      Indicator: ({ children, ...rest }) => jsx("span", { ...rest, children }),
+    },
+    Progress: {
+      Root: ({ children, value, max, ...rest }) =>
+        jsx("div", {
+          role: "progressbar",
+          "aria-valuemin": 0,
+          "aria-valuemax": max ?? 100,
+          "aria-valuenow": value ?? undefined,
+          ...rest,
+          children,
+        }),
+      Indicator: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+    },
+    Label: {
+      Root: ({ children, ...rest }) => jsx("label", { ...rest, children }),
+    },
+    Slot: {
+      Root: ({ children, ...rest }) => {
+        if (isValidElement(children)) {
+          return jsx(
+            children.type,
+            mergeSlotProps(rest, children.props),
+            children.key,
+          );
+        }
+        return jsx("span", { ...rest, children });
+      },
+    },
+    Popover: {
+      Root: ({ children }) => jsx(Fragment, { children }),
+      Trigger: ({ children, asChild, ...rest }) =>
+        asChild
+          ? children
+          : jsx("button", { type: "button", ...rest, children }),
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Content: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+      Anchor: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+    },
+    Tooltip: {
+      Provider: ({ children }) => jsx(Fragment, { children }),
+      Root: ({ children }) => jsx(Fragment, { children }),
+      Trigger: ({ children, asChild, ...rest }) =>
+        asChild
+          ? children
+          : jsx("button", { type: "button", ...rest, children }),
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Content: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+    },
+    Dialog: {
+      Root: function DialogRoot({ children, open, onOpenChange }) {
+        useEffect(() => {
+          if (!open || typeof window === "undefined") return;
+          const onKeyDown = (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault?.();
+              onOpenChange?.(false);
+            }
+          };
+          window.addEventListener("keydown", onKeyDown);
+          return () => {
+            window.removeEventListener("keydown", onKeyDown);
+          };
+        }, [open, onOpenChange]);
+        if (!open) return null;
+        return jsx(DialogContext.Provider, {
+          value: { open: true, onOpenChange },
+          children,
+        });
+      },
+      Trigger: ({ children, asChild, ...rest }) =>
+        asChild
+          ? children
+          : jsx("button", { type: "button", ...rest, children }),
+      Close: function DialogClose({ children, asChild, ...rest }) {
+        const ctx = useContext(DialogContext);
+        const close = () => ctx.onOpenChange?.(false);
+        if (asChild && isValidElement(children)) {
+          return jsx(
+            children.type,
+            mergeSlotProps({ ...rest, onClick: close }, children.props),
+            children.key,
+          );
+        }
+        return jsx("button", {
+          type: "button",
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            close();
+          },
+          children,
+        });
+      },
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Overlay: ({ ...rest }) => jsx("div", { ...rest }),
+      Content: ({ children, ...rest }) =>
+        jsx("div", { role: "dialog", ...rest, children }),
+      Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
+      Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
+    },
+    AlertDialog: {
+      Root: function AlertDialogRoot({ children, open, onOpenChange }) {
+        useEffect(() => {
+          if (!open || typeof window === "undefined") return;
+          const onKeyDown = (event) => {
+            if (event.key === "Escape") {
+              event.preventDefault?.();
+              onOpenChange?.(false);
+            }
+          };
+          window.addEventListener("keydown", onKeyDown);
+          return () => {
+            window.removeEventListener("keydown", onKeyDown);
+          };
+        }, [open, onOpenChange]);
+        if (!open) return null;
+        return jsx(AlertDialogContext.Provider, {
+          value: { open: true, onOpenChange },
+          children,
+        });
+      },
+      Trigger: ({ children, asChild, ...rest }) =>
+        asChild
+          ? children
+          : jsx("button", { type: "button", ...rest, children }),
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Overlay: ({ ...rest }) => jsx("div", { ...rest }),
+      Content: ({ children, ...rest }) =>
+        jsx("div", { role: "alertdialog", ...rest, children }),
+      Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
+      Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
+      Action: ({ children, ...rest }) =>
+        jsx("button", { type: "button", ...rest, children }),
+      Cancel: function AlertDialogCancel({ children, ...rest }) {
+        const ctx = useContext(AlertDialogContext);
+        return jsx("button", {
+          type: "button",
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            ctx.onOpenChange?.(false);
+          },
+          children,
+        });
+      },
+    },
+  };
+}
+
+// Primitives without a behavioural stand-in above render their children only, so a
+// module that merely imports them still loads.
+const passThroughPart = ({ children }) => jsx(Fragment, { children });
+const radixMock = new Proxy(createRadixMock(), {
+  get: (known, name) =>
+    known[name] ?? new Proxy({}, { get: () => passThroughPart }),
+});
+
 function resolveTsFile(fromFile, spec) {
   const base = spec.startsWith(".")
     ? path.resolve(path.dirname(fromFile), spec)
-    : spec.startsWith("@cv/ui/")
-      ? path.join(ROOT, "packages/ui/src", spec.slice(7))
-      : spec.startsWith("@cv/api-client/")
-        ? path.join(ROOT, "packages/api-client/src", spec.slice(15))
-        : null;
+    : spec === "@cv/ui"
+      ? path.join(ROOT, "packages/ui/src/index.tsx")
+      : spec.startsWith("@cv/ui/")
+        ? path.join(ROOT, "packages/ui/src", spec.slice(7))
+        : spec.startsWith("@cv/api-client/")
+          ? path.join(ROOT, "packages/api-client/src", spec.slice(15))
+          : null;
   if (!base) return null;
   return (
     [
@@ -209,36 +489,7 @@ export function loadTsxModule(relOrAbsPath) {
     if (spec === "react") return ReactShim;
     if (spec === "react/jsx-runtime" || spec === "react/jsx-dev-runtime")
       return JsxRuntime;
-    if (spec === "radix-ui") {
-      return {
-        Checkbox: {
-          Root: ({ children, checked, onCheckedChange, ...rest }) =>
-            jsx("button", {
-              type: "button",
-              role: "checkbox",
-              "aria-checked": Boolean(checked),
-              ...rest,
-              onClick: () => onCheckedChange?.(!checked),
-              children,
-            }),
-          Indicator: ({ children, ...rest }) =>
-            jsx("span", { ...rest, children }),
-        },
-        Progress: {
-          Root: ({ children, value, max, ...rest }) =>
-            jsx("div", {
-              role: "progressbar",
-              "aria-valuemin": 0,
-              "aria-valuemax": max ?? 100,
-              "aria-valuenow": value ?? undefined,
-              ...rest,
-              children,
-            }),
-          Indicator: ({ children, ...rest }) =>
-            jsx("div", { ...rest, children }),
-        },
-      };
-    }
+    if (spec === "radix-ui") return radixMock;
     if (spec.endsWith(".css")) return {};
     const local = resolveTsFile(abs, spec);
     return local ? loadTsxModule(local) : req(spec);
@@ -318,6 +569,20 @@ export function mount(Component, initialProps = {}) {
     const seg = key != null ? `${loc}:k:${String(key)}` : loc;
     if (type === Fragment || type === REACT_FRAGMENT)
       return renderNode(elProps.children, seg, seenInst, seenHost, effects);
+    if (
+      type &&
+      typeof type === "object" &&
+      type.$$typeof === CONTEXT_PROVIDER
+    ) {
+      const ctx = type._context;
+      const prevValue = ctx._currentValue;
+      ctx._currentValue = elProps.value;
+      try {
+        return renderNode(elProps.children, seg, seenInst, seenHost, effects);
+      } finally {
+        ctx._currentValue = prevValue;
+      }
+    }
     if (typeof type === "function" || typeof type?.render === "function") {
       let inst = instances.get(seg);
       if (!inst || inst.type !== type) {

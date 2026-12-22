@@ -52,6 +52,7 @@ export function isPendingRow(row: ReportRow): boolean {
 export type RowsState =
   | { kind: "loading" }
   | { kind: "ready"; rows: ReportRow[] }
+  | { kind: "forbidden" }
   | { kind: "failed"; message: string };
 
 export function PendingQueueCard({
@@ -91,8 +92,23 @@ export function PendingQueueCard({
     return source.slice(0, 6);
   }, [queueTab, pendingRows, aiCompletedRows, scoredRows]);
 
+  if (rowsState.kind === "forbidden") {
+    return (
+      <Card className="cv-shell-stagger-3">
+        <CardContent className="py-5">
+          <p
+            role="status"
+            className="m-0 text-sm font-medium text-muted-foreground"
+          >
+            Chưa có quyền xem danh sách hồ sơ.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <Card className="sketch-stagger-3">
+    <Card className="cv-shell-stagger-3">
       <CardHeader className="flex-col gap-3 pb-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">

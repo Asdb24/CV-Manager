@@ -66,6 +66,7 @@ function formatPercent(count: number, total: number): string {
 export type SummaryState =
   | { kind: "loading" }
   | { kind: "ready"; summary: ReportSummary }
+  | { kind: "forbidden" }
   | { kind: "failed"; message: string };
 
 export function MetricsStrip({
@@ -82,7 +83,7 @@ export function MetricsStrip({
   const totalApps = summary?.applications ?? 0;
 
   return (
-    <section aria-labelledby={`${id}-metrics`} className="sketch-stagger-1">
+    <section aria-labelledby={`${id}-metrics`} className="cv-shell-stagger-1">
       <h2 id={`${id}-metrics`} className="sr-only">
         Số liệu hồ sơ
       </h2>
@@ -105,6 +106,19 @@ export function MetricsStrip({
             >
               Xem báo cáo
             </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {summaryState.kind === "forbidden" && (
+        <Card className="border-border bg-card">
+          <CardContent className="py-5">
+            <p
+              role="status"
+              className="m-0 text-sm font-medium text-muted-foreground"
+            >
+              Chưa có quyền xem số liệu.
+            </p>
           </CardContent>
         </Card>
       )}
@@ -256,7 +270,7 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
   );
 
   return (
-    <div className="sketch-stagger-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
+    <div className="cv-shell-stagger-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
       <Card className="border-border bg-card lg:col-span-6">
         <CardHeader className="flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -413,47 +427,53 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
             </Table>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-              <IconCpu
-                className="size-4 text-[var(--brand-text)]"
-                aria-hidden="true"
-              />
-              Đề xuất AI
-            </span>
-            <dl className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <div className="inline-flex items-center gap-1">
-                <dt className="text-muted-foreground">Xong:</dt>
-                <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                  {summary.ai_jobs.completed}
-                </dd>
-              </div>
-              <div className="inline-flex items-center gap-1">
-                <dt className="text-muted-foreground">Đang chạy:</dt>
-                <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                  {summary.ai_jobs.queued + summary.ai_jobs.running}
-                </dd>
-              </div>
-              <div className="inline-flex items-center gap-1">
-                <dt className="text-muted-foreground">Chưa chạy:</dt>
-                <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                  {summary.ai_jobs.none}
-                </dd>
-              </div>
-              <div className="inline-flex items-center gap-1">
-                <dt className="text-muted-foreground">Lỗi:</dt>
-                <dd
-                  className={cn(
-                    "m-0 font-mono font-semibold tabular-nums",
-                    summary.ai_jobs.failed > 0
-                      ? "text-destructive-soft-fg"
-                      : "text-foreground",
-                  )}
-                >
-                  {summary.ai_jobs.failed}
-                </dd>
-              </div>
-            </dl>
+          <div className="space-y-1.5 border-t border-border pt-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                <IconCpu
+                  className="size-4 text-[var(--brand-text)]"
+                  aria-hidden="true"
+                />
+                Đề xuất AI
+              </span>
+              <dl className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="inline-flex items-center gap-1">
+                  <dt className="text-muted-foreground">Xong:</dt>
+                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                    {summary.ai_jobs.completed}
+                  </dd>
+                </div>
+                <div className="inline-flex items-center gap-1">
+                  <dt className="text-muted-foreground">Đang chạy:</dt>
+                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                    {summary.ai_jobs.queued + summary.ai_jobs.running}
+                  </dd>
+                </div>
+                <div className="inline-flex items-center gap-1">
+                  <dt className="text-muted-foreground">Chưa chạy:</dt>
+                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                    {summary.ai_jobs.none}
+                  </dd>
+                </div>
+                <div className="inline-flex items-center gap-1">
+                  <dt className="text-muted-foreground">Lỗi:</dt>
+                  <dd
+                    className={cn(
+                      "m-0 font-mono font-semibold tabular-nums",
+                      summary.ai_jobs.failed > 0
+                        ? "text-destructive-soft-fg"
+                        : "text-foreground",
+                    )}
+                  >
+                    {summary.ai_jobs.failed}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">
+              Đề xuất AI chỉ để tham khảo, không được tính là điểm; mức “Chưa
+              rõ” không tính là 0.
+            </p>
           </div>
         </CardContent>
       </Card>

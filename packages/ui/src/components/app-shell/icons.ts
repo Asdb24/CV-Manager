@@ -7,7 +7,7 @@ import {
   IconMessages,
   IconReportAnalytics,
   IconSettings,
-  IconUserShield,
+  IconSpeakerphone,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import type { AppNavIcon, StaffRoute } from "./types";
@@ -21,9 +21,9 @@ export const STAFF_NAV_ICONS: Readonly<Record<StaffRoute, AppNavIcon>> = {
   review: IconFileCv,
   compare: IconArrowsDiff,
   screening: IconBriefcase2,
-  "operations-staff": IconUserShield,
-  support: IconMessages,
   reports: IconReportAnalytics,
+  support: IconMessages,
+  announcements: IconSpeakerphone,
   settings: IconSettings,
   login: IconLayoutDashboard,
 };
