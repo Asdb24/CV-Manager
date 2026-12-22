@@ -25,7 +25,8 @@ from cv_foundation.settings import ClosedModel
 FairnessVersion = Literal["fc-v1"]
 SwapKind = Literal["name", "gender", "age", "birth", "hometown"]
 Level = Annotated[StrictInt, Field(ge=1, le=5)]
-# The parser keeps no line longer than this (pdf_normalization.MAX_ASSERTION_LINE).
+# A longer swapped value is shown cut; the parser makes no assertion from a line longer than
+# this either (pdf_normalization.MAX_ASSERTION_LINE).
 LINE_MAX_CHARACTERS = 2048
 
 

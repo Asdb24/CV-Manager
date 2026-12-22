@@ -72,7 +72,8 @@ _LINE = re.compile(
     + r")[^\S\n]*(?:\([^)\n]*\)[^\S\n]*)?:[^\S\n]*)(\S[^\n]*?)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
 )
-_NUMBER = re.compile(r"\d+")
+# An age, or a year typed on the age line; a longer run of digits is neither.
+_NUMBER = re.compile(r"(?<!\d)\d{1,4}(?!\d)")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 
 

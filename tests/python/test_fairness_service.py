@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +17,7 @@ from cv_api.fairness import FairnessChecks, compare, levels
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_foundation.ai_proposal_contracts import AiProposalDraft
 from cv_foundation.fairness_contracts import (
+    LINE_MAX_CHARACTERS,
     FairnessCheckRequest,
     FairnessRecord,
     FairnessSwap,
@@ -142,11 +143,14 @@ class Checks(FairnessChecks):
     def __init__(self, tx: FakeTx, ai: FakeAi) -> None:
         super().__init__(IntegritySignals(cast(Any, None), RESOURCES), cast(Any, ai))
         self.tx = tx
+        self.open = False
 
     @contextmanager
     def transaction(self, proof: str) -> Iterator[Any]:
         assert proof == "proof"
+        self.open = True
         yield self.tx
+        self.open = False
 
 
 def draft(found: dict[str, int | None]) -> AiProposalDraft:
@@ -161,7 +165,7 @@ def test_labelled_lines_are_swapped_and_the_ai_input_stays_the_same() -> None:
     found = read.compared
     assert [s.kind for s in found.swaps] == ["name", "gender", "age", "hometown"]
     assert found.same_input
-    assert found.comparison.differences == []
+    assert found.differences == ()
     assert found.titles == {"kho": "kho", "excel": "excel"}
 
 
@@ -170,7 +174,7 @@ def test_a_name_the_ai_does_not_recognize_is_a_difference() -> None:
     assert read is not None
     found = read.compared
     assert not found.same_input
-    [difference] = found.comparison.differences
+    [difference] = found.differences
     assert "Đỗ Minh Khang" in difference.original
 
 
@@ -228,6 +232,30 @@ def test_a_check_without_ai_is_recorded_at_once() -> None:
     # Counts only: no name, no CV line.
     assert (body["swaps"], body["differences"], body["levels"]) == (1, 1, None)
     assert "Khang" not in json.dumps(body, ensure_ascii=False)
+
+
+def test_a_swapped_line_longer_than_a_check_shows_is_cut_and_recorded_once() -> None:
+    hometown = "Nghệ An " + "x" * LINE_MAX_CHARACTERS
+    tx = FakeTx(source(LABELLED.replace("Nghệ An", hometown)))
+    result = Checks(tx, FakeAi(None)).create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
+    [shown] = [swap.original for swap in result.swaps if swap.kind == "hometown"]
+    assert shown == hometown[:LINE_MAX_CHARACTERS]
+    assert len(tx.bodies) == 1
+
+
+def test_the_two_versions_are_compared_with_no_transaction_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tx = FakeTx(source(LABELLED))
+    checks = Checks(tx, FakeAi(None))
+
+    def observed(row: Mapping[str, Any], name: str | None) -> Any:
+        assert not checks.open
+        return compare(row, name)
+
+    monkeypatch.setattr("cv_api.fairness.compare", observed)
+    checks.create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
+    assert len(tx.bodies) == 1
 
 
 def test_an_unread_cv_is_unavailable_and_records_nothing() -> None:
