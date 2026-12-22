@@ -22,8 +22,6 @@ function QuickPositionDialogPanel(
     titleId,
     descriptionId,
     contentRef,
-    pending,
-    hasPartialCreation,
     handleRequestClose,
     restoreFocusOnClose,
     formProps,
@@ -49,9 +47,6 @@ function QuickPositionDialogPanel(
         }}
         onInteractOutside={(event) => {
           event.preventDefault();
-          if (!pending && !hasPartialCreation) {
-            handleRequestClose();
-          }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();

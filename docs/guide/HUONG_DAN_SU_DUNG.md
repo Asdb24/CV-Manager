@@ -329,12 +329,12 @@ bản đang sửa, hoặc **Áp dụng bản sửa của tôi** để ghi đè b
 Mở mục **Vị trí tuyển dụng**, chọn một công ty trong bảng. Bấm **Đổi công ty** để chọn công ty
 khác.
 
-Một vị trí có ba tab: **Mô tả**, **Tiêu chí**, **Hồ sơ**. Phần soạn nằm trong mục mở/đóng
-**Quản lý vị trí, mô tả công việc và bộ tiêu chí**.
+Một vị trí có bốn tab: **Mô tả**, **Nguồn**, **Tiêu chí**, **Hồ sơ**. Phần soạn JD, nguồn và bộ
+tiêu chí nằm ngay trong tab tương ứng.
 
 Trang chi tiết công ty cũng có phần **Vị trí và tiêu chí đánh giá** để đổi tên, lưu trữ, khôi
-phục vị trí và soạn JD, nguồn, bộ tiêu chí. Ba tab **Mô tả**, **Tiêu chí**, **Hồ sơ** và danh
-sách hồ sơ ứng tuyển chỉ có ở mục **Vị trí tuyển dụng**.
+phục vị trí và soạn JD, nguồn, bộ tiêu chí. Bốn tab và danh sách hồ sơ ứng tuyển chỉ có ở mục
+**Vị trí tuyển dụng**.
 
 ### Tìm vị trí
 
@@ -345,10 +345,9 @@ sách hồ sơ ứng tuyển chỉ có ở mục **Vị trí tuyển dụng**.
 
 ### Tạo, sửa tên, lưu trữ vị trí
 
-1. Khi chưa chọn vị trí, khối **Tạo vị trí mới** hiện sẵn ở đầu trang. Nếu đang xem một vị trí,
-   bấm **Tạo vị trí mới** trước. Nhập **Tên vị trí mới** (bắt buộc, tối đa 200 ký tự), bấm **Tạo
-   vị trí**.
-2. Để đổi tên, sửa ô **Tên vị trí để sửa** rồi bấm **Lưu tên**.
+1. Bấm **Tạo vị trí mới** để mở khối nhập. Nhập **Tên vị trí mới** (bắt buộc, tối đa 200 ký tự),
+   bấm **Tạo vị trí**.
+2. Để đổi tên, bấm **Sửa tên**, sửa ô **Tên vị trí để sửa** rồi bấm **Lưu tên**.
 3. Để lưu trữ, bấm **Lưu trữ vị trí**, rồi **Xác nhận lưu trữ vị trí**. Vị trí ngừng nhận chỉnh
    sửa; lịch sử được giữ.
 4. Để khôi phục, bấm **Khôi phục vị trí**, rồi **Xác nhận khôi phục vị trí**. Công ty phải được
@@ -359,7 +358,7 @@ sách hồ sơ ứng tuyển chỉ có ở mục **Vị trí tuyển dụng**.
 JD không sửa tại chỗ. Mỗi lần lưu tạo một phiên bản mới, và phiên bản đó trở thành JD đang dùng,
 kể cả khi chỉ lưu nháp.
 
-1. Mở khối **Soạn phiên bản JD mới**. Để dựa trên bản cũ, mở **JD đã lưu và lịch sử** và bấm
+1. Trong tab **Mô tả**, tìm khối **Soạn phiên bản JD mới**. Để dựa trên bản cũ, mở **JD đã lưu và lịch sử** và bấm
    **Soạn bản mới từ JD {n}**.
 2. Nhập **Nội dung JD** (bắt buộc, tối đa 20000 ký tự).
 3. Nhập **Nguồn JD** (bắt buộc, tối đa 500 ký tự).
@@ -373,8 +372,8 @@ kể cả khi chỉ lưu nháp.
 
 ### Nguồn năng lực và kiến thức
 
-Mỗi tiêu chí phải gắn với ít nhất một nguồn đã duyệt. Mở **Nguồn năng lực và kiến thức của vị
-trí**:
+Mỗi tiêu chí phải gắn với ít nhất một nguồn đã duyệt. Mở tab **Nguồn**, phần
+**Nguồn năng lực và kiến thức của vị trí**:
 
 1. Nhập **Tên nguồn**, **Nội dung nguồn**, **Xuất xứ nguồn**, **Giấy phép / quyền sử dụng**. Cả
    bốn ô bắt buộc, mỗi ô tối đa 4000 ký tự.
@@ -396,7 +395,7 @@ phải đúng 100. Hệ thống tính tổng điểm từ mức nhân viên đã
 
 ### Soạn bộ tiêu chí
 
-1. Trong vị trí, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã lưu và
+1. Trong tab **Tiêu chí**, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã lưu và
    lịch sử** và bấm **Soạn bản mới từ bộ tiêu chí {n}**.
 2. Nhập **Tên bộ tiêu chí** và chọn **JD được tham chiếu**. Chọn đúng bản JD đang dùng (số JD
    có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**), và bản đó phải đã duyệt. Danh sách chọn
@@ -459,7 +458,7 @@ Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đ�
   [mục 12](#chấm-lại-theo-bộ-tiêu-chí-mới)).
 - Nếu người khác lưu trước, ứng dụng hiện "Bộ tiêu chí đã có phiên bản mới. Chọn “Đọc bản mới”
   rồi đối chiếu bản sửa." Bấm **Đọc bản mới**, hoặc **Áp dụng lại**.
-- Khi còn nội dung chưa lưu mà bạn chọn vị trí khác (hoặc bấm **Về danh sách vị trí**, **Tạo vị
+- Khi còn nội dung chưa lưu mà bạn chọn vị trí khác (hoặc bấm **Tạo vị
   trí mới**), ứng dụng hỏi "Nội dung chưa lưu. Bạn muốn rời phần đang sửa?" Chuyển sang mục khác ở
   thanh bên hoặc bấm **Đổi công ty** thì không có câu hỏi này, và nội dung chưa lưu bị mất. Hãy
   lưu nháp trước.

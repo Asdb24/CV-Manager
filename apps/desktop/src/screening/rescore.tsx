@@ -122,9 +122,7 @@ function RescoreDialog({
   return (
     <CandidateDialog
       title={`Chấm lại theo bộ tiêu chí phiên bản ${String(version)}`}
-      onClose={() => {
-        if (!pending) onClose();
-      }}
+      onClose={onClose}
     >
       <form
         className="grid min-w-0 gap-4"
@@ -179,12 +177,7 @@ function RescoreDialog({
           <UiStateNotice kind="error" className="my-0" title={message} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={onClose}
-          >
+          <Button type="button" variant="outline" onClick={onClose}>
             Đóng
           </Button>
           <Button

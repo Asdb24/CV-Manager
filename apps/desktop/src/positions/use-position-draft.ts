@@ -202,6 +202,7 @@ export function usePositionDraft({
   const applyAiDraft = useCallback(
     (next: Definition, result: RubricDraftResult) => {
       setAiDraft(next);
+      setDefinition(structuredClone(next));
       setDefinitionBase(rubrics.at(-1)?.id ?? null);
       setReport(result.quality);
       setReviewed([]);

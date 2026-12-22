@@ -181,7 +181,13 @@ export function useQuickPositionDialog({
     const dialog = contentRef.current;
     if (!dialog) return;
     const active = document.activeElement;
-    if (active !== null && active !== document.body && dialog.contains(active))
+    // Radix puts focus on the dialog box itself when the focused control goes away.
+    if (
+      active !== null &&
+      active !== document.body &&
+      active !== dialog &&
+      dialog.contains(active)
+    )
       return;
     const target = companyStepLocked
       ? positionTitleRef.current

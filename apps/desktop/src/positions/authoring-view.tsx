@@ -280,7 +280,7 @@ export function PositionAuthoringView({
                 onSubmitCreate();
               }}
             >
-              <div className="flex min-w-[14rem] flex-1 flex-col gap-1.5">
+              <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
                 <Label htmlFor={`${idPrefix}-new-title`}>Tên vị trí mới</Label>
                 <Input
                   id={`${idPrefix}-new-title`}
@@ -306,7 +306,7 @@ export function PositionAuthoringView({
               onSearchSubmit();
             }}
           >
-            <div className="flex min-w-[14rem] flex-1 flex-col gap-1.5">
+            <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
               <Label htmlFor={`${idPrefix}-search`}>Tìm vị trí</Label>
               <Input
                 id={`${idPrefix}-search`}
@@ -467,7 +467,7 @@ export function PositionAuthoringView({
                   onSubmitRename();
                 }}
               >
-                <div className="flex min-w-[14rem] flex-1 flex-col gap-1.5">
+                <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
                   <Label htmlFor={`${idPrefix}-rename`}>
                     Tên vị trí để sửa
                   </Label>

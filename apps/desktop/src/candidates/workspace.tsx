@@ -163,16 +163,14 @@ export function CandidateWorkspace({
                 canWrite={canWrite}
                 onHasPdf={onHasPdf}
               />
-              <div data-cv-legacy="">
-                <ApplicationsWorkspace
-                  key={applicationKey}
-                  session={session}
-                  candidate={detail}
-                  access={roleAccess}
-                  blocked={blocked}
-                  onOpenCandidate={select}
-                />
-              </div>
+              <ApplicationsWorkspace
+                key={applicationKey}
+                session={session}
+                candidate={detail}
+                access={roleAccess}
+                blocked={blocked}
+                onOpenCandidate={select}
+              />
             </CandidateDetail>
           )}
           {canErase && (

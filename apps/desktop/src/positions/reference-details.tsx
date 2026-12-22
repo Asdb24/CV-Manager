@@ -46,7 +46,6 @@ export type LivePositionDetailsProps = {
   manualCreateOpen?: boolean;
   manualCreatePanel?: ReactNode;
   dirty?: boolean;
-  conflictBanner?: ReactNode;
   jdPanel?: ReactNode;
   sourcesPanel?: ReactNode;
   rubricPanel?: ReactNode;
@@ -71,6 +70,11 @@ function statusLabel(status: JD["status"]): string {
   return "Chưa ghi nhận trạng thái";
 }
 
+const keptPanel = {
+  forceMount: true as const,
+  className: "grid gap-4 data-[state=inactive]:hidden",
+};
+
 /** Presentation only. The host owns authority, reads, drafts and commands. */
 export function LivePositionDetails({
   page,
@@ -88,7 +92,6 @@ export function LivePositionDetails({
   manualCreateOpen = false,
   manualCreatePanel,
   dirty = false,
-  conflictBanner,
   jdPanel,
   sourcesPanel,
   rubricPanel,
@@ -118,33 +121,34 @@ export function LivePositionDetails({
     setTab("description");
   }, [selected]);
 
-  if (unavailable) {
-    return (
-      <UiStateNotice
-        kind="error"
-        className="my-0"
-        title="Chưa thể hiển thị dữ liệu vị trí"
-      >
-        <p className="m-0 text-sm text-muted-foreground">
-          Kiểm tra kết nối và đăng nhập lại. Nếu vẫn không xem được, liên hệ
-          quản trị viên để kiểm tra quyền truy cập.
-        </p>
-        <div className="mt-3">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled || loading}
-            onClick={onRefresh}
-          >
-            <IconRefresh className="size-4" aria-hidden="true" />
-            Tải lại vị trí
-          </Button>
-        </div>
-      </UiStateNotice>
-    );
-  }
+  // The position already on screen stays mounted while it is read again or when that read
+  // fails: its panels hold typed text and the assistant's exchange.
+  const current = position?.id === selected ? position : null;
+  const unavailableNotice = unavailable ? (
+    <UiStateNotice
+      kind="error"
+      className="my-0"
+      title="Chưa thể hiển thị dữ liệu vị trí"
+    >
+      <p className="m-0 text-sm text-muted-foreground">
+        Kiểm tra kết nối và đăng nhập lại. Nếu vẫn không xem được, liên hệ quản
+        trị viên để kiểm tra quyền truy cập.
+      </p>
+      <div className="mt-3">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || loading}
+          onClick={onRefresh}
+        >
+          <IconRefresh className="size-4" aria-hidden="true" />
+          Tải lại vị trí
+        </Button>
+      </div>
+    </UiStateNotice>
+  ) : null;
+  if (unavailableNotice && !current) return unavailableNotice;
 
-  const current = !loading && position?.id === selected ? position : null;
   const jd = current
     ? jds.find(
         (item) =>
@@ -163,6 +167,10 @@ export function LivePositionDetails({
       ? rubric
       : undefined;
 
+  function pendingText(settled: string) {
+    return loading ? "Đang tải…" : settled;
+  }
+
   function clearSearch() {
     if (disabled) return;
     setQuery("");
@@ -171,18 +179,19 @@ export function LivePositionDetails({
 
   return (
     <div className="grid min-w-0 gap-4" aria-busy={loading}>
+      {unavailableNotice}
       <Card>
         <CardContent className="grid gap-3 pt-4 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <form
-              className="flex min-w-[16rem] flex-1 flex-wrap items-center gap-2.5"
+              className="flex flex-[1_1_26rem] flex-wrap items-center gap-2.5"
               aria-label="Tìm vị trí tuyển dụng"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!disabled) onSearch(query);
               }}
             >
-              <div className="relative min-w-[14rem] flex-1">
+              <div className="relative flex-[1_1_14rem]">
                 <IconSearch
                   className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                   aria-hidden="true"
@@ -367,10 +376,23 @@ export function LivePositionDetails({
                   )}
                 </div>
 
-                {current.archived_at && companyArchived && (
-                  <p className="m-0 text-xs font-medium text-warning">
-                    Cần khôi phục công ty trước khi khôi phục vị trí.
-                  </p>
+                {current.archived_at && (
+                  <UiStateNotice
+                    kind="info"
+                    live={false}
+                    className="my-0"
+                    title="Vị trí đã lưu trữ"
+                  >
+                    <p className="m-0 text-sm text-muted-foreground">
+                      Lịch sử được giữ theo quyền hiện tại. Hồ sơ ứng tuyển liên
+                      quan giữ trạng thái riêng.
+                    </p>
+                    {companyArchived && (
+                      <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                        Cần khôi phục công ty trước khi khôi phục vị trí.
+                      </p>
+                    )}
+                  </UiStateNotice>
                 )}
 
                 <dl className="m-0 grid gap-3 sm:grid-cols-3">
@@ -395,7 +417,7 @@ export function LivePositionDetails({
                       {jd
                         ? `Phiên bản ${String(jd.version)} · ${statusLabel(jd.status)}`
                         : current.current_jd_id
-                          ? "Phiên bản hiện tại chưa được tải"
+                          ? pendingText("Phiên bản hiện tại chưa được tải")
                           : "Chưa có mô tả hiện tại"}
                     </dd>
                   </div>
@@ -407,7 +429,7 @@ export function LivePositionDetails({
                       {rubric
                         ? `Phiên bản ${String(rubric.version)} · ${statusLabel(rubric.status)}`
                         : current.readiness.rubric_id
-                          ? "Phiên bản hiện tại chưa được tải"
+                          ? pendingText("Phiên bản hiện tại chưa được tải")
                           : "Chưa có bộ tiêu chí hiện hành"}
                     </dd>
                   </div>
@@ -418,7 +440,6 @@ export function LivePositionDetails({
                     <Badge variant="warning">Có nội dung chưa lưu.</Badge>
                   </div>
                 )}
-                {conflictBanner}
               </CardHeader>
 
               <CardContent className="grid min-w-0 gap-4 pt-4">
@@ -433,7 +454,9 @@ export function LivePositionDetails({
                     <TabsTrigger value="applicants">Hồ sơ</TabsTrigger>
                   </TabsList>
 
-                  <TabsContent value="description" className="grid gap-4">
+                  {/* Mounted while another tab shows, so an exchange with the assistant, an
+                      opened history and typed text survive a look at another tab. */}
+                  <TabsContent value="description" {...keptPanel}>
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
                       <h3 className="m-0 text-base font-semibold text-foreground">
                         Mô tả công việc hiện tại
@@ -468,7 +491,9 @@ export function LivePositionDetails({
                       ) : (
                         <p className="m-0 text-sm text-muted-foreground">
                           {current.current_jd_id
-                            ? "Chưa tải được mô tả công việc hiện tại. Xem danh sách lịch sử bên dưới để đối chiếu đúng phiên bản."
+                            ? pendingText(
+                                "Chưa tải được mô tả công việc hiện tại. Xem danh sách lịch sử bên dưới để đối chiếu đúng phiên bản.",
+                              )
                             : "Chưa có mô tả công việc hiện tại. Soạn phiên bản JD mới ngay bên dưới."}
                         </p>
                       )}
@@ -476,7 +501,7 @@ export function LivePositionDetails({
                     {jdPanel}
                   </TabsContent>
 
-                  <TabsContent value="sources" className="grid gap-4">
+                  <TabsContent value="sources" {...keptPanel}>
                     <section className="grid gap-3">
                       <h3 className="m-0 text-base font-semibold text-foreground">
                         Nguồn năng lực và kiến thức của vị trí
@@ -485,7 +510,7 @@ export function LivePositionDetails({
                     </section>
                   </TabsContent>
 
-                  <TabsContent value="criteria" className="grid gap-4">
+                  <TabsContent value="criteria" {...keptPanel}>
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
                       <h3 className="m-0 text-base font-semibold text-foreground">
                         {matchingRubric
@@ -547,7 +572,9 @@ export function LivePositionDetails({
                           {rubric
                             ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Kiểm tra lịch sử bộ tiêu chí bên dưới trước khi sử dụng."
                             : current.readiness.rubric_id
-                              ? "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản."
+                              ? pendingText(
+                                  "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản.",
+                                )
                               : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."}
                         </p>
                       )}
@@ -556,7 +583,7 @@ export function LivePositionDetails({
                   </TabsContent>
 
                   <TabsContent value="applicants" className="grid gap-4">
-                    {applicants}
+                    {loading ? null : applicants}
                   </TabsContent>
                 </Tabs>
               </CardContent>

@@ -337,8 +337,10 @@ export function CandidatePolicyFields({
 
   return (
     <>
-      <fieldset disabled={busy}>
-        <legend>Nguồn và chính sách áp dụng</legend>
+      <fieldset disabled={busy} className="m-0 grid min-w-0 gap-4 border-0 p-0">
+        <legend className="mb-3 p-0 text-base leading-6 font-semibold text-foreground">
+          Nguồn và chính sách áp dụng
+        </legend>
         {metadata.next_after && (
           <div>
             <Button
@@ -513,8 +515,13 @@ export function CandidatePolicyFields({
           </div>
         </div>
       </fieldset>
-      <fieldset disabled={busy}>
-        <legend>Đồng ý cho hoạt động tuyển dụng</legend>
+      <fieldset
+        disabled={busy}
+        className="m-0 grid min-w-0 gap-4 border-0 border-t border-border p-0 pt-4"
+      >
+        <legend className="mb-3 p-0 text-base leading-6 font-semibold text-foreground">
+          Đồng ý cho hoạt động tuyển dụng
+        </legend>
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={expiresId} className="text-base">
             Đồng ý có hiệu lực đến

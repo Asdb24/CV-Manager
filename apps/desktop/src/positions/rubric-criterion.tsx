@@ -53,7 +53,7 @@ export function IntervalAuthor({
       <legend className="px-1 text-sm font-semibold text-foreground">
         Thêm khoảng khuyến nghị
       </legend>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-lower`}>Cận dưới chính xác</Label>
           <Input
@@ -191,7 +191,7 @@ export function CriterionAuthor({
         {value.title || "Tiêu chí chưa đặt tên"}
       </legend>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-key`}>Mã tiêu chí ổn định</Label>
           <Input
@@ -358,7 +358,7 @@ export function CriterionAuthor({
         )}
       </fieldset>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3">
         {value.levels.map((anchor, index) => {
           const levelId = `${idPrefix}-level-${String(anchor.level)}`;
           return (
@@ -427,7 +427,7 @@ export function CriterionAuthor({
           anchor.duration && (
             <div
               key={anchor.level}
-              className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]"
             >
               <div className="flex min-w-0 flex-col gap-1.5">
                 <Label htmlFor={`${idPrefix}-dur-lo-${String(anchor.level)}`}>

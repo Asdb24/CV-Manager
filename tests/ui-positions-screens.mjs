@@ -617,6 +617,29 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   assert.ok(loadingHtml.includes('aria-busy="true"'));
   assert.ok(loadingHtml.includes("Đang tải danh sách vị trí…"));
 
+  // Reading the open position again, or failing to, must not take its panels away: they hold
+  // typed text and the assistant's exchange. The applications are read again afterwards.
+  const panels = {
+    jdPanel: h("p", null, "Khối JD"),
+    sourcesPanel: h("p", null, "Khối nguồn"),
+    rubricPanel: h("p", null, "Khối bộ tiêu chí"),
+  };
+  for (const state of [{ loading: true }, { unavailable: true }, {}]) {
+    const html = render(
+      h(LivePositionDetails, { ...baseProps, ...panels, ...state }),
+    );
+    for (const text of ["Khối JD", "Khối nguồn", "Khối bộ tiêu chí"])
+      assert.ok(html.includes(text), `${JSON.stringify(state)}: ${text}`);
+  }
+
+  const archivedHtml = render(
+    h(LivePositionDetails, {
+      ...baseProps,
+      position: { ...SAMPLE_POSITION, archived_at: "2026-12-01T00:00:00Z" },
+    }),
+  );
+  assert.ok(archivedHtml.includes("Hồ sơ ứng tuyển liên quan giữ trạng thái"));
+
   const searchEmptyHtml = render(
     h(LivePositionDetails, {
       ...baseProps,
@@ -654,6 +677,25 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   );
   assert.ok(rubricHtml.includes("Kinh nghiệm Python"));
   assert.ok(rubricHtml.includes("Thêm tiêu chí"));
+
+  const nearHtml = render(
+    h(RubricForm, {
+      value: {
+        ...SAMPLE_DEFINITION,
+        criteria: ["33.333", "33.333", "33.333"].map((weight, index) => ({
+          ...SAMPLE_DEFINITION.criteria[0],
+          key: `near-${String(index)}`,
+          weight,
+        })),
+      },
+      change: noop,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(nearHtml.includes("99.999/100"), "99.999 is not shown as 100");
 
   const assistantHtml = render(
     h(RubricAssistant, {

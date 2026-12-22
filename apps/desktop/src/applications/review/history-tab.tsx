@@ -170,7 +170,7 @@ function ScoreBreakdown({
               </div>
               <div className="h-3" aria-hidden="true">
                 <div
-                  className="h-full min-w-1 overflow-hidden rounded-[var(--radius-badge)] bg-muted"
+                  className="h-full min-w-1! overflow-hidden rounded-[var(--radius-badge)] bg-muted"
                   style={{ width: `${String(track)}%` }}
                 >
                   <div

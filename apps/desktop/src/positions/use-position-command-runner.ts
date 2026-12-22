@@ -220,7 +220,8 @@ export function usePositionCommandRunner({
         if (command.completion === attempt) reconcile(command, outcome);
       });
     }
-  }, [map, scopeKey, reconcile]);
+    // canWrite: an answer that came while writing was not allowed is delivered once it is.
+  }, [map, scopeKey, reconcile, canWrite]);
 
   async function send(
     execute?: (key: string) => Promise<TransportResult>,

@@ -283,7 +283,7 @@ export function ScreeningBoardPage({
       className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="grid min-w-0 flex-1 gap-1.5">
+        <div className="grid min-w-0 flex-[1_1_22rem] gap-1.5">
           <h1
             tabIndex={-1}
             className="m-0 text-2xl font-bold leading-tight text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-ring"

@@ -47,10 +47,10 @@ export function ConfirmTable({
           <TableHead scope="col" className="px-3 py-2.5">
             Tệp CV
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[15.5rem]">
             Thông tin ứng viên
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[14.5rem]">
             Ứng viên trùng
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5 text-right">
@@ -106,7 +106,7 @@ export function ConfirmTable({
                 )}
               </TableCell>
               <TableCell className="px-3 py-2 align-top">
-                <div className="grid min-w-[14rem] gap-2">
+                <div className="grid gap-2">
                   <div className="flex min-w-0 flex-col gap-1">
                     <Label htmlFor={nameId} className="text-xs">
                       Họ và tên
@@ -162,7 +162,7 @@ export function ConfirmTable({
                     Không trùng
                   </span>
                 ) : (
-                  <div className="flex min-w-[13rem] flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <Label htmlFor={matchId} className="text-xs">
                       Đã có ứng viên cùng email hoặc số điện thoại
                     </Label>

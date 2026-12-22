@@ -230,13 +230,17 @@ export function StaffAccountsCard({
                 <TableCell>{row.display_name ?? "Chưa đặt"}</TableCell>
                 <TableCell>
                   <Badge
+                    className="whitespace-nowrap"
                     variant={row.role === "admin" ? "accent" : "secondary"}
                   >
                     {staffRoleLabel(row.role)}
                   </Badge>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={row.active ? "success" : "destructive"}>
+                  <Badge
+                    className="whitespace-nowrap"
+                    variant={row.active ? "success" : "destructive"}
+                  >
                     {row.active ? "Đang hoạt động" : "Đã vô hiệu hóa"}
                   </Badge>
                 </TableCell>

@@ -1009,13 +1009,17 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
     "TooltipContent",
   ]);
   const LEGACY_CLASSES = /\bcv-(?:dialog|dialog-actions|muted|field)\b/u;
-  const legacyEmbeds = new Set();
   const dialogsChecked = new Set();
 
   for (const filePath of wave2Files()) {
     const rel = path.relative(ROOT, filePath).replaceAll("\\", "/");
     const source = readFileSync(filePath, "utf8");
     const lines = source.split("\n").length;
+    assert.equal(
+      source.includes("data-cv-legacy"),
+      false,
+      `${rel} embeds no unconverted screen`,
+    );
     assert.ok(lines <= 700, `${rel} exceeds 700 lines (${String(lines)})`);
     assert.equal(/sketch/iu.test(source), false, `${rel} mentions "sketch"`);
 
@@ -1065,23 +1069,12 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
             dialogsChecked.add(rel);
           }
         }
-        if (tag === "ApplicationsWorkspace") {
-          const wrapped = ancestors.some(
-            (anc) =>
-              ts.isJsxElement(anc) &&
-              hasAttr(anc.openingElement, "data-cv-legacy"),
-          );
-          assert.ok(wrapped, `${rel}: <${tag}> must be inside data-cv-legacy`);
-          legacyEmbeds.add(tag);
-        }
       }
       ts.forEachChild(node, (child) => visit(child, [...ancestors, node]));
     };
     visit(sf, []);
   }
 
-  const expectedEmbeds = ["ApplicationsWorkspace"];
-  assert.deepEqual([...legacyEmbeds].sort(), expectedEmbeds);
   for (const dialogFile of [
     "apps/desktop/src/candidates/dialog.tsx",
     "apps/desktop/src/candidates/erasure.tsx",

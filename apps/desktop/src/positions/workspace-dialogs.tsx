@@ -13,12 +13,37 @@ import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { RestoreDialog } from "../companies/dialog";
 
+/** Why the last attempt failed: the page's own notice is behind the dialog. */
+function DialogProblem({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <p
+      role="alert"
+      className="m-0 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+    >
+      {message}
+    </p>
+  );
+}
+
+/** What to do once the dialog is locked by an unanswered or refused command. */
+function LockedHint({ locked }: { locked: boolean }) {
+  if (!locked) return null;
+  return (
+    <p className="m-0 text-sm text-muted-foreground">
+      Đóng hộp thoại rồi làm theo thông báo ở đầu trang để tiếp tục.
+    </p>
+  );
+}
+
 function RenamePositionDialog({
   position,
   title,
   titleMaxLength,
   busy,
   disabled,
+  message,
+  locked,
   onTitleChange,
   onClose,
   onSubmit,
@@ -28,6 +53,8 @@ function RenamePositionDialog({
   titleMaxLength?: number | undefined;
   busy: boolean;
   disabled: boolean;
+  message: string;
+  locked: boolean;
   onTitleChange: (value: string) => void;
   onClose: () => void;
   onSubmit: () => void;
@@ -52,7 +79,7 @@ function RenamePositionDialog({
           if (busy) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
+          event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
           if (
@@ -92,6 +119,8 @@ function RenamePositionDialog({
               }}
             />
           </div>
+          <DialogProblem message={message} />
+          <LockedHint locked={locked} />
           <DialogFooter>
             <Button
               type="button"
@@ -124,11 +153,15 @@ function RenamePositionDialog({
 function ArchivePositionDialog({
   busy,
   disabled,
+  message,
+  locked,
   onClose,
   onConfirm,
 }: {
   busy: boolean;
   disabled: boolean;
+  message: string;
+  locked: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -151,7 +184,7 @@ function ArchivePositionDialog({
           if (busy) event.preventDefault();
         }}
         onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
+          event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
           if (
@@ -169,6 +202,8 @@ function ArchivePositionDialog({
             Vị trí sẽ ngừng nhận chỉnh sửa; lịch sử được giữ lại.
           </DialogDescription>
         </DialogHeader>
+        <DialogProblem message={message} />
+        <LockedHint locked={locked} />
         <DialogFooter>
           <Button
             type="button"
@@ -267,14 +302,7 @@ export function PositionWorkspaceDialogs({
               gửi trước.
             </p>
           )}
-          {message && (
-            <p
-              role="alert"
-              className="m-0 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-            >
-              {message}
-            </p>
-          )}
+          <DialogProblem message={message} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCloseRestore}>
               Đóng
@@ -331,6 +359,8 @@ export function PositionWorkspaceDialogs({
           titleMaxLength={titleMaxLength}
           busy={busy}
           disabled={disabled}
+          message={message}
+          locked={uncertain || conflict}
           onTitleChange={onTitleChange}
           onClose={onCloseRename}
           onSubmit={onSubmitRename}
@@ -341,6 +371,8 @@ export function PositionWorkspaceDialogs({
         <ArchivePositionDialog
           busy={busy}
           disabled={disabled}
+          message={message}
+          locked={uncertain || conflict}
           onClose={onCloseArchiveDialog}
           onConfirm={onConfirmArchive}
         />

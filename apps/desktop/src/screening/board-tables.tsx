@@ -66,7 +66,7 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
             Ứng viên
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5">
@@ -78,7 +78,10 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
           <TableHead scope="col" className="px-3 py-2.5">
             Giai đoạn
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5 text-right">
+          <TableHead
+            scope="col"
+            className="w-px px-3 py-2.5 text-right whitespace-nowrap"
+          >
             <span className="sr-only">Thao tác</span>
           </TableHead>
         </TableRow>
@@ -90,7 +93,10 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
             <TableRow key={row.application_id}>
               <TableCell className="px-3 py-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-foreground">
+                  <span
+                    data-screening-candidate=""
+                    className="font-semibold text-foreground"
+                  >
                     {candidateName(row, blindOn, "Chưa xác định")}
                   </span>
                   <IntegrityBadge summary={row.integrity} />
@@ -102,7 +108,7 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
                   </small>
                 )}
               </TableCell>
-              <TableCell className="px-3 py-2">
+              <TableCell data-screening-total="" className="px-3 py-2">
                 {confirmed?.total == null ? (
                   <span className="text-sm text-muted-foreground">
                     Chưa xác định
@@ -131,7 +137,7 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
               <TableCell className="px-3 py-2 text-sm text-foreground">
                 {stageLabels[row.stage]}
               </TableCell>
-              <TableCell className="px-3 py-2 text-right">
+              <TableCell className="w-px px-3 py-2 text-right whitespace-nowrap">
                 <OpenReview row={row} />
               </TableCell>
             </TableRow>
@@ -285,10 +291,10 @@ export function PendingTable({
       </TableCaption>
       <TableHeader>
         <TableRow>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
             Ứng viên
           </TableHead>
-          <TableHead scope="col" className="px-3 py-2.5">
+          <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
             Tình trạng
           </TableHead>
           <TableHead scope="col" className="px-3 py-2.5">
@@ -299,14 +305,20 @@ export function PendingTable({
               So với lượt trước
             </TableHead>
           )}
-          <TableHead scope="col" className="px-3 py-2.5 text-right">
+          <TableHead
+            scope="col"
+            className="w-px px-3 py-2.5 text-right whitespace-nowrap"
+          >
             <span className="sr-only">Thao tác</span>
           </TableHead>
         </TableRow>
       </TableHeader>
       {bands(rows).map(([band, group]) => (
         <TableBody key={band}>
-          <TableRow className="bg-muted/60 hover:bg-muted/60">
+          <TableRow
+            data-screening-group=""
+            className="bg-muted/60 hover:bg-muted/60"
+          >
             <TableHead
               scope="rowgroup"
               colSpan={changes ? 5 : 4}
@@ -333,7 +345,10 @@ export function PendingTable({
               <TableRow key={row.application_id}>
                 <TableCell className="px-3 py-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-foreground">
+                    <span
+                      data-screening-candidate=""
+                      className="font-semibold text-foreground"
+                    >
                       {candidateName(row, blindOn, "Chưa xác định")}
                     </span>
                     <IntegrityBadge summary={row.integrity} />
@@ -355,7 +370,7 @@ export function PendingTable({
                   <EstimateCell row={row} />
                 </TableCell>
                 {changes && (
-                  <TableCell className="px-3 py-2 text-sm text-foreground">
+                  <TableCell className="px-3 py-2 text-sm whitespace-nowrap text-foreground">
                     <span className="font-medium">
                       {rankChangeText(change)}
                     </span>
@@ -366,8 +381,8 @@ export function PendingTable({
                     )}
                   </TableCell>
                 )}
-                <TableCell className="px-3 py-2 text-right">
-                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                <TableCell className="w-px px-3 py-2 text-right whitespace-nowrap">
+                  <span className="inline-flex min-w-max items-center justify-end gap-1.5">
                     {(failed || ask) && (
                       <Button
                         type="button"

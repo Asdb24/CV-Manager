@@ -391,12 +391,7 @@ export function IntakeDialog({
   const busy = phase === "reading" || phase === "starting";
 
   return (
-    <CandidateDialog
-      title={`Sàng lọc lô · ${positionTitle}`}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+    <CandidateDialog title={`Sàng lọc lô · ${positionTitle}`} onClose={onClose}>
       <form
         className="grid min-w-0 gap-4"
         aria-label="Sàng lọc lô"
@@ -562,12 +557,7 @@ export function IntakeDialog({
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={onClose}
-          >
+          <Button type="button" variant="outline" onClick={onClose}>
             Đóng
           </Button>
           <Button

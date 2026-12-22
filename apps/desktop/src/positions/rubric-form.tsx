@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { IconArrowUp, IconPlus, IconTrash } from "@tabler/icons-react";
 import type {
   Bounds,
@@ -54,28 +54,20 @@ export function RubricForm({
   sources: JobSource[];
   bounds: Bounds;
   disabled: boolean;
-  /** A draft the rubric assistant proposed: it replaces the form's content once, when a new
-   * one is given, and the form says it still needs staff review. */
+  /** The draft the rubric assistant proposed, when `value` started from one: the form then
+   * says it still needs staff review. */
   initialDefinition?: Definition | null;
 }) {
   const idPrefix = useId();
   const update = (patch: Partial<Definition>) => {
     change({ ...value, ...patch });
   };
-  const prefilled = useRef<Definition | null>(null);
-  useEffect(() => {
-    if (initialDefinition === null || prefilled.current === initialDefinition)
-      return;
-    prefilled.current = initialDefinition;
-    change(structuredClone(initialDefinition));
-  }, [initialDefinition, change]);
 
   const weightSummary = sumWeights(value.criteria);
   const weightExact =
     weightSummary.valid && Math.abs(weightSummary.total - 100) < 1e-9;
-  const formattedWeightTotal = Number.isInteger(weightSummary.total)
-    ? String(weightSummary.total)
-    : Number(weightSummary.total.toFixed(2)).toString();
+  // Nine digits hide float noise and still tell 99.999 from 100.
+  const formattedWeightTotal = String(Number(weightSummary.total.toFixed(9)));
 
   return (
     <fieldset
@@ -99,7 +91,7 @@ export function RubricForm({
         </UiStateNotice>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-title`}>Tên bộ tiêu chí</Label>
           <Input

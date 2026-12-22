@@ -595,6 +595,10 @@ export function usePositionWorkspace({
     choose: chooseAndClearNotice,
     more,
     openManualCreate: () => {
+      if (selected === null && manualCreateOpen) {
+        creationFormRef.current?.querySelector("input")?.focus();
+        return;
+      }
       if (selected !== null && !chooseAndClearNotice(null)) return;
       setManualCreateOpen(true);
       focusCreation.current = true;

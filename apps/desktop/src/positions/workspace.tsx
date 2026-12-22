@@ -206,6 +206,8 @@ export function PositionWorkspace({
       }}
       onCloseRename={() => {
         ws.setRenameOpen(false);
+        // Untouched: leave no draft that a later rename elsewhere would turn into one.
+        if (ws.title === ws.position?.title) ws.setTitle("");
       }}
       onSubmitRename={ws.submitRename}
       onCloseArchiveDialog={() => {
@@ -344,7 +346,7 @@ export function PositionWorkspace({
               ws.submitCreate();
             }}
           >
-            <div className="flex min-w-[14rem] flex-1 flex-col gap-1.5">
+            <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
               <Label htmlFor={`${idPrefix}-manual-title`}>Tên vị trí mới</Label>
               <Input
                 id={`${idPrefix}-manual-title`}
@@ -372,6 +374,11 @@ export function PositionWorkspace({
               Đóng
             </Button>
           </form>
+          {ws.dirty && (
+            <Badge variant="warning" className="mt-3">
+              Có nội dung chưa lưu.
+            </Badge>
+          )}
         </CardContent>
       </Card>
     ) : null;
@@ -469,6 +476,8 @@ export function PositionWorkspace({
         </UiStateNotice>
       )}
 
+      {conflictBanner}
+
       <LivePositionDetails
         page={ws.page}
         position={ws.position}
@@ -485,7 +494,6 @@ export function PositionWorkspace({
         manualCreateOpen={ws.manualCreateOpen}
         manualCreatePanel={manualCreatePanel}
         dirty={ws.dirty}
-        conflictBanner={conflictBanner}
         onSearch={(value) => {
           ws.setSearch(value);
           ws.setAfter(null);
@@ -510,7 +518,8 @@ export function PositionWorkspace({
         onRefresh={ws.refresh}
         onRename={() => {
           if (!activePosition) return;
-          ws.setTitle(activePosition.title);
+          // A name typed before a conflict or a closed dialog is still the draft.
+          if (!ws.title) ws.setTitle(activePosition.title);
           ws.setRenameOpen(true);
         }}
         onArchive={() => {

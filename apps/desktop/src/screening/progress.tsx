@@ -68,7 +68,7 @@ function PersonFix({
   const field = (key: keyof IntakePerson, label: string) => {
     const inputId = `${idPrefix}-${key}`;
     return (
-      <div className="flex min-w-[10rem] flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <Label htmlFor={inputId} className="text-xs">
           {label}
         </Label>
@@ -84,11 +84,11 @@ function PersonFix({
     );
   };
   return (
-    <div className="mt-2 grid gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-2.5 sm:grid-cols-3">
+    <div className="mt-2 grid gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-2.5 grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))]">
       {field("display_name", "Họ và tên")}
       {field("email", "Email")}
       {field("phone", "Số điện thoại")}
-      <div className="sm:col-span-3">
+      <div className="col-span-full">
         <Button
           type="button"
           variant="outline"
@@ -166,13 +166,13 @@ export function IntakeProgress({
             <TableHead scope="col" className="px-3 py-2.5">
               Tệp CV
             </TableHead>
-            <TableHead scope="col" className="px-3 py-2.5">
+            <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
               Ứng viên
             </TableHead>
             <TableHead scope="col" className="px-3 py-2.5">
               Bước
             </TableHead>
-            <TableHead scope="col" className="px-3 py-2.5">
+            <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
               Tình trạng
             </TableHead>
           </TableRow>
