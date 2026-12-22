@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, get_args
 
 from cv_foundation.contracts import (
     JobProjection,
@@ -90,6 +90,26 @@ RUBRIC_OPERATIONS = frozenset(
         "writeJobSourceVersion",
     }
 )
+
+
+# Refusals that carry their HTTP status and the record the client reads.
+RecordError = (
+    ApplicationError
+    | ReportError
+    | ScreeningError
+    | IntegrityError
+    | AssessmentError
+    | CandidateError
+    | RubricError
+    | CompanyError
+)
+
+
+async def record_error(_: Request, exc: RecordError) -> JSONResponse:
+    record = exc.record if isinstance(exc.record, dict) else exc.record.model_dump()
+    return JSONResponse(
+        status_code=exc.status, content=record, headers={"Cache-Control": "no-store"}
+    )
 
 
 def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = None) -> FastAPI:
@@ -218,45 +238,8 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(ai_assessment_router(ai_assessments))
     app.include_router(fairness_router(FairnessChecks(integrity, ai_assessments)))
 
-    @app.exception_handler(ApplicationError)
-    async def application_error(_: Request, exc: ApplicationError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status, content=exc.record.model_dump())
-
-    @app.exception_handler(ReportError)
-    async def report_error(_: Request, exc: ReportError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status,
-            content=exc.record.model_dump(),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    @app.exception_handler(ScreeningError)
-    async def screening_error(_: Request, exc: ScreeningError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status,
-            content=exc.record.model_dump(),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    @app.exception_handler(IntegrityError)
-    async def integrity_error(_: Request, exc: IntegrityError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status, content=exc.record, headers={"Cache-Control": "no-store"}
-        )
-
-    @app.exception_handler(AssessmentError)
-    async def assessment_error(_: Request, exc: AssessmentError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status, content=exc.record, headers={"Cache-Control": "no-store"}
-        )
-
-    @app.exception_handler(CandidateError)
-    async def candidate_error(_: Request, exc: CandidateError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status,
-            content=exc.record.model_dump(),
-            headers={"Cache-Control": "no-store"},
-        )
+    for refusal in get_args(RecordError):
+        app.exception_handler(refusal)(record_error)
 
     @app.exception_handler(RubricAssistRefusal)
     async def rubric_assist_error(_: Request, exc: RubricAssistRefusal) -> JSONResponse:
@@ -265,14 +248,6 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             content=RubricAssistError(
                 code=exc.code, message=exc.message, reason=exc.reason
             ).model_dump(),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    @app.exception_handler(RubricError)
-    async def rubric_error(_: Request, exc: RubricError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status,
-            content=exc.record.model_dump(),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -290,14 +265,6 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
                 },
                 headers={"Cache-Control": "no-store"},
             )
-        return JSONResponse(
-            status_code=exc.status,
-            content=exc.record.model_dump(),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    @app.exception_handler(CompanyError)
-    async def company_error(_: Request, exc: CompanyError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status,
             content=exc.record.model_dump(),

@@ -1008,11 +1008,6 @@ def parse_closing(content: str, keys: Sequence[str], settings: LocalAISettings) 
     return _tidy_closing(output)
 
 
-def parse_output(content: str, inp: EvaluationInput, settings: LocalAISettings) -> Ai1Output:
-    """A single answer for every criterion and the closing part."""
-    return parse_closing(content, [criterion.key for criterion in inp.criteria], settings)
-
-
 class CheckedQuotes(NamedTuple):
     """AI 1's quote claims for one criterion as citations.locate finds them."""
 

@@ -65,7 +65,6 @@ from cv_worker.local_ai.citations import (
     hidden_spans,
     redact_pages,
     redacted_span,
-    unclassified_lines,
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
@@ -91,6 +90,7 @@ from pydantic import ValidationError
 from cv_api.ai_queue_order import GroupKey, Queued, cohort_order
 from cv_api.assessments import Assessments, fail
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.page_texts import page_texts, withheld_spans
 
 logger = logging.getLogger(__name__)
 
@@ -238,16 +238,6 @@ def manifest_digest(settings: Settings) -> str:
     return hashlib.sha256(Path(settings.dependencies.model_manifest).read_bytes()).hexdigest()
 
 
-def _pages(extraction: Extraction) -> list[str]:
-    """Page texts by page number (index i holds page i + 1); a page without text is empty."""
-    count = max((page["page"] for page in extraction.pages), default=0)
-    texts = [""] * count
-    for page in extraction.pages:
-        if page["page"] >= 1 and page["state"] == "extracted":
-            texts[page["page"] - 1] = page["text"]
-    return texts
-
-
 def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator], list[str]] | str:
     """The source's extraction with its page texts redacted as AI 1 is given them, or the code
     a job fails with. The blind view (cv_api.blind) shows these same pages."""
@@ -257,18 +247,13 @@ def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator]
         extraction = Extraction.model_validate(source["extraction"])
     except ValidationError:
         return CV_TEXT_INVALID
-    texts = _pages(extraction)
+    texts = page_texts(extraction)
     if not any(text.strip() for text in texts):
         return CV_TEXT_MISSING
-    hidden: list[Locator] = hidden_spans(extraction.assertions)
-    coverage = extraction.coverage
-    if coverage.omitted_assertion_lines or coverage.assertion_limit_reached:
-        # Lines the parser withheld were never checked for contact or private text and hold no
-        # assertion. With any withheld, every line without an assertion is hidden, headings too,
-        # and so is the line the assertion limit cut, whose later assertions were dropped.
-        hidden += unclassified_lines(
-            texts, extraction.assertions, limit_reached=coverage.assertion_limit_reached
-        )
+    hidden: list[Locator] = [
+        *hidden_spans(extraction.assertions),
+        *withheld_spans(extraction, texts),
+    ]
     try:
         return extraction, hidden, redact_pages(texts, hidden)
     except ValueError:

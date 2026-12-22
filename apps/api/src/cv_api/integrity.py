@@ -11,10 +11,8 @@ request derives at most FILL_PER_REQUEST missing rows, and the rest show nothing
 poll. The review screen reads one application's signals with their
 excerpts; excerpts are never cached, stored or logged.
 
-The lines a model would not see are not shown either: when the parser withheld lines from
-classification (coverage.omitted_assertion_lines) or hit its assertion limit, every line
-without an assertion may hold contact or private text, so its excerpt is hidden, the same rule
-as the AI input (ai_assessments.evaluation_input).
+The lines a model would not see are not shown either: the excerpt of a line the parser never
+checked is hidden (page_texts.withheld_spans), as in the AI input (ai_assessments.redacted_pages).
 """
 
 from __future__ import annotations
@@ -36,13 +34,13 @@ from cv_foundation.integrity_contracts import (
 from cv_foundation.screening_contracts import IntegrityKey
 from cv_foundation.settings import Resources
 from cv_worker import integrity
-from cv_worker.local_ai.citations import Span, unclassified_lines
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
 from pydantic import ValidationError
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.page_texts import page_texts, withheld_spans
 
 # Missing board rows derived per request; each one reads and validates a stored extraction.
 FILL_PER_REQUEST = 10
@@ -63,28 +61,10 @@ ERRORS: dict[str, tuple[int, str]] = {
 }
 
 
-def page_texts(extraction: Extraction) -> list[str]:
-    """Page texts by page number (index i holds page i + 1); a page without text is empty.
-    The same rule as the AI input's pages."""
-    count = max((page["page"] for page in extraction.pages), default=0)
-    texts = [""] * count
-    for page in extraction.pages:
-        if page["page"] >= 1 and page["state"] == "extracted":
-            texts[page["page"] - 1] = page["text"]
-    return texts
-
-
 def review_signals(extraction: Extraction) -> tuple[integrity.Signal, ...]:
     """The signals of one extraction, with the excerpt of every unchecked line hidden."""
-    coverage = extraction.coverage
-    extra: list[Span] = []
-    if coverage.omitted_assertion_lines or coverage.assertion_limit_reached:
-        extra = unclassified_lines(
-            page_texts(extraction),
-            extraction.assertions,
-            limit_reached=coverage.assertion_limit_reached,
-        )
-    return integrity.signals(extraction.pages, extraction.assertions, hidden=extra)
+    withheld = withheld_spans(extraction, page_texts(extraction))
+    return integrity.signals(extraction.pages, extraction.assertions, hidden=withheld)
 
 
 Entry = tuple[int, tuple[IntegrityCode, ...]]
@@ -150,7 +130,10 @@ class IntegritySignals:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(
+        self, proof: str, errors: Mapping[str, tuple[int, str]] = ERRORS
+    ) -> Iterator[Transaction]:
+        """A staff transaction; `errors` are the refusals of the functions it calls."""
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -164,8 +147,8 @@ class IntegritySignals:
             if session_lost(error):
                 raise IntegrityError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
             code = str(error)
-            if code in ERRORS:
-                status, message = ERRORS[code]
+            if code in errors:
+                status, message = errors[code]
                 raise IntegrityError(code, status, message) from None
             status, public = classify(error)
             raise IntegrityError(public, status, STATUS_MESSAGES[status]) from None

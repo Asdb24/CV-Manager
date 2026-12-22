@@ -12,7 +12,6 @@ from cv_worker.integrity import (
     EXCERPT_MAX_CHARS,
     INSTRUCTION_PATTERNS,
     LIST_ITEMS_MIN,
-    REDACTED,
     SKILL_REPEAT_MIN,
     VERSION,
     Signal,
@@ -20,6 +19,7 @@ from cv_worker.integrity import (
     _sort_key,
     signals,
 )
+from cv_worker.local_ai.citations import REDACTED
 from cv_worker.local_ai.prompts import TEMPLATE_MARKERS
 from cv_worker.pdf_normalization import Assertion, Span, normalize_pdf_pages, text_digest
 from cv_worker.pdf_text import Page
