@@ -440,12 +440,12 @@ test.describe.serial("Batch screening", () => {
     ).toBeVisible();
 
     const confirmed = page.getByRole("table", { name: "Hồ sơ đã xác nhận" });
-    await expect(confirmed.locator(".screening-candidate")).toHaveText([
+    await expect(confirmed.locator("[data-screening-candidate]")).toHaveText([
       "Phạm Thị Cao (hư cấu)",
       "Trần Thị Đã Chấm (hư cấu)",
       "Lê Văn Chưa Đủ (hư cấu)",
     ]);
-    await expect(confirmed.locator(".screening-total")).toHaveText([
+    await expect(confirmed.locator("[data-screening-total]")).toHaveText([
       "4,20",
       "3,10",
       "Chưa xác định",
@@ -454,7 +454,7 @@ test.describe.serial("Batch screening", () => {
     await expect(confirmed).not.toContainText("AI ước tính");
 
     const pending = page.getByRole("table", { name: "Hồ sơ chờ xác nhận" });
-    await expect(pending.locator(".screening-candidate")).toHaveText([
+    await expect(pending.locator("[data-screening-candidate]")).toHaveText([
       "Ngô Thị Ước Cao (hư cấu)",
       "Lý Thị Một Phần (hư cấu)",
       "Đỗ Văn Ước Thấp (hư cấu)",
@@ -463,13 +463,13 @@ test.describe.serial("Batch screening", () => {
       "Bùi Văn Chờ (hư cấu)",
     ]);
     // Each group has a heading row that names it and counts its rows.
-    await expect(pending.locator(".screening-group th")).toHaveText([
+    await expect(pending.locator("[data-screening-group] th")).toHaveText([
       "Có ước tính AI (3)",
       "AI chưa rõ đủ tiêu chí để ước tính (1)",
       "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (2)",
     ]);
     await expect(
-      pending.locator('.screening-group th[scope="rowgroup"]'),
+      pending.locator('[data-screening-group] th[scope="rowgroup"]'),
     ).toHaveCount(3);
     await expect(pending.locator("caption")).toContainText(
       "“Chưa rõ” không được tính là 0",
@@ -500,12 +500,12 @@ test.describe.serial("Batch screening", () => {
       "Tiêu chí bắt buộc chưa rõ: Kinh nghiệm Python",
     );
     // "3/4" is spoken "3 trên 4": the visible line is hidden from screen readers.
-    await expect(partly.locator(".sr-only")).toContainText([
-      "3 trên 4 tiêu chí",
-    ]);
-    await expect(partly.locator('[aria-hidden="true"]').first()).toContainText(
-      "(3/4 tiêu chí)",
-    );
+    const spoken = partly.getByText(/3 trên 4 tiêu chí/u);
+    await expect(spoken).toHaveCount(1);
+    await expect(spoken).not.toHaveAttribute("aria-hidden", "true");
+    await expect(
+      partly.locator('[aria-hidden="true"]', { hasText: "(3/4 tiêu chí)" }),
+    ).toHaveCount(1);
     const unknown = pending.getByRole("row", { name: /Vũ Văn Chưa Rõ/u });
     await expect(unknown).toContainText("AI mới rõ 1 trong 4 tiêu chí");
     await expect(unknown).toContainText(
@@ -519,19 +519,19 @@ test.describe.serial("Batch screening", () => {
     // A review hint is a neutral note under the name: it keeps the order above and only
     // shows where there is something to look at, never "0".
     const hinted = confirmed.getByRole("row", { name: /Phạm Thị Cao/u });
-    const hint = hinted.locator(".integrity-badge");
-    await expect(hint).toContainText("Cần xem lại CV (2)");
+    const hint = hinted.getByText(/Cần xem lại CV \(2\)/u);
+    await expect(hint).toBeVisible();
     await expect(hint).toHaveAttribute(
       "title",
       "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     await expect(hint).toHaveAttribute("data-variant", "outline");
     const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
-    await expect(low.locator(".integrity-badge")).toHaveAttribute(
+    await expect(low.getByText(/Cần xem lại CV \(1\)/u)).toHaveAttribute(
       "title",
       "Cần xem lại CV: Kỹ năng liệt kê hoặc lặp nhiều",
     );
-    await expect(page.locator(".integrity-badge")).toHaveCount(2);
+    await expect(page.getByText(/Cần xem lại CV \(\d+\)/u)).toHaveCount(2);
     await expect(page.getByText(/Cần xem lại CV \(0\)/u)).toHaveCount(0);
     for (const word of ["gian lận", "điểm đỏ", "cảnh báo", "lừa đảo"]) {
       await expect(confirmed).not.toContainText(word);
@@ -663,9 +663,12 @@ test.describe.serial("Batch screening", () => {
     });
 
     await go(page, `positions/${seededCompany}`);
-    const adapter = page.locator(".live-position-details");
-    await adapter.locator(".staff-position-list button").first().click();
-    const detail = adapter.locator(".staff-position-detail");
+    const positionList = page.getByRole("region", {
+      name: "Danh sách vị trí",
+      exact: true,
+    });
+    await positionList.locator("button[aria-pressed]").first().click();
+    const detail = page.getByRole("article");
     await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
     await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
 
@@ -686,7 +689,10 @@ test.describe.serial("Batch screening", () => {
       "Lý Thị Mới (hư cấu)",
     );
     // The second CV matches an existing candidate: staff must choose.
-    const choice = dialog.getByLabel("Ứng viên trùng với co-san.pdf");
+    const choice = dialog.getByRole("combobox", {
+      name: "Ứng viên trùng với co-san.pdf",
+      exact: true,
+    });
     await expect(choice).toBeVisible();
     await dialog
       .getByRole("button", { name: /Bắt đầu sàng lọc 2 CV/u })
@@ -694,7 +700,13 @@ test.describe.serial("Batch screening", () => {
     await expect(
       dialog.getByText(/co-san.pdf: Chọn dùng ứng viên có sẵn hay tạo mới/u),
     ).toBeVisible();
-    await choice.selectOption(EXISTING.id);
+    await choice.click();
+    await page
+      .getByRole("option", {
+        name: `Dùng ứng viên có sẵn: ${EXISTING.display_name} · ${EXISTING.email}`,
+        exact: true,
+      })
+      .click();
 
     // Editing an email and pressing Enter (no blur) never files the row with the
     // old duplicate check: it waits for a check of the new email.
@@ -707,7 +719,12 @@ test.describe.serial("Batch screening", () => {
     await dialog.getByRole("button", { name: "Kiểm tra lại" }).click();
     await expect(dialog.getByText("Không trùng")).toBeVisible();
 
-    await dialog.getByLabel("Loại nguồn").selectOption("staff_entry");
+    await dialog
+      .getByRole("combobox", { name: "Loại nguồn", exact: true })
+      .click();
+    await page
+      .getByRole("option", { name: "Nhân viên ghi nhận", exact: true })
+      .click();
     await dialog
       .getByLabel("Nội dung ghi nhận nguồn")
       .fill("Ứng viên gửi CV qua email tuyển dụng (hư cấu).");

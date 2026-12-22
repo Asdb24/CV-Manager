@@ -75,7 +75,7 @@ async function auditAccounts(page: Page, phase: string) {
 }
 async function boundedAccounts(page: Page, phase: string) {
   const result = await page.evaluate(() => {
-    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
     const rect = dialog?.getBoundingClientRect();
     return {
       width: innerWidth,
@@ -188,9 +188,17 @@ for (const width of [1280, 1024]) {
       exact: true,
     });
     const loginField = dialog.getByLabel("Tên đăng nhập", { exact: true });
+    const displayNameField = dialog.getByLabel(
+      "Tên hiển thị (không bắt buộc)",
+      { exact: true },
+    );
+    const roleSelect = dialog.getByRole("combobox", {
+      name: "Vai trò",
+      exact: true,
+    });
     const close = dialog.getByRole("button", { name: "Đóng", exact: true });
     await expect(loginField).toBeFocused();
-    await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue("");
+    await expect(roleSelect).toHaveText("Chọn vai trò");
     await auditAccounts(page, `create-dialog-${String(width)}`);
     await boundedAccounts(page, `create-dialog-${String(width)}`);
     await page.keyboard.press("Shift+Tab");
@@ -198,7 +206,9 @@ for (const width of [1280, 1024]) {
     await page.keyboard.press("Tab");
     await expect(loginField).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(dialog.getByLabel("Vai trò", { exact: true })).toBeFocused();
+    await expect(displayNameField).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(roleSelect).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       dialog.getByLabel("Mật khẩu ban đầu", { exact: true }),
@@ -210,7 +220,12 @@ for (const width of [1280, 1024]) {
       keyboard_open: true,
       initial_login_focus: true,
       reverse_forward_tab_wrap: true,
-      field_tab_order: ["Tên đăng nhập", "Vai trò", "Mật khẩu ban đầu"],
+      field_tab_order: [
+        "Tên đăng nhập",
+        "Tên hiển thị (không bắt buộc)",
+        "Vai trò",
+        "Mật khẩu ban đầu",
+      ],
       escape_restores_opener: true,
     });
     await page.keyboard.press("Enter");
@@ -219,9 +234,11 @@ for (const width of [1280, 1024]) {
     const name =
       "synthetic-ui-" + randomUUID().replaceAll("-", "").slice(0, 16);
     await dialog.getByLabel("Tên đăng nhập", { exact: true }).fill(name);
-    await dialog
-      .getByLabel("Vai trò", { exact: true })
-      .selectOption("recruiter");
+    await roleSelect.click();
+    await page
+      .getByRole("option", { name: "Nhân viên tuyển dụng", exact: true })
+      .click();
+    await expect(roleSelect).toHaveText("Nhân viên tuyển dụng");
     await dialog
       .getByLabel("Mật khẩu ban đầu", { exact: true })
       .fill(fixture.password);
@@ -426,7 +443,15 @@ for (const width of [1280, 1024]) {
       await expect(
         dialog.getByLabel("Tên đăng nhập", { exact: true }),
       ).toHaveAttribute("readonly", "");
-      await dialog.getByLabel("Vai trò", { exact: true }).selectOption("admin");
+      const roleSelect = dialog.getByRole("combobox", {
+        name: "Vai trò",
+        exact: true,
+      });
+      await roleSelect.click();
+      await page
+        .getByRole("option", { name: "Quản trị viên", exact: true })
+        .click();
+      await expect(roleSelect).toHaveText("Quản trị viên");
       await dialog
         .getByRole("button", { name: "Lưu tài khoản", exact: true })
         .click();
@@ -449,9 +474,7 @@ for (const width of [1280, 1024]) {
           exact: true,
         }),
       ).toBeVisible();
-      await expect(dialog.getByLabel("Vai trò", { exact: true })).toHaveValue(
-        "admin",
-      );
+      await expect(roleSelect).toHaveText("Quản trị viên");
       await auditAccounts(page, `conflict-second-page-${String(width)}`);
       await boundedAccounts(page, `conflict-second-page-${String(width)}`);
       await dialog

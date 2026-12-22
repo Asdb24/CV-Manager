@@ -129,8 +129,10 @@ window.rubricAssistantProbe = {
         login_name: "synthetic-recruiter",
         role: "recruiter",
         expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+        password_change_required: false,
       },
       token: "synthetic-component-only-not-a-real-token",
+      password_change_required: false,
     });
     const element = document.getElementById("root");
     if (!element) throw new Error("COMPONENT_ROOT_MISSING");

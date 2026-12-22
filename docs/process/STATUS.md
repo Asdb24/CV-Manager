@@ -44,7 +44,7 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `6cceb490`, sau PR #82).
+đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `b018dbe9`, sau PR #83).
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
@@ -52,11 +52,14 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
 - **Ngoại lệ 1, đã merge (PR #82, 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai
   mô hình đã có trên máy; bộ cài hiện tiếng Việt. Đã thử giao diện với vỏ giả ở 1280×800 và
   1024×768; chưa thử trên bản cài thật với mô hình thật.
-- **Ngoại lệ 2, đang ở PR (duyệt 22/12/2026):** chuyển mọi màn hình sang giao diện mới, nhánh
-  `claude/ui-new`, một PR. Không đổi API, quyền hay cơ sở dữ liệu. Đã rà soát từng màn, chụp ở
-  1280×800 (sáng, tối) và 1024×768, và chạy lại các kịch bản trình duyệt không cần máy chủ (tạo vị
-  trí nhanh, trợ lý tiêu chí, đối chiếu). Các kịch bản `tests/ui` cần máy chủ thật chưa chạy lại trên
-  giao diện mới; ảnh cũ trong `docs/demo` chụp giao diện trước đó.
+- **Ngoại lệ 2, đã merge (PR #83, 22/12/2026):** mọi màn hình dùng giao diện mới. Không đổi API,
+  quyền hay cơ sở dữ liệu. Đã rà soát từng màn, chụp ở 1280×800 (sáng, tối) và 1024×768, và chạy
+  lại các kịch bản trình duyệt không cần máy chủ (tạo vị trí nhanh, trợ lý tiêu chí, đối chiếu).
+- **Kịch bản `tests/ui` cần máy chủ thật:** bộ chọn đã cập nhật theo giao diện mới và đối chiếu với mã
+  từng màn, nhưng **chưa chạy lại**. `design.spec.ts` và một phần `shell.spec.ts` lạc hậu từ trước PR
+  #83: chúng kiểm trang mẫu thiết kế và màn kiểm tra kết nối không còn trong ứng dụng.
+- **Ảnh trong `docs/demo`:** `review/01` và `review/05` đã chụp lại trên giao diện mới bằng dữ liệu giả;
+  các ảnh còn lại là ảnh giao diện cũ, giữ làm lịch sử.
 - **Hai phần tạm dừng** (chi tiết ở
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
   - giao lô CV cho nhân viên (`FEAT-004`): chưa có gì trên `main`;

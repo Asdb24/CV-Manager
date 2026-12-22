@@ -856,7 +856,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       testingRow.getByText("AI: Chưa rõ", { exact: true }),
     ).toBeVisible();
     await expect(
-      testingRow.locator(".criterion-explanation-status").getByText("Chưa rõ"),
+      testingRow
+        .getByRole("region", { name: "Giải thích của AI" })
+        .getByText("Chưa rõ", { exact: true }),
     ).toBeVisible();
     await expect(testingRow.getByText("(AI chưa đủ chắc chắn)")).toBeVisible();
 
@@ -1371,12 +1373,13 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await showTab(panel, "Chấm điểm");
     for (const title of ["Làm việc nhóm", "Kiểm thử tự động"]) {
       const card = await explanation(panel, title);
-      await expect(card.locator(".criterion-ai-level")).toHaveText(
-        "AI: Chưa rõ",
-      );
+      await expect(
+        card.getByText("AI: Chưa rõ", { exact: true }),
+      ).toBeVisible();
       const headerText = (
         await card
-          .locator(".criterion-head")
+          .locator("> div")
+          .first()
           .evaluate((el) => (el as HTMLElement).innerText)
       ).toLowerCase();
       expect(headerText).not.toContain("mức 1");
@@ -1806,7 +1809,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       .click();
     const pdfDialog = sharedPage.getByRole("dialog");
     await expect(pdfDialog).toBeVisible();
-    await expect(pdfDialog.locator(".pdf-file-name")).toHaveText(
+    await expect(pdfDialog.getByRole("heading", { level: 2 })).toHaveText(
       source.file_name,
     );
     await expect(pdfDialog.getByText(`Phiên bản ${version} ·`)).toBeVisible();

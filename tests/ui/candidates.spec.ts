@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
   readFileSync,
@@ -16,7 +16,12 @@ import type {
   CandidatePolicy,
   CandidateResult,
 } from "../../apps/desktop/src/candidates/client";
-import { localDateTimeOf } from "../../apps/desktop/src/format";
+import {
+  formatTimestamp,
+  localDateTimeOf,
+  policyOwnerRoleLabel,
+} from "../../apps/desktop/src/format";
+import { sourceLabels } from "../../apps/desktop/src/candidates/draft";
 import {
   evidenceBytes,
   evidenceJson,
@@ -246,7 +251,7 @@ async function loadAllPolicies(page: Page) {
   }
 }
 
-async function assertCandidateDialogLayout(page: Page) {
+async function fetchAllPolicies(page: Page): Promise<CandidatePolicy[]> {
   const token = browserSessions.get(page);
   if (!token) throw new Error("ACTUAL_LAYOUT_RECRUITER_SESSION_REQUIRED");
   const policies: CandidatePolicy[] = [];
@@ -267,6 +272,46 @@ async function assertCandidateDialogLayout(page: Page) {
     policies.push(...result.data.policies);
     after = result.data.next_after;
   } while (after);
+  return policies;
+}
+
+async function pickComboOption(
+  page: Page,
+  combobox: Locator,
+  optionName: string,
+) {
+  await combobox.click();
+  await page.getByRole("option", { name: optionName, exact: true }).click();
+  await expect(combobox).toHaveText(optionName);
+}
+
+async function pickPoliciesAndSourceKind(page: Page, container: Locator) {
+  const policies = await fetchAllPolicies(page);
+  await loadAllPolicies(page);
+  for (const [label, id] of [
+    ["Chính sách nguồn", fixture.create.source_policy_id],
+    ["Chính sách đồng ý", fixture.create.consent_policy_id],
+    ["Chính sách lưu giữ", fixture.create.retention_policy_id],
+    ["Chính sách xóa dữ liệu", fixture.create.erasure_policy_id],
+    ["Chính sách tài nguyên", fixture.create.resource_policy_id],
+  ] as const) {
+    const policy = policies.find((item) => item.id === id);
+    if (!policy) throw new Error("ACTUAL_SELECTED_POLICY_REQUIRED");
+    await pickComboOption(
+      page,
+      container.getByRole("combobox", { name: label, exact: true }),
+      `${policy.version} · ${policy.description}`,
+    );
+  }
+  await pickComboOption(
+    page,
+    container.getByRole("combobox", { name: "Loại nguồn", exact: true }),
+    sourceLabels[fixture.create.source_kind],
+  );
+}
+
+async function assertCandidateDialogLayout(page: Page) {
+  const policies = await fetchAllPolicies(page);
   await loadAllPolicies(page);
 
   const dialog = page.getByRole("dialog");
@@ -279,33 +324,31 @@ async function assertCandidateDialogLayout(page: Page) {
   ] as const) {
     const policy = policies.find((item) => item.id === id);
     if (!policy) throw new Error("ACTUAL_SELECTED_LAYOUT_POLICY_REQUIRED");
-    const select = dialog.getByLabel(label, { exact: true });
-    await expect(select).toHaveValue(id);
-    const field = dialog.locator(".fui-Field").filter({
-      has: page.getByLabel(label, { exact: true }),
-    });
-    const hint = field.locator(".fui-Field__hint");
-    await expect(hint).toContainText(policy.description);
-    await expect(hint).toContainText(policy.owner_user_id);
-    await expect(hint).toContainText(policy.owner_role);
-    await expect(hint).toContainText(policy.expires_at);
-    await expect(select.locator("option:checked")).toContainText(
-      policy.description,
+    const select = dialog.getByRole("combobox", { name: label, exact: true });
+    await expect(select).toHaveText(
+      `${policy.version} · ${policy.description}`,
     );
+    const describedBy = await select.getAttribute("aria-describedby");
+    const hintId = describedBy
+      ?.split(/\s+/u)
+      .find((item) => item.endsWith("-hint"));
+    if (!hintId) throw new Error("ACTUAL_POLICY_HINT_REQUIRED");
+    const hint = dialog.locator(`[id="${hintId}"]`);
+    await expect(hint).toContainText(policy.description);
+    await expect(hint).toContainText(policyOwnerRoleLabel(policy.owner_role));
+    await expect(hint).toContainText(formatTimestamp(policy.expires_at));
   }
 
   const viewport = page.viewportSize();
   if (!viewport) throw new Error("EXPLICIT_LAYOUT_VIEWPORT_REQUIRED");
   const artifact = `candidate-layout/${String(viewport.width)}x${String(viewport.height)}-${randomUUID()}`;
   await dialog
-    .getByLabel("Chính sách nguồn", { exact: true })
+    .getByRole("combobox", { name: "Chính sách nguồn", exact: true })
     .scrollIntoViewIfNeeded();
   evidenceBytes(`${artifact}-policies.png`, await page.screenshot());
 
   const reason = dialog.getByLabel("Lý do hiệu chỉnh", { exact: true });
-  const reasonField = dialog.locator(".fui-Field").filter({
-    has: page.getByLabel("Lý do hiệu chỉnh", { exact: true }),
-  });
+  const reasonField = reason.locator("..");
   await reasonField.scrollIntoViewIfNeeded();
   await reason.focus();
   const draftReason = "SYNTHETIC layout correction reason remains visible";
@@ -314,8 +357,11 @@ async function assertCandidateDialogLayout(page: Page) {
   await expect(reason).toBeFocused();
 
   const geometry = await dialog.evaluate((root) => {
-    if (!(root instanceof HTMLDialogElement))
-      throw new Error("ACTUAL_NATIVE_DIALOG_ELEMENT_REQUIRED");
+    if (
+      !(root instanceof HTMLElement) ||
+      root.getAttribute("role") !== "dialog"
+    )
+      throw new Error("ACTUAL_DIALOG_ELEMENT_REQUIRED");
     const rect = (node: Element) => {
       const box = node.getBoundingClientRect();
       return {
@@ -328,53 +374,59 @@ async function assertCandidateDialogLayout(page: Page) {
       };
     };
     const outer = root.getBoundingClientRect();
-    const fields = Array.from(root.querySelectorAll(".fui-Field"), (field) => ({
-      label: field.querySelector(".fui-Field__label")?.textContent ?? "",
-      bounds: rect(field),
-      clientWidth: field.clientWidth,
-      scrollWidth: field.scrollWidth,
-      controls: Array.from(
-        field.querySelectorAll(
-          ".fui-Input, .fui-Textarea, .fui-Select, .fui-Select__select",
-        ),
-        (control) => ({
-          bounds: rect(control),
-          nativeSelect: control instanceof HTMLSelectElement,
-          fontSize: Number.parseFloat(getComputedStyle(control).fontSize),
-        }),
+    const fields = Array.from(
+      root.querySelectorAll(
+        '[data-slot="cv-input"], [data-slot="cv-textarea"], [data-slot="cv-select-trigger"]',
       ),
-      text: Array.from(
-        field.querySelectorAll(
-          ".fui-Field__label, .fui-Field__hint, .fui-Field__validationMessage",
-        ),
-        (node) => {
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          const style = getComputedStyle(node);
-          return {
-            hint: node.classList.contains("fui-Field__hint"),
-            ownerUuid: /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.test(
-              node.textContent,
-            ),
-            fontSize: Number.parseFloat(style.fontSize),
-            overflowX: style.overflowX,
-            textOverflow: style.textOverflow,
-            lineClamp: style.webkitLineClamp,
-            lines: Array.from(range.getClientRects(), (line) => ({
-              left: line.left,
-              right: line.right,
-              top: line.top,
-              bottom: line.bottom,
-            })),
-          };
-        },
-      ),
-    }));
+      (control) => {
+        const field = control.parentElement;
+        if (!field) throw new Error("ACTUAL_LAYOUT_FIELD_CONTAINER_REQUIRED");
+        return {
+          label:
+            field.querySelector('label[data-slot="cv-label"]')?.textContent ??
+            "",
+          bounds: rect(field),
+          clientWidth: field.clientWidth,
+          scrollWidth: field.scrollWidth,
+          controls: [
+            {
+              bounds: rect(control),
+              nativeSelect: control instanceof HTMLSelectElement,
+              fontSize: Number.parseFloat(getComputedStyle(control).fontSize),
+            },
+          ],
+          text: Array.from(
+            field.querySelectorAll('label[data-slot="cv-label"], p'),
+            (node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const style = getComputedStyle(node);
+              return {
+                hint: node.id.endsWith("-hint"),
+                policyHint:
+                  node.id.endsWith("-hint") &&
+                  node.textContent.includes("Vai trò phụ trách:"),
+                fontSize: Number.parseFloat(style.fontSize),
+                overflowX: style.overflowX,
+                textOverflow: style.textOverflow,
+                lineClamp: style.webkitLineClamp,
+                lines: Array.from(range.getClientRects(), (line) => ({
+                  left: line.left,
+                  right: line.right,
+                  top: line.top,
+                  bottom: line.bottom,
+                })),
+              };
+            },
+          ),
+        };
+      },
+    );
     const reasonControl = root.querySelector(
       'textarea[aria-label="Lý do hiệu chỉnh"]',
     );
-    const actions = root.querySelector(".cv-dialog-actions");
-    const reasonOwner = reasonControl?.closest(".fui-Field");
+    const actions = root.querySelector('button[type="submit"]')?.parentElement;
+    const reasonOwner = reasonControl?.parentElement;
     if (!reasonControl || !reasonOwner || !actions)
       throw new Error("ACTUAL_LAYOUT_REASON_AND_ACTIONS_REQUIRED");
     const reasonBounds = rect(reasonControl);
@@ -463,7 +515,7 @@ async function assertCandidateDialogLayout(page: Page) {
     }
   }
   const policyHints = geometry.fields.flatMap((field) =>
-    field.text.filter((text) => text.hint && text.ownerUuid),
+    field.text.filter((text) => text.policyHint),
   );
   expect(policyHints).toHaveLength(5);
   for (const hint of policyHints)
@@ -532,22 +584,12 @@ test("real create form keeps source and consent explicit, then supports search a
       exact: true,
     }),
   ).not.toBeChecked();
-  await loadAllPolicies(page);
   const name = `SYNTHETIC UI tạo mới ${randomUUID()}`;
   const email = `new-${randomUUID()}@synthetic.example.invalid`;
-  await page.getByLabel("Họ và tên", { exact: true }).fill(name);
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  for (const [label, value] of [
-    ["Chính sách nguồn", fixture.create.source_policy_id],
-    ["Chính sách đồng ý", fixture.create.consent_policy_id],
-    ["Chính sách lưu giữ", fixture.create.retention_policy_id],
-    ["Chính sách xóa dữ liệu", fixture.create.erasure_policy_id],
-    ["Chính sách tài nguyên", fixture.create.resource_policy_id],
-  ] as const)
-    await page.getByLabel(label, { exact: true }).selectOption(value);
-  await page
-    .getByLabel("Loại nguồn", { exact: true })
-    .selectOption(fixture.create.source_kind);
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Họ và tên", { exact: true }).fill(name);
+  await dialog.getByLabel("Email", { exact: true }).fill(email);
+  await pickPoliciesAndSourceKind(page, dialog);
   await page
     .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
     .fill("SYNTHETIC explicit source assertion, not external verification");
@@ -614,7 +656,9 @@ for (const [width, height] of [
     await expect(
       page.getByRole("region", { name: "Rà soát hồ sơ có liên hệ trùng" }),
     ).toContainText(second.display_name ?? "");
-    await expect(page.getByRole("article")).toContainText("Chưa khả dụng");
+    await expect(page.getByRole("article")).toContainText(
+      "Chấm trong mục Ứng tuyển, riêng cho từng vị trí",
+    );
     await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
@@ -958,18 +1002,7 @@ test("account disabled while a real edit is held refuses final write and clears 
 });
 
 async function explicitCreateAuthority(page: Page) {
-  await loadAllPolicies(page);
-  for (const [label, value] of [
-    ["Chính sách nguồn", fixture.create.source_policy_id],
-    ["Chính sách đồng ý", fixture.create.consent_policy_id],
-    ["Chính sách lưu giữ", fixture.create.retention_policy_id],
-    ["Chính sách xóa dữ liệu", fixture.create.erasure_policy_id],
-    ["Chính sách tài nguyên", fixture.create.resource_policy_id],
-  ] as const)
-    await page.getByLabel(label, { exact: true }).selectOption(value);
-  await page
-    .getByLabel("Loại nguồn", { exact: true })
-    .selectOption(fixture.create.source_kind);
+  await pickPoliciesAndSourceKind(page, page.getByRole("dialog"));
   await page
     .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
     .fill(fixture.create.source_description);
@@ -1134,7 +1167,8 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     expect(person.revision).toBe(1);
     const article = page.getByRole("article", { name: "Chi tiết ứng viên" });
     const phone = await article
-      .locator(".candidate-facts > div")
+      .getByRole("region", { name: "Thông tin hồ sơ", exact: true })
+      .locator("dl > div")
       .filter({ has: page.getByText("Số điện thoại", { exact: true }) })
       .locator("dd")
       .innerText();
@@ -1195,6 +1229,7 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     const draftEmail = `preserved-${randomUUID()}@synthetic.example.invalid`;
     await edit(page, draftEmail);
     const actual = await expired(other);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(table).not.toContainText(
       other.email ?? "ACTUAL_EMAIL_REQUIRED",
     );
@@ -1319,7 +1354,7 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     }
   });
 
-  test(`list transport outage fails closed even with an actual selected-detail reply held ${String(width)}x${String(height)}`, async ({
+  test(`list transport outage keeps the last view, says so and recovers, even with an actual selected-detail reply held ${String(width)}x${String(height)}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -1381,26 +1416,30 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     try {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await selected;
-      await expect(page.getByRole("table")).toHaveCount(0);
+      const staleNotice = page.getByText(
+        "Chưa làm mới được dữ liệu. Đang hiển thị lần tải gần nhất, bản nháp vẫn được giữ. Ứng dụng sẽ thử lại tự động.",
+        { exact: true },
+      );
+      await expect(staleNotice).toBeVisible();
+      expect(failures).toBeGreaterThan(0);
+      await expect(page.getByRole("table")).toContainText(
+        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
-      ).toHaveCount(0);
-      expect(failures).toBeGreaterThan(0);
-      await expect(
-        page.getByText(
-          "Chưa nhận được kết quả từ dịch vụ. Kiểm tra kết nối rồi thử lại cùng thao tác.",
-          { exact: true },
-        ),
-      ).toBeVisible();
+      ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
       const actual = await expired(other);
       release?.();
       await ended;
-      await expect(page.getByRole("table")).toHaveCount(0);
+      await expect(page.getByRole("table")).toContainText(
+        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
-      ).toHaveCount(0);
+      ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
       await page.unrouteAll({ behavior: "wait" });
-      await page.getByRole("button", { name: "Tải lại", exact: true }).click();
+      await focusAuthority(page, stable.id, group);
+      await expect(staleNotice).toHaveCount(0);
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");

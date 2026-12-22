@@ -213,6 +213,8 @@ for (const [width, height] of [
         company_id: id,
         email: "other-staff@synthetic.example.invalid",
       });
+      // The open form learns of the newer revision on the refresh that focus starts.
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await expect(
         page.getByRole("region", { name: "So sánh thay đổi" }),
       ).toContainText("other-staff@synthetic.example.invalid");
@@ -229,6 +231,7 @@ for (const [width, height] of [
         company_id: id,
         email: "other-again@synthetic.example.invalid",
       });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await expect(
         page.getByRole("button", {
           name: "Áp dụng bản sửa của tôi",
@@ -260,8 +263,13 @@ for (const [width, height] of [
       await page
         .getByRole("button", { name: "Đăng nhập", exact: true })
         .click();
-      await expect(page.getByRole("article")).toContainText(name);
-      await expect(page.getByRole("article")).toContainText("Đã lưu trữ");
+      // Signing out clears the address, so the new session starts on Tổng quan.
+      await page.goto(`/#companies/${id}`);
+      const saved = page.getByRole("article", {
+        name: "Thông tin công ty đã lưu",
+      });
+      await expect(saved).toContainText(name);
+      await expect(saved).toContainText("Đã lưu trữ");
       expect(
         (await operator("read-back", { company_id: id })).body?.archived_at,
       ).toBeTruthy();
@@ -371,9 +379,13 @@ test("real dependencies: archive guard, duplicate pending, lost committed reply 
     );
     const updated = (await freshRead.json()) as Company;
     expect(updated.revision).toBe(2);
-    await expect(page.locator(".company-detail")).toContainText(
-      "retry@synthetic.example.invalid",
-    );
+    await expect(
+      // Behind the edit dialog, which stays open until the save is confirmed.
+      page.getByRole("article", {
+        name: "Thông tin công ty đã lưu",
+        includeHidden: true,
+      }),
+    ).toContainText("retry@synthetic.example.invalid");
     await expect(
       page.getByRole("region", { name: "So sánh thay đổi", exact: true }),
     ).toHaveCount(0);

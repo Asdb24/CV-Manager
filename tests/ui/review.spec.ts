@@ -631,14 +631,14 @@ test.describe.serial("Review split screen", () => {
     await expect(page.getByText("Ứng viên mẫu An")).toBeVisible();
     await expect(documentPane.getByText(/Trang 1\s*\/\s*2/u)).toBeVisible();
     // The compact heading leaves the CV most of the first screen.
-    const splitTop = await page
-      .locator(".review-split")
-      .evaluate((element) => element.getBoundingClientRect().top);
+    const splitTop = await documentPane.evaluate(
+      (element) => element.getBoundingClientRect().top,
+    );
     expect(splitTop).toBeLessThanOrEqual(240);
     // The side navigation is icons only here; its names stay for assistive technology.
     await expect(
       page
-        .getByRole("navigation", { name: "Điều hướng phần mềm" })
+        .getByRole("navigation", { name: "Điều hướng chính" })
         .getByRole("button", { name: "Ứng viên", exact: true }),
     ).toBeVisible();
     // One heading outline: h1, then the CV file and the assessment as h2.
@@ -715,13 +715,14 @@ test.describe.serial("Review split screen", () => {
     ).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // The cited quote is named above the page and the page box is outlined.
-    const strip = documentPane.locator(".pdf-quote-strip");
+    const strip = documentPane
+      .getByRole("status")
+      .filter({ hasText: "Trích dẫn · trang 2" });
     await expect(strip).toContainText("Trích dẫn · trang 2");
     await expect(strip).toContainText("3 years Python developer");
-    await expect(documentPane.locator(".pdf-viewer-pages")).toHaveAttribute(
-      "data-cited",
-      "true",
-    );
+    await expect(
+      documentPane.getByRole("region", { name: "Khung trang tài liệu PDF" }),
+    ).toHaveAttribute("data-cited", "true");
     // The quote is found in the page text and marked where it stands.
     await expect(documentPane.locator(".pdf-quote-mark").first()).toBeVisible();
     await expect(strip).not.toContainText("Không định vị được đoạn này");
@@ -773,10 +774,13 @@ test.describe.serial("Review split screen", () => {
     await expect(unknown.locator(".score-fill-unknown")).toBeVisible();
     await expect(unknown.locator(".score-fill")).toHaveCount(0);
     // A weighted Unknown leaves the server total empty; the screen does not invent one.
-    const summary = breakdown.locator(".assessment-summary");
+    const summary = breakdown.locator("dl");
     await expect(summary).toContainText("Chưa đủ dữ kiện để tính tổng");
     // The total sits on one line at the head of the same card.
-    const total = summary.locator(".assessment-summary-total dd");
+    const total = summary
+      .locator("div")
+      .filter({ has: page.getByText("Tổng điểm", { exact: true }) })
+      .locator("dd");
     const box = await total.evaluate((element) => ({
       height: element.getBoundingClientRect().height,
       line: parseFloat(getComputedStyle(element).lineHeight),
@@ -797,11 +801,11 @@ test.describe.serial("Review split screen", () => {
     await expect(scoreBar(panel)).toContainText("Xem xét");
     await expect(panel).not.toContainText("3,20");
     await openTab(panel, "Lịch sử");
-    const summary = panel.locator(".assessment-summary");
-    await expect(summary).toContainText("3,40 / 5");
     const breakdown = panel.getByRole("region", {
       name: "Kết quả đã chấm · phiên bản 1",
     });
+    const summary = breakdown.locator("dl");
+    await expect(summary).toContainText("3,40 / 5");
     await expect(breakdown.locator(".score-fill-unknown")).toHaveCount(0);
   });
 
@@ -912,7 +916,9 @@ test.describe.serial("Review split screen", () => {
   test("10. Zoom makes the page wider than the pane and it scrolls sideways", async () => {
     await routeReview(page, null, [4, 2, null]);
     const { documentPane } = await openReview(page);
-    const pages = documentPane.locator(".pdf-viewer-pages");
+    const pages = documentPane.getByRole("region", {
+      name: "Khung trang tài liệu PDF",
+    });
     await documentPane
       .getByRole("group", { name: "Cỡ trang CV" })
       .getByRole("button", { name: "150%" })
