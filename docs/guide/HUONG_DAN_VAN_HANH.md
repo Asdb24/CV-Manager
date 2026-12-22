@@ -123,16 +123,15 @@ Không làm bước này với tệp mà bạn chưa so mã.
 ### Cài
 
 1. Bấm đúp vào tệp `-setup.exe`. Bộ cài không hỏi quyền quản trị. Các trang của bộ cài viết bằng
-   tiếng Anh; bấm **Next** để sang trang kế tiếp.
-2. Trang chọn thư mục (**Choose Install Location**) điền sẵn
+   tiếng Việt; nút sang trang kế tiếp nằm ở góc dưới bên phải.
+2. Trang chọn thư mục cài điền sẵn
    `%LOCALAPPDATA%\Quản lý hồ sơ tuyển dụng\`. `%LOCALAPPDATA%` là thư mục riêng của tài khoản
    Windows, thường là `C:\Users\{tên tài khoản}\AppData\Local`. Nên giữ nguyên, trừ khi đã gặp lỗi
    `PATH_NOT_SUPPORTED_BY_POSTGRESQL` (mục 1): khi đó đổi thành một thư mục không dấu, ví dụ
-   `%LOCALAPPDATA%\CVManager`. Bấm **Install** và chờ thanh tiến độ chạy hết.
-3. Ở trang cuối, bấm **Finish**. Mở ứng dụng bằng mục "Quản lý hồ sơ tuyển dụng" trong menu Start
-   (gõ "Quản lý hồ sơ" vào ô tìm kiếm của Start). Nếu trang cuối có ô tạo lối tắt trên màn hình nền
-   (**desktop shortcut**) và bạn chọn ô đó, lối tắt cũng có trên màn hình nền. Mục gỡ cài đặt cũng
-   mang tên "Quản lý hồ sơ tuyển dụng".
+   `%LOCALAPPDATA%\CVManager`. Bấm nút cài đặt ở góc dưới bên phải và chờ thanh tiến độ chạy hết.
+3. Ở trang cuối, bấm nút kết thúc. Mở ứng dụng bằng mục "Quản lý hồ sơ tuyển dụng" trong menu Start
+   (gõ "Quản lý hồ sơ" vào ô tìm kiếm của Start). Nếu trang cuối có ô **Tạo biểu tượng ngoài màn
+   hình** và bạn chọn ô đó, lối tắt cũng có trên màn hình nền. Mục gỡ cài đặt cũng mang tên "Quản lý hồ sơ tuyển dụng".
 
 Mỗi tài khoản Windows cài riêng và có dữ liệu riêng. Người dùng một tài khoản Windows khác trên
 cùng máy không thấy bản cài hay dữ liệu của bạn.
@@ -177,7 +176,9 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
 2. Màn **Thiết lập lần đầu** hiện ra. Người cài máy điền tên cơ quan, tên đăng nhập và mật khẩu
    của quản trị viên. Các bước chi tiết ở
    [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
-3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu.
+3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu. Ngay sau đó, màn
+   **Thêm AI đề xuất điểm** mở ra và tự quét máy tìm mô hình AI còn thiếu để quản trị viên chọn
+   dùng bản có trên máy, tải về, nhập từ thư mục hoặc bấm **Để sau** (xem [mục 4](#4-mô-hình-ai)).
 
 > **Cảnh báo: mật khẩu của quản trị viên duy nhất không đặt lại được khi đã quên.** Màn hình ghi:
 > "Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Người dùng còn
@@ -244,16 +245,15 @@ Không có tài khoản hay mật khẩu mặc định nào.
 Gỡ ở ứng dụng **Cài đặt** của Windows (không phải màn Cài đặt của CV Manager): mở **Cài đặt**,
 chọn **Ứng dụng**, rồi **Ứng dụng đã cài đặt**; tìm "Quản lý hồ sơ tuyển dụng", bấm dấu ba chấm
 rồi **Gỡ cài đặt**. Cũng có thể chạy `uninstall.exe` trong thư mục cài. Trình gỡ viết bằng tiếng
-Anh. Trước khi gỡ, trình gỡ dừng cơ sở dữ liệu của bản cài này. Nó chỉ dừng đúng cơ sở dữ liệu của
+Việt. Trước khi gỡ, trình gỡ dừng cơ sở dữ liệu của bản cài này. Nó chỉ dừng đúng cơ sở dữ liệu của
 thư mục dữ liệu này, không đụng tới Python hay PostgreSQL khác trên máy.
 
 - **Mặc định**, gỡ cài đặt xóa thư mục cài nhưng **giữ** thư mục dữ liệu
   `%LOCALAPPDATA%\org.coursework.agencycv`, kể cả dữ liệu ứng viên và CV. Cài lại sau đó, ứng dụng
   mở lại đúng dữ liệu cũ. Nếu bạn gỡ để thôi dùng hoặc trả máy, dữ liệu cá nhân của ứng viên vẫn
   còn trên máy.
-- Trình gỡ có một ô chọn xóa dữ liệu ứng dụng, chữ tiếng Anh (thường là **Delete the application
-  data**). **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh viễn**: cơ sở dữ liệu, CV, mô hình AI,
-  runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
+- Trình gỡ có ô chọn **Xóa dữ liệu ứng dụng**. **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh
+  viễn**: cơ sở dữ liệu, CV, mô hình AI, runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
   không cảnh báo hậu quả này. Hãy đọc kỹ trước khi bấm.
 
 ---
@@ -338,10 +338,6 @@ nguồn: `contracts/model-manifest.json`).
 AI 1 đọc CV, viết trích dẫn và giải thích; AI 1 không chấm điểm. AI 2 đọc các câu trích đã kiểm
 và đề xuất mức cho từng tiêu chí. Mỗi lúc chỉ một mô hình được nạp.
 
-Lưu ý: ở phiên bản này, dòng mô tả vai trò trên màn hình chưa khớp với cách AI thật sự chạy. Màn
-hình ghi AI 1 "đọc CV và đề xuất mức", AI 2 "kiểm tra căn cứ trích dẫn". Cách chạy đúng là như
-đoạn trên.
-
 ### Mục "Mô hình AI" trong Cài đặt
 
 Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** ở màn **Tổng quan**). Kéo xuống khối
@@ -349,20 +345,22 @@ Bấm **Cài đặt** ở cuối thanh bên trái (hoặc **Xem cài đặt** �
 nhập bằng tài khoản **Quản trị viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này.
 Khối ghi: "Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng 5,6 GB: tải từ
 Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có thư mục CV-Manager-models chép từ một máy
-khác."
+khác. Đã có sẵn trên máy (ví dụ tải bằng LM Studio) thì bấm quét để dùng lại, khỏi tải. Quét máy
+chỉ đọc tên và kích thước tệp, không mở nội dung tệp."
 
 Mỗi tệp có một dòng ghi vai trò, dung lượng ("2,74 GB", "2,87 GB"), trạng thái, giấy phép và kho
 gốc. Trạng thái là một trong:
 
-- "Đã có": tệp có đủ số byte;
-- "Chưa có";
+- "Đã cài": tệp có đủ số byte;
+- "Chưa cài";
+- "Có trên máy, chưa đưa vào phần mềm": kết quả của lần quét máy, kèm đường dẫn tệp bên dưới;
 - "Tải dở {n}%": lần tải trước dừng giữa chừng, phần đã tải còn giữ;
 - "Tệp hỏng, cần tải hoặc nhập lại": một lần **Kiểm tra tệp** từ lúc mở ứng dụng thấy mã SHA-256
   không khớp.
 
-Trạng thái thường ngày chỉ so số byte, nên "Đã có" không bảo đảm tệp nguyên vẹn. Trạng thái "Tệp
+Trạng thái thường ngày chỉ so số byte, nên "Đã cài" không bảo đảm tệp nguyên vẹn. Trạng thái "Tệp
 hỏng, cần tải hoặc nhập lại" chỉ giữ tới khi đóng ứng dụng; mở lại, tệp hỏng mà đủ số byte lại hiện
-"Đã có". Khi đã thấy tệp hỏng, hãy tải hoặc nhập lại ngay. Mở lại ứng dụng thì bấm **Kiểm tra tệp**
+"Đã cài". Khi đã thấy tệp hỏng, hãy tải hoặc nhập lại ngay. Mở lại ứng dụng thì bấm **Kiểm tra tệp**
 lần nữa để biết tệp còn hỏng không; nếu AI báo lỗi về tệp mô hình, cũng bấm **Kiểm tra tệp** (xem
 dưới).
 
@@ -389,24 +387,25 @@ Cách ứng dụng tải:
 - Bấm **Dừng** hoặc mất mạng giữa chừng: phần đã tải được giữ. Bấm **Tải về** lần sau để tải tiếp
   từ chỗ đã dừng.
 - Tệp đã có và nguyên vẹn thì không tải lại. Vì vậy trước khi tải, ứng dụng kiểm mã từng tệp đang
-  có; lúc này màn hình hiện "Đang kiểm tra {tệp}: {n}%".
+  có; lúc này màn hình hiện "Đang kiểm tra {tệp}…" và phần trăm ở dòng dưới.
 
-### Cách 2: nhập từ USB
+### Cách 2: quét máy tìm mô hình hoặc nhập từ USB
 
-Dùng cách này khi máy không có mạng, hoặc khi Hugging Face không cho tải.
+Dùng cách này khi máy không có mạng, khi Hugging Face không cho tải, hoặc khi máy đã có sẵn tệp
+mô hình (ví dụ đã tải bằng LM Studio hay chép sẵn trên USB).
 
-1. Cắm USB đã chuẩn bị (xem phần sau).
-2. Bấm **Tìm trên USB**. Ứng dụng tìm thư mục `CV-Manager-models` nằm ngay ở ngoài cùng của mỗi ổ
-   từ D: đến Z: (ví dụ `E:\CV-Manager-models`; không tìm trong thư mục con như
-   `E:\Tai lieu\CV-Manager-models`). Thư mục phải có đủ hai tệp đúng tên và đúng số byte.
-   - Tìm thấy: "Tìm thấy gói mô hình ở {thư mục}." Đường dẫn được điền sẵn vào ô **Nhập từ thư
-     mục**.
-   - Không thấy: "Không thấy thư mục CV-Manager-models ở gốc ổ USB nào." Khi đó gõ đường dẫn thư
-     mục chứa hai tệp vào ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`.
-3. Bấm **Nhập**.
-4. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
-   sang tên thật. Xong thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
-   (vài giây)."
+1. Nếu nhập từ USB, cắm USB đã chuẩn bị (xem phần sau).
+2. Bấm **Quét máy tìm mô hình** (bấm **Dừng quét** nếu muốn dừng). Ứng dụng chỉ đọc tên và kích
+   thước tệp (không mở nội dung tệp) để tìm các mô hình còn thiếu trong gói `CV-Manager-models` ở
+   gốc các ổ, trong thư mục người dùng và trên các ổ đĩa cố định hay ổ rời của máy.
+   - Tìm thấy: trạng thái mô hình đổi thành "Có trên máy, chưa đưa vào phần mềm" kèm đường dẫn tệp.
+     Bấm **Dùng bản có trên máy** để chép vào phần mềm.
+   - Không thấy, hoặc muốn nhập trực tiếp từ một thư mục: gõ đường dẫn thư mục chứa đủ hai tệp vào
+     ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm **Nhập**.
+3. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
+   sang tên thật. Khi đã có đủ hai mô hình thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra
+   tiếp theo của ứng dụng (vài giây)." Nếu mới có một mô hình thì hiện "Đã đưa vào phần mềm. AI cần
+   đủ hai mô hình, còn thiếu 1: bấm “Tải về” hoặc nhập từ thư mục."; hãy tải hoặc nhập nốt.
 
 Lưu ý khi nhập:
 
@@ -462,6 +461,12 @@ khởi động mô hình.
 - "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong." — chép lại tệp.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút." — chờ AI chạy
   xong rồi thử lại.
+- "Không thấy mô hình nào trên các ổ đĩa của máy." — tải về, hoặc gõ đường dẫn vào ô **Nhập từ thư
+  mục**. Lần quét không xem ổ mạng, tệp đang tải dở và tệp chỉ có trên đám mây.
+- "Tệp tìm thấy không khớp mã kiểm tra nên không dùng được. Hãy tải về." — tệp trên máy không phải
+  đúng phiên bản ứng dụng cần. Nếu lần quét tìm thấy cả hai mô hình thì mô hình đúng vẫn được giữ.
+- "Tệp tìm thấy đã bị chuyển chỗ, xóa hoặc thay đổi. Hãy quét lại hoặc tải về." — cắm lại USB nếu đã
+  rút, rồi quét lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — chờ việc đang chạy xong.
 - "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp." — bạn đã bấm **Dừng**.
 - "Không hoàn tất được (mã {mã})." — lỗi khác. Ghi lại mã và xem [mục 9](#9-nhật-ký-và-khi-gặp-sự-cố).
@@ -560,9 +565,9 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 
 1. Nhận bộ cài mới và so mã SHA-256 như ở [mục 2](#2-cài-đặt).
 2. Đóng cửa sổ ứng dụng và chờ khoảng một phút để ứng dụng tắt hẳn.
-3. Chạy bộ cài mới (tiếng Anh). Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
-   lại đúng thư mục đó, rồi bấm **Install**. Nếu ứng dụng vẫn đang chạy, bộ cài báo (bằng tiếng
-   Anh) và yêu cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
+3. Chạy bộ cài mới. Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
+   lại đúng thư mục đó, rồi bấm nút cài đặt. Nếu ứng dụng vẫn đang chạy, bộ cài báo và yêu
+   cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
    bản cài này, rồi xóa cả thư mục `payload\` cũ để không sót tệp nào của bản trước.
 4. Mở ứng dụng. Lần mở đầu sau nâng cấp, ứng dụng tự chuyển cơ sở dữ liệu sang cấu trúc mới
    (migration). Thư mục dữ liệu được giữ nguyên.

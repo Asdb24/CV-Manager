@@ -4,7 +4,10 @@ import { Input } from "@cv/ui/reference/components/ui/input";
 import { Progress } from "@cv/ui/reference/components/ui/progress";
 import { focusLost } from "../focus";
 import {
+  coverFoundImport,
+  doneMessage,
   forgetDamage,
+  foundFileMessage,
   gigabytes,
   modelMessage,
   modelsClient,
@@ -13,19 +16,30 @@ import {
   progressShare,
   remainingBytes,
   roleLabel,
+  scanLabel,
+  scanMessage,
   stateLabel,
   verifiedMessage,
   withKnownDamage,
+  type ModelsFound,
   type ModelsProgress,
   type ModelsStatus,
+  type ScanProgress,
 } from "./models";
 
 /**
  * Admin settings of an installed copy: the two AI model files. Scoring by hand works without
- * them; with them the AI proposals appear. Download from the pinned revisions, or import a
- * pack prepared on another machine (a USB stick with a CV-Manager-models folder).
+ * them; with them the AI proposals appear. Download from the pinned revisions, scan the
+ * machine's drives for files already downloaded, or import a pack prepared on another machine
+ * (a USB stick with a CV-Manager-models folder).
  */
-export function ModelsPanel() {
+export function ModelsPanel({
+  onState,
+  autoScan = false,
+}: {
+  onState?: (state: { busy: boolean; ready: boolean }) => void;
+  autoScan?: boolean;
+}) {
   const id = useId();
   const [status, setStatus] = useState<ModelsStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,14 +47,43 @@ export function ModelsPanel() {
   const [message, setMessage] = useState("");
   const [folder, setFolder] = useState("");
   const [checking, setChecking] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
+  const [found, setFound] = useState<ModelsFound[]>([]);
   // How many jobs have ended since this screen opened: a status asked before an end is older
   // than what that end brought, so it neither replaces the models shown nor marks the screen
   // busy again.
   const ended = useRef(0);
   const statusRegion = useRef<HTMLDivElement>(null);
+  const wasBusy = useRef(busy);
+  const busyRef = useRef(false);
+  const scanningRef = useRef(false);
+  const userCancelledScan = useRef(false);
+  // Missing or damaged: a scan that finds every missing file still leaves a damaged one.
+  const lackingRef = useRef(0);
+  const autoScanned = useRef(false);
+  const goneRef = useRef(false);
+  const autoScanRef = useRef(autoScan);
+  const onStateRef = useRef(onState);
+
+  // The quick status compares sizes only, so it never locks "Tải về" or "Nhập": the runtime
+  // checks every file's digest itself and fetches or copies only what is missing or damaged.
+  const allReady = !!status && status.models.every((m) => m.state === "ready");
+  const missingCount = status
+    ? status.models.filter((m) => m.state === "missing").length
+    : 0;
+
+  useEffect(() => {
+    autoScanRef.current = autoScan;
+    onStateRef.current = onState;
+  }, [autoScan, onState]);
+
+  useEffect(() => {
+    onStateRef.current?.({ busy, ready: allReady });
+  }, [busy, allReady]);
+
   // "Dừng" leaves the page when a job ends, whether it was pressed or the job ended on its
   // own: focus that fell with it goes to the region that tells the outcome.
-  const wasBusy = useRef(busy);
   useEffect(() => {
     if (wasBusy.current === busy) return;
     wasBusy.current = busy;
@@ -48,50 +91,133 @@ export function ModelsPanel() {
       statusRegion.current?.focus();
   }, [busy]);
 
+  const applyStatus = useCallback((next: ModelsStatus) => {
+    lackingRef.current = next.models.filter((m) => m.state !== "ready").length;
+    setStatus(next);
+    const readyRoles = new Set(
+      next.models.filter((m) => m.state === "ready").map((m) => m.role),
+    );
+    if (readyRoles.size > 0) {
+      setFound((prev) => {
+        const remaining = prev.filter((entry) => !readyRoles.has(entry.role));
+        return remaining.length === prev.length ? prev : remaining;
+      });
+    }
+  }, []);
+
+  const startScan = useCallback(async () => {
+    userCancelledScan.current = false;
+    scanningRef.current = true;
+    setMessage("");
+    setScanProgress(null);
+    setScanning(true);
+    try {
+      await modelsClient.scan();
+    } catch (error) {
+      if (goneRef.current) return;
+      const code = (error as Error).message;
+      // Already scanning (started earlier): its progress and end events still come.
+      if (code !== "MODELS_SCAN_BUSY") {
+        scanningRef.current = false;
+        setScanning(false);
+      }
+      setMessage(modelMessage(code));
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     const before = ended.current;
     try {
       const next = await modelsClient.status();
-      if (ended.current !== before) return;
-      setStatus(withKnownDamage(next, false));
+      if (goneRef.current || ended.current !== before) return;
+      const applied = withKnownDamage(next, false);
+      applyStatus(applied);
       // A job started on an earlier visit is still running: show its progress and Stop.
-      if (next.busy) setBusy(true);
+      if (next.busy) {
+        busyRef.current = true;
+        setBusy(true);
+      }
+      if (!autoScanned.current) {
+        autoScanned.current = true;
+        if (
+          autoScanRef.current &&
+          !next.busy &&
+          applied.models.some((m) => m.state === "missing")
+        ) {
+          void startScan();
+        }
+      }
     } catch (error) {
+      if (goneRef.current) return;
       setMessage(modelMessage((error as Error).message));
     }
-  }, []);
+  }, [applyStatus, startScan]);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
     let gone = false;
-    void modelsClient
-      .listen(setProgress, (done) => {
+    goneRef.current = false;
+    autoScanned.current = false;
+    void Promise.all([
+      modelsClient.listen(setProgress, (done) => {
         ended.current += 1;
+        const taken = coverFoundImport(null);
+        busyRef.current = false;
         setBusy(false);
         setProgress(null);
+        if (done.ok) forgetDamage(taken ?? undefined);
+        const next = done.result ? withKnownDamage(done.result, false) : null;
+        // A found file that cannot be used is dropped: "Tải về" is the way on again.
+        const unusable = taken && !done.ok ? foundFileMessage(done.code) : null;
+        if (unusable) setFound([]);
         setMessage(
-          done.ok
-            ? "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
-            : modelMessage(done.code),
+          done.ok ? doneMessage(next) : (unusable ?? modelMessage(done.code)),
         );
-        if (done.ok) forgetDamage();
-        if (done.result) setStatus(withKnownDamage(done.result, false));
+        if (next) applyStatus(next);
         else void refresh();
-      })
-      .then((unlisten) => {
-        if (gone) {
-          unlisten();
-          return;
+      }),
+      modelsClient.listenScan(setScanProgress, (done) => {
+        const cancelledByUser = userCancelledScan.current;
+        userCancelledScan.current = false;
+        scanningRef.current = false;
+        setScanning(false);
+        setScanProgress(null);
+        if (done.ok) {
+          const items = done.result?.found ?? [];
+          setFound(items);
+          if (!busyRef.current) {
+            setMessage(scanMessage(items.length, lackingRef.current));
+          }
+        } else if (done.code === "MODELS_SCAN_CANCELLED") {
+          if (!busyRef.current)
+            setMessage(cancelledByUser ? modelMessage(done.code) : "");
+        } else if (!busyRef.current) {
+          setMessage(modelMessage(done.code));
         }
-        stop = unlisten;
-        // Listening first: a running job's end is then heard, however soon it comes.
-        void refresh();
-      });
+      }),
+    ]).then(([stopModels, stopScan]) => {
+      if (gone) {
+        stopModels();
+        stopScan();
+        return;
+      }
+      stop = () => {
+        stopModels();
+        stopScan();
+      };
+      // Listening first: a running job's or scan's end is then heard, however soon it comes.
+      void refresh();
+    });
     return () => {
       gone = true;
+      goneRef.current = true;
       stop?.();
+      if (scanningRef.current) {
+        scanningRef.current = false;
+        void modelsClient.cancelScan().catch(() => undefined);
+      }
     };
-  }, [refresh]);
+  }, [applyStatus, refresh]);
 
   async function check() {
     setMessage("");
@@ -99,33 +225,62 @@ export function ModelsPanel() {
     statusRegion.current?.focus();
     try {
       const next = withKnownDamage(await modelsClient.status(true), true);
-      setStatus(next);
+      if (goneRef.current) return;
+      applyStatus(next);
       setMessage(verifiedMessage(next));
     } catch (error) {
+      if (goneRef.current) return;
       setMessage(modelMessage((error as Error).message));
     } finally {
-      setChecking(false);
+      if (!goneRef.current) setChecking(false);
     }
   }
 
-  async function begin(action: () => Promise<unknown>) {
+  async function begin(
+    action: () => Promise<unknown>,
+    taken: string[] | null = null,
+  ) {
     setMessage("");
+    userCancelledScan.current = false;
+    const before = coverFoundImport(taken);
+    busyRef.current = true;
     setBusy(true);
     // The button just pressed is now disabled: focus goes where the progress is told.
     statusRegion.current?.focus();
     try {
       await action();
+      if (goneRef.current) return;
+      // Starting a download or import stops any running drive scan in the shell.
+      scanningRef.current = false;
+      setScanning(false);
+      setScanProgress(null);
     } catch (error) {
       const code = (error as Error).message;
-      // Already running (started on an earlier visit): its progress and its end still come.
-      if (code !== "MODELS_BUSY") setBusy(false);
+      // Already running (started on an earlier visit): what it covers stands, and its progress
+      // and its end still come.
+      coverFoundImport(code === "MODELS_BUSY" ? before : null);
+      if (goneRef.current) return;
+      if (code !== "MODELS_BUSY") {
+        busyRef.current = false;
+        setBusy(false);
+      }
       setMessage(modelMessage(code));
     }
   }
 
-  // The quick status compares sizes only, so it never locks "Tải về" or "Nhập": the runtime
-  // checks every file's digest itself and fetches or copies only what is missing or damaged.
-  const allReady = !!status && status.models.every((m) => m.state === "ready");
+  const foundByRole = new Map(found.map((entry) => [entry.role, entry]));
+  const usableFound = status
+    ? found.filter((entry) =>
+        status.models.some(
+          (m) => m.role === entry.role && m.state === "missing",
+        ),
+      )
+    : [];
+
+  const folderCount = scanProgress
+    ? scanProgress.folders.toLocaleString("vi-VN")
+    : null;
+
   return (
     <section
       className="settings-form paper-panel"
@@ -135,24 +290,31 @@ export function ModelsPanel() {
       <p>
         Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng
         5,6 GB: tải từ Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có
-        thư mục <code>CV-Manager-models</code> chép từ một máy khác.
+        thư mục <code>CV-Manager-models</code> chép từ một máy khác. Đã có sẵn
+        trên máy (ví dụ tải bằng LM Studio) thì bấm quét để dùng lại, khỏi tải.
+        Quét máy chỉ đọc tên và kích thước tệp, không mở nội dung tệp.
       </p>
       {status && (
         <ul className="models-list">
-          {status.models.map((item) => (
-            <li key={item.role}>
-              <strong>{roleLabel(item.role)}</strong>
-              <span>
-                {gigabytes(item.bytes)} · {stateLabel(item)} · giấy phép{" "}
-                {item.license} ({item.repo})
-              </span>
-            </li>
-          ))}
+          {status.models.map((item) => {
+            const hit =
+              item.state === "missing" ? foundByRole.get(item.role) : undefined;
+            return (
+              <li key={item.role}>
+                <strong>{roleLabel(item.role)}</strong>
+                <span>
+                  {gigabytes(item.bytes)} · {stateLabel(item, Boolean(hit))} ·
+                  giấy phép {item.license} ({item.repo})
+                </span>
+                {hit && <code className="models-found-path">{hit.path}</code>}
+              </li>
+            );
+          })}
         </ul>
       )}
       {/* Focus lands here when a job or a check starts, as the button just pressed is then
-          disabled. Only the file, the stage and the outcome are live: the share changes
-          about a hundred times per file and is read only when someone looks. */}
+          disabled. Only the file, the stage, the drive being scanned and the outcome are live:
+          the share and folder count change frequently and are read only when someone looks. */}
       <div ref={statusRegion} tabIndex={-1} className="models-progress">
         <div role="status" aria-live="polite">
           {busy && (
@@ -165,6 +327,11 @@ export function ModelsPanel() {
           {checking && (
             <p>Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…</p>
           )}
+          {!busy && !checking && scanning && (
+            <p>
+              {scanProgress ? scanLabel(scanProgress) : "Đang quét các ổ đĩa…"}
+            </p>
+          )}
           {message && <p>{message}</p>}
         </div>
         {busy && progress && (
@@ -176,10 +343,30 @@ export function ModelsPanel() {
             />
           </>
         )}
+        {!busy && !checking && scanning && folderCount !== null && (
+          <p>Đã duyệt {folderCount} thư mục</p>
+        )}
       </div>
       <div className="models-actions">
+        {usableFound.length > 0 && (
+          <Button
+            type="button"
+            disabled={busy || checking || !status}
+            onClick={() => {
+              void begin(
+                () => modelsClient.importFiles(usableFound),
+                (status?.models ?? [])
+                  .filter((m) => usableFound.some((f) => f.role === m.role))
+                  .map((m) => m.file),
+              );
+            }}
+          >
+            Dùng bản có trên máy
+          </Button>
+        )}
         <Button
           type="button"
+          variant={usableFound.length > 0 ? "outline" : "default"}
           disabled={busy || checking || !status}
           onClick={() => {
             void begin(() => modelsClient.download());
@@ -199,10 +386,27 @@ export function ModelsPanel() {
             Dừng
           </Button>
         )}
+        {(missingCount > 0 || scanning) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || checking}
+            onClick={() => {
+              if (scanning) {
+                userCancelledScan.current = true;
+                void modelsClient.cancelScan().catch(() => undefined);
+              } else {
+                void startScan();
+              }
+            }}
+          >
+            {scanning ? "Dừng quét" : "Quét máy tìm mô hình"}
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
-          disabled={busy || checking || !status}
+          disabled={busy || checking || scanning || !status}
           onClick={() => {
             void check();
           }}
@@ -224,28 +428,6 @@ export function ModelsPanel() {
         />
       </div>
       <div className="models-actions">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            void modelsClient
-              .find()
-              .then(({ packs }) => {
-                if (packs[0]) setFolder(packs[0]);
-                setMessage(
-                  packs[0]
-                    ? `Tìm thấy gói mô hình ở ${packs[0]}.`
-                    : "Không thấy thư mục CV-Manager-models ở gốc ổ USB nào.",
-                );
-              })
-              .catch((error: unknown) => {
-                setMessage(modelMessage((error as Error).message));
-              });
-          }}
-        >
-          Tìm trên USB
-        </Button>
         <Button
           type="button"
           variant="outline"

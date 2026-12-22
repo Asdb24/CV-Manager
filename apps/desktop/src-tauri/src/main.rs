@@ -6,6 +6,7 @@ mod models;
 mod native;
 mod runtime;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -27,6 +28,7 @@ struct Shell {
     runtime: OnceLock<Arc<Runtime>>,
     paths: OnceLock<Paths>,
     models: Arc<jobs::Job>,
+    scan: Arc<jobs::Job>,
     backups: Arc<jobs::Job>,
     inspections: Arc<backups::Inspections>,
 }
@@ -37,6 +39,7 @@ impl Default for Shell {
             runtime: OnceLock::new(),
             paths: OnceLock::new(),
             models: Arc::new(jobs::Job::new(models::KIND)),
+            scan: Arc::new(jobs::Job::new(models::SCAN)),
             backups: Arc::new(jobs::Job::new(backups::KIND)),
             inspections: Arc::default(),
         }
@@ -77,16 +80,23 @@ async fn models_status(
     Ok(status)
 }
 
-/// Model packs found at the root of a drive (a USB stick), offered for import.
+/// Scans the machine's drives for existing model files, in the background.
 #[tauri::command]
-async fn models_find(
+fn models_scan(
     window: WebviewWindow,
     shell: tauri::State<'_, Shell>,
-) -> Result<serde_json::Value, String> {
+    app: tauri::AppHandle,
+) -> Result<(), String> {
     let paths = shell.paths_for(&window, "MODELS")?;
-    tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &["models-find".to_string()]))
-        .await
-        .map_err(|_| "MODELS_UNAVAILABLE".to_string())?
+    models::start(&shell.scan, &paths, &["models-scan".to_string()], app)
+}
+
+/// Stops the running drive scan.
+#[tauri::command]
+fn models_scan_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Result<(), String> {
+    shell.paths_for(&window, "MODELS")?;
+    shell.scan.cancel();
+    Ok(())
 }
 
 /// Imports the model files from a folder, in the background.
@@ -99,7 +109,24 @@ fn models_import(
 ) -> Result<(), String> {
     let paths = shell.paths_for(&window, "MODELS")?;
     let arguments = ["models-import".to_string(), "--from".to_string(), folder];
-    models::start(&shell.models, &paths, &arguments, app)
+    models::start(&shell.models, &paths, &arguments, app)?;
+    shell.scan.cancel();
+    Ok(())
+}
+
+/// Imports individual model files found on the machine, in the background.
+#[tauri::command]
+fn models_import_files(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+    files: BTreeMap<String, String>,
+) -> Result<(), String> {
+    let paths = shell.paths_for(&window, "MODELS")?;
+    let arguments = models::import_files_arguments(&files);
+    models::start(&shell.models, &paths, &arguments, app)?;
+    shell.scan.cancel();
+    Ok(())
 }
 
 /// Downloads the missing model files from the pinned revisions, in the background.
@@ -110,7 +137,9 @@ fn models_download(
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     let paths = shell.paths_for(&window, "MODELS")?;
-    models::start(&shell.models, &paths, &["models-download".to_string()], app)
+    models::start(&shell.models, &paths, &["models-download".to_string()], app)?;
+    shell.scan.cancel();
+    Ok(())
 }
 
 /// Stops the running import or download.
@@ -341,8 +370,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
             models_status,
-            models_find,
+            models_scan,
+            models_scan_cancel,
             models_import,
+            models_import_files,
             models_download,
             models_cancel,
             backups::backup_status,

@@ -1,0 +1,639 @@
+// First-run AI models screen, drive scan inside ModelsPanel, and FirstRunSetup handoff.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+
+const { FirstRunModels } = loadTsxModule(
+  "apps/desktop/src/companies/first-run-models.tsx",
+);
+const { FirstRunSetup } = loadTsxModule("apps/desktop/src/companies/setup.tsx");
+const { ModelsPanel } = loadTsxModule(
+  "apps/desktop/src/settings/models-panel.tsx",
+);
+const { forgetDamage } = loadTsxModule("apps/desktop/src/settings/models.ts");
+
+function modelItem(overrides = {}) {
+  return {
+    role: "ai1",
+    file: "Qwen3.5-4B-Q4_K_M.gguf",
+    bytes: 2_740_937_888,
+    repo: "unsloth/Qwen3.5-4B-GGUF",
+    revision: "e87f1764",
+    license: "Apache-2.0",
+    state: "missing",
+    partial_bytes: 0,
+    ...overrides,
+  };
+}
+
+function twoModels(ai1State = "missing", ai2State = "missing", busy = false) {
+  return {
+    folder: "C:\\data\\models",
+    busy,
+    models: [
+      modelItem({ role: "ai1", state: ai1State }),
+      modelItem({
+        role: "ai2",
+        file: "d1-3B-Q8_0.gguf",
+        bytes: 2_874_781_280,
+        repo: "LiquidAI/d1-3B-GGUF",
+        revision: "bb1e436e",
+        license: "lfm1.0",
+        state: ai2State,
+      }),
+    ],
+  };
+}
+
+function installTauri({ status = twoModels(), onInvoke } = {}) {
+  forgetDamage();
+  const calls = [];
+  const handlers = new Map();
+  let currentStatus = status;
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command, args) => {
+        calls.push([command, args]);
+        if (onInvoke) return onInvoke(command, args);
+        if (command === "models_status") return currentStatus;
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        const set = handlers.get(name) ?? new Set();
+        set.add(handler);
+        handlers.set(name, set);
+        return () => {
+          set.delete(handler);
+          if (set.size === 0) handlers.delete(name);
+        };
+      },
+    },
+  };
+
+  return {
+    calls,
+    setStatus(next) {
+      currentStatus = next;
+    },
+    emit(name, payload) {
+      const set = handlers.get(name);
+      if (!set) return;
+      for (const fn of [...set]) fn({ payload });
+    },
+    listenerCount() {
+      let count = 0;
+      for (const set of handlers.values()) count += set.size;
+      return count;
+    },
+    commandCalls(command) {
+      return calls.filter(([name]) => name === command);
+    },
+    cleanup() {
+      delete globalThis.__TAURI__;
+      forgetDamage();
+    },
+  };
+}
+
+const findButton = (view, label) =>
+  view.find((n) => n.type === "button" && n.text() === label);
+
+const findButtonContaining = (view, part) =>
+  view.find((n) => n.type === "button" && n.text().includes(part));
+
+async function settle(view) {
+  for (let i = 0; i < 6; i++) await view.flush();
+}
+
+test("opening FirstRunModels checks status without starting a download or import and offers Để sau", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    await settle(view);
+    const heading = view.find((n) => n.type === "h1");
+    assert.equal(heading?.text(), "Thêm AI đề xuất điểm");
+    assert.equal(heading?.props.tabIndex, -1);
+    assert.equal(globalThis.document.activeElement, heading);
+    assert.equal(tauri.commandCalls("models_status").length, 1);
+    assert.equal(tauri.commandCalls("models_download").length, 0);
+    assert.equal(tauri.commandCalls("models_import").length, 0);
+    assert.equal(tauri.commandCalls("models_import_files").length, 0);
+    const later = findButton(view, "Để sau");
+    assert.ok(later);
+    assert.equal(later.props["data-variant"], "outline");
+    assert.match(view.text(), /Phần mềm đã sẵn sàng để chấm tay\./u);
+    assert.match(view.text(), /Có thể thêm sau ở Cài đặt > Mô hình AI\./u);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("clicking Để sau invokes onContinue once without calling models_cancel", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  let continued = 0;
+  const view = mount(FirstRunModels, {
+    onContinue: () => {
+      continued += 1;
+    },
+  });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    const later = findButton(view, "Để sau");
+    assert.ok(later);
+    later.props.onClick();
+    await settle(view);
+    assert.equal(continued, 1);
+    assert.equal(tauri.commandCalls("models_cancel").length, 0);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("leaving during download keeps the job running, calls onContinue, and cleans up listeners", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  let continued = 0;
+  const view = mount(FirstRunModels, {
+    onContinue: () => {
+      continued += 1;
+    },
+  });
+  try {
+    await view.waitFor(() => {
+      const btn = findButtonContaining(view, "Tải về");
+      return btn !== null && !btn.props.disabled;
+    });
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    assert.equal(tauri.commandCalls("models_download").length, 1);
+    tauri.emit("models-progress", {
+      file: "Qwen3.5-4B-Q4_K_M.gguf",
+      done: 1_370_468_944,
+      total: 2_740_937_888,
+    });
+    await view.waitFor(() => view.text().includes("50%"));
+    assert.ok(view.find((n) => n.props.role === "progressbar"));
+    const leaveBtn = findButton(view, "Vào phần mềm, tiếp tục chạy nền");
+    assert.ok(leaveBtn);
+    assert.match(view.text(), /Giữ ứng dụng mở cho tới khi xong\./u);
+    leaveBtn.props.onClick();
+    view.unmount();
+    assert.equal(continued, 1);
+    assert.equal(tauri.commandCalls("models_cancel").length, 0);
+    assert.equal(tauri.listenerCount(), 0);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("receiving models-done with both models ready switches the leave button to Bắt đầu sử dụng", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    tauri.emit("models-done", {
+      ok: true,
+      code: null,
+      result: twoModels("ready", "ready"),
+    });
+    await view.waitFor(() => findButton(view, "Bắt đầu sử dụng") !== null);
+    const startBtn = findButton(view, "Bắt đầu sử dụng");
+    assert.equal(startBtn.props["data-variant"], "default");
+    assert.match(view.text(), /Hai mô hình AI đã có trên máy này\./u);
+    assert.doesNotMatch(view.text(), /Có thể thêm sau ở Cài đặt/u);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("MODEL_DOWNLOAD_FAILED shows Vietnamese error text and leaves the exit button clickable", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  let continued = 0;
+  const view = mount(FirstRunModels, {
+    onContinue: () => {
+      continued += 1;
+    },
+  });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    tauri.emit("models-done", {
+      ok: false,
+      code: "MODEL_DOWNLOAD_FAILED",
+      result: null,
+    });
+    await view.waitFor(() => view.text().includes("Mất kết nối khi tải"));
+    const statusRegion = view.find((n) => n.props.role === "status");
+    assert.match(statusRegion.text(), /Mất kết nối khi tải/u);
+    const later = findButton(view, "Để sau");
+    assert.ok(later);
+    assert.ok(!later.props.disabled);
+    later.props.onClick();
+    assert.equal(continued, 1);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("autoScan runs once only when missing models exist, and Settings waits for the button", async () => {
+  // Missing models on FirstRunModels: scans automatically once.
+  const tauriMissing = installTauri({ status: twoModels() });
+  const missingView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await missingView.waitFor(() => findButton(missingView, "Dừng quét"));
+    await settle(missingView);
+    assert.equal(tauriMissing.commandCalls("models_scan").length, 1);
+  } finally {
+    missingView.unmount();
+    tauriMissing.cleanup();
+  }
+
+  // All models ready on FirstRunModels: does not scan and hides the scan button.
+  const tauriReady = installTauri({ status: twoModels("ready", "ready") });
+  const readyView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await readyView.waitFor(() => findButton(readyView, "Bắt đầu sử dụng"));
+    await settle(readyView);
+    assert.equal(tauriReady.commandCalls("models_scan").length, 0);
+    assert.equal(findButton(readyView, "Quét máy tìm mô hình"), null);
+    assert.equal(findButton(readyView, "Dừng quét"), null);
+  } finally {
+    readyView.unmount();
+    tauriReady.cleanup();
+  }
+
+  // Damaged (not missing) models: scan skips exact-size files, so no autoScan or scan button.
+  const tauriDamaged = installTauri({ status: twoModels("ready", "damaged") });
+  const damagedView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await damagedView.waitFor(
+      () => damagedView.find((n) => n.type === "ul") !== null,
+    );
+    await settle(damagedView);
+    assert.equal(tauriDamaged.commandCalls("models_scan").length, 0);
+    assert.equal(findButton(damagedView, "Quét máy tìm mô hình"), null);
+  } finally {
+    damagedView.unmount();
+    tauriDamaged.cleanup();
+  }
+
+  // Settings ModelsPanel (no autoScan): does not scan until clicked.
+  const tauriSettings = installTauri({ status: twoModels() });
+  const settingsView = mount(ModelsPanel, {});
+  try {
+    await settingsView.waitFor(
+      () => findButton(settingsView, "Quét máy tìm mô hình") !== null,
+    );
+    await settle(settingsView);
+    assert.equal(tauriSettings.commandCalls("models_scan").length, 0);
+    findButton(settingsView, "Quét máy tìm mô hình").props.onClick();
+    await settingsView.waitFor(() => findButton(settingsView, "Dừng quét"));
+    assert.equal(tauriSettings.commandCalls("models_scan").length, 1);
+  } finally {
+    settingsView.unmount();
+    tauriSettings.cleanup();
+  }
+});
+
+test("scan finding one model shows its path and Dùng bản có trên máy calls models_import_files", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  const foundPath = "D:\\LMStudio\\Qwen3.5-4B-Q4_K_M.gguf";
+  try {
+    await view.waitFor(() => findButton(view, "Dừng quét") !== null);
+    tauri.emit("models-scan-progress", {
+      place: "D:\\",
+      folders: 12,
+      found: 1,
+    });
+    await view.waitFor(() => view.text().includes("Đang quét ổ D:…"));
+    const liveDuringScan = view.find((n) => n.props.role === "status");
+    assert.match(liveDuringScan.text(), /Đang quét ổ D:…/u);
+    assert.doesNotMatch(liveDuringScan.text(), /12/u);
+    assert.match(view.text(), /12 thư mục/u);
+
+    tauri.emit("models-scan-done", {
+      ok: true,
+      code: null,
+      result: { found: [{ role: "ai1", path: foundPath }], folders: 42 },
+    });
+    await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
+    assert.match(view.text(), /Có trên máy, chưa đưa vào phần mềm/u);
+    assert.ok(view.find((n) => n.type === "code" && n.text() === foundPath));
+    assert.match(
+      view.find((n) => n.props.role === "status").text(),
+      /Tìm thấy 1 trong 2 mô hình còn cần/u,
+    );
+    const useBtn = findButton(view, "Dùng bản có trên máy");
+    assert.equal(useBtn.props["data-variant"], "default");
+    assert.equal(
+      findButtonContaining(view, "Tải về").props["data-variant"],
+      "outline",
+    );
+
+    useBtn.props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    assert.deepEqual(tauri.commandCalls("models_import_files"), [
+      ["models_import_files", { files: { ai1: foundPath } }],
+    ]);
+
+    // Completing the import removes ready models from scan results.
+    tauri.emit("models-done", {
+      ok: true,
+      code: null,
+      result: twoModels("ready", "missing"),
+    });
+    await view.waitFor(() => findButton(view, "Để sau") !== null);
+    assert.equal(findButton(view, "Dùng bản có trên máy"), null);
+    assert.equal(
+      view.find((n) => n.type === "code" && n.text() === foundPath),
+      null,
+    );
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("unmounting while scanning cancels the scan without calling models_cancel", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => findButton(view, "Dừng quét") !== null);
+    assert.equal(tauri.commandCalls("models_scan").length, 1);
+    view.unmount();
+    assert.equal(tauri.commandCalls("models_scan_cancel").length, 1);
+    assert.equal(tauri.commandCalls("models_cancel").length, 0);
+    assert.equal(tauri.listenerCount(), 0);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("starting a download during scan suppresses Đã dừng quét while manual stop shows it", async () => {
+  // Download during scan: shell cancels scan, message must not overwrite download status.
+  const tauriDownload = installTauri({ status: twoModels() });
+  const downloadView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await downloadView.waitFor(() => findButton(downloadView, "Dừng quét"));
+    const downloadBtn = findButtonContaining(downloadView, "Tải về");
+    assert.ok(downloadBtn && !downloadBtn.props.disabled);
+    downloadBtn.props.onClick();
+    await downloadView.waitFor(
+      () =>
+        findButton(downloadView, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    tauriDownload.emit("models-scan-done", {
+      ok: false,
+      code: "MODELS_SCAN_CANCELLED",
+      result: null,
+    });
+    await settle(downloadView);
+    assert.doesNotMatch(downloadView.text(), /Đã dừng quét\./u);
+    assert.match(
+      downloadView.find((n) => n.props.role === "status").text(),
+      /Đang chuẩn bị tải hoặc nhập mô hình…/u,
+    );
+  } finally {
+    downloadView.unmount();
+    tauriDownload.cleanup();
+  }
+
+  // Clicking Dừng quét explicitly: shows Đã dừng quét.
+  const tauriStop = installTauri({ status: twoModels() });
+  const stopView = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await stopView.waitFor(() => findButton(stopView, "Dừng quét"));
+    findButton(stopView, "Dừng quét").props.onClick();
+    await settle(stopView);
+    assert.equal(tauriStop.commandCalls("models_scan_cancel").length, 1);
+    tauriStop.emit("models-scan-done", {
+      ok: false,
+      code: "MODELS_SCAN_CANCELLED",
+      result: null,
+    });
+    await stopView.waitFor(() => stopView.text().includes("Đã dừng quét."));
+  } finally {
+    stopView.unmount();
+    tauriStop.cleanup();
+  }
+});
+
+test("MODEL_DIGEST_MISMATCH on a found file drops scan results and restores Tải về as primary", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => findButton(view, "Dừng quét") !== null);
+    tauri.emit("models-scan-done", {
+      ok: true,
+      code: null,
+      result: {
+        found: [{ role: "ai1", path: "D:\\broken\\Qwen3.5-4B-Q4_K_M.gguf" }],
+        folders: 10,
+      },
+    });
+    await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
+    findButton(view, "Dùng bản có trên máy").props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    tauri.emit("models-done", {
+      ok: false,
+      code: "MODEL_DIGEST_MISMATCH",
+      result: null,
+    });
+    await view.waitFor(() => view.text().includes("không khớp mã kiểm tra"));
+    await settle(view);
+    assert.equal(findButton(view, "Dùng bản có trên máy"), null);
+    const downloadBtn = findButtonContaining(view, "Tải về");
+    assert.ok(downloadBtn);
+    assert.equal(downloadBtn.props["data-variant"], "default");
+    assert.ok(!downloadBtn.props.disabled);
+    downloadBtn.props.onClick();
+    await view.waitFor(
+      () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
+    );
+    assert.equal(tauri.commandCalls("models_download").length, 1);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("one model taken from the machine still says the other is missing", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => findButton(view, "Dừng quét") !== null);
+    tauri.emit("models-scan-done", {
+      ok: true,
+      code: null,
+      result: { found: [{ role: "ai1", path: "D:\\a.gguf" }], folders: 10 },
+    });
+    await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
+    findButton(view, "Dùng bản có trên máy").props.onClick();
+    await settle(view);
+    tauri.emit("models-done", {
+      ok: true,
+      code: null,
+      result: twoModels("ready", "missing"),
+    });
+    await view.waitFor(() => view.text().includes("còn thiếu 1"));
+    assert.ok(!view.text().includes("AI sẵn sàng"));
+    assert.ok(findButton(view, "Để sau"));
+    assert.equal(findButton(view, "Dùng bản có trên máy"), null);
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("a damaged model stays damaged when the panel is reopened during an import of the other", async () => {
+  const tauri = installTauri({ status: twoModels("missing", "ready") });
+  let view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => findButton(view, "Kiểm tra tệp") !== null);
+    await settle(view);
+    tauri.setStatus(twoModels("missing", "damaged"));
+    findButton(view, "Kiểm tra tệp").props.onClick();
+    await view.waitFor(() => view.text().includes("Tệp hỏng"));
+    // The quick status compares sizes only.
+    tauri.setStatus(twoModels("missing", "ready"));
+    findButton(view, "Quét máy tìm mô hình").props.onClick();
+    await settle(view);
+    tauri.emit("models-scan-done", {
+      ok: true,
+      code: null,
+      result: { found: [{ role: "ai1", path: "D:\\a.gguf" }], folders: 10 },
+    });
+    await view.waitFor(() => findButton(view, "Dùng bản có trên máy") !== null);
+    // The scan looks for missing files only: the damaged one still needs a replacement.
+    assert.ok(view.text().includes("Tìm thấy 1 trong 2 mô hình còn cần"));
+    findButton(view, "Dùng bản có trên máy").props.onClick();
+    await settle(view);
+    view.unmount();
+    tauri.setStatus(twoModels("missing", "ready", true));
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    tauri.emit("models-done", {
+      ok: true,
+      code: null,
+      result: twoModels("ready", "ready"),
+    });
+    await view.waitFor(() => view.text().includes("còn thiếu 1"));
+    assert.ok(view.text().includes("Tệp hỏng"));
+    assert.ok(!view.text().includes("AI sẵn sàng"));
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+async function fillSetupForm(view) {
+  const values = [
+    "Cơ quan thử",
+    "quantri",
+    "mật-khẩu-đủ-dài-15-ký-tự",
+    "mật-khẩu-đủ-dài-15-ký-tự",
+  ];
+  for (let i = 0; i < values.length; i++) {
+    const inputs = view.findAll((n) => n.type === "input");
+    assert.equal(inputs.length, 4);
+    inputs[i].props.onChange({ target: { value: values[i] } });
+    await view.flush();
+  }
+  const checkbox = view.find((n) => n.props.role === "checkbox");
+  assert.ok(checkbox);
+  checkbox.props.onClick();
+  await view.flush();
+}
+
+test("FirstRunSetup calls onCreated only when access.setup() resolves true", async () => {
+  // Returns false -> onCreated must not run.
+  let falseCalls = 0;
+  let createdOnFalse = 0;
+  const falseView = mount(FirstRunSetup, {
+    access: {
+      setup: async () => {
+        falseCalls += 1;
+        return false;
+      },
+    },
+    snapshot: { state: "setup", message: "", pending: false },
+    onCreated: () => {
+      createdOnFalse += 1;
+    },
+  });
+  try {
+    await fillSetupForm(falseView);
+    const submitBtn = falseView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(submitBtn && !submitBtn.props.disabled);
+    const falseForm = falseView.find((n) => n.type === "form");
+    falseForm.props.onSubmit({ preventDefault() {} });
+    await settle(falseView);
+    assert.equal(falseCalls, 1);
+    assert.equal(createdOnFalse, 0);
+  } finally {
+    falseView.unmount();
+  }
+
+  // Returns true (even after FirstRunSetup unmounts) -> onCreated runs once.
+  let resolveSetup;
+  const pendingSetup = new Promise((resolve) => {
+    resolveSetup = resolve;
+  });
+  let received = null;
+  let createdOnTrue = 0;
+  const trueView = mount(FirstRunSetup, {
+    access: {
+      setup: async (agency, login, password) => {
+        received = [agency, login, password];
+        return pendingSetup;
+      },
+    },
+    snapshot: { state: "setup", message: "", pending: false },
+    onCreated: () => {
+      createdOnTrue += 1;
+    },
+  });
+  try {
+    await fillSetupForm(trueView);
+    const trueForm = trueView.find((n) => n.type === "form");
+    trueForm.props.onSubmit({ preventDefault() {} });
+    assert.deepEqual(received, [
+      "Cơ quan thử",
+      "quantri",
+      "mật-khẩu-đủ-dài-15-ký-tự",
+    ]);
+    assert.equal(createdOnTrue, 0);
+    // Unmount before setup resolves, as happens when DesktopAccess flips to active.
+    trueView.unmount();
+    resolveSetup(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(createdOnTrue, 1);
+  } finally {
+    trueView.unmount();
+  }
+});

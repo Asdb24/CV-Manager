@@ -13,6 +13,8 @@ import {
   progressShare,
   remainingBytes,
   roleLabel,
+  scanLabel,
+  scanMessage,
   stateLabel,
   verifiedMessage,
   withKnownDamage,
@@ -33,18 +35,64 @@ const item = (overrides) => ({
 
 test("sizes, states and progress read as a person would say them", () => {
   assert.equal(gigabytes(2_740_937_888), "2,74 GB");
-  assert.equal(stateLabel(item({ state: "ready" })), "Đã có");
-  assert.equal(stateLabel(item({})), "Chưa có");
+  assert.equal(stateLabel(item({ state: "ready" })), "Đã cài");
+  assert.equal(stateLabel(item({ state: "ready" }), true), "Đã cài");
+  assert.equal(stateLabel(item({})), "Chưa cài");
+  assert.equal(
+    stateLabel(item({}), true),
+    "Có trên máy, chưa đưa vào phần mềm",
+  );
+  assert.equal(
+    stateLabel(item({ partial_bytes: 1_370_468_944 }), true),
+    "Có trên máy, chưa đưa vào phần mềm",
+  );
   assert.equal(
     stateLabel(item({ partial_bytes: 1_370_468_944 })),
     "Tải dở 50%",
   );
-  assert.match(stateLabel(item({ state: "damaged" })), /hỏng/u);
+  assert.equal(
+    stateLabel(item({ state: "damaged" })),
+    "Tệp hỏng, cần tải hoặc nhập lại",
+  );
+  assert.equal(
+    stateLabel(item({ state: "damaged" }), true),
+    "Tệp hỏng, cần tải hoặc nhập lại",
+  );
   assert.equal(percent(1, 3), 33);
   assert.equal(percent(5, 0), 0);
   assert.equal(percent(9, 3), 100);
-  assert.match(roleLabel("ai2"), /AI 2/u);
+  assert.equal(roleLabel("ai1"), "AI 1 · trích dẫn và giải thích (Qwen3.5 4B)");
+  assert.equal(roleLabel("ai2"), "AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)");
   assert.equal(roleLabel("other"), "other");
+});
+
+test("scan progress and outcomes read as clear Vietnamese", () => {
+  assert.equal(
+    scanLabel({ place: "D:\\", folders: 12, found: 0 }),
+    "Đang quét ổ D:…",
+  );
+  assert.equal(
+    scanLabel({ place: "C:\\", folders: 0, found: 1 }),
+    "Đang quét ổ C:…",
+  );
+  assert.equal(
+    scanLabel({ place: "E:", folders: 4, found: 0 }),
+    "Đang quét ổ E:…",
+  );
+  assert.equal(scanMessage(2, 2), "Đã tìm thấy đủ mô hình trên máy.");
+  assert.equal(scanMessage(1, 1), "Đã tìm thấy đủ mô hình trên máy.");
+  assert.equal(
+    scanMessage(1, 2),
+    "Tìm thấy 1 trong 2 mô hình còn cần. Phần còn lại cần tải về hoặc nhập.",
+  );
+  assert.equal(
+    scanMessage(0, 2),
+    "Không thấy mô hình nào trên các ổ đĩa của máy.",
+  );
+  assert.equal(
+    scanMessage(0, 1),
+    "Không thấy mô hình nào trên các ổ đĩa của máy.",
+  );
 });
 
 test("what is left to download counts partial files", () => {
@@ -136,8 +184,12 @@ test("every code the runtime can report has a Vietnamese explanation", () => {
     "MODEL_FILE_IN_USE",
     "MODELS_BUSY",
     "MODELS_CANCELLED",
+    "MODELS_SCAN_BUSY",
+    "MODELS_SCAN_CANCELLED",
   ])
     assert.equal(modelMessage(code), MODEL_MESSAGES[code]);
+  assert.equal(modelMessage("MODELS_SCAN_BUSY"), "Đang quét máy rồi.");
+  assert.equal(modelMessage("MODELS_SCAN_CANCELLED"), "Đã dừng quét.");
   assert.match(modelMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
 });
 
@@ -145,6 +197,17 @@ test("without the desktop shell there is no model panel", async () => {
   delete globalThis.__TAURI__;
   assert.equal(modelsAvailable(), false);
   await assert.rejects(modelsClient.status(), /MODELS_UNAVAILABLE/u);
+  await assert.rejects(modelsClient.scan(), /MODELS_UNAVAILABLE/u);
+  await assert.rejects(modelsClient.cancelScan(), /MODELS_UNAVAILABLE/u);
+  await assert.rejects(
+    modelsClient.importFiles([{ role: "ai1", path: "D:\\a.gguf" }]),
+    /MODELS_UNAVAILABLE/u,
+  );
+  const stop = await modelsClient.listenScan(
+    () => undefined,
+    () => undefined,
+  );
+  stop();
 });
 
 test("the calls and events go through the shell", async () => {
@@ -155,9 +218,7 @@ test("the calls and events go through the shell", async () => {
       invoke: async (command, args) => {
         calls.push([command, args]);
         if (command === "models_import") throw "MODEL_SOURCE_NOT_FOUND";
-        return command === "models_find"
-          ? { packs: ["E:\\CV-Manager-models"] }
-          : null;
+        return null;
       },
     },
     event: {
@@ -171,20 +232,36 @@ test("the calls and events go through the shell", async () => {
   };
   try {
     assert.equal(modelsAvailable(), true);
-    assert.deepEqual(await modelsClient.find(), {
-      packs: ["E:\\CV-Manager-models"],
-    });
     await assert.rejects(
       modelsClient.importFrom("F:\\nowhere"),
       /MODEL_SOURCE_NOT_FOUND/u,
     );
     await modelsClient.status(true);
-    assert.deepEqual(
-      calls.map(([c]) => c),
-      ["models_find", "models_import", "models_status"],
-    );
-    assert.deepEqual(calls[1][1], { folder: "F:\\nowhere" });
-    assert.deepEqual(calls[2][1], { verify: true });
+    await modelsClient.scan();
+    await modelsClient.cancelScan();
+    await modelsClient.importFiles([
+      { role: "ai1", path: "D:\\dir=1\\alpha.gguf" },
+      { role: "ai2", path: "E:\\beta.gguf" },
+    ]);
+    await modelsClient.download();
+    await modelsClient.cancel();
+    assert.deepEqual(calls, [
+      ["models_import", { folder: "F:\\nowhere" }],
+      ["models_status", { verify: true }],
+      ["models_scan", undefined],
+      ["models_scan_cancel", undefined],
+      [
+        "models_import_files",
+        {
+          files: {
+            ai1: "D:\\dir=1\\alpha.gguf",
+            ai2: "E:\\beta.gguf",
+          },
+        },
+      ],
+      ["models_download", undefined],
+      ["models_cancel", undefined],
+    ]);
     const seen = [];
     const stop = await modelsClient.listen(
       (progress) => seen.push(["progress", progress.done]),
@@ -199,6 +276,38 @@ test("the calls and events go through the shell", async () => {
       ["done", true],
     ]);
     stop();
+    assert.deepEqual(Object.keys(handlers), []);
+
+    const scanSeen = [];
+    const stopScan = await modelsClient.listenScan(
+      (progress) =>
+        scanSeen.push([
+          "scan-progress",
+          progress.place,
+          progress.folders,
+          progress.found,
+        ]),
+      (done) =>
+        scanSeen.push(["scan-done", done.ok, done.result?.found.length]),
+    );
+    handlers["models-scan-progress"]({
+      payload: { place: "D:\\", folders: 42, found: 1 },
+    });
+    handlers["models-scan-done"]({
+      payload: {
+        ok: true,
+        code: null,
+        result: {
+          found: [{ role: "ai1", path: "D:\\a.gguf" }],
+          folders: 100,
+        },
+      },
+    });
+    assert.deepEqual(scanSeen, [
+      ["scan-progress", "D:\\", 42, 1],
+      ["scan-done", true, 1],
+    ]);
+    stopScan();
     assert.deepEqual(Object.keys(handlers), []);
   } finally {
     delete globalThis.__TAURI__;

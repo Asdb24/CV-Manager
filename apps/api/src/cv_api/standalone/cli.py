@@ -169,6 +169,23 @@ def models_import(layout: Layout) -> dict[str, Any]:
     return models.import_from(layout, folder)
 
 
+def models_import_files(layout: Layout) -> dict[str, Any]:
+    from cv_api.standalone import models
+
+    raw = OPTIONS.get("model_files")
+    if not isinstance(raw, list) or not raw:
+        raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+    files: dict[str, Path] = {}
+    for entry in raw:
+        if not isinstance(entry, str) or "=" not in entry:
+            raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+        role, path_text = entry.split("=", 1)
+        if not role or not path_text or role in files:
+            raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+        files[role] = Path(path_text)
+    return models.import_files(layout, files)
+
+
 def models_download(layout: Layout) -> dict[str, Any]:
     from cv_api.standalone import models
 
@@ -176,10 +193,10 @@ def models_download(layout: Layout) -> dict[str, Any]:
     return models.download(layout, mirror if isinstance(mirror, str) else models.HUB)
 
 
-def models_find(layout: Layout) -> dict[str, Any]:
+def models_scan(layout: Layout) -> dict[str, Any]:
     from cv_api.standalone import models
 
-    return models.find_packs(layout)
+    return models.scan(layout)
 
 
 def backup_create(layout: Layout) -> dict[str, Any]:
@@ -237,8 +254,9 @@ COMMANDS: dict[str, Callable[[Layout], dict[str, Any] | None]] = {
     "run": run,
     "models-status": models_status,
     "models-import": models_import,
+    "models-import-files": models_import_files,
     "models-download": models_download,
-    "models-find": models_find,
+    "models-scan": models_scan,
     "backup": backup_create,
     "backup-inspect": backup_inspect,
     "restore": restore_command,
@@ -253,6 +271,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--postgres-bin", type=Path)
     parser.add_argument("--from", dest="source_folder", type=Path)
+    parser.add_argument("--file", dest="model_files", action="append")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--to", dest="destination", type=Path)
     parser.add_argument("--pre-upgrade", action="store_true")
@@ -270,6 +289,7 @@ def main(arguments: list[str] | None = None) -> int:
     args = parser.parse_args(arguments)
     OPTIONS.update(
         source_folder=args.source_folder,
+        model_files=args.model_files,
         verify=args.verify,
         mirror=args.mirror,
         retire_seconds=args.retire_seconds,

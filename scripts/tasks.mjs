@@ -174,6 +174,7 @@ switch (task) {
     run(process.execPath, ["tests/ui-rubric-health.mjs"]);
     run(process.execPath, ["tests/first-run-setup.mjs"]);
     run(process.execPath, ["tests/models-view.mjs"]);
+    run(process.execPath, ["tests/first-run-models.mjs"]);
     run(process.execPath, ["tests/backup-view.mjs"]);
     run(process.execPath, ["tests/ui-notifications.mjs"]);
     run(process.execPath, ["tests/ui-quick-position.mjs"]);

@@ -27,6 +27,7 @@ import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
 import { CompanyLogin } from "./companies/login";
 import { FirstRunSetup } from "./companies/setup";
+import { FirstRunModels } from "./companies/first-run-models";
 import { DefaultPoliciesPanel } from "./companies/default-policies";
 import { ModelsPanel } from "./settings/models-panel";
 import { modelsAvailable } from "./settings/models";
@@ -216,6 +217,7 @@ function Shell() {
   const [navigation, setNavigation] = useState(readRoute);
   const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [firstRunModels, setFirstRunModels] = useState(false);
   useEffect(() => {
     void access.initialize();
     const change = () => {
@@ -251,6 +253,7 @@ function Shell() {
       setPasswordDialogOpen(false);
     }
     if (previousSession.current && !sessionId) {
+      setFirstRunModels(false);
       window.history.replaceState(
         null,
         "",
@@ -292,6 +295,7 @@ function Shell() {
     if (page !== "settings") setPasswordDialogOpen(false);
   }, [page]);
   function go(hash: string) {
+    setFirstRunModels(false);
     if (window.location.hash !== `#${hash}`) window.location.hash = hash;
     setNavigation(parseRoute(hash));
   }
@@ -481,6 +485,10 @@ function Shell() {
       }),
   });
   const mandatorySessionId = sessionId ?? null;
+  const showFirstRunModels =
+    firstRunModels &&
+    snapshot.identity?.role === "admin" &&
+    !passwordChangeRequired;
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
   // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
@@ -548,7 +556,14 @@ function Shell() {
         />
       ) : page === "login" ? (
         snapshot.state === "setup" ? (
-          <FirstRunSetup access={access} snapshot={snapshot} />
+          <FirstRunSetup
+            access={access}
+            snapshot={snapshot}
+            onCreated={() => {
+              if (configuration.profile === "standalone" && modelsAvailable())
+                setFirstRunModels(true);
+            }}
+          />
         ) : (
           <CompanyLogin access={access} snapshot={snapshot} />
         )
@@ -597,15 +612,25 @@ function Shell() {
               />
             </>
           )}
-          {page === "overview" && (
-            <OverviewDesk
-              session={access.session}
-              navigate={navigate}
-              account={snapshot.identity ? staffLabel(snapshot.identity) : ""}
-              role={role}
-              connection={connection}
-            />
-          )}
+          {page === "overview" &&
+            (showFirstRunModels ? (
+              <FirstRunModels
+                onContinue={() => {
+                  setFirstRunModels(false);
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLElement>("main h1")?.focus(),
+                  );
+                }}
+              />
+            ) : (
+              <OverviewDesk
+                session={access.session}
+                navigate={navigate}
+                account={snapshot.identity ? staffLabel(snapshot.identity) : ""}
+                role={role}
+                connection={connection}
+              />
+            ))}
           {page === "settings" && (
             <>
               <Heading

@@ -121,7 +121,8 @@ The three areas below are **paused** as future development work, not dropped:
 
 **Exception (2026-12-22).** The owner approved one more feature after the freeze: a screen after the
 first-run setup that offers to add the two AI models, with a scan of the machine's drives for copies
-already there. The scan reads file names, sizes and attributes only.
+already there. The scan reads file names, sizes and attributes only. The installer pages are in
+Vietnamese since the same change.
 
 **Left for later from the account work (PR #72, #80):** asking for the administrator's password again
 before resetting another administrator, listing the accounts whose passwords changed after a backup

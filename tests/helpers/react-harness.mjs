@@ -224,6 +224,19 @@ export function loadTsxModule(relOrAbsPath) {
           Indicator: ({ children, ...rest }) =>
             jsx("span", { ...rest, children }),
         },
+        Progress: {
+          Root: ({ children, value, max, ...rest }) =>
+            jsx("div", {
+              role: "progressbar",
+              "aria-valuemin": 0,
+              "aria-valuemax": max ?? 100,
+              "aria-valuenow": value ?? undefined,
+              ...rest,
+              children,
+            }),
+          Indicator: ({ children, ...rest }) =>
+            jsx("div", { ...rest, children }),
+        },
       };
     }
     if (spec.endsWith(".css")) return {};

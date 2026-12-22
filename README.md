@@ -14,8 +14,8 @@ hiện tại không dành cho CV của người thật, và repository không ch
 2. Mở lối tắt. Ứng dụng là một cửa sổ Windows bình thường, không cần trình duyệt hay Internet.
 3. Lần mở đầu, ứng dụng hỏi tên cơ quan và tạo tài khoản quản trị viên. Từ lần sau chỉ cần đăng
    nhập.
-4. Muốn có AI đề xuất điểm thì quản trị viên thêm gói mô hình AI, tải trong ứng dụng hoặc chép từ
-   USB. Chưa có gói này thì vẫn chấm tay được.
+4. Ngay sau đó ứng dụng mời thêm hai mô hình AI: tự quét các ổ đĩa xem máy đã có sẵn chưa, rồi cho
+   chọn dùng bản có sẵn, tải về, chép từ USB hoặc để sau. Chưa có mô hình thì vẫn chấm tay được.
 
 Đóng cửa sổ thì cơ sở dữ liệu, API và AI dừng theo.
 
@@ -147,9 +147,10 @@ không tính độ chính xác hay chiều lệch của AI.
   phục bản sao lưu cũ không làm chúng xuất hiện lại.
 - Có danh sách ứng viên đã hết hạn đồng ý hoặc đã rút đồng ý. Ứng dụng không tự xóa; quản trị viên xóa vĩnh
   viễn từng ứng viên và nhận biên nhận cho biết tệp CV đã bị xóa khỏi đĩa chưa.
-- Cài đặt > Mô hình AI: tải gói mô hình hoặc nhập từ thư mục `CV-Manager-models`. Kích thước và mã
-  SHA-256 của từng tệp được ghi sẵn trong manifest; tệp được ghi dưới tên tạm và kiểm đủ trước khi
-  dùng.
+- Cài đặt > Mô hình AI: ghi mô hình nào đã cài, chưa cài hay có sẵn trên máy (nút **Quét máy tìm mô
+  hình** chỉ đọc tên và kích thước tệp); tải về, dùng bản có sẵn hoặc nhập từ thư mục
+  `CV-Manager-models`. Kích thước và mã SHA-256 của từng tệp được ghi sẵn trong manifest; tệp được
+  ghi dưới tên tạm và kiểm đủ trước khi dùng.
 - Cài đặt > Sao lưu và khôi phục: tạo bản sao lưu chạy nền, kiểm một bản sao lưu, và khôi phục vào
   lần mở tiếp theo. Khôi phục ghi đè dữ liệu hiện có. Dòng lệnh có thêm `backup --to`,
   `backup-inspect`, `restore --from / --pre-upgrade / --pending` và `recover-secrets`; khôi phục
@@ -391,13 +392,15 @@ Bộ cài khoảng 70 MB. Hiện chưa có bản để tải về: bộ cài đ�
 Windows SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**
 để cài.
 
-Gói mô hình AI (khoảng 5,6 GB) nằm ngoài bộ cài. Quản trị viên vào **Cài đặt > Mô hình AI** để tải
-về hoặc nhập từ USB có thư mục `CV-Manager-models` chép từ máy khác.
+Bộ cài hiện tiếng Việt và cho chọn thư mục cài. Gói mô hình AI (khoảng 5,6 GB) nằm ngoài bộ cài:
+quản trị viên thêm ở màn **Thêm AI đề xuất điểm** ngay sau lần thiết lập đầu, hoặc sau này ở
+**Cài đặt > Mô hình AI**. Mô hình luôn được chép vào thư mục dữ liệu bên dưới, không theo thư mục
+cài.
 
 Dữ liệu nằm trong `%LOCALAPPDATA%\org.coursework.agencycv`, và gỡ cài đặt mặc định giữ lại thư mục
 này. Nếu chọn ô xóa dữ liệu trong trình gỡ, thư mục bị xóa vĩnh viễn cùng cơ sở dữ liệu, CV, mô
-hình, bản llama.cpp cho card đồ họa và bản sao trước nâng cấp. Ô này dùng chữ tiếng Anh mặc định của
-trình gỡ và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
+hình, bản llama.cpp cho card đồ họa và bản sao trước nâng cấp. Ô này ghi "Xóa dữ liệu ứng dụng"
+và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
 
 Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md).
 

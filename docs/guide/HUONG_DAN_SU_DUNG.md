@@ -87,6 +87,17 @@ Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng
      thật."
 3. Khi còn thiếu, ứng dụng hiện "Còn thiếu: {danh sách}." và khóa nút gửi.
 4. Bấm **Tạo và đăng nhập**. Nút đổi thành **Đang tạo…**. Xong, bạn được đăng nhập ngay.
+5. Ngay sau đó, màn **Thêm AI đề xuất điểm** hiện ra trong khung làm việc bình thường. Nếu máy còn
+   thiếu mô hình AI, màn hình tự quét các ổ đĩa trên máy (chỉ đọc tên và kích thước tệp, không mở
+   nội dung tệp) để tìm các tệp mô hình đã có sẵn. Bạn có thể chọn:
+   - **Dùng bản có trên máy** nếu tìm thấy tệp phù hợp (ví dụ đã tải bằng LM Studio hoặc nằm trên
+     USB đang cắm);
+   - **Tải về** để tải hai tệp mô hình từ Hugging Face (khoảng 5,6 GB; cần khoảng 6,2 GB ổ trống
+     và từ 16 GB RAM);
+   - **Nhập từ thư mục** rồi bấm **Nhập** để chép từ USB hoặc một thư mục có sẵn;
+   - **Để sau** (hoặc **Vào phần mềm, tiếp tục chạy nền** khi đang tải hay nhập; **Bắt đầu sử
+     dụng** nếu hai mô hình đã có đủ), hay chọn mục bất kỳ ở thanh bên để vào làm việc. Rời màn
+     không dừng việc đang tải hay nhập, nhưng dừng việc quét máy.
 
 Nếu quản trị viên thực ra đã được tạo (ví dụ mất phản hồi giữa chừng), ứng dụng chuyển sang màn
 đăng nhập và hiện "Bản cài này đã có quản trị viên. Hãy đăng nhập."
@@ -94,8 +105,9 @@ Nếu quản trị viên thực ra đã được tạo (ví dụ mất phản h�
 Sau khi thiết lập, ứng dụng tự tạo năm chính sách riêng tư mặc định (xem
 [mục 18](#18-cài-đặt)). Không có chúng thì chưa thêm được ứng viên.
 
-Bộ cài không kèm mô hình AI. Chấm tay dùng được ngay. Muốn có đề xuất AI, quản trị viên mở
-**Cài đặt** → **Mô hình AI** để tải hoặc nhập hai tệp mô hình (xem [mục 18](#18-cài-đặt)).
+Bộ cài không kèm mô hình AI. Chấm tay dùng được ngay. Nếu bỏ qua màn **Thêm AI đề xuất điểm** (hoặc
+cần quét, tải, nhập lại sau này), quản trị viên mở **Cài đặt** → **Mô hình AI** (xem
+[mục 18](#18-cài-đặt)).
 
 ---
 
@@ -1112,29 +1124,36 @@ Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên th
 chạy AI bằng GPU nằm trong [Hướng dẫn vận hành](HUONG_DAN_VAN_HANH.md#4-mô-hình-ai). Chấm tay dùng
 được khi chưa có mô hình. Có đủ hai tệp mô hình thì mới có đề xuất AI. Hai tệp nặng tổng khoảng 5,6 GB:
 
-- **AI 1 · đọc CV và đề xuất mức (Qwen3.5 4B)**
-- **AI 2 · kiểm tra căn cứ trích dẫn (LiquidAI d1 3B)**
+- **AI 1 · trích dẫn và giải thích (Qwen3.5 4B)**
+- **AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)**
 
-Mỗi dòng ghi dung lượng, trạng thái và giấy phép của tệp. Trạng thái là một trong: **Đã có**,
-**Chưa có**, **Tải dở n%** hoặc **Tệp hỏng, cần tải hoặc nhập lại**.
+Mỗi dòng ghi dung lượng, trạng thái và giấy phép của tệp. Trạng thái là một trong: **Đã cài**,
+**Chưa cài**, **Có trên máy, chưa đưa vào phần mềm** (kèm đường dẫn tệp sau khi quét), **Tải dở
+n%** hoặc **Tệp hỏng, cần tải hoặc nhập lại**.
 
-Có hai cách lấy mô hình:
+Có ba cách lấy mô hình:
 
-1. **Tải về** (cần mạng): ứng dụng tải từ Hugging Face đúng phiên bản đã kiểm, hiện tiến độ từng
+1. **Quét máy tìm mô hình** (khi đã có sẵn tệp trên máy hoặc trên USB đang cắm, ví dụ đã tải bằng
+   LM Studio hoặc chép thư mục `CV-Manager-models` vào USB): bấm **Quét máy tìm mô hình** (bấm
+   **Dừng quét** nếu muốn dừng). Quét máy chỉ đọc tên và kích thước tệp, không mở nội dung tệp.
+   Khi tìm thấy tệp phù hợp, đường dẫn hiện dưới từng mô hình; bấm **Dùng bản có trên máy** để
+   đưa vào phần mềm và kiểm tra mã kiểm tra.
+2. **Tải về** (cần mạng): ứng dụng tải từ Hugging Face đúng phiên bản đã kiểm, hiện tiến độ từng
    tệp. Bấm **Dừng** để tạm dừng. Phần đã tải được giữ lại, lần sau bấm **Tải về** sẽ tải tiếp.
-2. **Nhập từ thư mục** (không cần mạng): chép thư mục `CV-Manager-models` từ một máy đã có mô
-   hình vào USB. Cắm USB, bấm **Tìm trên USB**. Nếu tìm thấy, ứng dụng hiện "Tìm thấy gói mô hình
-   ở …" và điền sẵn đường dẫn. Cũng có thể gõ đường dẫn, ví dụ `E:\CV-Manager-models`. Sau đó bấm
-   **Nhập**.
+3. **Nhập từ thư mục** (không cần mạng): chép thư mục `CV-Manager-models` từ một máy đã có mô
+   hình vào USB hoặc thư mục trên máy, gõ đường dẫn vào ô **Nhập từ thư mục** (ví dụ
+   `E:\CV-Manager-models`), rồi bấm **Nhập**.
 
-Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
+Khi đã có đủ hai mô hình, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng
+(vài giây)." Nếu máy chỉ có sẵn một mô hình, màn hình ghi còn thiếu một; hãy tải hoặc nhập nốt.
 
 Bấm **Kiểm tra tệp** để kiểm tra mã của từng tệp. Việc này có thể mất một đến vài phút. Kết quả
 là "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.", "Còn thiếu tệp mô hình." hoặc "Có n tệp
 hỏng…". Tệp hỏng thì tải hoặc nhập lại để thay.
 
 Trong lúc đang tải hoặc nhập, bạn có thể rời màn Cài đặt. Khi quay lại, tiến độ và nút **Dừng**
-vẫn hiện.
+vẫn hiện. Riêng việc quét máy thì dừng khi bạn rời màn và kết quả quét không được giữ; quay lại thì
+bấm **Quét máy tìm mô hình** lần nữa.
 
 ### Sao lưu và khôi phục (chỉ quản trị viên, bản đã cài)
 

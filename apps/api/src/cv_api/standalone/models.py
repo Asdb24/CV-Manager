@@ -1,4 +1,4 @@
-"""The AI model pack of the installed copy: what is there, import from a folder, download.
+"""The AI model pack of the installed copy: status, scan, import from folder or files, download.
 
 The two model files are too large for the installer (docs/architecture/PACKAGING.md, section
 10). Each is pinned in contracts/model-manifest.json by repository, revision, file name, size
@@ -7,8 +7,9 @@ final name in the data folder's models\\ directory, which the API reads (and che
 before every model start. Nothing here runs inside the API: its readiness never touches the
 network.
 
-Progress is printed as JSON lines: {"event": "progress", "file": ..., "done": ..., "total": ...},
-with "stage": "verify" while a file already in place is being checked.
+Progress is printed as JSON lines: {"event": "progress", "file": ..., "done": ..., "total": ...}
+(with "stage": "verify" while a file already in place is being checked), or
+{"event": "progress", "place": ..., "folders": ..., "found": ...} during a drive scan.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -150,19 +152,33 @@ def _plain_file(path: Path) -> bool:
         return False
 
 
-def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
-    """Copy the model files from a folder (a USB stick prepared on a machine with network)."""
-    models = manifest(layout)
-    folder = Path(os.path.abspath(folder))
-    sources = {m.file: folder / m.file for m in models}
-    wanted = [m for m in models if not intact(layout, m)]
+def _path_key(path: Path) -> str:
+    return os.path.normcase(os.path.normpath(os.path.abspath(path)))
+
+
+def _same_file(first: Path, second: Path) -> bool:
+    if _path_key(first) == _path_key(second):
+        return True
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
+def _import_sources(
+    layout: Layout, all_models: list[Model], sources: dict[str, Path]
+) -> dict[str, Any]:
+    """Copy and check each source. One whose content is wrong does not keep the others out: it
+    is told at the end."""
+    selected = [m for m in all_models if m.role in sources]
+    wanted = [m for m in selected if not intact(layout, m)]
     for model in wanted:
-        source = sources[model.file]
-        if not _plain_file(source):
+        source = sources[model.role]
+        if _same_file(source, layout.models / model.file) or not _plain_file(source):
             raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
         if source.stat().st_size != model.bytes:
             raise StandaloneError("MODEL_SOURCE_WRONG_SIZE")
-    _discard_imports(layout, models)
+    _discard_imports(layout, all_models)
     needed = sum(m.bytes for m in wanted)
     if wanted:
         try:
@@ -176,20 +192,51 @@ def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
             _room(layout, needed - sum(part.stat().st_size for part in partials))
             for part in partials:
                 part.unlink()
+    mismatched = False
     for model in wanted:
         pending = layout.models / (model.file + ".import")
         done = 0
-        with sources[model.file].open("rb") as stream, pending.open("wb") as copy:
+        with sources[model.role].open("rb") as stream, pending.open("wb") as copy:
             while block := stream.read(CHUNK):
                 copy.write(block)
                 done += len(block)
                 if done % REPORT_EVERY < CHUNK:
                     report(file=model.file, done=done, total=model.bytes)
         report(file=model.file, done=model.bytes, total=model.bytes)
-        _finish(model, pending, layout.models / model.file)
+        try:
+            _finish(model, pending, layout.models / model.file)
+        except StandaloneError as error:
+            if error.code != "MODEL_DIGEST_MISMATCH":
+                raise
+            mismatched = True
+            continue
         # An unfinished download of the same file is of no use any more.
         (layout.models / (model.file + ".part")).unlink(missing_ok=True)
+    if mismatched:
+        raise StandaloneError("MODEL_DIGEST_MISMATCH")
     return state(layout)
+
+
+def import_from(layout: Layout, folder: Path) -> dict[str, Any]:
+    """Copy the model files from a folder (a USB stick prepared on a machine with network)."""
+    models = manifest(layout)
+    folder = Path(os.path.abspath(folder))
+    return _import_sources(layout, models, {m.role: folder / m.file for m in models})
+
+
+def import_files(layout: Layout, files: dict[str, Path]) -> dict[str, Any]:
+    """Copy specific model files into the installation, regardless of their source names."""
+    models = manifest(layout)
+    known = {m.role: m for m in models}
+    if not files or any(role not in known for role in files):
+        raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+    sources: dict[str, Path] = {}
+    for role, path in files.items():
+        source = Path(os.path.abspath(path))
+        if _same_file(source, layout.models / known[role].file):
+            raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
+        sources[role] = source
+    return _import_sources(layout, models, sources)
 
 
 def intact(layout: Layout, model: Model) -> bool:
@@ -294,6 +341,69 @@ def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
 
 
 PACK_FOLDER = "CV-Manager-models"
+# Windows drive types returned by GetDriveTypeW (removable and fixed local disks).
+DRIVE_REMOVABLE = 2
+DRIVE_FIXED = 3
+# Windows file attributes marking cloud-only placeholders (OneDrive): reading them would pull
+# the file from the network.
+CLOUD_ONLY_ATTRIBUTES = 0x1000 | 0x40000 | 0x400000
+# System folders skipped only directly under a drive root, never when nested elsewhere.
+SKIP_ROOT_DIRS = frozenset({"windows", "$recycle.bin", "system volume information"})
+# Names a download tool gives a file it has not finished: some reserve the full size up front,
+# so the size alone would offer it (Ollama's blobs end in "-partial").
+UNFINISHED_SUFFIXES = (
+    "-partial",
+    ".partial",
+    ".part",
+    ".incomplete",
+    ".crdownload",
+    ".download",
+    ".opdownload",
+    ".tmp",
+    ".!ut",
+    ".import",
+)
+# Minimum interval between scan progress lines (at most about two lines per second).
+SCAN_REPORT_INTERVAL = 0.5
+
+
+def _unfinished(path: Path) -> bool:
+    """Whether a download tool still marks this file as not finished."""
+    return path.name.casefold().endswith(UNFINISHED_SUFFIXES) or os.path.lexists(f"{path}.aria2")
+
+
+def _cloud_only(info: object) -> bool:
+    """Whether a stat result marks a cloud-only file (offline or recall on access)."""
+    attributes = getattr(info, "st_file_attributes", 0)
+    return isinstance(attributes, int) and bool(attributes & CLOUD_ONLY_ATTRIBUTES)
+
+
+def _local_drives() -> list[Path]:
+    """Fixed and removable Windows drives (types 2 and 3); skips network and optical drives."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetLogicalDrives.restype = wintypes.DWORD
+    kernel.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
+    kernel.GetDriveTypeW.restype = wintypes.UINT
+    mask = int(kernel.GetLogicalDrives())
+    drives: list[Path] = []
+    for index in range(26):
+        if not (mask & (1 << index)):
+            continue
+        root = f"{chr(ord('A') + index)}:\\"
+        if int(kernel.GetDriveTypeW(root)) in {DRIVE_REMOVABLE, DRIVE_FIXED}:
+            drives.append(Path(root))
+    return drives
+
+
+def _place(path: Path) -> str:
+    """Drive root for scan progress (for example D:\\), never a folder path."""
+    anchor = Path(os.path.abspath(path)).anchor
+    return anchor or str(path)
 
 
 def find_packs(layout: Layout, roots: list[Path] | None = None) -> dict[str, Any]:
@@ -314,3 +424,128 @@ def find_packs(layout: Layout, roots: list[Path] | None = None) -> dict[str, Any
         except OSError:
             continue  # an empty card reader, a drive that is not ready
     return {"packs": found}
+
+
+def scan(
+    layout: Layout,
+    roots: list[Path] | None = None,
+    home: Path | None = None,
+) -> dict[str, Any]:
+    """Find missing model files already on the machine by exact byte size, without opening them."""
+    models = manifest(layout)
+    ready = {item["role"] for item in state(layout)["models"] if item["state"] == "ready"}
+    wanted = {m.role: m for m in models if m.role not in ready}
+    if not wanted:
+        return {"found": [], "folders": 0}
+
+    scan_roots = _local_drives() if roots is None else list(roots)
+    found: dict[str, str] = {}
+    by_size: dict[int, list[str]] = {}
+    for model in wanted.values():
+        by_size.setdefault(model.bytes, []).append(model.role)
+
+    skip_dirs: set[str] = {_path_key(layout.data)}
+
+    # 1. Pre-built CV-Manager-models packs at drive roots.
+    for pack in find_packs(layout, scan_roots)["packs"]:
+        folder = Path(os.path.abspath(pack))
+        if any(_path_key(part) in skip_dirs for part in (folder, *folder.parents)):
+            continue
+        for role, model in wanted.items():
+            if role in found:
+                continue
+            candidate = folder / model.file
+            try:
+                info = candidate.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if _cloud_only(info) or info.st_size != model.bytes or not _plain_file(candidate):
+                continue
+            found[role] = str(candidate)
+            roles = by_size.get(model.bytes)
+            if roles and role in roles:
+                roles.remove(role)
+                if not roles:
+                    del by_size[model.bytes]
+        if not by_size:
+            break
+
+    folders = 0
+
+    def walk(start: Path, *, at_drive_root: bool) -> None:
+        nonlocal folders
+        if not by_size:
+            return
+        try:
+            if start.is_symlink() or start.is_junction() or not start.is_dir():
+                return
+        except OSError:
+            return
+        start_abs = Path(os.path.abspath(start))
+        if any(_path_key(part) in skip_dirs for part in (start_abs, *start_abs.parents)):
+            return
+        place = _place(start_abs)
+        report(place=place, folders=folders, found=len(found))
+        last_report = time.monotonic()
+        stack: list[tuple[Path, bool]] = [(start_abs, at_drive_root)]
+        while stack and by_size:
+            current, at_root = stack.pop()
+            try:
+                with os.scandir(current) as entries:
+                    folders += 1
+                    now = time.monotonic()
+                    if now - last_report >= SCAN_REPORT_INTERVAL:
+                        report(place=place, folders=folders, found=len(found))
+                        last_report = now
+                    for entry in entries:
+                        try:
+                            if entry.is_symlink() or entry.is_junction():
+                                continue
+                            if entry.is_dir(follow_symlinks=False):
+                                if at_root and entry.name.casefold() in SKIP_ROOT_DIRS:
+                                    continue
+                                child = Path(entry.path)
+                                if _path_key(child) in skip_dirs:
+                                    continue
+                                stack.append((child, False))
+                                continue
+                            if not entry.is_file(follow_symlinks=False):
+                                continue
+                            info = entry.stat(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        roles = by_size.get(info.st_size)
+                        if not roles or _cloud_only(info):
+                            continue
+                        candidate = Path(entry.path)
+                        if _unfinished(candidate) or not _plain_file(candidate):
+                            continue
+                        role = roles.pop(0)
+                        if not roles:
+                            del by_size[info.st_size]
+                        found[role] = str(candidate)
+                        if not by_size:
+                            return
+            except OSError:
+                continue
+
+    # 2. The user's home folder (browsers, LM Studio, Ollama, Hugging Face caches).
+    if by_size:
+        try:
+            home_dir: Path | None = Path.home() if home is None else home
+        except (RuntimeError, OSError):
+            home_dir = None
+        if home_dir is not None:
+            walk(home_dir, at_drive_root=False)
+            skip_dirs.add(_path_key(home_dir))
+
+    # 3. Every fixed and removable drive, skipping what was already walked in step 2.
+    for root in scan_roots:
+        if not by_size:
+            break
+        walk(root, at_drive_root=True)
+
+    return {
+        "found": [{"role": role, "path": found[role]} for role in sorted(found)],
+        "folders": folders,
+    }

@@ -44,13 +44,14 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `c1ad91a6`, sau PR #80).
+đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `5599552c`, sau PR #81).
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
   đóng gói và chốt tài liệu sản phẩm.
-- **Ngoại lệ đang làm (duyệt 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai mô
-  hình đã có trên máy; bộ cài hiện tiếng Việt. Nhánh `gemini/first-run-ai` từ `c1ad91a6`, chưa mở PR.
+- **Ngoại lệ, mã đã xong, chờ rà soát và merge (duyệt 22/12/2026):** màn thêm AI ở lần mở đầu và quét
+  các ổ đĩa tìm hai mô hình đã có trên máy; bộ cài hiện tiếng Việt. Nhánh `claude/first-run-ai`. Đã
+  thử giao diện với vỏ giả ở 1280×800 và 1024×768; chưa thử trên bản cài thật với mô hình thật.
 - **Ba phần tạm dừng** (chi tiết ở
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
   - thiết kế lại từng màn hình theo giao diện mới (đợt B và C): đã merge token v2 (PR #67, bật bằng
@@ -190,7 +191,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 ### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80; 14/12–21/12/2026)
 
-PR #63 vẫn còn mở; PR #79 đã đóng không merge. Head schema hiện tại: `0064_password_change`.
+PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0064_password_change`.
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -413,8 +414,6 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 ## Việc của chủ dự án
 
 - Đổi mật khẩu tài khoản demo đã lộ trong chat trước đây (chưa có xác nhận đã đổi).
-- Quyết định PR #63 (tệp giao việc Gemini lập ngày 14/12): một số việc trong đó (G-1, G-8, G-9) là
-  tính năng mới, trái với quyết định chốt tính năng, nên đóng hoặc sửa lại trước khi merge.
 - Thử sao lưu, xóa, khôi phục trên bản cài thật (mục 3 phần "Còn lại").
 - Thử trợ năng trực tiếp ở 1280×800 và 1024×768 cho các màn sau 04/12 và các màn của PR #69, #72,
   #73, #78, #80 (mục 8 phần "Còn lại").
@@ -423,7 +422,8 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 - Chốt giữ hay bỏ bản portable và trả lời các câu ở mục 15 của
   [PACKAGING.md](../architecture/PACKAGING.md) (portable, quên mật khẩu quản trị viên, giấy phép, máy
   sạch); tài liệu đang mâu thuẫn về portable (xem mục 6 phần "Còn lại").
-- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài khi có artifact.
+- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài khi có artifact, gồm cả màn thêm AI và
+  quét máy.
 - Giấy phép: bộ cài hiện chỉ kèm runtime CPU, còn mô hình được tải hoặc nhập riêng, nên câu hỏi
   phân phối lại mô hình LiquidAI d1-3B và DLL CUDA không còn chặn bộ cài. Còn cần chủ dự án đọc và
   chấp nhận điều khoản LFM Open License v1.0 và của NVIDIA, và xác nhận căn cứ phân phối các DLL
