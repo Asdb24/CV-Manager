@@ -5,13 +5,15 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
+} from "@cv/ui/components/ui/dialog";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   PDFDocumentLoadingTask,
@@ -21,6 +23,7 @@ import type {
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?worker&url";
 import { getPdf, type PdfRecord, type PdfTarget } from "./client";
 import { quoteMarks, type QuoteMark } from "./quote-marks";
+import "./style.css";
 
 // Canvas and embedded image bounds for the interactive renderer.
 const MAX_PIXELS = 8_388_608;
@@ -238,14 +241,23 @@ function PdfPages({
   const hidden = !!view.error || view.painted !== page;
   return (
     <div
-      className="pdf-viewer-pages"
+      className="pdf-viewer-pages rounded-[var(--radius)] border border-border"
       ref={view.container}
+      tabIndex={0}
+      role="region"
+      aria-label="Khung trang tài liệu PDF"
       data-cited={cited ? "true" : undefined}
     >
       {view.error ? (
-        <p role="alert">{view.error}</p>
+        <p role="alert" className="p-4 text-sm font-medium text-destructive">
+          {view.error}
+        </p>
       ) : (
-        view.painted !== page && <p role="status">Đang hiển thị trang…</p>
+        view.painted !== page && (
+          <p role="status" className="p-4 text-sm text-muted-foreground">
+            Đang hiển thị trang…
+          </p>
+        )
       )}
       <div
         className="pdf-page-frame"
@@ -297,22 +309,30 @@ function PdfZoomControl({
   disabled: boolean;
 }) {
   return (
-    <div className="pdf-zoom" role="group" aria-label="Cỡ trang CV">
-      {ZOOMS.map((option) => (
-        <Button
-          key={option.value}
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-pressed={zoom === option.value}
-          disabled={disabled}
-          onClick={() => {
-            setZoom(option.value);
-          }}
-        >
-          {option.label}
-        </Button>
-      ))}
+    <div
+      className="flex flex-wrap items-center gap-x-2 gap-y-2.5"
+      role="group"
+      aria-label="Cỡ trang CV"
+    >
+      {ZOOMS.map((option) => {
+        const active = zoom === option.value;
+        return (
+          <Button
+            key={option.value}
+            type="button"
+            variant={active ? "default" : "outline"}
+            size="sm"
+            aria-pressed={active}
+            disabled={disabled}
+            className={active ? "cv-selected-pill-25d" : undefined}
+            onClick={() => {
+              setZoom(option.value);
+            }}
+          >
+            <span>{option.label}</span>
+          </Button>
+        );
+      })}
     </div>
   );
 }
@@ -332,24 +352,34 @@ function PdfPageNav({
     <div className="pdf-viewer-nav">
       <Button
         variant="outline"
+        size="sm"
         disabled={!ready || page <= 1}
         onClick={() => {
           setPage(page - 1);
         }}
       >
+        <IconChevronLeft className="size-4" aria-hidden="true" />
         Trang trước
       </Button>
-      <span aria-live="polite">
-        Trang {page} / {pageCount}
+      <span
+        aria-live="polite"
+        className="text-sm font-medium text-muted-foreground tabular-nums"
+      >
+        Trang{" "}
+        <span className="font-mono">
+          {page} / {pageCount}
+        </span>
       </span>
       <Button
         variant="outline"
+        size="sm"
         disabled={!ready || page >= pageCount}
         onClick={() => {
           setPage(page + 1);
         }}
       >
         Trang sau
+        <IconChevronRight className="size-4" aria-hidden="true" />
       </Button>
     </div>
   );
@@ -397,16 +427,16 @@ export function PdfPane({
   );
   const ready = view.painted === page && !view.error;
   return (
-    <div className="pdf-pane">
+    <div data-cv-screen="" className="pdf-pane">
       <header className="pdf-pane-heading">
-        <h2 className="pdf-file-name">{record.file_name}</h2>
-        <p>
+        <h2 className="pdf-file-name text-foreground">{record.file_name}</h2>
+        <p className="text-xs text-muted-foreground">
           Phiên bản {record.version_number} · {record.page_count} trang
         </p>
         {note}
       </header>
       {(quote || actions) && (
-        <div className="pdf-quote-strip">
+        <div className="pdf-quote-strip border border-border">
           {quote && (
             <p role="status">
               <span className="pdf-quote-label">Trích dẫn · trang {page}</span>
@@ -435,7 +465,7 @@ export function PdfPane({
         </div>
       )}
       <PdfPages view={view} page={page} cited={!!quote} />
-      <div className="pdf-pane-tools">
+      <div className="pdf-pane-tools pt-1 pb-2.5">
         <PdfPageNav
           ready={!!view.document}
           page={page}
@@ -478,6 +508,7 @@ export function PdfViewer({
       }}
     >
       <DialogContent
+        data-cv-screen=""
         className={aside ? "pdf-viewer-dialog with-aside" : "pdf-viewer-dialog"}
         onCloseAutoFocus={(event) => {
           const trigger = window.document.getElementById(
@@ -489,10 +520,14 @@ export function PdfViewer({
           }
         }}
       >
-        <DialogTitle className="pdf-file-name">{record.file_name}</DialogTitle>
-        <DialogDescription>
-          Phiên bản {record.version_number} · {record.page_count} trang
-        </DialogDescription>
+        <DialogHeader>
+          <DialogTitle className="pdf-file-name">
+            {record.file_name}
+          </DialogTitle>
+          <DialogDescription>
+            Phiên bản {record.version_number} · {record.page_count} trang
+          </DialogDescription>
+        </DialogHeader>
         <div className="pdf-viewer-body">
           <PdfPages view={view} page={page} />
           {aside?.((cited) => {

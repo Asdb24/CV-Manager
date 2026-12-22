@@ -1,5 +1,14 @@
-import { Button, StateNotice } from "@cv/ui";
 import { useEffect, useRef, type ReactNode } from "react";
+import { IconEdit } from "@tabler/icons-react";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@cv/ui/components/ui/card";
 import type {
   Candidate,
   CandidateDuplicates,
@@ -11,7 +20,6 @@ import {
   formatTimestamp,
   policyOwnerRoleLabel,
 } from "../format";
-import "./reference-profile.css";
 import { CandidateDuplicateReview } from "./duplicate-review";
 
 export const consentLabels = {
@@ -26,6 +34,36 @@ export const actionLabels = {
   restore: "Đưa lại vào danh sách",
   withdraw: "Rút lại đồng ý",
 };
+
+function consentBadgeVariant(status: Candidate["consent_status"]) {
+  if (status === "active") return "success" as const;
+  if (status === "expired") return "warning" as const;
+  return "destructive" as const;
+}
+
+/** First and last name initials, ignoring parenthetical notes and punctuation. */
+export function candidateInitials(
+  displayName: string | null | undefined,
+): string {
+  if (!displayName) return "?";
+  const cleaned = displayName
+    .replace(/\([^)]*(?:\)|$)/gu, " ")
+    .replace(/\[[^\]]*(?:\]|$)/gu, " ")
+    .trim();
+  const letters = cleaned
+    .split(/\s+/u)
+    .map((part) => /\p{L}/u.exec(part)?.[0] ?? "")
+    .filter((letter) => letter.length > 0);
+  const first = letters[0];
+  if (!first) return "?";
+  if (letters.length === 1) return first.toLocaleUpperCase("vi");
+  const last = letters[letters.length - 1];
+  return `${first}${last ?? ""}`.toLocaleUpperCase("vi");
+}
+
+function isNumericTimestamp(formatted: string): boolean {
+  return /^\d/u.test(formatted);
+}
 
 export function CandidateDetail({
   record,
@@ -55,88 +93,187 @@ export function CandidateDetail({
   useEffect(() => {
     heading.current?.focus();
   }, [record.id]);
+  const initials = candidateInitials(record.display_name);
+  const consentExpiryText = formatTimestamp(record.consent_expires_at);
+  const consentExpiryMono = isNumericTimestamp(consentExpiryText);
+
   return (
     <article
-      className="candidate-detail live-profile-detail"
+      className="candidate-detail min-w-0 space-y-5 [&_h2]:[overflow-wrap:anywhere] [&_h3]:[overflow-wrap:anywhere]"
       aria-label="Chi tiết ứng viên"
     >
-      <div className="candidate-detail-heading profile-banner">
-        <span className="initial-circle" aria-hidden="true">
-          {record.display_name
-            ?.trim()
-            .split(/\s+/u)
-            .slice(-2)
-            .map((part) => part[0])
-            .join("") ?? "?"}
-        </span>
-        <div className="live-profile-title">
-          <h2 ref={heading} tabIndex={-1}>
-            {record.display_name ?? "Hồ sơ hạn chế truy cập"}
-          </h2>
-        </div>
-        <span className="cv-status-label">
-          {record.archived_at ? "Đã gỡ khỏi danh sách" : "Trong danh sách"}
-        </span>
-      </div>
-      <div className="live-profile-grid">
-        <section className="paper-panel" aria-label="Thông tin hồ sơ">
-          <h3>Thông tin hồ sơ</h3>
-          <dl className="candidate-facts">
-            <div>
-              <dt>Email</dt>
-              <dd>{record.email ?? "Không hiển thị"}</dd>
-            </div>
-            <div>
-              <dt>Số điện thoại</dt>
-              <dd>{record.phone ?? "Không hiển thị"}</dd>
-            </div>
-            <div>
-              <dt>Loại nguồn</dt>
-              <dd>
-                {record.source_kind
-                  ? sourceLabels[record.source_kind]
-                  : "Không hiển thị"}
-              </dd>
-            </div>
-            <div>
-              <dt>Ghi nhận nguồn</dt>
-              <dd>{record.source_description ?? "Không hiển thị"}</dd>
-            </div>
-          </dl>
-        </section>
-        <section className="paper-panel" aria-label="Theo dõi xử lý">
-          <h3>Theo dõi xử lý</h3>
-          <dl className="candidate-facts">
-            <div>
-              <dt>Phiên bản hồ sơ</dt>
-              <dd>{record.revision}</dd>
-            </div>
-            <div>
-              <dt>Đồng ý tuyển dụng</dt>
-              <dd>{consentLabels[record.consent_status]}</dd>
-            </div>
-            <div>
-              <dt>Có hiệu lực đến</dt>
-              <dd>
-                <time dateTime={record.consent_expires_at}>
-                  {formatTimestamp(record.consent_expires_at)}
+      <Card className="border-[var(--brand-mark)]/25 shadow-[var(--shadow-panel)] dark:border-border">
+        <CardContent className="candidate-detail-heading profile-banner flex flex-wrap items-center justify-between gap-4 pt-5">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span
+              className="initial-circle grid size-12 shrink-0 place-items-center rounded-[var(--radius)] bg-primary text-base font-bold text-primary-foreground shadow-[var(--shadow-xs)]"
+              aria-hidden="true"
+            >
+              {initials}
+            </span>
+            <div className="live-profile-title min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  className="m-0 text-2xl font-bold break-words text-foreground"
+                >
+                  {record.display_name ?? "Hồ sơ hạn chế truy cập"}
+                </h2>
+                <Badge variant={consentBadgeVariant(record.consent_status)}>
+                  {consentLabels[record.consent_status]}
+                </Badge>
+                <Badge variant={record.archived_at ? "secondary" : "accent"}>
+                  {record.archived_at
+                    ? "Đã gỡ khỏi danh sách"
+                    : "Trong danh sách"}
+                </Badge>
+              </div>
+              <p className="m-0 mt-1 text-sm text-muted-foreground">
+                Phiên bản hồ sơ{" "}
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {record.revision}
+                </span>{" "}
+                · Đồng ý có hiệu lực đến{" "}
+                <time
+                  dateTime={record.consent_expires_at}
+                  className={
+                    consentExpiryMono
+                      ? "font-mono font-semibold text-foreground tabular-nums"
+                      : "font-semibold text-foreground"
+                  }
+                >
+                  {consentExpiryText}
                 </time>
-              </dd>
+              </p>
             </div>
-            <div>
-              <dt>Đánh giá theo vị trí</dt>
-              <dd>Chấm trong mục Ứng tuyển, riêng cho từng vị trí</dd>
-            </div>
-            <div>
-              <dt>Người phụ trách tuyển dụng</dt>
-              <dd>Chưa có dữ liệu phân công</dd>
-            </div>
-          </dl>
-        </section>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card>
+          <section aria-label="Thông tin hồ sơ">
+            <CardHeader className="pb-3">
+              <CardTitle>Thông tin hồ sơ</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="candidate-facts m-0 grid gap-3 [&_dd]:mt-1 [&_dd]:ml-0 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere]">
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Email
+                  </dt>
+                  <dd
+                    className={
+                      record.email
+                        ? "font-mono text-sm text-foreground"
+                        : "text-sm text-muted-foreground"
+                    }
+                  >
+                    {record.email ?? "Không hiển thị"}
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Số điện thoại
+                  </dt>
+                  <dd
+                    className={
+                      record.phone
+                        ? "font-mono text-sm tabular-nums text-foreground"
+                        : "text-sm text-muted-foreground"
+                    }
+                  >
+                    {record.phone ?? "Không hiển thị"}
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Loại nguồn
+                  </dt>
+                  <dd className="text-sm font-medium text-foreground">
+                    {record.source_kind
+                      ? sourceLabels[record.source_kind]
+                      : "Không hiển thị"}
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Ghi nhận nguồn
+                  </dt>
+                  <dd className="text-sm text-foreground">
+                    {record.source_description ?? "Không hiển thị"}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </section>
+        </Card>
+        <Card>
+          <section aria-label="Theo dõi xử lý">
+            <CardHeader className="pb-3">
+              <CardTitle>Theo dõi xử lý</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="candidate-facts m-0 grid gap-3 [&_dd]:mt-1 [&_dd]:ml-0 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere]">
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Phiên bản hồ sơ
+                  </dt>
+                  <dd className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                    {record.revision}
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Đồng ý tuyển dụng
+                  </dt>
+                  <dd className="text-sm font-semibold text-foreground">
+                    {consentLabels[record.consent_status]}
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Có hiệu lực đến
+                  </dt>
+                  <dd
+                    className={
+                      consentExpiryMono
+                        ? "font-mono text-sm tabular-nums text-foreground"
+                        : "text-sm text-foreground"
+                    }
+                  >
+                    <time dateTime={record.consent_expires_at}>
+                      {consentExpiryText}
+                    </time>
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Đánh giá theo vị trí
+                  </dt>
+                  <dd className="text-sm text-foreground">
+                    Chấm trong mục Ứng tuyển, riêng cho từng vị trí
+                  </dd>
+                </div>
+                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <dt className="text-xs font-semibold text-muted-foreground">
+                    Người phụ trách tuyển dụng
+                  </dt>
+                  <dd className="text-sm text-muted-foreground">
+                    Chưa có dữ liệu phân công
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </section>
+        </Card>
       </div>
+
       {children}
+
       {record.consent_status !== "active" && (
-        <StateNotice
+        <UiStateNotice
           kind="denied"
           title={
             record.consent_status === "expired"
@@ -146,78 +283,114 @@ export function CandidateDetail({
         >
           Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng
           thái này.
-        </StateNotice>
+        </UiStateNotice>
       )}
-      <div className="candidate-actions">
-        <Button
-          disabled={disabled || editLocked || !record.eligibility.can_edit}
-          onClick={onEdit}
-        >
-          Sửa hồ sơ
-        </Button>
-        <Button
-          disabled={disabled || !record.eligibility.can_archive}
-          onClick={() => {
-            onAction("archive");
-          }}
-        >
-          Gỡ khỏi danh sách
-        </Button>
-        <Button
-          disabled={disabled || !record.eligibility.can_restore}
-          onClick={() => {
-            onAction("restore");
-          }}
-        >
-          Đưa lại vào danh sách
-        </Button>
-        <Button
-          disabled={disabled || !record.eligibility.can_withdraw}
-          onClick={() => {
-            onAction("withdraw");
-          }}
-        >
-          Rút lại đồng ý
-        </Button>
-      </div>
-      {editLocked && record.eligibility.can_edit && (
-        <p className="cv-muted">
-          Hồ sơ đã có CV nên không sửa được trong ứng dụng. Lưu hiệu chỉnh sẽ
-          chuyển hồ sơ sang bản dữ liệu mới, khi đó CV, hồ sơ ứng tuyển và đề
-          xuất AI hiện có sẽ không còn hiển thị.
-        </p>
-      )}
-      <p className="cv-muted">
-        Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý và
-        chính sách còn hiệu lực.{" "}
-        {record.eligibility.can_request_erasure
-          ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
-          : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
-      </p>
-      <section aria-label="Nguồn và chính sách đã ghi nhận">
-        <h3>Nguồn và phiên bản chính sách</h3>
-        <p className="cv-muted">
-          Nhân viên ghi nhận và chịu trách nhiệm về hiệu chỉnh. Nội dung chưa
-          được xác minh độc lập.
-        </p>
-        <dl className="candidate-facts">
-          {record.policy_pins.map((pin) => (
-            <div key={pin.kind}>
-              <dt>{policyLabels[pin.kind]}</dt>
-              <dd>
-                Vai trò phụ trách: {policyOwnerRoleLabel(pin.owner_role)}
-                <br />
-                Hết hạn:{" "}
-                <time dateTime={pin.expires_at}>
-                  {formatTimestamp(pin.expires_at)}
-                </time>
-                <br />
-                Phiên bản: {pin.version}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+
+      <Card>
+        <CardContent className="space-y-3 pt-5">
+          <div className="candidate-actions flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="default"
+              disabled={disabled || editLocked || !record.eligibility.can_edit}
+              onClick={onEdit}
+            >
+              <IconEdit className="size-4" aria-hidden="true" />
+              Sửa hồ sơ
+            </Button>
+            <Button
+              variant="outline"
+              disabled={disabled || !record.eligibility.can_archive}
+              onClick={() => {
+                onAction("archive");
+              }}
+            >
+              Gỡ khỏi danh sách
+            </Button>
+            <Button
+              variant="outline"
+              disabled={disabled || !record.eligibility.can_restore}
+              onClick={() => {
+                onAction("restore");
+              }}
+            >
+              Đưa lại vào danh sách
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={disabled || !record.eligibility.can_withdraw}
+              onClick={() => {
+                onAction("withdraw");
+              }}
+            >
+              Rút lại đồng ý
+            </Button>
+          </div>
+          {editLocked && record.eligibility.can_edit && (
+            <p className="m-0 text-sm text-muted-foreground">
+              Hồ sơ đã có CV nên không sửa được trong ứng dụng. Lưu hiệu chỉnh
+              sẽ chuyển hồ sơ sang bản dữ liệu mới, khi đó CV, hồ sơ ứng tuyển
+              và đề xuất AI hiện có sẽ không còn hiển thị.
+            </p>
+          )}
+          <p className="m-0 text-sm text-muted-foreground">
+            Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý
+            và chính sách còn hiệu lực.{" "}
+            {record.eligibility.can_request_erasure
+              ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
+              : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <section aria-label="Nguồn và chính sách đã ghi nhận">
+          <CardHeader className="pb-3">
+            <CardTitle>Nguồn và phiên bản chính sách</CardTitle>
+            <p className="m-0 text-sm text-muted-foreground">
+              Nhân viên ghi nhận và chịu trách nhiệm về hiệu chỉnh. Nội dung
+              chưa được xác minh độc lập.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <dl className="candidate-facts m-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_dd]:mt-1 [&_dd]:ml-0 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere]">
+              {record.policy_pins.map((pin) => {
+                const pinExpiryText = formatTimestamp(pin.expires_at);
+                return (
+                  <div
+                    key={pin.kind}
+                    className="flex flex-col gap-1 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                  >
+                    <dt className="text-xs font-semibold text-muted-foreground">
+                      {policyLabels[pin.kind]}
+                    </dt>
+                    <dd className="m-0 text-xs leading-relaxed text-foreground">
+                      Vai trò phụ trách: {policyOwnerRoleLabel(pin.owner_role)}
+                      <br />
+                      Hết hạn:{" "}
+                      <time
+                        dateTime={pin.expires_at}
+                        className={
+                          isNumericTimestamp(pinExpiryText)
+                            ? "font-mono tabular-nums"
+                            : undefined
+                        }
+                      >
+                        {pinExpiryText}
+                      </time>
+                      <br />
+                      Phiên bản:{" "}
+                      <span className="font-mono font-semibold">
+                        {pin.version}
+                      </span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </CardContent>
+        </section>
+      </Card>
+
       {record.consent_status === "active" && (
         <CandidateDuplicateReview
           key={record.id}
@@ -225,48 +398,93 @@ export function CandidateDetail({
           onSelect={onSelect}
         />
       )}
+
       {history && (
-        <section aria-label="Lịch sử nguồn và hiệu chỉnh">
-          <h3>Lịch sử nguồn và hiệu chỉnh</h3>
-          <ol className="candidate-history">
-            {history.items.map((item) => (
-              <li key={item.revision}>
-                <strong>
-                  Phiên bản {item.revision}: {actionLabels[item.action]}
-                </strong>
-                <p>
-                  Thời điểm:{" "}
-                  <time dateTime={item.observed_at}>
-                    {formatTimestamp(item.observed_at)}
-                  </time>
-                </p>
-                <details className="record-technical-details">
-                  <summary>Thông tin người ghi nhận</summary>
-                  <p>Chưa có tên hiển thị của người ghi nhận.</p>
-                  <p>Mã người ghi nhận: {item.actor_id}</p>
-                  <p>Thời điểm gốc: {item.observed_at}</p>
-                  {item.action === "create" &&
-                    item.reason === "staff_entry" && (
-                      <p>Mã ghi nhận gốc: {item.reason}</p>
-                    )}
-                </details>
-                <p>{candidateHistoryReason(item.action, item.reason)}</p>
-                <p>
-                  Ghi nhận nguồn:{" "}
-                  {item.record.source_description ?? "Không hiển thị"}
-                </p>
-                <p className="cv-muted">
-                  Lời ghi nhận của nhân viên, chưa xác minh độc lập.
-                </p>
-              </li>
-            ))}
-          </ol>
-          {history.next_after_revision !== null && (
-            <Button onClick={onHistoryMore} disabled={disabled}>
-              Xem thêm lịch sử
-            </Button>
-          )}
-        </section>
+        <Card>
+          <section aria-label="Lịch sử nguồn và hiệu chỉnh">
+            <CardHeader className="pb-3">
+              <CardTitle>Lịch sử nguồn và hiệu chỉnh</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ol className="candidate-history m-0 list-none space-y-3 p-0 [overflow-wrap:anywhere]">
+                {history.items.map((item) => {
+                  const observedText = formatTimestamp(item.observed_at);
+                  return (
+                    <li
+                      key={item.revision}
+                      className="space-y-1.5 rounded-[var(--radius)] border border-border bg-muted/45 p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-sm font-semibold text-foreground">
+                          Phiên bản {item.revision}: {actionLabels[item.action]}
+                        </strong>
+                        <span className="text-xs text-muted-foreground">
+                          Thời điểm:{" "}
+                          <time
+                            dateTime={item.observed_at}
+                            className={
+                              isNumericTimestamp(observedText)
+                                ? "font-mono tabular-nums"
+                                : undefined
+                            }
+                          >
+                            {observedText}
+                          </time>
+                        </span>
+                      </div>
+                      <details className="my-2 [overflow-wrap:anywhere] [&>summary]:cursor-pointer [&>summary:focus-visible]:outline-[3px] [&>summary:focus-visible]:outline-[var(--ring)] [&>summary:focus-visible]:outline-offset-2">
+                        <summary className="text-xs font-medium text-muted-foreground">
+                          Thông tin người ghi nhận
+                        </summary>
+                        <div className="mt-1.5 space-y-1 text-xs text-muted-foreground">
+                          <p className="m-0">
+                            Chưa có tên hiển thị của người ghi nhận.
+                          </p>
+                          <p className="m-0">
+                            Mã người ghi nhận:{" "}
+                            <span className="font-mono">{item.actor_id}</span>
+                          </p>
+                          <p className="m-0">
+                            Thời điểm gốc:{" "}
+                            <span className="font-mono">
+                              {item.observed_at}
+                            </span>
+                          </p>
+                          {item.action === "create" &&
+                            item.reason === "staff_entry" && (
+                              <p className="m-0">
+                                Mã ghi nhận gốc:{" "}
+                                <span className="font-mono">{item.reason}</span>
+                              </p>
+                            )}
+                        </div>
+                      </details>
+                      <p className="m-0 text-sm text-foreground">
+                        {candidateHistoryReason(item.action, item.reason)}
+                      </p>
+                      <p className="m-0 text-sm text-foreground">
+                        Ghi nhận nguồn:{" "}
+                        {item.record.source_description ?? "Không hiển thị"}
+                      </p>
+                      <p className="m-0 text-xs text-muted-foreground">
+                        Lời ghi nhận của nhân viên, chưa xác minh độc lập.
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+              {history.next_after_revision !== null && (
+                <Button
+                  variant="outline"
+                  onClick={onHistoryMore}
+                  disabled={disabled}
+                >
+                  Xem thêm lịch sử
+                </Button>
+              )}
+            </CardContent>
+          </section>
+        </Card>
       )}
     </article>
   );

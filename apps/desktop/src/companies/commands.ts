@@ -2,6 +2,7 @@ import type {
   Company,
   CompanyCommand,
   CompanyCreate,
+  CompanyRepository,
   CompanyRestore,
   CompanyRestoreCommand,
 } from "@cv/api-client/company";
@@ -96,4 +97,35 @@ export function newCompanyCommand(
       recruiter_owner_id: draft.recruiter_owner_id || null,
     },
   };
+}
+
+export async function executeCompanyCommand(
+  repository: CompanyRepository,
+  operation: PendingCompanyCommand,
+  signal: AbortSignal,
+): Promise<CompanyCommand | CompanyRestoreCommand> {
+  if (operation.kind === "create")
+    return repository.create(operation.body, operation.key, signal);
+  if (!operation.id || operation.revision === null || !operation.guard)
+    throw new Error("REVISION_REQUIRED");
+  if (operation.kind === "restore")
+    return repository.restore(
+      operation.id,
+      operation.guard,
+      operation.key,
+      signal,
+    );
+  if (operation.kind === "archive")
+    return repository.archive(
+      operation.id,
+      operation.guard,
+      operation.key,
+      signal,
+    );
+  return repository.update(
+    operation.id,
+    { ...operation.body, expected_revision: operation.revision },
+    operation.key,
+    signal,
+  );
 }

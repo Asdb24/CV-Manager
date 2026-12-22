@@ -6,15 +6,24 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import {
+  IconEye,
+  IconFileText,
+  IconFileUpload,
+  IconRefresh,
+} from "@tabler/icons-react";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
-} from "@cv/ui/reference/components/ui/dialog";
-import { Progress } from "@cv/ui/reference/components/ui/progress";
+} from "@cv/ui/components/ui/dialog";
+import { Progress } from "@cv/ui/components/ui/progress";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
 import { changePdf, listPdfs, pdfLimits, type PdfRecord } from "./client";
@@ -38,6 +47,13 @@ const message = (error: unknown) =>
     ? error.message
     : "Chưa nhận được kết quả. Hãy kiểm tra kết nối rồi thử lại.";
 
+function phaseBadgeVariant(phase: UploadItem["phase"]) {
+  if (phase === "complete") return "success" as const;
+  if (phase === "failed") return "destructive" as const;
+  if (phase === "duplicate" || phase === "cancelled") return "warning" as const;
+  return "accent" as const;
+}
+
 export function CandidatePdfs({
   session,
   candidate,
@@ -51,7 +67,11 @@ export function CandidatePdfs({
   onHasPdf?: (has: boolean) => void;
 }) {
   const queue = usePdfUploads();
-  const items = useSyncExternalStore(queue.subscribe, queue.snapshot);
+  const items = useSyncExternalStore(
+    queue.subscribe,
+    queue.snapshot,
+    queue.snapshot,
+  );
   const id = useId();
   const [records, setRecords] = useState<PdfRecord[]>([]);
   const [nextAfter, setNextAfter] = useState<number | null>(null);
@@ -68,6 +88,7 @@ export function CandidatePdfs({
     name: "remove" | "restore";
   }>();
   const [acting, setActing] = useState(false);
+  const actionOpener = useRef<HTMLElement | null>(null);
   const alive = useRef<AbortController>(null);
   const lifecycle = useRef<AbortController>(null);
   const targetId = candidate.id;
@@ -199,300 +220,380 @@ export function CandidatePdfs({
   }
   if (!active) return null;
   return (
-    <section className="paper-panel candidate-pdfs" aria-labelledby={id}>
-      <div className="pdf-section-heading">
-        <h3 id={id}>Tài liệu CV</h3>
-        <div className="pdf-actions">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            onClick={() => {
-              reload();
-            }}
-          >
-            Tải lại
-          </Button>
-          {canWrite && limits && (
-            <>
-              <input
-                className="sr-only"
-                type="file"
-                accept=".pdf,application/pdf"
-                multiple
-                id={`${id}-upload`}
-                aria-label="Chọn tệp PDF"
-                onChange={(event) => {
-                  if (event.target.files?.length) {
-                    const remaining =
-                      limits.queue_size -
-                      items.filter((item) => item.phase !== "complete").length;
-                    setNotice(
-                      event.target.files.length > remaining
-                        ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
-                        : "",
-                    );
-                    queue.add(
-                      { candidate_id: targetId, revision },
-                      event.target.files,
-                      limits.max_bytes,
-                      limits.queue_size,
-                    );
-                  }
-                  event.target.value = "";
-                }}
-              />
-              <Button
-                size="sm"
-                onClick={() => document.getElementById(`${id}-upload`)?.click()}
+    <Card data-cv-screen="">
+      <section className="candidate-pdfs" aria-labelledby={id}>
+        <CardHeader className="pb-3">
+          <div className="pdf-section-heading">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-accent-foreground">
+                <IconFileText className="size-4" aria-hidden="true" />
+              </span>
+              <h3
+                id={id}
+                className="m-0 text-base font-semibold leading-snug text-card-foreground"
               >
-                Thêm PDF
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-      {notice && <p role="alert">{notice}</p>}
-      {loading && <p role="status">Đang tải danh sách tài liệu…</p>}
-      {own.length > 0 && (
-        <ul className="pdf-list" aria-label="Tiến độ tải lên">
-          {own.map((item) => (
-            <li key={item.id}>
-              <div className="pdf-row">
-                <div className="pdf-row-details">
-                  <strong className="pdf-file-name">{item.name}</strong>
-                  <p role="status">
-                    {phaseLabel[item.phase]}
-                    {item.message && ` · ${item.message}`}
-                  </p>
-                </div>
-                <div className="pdf-actions">
-                  {["waiting", "hashing", "sending", "validating"].includes(
-                    item.phase,
-                  ) ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        queue.cancel(item.id);
-                      }}
-                    >
-                      Dừng gửi
-                    </Button>
-                  ) : (
-                    <>
-                      {item.file &&
-                        canWrite &&
-                        item.target.revision === revision &&
-                        ["failed", "cancelled"].includes(item.phase) && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              queue.retry(item.id);
-                            }}
-                          >
-                            Thử lại
-                          </Button>
-                        )}
-                      {item.phase === "duplicate" &&
-                        canWrite &&
-                        item.target.revision === revision && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              queue.retry(item.id, true);
-                            }}
-                          >
-                            Lưu thêm phiên bản
-                          </Button>
-                        )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          queue.dismiss(item.id);
-                        }}
-                      >
-                        Ẩn tiến độ
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-              {["sending", "validating"].includes(item.phase) && (
-                <Progress
-                  value={
-                    item.loaded > 0
-                      ? Math.floor((item.loaded / item.size) * 100)
-                      : null
-                  }
-                  aria-label={`Máy chủ đã nhận ${item.name}`}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!loading && !records.length && (
-        <p className="cv-muted">Hồ sơ chưa có tài liệu PDF.</p>
-      )}
-      {records.length > 0 && (
-        <ul className="pdf-list" aria-label="Phiên bản tài liệu">
-          {records.map((record) => {
-            const preview = previews[`${record.id}:${String(record.revision)}`];
-            const viewable =
-              !record.removed_at &&
-              !record.invalidated_at &&
-              record.security_state === "not_required";
-            return (
-              <li key={record.id}>
-                <div className="pdf-row">
-                  <div className="pdf-row-details">
-                    <strong className="pdf-file-name">
-                      {record.file_name}
-                    </strong>
-                    <p>
-                      Phiên bản {record.version_number} · {record.page_count}{" "}
-                      trang · Nguồn tải lên của nhân viên
-                    </p>
-                  </div>
-                  <div className="pdf-actions">
-                    {viewable && (
-                      <Button
-                        id={`pdf-preview-${record.id}`}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setViewer(record);
-                        }}
-                      >
-                        Xem PDF
-                      </Button>
-                    )}
-                    {canWrite && !record.invalidated_at && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setAction({
-                            record,
-                            name: record.removed_at ? "restore" : "remove",
-                          });
-                        }}
-                      >
-                        {record.removed_at ? "Khôi phục" : "Gỡ"}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <ul className="pdf-checklist" aria-label="Kiểm tra đầu vào">
-                  <li>Đã tải xong</li>
-                  <li>
-                    {record.integrity_verified_at
-                      ? "Đã kiểm tra toàn vẹn"
-                      : "Chưa kiểm tra toàn vẹn"}
-                  </li>
-                  <li>
-                    {record.removed_at
-                      ? "Đã gỡ"
-                      : record.invalidated_at
-                        ? "Tệp không còn khả dụng"
-                        : viewable
-                          ? preview === true
-                            ? "Đã mở xem trước"
-                            : preview === false
-                              ? "Xem trước không khả dụng"
-                              : "Chưa mở xem trước"
-                          : "Đang cách ly"}
-                  </li>
-                  {viewable && (
-                    <li>
-                      Mở “Xem PDF” để trích xuất và duyệt dữ kiện trong CV
-                    </li>
-                  )}
-                </ul>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {nextAfter !== null && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={() => {
-            reload(nextAfter);
-          }}
-        >
-          Tải thêm phiên bản
-        </Button>
-      )}
-      {viewer && (
-        <PdfViewer
-          session={session}
-          target={{ candidate_id: targetId, revision }}
-          record={viewer}
-          close={() => {
-            setViewer(undefined);
-          }}
-          onPreview={onPreview}
-          aside={(goTo) => (
-            <PdfFacts
-              session={session}
-              target={{ candidate_id: targetId, revision }}
-              documentId={viewer.id}
-              canWrite={canWrite}
-              goTo={goTo}
-            />
-          )}
-        />
-      )}
-      <Dialog
-        open={!!action}
-        onOpenChange={(open) => {
-          if (!open && !lifecycle.current) setAction(undefined);
-        }}
-      >
-        {action && (
-          <DialogContent showCloseButton={!acting}>
-            <DialogTitle>
-              {action.name === "remove" ? "Gỡ tài liệu" : "Khôi phục tài liệu"}
-            </DialogTitle>
-            <DialogDescription>
-              {action.name === "remove"
-                ? "Tài liệu sẽ bị ẩn và không thể mở cho đến khi được khôi phục."
-                : "Tài liệu sẽ hiển thị lại nếu quyền xử lý còn hiệu lực và tệp còn nguyên."}
-            </DialogDescription>
-            <DialogFooter>
+                Tài liệu CV
+              </h3>
+            </div>
+            <div className="pdf-actions">
               <Button
                 variant="outline"
-                disabled={acting}
+                size="sm"
+                disabled={loading}
                 onClick={() => {
-                  setAction(undefined);
+                  reload();
                 }}
               >
-                Quay lại
+                <IconRefresh className="size-4" aria-hidden="true" />
+                Tải lại
               </Button>
+              {canWrite && limits && (
+                <>
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    multiple
+                    id={`${id}-upload`}
+                    aria-label="Chọn tệp PDF"
+                    onChange={(event) => {
+                      if (event.target.files?.length) {
+                        const remaining =
+                          limits.queue_size -
+                          items.filter((item) => item.phase !== "complete")
+                            .length;
+                        setNotice(
+                          event.target.files.length > remaining
+                            ? "Hàng đợi đã đầy. Một số tệp chưa được thêm."
+                            : "",
+                        );
+                        queue.add(
+                          { candidate_id: targetId, revision },
+                          event.target.files,
+                          limits.max_bytes,
+                          limits.queue_size,
+                        );
+                      }
+                      event.target.value = "";
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() =>
+                      document.getElementById(`${id}-upload`)?.click()
+                    }
+                  >
+                    <IconFileUpload className="size-4" aria-hidden="true" />
+                    Thêm PDF
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {notice && (
+            <p
+              role="alert"
+              className="rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+            >
+              {notice}
+            </p>
+          )}
+          {loading && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Đang tải danh sách tài liệu…
+            </p>
+          )}
+          {own.length > 0 && (
+            <ul className="pdf-list space-y-2.5" aria-label="Tiến độ tải lên">
+              {own.map((item) => (
+                <li
+                  key={item.id}
+                  className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                >
+                  <div className="pdf-row">
+                    <div className="pdf-row-details space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="pdf-file-name text-sm font-semibold text-foreground">
+                          {item.name}
+                        </strong>
+                        <Badge variant={phaseBadgeVariant(item.phase)}>
+                          {phaseLabel[item.phase]}
+                        </Badge>
+                      </div>
+                      <p
+                        role="status"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {phaseLabel[item.phase]}
+                        {item.message && ` · ${item.message}`}
+                      </p>
+                    </div>
+                    <div className="pdf-actions">
+                      {["waiting", "hashing", "sending", "validating"].includes(
+                        item.phase,
+                      ) ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            queue.cancel(item.id);
+                          }}
+                        >
+                          Dừng gửi
+                        </Button>
+                      ) : (
+                        <>
+                          {item.file &&
+                            canWrite &&
+                            item.target.revision === revision &&
+                            ["failed", "cancelled"].includes(item.phase) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  queue.retry(item.id);
+                                }}
+                              >
+                                Thử lại
+                              </Button>
+                            )}
+                          {item.phase === "duplicate" &&
+                            canWrite &&
+                            item.target.revision === revision && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  queue.retry(item.id, true);
+                                }}
+                              >
+                                Lưu thêm phiên bản
+                              </Button>
+                            )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              queue.dismiss(item.id);
+                            }}
+                          >
+                            Ẩn tiến độ
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {["sending", "validating"].includes(item.phase) && (
+                    <Progress
+                      value={
+                        item.loaded > 0
+                          ? Math.floor((item.loaded / item.size) * 100)
+                          : null
+                      }
+                      aria-label={`Máy chủ đã nhận ${item.name}`}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!loading && !records.length && (
+            <p className="rounded-[var(--radius)] border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
+              Hồ sơ chưa có tài liệu PDF.
+            </p>
+          )}
+          {records.length > 0 && (
+            <ul
+              className="pdf-list space-y-2.5"
+              aria-label="Phiên bản tài liệu"
+            >
+              {records.map((record) => {
+                const preview =
+                  previews[`${record.id}:${String(record.revision)}`];
+                const viewable =
+                  !record.removed_at &&
+                  !record.invalidated_at &&
+                  record.security_state === "not_required";
+                return (
+                  <li
+                    key={record.id}
+                    className="space-y-2.5 rounded-[var(--radius)] border border-border bg-muted/35 p-3.5"
+                  >
+                    <div className="pdf-row">
+                      <div className="pdf-row-details space-y-0.5">
+                        <strong className="pdf-file-name block text-sm font-semibold text-foreground">
+                          {record.file_name}
+                        </strong>
+                        <p className="text-xs text-muted-foreground">
+                          Phiên bản {record.version_number} ·{" "}
+                          {record.page_count} trang · Nguồn tải lên của nhân
+                          viên
+                        </p>
+                      </div>
+                      <div className="pdf-actions">
+                        {viewable && (
+                          <Button
+                            id={`pdf-preview-${record.id}`}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setViewer(record);
+                            }}
+                          >
+                            <IconEye className="size-4" aria-hidden="true" />
+                            Xem PDF
+                          </Button>
+                        )}
+                        {canWrite && !record.invalidated_at && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={(event) => {
+                              actionOpener.current = event.currentTarget;
+                              setAction({
+                                record,
+                                name: record.removed_at ? "restore" : "remove",
+                              });
+                            }}
+                          >
+                            {record.removed_at ? "Khôi phục" : "Gỡ"}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <ul className="pdf-checklist" aria-label="Kiểm tra đầu vào">
+                      <li>Đã tải xong</li>
+                      <li>
+                        {record.integrity_verified_at
+                          ? "Đã kiểm tra toàn vẹn"
+                          : "Chưa kiểm tra toàn vẹn"}
+                      </li>
+                      <li>
+                        {record.removed_at
+                          ? "Đã gỡ"
+                          : record.invalidated_at
+                            ? "Tệp không còn khả dụng"
+                            : viewable
+                              ? preview === true
+                                ? "Đã mở xem trước"
+                                : preview === false
+                                  ? "Xem trước không khả dụng"
+                                  : "Chưa mở xem trước"
+                              : "Đang cách ly"}
+                      </li>
+                      {viewable && (
+                        <li>
+                          Mở “Xem PDF” để trích xuất và duyệt dữ kiện trong CV
+                        </li>
+                      )}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {nextAfter !== null && (
+            <div>
               <Button
-                disabled={acting}
-                variant={action.name === "remove" ? "destructive" : "default"}
+                variant="outline"
+                size="sm"
+                disabled={loading}
                 onClick={() => {
-                  void confirm();
+                  reload(nextAfter);
                 }}
               >
-                {acting
-                  ? "Đang xử lý…"
-                  : action.name === "remove"
-                    ? "Gỡ tài liệu"
-                    : "Khôi phục"}
+                Tải thêm phiên bản
               </Button>
-            </DialogFooter>
-          </DialogContent>
+            </div>
+          )}
+        </CardContent>
+        {viewer && (
+          <PdfViewer
+            session={session}
+            target={{ candidate_id: targetId, revision }}
+            record={viewer}
+            close={() => {
+              setViewer(undefined);
+            }}
+            onPreview={onPreview}
+            aside={(goTo) => (
+              <PdfFacts
+                session={session}
+                target={{ candidate_id: targetId, revision }}
+                documentId={viewer.id}
+                canWrite={canWrite}
+                goTo={goTo}
+              />
+            )}
+          />
         )}
-      </Dialog>
-    </section>
+        <Dialog
+          open={!!action}
+          onOpenChange={(open) => {
+            if (!open && !lifecycle.current) setAction(undefined);
+          }}
+        >
+          {action && (
+            <DialogContent
+              data-cv-screen=""
+              showCloseButton={!acting}
+              className="max-w-lg"
+              onEscapeKeyDown={(event) => {
+                if (acting) event.preventDefault();
+              }}
+              onInteractOutside={(event) => {
+                if (acting) event.preventDefault();
+              }}
+              onCloseAutoFocus={(event) => {
+                if (actionOpener.current?.isConnected) {
+                  event.preventDefault();
+                  actionOpener.current.focus();
+                }
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>
+                  {action.name === "remove"
+                    ? "Gỡ tài liệu"
+                    : "Khôi phục tài liệu"}
+                </DialogTitle>
+                <DialogDescription>
+                  {action.name === "remove"
+                    ? "Tài liệu sẽ bị ẩn và không thể mở cho đến khi được khôi phục."
+                    : "Tài liệu sẽ hiển thị lại nếu quyền xử lý còn hiệu lực và tệp còn nguyên."}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={acting}
+                  onClick={() => {
+                    setAction(undefined);
+                  }}
+                >
+                  Quay lại
+                </Button>
+                <Button
+                  disabled={acting}
+                  variant={action.name === "remove" ? "destructive" : "default"}
+                  onClick={() => {
+                    void confirm();
+                  }}
+                >
+                  {acting
+                    ? "Đang xử lý…"
+                    : action.name === "remove"
+                      ? "Gỡ tài liệu"
+                      : "Khôi phục"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          )}
+        </Dialog>
+      </section>
+    </Card>
   );
 }
