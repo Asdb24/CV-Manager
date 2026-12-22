@@ -10,17 +10,17 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import runner_call, runtime, staff_call, store_upload
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, refusal
 from test_integrity_signals import extract, parser_digest, recruitment
-from test_phase12_backend import Recruitment, checked, refusal
-from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, app_id, apply
 
 __all__ = ["recruitment"]
 
-HEAD = "0059_privacy_fence"
+HEAD = "0064_password_change"
 PREDECESSOR = "0056_screening_rescore"
 NAME = "Đỗ Minh Khang (hư cấu)"
 CV = [

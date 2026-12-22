@@ -32,12 +32,7 @@
     "verify:ui": "node scripts/tasks.mjs verify:ui",
     "verify:ui:dev": "node scripts/tasks.mjs verify:ui:dev",
     "verify:audit": "node scripts/tasks.mjs verify:audit",
-    "licenses:record": "node scripts/tasks.mjs licenses:record",
-    "verify:checkpoint": "node scripts/checkpoint.mjs",
-    "ui:reference:desktop": "vite --config scripts/reference-host/vite.config.ts --mode desktop",
-    "ui:reference:web": "vite --config scripts/reference-host/vite.config.ts --mode website",
-    "ui:reference:build:desktop": "vite build --config scripts/reference-host/vite.config.ts --mode desktop",
-    "ui:reference:build:web": "vite build --config scripts/reference-host/vite.config.ts --mode website"
+    "licenses:record": "node scripts/tasks.mjs licenses:record"
   },
   "devDependencies": {
     "@playwright/test": "1.64.0",

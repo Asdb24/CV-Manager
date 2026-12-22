@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-import phase12_fixture
+import network_fixture
 import pytest
 from cv_api.ai_assessments import (
     AiJobRunner,
@@ -33,9 +33,10 @@ from cv_api.ai_assessments import (
 from cv_api.app import create_app
 from cv_foundation.ai_proposal_contracts import AiCriterionProposal, AiProposalDraft, AiQuote
 from cv_foundation.database import PersistenceError
-from cv_foundation.settings import Settings
+from cv_foundation.settings import AiQueueOrder, Settings
+from cv_worker.keyword_rank import profile_from, scores, term_counts
 from cv_worker.local_ai.ai1 import EvaluationInput
-from cv_worker.local_ai.citations import REDACTED, locate
+from cv_worker.local_ai.citations import REDACTED, as_ai1_reads, locate
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.pipeline import Done, Lease
 from cv_worker.local_ai.qualification import prompt_digests
@@ -57,13 +58,16 @@ from cv_worker.pdf_normalization import (
 )
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import second_application, store_upload
-from test_phase12_backend import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
+from test_applications import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
+from test_screening import RUNS, add, open_run
 
 ROOT = Path(__file__).resolve().parents[2]
 FAKE = ROOT / "tests/fakes/fake_llama_server.py"
+# Both queue orders (screening.ai_queue_order); the test configuration runs "arrival".
+QUEUE_ORDERS = pytest.mark.parametrize("mode", ["arrival", "keyword"])
 # The venv python.exe on Windows is a redirector; start the real interpreter directly.
 PYTHON = str(getattr(sys, "_base_executable", sys.executable))
 CONTENT = "c" * 64
@@ -313,7 +317,7 @@ def ai_case(
         return apps[-1]
 
     # The phase 12 workspace builds its app through this name; AI is on only here.
-    monkeypatch.setattr(phase12_fixture, "create_app", build)
+    monkeypatch.setattr(network_fixture, "create_app", build)
     with network_workspace(config, monkeypatch, tmp_path) as workspace:
         wait_ready(workspace.client)
         runner = apps[-1].state.ai_runner
@@ -709,7 +713,10 @@ def test_one_unfinished_job_per_application(ai: AiCase) -> None:
     assert [row[1] for row in job_rows(r)] == ["completed", "completed"]
 
 
-def test_queued_jobs_run_as_one_batch_and_settle_one_by_one(ai: AiCase) -> None:
+@QUEUE_ORDERS
+def test_queued_jobs_run_as_one_batch_and_settle_one_by_one(ai: AiCase, mode: AiQueueOrder) -> None:
+    # Single applications' jobs are never ranked: both orders take them as queued.
+    ai.runner._queue_order = mode
     r = ai.r
     first = r.create()
     store_extraction(r, first)
@@ -796,7 +803,9 @@ def two_waiting(ai: AiCase, names: Sequence[str]) -> list[dict[str, Any]]:
     return waiting
 
 
-def test_a_finished_job_is_stored_before_its_batch_ends(ai: AiCase) -> None:
+@QUEUE_ORDERS
+def test_a_finished_job_is_stored_before_its_batch_ends(ai: AiCase, mode: AiQueueOrder) -> None:
+    ai.runner._queue_order = mode
     r = ai.r
     early, later = two_waiting(ai, ["mã sớm", "mã muộn"])
     hold = threading.Event()
@@ -818,9 +827,11 @@ def test_a_finished_job_is_stored_before_its_batch_ends(ai: AiCase) -> None:
     assert wait_done(r, later)["job"]["state"] == "completed"
 
 
-def test_stopping_mid_batch_records_what_the_batch_finished(ai: AiCase) -> None:
+@QUEUE_ORDERS
+def test_stopping_mid_batch_records_what_the_batch_finished(ai: AiCase, mode: AiQueueOrder) -> None:
     """An evaluator that tells nothing early: what it returns after stop() is still stored,
     the finished proposal and the AI_INTERRUPTED of the job it did not finish."""
+    ai.runner._queue_order = mode
     r = ai.r
     finished, cut = two_waiting(ai, ["mã xong", "mã bị dừng"])
     ai.stub.tell = False
@@ -848,6 +859,92 @@ def test_stopping_mid_batch_records_what_the_batch_finished(ai: AiCase) -> None:
     assert done["proposal"]["summary_vi"] == "Ứng viên có kỹ năng: Python, mã xong."
     stopped = latest(r, cut)["job"]
     assert (stopped["state"], stopped["error_code"]) == ("failed", "AI_INTERRUPTED")
+
+
+def skill_of(inp: EvaluationInput) -> str:
+    return inp.pages[0].splitlines()[1]
+
+
+def run_request(r: Recruitment, run: str, application: dict[str, Any]) -> Any:
+    return r.workspace.client.post(
+        f"{RUNS}/{run}/items/{application_id(application)}/ai-assessments",
+        headers=r.recruiter.headers(),
+    )
+
+
+def keyword_order(inputs: Sequence[EvaluationInput], arrival: Sequence[str]) -> list[str]:
+    """The skill lines of one run's inputs by keyword match, ties in arrival order: the
+    public keyword_rank functions on the CV as AI 1 reads it, IDF over these inputs."""
+    head = inputs[0]
+    profile = profile_from([(c.title, c.description) for c in head.criteria], head.jd_text)
+    counts = {
+        skill_of(inp): term_counts(profile, "\n".join(as_ai1_reads(inp.pages))) for inp in inputs
+    }
+    scored = scores(profile, counts)
+    return sorted(arrival, key=lambda skill: (-round(scored[skill], 9), arrival.index(skill)))
+
+
+@QUEUE_ORDERS
+def test_a_runs_queued_jobs_follow_the_queue_order_and_keep_their_proposals(
+    ai: AiCase, mode: AiQueueOrder
+) -> None:
+    ai.runner._queue_order = mode
+    r = ai.r
+    run = checked(open_run(r), 201)["run"]["id"]
+    first = r.create()
+    store_extraction(r, first)
+    checked(add(r, run, first))
+    ai.stub.outcome = marked
+    ai.stub.gate.clear()
+    checked(run_request(r, run, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    # A keyword of the run's own rubric, so the CVs below match it 0 to 3 times.
+    given = ai.stub.inputs[0]
+    profile = profile_from([(c.title, c.description) for c in given.criteria], given.jd_text)
+    assert profile.groups
+    term = profile.groups[0].terms[0]
+    members: list[tuple[dict[str, Any], str]] = []
+    single_skill = f"{term}, {term}, {term}, mã đơn"
+    single = second_application(r, "SYNTHETIC single")
+    for index, mentions in enumerate([0, 1, 3, 2, 1]):
+        application = second_application(r, f"SYNTHETIC run {index}")
+        skill = ", ".join([term] * mentions + [f"mã R{index}"])
+        store_extraction(r, application, [("job_text", EXPERIENCE), ("skill", skill)])
+        checked(add(r, run, application))
+        checked(run_request(r, run, application), 202)
+        members.append((application, skill))
+        if index == 1:
+            # A single application's job queued in between, from the review screen.
+            store_extraction(r, single, [("job_text", EXPERIENCE), ("skill", single_skill)])
+            checked(request_ai(r, single), 202)
+    # One run job is erased while it waits: it leaves the order and reaches no model.
+    erased, erased_skill = members.pop(3)
+    with r.workspace.connect("cv_runtime") as db:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.admin.token))
+        db.execute("SELECT cv.erase_scope(%s,%s)", (scope_of(r, erased), uuid4()))
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    ai.stub.gate.set()
+    for application, skill in [(first, SKILLS), *members, (single, single_skill)]:
+        done = wait_done(r, application)
+        # Order never changes a proposal: each one is the stand-in's answer to its own CV.
+        assert done["job"]["state"] == "completed"
+        assert done["proposal"]["summary_vi"] == f"Ứng viên có kỹ năng: {skill}."
+    evaluated = [skill_of(inp) for inp in ai.stub.evaluated]
+    assert erased_skill not in evaluated
+    arrival = [skill for _, skill in members]
+    ordered = arrival
+    if mode == "keyword":
+        # The run's jobs by keyword match, in the run's own arrival slots.
+        inputs = [inp for inp in ai.stub.evaluated if skill_of(inp) in arrival]
+        ordered = keyword_order(inputs, arrival)
+        assert ordered != arrival
+    # The single job keeps its exact arrival place, third, in both orders.
+    assert evaluated == [SKILLS, *ordered[:2], single_skill, *ordered[2:]]
+    # The first job alone, then the five waiting jobs in batches of up to batch_max_jobs.
+    limit = ai.settings.local_ai.batch_max_jobs
+    assert ai.stub.batches[0] == 1 and sum(ai.stub.batches[1:]) == 5
+    assert all(size <= limit for size in ai.stub.batches)
 
 
 def test_a_failed_run_stores_and_surfaces_its_code(ai: AiCase) -> None:

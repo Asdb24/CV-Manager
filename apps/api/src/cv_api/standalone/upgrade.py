@@ -9,10 +9,10 @@ before, `prepare` writes one `pg_dump` archive into the data folder's backups di
 
 Only one is kept: the next upgrade replaces it. It is for going back on this computer after an
 upgrade that turned out wrong, and it holds personal data, so it does not stay: it is removed
-once it is a week old, or once a candidate has been erased after it was made (an archive that
-could bring an erased person back must not exist). That is checked at every start, every
-minute while the application is open, and when it closes. A dump that cannot be written stops
-the upgrade: the database is then left exactly as the old version wrote it.
+once it is a week old, or once a candidate was erased or an administrator deleted a message or
+an announcement after it was made (an archive that could bring an erased person back must not
+exist; a payload before 0061 cannot restore it then). That is checked at every start, every
+minute while open, and at close. A failed dump stops the upgrade, the database left untouched.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import ENGLISH, tool_log
 
 ARCHIVE, RECORD = "before-upgrade.dump", "before-upgrade.json"
 KEEP = timedelta(days=7)
@@ -63,19 +64,21 @@ def pending(layout: Layout, port: int, migrator_password: str) -> tuple[str, str
 
 
 def _tool(layout: Layout, name: str, arguments: list[str], password: str | None = None) -> bool:
-    environment = dict(os.environ)
+    environment = {**os.environ, **ENGLISH}
     if password is not None:
         # Never on the command line, where other programs of this user could read it.
         environment.update(
             PGPASSWORD=password, PGREQUIREAUTH="scram-sha-256", PGCONNECT_TIMEOUT="10"
         )
-    with (layout.logs / f"{name}.log").open("w", encoding="utf-8") as output:
+    # Only the exit code is used: pg_dump writes to --file and pg_restore's listing is not
+    # needed. stderr reaches logs/<name>.log without the server's DETAIL lines (tool_log).
+    with tool_log(layout, name) as log:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool(name)), *arguments],
             check=False,
             stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=subprocess.STDOUT,
+            stdout=subprocess.DEVNULL,
+            stderr=log,
             env=environment,
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
@@ -189,7 +192,11 @@ def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime
     journal knows. A replayed erasure keeps the original requested_at but erased the person
     from this database only when it was replayed (replayed_at): a copy made earlier in the
     same start still held them. A database not yet migrated to 0059 (this runs before the
-    migration too) has only the requests."""
+    migration too) has only the requests.
+
+    An administrator's delete of a message or an announcement (0061) counts too: a payload
+    before 0061 cannot read a fence that holds one, so a copy it would be offered must go at
+    the first such delete, as after an erasure."""
     times = [connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()]
     fence = connection.execute(
         "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
@@ -199,7 +206,8 @@ def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime
     if fence and fence[0]:
         times.append(
             connection.execute(
-                "SELECT max(at) FROM cv.privacy_fence WHERE kind='erasure'"
+                "SELECT max(at) FROM cv.privacy_fence WHERE kind IN "
+                "('erasure','message_deletion','announcement_deletion')"
             ).fetchone()
         )
     if fence and fence[1]:

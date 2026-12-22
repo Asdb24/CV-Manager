@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Badge } from "@cv/ui/reference/components/ui/badge";
 import { Button } from "@cv/ui/reference/components/ui/button";
+import { Progress } from "@cv/ui/reference/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -17,13 +24,28 @@ import { IntegrityBadge } from "../applications/integrity-badge";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { getBoard, runAi, type BoardRow, type ScreeningBoard } from "./client";
 import {
+  bandTitle,
+  coverageText,
+  mandatoryNotes,
+  PARTIAL_LABEL,
+  partialLines,
+  partialRuleText,
+  type PartialRule,
+} from "./estimate";
+import {
   awaitsReading,
   confirmedRows,
+  estimateBand,
   needsRunAi,
+  nextPollMs,
   pendingRows,
+  aiBatchProgress,
+  aiBatchProgressText,
   progressText,
+  queueWorking,
   rankChanges,
   rankChangeText,
+  type EstimateBand,
   rankDetailText,
   type RankChange,
 } from "./matching";
@@ -34,6 +56,7 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { IntakeProgress } from "./progress";
+import { aiQueueNote, rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import { RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
 import "./style.css";
@@ -74,6 +97,25 @@ function etaText(board: ScreeningBoard, now: number): string | null {
     return `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`;
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
   return `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${String(minutes)} phút (theo thời gian chạy trung vị gần đây).`;
+}
+
+/** The run's AI work done so far in the current wave (aiBatchProgress). */
+function AiBatchProgressBar({ rows }: { rows: readonly BoardRow[] }) {
+  const id = useId();
+  const progress = aiBatchProgress(rows);
+  if (!progress) return null;
+  return (
+    <div className="screening-ai-progress">
+      <span id={id}>{aiBatchProgressText(progress)}</span>
+      <Progress
+        value={progress.done}
+        max={progress.total}
+        aria-labelledby={id}
+        // Radix rounds its own label; this one says what the text says.
+        getValueLabel={() => aiBatchProgressText(progress)}
+      />
+    </div>
+  );
 }
 
 function OpenReview({ row }: { row: BoardRow }) {
@@ -160,6 +202,59 @@ function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
   );
 }
 
+/** The AI estimate cell: the full estimate, the one on the known criteria (told
+ * apart by its words, not only its look), why there is none, or "Chưa có". */
+function EstimateCell({ row }: { row: BoardRow }) {
+  const coverage = row.ai_coverage;
+  const notes = coverage ? mandatoryNotes(coverage) : [];
+  const noteLines = notes.map((note) => <small key={note}>{note}</small>);
+  if (row.ai_estimate)
+    return (
+      <>
+        <span className="screening-estimate">
+          <Badge variant="estimate">{ESTIMATE_LABEL}</Badge>
+          <span className="screening-total">
+            {points.format(Number(row.ai_estimate.total))}
+          </span>
+        </span>
+        {noteLines}
+      </>
+    );
+  if (row.ai_partial_estimate)
+    return (
+      <>
+        <span className="screening-estimate screening-estimate-partial">
+          <Badge variant="estimate">{PARTIAL_LABEL}</Badge>
+          <span className="screening-total screening-total-partial">
+            {points.format(Number(row.ai_partial_estimate.value))}
+          </span>
+        </span>
+        {(coverage ? partialLines(coverage) : []).map((line) => (
+          <small key={line.visible}>
+            <span aria-hidden="true">{line.visible}</span>
+            <span className="sr-only">{line.spoken}</span>
+          </small>
+        ))}
+        {noteLines}
+      </>
+    );
+  if (coverage)
+    return <span className="screening-muted">{coverageText(coverage)}</span>;
+  return <span className="screening-muted">Chưa có</span>;
+}
+
+/** Pending rows split into their groups, in the order they come. */
+function bands(rows: readonly BoardRow[]): [EstimateBand, BoardRow[]][] {
+  const groups: [EstimateBand, BoardRow[]][] = [];
+  for (const row of rows) {
+    const band = estimateBand(row);
+    const last = groups.at(-1);
+    if (last?.[0] === band) last[1].push(row);
+    else groups.push([band, [row]]);
+  }
+  return groups;
+}
+
 /** Notes on a row pinned to another rubric than the run's; the table says once what
  * that means. */
 function RubricNotes({ row }: { row: BoardRow }) {
@@ -185,6 +280,7 @@ function RubricNotes({ row }: { row: BoardRow }) {
 function PendingTable({
   rows,
   runVersion,
+  partialRule,
   rerunning,
   onRerun,
   onReread,
@@ -193,9 +289,11 @@ function PendingTable({
   failures,
   changes,
   sourceTitle,
+  now,
 }: {
   rows: BoardRow[];
   runVersion: number;
+  partialRule: PartialRule;
   rerunning: string | null;
   onRerun: (row: BoardRow) => void;
   /** The rescore queue reads this row's CV again (it set the row aside). */
@@ -204,18 +302,23 @@ function PendingTable({
   autoQueue: boolean;
   failures: ReadonlyMap<string, string>;
   changes: Map<string, RankChange> | null;
+  /** When the board was last read: a running step's elapsed time counts to it. */
+  now: number;
   sourceTitle: string | null;
 }) {
   const blindOn = useBlindScoring();
   return (
     <Table className="screening-table" aria-label="Hồ sơ chờ xác nhận">
       <TableCaption>
-        Thứ tự theo ước tính của AI, chưa phải điểm. Nhân viên mở từng hồ sơ để
-        chấm và xác nhận.
+        Thứ tự theo ước tính của AI, chưa phải điểm. Ước tính chưa đủ chỉ tính
+        các tiêu chí AI đã rõ; “Chưa rõ” không được tính là 0.{" "}
+        {partialRuleText(partialRule)}; hồ sơ còn lại xếp sau theo phần đã rõ,
+        và thiếu thông tin không có nghĩa là hồ sơ yếu. Nhân viên mở từng hồ sơ
+        để chấm và xác nhận.
         {rows.some((row) => !row.rubric_matches_run) &&
           ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
         {changes &&
-          ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI ở cả hai lượt.`}
+          ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI (đủ hoặc chưa đủ tiêu chí) ở cả hai lượt.`}
       </TableCaption>
       <TableHeader>
         <TableRow>
@@ -236,97 +339,96 @@ function PendingTable({
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map((row) => {
-          const failure = failures.get(row.application_id);
-          const failed = canWrite && row.ai_job?.state === "failed";
-          // Rows nothing else asks for: one the rescore queue set aside, or (outside a
-          // rescore run) one pinned to an older rubric with no job on the run's.
-          const ask =
-            canWrite &&
-            needsRunAi(row) &&
-            (failure !== undefined || (!autoQueue && !row.rubric_matches_run));
-          // A CV the rescore queue could not read: it tries again when asked.
-          const reread =
-            canWrite &&
-            failure !== undefined &&
-            (awaitsReading(row) || row.document.extraction === "failed");
-          const name = candidateName(row, blindOn, "ứng viên");
-          const change = changes?.get(row.application_id);
-          return (
-            <TableRow key={row.application_id}>
-              <TableCell>
-                <span className="screening-candidate">
-                  {candidateName(row, blindOn, "Chưa xác định")}
-                </span>
-                <IntegrityBadge summary={row.integrity} />
-                <small>{stageLabels[row.stage]}</small>
-                <RubricNotes row={row} />
-              </TableCell>
-              <TableCell>
-                {progressText(row)}
-                {failure && <small>Chưa gửi được cho AI: {failure}</small>}
-              </TableCell>
-              <TableCell>
-                {row.ai_estimate ? (
-                  <span className="screening-estimate">
-                    <Badge variant="estimate">{ESTIMATE_LABEL}</Badge>
-                    <span className="screening-total">
-                      {points.format(Number(row.ai_estimate.total))}
-                    </span>
+      {bands(rows).map(([band, group]) => (
+        <TableBody key={band}>
+          <TableRow className="screening-group">
+            <TableHead scope="rowgroup" colSpan={changes ? 5 : 4}>
+              {bandTitle(band, group.length)}
+            </TableHead>
+          </TableRow>
+          {group.map((row) => {
+            const failure = failures.get(row.application_id);
+            const failed = canWrite && row.ai_job?.state === "failed";
+            // Rows nothing else asks for: one the rescore queue set aside, or (outside a
+            // rescore run) one pinned to an older rubric with no job on the run's.
+            const ask =
+              canWrite &&
+              needsRunAi(row) &&
+              (failure !== undefined ||
+                (!autoQueue && !row.rubric_matches_run));
+            // A CV the rescore queue could not read: it tries again when asked.
+            const reread =
+              canWrite &&
+              failure !== undefined &&
+              (awaitsReading(row) || row.document.extraction === "failed");
+            const name = candidateName(row, blindOn, "ứng viên");
+            const change = changes?.get(row.application_id);
+            return (
+              <TableRow key={row.application_id}>
+                <TableCell>
+                  <span className="screening-candidate">
+                    {candidateName(row, blindOn, "Chưa xác định")}
                   </span>
-                ) : (
-                  <span className="screening-muted">Chưa có</span>
-                )}
-              </TableCell>
-              {changes && (
-                <TableCell className="screening-change">
-                  {rankChangeText(change)}
-                  {change && <small>{rankDetailText(change)}</small>}
+                  <IntegrityBadge summary={row.integrity} />
+                  <small>{stageLabels[row.stage]}</small>
+                  <RubricNotes row={row} />
                 </TableCell>
-              )}
-              <TableCell className="screening-action">
-                <span className="screening-actions">
-                  {(failed || ask) && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={rerunning !== null}
-                      aria-label={
-                        failed
-                          ? `Chạy lại AI cho hồ sơ của ${name}`
-                          : `Chạy AI theo bộ tiêu chí này cho hồ sơ của ${name}`
-                      }
-                      onClick={() => {
-                        onRerun(row);
-                      }}
-                    >
-                      {rerunning === row.application_id
-                        ? "Đang gửi…"
-                        : failed
-                          ? "Chạy lại AI"
-                          : "Chạy AI theo bộ tiêu chí này"}
-                    </Button>
-                  )}
-                  {reread && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Đọc lại CV của ${name}`}
-                      onClick={() => {
-                        onReread(row);
-                      }}
-                    >
-                      Đọc lại CV
-                    </Button>
-                  )}
-                  <OpenReview row={row} />
-                </span>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
+                <TableCell>
+                  {progressText(row, now)}
+                  {failure && <small>Chưa gửi được cho AI: {failure}</small>}
+                </TableCell>
+                <TableCell>
+                  <EstimateCell row={row} />
+                </TableCell>
+                {changes && (
+                  <TableCell className="screening-change">
+                    {rankChangeText(change)}
+                    {change && <small>{rankDetailText(change)}</small>}
+                  </TableCell>
+                )}
+                <TableCell className="screening-action">
+                  <span className="screening-actions">
+                    {(failed || ask) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={rerunning !== null}
+                        aria-label={
+                          failed
+                            ? `Chạy lại AI cho hồ sơ của ${name}`
+                            : `Chạy AI theo bộ tiêu chí này cho hồ sơ của ${name}`
+                        }
+                        onClick={() => {
+                          onRerun(row);
+                        }}
+                      >
+                        {rerunning === row.application_id
+                          ? "Đang gửi…"
+                          : failed
+                            ? "Chạy lại AI"
+                            : "Chạy AI theo bộ tiêu chí này"}
+                      </Button>
+                    )}
+                    {reread && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Đọc lại CV của ${name}`}
+                        onClick={() => {
+                          onReread(row);
+                        }}
+                      >
+                        Đọc lại CV
+                      </Button>
+                    )}
+                    <OpenReview row={row} />
+                  </span>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      ))}
     </Table>
   );
 }
@@ -342,11 +444,13 @@ export function ScreeningBoardPage({
   runId,
   blocked,
   pollMs,
+  aiQueueOrder,
 }: {
   session: MemorySessionState;
   runId: string;
   blocked: boolean;
   pollMs: number;
+  aiQueueOrder: AiQueueOrder;
 }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
@@ -366,15 +470,38 @@ export function ScreeningBoardPage({
     queue?.snapshot ?? noSnapshot,
   );
 
+  // What runs in this window, read when the next board read is planned.
+  const activity = useRef({ intakeActive: false, queueBusy: false });
+  // Read the board now if the poll is waiting out an idle interval.
+  const wake = useRef<() => void>(() => undefined);
+
   useEffect(() => {
     if (blocked) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let latest: ScreeningBoard | null = null;
+    // A read is due: a timer runs, or the window is hidden and reads when shown.
+    let due = false;
+    let idle = false;
     const stopped = () => controller.signal.aborted;
+    // Every few seconds while something runs, much less often while nothing does,
+    // and not at all while the window is hidden.
+    const plan = () => {
+      if (stopped()) return;
+      due = true;
+      if (document.hidden) return;
+      const wait = nextPollMs(latest, activity.current, pollMs);
+      idle = wait > pollMs;
+      timer = setTimeout(() => void load(), wait);
+    };
     const load = async () => {
+      due = false;
+      idle = false;
+      clearTimeout(timer);
       try {
         const board = await getBoard(session, runId, controller.signal);
         if (controller.signal.aborted) return;
+        latest = board;
         setState({ kind: "ready", board });
         setNow(Date.now());
       } catch (error) {
@@ -388,12 +515,21 @@ export function ScreeningBoardPage({
           board: previous.kind === "loading" ? null : previous.board,
         }));
       }
-      if (!stopped()) timer = setTimeout(() => void load(), pollMs);
+      plan();
     };
+    const shown = () => {
+      if (!document.hidden && due) void load();
+    };
+    wake.current = () => {
+      if (due && idle) void load();
+    };
+    document.addEventListener("visibilitychange", shown);
     void load();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", shown);
+      wake.current = () => undefined;
     };
   }, [session, runId, blocked, pollMs, attempt]);
 
@@ -446,6 +582,14 @@ export function ScreeningBoardPage({
     },
   });
 
+  const intakeActive = intake?.active ?? false;
+  const queueBusy = queueWorking({ ...aiQueue, active: autoQueue });
+  useEffect(() => {
+    activity.current = { intakeActive, queueBusy };
+    // Work that starts while the board waits out an idle interval reads it now.
+    if (intakeActive || queueBusy) wake.current();
+  }, [intakeActive, queueBusy]);
+
   async function rerun(row: BoardRow) {
     setRerunning(row.application_id);
     setNotice(
@@ -479,6 +623,11 @@ export function ScreeningBoardPage({
   if (jobs !== aiWait.jobs) setAiWait({ jobs, finished: jobs === 0 });
   const aiWaitText =
     eta ?? (aiWait.finished ? "AI đã xử lý xong các hồ sơ đang chờ." : "");
+  const rescoreNote = rescoreQueueNote(aiQueueOrder, {
+    active: autoQueue,
+    waiting: aiQueue.waiting,
+    serverJobs: jobs,
+  });
   const changes =
     board && source ? rankChanges(board.items, source.items) : null;
   return (
@@ -544,8 +693,14 @@ export function ScreeningBoardPage({
         </div>
       )}
       {queue && intake && (
-        <IntakeProgress session={session} runId={runId} snapshot={intake} />
+        <IntakeProgress
+          session={session}
+          runId={runId}
+          snapshot={intake}
+          note={aiQueueNote(aiQueueOrder)}
+        />
       )}
+      {board && <AiBatchProgressBar rows={board.items} />}
       <p role="status" className="screening-eta">
         {aiWaitText}
       </p>
@@ -571,6 +726,7 @@ export function ScreeningBoardPage({
           chưa gửi. Giữ màn hình này mở để gửi tiếp.
         </p>
       )}
+      {rescoreNote && <p className="screening-muted">{rescoreNote}</p>}
       {autoQueue && !aiQueue.paused && aiQueue.reading > 0 && (
         <p role="status" className="screening-eta">
           Đang đọc lại CV theo bộ đọc hiện tại: còn {aiQueue.reading} hồ sơ. Đọc
@@ -611,6 +767,7 @@ export function ScreeningBoardPage({
               <PendingTable
                 rows={pending}
                 runVersion={board.run.rubric_version}
+                partialRule={board.partial_rule}
                 rerunning={rerunning}
                 onRerun={(row) => void rerun(row)}
                 onReread={(row) => {
@@ -620,6 +777,7 @@ export function ScreeningBoardPage({
                 autoQueue={autoQueue}
                 failures={aiQueue.failures}
                 changes={changes}
+                now={now}
                 sourceTitle={board.run.source?.title ?? null}
               />
             )}

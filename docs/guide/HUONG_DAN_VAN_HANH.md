@@ -179,29 +179,54 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
    [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
 3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu.
 
-> **Cảnh báo: mật khẩu quản trị viên không đặt lại được.** Màn hình ghi: "Hãy ghi nhớ mật khẩu:
-> hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Ứng dụng không có chức năng đổi hay
-> đặt lại mật khẩu cho bất kỳ tài khoản nào. Màn **Thiết lập lần đầu** không hiện lại khi đã có
-> quản trị viên. Nếu quên mật khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy
-> lại quyền quản trị: không thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa
-> được dữ liệu ứng viên.
+> **Cảnh báo: mật khẩu của quản trị viên duy nhất không đặt lại được khi đã quên.** Màn hình ghi:
+> "Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Người dùng còn
+> nhớ mật khẩu hiện tại có thể tự đổi mật khẩu của chính mình trong **Cài đặt → Phiên làm việc**
+> (các phiên đăng nhập khác tự động đóng). Một quản trị viên cũng đặt lại được mật khẩu cho tài
+> khoản khác, kể cả quản trị viên khác (nút **Đặt lại mật khẩu**; mọi phiên của người đó đóng ngay
+> và người đó phải tự đặt mật khẩu mới ở lần đăng nhập tiếp theo), nhưng không ai tự đặt lại được
+> mật khẩu khi đã quên. Màn **Thiết lập lần đầu** không hiện lại khi đã có quản trị viên. Nếu quên
+> mật khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy lại quyền quản trị:
+> không thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa được dữ liệu ứng
+> viên.
 >
 > Hãy làm cả hai việc sau ngay khi thiết lập xong:
 >
 > - Cất mật khẩu ở nơi an toàn, ví dụ trình quản lý mật khẩu của đơn vị.
 > - Tạo thêm một tài khoản có vai trò **Quản trị viên** cho người thứ hai (xem
 >   [Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)), để
->   còn người quản trị khi một mật khẩu bị quên.
+>   còn người quản trị khi một mật khẩu bị quên: người thứ hai đặt lại mật khẩu cho người quên.
 >
 > Nếu đã quên mật khẩu và không còn quản trị viên nào khác, cách duy nhất có trong phiên bản này để
 > có lại màn **Thiết lập lần đầu** là gỡ cài đặt có chọn ô xóa dữ liệu ứng dụng, rồi cài lại. Làm
 > vậy là **mất vĩnh viễn toàn bộ dữ liệu** (xem phần Gỡ cài đặt bên dưới).
 >
-> Nếu mật khẩu của một quản trị viên bị lộ: vì không đổi được mật khẩu, quản trị viên thứ hai vô
-> hiệu hóa tài khoản đó
-> ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)) rồi tạo
-> một tài khoản quản trị viên mới. Một quản trị viên không tự sửa hay vô hiệu hóa được tài khoản
-> của chính mình.
+> Nếu nghi ngờ mật khẩu bị lộ mà vẫn nhớ mật khẩu hiện tại: hãy tự đổi mật khẩu ngay trong **Cài
+> đặt → Phiên làm việc**; mọi phiên đăng nhập khác của tài khoản đó đóng ngay. Nếu mật khẩu của một
+> quản trị viên bị lộ và không tự đổi được (hoặc cần khóa ngay): quản trị viên thứ hai bấm **Đặt
+> lại mật khẩu** ở dòng của tài khoản đó
+> ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)); mọi
+> phiên đang mở của tài khoản đó đóng ngay, kể cả phiên của người đã lấy được mật khẩu, và mật khẩu
+> mới chỉ là mật khẩu tạm thời (người dùng bắt buộc tự đặt mật khẩu mới ở lần đăng nhập kế tiếp).
+> Quản trị viên thứ hai cũng có thể xem **Phiên đăng nhập** và **Thu hồi mọi phiên**. Một quản trị
+> viên không tự đặt lại mật khẩu khi đã quên, không tự đổi vai trò hay tự vô hiệu hóa được tài
+> khoản của chính mình (chỉ tự đổi được tên hiển thị và tự đổi mật khẩu khi nhớ mật khẩu hiện tại).
+>
+> Rủi ro cần biết: mật khẩu do quản trị viên đặt lại chỉ là mật khẩu tạm thời — ở lần đăng nhập
+> tiếp theo, người dùng bắt buộc tự đặt mật khẩu mới ở màn **Đổi mật khẩu** trước khi vào ứng dụng
+> (nhật ký ghi rõ ai đặt lại cho ai và lúc nào). Tuy nhiên, vì quản trị viên đặt lại được mật khẩu
+> của quản trị viên khác và ứng dụng không hỏi lại mật khẩu của người đang đặt lại, ai lấy được mật
+> khẩu của một quản trị viên vẫn có thể đặt lại và chiếm mọi tài khoản quản trị viên khác. Vì vậy:
+> chỉ đặt lại khi người đó không đăng nhập được hoặc mật khẩu đã lộ, báo cho họ biết, và không để
+> máy đang đăng nhập bằng tài khoản quản trị viên mà không có người.
+>
+> Sau khi khôi phục một bản sao lưu cũ, mật khẩu của các tài khoản trở về như lúc sao lưu: **mật
+> khẩu đã đặt lại hoặc tự đổi sau thời điểm sao lưu sẽ trở về mật khẩu cũ (mật khẩu từng bị lộ có
+> thể dùng được trở lại)**. Nếu đơn vị chỉ có một quản trị viên, người này vẫn phải nhớ mật khẩu ở
+> thời điểm sao lưu để đăng nhập lại. Nhật ký đặt lại và đổi mật khẩu cũng trở về như lúc sao lưu,
+> nên ứng dụng không nhắc được những tài khoản nào đã đặt lại hoặc tự đổi sau đó. Trước khi khôi
+> phục, ghi lại các tài khoản đã đặt lại hoặc tự đổi mật khẩu kể từ ngày của bản sao lưu; khôi phục
+> xong, đặt lại hoặc đổi lại lần nữa cho từng tài khoản đó.
 
 Không có tài khoản hay mật khẩu mặc định nào.
 
@@ -718,13 +743,13 @@ thường; bản sao lưu là dữ liệu đúng tại một thời điểm.
 
 Trong thư mục sao lưu có:
 
-| Tệp                     | Chứa gì                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `database.dump`         | Toàn bộ cơ sở dữ liệu.                                                                |
-| `documents\`            | Các tệp CV mà cơ sở dữ liệu còn cần.                                                  |
-| `erasure-journal.jsonl` | Nhật ký xóa: những lần xóa ứng viên, rút đồng ý, thu hồi chính sách (chỉ mã số).      |
-| `manifest.json`         | Danh sách các tệp trên, kèm số byte và mã SHA-256 để kiểm khi khôi phục.              |
-| `README.txt`            | Lời nhắc bằng tiếng Việt: bản này chứa dữ liệu cá nhân chưa mã hóa, khôi phục ra sao. |
+| Tệp                     | Chứa gì                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `database.dump`         | Toàn bộ cơ sở dữ liệu.                                                                              |
+| `documents\`            | Các tệp CV mà cơ sở dữ liệu còn cần.                                                                |
+| `erasure-journal.jsonl` | Nhật ký xóa: xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo (chỉ mã số). |
+| `manifest.json`         | Danh sách các tệp trên, kèm số byte và mã SHA-256 để kiểm khi khôi phục.                            |
+| `README.txt`            | Lời nhắc bằng tiếng Việt: bản này chứa dữ liệu cá nhân chưa mã hóa, khôi phục ra sao.               |
 
 Mọi tệp được kiểm lại bằng cách **đọc lại từ ổ đích** trước khi thư mục mang tên thật. Đang ghi
 dở thì thư mục có đuôi `.partial`; một lần sao lưu bị ngắt (mất điện, rút ổ) để lại thư mục
@@ -749,12 +774,17 @@ quên một bản khi ổ của nó đang cắm mà thư mục đã bị xóa. B
 ### Khôi phục
 
 Khôi phục **thay toàn bộ dữ liệu hiện tại** bằng dữ liệu lúc sao lưu: hồ sơ, CV, tài khoản. Những
-gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đổi hay tài khoản đã khóa;
-hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại.
+gì làm sau thời điểm sao lưu sẽ mất, kể cả tài khoản mới, mật khẩu đã đặt lại hoặc tự đổi hay tài
+khoản đã khóa; hãy làm lại sau khi khôi phục. Mọi người phải đăng nhập lại (quản trị viên duy nhất
+vẫn phải nhớ mật khẩu ở thời điểm sao lưu). **Mật khẩu đã đặt lại hoặc tự đổi vì bị lộ sẽ trở về
+mật khẩu cũ và dùng được trở lại**, và nhật ký đặt lại hay đổi mật khẩu cũng trở về như lúc sao
+lưu: trước khi khôi phục, ghi lại những tài khoản đã đặt lại hoặc tự đổi mật khẩu sau thời điểm sao
+lưu, khôi phục xong thì đặt lại hoặc đổi lại lần nữa cho từng tài khoản.
 
-Những lần **xóa ứng viên, rút đồng ý và thu hồi chính sách** xảy ra sau thời điểm sao lưu thì
-**không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu, nên người đã bị xóa không quay lại, kể
-cả tệp CV của họ.
+Những lần **xóa ứng viên, rút đồng ý, thu hồi chính sách, và những tin nhắn, thông báo quản trị
+viên đã xóa** sau thời điểm sao lưu thì **không** mất: ứng dụng làm lại chúng trước khi mở dữ liệu,
+nên người đã bị xóa không quay lại, kể cả tệp CV của họ, và tin nhắn, thông báo đã xóa cũng không
+quay lại.
 
 1. **Đóng ứng dụng.** Khôi phục không chạy khi ứng dụng đang mở (mã `ALREADY_RUNNING`).
 2. Gõ lệnh (thay đường dẫn sau `--from` bằng thư mục sao lưu, thư mục có tên `cv-backup-…`):
@@ -889,19 +919,33 @@ Thư mục `%LOCALAPPDATA%\org.coursework.agencycv\logs\` gồm:
 
 | Tệp                                  | Ghi gì                                                                                    |
 | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `api.log`                            | Lỗi và cảnh báo của phần xử lý (API). Ghi nối tiếp qua các lần mở.                        |
+| `api.log`, `api.log.1`               | Lỗi và cảnh báo của API, ghi nối tiếp. Quá 5 MiB lúc API khởi động thì đổi thành `.1`.    |
 | `postgresql.log`, `postgresql.log.1` | Nhật ký của cơ sở dữ liệu. Khi quá 5 MiB, tệp cũ được đổi tên thành `.1` lúc mở ứng dụng. |
 | `initdb.log`                         | Lần tạo cơ sở dữ liệu gần nhất.                                                           |
 | `pg_ctl.log`                         | Kết quả của lệnh khởi động hoặc dừng cơ sở dữ liệu gần nhất (lệnh sau ghi đè lệnh trước). |
-| `pg_dump.log`, `pg_restore.log`      | Lần sao lưu, khôi phục hay tạo bản sao trước nâng cấp gần nhất.                           |
+| `pg_dump.log`, `pg_restore.log`      | Lần sao lưu, khôi phục hay tạo bản sao trước nâng cấp gần nhất: bước bị lỗi và loại lỗi.  |
 | `restore.log`                        | Các bước của những lần khôi phục, và mã lỗi nếu có.                                       |
 | `postgres-single.log`                | Lần chạy `recover-secrets` gần nhất.                                                      |
-| `standalone-error.log`               | Chi tiết của lỗi không lường trước (mã `INTERNAL_ERROR`).                                 |
+| `standalone-error.log`               | Lỗi không lường trước gần nhất (mã `INTERNAL_ERROR`): lệnh, loại lỗi và vị trí trong mã.  |
 
 Nhật ký các lần chạy mô hình AI nằm ở `tmp\ai-inputs\local-ai\` ([mục 5](#5-chạy-ai-bằng-gpu)).
 
-Nhật ký không ghi mật khẩu hay câu lệnh SQL. Dự án chưa kiểm chứng rằng nhật ký không bao giờ chứa
-chữ trích từ CV, nên hãy xem qua trước khi gửi nhật ký cho người khác.
+Nhật ký trong `logs\` được ghi sao cho có thể gửi cho người hỗ trợ:
+
+- Không có mật khẩu, mã phiên đăng nhập (token), câu lệnh SQL hay giá trị đưa vào câu lệnh.
+- Khi có lỗi, `api.log` và `standalone-error.log` chỉ ghi tên loại lỗi, các mã (mã của ứng dụng,
+  mã lỗi của PostgreSQL, số lỗi của Windows) và vị trí trong mã (tệp, dòng, hàm). Không ghi nội
+  dung thông báo lỗi, vì thông báo có thể trích chữ trong CV, thông tin ứng viên hay đường dẫn tệp.
+  Với lỗi dữ liệu không khớp, nhật ký ghi thêm tên trường và loại lỗi, không ghi giá trị.
+- `pg_dump.log` và `pg_restore.log` chỉ giữ các dòng của chính chương trình (bước bị lỗi, bảng
+  đang nạp, loại lỗi). Các dòng chi tiết của cơ sở dữ liệu (`DETAIL`, `CONTEXT`, câu lệnh) bị bỏ vì
+  chúng chứa giá trị của dòng dữ liệu lỗi. Mỗi dòng bị cắt tại giá trị đầu tiên trong ngoặc kép,
+  thay bằng `"?"`; tên bảng, tên ràng buộc hay tên cột được giữ. Sau một giá trị như vậy, nhật ký
+  chỉ giữ thêm các dòng có chữ cố định của chương trình. Dòng cuối cho biết đã bỏ bao nhiêu dòng.
+
+Điều này đã có kiểm thử tự động với chuỗi đánh dấu đặt trong dữ liệu. Nhật ký của mô hình AI trong
+`tmp\` do chương trình AI tự ghi và chưa được kiểm như vậy với bản chạy thật, nên hãy xem qua các
+tệp đó trước khi gửi cho người khác.
 
 ### Hộp báo lỗi khi mở ứng dụng
 
@@ -984,7 +1028,10 @@ cũng hiện như trên.
   sơ ứng viên thật vào ứng dụng.
 - **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
   viên quyết định.
-- **Không đặt lại hay đổi được mật khẩu**, kể cả của quản trị viên duy nhất (mục 2).
+- **Không tự lấy lại được mật khẩu đã quên:** người dùng còn nhớ mật khẩu hiện tại có thể tự đổi
+  trong **Cài đặt → Phiên làm việc**, còn khi quên mật khẩu cần một quản trị viên khác đặt lại. Nếu
+  chỉ có một quản trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng
+  (mục 2).
 - Quản trị viên sao lưu và khôi phục trong **Cài đặt** → **Sao lưu và khôi phục**; khôi phục khi
   cơ sở dữ liệu hỏng hẳn, khôi phục bản sao trước nâng cấp và `recover-secrets` chỉ có bằng lệnh
   (mục 8).

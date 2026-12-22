@@ -13,6 +13,8 @@ from cv_foundation.report_contracts import (
     ReportPage,
     ReportRowsQuery,
     ReportSummary,
+    RubricHealthQuery,
+    RubricHealthReport,
 )
 from fastapi import APIRouter, Query
 from fastapi.responses import Response
@@ -55,5 +57,15 @@ def router(service: Reports) -> APIRouter:
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    @api.get(
+        "/rubric-health",
+        response_model=RubricHealthReport,
+        operation_id="getRubricHealth",
+    )
+    def rubric_health(
+        token: StaffProof, query: Annotated[RubricHealthQuery, Query()]
+    ) -> RubricHealthReport:
+        return service.rubric_health(token, query)
 
     return api

@@ -18,6 +18,7 @@ import {
 } from "@cv/ui/reference/components/ui/select";
 import { formatTimestamp } from "../format";
 import { stageLabels } from "../applications/commands";
+import { RubricHealthPanel } from "./rubric-health";
 import { ReportTable } from "./table";
 
 const ALL = "all";
@@ -442,6 +443,11 @@ export function ReportsPage({
           </section>
         </>
       )}
+      <RubricHealthPanel
+        session={session}
+        companyId={scope.companyId}
+        positionId={scope.positionId}
+      />
       <div className="report-note">
         <IconInfoCircle size={18} stroke={1.75} aria-hidden="true" />
         <p>

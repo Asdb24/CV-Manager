@@ -27,7 +27,7 @@
 }
 .live-workspace .staff-accounts table {
   width: 100%;
-  min-width: 580px;
+  min-width: 760px;
   border-collapse: separate;
   border-spacing: 0 4px;
   text-align: start;
@@ -57,6 +57,23 @@
   display: block;
   font-size: 0.8125rem;
   margin-top: 4px;
+}
+.live-workspace .staff-account-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.live-workspace .staff-sessions {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.live-workspace .staff-sessions > p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.live-workspace .staff-sessions table {
+  min-width: 520px;
 }
 .live-workspace .staff-account-actions {
   display: flex;
@@ -117,10 +134,35 @@
   color: var(--readable-muted);
   overflow-wrap: anywhere;
 }
-.live-workspace .staff-accounts [role="alert"] {
+.live-workspace .staff-accounts [role="alert"],
+.live-workspace .staff-account-form [role="alert"] {
   color: var(--foreground);
   border-inline-start: 3px solid var(--action-background);
   padding-inline-start: 12px;
+}
+.live-workspace .password-change-note {
+  margin: 0 0 20px;
+  font-size: 0.875rem;
+  color: var(--readable-muted);
+}
+.live-workspace .password-changed-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  margin-block-end: 20px;
+  background: var(--muted);
+  border-radius: var(--radius-inset);
+  border-inline-start: 3px solid var(--action-background);
+  font-size: 0.875rem;
+}
+.live-workspace .password-changed-banner p {
+  margin: 0;
+}
+.live-workspace .settings-form .staff-account-actions {
+  margin-top: 12px;
 }
 .live-workspace .staff-account-form .staff-account-check {
   display: flex;
@@ -156,7 +198,8 @@
   }
 }
 @media (forced-colors: active) {
-  .live-workspace .staff-account-dialog {
+  .live-workspace .staff-account-dialog,
+  .live-workspace .password-changed-banner {
     outline: 1px solid CanvasText;
   }
   .live-workspace .staff-account-check [data-slot="checkbox"] {

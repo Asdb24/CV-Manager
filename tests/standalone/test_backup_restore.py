@@ -122,10 +122,51 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
                 (store.root_binding(),),
             )
         # A staff account made through the API leaves a retry receipt keyed by command_secret.
+        # Its display name (0062) and mandatory password-change state (0064) travel in the backup.
+        recruiter = admin.post(
+            "/staff/v1/users",
+            {
+                "login_name": "tuyendung",
+                "role": "recruiter",
+                "password": "synthetic-password-1",
+                "display_name": "Nhân viên tổng hợp",
+            },
+        )
+        reset_pw = "synthetic-reset-pw-1"
+        admin.post(
+            f"/staff/v1/users/{recruiter['user_id']}/password",
+            {"password": reset_pw, "expected_revision": recruiter["revision"]},
+        )
+        # Another account changes its own password while holding two live sessions so a session
+        # with end_reason='password_change' also round-trips through backup and restore.
         admin.post(
             "/staff/v1/users",
-            {"login_name": "tuyendung", "role": "recruiter", "password": "synthetic-password-1"},
+            {
+                "login_name": "doimatkhau",
+                "role": "recruiter",
+                "password": "synthetic-password-change-1",
+            },
         )
+        change_login = {
+            "instance_id": str(admin.instance),
+            "login_name": "doimatkhau",
+            "password": "synthetic-password-change-1",
+        }
+        s_status_1, s_body_1 = call(prepared["api_origin"], "/auth/v1/login", change_login)
+        s_status_2, s_body_2 = call(prepared["api_origin"], "/auth/v1/login", change_login)
+        assert s_status_1 == 200 and s_status_2 == 200
+        chg_status, chg_body = call(
+            prepared["api_origin"],
+            "/auth/v1/password",
+            {
+                "current_password": "synthetic-password-change-1",
+                "new_password": "synthetic-password-change-2",
+            },
+            Authorization="Bearer " + s_body_1["token"],
+            Idempotency_Key=str(uuid4()),
+        )
+        assert chg_status == 200 and chg_body["password_change_required"] is False
+        pw_change_ended_session = UUID(s_body_2["identity"]["session_id"])
         with superuser(installation) as db:
             command_secret = db.execute(
                 "SELECT command_secret FROM cv.auth_installation"
@@ -225,7 +266,23 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         sessions = db.execute(
             "SELECT count(*) FROM cv.staff_session WHERE revoked_at IS NULL"
         ).fetchone()
+        ended = db.execute(
+            "SELECT count(*) FILTER (WHERE end_reason='restore') FROM cv.staff_session"
+        ).fetchone()
+        named = db.execute(
+            "SELECT display_name, password_change_required "
+            "FROM cv.staff_user WHERE login_name='tuyendung'"
+        ).fetchone()
+        pw_changed_session = db.execute(
+            "SELECT end_reason FROM cv.staff_session WHERE id=%s",
+            (pw_change_ended_session,),
+        ).fetchone()
     assert replayed == (1,)
+    # The restore ended the sessions it found open and says why; the name, mandatory password
+    # change flag, and prior 'password_change' end_reason all survived intact.
+    assert ended is not None and ended[0] >= 1
+    assert named == ("Nhân viên tổng hợp", True)
+    assert pw_changed_session == ("password_change",)
     assert intents == []
     assert revoked == (withdrawn_at,)
     assert sessions == (0,)
@@ -250,6 +307,23 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         )
         assert status == 401
         admin.token = admin.login(prepared["api_origin"])
+        # The reset account still requires a password change after restore and is blocked on /staff.
+        r_login_status, r_login_body = call(
+            prepared["api_origin"],
+            "/auth/v1/login",
+            {
+                "instance_id": str(admin.instance),
+                "login_name": "tuyendung",
+                "password": reset_pw,
+            },
+        )
+        assert r_login_status == 200 and r_login_body["password_change_required"] is True
+        r_blocked_status, r_blocked_body = call(
+            prepared["api_origin"],
+            "/staff/v1/access",
+            Authorization="Bearer " + r_login_body["token"],
+        )
+        assert r_blocked_status == 403 and r_blocked_body["code"] == "PASSWORD_CHANGE_REQUIRED"
         # Staff commands work with the restored data's new key.
         admin.post(
             "/staff/v1/users",
@@ -545,6 +619,100 @@ def test_a_newer_backup_is_refused_and_the_copy_before_an_upgrade_restores(
     assert (refused.code, refused.error) == (3, "PRE_UPGRADE_COPY_MISSING")
 
 
+def test_a_backup_from_before_0062_restores_with_no_names_and_its_sessions_ended(
+    installation: Installation,
+) -> None:
+    """A backup made at 0061 by the version before 0062, restored by this one.
+
+    The API of this repository runs only at the head, so the accounts and open sessions are
+    made there; then 0062's own down script, run by the migration owner as Alembic would,
+    takes the database back to 0061 (Alembic itself refuses a populated database). The payload
+    without 0062 and what came after it is the older version, which makes the backup; putting
+    the migrations back is the newer version, which restores it.
+    """
+    versions = installation.payload / "app" / "migrations" / "versions"
+    later = sorted(path for path in versions.iterdir() if path.name >= "0062_staff_sessions")
+    assert later and later[0].stem == "0062_staff_sessions"
+    downs = [
+        path.read_text("utf-8")
+        for path in sorted(
+            (path for path in later if path.name.endswith("_down.sql")),
+            key=lambda path: path.name,
+            reverse=True,
+        )
+    ]
+    assert downs
+    run = Supervised(installation)
+    try:
+        prepared = run.expect("prepared")
+        run.expect("ready")
+        admin = Admin(prepared["api_origin"], run)
+        admin.post(
+            "/staff/v1/users",
+            {"login_name": "tuyendung", "role": "recruiter", "password": "synthetic-password-1"},
+        )
+        admin.login(prepared["api_origin"])  # a second open session
+        stop(run)
+    finally:
+        if run.process.poll() is None:
+            run.process.kill()
+        run.process.wait(timeout=60)
+
+    held = installation.data.parent / "held-0062"
+    held.mkdir()
+    for path in later:
+        shutil.move(path, held / path.name)
+    # Refused (the database is newer than this payload), but the database server runs.
+    installation.run("prepare")
+    owner = sealed.owner(installation.data / "secrets")
+    with (
+        cluster.connect(port_of(installation), "cv_migrator", owner.migrator) as db,
+        db.transaction(),
+    ):
+        for down in downs:
+            db.execute(down)
+        db.execute("UPDATE alembic_version SET version_num='0061_staff_chat'")
+    with superuser(installation) as db:
+        open_at_backup = {
+            row[0]
+            for row in db.execute(
+                "SELECT id FROM cv.staff_session WHERE revoked_at IS NULL"
+            ).fetchall()
+        }
+        dropped = db.execute(
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='cv' "
+            "AND (table_name,column_name) IN "
+            "(('staff_user','display_name'),('staff_user','password_change_required'),"
+            "('staff_session','end_reason'))"
+        ).fetchone()
+    assert len(open_at_backup) >= 2 and dropped == (0,)
+    older = installation.done("prepare")["schema"]
+    assert older == "0061_staff_chat"
+    folder = make_backup(installation)
+    assert backup.read_manifest(folder).schema == older
+
+    # The newer version is installed and restores the older backup.
+    for path in later:
+        shutil.move(held / path.name, path)
+    [listed] = installation.done("backup-inspect", "--from", str(folder))["backups"]
+    assert listed["compatible"] == "older"
+    restored = installation.done("restore", "--from", str(folder))["restored"]
+    head = sorted(path.stem for path in later if path.suffix == ".py")[-1]
+    assert (restored["schema_from"], restored["schema_to"]) == (older, head)
+    assert installation.done("prepare")["schema"] == head
+    with superuser(installation) as db:
+        names = db.execute("SELECT display_name FROM cv.staff_user").fetchall()
+        sessions = db.execute(
+            "SELECT id,revoked_at IS NOT NULL,end_reason FROM cv.staff_session"
+        ).fetchall()
+    # No display name is backfilled.
+    assert len(names) == 2 and all(name == (None,) for name in names)
+    ended = {row[0]: (row[1], row[2]) for row in sessions}
+    # Every session open in the backup was ended by the restore, which says why.
+    assert open_at_backup <= ended.keys()
+    assert all(ended[session] == (True, "restore") for session in open_at_backup)
+
+
 def flip(path: Path) -> None:
     data = bytearray(path.read_bytes())
     data[len(data) // 2] ^= 0xFF
@@ -624,7 +792,13 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
     listed = installation.done("backup-inspect", "--from", str(root), "--verify")
     [item] = listed["backups"]
     assert (item["compatible"], item["documents"], item["protected"]) == ("same", 1, True)
-    assert item["changes_after"] == {"erasure": 0, "withdrawal": 0, "policy_revocation": 0}
+    assert item["changes_after"] == {
+        "erasure": 0,
+        "withdrawal": 0,
+        "policy_revocation": 0,
+        "message_deletion": 0,
+        "announcement_deletion": 0,
+    }
 
     # A document the backup left out because it went missing after the snapshot, as the
     # manifest says. Cleaned or erased, yet still needed by the restored data: refused...

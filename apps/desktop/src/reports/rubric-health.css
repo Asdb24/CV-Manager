@@ -1,0 +1,63 @@
+/* Rubric health panel layout and semantic typography (Sub-Plan C). */
+.rubric-health-panel {
+  display: grid;
+  gap: 16px;
+}
+.rubric-health-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rubric-health-header h2 {
+  margin: 0 0 4px;
+}
+.rubric-health-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.rubric-health-title {
+  font-weight: 600;
+}
+.rubric-health-num {
+  font-variant-numeric: tabular-nums;
+}
+.rubric-health-obs {
+  display: grid;
+  gap: 6px;
+}
+.rubric-health-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rubric-health-histogram {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+.rubric-health-hints {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 16px;
+  list-style: disc;
+  font-size: 0.75rem;
+}
+.rubric-health-row-head {
+  height: auto;
+  padding: 8px;
+  font-weight: 400;
+}
+.rubric-health-row-head small {
+  display: block;
+  color: var(--readable-muted);
+}

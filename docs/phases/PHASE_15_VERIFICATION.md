@@ -15,4 +15,4 @@ The first main matrix passed 68 cases and the general Python suite passed 558. I
 
 The generated public, local-AI, and configuration contracts match the base bytes. A global format scan reported a line-ending-only change in the frozen Phase 14 revision. The revision's bytes still match its immutable manifest.
 
-The database runner is `scripts.phase13_acceptance` with explicit main ownership and port. The private plan and raw XML, PostgreSQL version, readback records, and stop log remain under the ignored Phase 15 worktree. The read-only reviewer and exact pushed SHA receipts are separate delivery steps.
+The database runner was `scripts.phase13_acceptance` (since removed from the repository) with explicit main ownership and port. The private plan and raw XML, PostgreSQL version, readback records, and stop log remain under the ignored Phase 15 worktree. The read-only reviewer and exact pushed SHA receipts are separate delivery steps.

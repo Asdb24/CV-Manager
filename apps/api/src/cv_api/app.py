@@ -72,6 +72,9 @@ from cv_api.rubric_routes import router as rubric_router
 from cv_api.rubrics import RubricError, Rubrics
 from cv_api.screening import Screening, ScreeningError
 from cv_api.screening_routes import router as screening_router
+from cv_api.support import Support
+from cv_api.support_routes import router as support_router
+from cv_api.support_routes import validation_record as support_validation
 from cv_api.timeline import CvTimeline
 from cv_api.timeline_routes import router as timeline_router
 
@@ -110,12 +113,14 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             manifest_digest=manifest_digest(settings),
             batch_max_jobs=settings.local_ai.batch_max_jobs,
             task_ttl_s=settings.rubric_assistant.result_ttl_s,
+            queue_order=settings.screening.ai_queue_order,
         )
 
     assist_readiness = RubricAssistReadiness(settings, ai_manifest)
 
     def staff_authority(token: Annotated[str, Depends(proof)]) -> None:
-        authentication.current(token)
+        with authentication.staff(token):
+            pass
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -182,6 +187,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     )
     app.include_router(candidate_router(Candidates(authentication, settings.resources)))
     app.include_router(erasure_router(Erasure(authentication, documents)))
+    app.include_router(support_router(Support(authentication)))
     app.include_router(application_router(Applications(authentication, settings.resources)))
     app.include_router(report_router(Reports(authentication, settings.resources)))
     # One derived-signal cache per API process, shared by the board and the review screen.
@@ -191,7 +197,13 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
     app.include_router(blind_router(BlindPages(integrity)))
     app.include_router(
         screening_router(
-            Screening(authentication, settings.resources, settings.screening, integrity),
+            Screening(
+                authentication,
+                settings.resources,
+                settings.screening,
+                integrity,
+                ai_steps=ai_runner,
+            ),
             settings.network.request_timeout_ms,
             pdf_requests,
         )
@@ -327,6 +339,9 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
                 content=candidate.model_dump(),
                 headers={"Cache-Control": "no-store"},
             )
+        support = support_validation(request.scope.get("route"), exc)
+        if support is not None:
+            return JSONResponse(status_code=422, content=support)
         operation = getattr(request.scope.get("route"), "operation_id", None)
         if operation in RUBRIC_OPERATIONS:
             return JSONResponse(
@@ -415,7 +430,7 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         tags=["staff"],
         operation_id="staffCapabilities",
         dependencies=[Depends(staff_authority)],
-        responses={401: {"model": SafeError}},
+        responses={401: {"model": SafeError}, 403: {"model": SafeError}},
     )
     def staff_capabilities() -> StaffCapabilities:
         return StaffCapabilities(authentication="ready", code="AUTHENTICATED")

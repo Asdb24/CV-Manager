@@ -19,16 +19,16 @@ import psycopg
 import pytest
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import runtime, staff_call, store_upload
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, refusal, setup_recruitment
 from test_companies import disable_staff
-from test_phase12_backend import Recruitment, checked, refusal, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"
-HEAD = "0059_privacy_fence"
+HEAD = "0064_password_change"
 EMAIL = "an.nguyen.hu.cau@example.invalid"
 PHONE = "0912 345 678"
 CV = [
@@ -288,7 +288,8 @@ def test_reading_signals_writes_nothing(recruitment: Recruitment) -> None:
     application, _ = with_signals(r, "Mai Văn Đọc (hư cấu)")
     checked(add(r, run, application))
     before = table_counts(r)
-    staff_call(r, "SELECT cv.integrity_board_v1(%s,%s::cv.digest)", (run, parser_digest(r)))
+    # The board reads the hint keys (cv.screening_board_v3) and fills the API's cache.
+    assert row_of(board(r, run), application)["integrity"] is not None
     staff_call(
         r,
         "SELECT cv.integrity_source_v1(%s,%s::cv.digest)",
@@ -317,7 +318,8 @@ def test_function_privileges(recruitment: Recruitment) -> None:
         # application_visible_v1 locks rows FOR SHARE.
         assert volatile == "v", name
         assert not public and not probe, name
-        assert runtime_ok == (name != "integrity_file_v1"), name
+        # Since 0060 the board's own read returns the keys integrity_board_v1 returned.
+        assert runtime_ok == (name == "integrity_source_v1"), name
         if name != "integrity_file_v1":
             assert "staff_require_v2('candidate.read')" in body, name
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -350,7 +352,7 @@ def test_empty_database_downgrade_and_upgrade(
                 "'EXECUTE'),"
                 "has_function_privilege('cv_runtime',"
                 "'cv.integrity_file_v1(uuid,cv.application,cv.digest)','EXECUTE')"
-            ).fetchone() == (False, True, False)
+            ).fetchone() == (False, False, False)
         migrate(w, "downgrade", PREDECESSOR)
         with w.connect() as db:
             assert acl_snapshot(db) == before

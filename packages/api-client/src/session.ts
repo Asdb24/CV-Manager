@@ -82,9 +82,15 @@ export class MemorySessionState {
     } catch {
       // A damaged entry is the same as none.
     }
-    if (!value || !(await this.#confirmed(value))) {
+    const confirmed = value ? await this.#confirmed(value) : null;
+    if (!value || !confirmed?.verified) {
       this.#persistence?.remove();
       return false;
+    }
+    if (typeof confirmed.passwordChangeRequired === "boolean") {
+      value.identity.password_change_required =
+        confirmed.passwordChangeRequired;
+      value.password_change_required = confirmed.passwordChangeRequired;
     }
     return this.accept(ticket, value);
   }
@@ -114,6 +120,30 @@ export class MemorySessionState {
       return false;
     this.#value = structuredClone(result);
     this.#persistence?.write(JSON.stringify(result));
+    this.#listeners.forEach((listener) => {
+      listener();
+    });
+    return true;
+  }
+
+  updateIdentity(ticket: SessionTicket, identity: SessionIdentity): boolean {
+    const current = this.#value;
+    if (
+      !this.isCurrent(ticket) ||
+      !current ||
+      identity.instance_id !== this.context.instanceId ||
+      identity.instance_id !== current.identity.instance_id ||
+      identity.tenant_id !== current.identity.tenant_id ||
+      identity.user_id !== current.identity.user_id ||
+      identity.session_id !== current.identity.session_id
+    )
+      return false;
+    const expires = Date.parse(identity.expires_at);
+    if (!Number.isFinite(expires) || expires <= Date.now()) return false;
+    const nextIdentity = structuredClone(identity);
+    current.identity = nextIdentity;
+    current.password_change_required = nextIdentity.password_change_required;
+    this.#persistence?.write(JSON.stringify(current));
     this.#listeners.forEach((listener) => {
       listener();
     });
@@ -167,8 +197,11 @@ export class MemorySessionState {
   }
 
   /** Ask the server whether this exact session is still alive; every failure is a no. */
-  async #confirmed(value: LoginResult): Promise<boolean> {
+  async #confirmed(
+    value: LoginResult,
+  ): Promise<{ verified: boolean; passwordChangeRequired?: boolean }> {
     let verified = false;
+    let passwordChangeRequired: boolean | undefined;
     try {
       // A record refusal is not proof of session revocation. Verify through
       // an independent bounded request, never through this client's 403 hook.
@@ -206,14 +239,24 @@ export class MemorySessionState {
             ) &&
             (record.role === "admin" || record.role === "recruiter") &&
             record.instance_id === this.context.instanceId &&
+            (record.password_change_required === undefined ||
+              typeof record.password_change_required === "boolean") &&
             Number.isFinite(expires) &&
             expires > Date.now();
+          if (
+            verified &&
+            typeof record.password_change_required === "boolean"
+          ) {
+            passwordChangeRequired = record.password_change_required;
+          }
         }
       }
     } catch {
       // Unavailable, malformed and redirected verification all fail closed.
     }
-    return verified;
+    return passwordChangeRequired === undefined
+      ? { verified }
+      : { verified, passwordChangeRequired };
   }
 
   async #verifyForbidden(
@@ -235,8 +278,25 @@ export class MemorySessionState {
       ticket,
       value,
       completion: (async () => {
-        const verified = await this.#confirmed(value);
-        if (current() && !verified) this.clear();
+        const identityBefore = value.identity;
+        const { verified, passwordChangeRequired } =
+          await this.#confirmed(value);
+        if (!current()) return;
+        const flag = (entry: unknown) => Boolean(entry);
+        if (!verified) this.clear();
+        else if (
+          value.identity === identityBefore &&
+          typeof passwordChangeRequired === "boolean" &&
+          passwordChangeRequired !==
+            flag(identityBefore.password_change_required)
+        ) {
+          value.identity.password_change_required = passwordChangeRequired;
+          value.password_change_required = passwordChangeRequired;
+          this.#persistence?.write(JSON.stringify(value));
+          this.#listeners.forEach((listener) => {
+            listener();
+          });
+        }
       })(),
     };
     this.#forbiddenCheck = check;

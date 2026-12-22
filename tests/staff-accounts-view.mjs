@@ -1,0 +1,1127 @@
+// How the staff account screen words names, new passwords and sessions (0062), and what its
+// commands send: the request bodies, the outcome of an answer, the key kept for a retry.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import ts from "typescript";
+import { MemorySessionState } from "../packages/api-client/src/session.ts";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import {
+  DISPLAY_NAME_PROBLEM,
+  REVOKE_ALL_UNCERTAIN,
+  displayNameDraft,
+  endReasonLabel,
+  passwordProblem,
+  resetDoneText,
+  resetWarnings,
+  revocable,
+  revokeOneText,
+  revokedText,
+  sessionStateLabel,
+  sessionsReadProblem,
+  staffLabel,
+  staffRefusalText,
+} from "../apps/desktop/src/accounts/view.ts";
+
+// Node test-only extension resolution for the application's extensionless imports.
+registerHooks({
+  load(url, context, next) {
+    if (url.endsWith(".ts") && !url.includes("/node_modules/"))
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+          compilerOptions: {
+            target: ts.ScriptTarget.ES2022,
+            module: ts.ModuleKind.ESNext,
+          },
+        }).outputText,
+      };
+    return next(url, context);
+  },
+  resolve(specifier, context, next) {
+    try {
+      return next(specifier, context);
+    } catch (error) {
+      if (
+        error.code === "ERR_MODULE_NOT_FOUND" &&
+        specifier.startsWith(".") &&
+        !/\.[cm]?[jt]sx?$/u.test(specifier)
+      )
+        return next(specifier + ".ts", context);
+      throw error;
+    }
+  },
+});
+const { AccountCommands, subscribeAuthorityScope } =
+  await import("../apps/desktop/src/accounts/commands.ts");
+
+const limits = { password_min_characters: 15, password_max_characters: 128 };
+
+test("a person is shown by their display name, else their login name", () => {
+  assert.equal(staffLabel({ login_name: "lan.nguyen" }), "lan.nguyen");
+  assert.equal(
+    staffLabel({ login_name: "lan.nguyen", display_name: null }),
+    "lan.nguyen",
+  );
+  assert.equal(
+    staffLabel({ login_name: "lan.nguyen", display_name: "  " }),
+    "lan.nguyen",
+  );
+  assert.equal(
+    staffLabel({ login_name: "lan.nguyen", display_name: " Nguyễn Lan " }),
+    "Nguyễn Lan",
+  );
+});
+
+test("a display name is NFC, trimmed, one line and at most 80 characters", () => {
+  const name = "Trần Thị Bé";
+  assert.deepEqual(displayNameDraft(`  ${name.normalize("NFD")} `), {
+    value: name,
+    problem: null,
+  });
+  assert.deepEqual(displayNameDraft("   "), { value: null, problem: null });
+  assert.deepEqual(displayNameDraft(""), { value: null, problem: null });
+  // Eighty characters counted as people see them, not as UTF-16 units.
+  assert.equal(displayNameDraft("😀".repeat(80)).problem, null);
+  for (const bad of [
+    "a".repeat(81),
+    "Hai\ndòng",
+    `Tên${String.fromCodePoint(0x202e)}đảo`,
+    `Tên${String.fromCodePoint(0x2028)}dòng`,
+    `Tên${String.fromCodePoint(0x200b)}x`,
+    `Tên${String.fromCodePoint(0x07)}`,
+    "Tên\ud800",
+  ])
+    assert.deepEqual(displayNameDraft(bad), {
+      value: null,
+      problem: DISPLAY_NAME_PROBLEM,
+    });
+});
+
+test("a new password follows the policy and is typed twice", () => {
+  const good = "SYNTHETIC mật khẩu đủ dài";
+  assert.equal(passwordProblem(good, good, limits), null);
+  assert.equal(
+    passwordProblem("short", "short", limits),
+    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+  );
+  assert.equal(
+    passwordProblem("x".repeat(129), "x".repeat(129), limits),
+    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+  );
+  assert.equal(
+    passwordProblem(`${good}\ud800`, `${good}\ud800`, limits),
+    "Mật khẩu cần từ 15 đến 128 ký tự hợp lệ.",
+  );
+  assert.equal(
+    passwordProblem(good, `${good}x`, limits),
+    "Hai mật khẩu chưa khớp.",
+  );
+  // Fifteen emoji are fifteen characters, as the server counts them.
+  const emoji = "😀".repeat(15);
+  assert.equal(passwordProblem(emoji, emoji, limits), null);
+});
+
+test("each session says what it is and why it ended", () => {
+  const view = (state, end_reason = null, current = false) => ({
+    state,
+    end_reason,
+    current,
+  });
+  assert.equal(
+    sessionStateLabel(view("active", null, true)),
+    "Phiên bạn đang dùng",
+  );
+  assert.equal(sessionStateLabel(view("active")), "Đang mở");
+  assert.equal(sessionStateLabel(view("expired")), "Đã hết hạn");
+  assert.equal(
+    sessionStateLabel(view("ended", "password_reset")),
+    "Đã kết thúc · Đặt lại mật khẩu",
+  );
+  assert.equal(
+    sessionStateLabel(view("ended", null)),
+    "Đã kết thúc · Không ghi lý do",
+  );
+  assert.deepEqual(
+    [
+      "logout",
+      "revoked",
+      "password_reset",
+      "password_change",
+      "account_changed",
+      "replaced",
+      "restore",
+    ].map(endReasonLabel),
+    [
+      "Đăng xuất",
+      "Đã thu hồi",
+      "Đặt lại mật khẩu",
+      "Đổi mật khẩu",
+      "Đổi vai trò hoặc trạng thái",
+      "Thay bằng phiên mới",
+      "Khôi phục bản sao lưu",
+    ],
+  );
+  // Only another live session can be revoked here; one's own session ends by signing out.
+  assert.equal(revocable(view("active")), true);
+  assert.equal(revocable(view("active", null, true)), false);
+  assert.equal(revocable(view("expired")), false);
+  assert.equal(revocable(view("ended", "logout")), false);
+});
+
+test("results and refusals are worded for the administrator", () => {
+  assert.equal(
+    resetDoneText("Nguyễn Lan"),
+    "Đã đặt lại mật khẩu cho Nguyễn Lan. Mọi phiên của người này đã đóng.",
+  );
+  assert.equal(
+    revokedText(2, "Nguyễn Lan"),
+    "Đã thu hồi 2 phiên của Nguyễn Lan.",
+  );
+  assert.equal(
+    revokedText(0, "Nguyễn Lan"),
+    "Người này không có phiên nào đang mở.",
+  );
+  assert.equal(
+    staffRefusalText(403, "STAFF_SELF_ACCESS_DENIED", "reset"),
+    "Không thể làm thao tác này với chính tài khoản của bạn.",
+  );
+  assert.equal(
+    staffRefusalText(404, "STAFF_NOT_FOUND", "revoke"),
+    "Không tìm thấy tài khoản này. Tải lại danh sách.",
+  );
+  assert.equal(
+    staffRefusalText(409, "REVISION_CONFLICT", "reset"),
+    "Tài khoản đã thay đổi. Tải lại danh sách rồi mở lại hộp thoại.",
+  );
+  assert.match(
+    staffRefusalText(422, "PASSWORD_POLICY", "reset"),
+    /chính sách/u,
+  );
+  assert.match(staffRefusalText(422, "INPUT_INVALID", "save"), /tên hiển thị/u);
+  assert.match(
+    staffRefusalText(422, "STAFF_INPUT_INVALID", "save"),
+    /tên hiển thị/u,
+  );
+  // A create refused for its password is not blamed on the display name.
+  const policy = staffRefusalText(422, "PASSWORD_POLICY", "save");
+  assert.match(policy, /Mật khẩu/u);
+  assert.doesNotMatch(policy, /tên hiển thị/u);
+  assert.equal(staffRefusalText(422, "SOMETHING_ELSE", "save"), null);
+  // The save keeps its own wording for a revision conflict; others fall through.
+  assert.equal(staffRefusalText(409, "REVISION_CONFLICT", "save"), null);
+  assert.equal(staffRefusalText(403, "ACCESS_DENIED", "revoke"), null);
+});
+
+test("a session list that cannot be read says why", () => {
+  assert.equal(
+    sessionsReadProblem(404, "STAFF_NOT_FOUND"),
+    "Không tìm thấy tài khoản này. Tải lại danh sách.",
+  );
+  assert.match(sessionsReadProblem(403, "ACCESS_DENIED"), /chưa có quyền/u);
+  assert.match(sessionsReadProblem(401, "AUTH_REQUIRED"), /Đăng nhập lại/u);
+  for (const status of [null, 500, 503])
+    assert.equal(
+      sessionsReadProblem(status, null),
+      "Chưa tải được danh sách phiên. Kiểm tra kết nối rồi chọn “Tải lại”.",
+    );
+  assert.deepEqual(revokeOneText(204), {
+    text: "Đã thu hồi phiên.",
+    alert: false,
+  });
+  assert.equal(revokeOneText(403).text, "Bạn chưa có quyền thu hồi phiên này.");
+  assert.match(revokeOneText(null).text, /Chưa xác nhận/u);
+  assert.match(revokeOneText(503).text, /Chưa xác nhận/u);
+  assert.match(revokeOneText(409).text, /Chưa thu hồi được/u);
+  assert.match(REVOKE_ALL_UNCERTAIN, /Thử lại thao tác/u);
+});
+
+test("the reset dialog says the user must set a new password on next sign-in", () => {
+  const recruiter = resetWarnings("recruiter");
+  assert.equal(recruiter.length, 2);
+  assert.match(recruiter[1], /bắt buộc phải đặt mật khẩu mới/u);
+  const admin = resetWarnings("admin");
+  assert.equal(admin.length, 3);
+  assert.match(admin[2], /quản trị viên/u);
+});
+
+test("display names refuse private-use, unassigned and stacked marks", () => {
+  for (const bad of [
+    `Tên${String.fromCodePoint(0xe000)}`,
+    `Tên${String.fromCodePoint(0x0600)}`,
+    `x${"\u0301".repeat(5)}`,
+  ])
+    assert.equal(displayNameDraft(bad).problem, DISPLAY_NAME_PROBLEM);
+  assert.equal(displayNameDraft(`x${"\u0301".repeat(4)}`).problem, null);
+  assert.equal(displayNameDraft(`\u00a0Nguyễn Lan\u3000`).value, "Nguyễn Lan");
+});
+
+/** A staff API that answers each command path from a queue, and the session it serves. */
+async function staffServer(run) {
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60000).toISOString(),
+  };
+  const seen = [];
+  const answers = [];
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      seen.push({
+        method: request.method,
+        url: request.url,
+        key: request.headers["idempotency-key"] ?? null,
+        body: text ? JSON.parse(text) : null,
+      });
+      const [status, body] = answers.shift() ?? [500, { code: "UNEXPECTED" }];
+      response.statusCode = status;
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify(body));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-accounts",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert(
+    session.accept(session.ticket(), {
+      token: "synthetic-private-test-token",
+      identity,
+    }),
+  );
+  try {
+    await run({ commands: new AccountCommands(session), seen, answers });
+  } finally {
+    session.clear();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+const base = {
+  user_id: randomUUID(),
+  login_name: "lan.nguyen",
+  role: "recruiter",
+  active: true,
+  revision: 3,
+  display_name: "Nguyễn Lan",
+};
+
+test("an uncertain reset is retried with the same key and body", () =>
+  staffServer(async ({ commands, seen, answers }) => {
+    const password = "SYNTHETIC mật khẩu đặt lại";
+    const command = commands.begin({ kind: "reset", base }, password);
+    assert(command);
+    // One command at a time.
+    assert.equal(commands.begin({ kind: "revoke-all", base }, ""), null);
+    answers.push([503, { code: "DATABASE_UNAVAILABLE" }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, { kind: "uncertain" });
+    assert.equal(commands.command, command);
+    answers.push([200, { ...base, revision: 4 }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, {
+      kind: "committed",
+      record: { ...base, revision: 4 },
+      revoked: null,
+    });
+    assert.equal(seen.length, 2);
+    for (const call of seen) {
+      assert.equal(call.method, "POST");
+      assert.equal(call.url, `/staff/v1/users/${base.user_id}/password`);
+      assert.equal(call.key, command.key);
+      assert.deepEqual(call.body, { password, expected_revision: 3 });
+    }
+    // The password does not outlive the answer.
+    assert.equal(command.request, null);
+    commands.acknowledge(command);
+    assert.equal(commands.command, null);
+  }));
+
+test("revoke-all sends no body and reads the count back", () =>
+  staffServer(async ({ commands, seen, answers }) => {
+    const command = commands.begin({ kind: "revoke-all", base }, "");
+    answers.push([200, { user_id: base.user_id, revoked: 2 }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, {
+      kind: "committed",
+      record: null,
+      revoked: 2,
+    });
+    assert.deepEqual(seen, [
+      {
+        method: "POST",
+        url: `/staff/v1/users/${base.user_id}/sessions/revoke`,
+        key: command.key,
+        body: null,
+      },
+    ]);
+    commands.acknowledge(command);
+    // A refusal is final: no retry is kept.
+    const again = commands.begin({ kind: "revoke-all", base }, "");
+    answers.push([409, { code: "IDEMPOTENCY_CONFLICT" }]);
+    await commands.send(again);
+    assert.deepEqual(again.outcome, {
+      kind: "rejected",
+      status: 409,
+      code: "IDEMPOTENCY_CONFLICT",
+    });
+    assert.equal(again.request, null);
+    assert.notEqual(again.key, command.key);
+  }));
+
+test("an emptied display name is sent as null, a new one normalised", () =>
+  staffServer(async ({ commands, seen, answers }) => {
+    const edit = commands.begin(
+      {
+        kind: "edit",
+        base,
+        role: "recruiter",
+        active: true,
+        displayName: "   ",
+      },
+      "",
+    );
+    answers.push([200, { ...base, revision: 4, display_name: null }]);
+    await commands.send(edit);
+    commands.acknowledge(edit);
+    const create = commands.begin(
+      {
+        kind: "create",
+        login: "synthetic-new",
+        role: "recruiter",
+        displayName: ` ${"Trần Bé".normalize("NFD")} `,
+      },
+      "SYNTHETIC mật khẩu tạo mới",
+    );
+    answers.push([200, { ...base, user_id: randomUUID(), revision: 1 }]);
+    await commands.send(create);
+    assert.deepEqual(
+      seen.map((call) => [call.url, call.body]),
+      [
+        [
+          `/staff/v1/users/${base.user_id}`,
+          {
+            expected_revision: 3,
+            role: "recruiter",
+            active: true,
+            display_name: null,
+          },
+        ],
+        [
+          "/staff/v1/users",
+          {
+            login_name: "synthetic-new",
+            role: "recruiter",
+            password: "SYNTHETIC mật khẩu tạo mới",
+            display_name: "Trần Bé",
+          },
+        ],
+      ],
+    );
+    // A display name the server would refuse is never sent.
+    commands.acknowledge(create);
+    assert.equal(
+      commands.begin(
+        {
+          kind: "edit",
+          base,
+          role: "recruiter",
+          active: true,
+          displayName: `Tên${String.fromCodePoint(0x202e)}`,
+        },
+        "",
+      ),
+      null,
+    );
+    assert.equal(seen.length, 2);
+  }));
+
+test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on logout", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  let liveIdentity = { ...identity };
+  let adminRevision = 1;
+  const recruiterId = randomUUID();
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push({ method: request.method, url: request.url });
+    response.setHeader("Content-Type", "application/json");
+    if (request.url === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: liveIdentity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 50,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (request.url === "/staff/v1/users") {
+      response.end(
+        JSON.stringify([
+          {
+            user_id: identity.user_id,
+            login_name: identity.login_name,
+            role: "admin",
+            active: true,
+            revision: adminRevision,
+            display_name: "Quản trị viên",
+          },
+          {
+            user_id: recruiterId,
+            login_name: "lan.nguyen",
+            role: "recruiter",
+            active: true,
+            revision: 3,
+            display_name: "Nguyễn Lan",
+          },
+        ]),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, {
+      token: "synthetic-workspace-token",
+      identity,
+    }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Phiên bản 1") &&
+        view.text().includes("lan.nguyen"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/access").length, 1);
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/users").length, 1);
+
+    // Same-scope identity update (e.g. self password change) must keep list rendered and refresh.
+    adminRevision = 2;
+    liveIdentity = { ...identity, password_change_required: false };
+    assert.equal(session.updateIdentity(ticket, liveIdentity), true);
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "same-scope updateIdentity must not switch StaffAccounts to error state",
+    );
+    assert.ok(
+      view.text().includes("lan.nguyen"),
+      "same-scope updateIdentity must keep account list rendered",
+    );
+    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(view.text().includes("lan.nguyen"));
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/access").length, 2);
+    assert.equal(seen.filter((c) => c.url === "/staff/v1/users").length, 2);
+
+    // Logout (session.clear) loses authority scope -> clears list and enters error state.
+    session.clear();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+    assert.equal(view.text().includes("lan.nguyen"), false);
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("subscribeAuthorityScope distinguishes same-scope updates from role change, re-login, null scope, and logout", () => {
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-scope",
+    mode: "standalone",
+    origin: "http://127.0.0.1:19999",
+    timeoutMs: 1000,
+  });
+  const events = [];
+  const unsubNull = subscribeAuthorityScope(session, {
+    onSameScope: () => events.push("null:same"),
+    onScopeLost: () => events.push("null:lost"),
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, { token: "synthetic-token", identity }),
+    true,
+  );
+  unsubNull();
+
+  const unsubActive = subscribeAuthorityScope(session, {
+    onSameScope: () => events.push("active:same"),
+    onScopeLost: () => events.push("active:lost"),
+  });
+  assert.equal(
+    session.updateIdentity(ticket, {
+      ...identity,
+      password_change_required: false,
+    }),
+    true,
+  );
+  // Role change within the same ticket changes authorityScope -> must lose scope.
+  assert.equal(
+    session.updateIdentity(ticket, {
+      ...identity,
+      role: "recruiter",
+      password_change_required: false,
+    }),
+    true,
+  );
+  session.clear();
+  // Re-accepting the exact same identity on a new ticket generation -> still scope lost.
+  assert.equal(
+    session.accept(session.ticket(), { token: "synthetic-token-2", identity }),
+    true,
+  );
+  unsubActive();
+  // Further notifications after unsubscribe must not fire.
+  session.clear();
+
+  assert.deepEqual(events, [
+    "null:lost",
+    "active:same",
+    "active:lost",
+    "active:lost",
+    "active:lost",
+  ]);
+});
+
+test("mounted StaffAccounts handles super-hard races: role loss, delayed stale refresh vs logout, and unmount cleanup", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: true,
+  };
+  let liveIdentity = { ...identity };
+  let adminRevision = 1;
+  let holdAccess = null;
+  let accessRelease = null;
+  const server = createServer((request, response) => {
+    const finish = () => {
+      if (response.destroyed || response.writableEnded) return;
+      response.setHeader("Content-Type", "application/json");
+      if (request.url === "/staff/v1/access") {
+        response.end(
+          JSON.stringify({
+            identity: liveIdentity,
+            permissions: ["staff.manage"],
+            assignable_roles: [
+              { value: "admin", label: "Quản trị viên" },
+              { value: "recruiter", label: "Tuyển dụng" },
+            ],
+            constraints: {
+              password_min_characters: 15,
+              password_max_characters: 128,
+              login_min_characters: 3,
+              login_max_characters: 64,
+              login_pattern: "^[a-z0-9._-]+$",
+              page_size: 50,
+              staff_limit: 200,
+            },
+          }),
+        );
+        return;
+      }
+      if (request.url === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: adminRevision,
+              display_name: "Quản trị viên",
+            },
+          ]),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    };
+    if (request.url === "/staff/v1/access" && holdAccess) {
+      const gate = holdAccess;
+      holdAccess = null;
+      gate.arrived();
+      gate.promise.then(finish, finish);
+      return;
+    }
+    finish();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const makeSession = () => {
+    const session = new MemorySessionState({
+      instanceId: identity.instance_id,
+      realmKey: "synthetic-workspace-race",
+      mode: "standalone",
+      origin,
+      timeoutMs: 1000,
+    });
+    const ticket = session.ticket();
+    assert.equal(
+      session.accept(ticket, { token: "synthetic-race-token", identity }),
+      true,
+    );
+    return { session, ticket };
+  };
+
+  try {
+    // 1. Delayed same-scope refresh interrupted by logout must NOT repopulate rows when server replies.
+    {
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 1"));
+        let arrivedResolve;
+        const arrived = new Promise((r) => {
+          arrivedResolve = r;
+        });
+        const release = new Promise((r) => {
+          accessRelease = r;
+        });
+        holdAccess = { arrived: arrivedResolve, promise: release };
+        adminRevision = 99;
+        liveIdentity = { ...identity, password_change_required: false };
+        assert.equal(session.updateIdentity(ticket, liveIdentity), true);
+        await waitWithin(arrived, 2000, "delayed refresh /staff/v1/access");
+        // Logout while refresh is in-flight.
+        session.clear();
+        accessRelease();
+        await view.waitFor(
+          () => view.find((n) => n.props.role === "alert") !== null,
+        );
+        await view.flush();
+        assert.equal(
+          view.find((n) => n.type === "tbody"),
+          null,
+        );
+        assert.equal(view.text().includes("Phiên bản 99"), false);
+      } finally {
+        holdAccess = null;
+        accessRelease?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // 2. Role change inside updateIdentity loses authority scope -> clears table and enters error state.
+    {
+      adminRevision = 5;
+      liveIdentity = { ...identity };
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 5"));
+        assert.equal(
+          session.updateIdentity(ticket, {
+            ...identity,
+            role: "recruiter",
+            password_change_required: false,
+          }),
+          true,
+        );
+        await view.waitFor(
+          () => view.find((n) => n.props.role === "alert") !== null,
+        );
+        assert.equal(
+          view.find((n) => n.type === "tbody"),
+          null,
+        );
+        assert.equal(view.text().includes("Phiên bản 5"), false);
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // 3. Rapid burst of same-scope updates + unmount with in-flight request cleans up with zero errors.
+    {
+      adminRevision = 10;
+      liveIdentity = { ...identity };
+      const { session, ticket } = makeSession();
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() => view.text().includes("Phiên bản 10"));
+        adminRevision = 11;
+        liveIdentity = { ...identity, password_change_required: false };
+        session.updateIdentity(ticket, liveIdentity);
+        adminRevision = 12;
+        session.updateIdentity(ticket, liveIdentity);
+        await view.waitFor(() => view.text().includes("Phiên bản 12"));
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+
+        // Unmount while a third refresh is in-flight, then resolve server and clear session.
+        let arrivedResolve;
+        const arrived = new Promise((r) => {
+          arrivedResolve = r;
+        });
+        const release = new Promise((r) => {
+          accessRelease = r;
+        });
+        holdAccess = { arrived: arrivedResolve, promise: release };
+        adminRevision = 13;
+        session.updateIdentity(ticket, liveIdentity);
+        await waitWithin(
+          arrived,
+          2000,
+          "third in-flight refresh /staff/v1/access",
+        );
+        view.unmount();
+        accessRelease();
+        session.clear();
+        await Promise.resolve();
+      } finally {
+        holdAccess = null;
+        accessRelease?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+function waitWithin(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Timed out after ${ms}ms waiting for ${label}`)),
+        ms,
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles pagination cleanly across same-scope updateIdentity", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiter1 = randomUUID();
+  const recruiter2 = randomUUID();
+  let adminRevision = 1;
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 2,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (url.pathname === "/staff/v1/users") {
+      const after = url.searchParams.get("after");
+      if (!after) {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: adminRevision,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiter1,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: 3,
+              display_name: "Nguyễn Lan",
+            },
+          ]),
+        );
+      } else {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: recruiter2,
+              login_name: "minh.tran",
+              role: "recruiter",
+              active: true,
+              revision: 1,
+              display_name: "Trần Minh",
+            },
+          ]),
+        );
+      }
+      return;
+    }
+    if (url.pathname === `/staff/v1/users/${recruiter1}/sessions`) {
+      response.end(
+        JSON.stringify({
+          user_id: recruiter1,
+          sessions: [],
+          as_of: new Date().toISOString(),
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace-draft",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  const ticket = session.ticket();
+  assert.equal(
+    session.accept(ticket, { token: "synthetic-draft-token", identity }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    // Load page 2 via pagination button.
+    const loadMoreBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tải thêm tài khoản",
+    );
+    assert.equal(loadMoreBtn.props.disabled, false);
+    loadMoreBtn.props.onClick();
+    await view.waitFor(() => view.text().includes("minh.tran"));
+
+    // 1. Open Edit dialog with unsaved displayName draft, trigger same-scope updateIdentity.
+    const editBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+    );
+    editBtn.props.onClick();
+    await view.flush();
+    const displayInput = view.findAll((n) => n.type === "input")[1];
+    displayInput.props.onChange({ target: { value: "Bản nháp chưa lưu" } });
+    await view.flush();
+
+    adminRevision = 2;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "same-scope refresh must not flash alert while Edit dialog is open",
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "Edit dialog must stay open",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Bản nháp chưa lưu",
+      "unsaved Edit draft must survive same-scope refresh",
+    );
+    // Close Edit dialog.
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // 2. Open ResetDialog with typed password draft, trigger same-scope updateIdentity.
+    const resetBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Đặt lại mật khẩu cho Nguyễn Lan",
+    );
+    resetBtn.props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[0]
+      .props.onChange({ target: { value: "SYNTHETIC nháp mật khẩu 01" } });
+    await view.flush();
+
+    adminRevision = 3;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 3"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "ResetDialog must stay open",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[0].props.value,
+      "SYNTHETIC nháp mật khẩu 01",
+      "unsaved ResetDialog draft must survive same-scope refresh",
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // 3. Open SessionsDialog, trigger same-scope updateIdentity -> stays open without alert.
+    const sessionsBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Xem phiên đăng nhập của Nguyễn Lan",
+    );
+    sessionsBtn.props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Không có phiên nào đang mở"),
+    );
+    adminRevision = 4;
+    assert.equal(session.updateIdentity(ticket, { ...identity }), true);
+    await view.waitFor(() => view.text().includes("Phiên bản 4"));
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(
+      view.find((n) => n.type === "dialog"),
+      "SessionsDialog must stay open across same-scope refresh",
+    );
+    // Pagination button re-enabled for reloading page 2 cleanly.
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Tải thêm tài khoản")
+        .props.disabled,
+      false,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

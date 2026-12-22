@@ -7,7 +7,9 @@ row; reports and the CSV never see an estimate.
 
 from __future__ import annotations
 
+import copy
 import csv
+import hashlib
 import io
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -17,21 +19,25 @@ from uuid import uuid4
 
 import psycopg
 import pytest
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
+from psycopg.types.json import Jsonb
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from role_business_fixture import create_candidate
 from test_ai_proposal_sql import (
+    RUNNER,
+    SECRET,
     claim,
     complete,
     create_job,
+    fail_job,
     proposal,
     runtime,
     staff_call,
     store_upload,
 )
-from test_assessments import write
-from test_phase12_backend import (
+from test_application_migration import migrate, migration_revision
+from test_applications import (
     APPLICATIONS,
     Recruitment,
     approved_position,
@@ -39,14 +45,14 @@ from test_phase12_backend import (
     refusal,
     setup_recruitment,
 )
-from test_phase12_migration import migrate, migration_revision
+from test_assessments import write
 
 RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 to 0057 came after 0054).
-HEAD = "0059_privacy_fence"
+# The database's head: the ACL snapshot below is taken there (0055 to 0064 came after 0054).
+HEAD = "0064_password_change"
 
 
 @pytest.fixture
@@ -241,6 +247,128 @@ def test_board_separates_confirmed_scores_from_ai_estimates(recruitment: Recruit
     assert all("total" not in x and "recommendation" not in x for x in result["items"])
 
 
+# The demo rubric's weights; the fixture's one criterion keeps its key and opens the list.
+QUARTERS: tuple[tuple[str, str, str, dict[str, Any] | None], ...] = (
+    ("practice", "Kinh nghiệm thực hành", "30", {"kind": "minimum_level", "level": 3}),
+    ("sql", "SQL", "25", None),
+    ("docker", "Docker", "25", {"kind": "evidence_present"}),
+    ("english", "Tiếng Anh", "20", None),
+)
+
+
+def approve_quarters_rubric(r: Recruitment) -> dict[str, Any]:
+    """Staff approve a four-criterion rubric (30/25/25/20, a minimum level on the first) for
+    the position; runs and applications opened from now on use it."""
+    p = r.position
+    base = f"/staff/v1/companies/{p['company_id']}/positions/{p['position_id']}/rubric-definitions"
+    definition = checked(
+        r.workspace.client.get(f"{base}/{p['rubric_definition_id']}", headers=r.admin.headers())
+    )["definition"]
+    template = definition["criteria"][0]
+    definition["title"] = "SYNTHETIC rubric, four criteria"
+    definition["criteria"] = [
+        copy.deepcopy(template)
+        | {"key": key, "title": title, "weight": weight, "mandatory": mandatory}
+        for key, title, weight, mandatory in QUARTERS
+    ]
+    body: dict[str, Any] = {
+        "expected_revision": p["position_revision"],
+        "previous_id": p["rubric_definition_id"],
+        "status": "draft",
+        "definition": definition,
+        "reviewed_warnings": [],
+    }
+    draft = checked(r.workspace.client.post(base, headers=r.admin.headers(), json=body), 201)
+    body.update(
+        expected_revision=draft["position_revision"],
+        previous_id=draft["rubric"]["id"],
+        status="approved",
+        reviewed_warnings=[f"SEMANTIC_REVIEW:{key}" for key, *_ in QUARTERS],
+    )
+    approved = checked(r.workspace.client.post(base, headers=r.admin.headers(), json=body), 201)
+    r.position = {
+        **p,
+        "position_revision": approved["position_revision"],
+        "rubric_definition_id": approved["rubric"]["id"],
+    }
+    rubric: dict[str, Any] = approved["rubric"]
+    return rubric
+
+
+def quarters_proposal(**levels: int | None) -> dict[str, Any]:
+    """A valid proposal for the four-criterion rubric; a criterion not named is Unknown."""
+    body = proposal(3)
+    known, unknown = proposal(3)["criteria"][0], proposal(None)["criteria"][0]
+    body["criteria"] = [
+        copy.deepcopy(known if levels.get(key) is not None else unknown)
+        | {"criterion_key": key, "level": levels.get(key)}
+        for key, *_ in QUARTERS
+    ]
+    return body
+
+
+def estimate_keys(row: dict[str, Any]) -> tuple[bool, bool, bool]:
+    return (
+        row["ai_estimate"] is not None,
+        row["ai_partial_estimate"] is not None,
+        row["ai_coverage"] is not None,
+    )
+
+
+def test_board_estimates_on_the_criteria_the_ai_knew(recruitment: Recruitment) -> None:
+    r = recruitment
+    approve_quarters_rubric(r)
+    run = checked(open_run(r), 201)["run"]["id"]
+    partly = apply(r, "Lý Thị Một Phần (hư cấu)")
+    thin = apply(r, "Mai Văn Ít Rõ (hư cấu)")
+    blank = apply(r, "Hà Thị Chưa Rõ (hư cấu)")
+    full = apply(r, "Tô Văn Đủ (hư cấu)")
+    for application, levels in (
+        (partly, {"practice": 5, "docker": 4, "english": 4}),  # 75%: 330/75
+        (thin, {"practice": 5}),  # one criterion: no number
+        (blank, {}),
+        (full, {"practice": 2, "sql": 5, "docker": 1, "english": 4}),
+    ):
+        checked(add(r, run, application))
+        job = create_job(r, application)["job"]
+        claim(r, job["id"])
+        complete(r, job["id"], quarters_proposal(**levels))
+    result = board(r, run)
+
+    row = row_of(result, partly)
+    assert estimate_keys(row) == (False, True, True)
+    assert row["ai_partial_estimate"] == {
+        "kind": "ai_partial_estimate",
+        "proposal_id": row["ai_proposal"]["id"],
+        "value": "4.40",
+        "exact_value": "4.4",
+    }
+    coverage = row["ai_coverage"]
+    assert (coverage["known"], coverage["weighted"]) == (3, 4)
+    assert (coverage["known_weight_percent"], coverage["exact_share"]) == (75, "0.75")
+    assert coverage["unknown"] == [{"key": "sql", "title": "SQL"}]
+    assert coverage["mandatory_unknown"] == []
+    row = row_of(result, thin)
+    assert estimate_keys(row) == (False, False, True)
+    assert row["ai_coverage"]["known"] == 1
+    # Docker's rule asks for evidence: Unknown there is a mandatory note too.
+    assert [n["key"] for n in row["ai_coverage"]["mandatory_unknown"]] == ["docker"]
+    row = row_of(result, blank)
+    assert estimate_keys(row) == (False, False, True)
+    assert row["ai_coverage"]["known"] == 0
+    assert [n["key"] for n in row["ai_coverage"]["mandatory_unknown"]] == ["practice", "docker"]
+    assert result["partial_rule"] == {"min_known": 2, "min_share": "1/2", "min_weight_percent": 50}
+    row = row_of(result, full)
+    assert estimate_keys(row) == (True, False, True)
+    assert set(row["ai_estimate"]) == {"kind", "proposal_id", "total", "exact_total"}
+    assert row["ai_coverage"]["mandatory_below"] == [
+        {"key": "practice", "title": "Kinh nghiệm thực hành", "level": 2, "minimum": 3}
+    ]
+    for item in result["items"]:
+        assert "recommendation" not in (item["ai_partial_estimate"] or {})
+        assert "total" not in (item["ai_partial_estimate"] or {})
+
+
 def test_a_proposal_from_a_replaced_cv_or_an_older_job_never_estimates(
     recruitment: Recruitment,
 ) -> None:
@@ -344,6 +472,332 @@ def test_board_follows_current_visibility(recruitment: Recruitment) -> None:
     assert [x["application_id"] for x in board(r, run)["items"]] == [app_id(kept)]
 
 
+# --- Board v3 (0060) against v2 and integrity_board_v1 ---------------------------------------
+
+OLD_READS = "cv.screening_board_v2(uuid,cv.digest),cv.integrity_board_v1(uuid,cv.digest)"
+
+
+def parser_digest_of(r: Recruitment) -> str:
+    from test_integrity_signals import parser_digest
+
+    return parser_digest(r)
+
+
+def board_reads(r: Recruitment, run: str) -> tuple[Any, Any, Any]:
+    """screening_board_v3, screening_board_v2 and integrity_board_v1 of one run, read in one
+    staff transaction as the API reads. The runtime lost the two older reads in 0060: they
+    are granted back for the call only."""
+    with r.workspace.connect() as db:
+        db.execute("SET ROLE cv_guard")
+        db.execute(f"GRANT EXECUTE ON FUNCTION {OLD_READS} TO cv_runtime")
+    try:
+        definition = parser_digest_of(r)
+        with runtime(r, r.recruiter.token) as db:
+            found = [
+                db.execute(
+                    f"SELECT cv.{name}(%s,%s::cv.digest)",  # noqa: S608 - fixed names
+                    (run, definition),
+                ).fetchone()
+                for name in ("screening_board_v3", "screening_board_v2", "integrity_board_v1")
+            ]
+            db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            db.execute("SELECT cv.auth_validate_transaction()")
+    finally:
+        with r.workspace.connect() as db:
+            db.execute("SET ROLE cv_guard")
+            db.execute(f"REVOKE EXECUTE ON FUNCTION {OLD_READS} FROM cv_runtime")
+    v3, v2, keys = (row[0] if row is not None else None for row in found)
+    return v3, v2, keys
+
+
+def assert_board_v3_matches_v2(r: Recruitment, run: str) -> list[dict[str, Any]]:
+    """v3 is v2 plus each row's `integrity_key`, which lists integrity_board_v1's entries."""
+    v3, v2, keys = board_reads(r, run)
+    outside = ("items", "as_of")
+    assert {k: v for k, v in v3.items() if k not in outside} == {
+        k: v for k, v in v2.items() if k not in outside
+    }
+    assert all("integrity_key" in item for item in v3["items"])
+    assert [{k: v for k, v in item.items() if k != "integrity_key"} for item in v3["items"]] == v2[
+        "items"
+    ]
+    assert [
+        {"application_id": item["application_id"], **item["integrity_key"]}
+        for item in v3["items"]
+        if item["integrity_key"] is not None
+    ] == keys
+    items: list[dict[str, Any]] = v3["items"]
+    return items
+
+
+def parse_attempt(
+    r: Recruitment,
+    intent: Any,
+    state: str,
+    *,
+    late: bool = False,
+    saved: str | None = None,
+    error: str | None = None,
+) -> None:
+    """A parse attempt of an upload under the API's parser and, when `saved` is given, the
+    stored extraction it left (its result says `saved`)."""
+    definition = parser_digest_of(r)
+    with r.workspace.connect() as db:
+        if saved is not None:
+            db.execute(
+                "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,"
+                "content_digest,definition_digest,result_digest,result) "
+                "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,i.content_digest,%s,%s,%s "
+                "FROM cv.file_intent i WHERE i.id=%s",
+                (
+                    definition,
+                    hashlib.sha256(f"{intent}:{saved}".encode()).hexdigest(),
+                    Jsonb({"state": saved}),
+                    intent,
+                ),
+            )
+        db.execute(
+            "INSERT INTO cv.staff_pdf_parse_attempt(tenant_id,scope_id,instance_id,id,"
+            "document_id,document_revision,actor_id,session_id,definition_digest,deadline,"
+            "state,error_code,closed_at) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,%s,i.storage_document_id,"
+            "i.revision,%s,%s,%s,now()+%s::interval,%s,%s,"
+            "CASE WHEN %s='running' THEN NULL ELSE now() END "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (
+                uuid4(),
+                r.recruiter.user,
+                uuid4(),
+                definition,
+                "-1 minute" if late else "1 minute",
+                state,
+                error,
+                state,
+                intent,
+            ),
+        )
+
+
+def completed_job(r: Recruitment, application: dict[str, Any], body: Any) -> str:
+    job = create_job(r, application)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], body)
+    return str(job["id"])
+
+
+def test_board_v3_matches_v2(recruitment: Recruitment) -> None:
+    """Every CV state, AI job state, proposal source and confirmation the board shows, read by
+    v3 and by v2 with integrity_board_v1 on the same database: the same rows, in the same
+    order, with the same keys and values, and v3's integrity keys are the hint keys. Then the
+    rows hidden from staff, and a rescore run on a newer rubric with pinned jobs."""
+    from test_integrity_signals import CV, extract
+
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    rows: dict[str, dict[str, Any]] = {}
+
+    def row(name: str) -> dict[str, Any]:
+        rows[name] = apply(r, f"Ứng viên {name} (hư cấu)")
+        checked(add(r, run, rows[name]))
+        return rows[name]
+
+    row("không có CV")
+    reserve(r, row("đang tải"))
+    store_upload(r, row("chờ kiểm tra"), storage_invalidated_at=datetime.now(UTC))
+    store_upload(r, row("chưa đọc"))
+    for name, state, late, saved, error in (
+        ("đang đọc", "running", False, None, None),
+        ("bị ngắt", "running", True, None, None),
+        ("đọc lỗi", "failed", False, None, "PDF_EXTRACTION_FAILED"),
+        ("đọc một phần", "ready", False, "partial", None),
+        ("không đọc được", "ready", False, "unreadable", None),
+        ("mất bản đọc", "ready", False, None, None),
+    ):
+        parse_attempt(r, store_upload(r, row(name)), state, late=late, saved=saved, error=error)
+    signals = row("có gợi ý")
+    extract(r, store_upload(r, signals, "a" * 64), CV, "a" * 64)
+    create_job(r, row("AI chờ"))
+    claim(r, create_job(r, row("AI đang đọc"))["job"]["id"])
+    failed = create_job(r, row("AI lỗi"))["job"]["id"]
+    claim(r, failed)
+    fail_job(r, failed, "AI_TIMEOUT")
+    completed_job(r, row("AI xong"), proposal(4))
+    completed_job(r, row("AI chưa rõ"), proposal(None))
+    older = row("AI cũ hơn")
+    completed_job(r, older, proposal(3))
+    create_job(r, older)
+    replaced = row("CV mới")
+    completed_job(r, replaced, proposal(5))
+    store_upload(r, replaced, "c" * 64)
+    gone = row("CV đã gỡ")
+    completed_job(r, gone, proposal(2))
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.file_intent SET storage_removed_at=now() WHERE scope_id="
+            "(SELECT scope_id FROM cv.application WHERE id=%s)",
+            (app_id(gone),),
+        )
+    confirmed = row("đã chấm")
+    completed_job(r, confirmed, proposal(4))
+    checked(write(r, confirmed, 2), 201)
+    archived, withdrawn = row("lưu trữ"), row("rút đồng ý")
+
+    items = assert_board_v3_matches_v2(r, run)
+    assert len(items) == len(rows)
+    by_name = {
+        name: next(i for i in items if i["application_id"] == app_id(a)) for name, a in rows.items()
+    }
+    assert [
+        by_name[n]["document"]["upload"] for n in ("không có CV", "đang tải", "chờ kiểm tra")
+    ] == ["none", "receiving", "held"]
+    assert [
+        by_name[n]["document"]["extraction"]
+        for n in ("chưa đọc", "đang đọc", "bị ngắt", "đọc lỗi", "đọc một phần", "không đọc được")
+    ] == ["pending", "running", "failed", "failed", "partial", "unreadable"]
+    assert by_name["mất bản đọc"]["document"]["extraction_error"] == "EXTRACTION_SOURCE_UNAVAILABLE"
+    assert by_name["có gợi ý"]["integrity_key"] is not None
+    assert by_name["mất bản đọc"]["integrity_key"] is None
+    assert [
+        by_name[n]["ai_job"]["state"] for n in ("AI chờ", "AI đang đọc", "AI lỗi", "AI xong")
+    ] == [
+        "queued",
+        "running",
+        "failed",
+        "completed",
+    ]
+    assert by_name["AI cũ hơn"]["ai_job"]["state"] == "queued"
+    assert [
+        by_name[n]["ai_proposal"]["source_state"] for n in ("AI xong", "CV mới", "CV đã gỡ")
+    ] == [
+        "current",
+        "replaced",
+        "unavailable",
+    ]
+    assert by_name["đã chấm"]["assessment"]["total"] == "2.00"
+
+    # Hidden from staff: an archived candidate, a withdrawn consent.
+    for application, action, reason in (
+        (archived, "archive", "Lưu trữ để so hai bảng (hư cấu)."),
+        (withdrawn, "withdraw", "Ứng viên rút đồng ý (hư cấu)"),
+    ):
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{application['application']['candidate_id']}/{action}",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": reason},
+            )
+        )
+    items = assert_board_v3_matches_v2(r, run)
+    assert {i["application_id"] for i in items} == {
+        app_id(a) for a in rows.values() if a not in (archived, withdrawn)
+    }
+
+    # A rescore run on a newer rubric: the applications stay pinned to the older one, so each
+    # has a pinned job and an assessment on another rubric; one also has a job on the run's.
+    approve_quarters_rubric(r)
+    assert board_reads(r, run)[0]["newer_rubric"] is not None
+    assert_board_v3_matches_v2(r, run)
+    rescored = checked(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(),
+            json={"title": "Chấm lại để so hai bảng (hư cấu)"},
+        ),
+        201,
+    )["run"]["id"]
+    staff_call(
+        r,
+        "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
+        (
+            app_id(rows["AI xong"]),
+            rescored,
+            uuid4(),
+            RUNNER,
+            hashlib.sha256(SECRET).hexdigest(),
+        ),
+    )
+    items = assert_board_v3_matches_v2(r, rescored)
+    pinned = next(i for i in items if i["application_id"] == app_id(rows["AI xong"]))
+    assert pinned["ai_job"]["state"] == "queued" and pinned["pinned_job"]["state"] == "completed"
+    assert next(i for i in items if i["application_id"] == app_id(confirmed))["assessment"]
+
+
+def item_state(r: Recruitment, run: str, application: str, headers: Any = None) -> Any:
+    return r.workspace.client.get(
+        f"{RUNS}/{run}/items/{application}",
+        headers=r.recruiter.headers() if headers is None else headers,
+    )
+
+
+def test_item_state_is_the_intakes_view_of_one_board_row(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    plain = apply(r, "Lê Văn Một Dòng (hư cấu)")
+    read = apply(r, "Phạm Thị Đã Đọc (hư cấu)")
+    outside = apply(r, "Võ Văn Ngoài Lượt (hư cấu)")
+    for application in (plain, read):
+        checked(add(r, run, application))
+    completed_job(r, read, proposal(4))
+
+    def jobs_of(row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "application_id": row["application_id"],
+            "rubric_matches_run": row["rubric_matches_run"],
+            "ai_job": row["ai_job"],
+            "pinned_job": row["pinned_job"],
+        }
+
+    shown = board(r, run)
+    for application in (plain, read):
+        state = checked(item_state(r, run, app_id(application)))
+        assert set(state) == {"run_id", "item", "as_of"} and state["run_id"] == run
+        assert state["item"] == jobs_of(row_of(shown, application))
+        # Nothing about the person: no name, no contact, no estimate.
+        assert set(state["item"]) == {
+            "application_id",
+            "rubric_matches_run",
+            "ai_job",
+            "pinned_job",
+        }
+    # Not in the run: no row, as on the board.
+    assert checked(item_state(r, run, app_id(outside)))["item"] is None
+    assert checked(item_state(r, run, str(uuid4())))["item"] is None
+    refusal(item_state(r, str(uuid4()), app_id(read)), 404, "SCREENING_NOT_FOUND")
+    assert r.workspace.client.get(f"{RUNS}/{run}/items/{app_id(read)}").status_code == 401
+
+    # Pinned to an older rubric in a rescore run: the pinned job, as the board shows it.
+    approve_quarters_rubric(r)
+    rescored = checked(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(),
+            json={"title": "Chấm lại một dòng (hư cấu)"},
+        ),
+        201,
+    )["run"]["id"]
+    state = checked(item_state(r, rescored, app_id(read)))["item"]
+    assert state == jobs_of(row_of(board(r, rescored), read))
+    assert state["rubric_matches_run"] is False and state["ai_job"] is None
+    assert state["pinned_job"]["state"] == "completed"
+
+    # Archived: gone from the board and from the item read alike.
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{read['application']['candidate_id']}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Lưu trữ để kiểm tra một dòng (hư cấu)."},
+        )
+    )
+    assert checked(item_state(r, run, app_id(read)))["item"] is None
+    assert [x["application_id"] for x in board(r, run)["items"]] == [app_id(plain)]
+    # The read needs candidate.read, like the board.
+    with r.workspace.connect() as db:
+        body = db.execute(
+            "SELECT pg_get_functiondef('cv.screening_item_state_v1(uuid,uuid)'::regprocedure)"
+        ).fetchone()
+    assert body is not None and "staff_require_v2('candidate.read')" in body[0]
+
+
 def test_erasing_a_scope_deletes_its_items(recruitment: Recruitment) -> None:
     r = recruitment
     run = checked(open_run(r), 201)["run"]["id"]
@@ -419,6 +873,25 @@ def test_reports_and_csv_never_see_a_run_or_an_estimate(recruitment: Recruitment
     assert report_rows(r) == before_rows and report_csv_table(r) == before_csv
     (row,) = before_rows
     assert row["assessment"] is None and row["score_group"] == "insufficient"
+
+
+def test_reports_and_csv_never_see_a_partial_estimate(recruitment: Recruitment) -> None:
+    """The printed report (PDF) is drawn from the same report rows, so it never sees one."""
+    r = recruitment
+    approve_quarters_rubric(r)
+    partly = apply(r, "Lý Văn Báo Cáo (hư cấu)")
+    job = create_job(r, partly)["job"]
+    claim(r, job["id"])
+    complete(r, job["id"], quarters_proposal(practice=5, docker=4, english=4))
+    before_rows, before_csv = report_rows(r), report_csv_table(r)
+    run = checked(open_run(r), 201)["run"]["id"]
+    checked(add(r, run, partly))
+    assert row_of(board(r, run), partly)["ai_partial_estimate"]["value"] == "4.40"
+    rows, table = report_rows(r), report_csv_table(r)
+    assert rows == before_rows and table == before_csv
+    text = repr(rows) + repr(table)
+    for word in ("ai_partial_estimate", "ai_coverage", "4.40", "4.4"):
+        assert word not in text
 
 
 def cv_pdf(*lines: bytes) -> bytes:
@@ -521,18 +994,27 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
         assert migration_revision(w) == HEAD
         with w.connect() as db:
             assert acl_snapshot(db) == head
-            # The API reads the board 0056 added; the 0054 board is no longer granted.
+            # The API reads the board and the item state 0060 added; no older board, and no
+            # internal part of v3, is granted.
             assert db.execute(
-                "SELECT has_schema_privilege('cv_guard','cv','CREATE'),"
-                "has_function_privilege('cv_runtime','cv.screening_board_v2(uuid,cv.digest)',"
-                "'EXECUTE'),"
-                "has_function_privilege('cv_public','cv.screening_board_v2(uuid,cv.digest)',"
-                "'EXECUTE'),"
-                "has_function_privilege('cv_runtime',"
-                "'cv.screening_document_v1(uuid,uuid,cv.digest)','EXECUTE'),"
-                "has_function_privilege('cv_runtime','cv.screening_board_v1(uuid,cv.digest)',"
-                "'EXECUTE')"
-            ).fetchone() == (False, True, False, False, False)
+                "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
+            ).fetchone() == (False,)
+            for name, granted in (
+                ("screening_board_v3(uuid,cv.digest)", True),
+                ("screening_item_state_v1(uuid,uuid)", True),
+                ("screening_board_v2(uuid,cv.digest)", False),
+                ("screening_board_v1(uuid,cv.digest)", False),
+                ("screening_board_rows_v1(uuid,cv.screening_run,cv.digest)", False),
+                ("screening_document_v1(uuid,uuid,cv.digest)", False),
+                ("screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)", False),
+                ("integrity_board_v1(uuid,cv.digest)", False),
+            ):
+                assert db.execute(
+                    "SELECT has_function_privilege('cv_runtime',%s,'EXECUTE'),"
+                    "has_function_privilege('cv_public',%s,'EXECUTE'),"
+                    "has_function_privilege('cv_probe',%s,'EXECUTE')",
+                    (f"cv.{name}",) * 3,
+                ).fetchone() == (granted, False, False), name
             # Every new SECURITY DEFINER function is guard-owned with a fixed search_path.
             assert db.execute(
                 "SELECT count(*) FROM pg_proc WHERE pronamespace='cv'::regnamespace "

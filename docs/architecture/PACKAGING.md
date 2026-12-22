@@ -30,7 +30,10 @@ Hai lớp, mỗi lớp một việc:
 
 1. **Vỏ Rust (Tauri)** chỉ làm những việc Python không làm được: một bản duy nhất, Job Object, cửa
    sổ chờ và cửa sổ chính, chèn cấu hình client, bề mặt IPC tối thiểu, hộp thoại lỗi gốc của
-   Windows. Vỏ chỉ bật **một** tiến trình con.
+   Windows. Vỏ chỉ giữ **một** tiến trình con chạy suốt phiên (`python -m cv_api.standalone run`).
+   Ngoài ra vỏ bật tiến trình con riêng cho từng việc rồi để nó tự kết thúc: xem, kiểm, tìm, nhập
+   hoặc tải mô hình; tạo và kiểm bản sao lưu; ghi yêu cầu khôi phục, và chạy khôi phục ở lần mở kế
+   tiếp trước khi bật `run` (`apps/desktop/src-tauri/src/jobs.rs`, `models.rs`, `backups.rs`).
 2. **Lệnh `python -m cv_api.standalone run`** (Python riêng của ứng dụng, nằm trong wheel) giữ toàn
    bộ vòng đời: dựng và khởi động cụm PostgreSQL, tạo role, chạy migration, cấu hình cài đặt, sinh
    cấu hình API, bật API làm tiến trình con, theo dõi API và PostgreSQL, cấp bằng chứng thiết lập
@@ -339,7 +342,10 @@ Hai PR riêng.
   đều không migrate, nên dữ liệu còn nguyên như bản cũ ghi.
 - Chỉ giữ một bản; lần nâng cấp sau thay bản trước. Bản sao chứa dữ liệu cá nhân nên không được nằm
   lâu: nó bị xóa khi đã đủ 7 ngày, hoặc khi có một lần xóa ứng viên xảy ra sau lúc tạo bản sao (để
-  không còn tệp nào có thể làm sống lại người đã bị xóa). Việc kiểm này chạy ở mỗi lần khởi động,
+  không còn tệp nào có thể làm sống lại người đã bị xóa), hoặc khi quản trị viên xóa một tin nhắn
+  hay một thông báo sau lúc đó (từ migration 0061: phiên bản trước 0061 không đọc được dòng hàng
+  rào loại này, nên không khôi phục được bản sao nữa; quy tắc giữ đơn giản và áp cho cả các lần
+  nâng cấp sau). Việc kiểm này chạy ở mỗi lần khởi động,
   mỗi phút khi ứng dụng đang mở (trình giám sát `run`), và lúc đóng ứng dụng. Thư mục `backups` có
   danh sách quyền riêng, chỉ cho tài khoản Windows này.
 - Bản này chỉ để khôi phục tại chỗ, bằng `restore --pre-upgrade` (bên dưới), và chỉ khi phiên bản
@@ -382,7 +388,8 @@ Hai PR riêng.
   cụm thứ hai: `pg_restore` vào cơ sở dữ liệu tạm `cv_manager_restore` của cụm đang có rồi đổi tên
   hai cơ sở dữ liệu trong một giao dịch; dữ liệu cũ nằm ở `cv_manager_previous` cho tới khi dữ liệu
   mới được xác nhận. Xác nhận gồm: migrate lên revision của bản đang cài, kiểm kho tài liệu là của
-  bản cài này, **áp lại mọi lần xóa, rút đồng ý và thu hồi chính sách** của nhật ký sống và của bản
+  bản cài này, **áp lại mọi lần xóa, rút đồng ý, thu hồi chính sách và mọi tin nhắn, thông báo
+  quản trị viên đã xóa** của nhật ký sống và của bản
   chép nhật ký trong bản sao lưu, chấm dứt mọi phiên đăng nhập, rồi mới chép từ bản sao lưu những
   tài liệu dữ liệu mới còn cần mà kho đang thiếu. Kho tài liệu sống không bị ghi gì trước khi xác
   nhận; sau đó các tệp được đưa vào kho và mọi tệp dữ liệu mới không nhắc tới (tải lên sau thời
@@ -435,7 +442,7 @@ Lệnh in các dòng tiến độ rồi một dòng JSON kết quả; từ chố
 - Nhật ký hàng rào (`erasure-journal.jsonl`) chỉ chứa loại, mã cơ quan, mã đối tượng và thời điểm;
   không có tên, liên hệ, khóa tệp hay nội dung. Đó vẫn là dữ liệu cá nhân đã bí danh hóa (ghép với
   một bản sao lưu cũ thì chỉ ra một người), và nó cho biết có bao nhiêu lần xóa, rút đồng ý, thu
-  hồi và vào lúc nào. Nó được giữ chỉ để áp lại lên các bản sao cũ hơn.
+  hồi, xóa tin nhắn, xóa thông báo và vào lúc nào. Nó được giữ chỉ để áp lại lên các bản sao cũ hơn.
 - Đưa cả thư mục dữ liệu về trạng thái cũ bằng công cụ ngoài ứng dụng (System Restore, Previous
   Versions, chép đè thư mục) thì cơ sở dữ liệu và nhật ký cùng quay lại; ứng dụng không phát hiện
   được.
@@ -479,9 +486,26 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 ## 14. Vận hành
 
 - Một nguồn phiên bản duy nhất (`release.json`), hiện ở màn hình đăng nhập và trong tên tệp bộ cài.
-- Log: `postgresql.log` đổi tệp khi quá 5 MiB; log API và log của các lệnh nằm trong `logs\`; không
-  chứa mật khẩu hay câu lệnh SQL (đã kiểm thử phần mật khẩu). Kế hoạch: bài khói chạy một lượt AI và
-  một yêu cầu lỗi với chuỗi đánh dấu trong CV rồi quét `logs\` và `tmp\`.
+- Log: `postgresql.log` và `api.log` đổi tệp khi quá 5 MiB, xét lúc cơ sở dữ liệu hay API khởi động;
+  log API và log của các lệnh nằm trong `logs\`; không chứa mật khẩu hay câu lệnh SQL (đã kiểm thử
+  phần mật khẩu). Mọi dòng log của tiến trình API, lỗi của AI runner và `standalone-error.log` đi
+  qua `cv_foundation.safe_logging`: một exception chỉ được ghi bằng tên loại, mã (mã dự án,
+  SQLSTATE, errno/winerror, status) và khung gọi (tệp, dòng, hàm), không bao giờ `str(exception)`,
+  vì lỗi pydantic/FastAPI trích giá trị đầu vào, lỗi psycopg trích dòng DETAIL và `OSError` trích
+  tên tệp. Uvicorn không có cấu hình log riêng (`log_config=None`), nên dòng "Exception in ASGI
+  application" cũng đi qua bộ định dạng đó; `ClosedModel` đặt `hide_input_in_errors`. stderr của
+  `pg_dump`/`pg_restore` chỉ giữ các dòng của chính chương trình, bỏ DETAIL/CONTEXT/câu lệnh; mỗi
+  dòng bị cắt tại dấu ngoặc đầu tiên mở một giá trị, thay bằng `"?"` (tên đối tượng SQL viết thường
+  đứng sau `table`, `constraint`, `column`... được giữ). Vì không biết giá trị kết thúc ở đâu (có
+  thể chứa dấu ngoặc và xuống dòng), sau một giá trị hay một dòng bị bỏ thì chỉ giữ dòng có chữ cố
+  định (`while PROCESSING TOC:`, `warning: errors ignored on restore: N`;
+  `standalone/tool_log.py`). Hai chương trình chạy với `LANGUAGE`, `LC_MESSAGES`, `LANG` bằng `C`
+  để in tiếng Anh: Windows tiếng Đức hay tiếng Pháp sẽ dịch thông báo, đặt giá trị trong `« »` và
+  in `Detail:`, bộ lọc không đọc được. Chạy qua đường dẫn 8.3 (thư mục cài có tên không phải
+  ASCII), `pg_restore.exe` tự xưng `PG_RES~2`; `tool_log` biết tên đó và ghi lại thành `pg_restore`.
+  `tests/python/test_safe_logging.py` kiểm bằng chuỗi đánh dấu (uvicorn thật, AI runner,
+  `standalone-error.log`, `pg_restore`). Còn lại: bài khói chạy một lượt AI với runtime thật rồi
+  quét `tmp\` (log của llama-server).
 - Hướng dẫn: dữ liệu nằm đâu, cảnh báo SmartScreen (không ký số), phần mềm diệt vi-rút, ô xóa dữ
   liệu khi gỡ.
 
@@ -494,7 +518,8 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 2. **Bản portable.** Chạy được trên một máy, nhưng thư mục dữ liệu không mang sang máy khác (kho tài
    liệu ghim theo NTFS, bí mật DPAPI theo người dùng). Đề nghị: làm sau bộ cài, và ghi rõ giới hạn
    này; hoặc hoãn hẳn.
-3. **Quên mật khẩu quản trị viên.** Hiện không có đường đặt lại. Đề nghị: lệnh đặt lại cục bộ do vỏ
+3. **Quên mật khẩu quản trị viên.** Từ migration 0062, một quản trị viên khác đặt lại được. Nơi chỉ
+   có một quản trị viên thì vẫn không có đường đặt lại. Đề nghị: lệnh đặt lại cục bộ do vỏ
    gọi (migration mới, ghi nhật ký kiểm toán, đóng mọi phiên), dựa trên nguyên tắc tài khoản Windows
    là chủ dữ liệu; hoặc ghi rõ là không khôi phục được.
 4. **Giấy phép**: mô hình d1-3B (LFM) và DLL CUDA của NVIDIA không do dự án phân phối (người dùng tự

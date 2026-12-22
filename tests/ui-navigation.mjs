@@ -122,6 +122,26 @@ test("comparison links keep the position and two to four applications", () => {
   // Other pages never carry a comparison.
   assert.deepEqual(compare("#review/a").applicationIds, []);
 });
+test("support chat deep links decode thread id and guard malformed escaping", () => {
+  assert.deepEqual(read("#support").page, "support");
+  assert.equal(read("#support").supportThreadId, null);
+  const target = read("#support/user-abc%2F1");
+  assert.equal(target.page, "support");
+  assert.equal(target.supportThreadId, "user-abc/1");
+  const malformed = read("#support/%E0%A4%A");
+  assert.equal(malformed.page, "support");
+  assert.equal(malformed.supportThreadId, null);
+  assert.equal(read("#announcements").page, "announcements");
+  for (const h of [
+    "#overview/ignored",
+    "#companies/c-1",
+    "#candidates/cand-1",
+    "#review/app-1",
+    "#announcements/ann-1",
+  ]) {
+    assert.equal(read(h).supportThreadId, null);
+  }
+});
 test("skip link focuses the current main without changing the route", () => {
   const code = declaration(
     "packages/ui/src/reference/skip-to-content.tsx",

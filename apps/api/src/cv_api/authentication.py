@@ -21,12 +21,17 @@ from cv_foundation.auth_contracts import (
     InstanceStatus,
     LoginRequest,
     LoginResult,
+    PasswordLimits,
     PolicyActivate,
     PolicyRecord,
     PolicyRevoke,
     StaffCreate,
     StaffIdentity,
+    StaffPasswordChange,
+    StaffPasswordReset,
     StaffRecord,
+    StaffSessionList,
+    StaffSessionsRevoked,
     StaffUpdate,
 )
 from cv_foundation.database import Database, PersistenceError, Transaction
@@ -160,7 +165,14 @@ class Authentication:
     def status(self) -> InstanceStatus:
         with self.transaction() as tx:
             result = self.descriptor(tx)
-        return result
+        return result.model_copy(
+            update={
+                "password_limits": PasswordLimits(
+                    password_min_characters=self.policy.password_min_characters,
+                    password_max_characters=self.policy.password_max_characters,
+                )
+            }
+        )
 
     def bootstrap(self, body: BootstrapCreate, proof: str) -> None:
         if self.settings.realm != "local":
@@ -229,8 +241,18 @@ class Authentication:
                 # NULL arrives only after every account check passed: the session limit.
                 limited = row is not None and row[0] is None
                 if row and row[0]:
-                    result = LoginResult(token=proof, identity=StaffIdentity.model_validate(row[0]))
-                    tx.execute("SELECT cv.auth_bind(%s,%s)", (body.instance_id, proof))
+                    identity = StaffIdentity.model_validate(row[0])
+                    result = LoginResult(
+                        token=proof,
+                        identity=identity,
+                        password_change_required=identity.password_change_required,
+                    )
+                    if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
+                        tx.execute(
+                            "SELECT cv.auth_bind_restricted_v1(%s,%s)", (body.instance_id, proof)
+                        )
+                    else:
+                        tx.execute("SELECT cv.auth_bind(%s,%s)", (body.instance_id, proof))
                     tx.validate_constraints()
                     tx.execute("SELECT cv.auth_validate_transaction()")
         if result is None:
@@ -253,19 +275,46 @@ class Authentication:
     def staff(self, proof: str, *, administration: bool = False) -> Iterator[Transaction]:
         if self.database is None:
             raise AuthenticationError("AUTH_DENIED")
+        try:
+            with self.transaction() as tx:
+                instance = self.descriptor(tx)
+                self.configuration(tx)
+                if administration and self._procedure_available(tx, "cv.auth_lock_installation()"):
+                    # Take the write lock first; never upgrade auth_bind's shared lock.
+                    tx.execute("SELECT cv.auth_lock_installation()")
+                tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
+                yield tx
+                tx.validate_constraints()
+                tx.execute("SELECT cv.auth_validate_transaction()")
+        except PersistenceError as error:
+            if str(error) == "PASSWORD_CHANGE_REQUIRED":
+                raise AuthenticationError("PASSWORD_CHANGE_REQUIRED") from None
+            raise
+
+    @contextmanager
+    def staff_restricted(
+        self, proof: str, *, administration: bool = False
+    ) -> Iterator[Transaction]:
+        if self.database is None:
+            raise AuthenticationError("AUTH_DENIED")
         with self.transaction() as tx:
             instance = self.descriptor(tx)
             self.configuration(tx)
             if administration and self._procedure_available(tx, "cv.auth_lock_installation()"):
                 # Take the write lock first; never upgrade auth_bind's shared lock.
                 tx.execute("SELECT cv.auth_lock_installation()")
-            tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
+            if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
+                tx.execute(
+                    "SELECT cv.auth_bind_restricted_v1(%s,%s)", (instance.instance_id, proof)
+                )
+            else:
+                tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
             yield tx
             tx.validate_constraints()
             tx.execute("SELECT cv.auth_validate_transaction()")
 
     def current(self, proof: str) -> StaffIdentity:
-        with self.staff(proof) as tx:
+        with self.staff_restricted(proof) as tx:
             row = tx.execute("SELECT cv.auth_current()").fetchone()
             if row is None:
                 raise AuthenticationError("AUTH_DENIED")
@@ -298,10 +347,60 @@ class Authentication:
     def logout(self, proof: str) -> None:
         with self.transaction() as tx:
             instance = self.descriptor(tx)
-            tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
+            if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
+                tx.execute(
+                    "SELECT cv.auth_bind_restricted_v1(%s,%s)", (instance.instance_id, proof)
+                )
+            else:
+                tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
             tx.validate_constraints()
             tx.execute("SELECT cv.auth_logout()")
             # No response/caller work after self-revocation and before commit.
+
+    def change_password(self, proof: str, key: UUID, body: StaffPasswordChange) -> StaffIdentity:
+        current_pw = body.current_password.get_secret_value()
+        new_pw = body.new_password.get_secret_value()
+        # Transaction 1: bind restricted session, validate new password, check idempotency,
+        # and commit attempt counters before Argon2id runs outside any DB lock.
+        with self.staff_restricted(proof, administration=True) as tx:
+            self.passwords.validate(new_pw)
+            if new_pw == current_pw:
+                raise AuthenticationError("PASSWORD_UNCHANGED")
+            fingerprint = self._fingerprint(
+                tx, {"current_password": current_pw, "new_password": new_pw}
+            )
+            row = tx.execute(
+                "SELECT cv.staff_password_change_begin_v1(%s,%s)", (key, fingerprint)
+            ).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("AUTH_DENIED")
+            begin: dict[str, Any] = row[0]
+        if begin.get("replayed") is True:
+            return StaffIdentity.model_validate(begin["result"])
+        if not begin.get("admitted"):
+            raise AuthenticationError("PASSWORD_CHANGE_THROTTLED")
+        candidate = begin.get("credential")
+        observed_hash = candidate["credential_hash"] if isinstance(candidate, dict) else None
+        # Argon2id runs with no database transaction or lock held.
+        valid = self.passwords.verify(observed_hash, current_pw)
+        if not valid:
+            raise AuthenticationError("CURRENT_PASSWORD_INVALID")
+        credential = self.passwords.hash(new_pw)
+        # Transaction 2: persist new hash if observed_hash still matches, clear
+        # password_change_required, and end other live sessions.
+        with self.staff_restricted(proof, administration=True) as tx:
+            row = tx.execute(
+                "SELECT cv.staff_password_change_v1(%s,%s,%s,%s)",
+                (key, fingerprint, observed_hash, credential),
+            ).fetchone()
+            if row is None:
+                raise AuthenticationError("AUTH_DENIED")
+            if row[0] is None:
+                raise AuthenticationError("CURRENT_PASSWORD_INVALID")
+            if not isinstance(row[0], dict):
+                raise AuthenticationError("AUTH_DENIED")
+            result = StaffIdentity.model_validate(row[0])
+        return result
 
     def revoke(self, proof: str, session_id: UUID) -> None:
         with self.staff(proof) as tx:
@@ -330,6 +429,10 @@ class Authentication:
             # A keyed digest makes password-containing retry payloads non-dictionary-searchable.
             secret = self.configuration(tx)
             payload = body.model_dump(mode="json")
+            # A request without a display name keeps the command identity it had before 0062,
+            # and an update without one keeps the stored name.
+            if "display_name" not in body.model_fields_set:
+                payload.pop("display_name")
             if isinstance(body, StaffCreate):
                 value = body.password.get_secret_value()
                 self.passwords.validate(value)
@@ -352,6 +455,66 @@ class Authentication:
             ).fetchone()
             if row is None:
                 raise PersistenceError("DATABASE_UNAVAILABLE")
+            result = StaffRecord.model_validate(row[0])
+        return result
+
+    def _fingerprint(self, tx: Transaction, payload: dict[str, Any]) -> str:
+        """Keyed digest of a command payload: a payload holding a password is not a
+        dictionary oracle for whoever reads the receipt."""
+        return hmac.new(
+            self.configuration(tx),
+            json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+    def list_sessions(self, proof: str, user_id: UUID) -> StaffSessionList:
+        with self.staff(proof) as tx:
+            row = tx.execute("SELECT cv.staff_sessions_v1(%s)", (user_id,)).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
+            result = StaffSessionList.model_validate(row[0])
+        return result
+
+    def revoke_sessions(self, proof: str, key: UUID, user_id: UUID) -> StaffSessionsRevoked:
+        with self.staff(proof, administration=True) as tx:
+            fingerprint = self._fingerprint(tx, {"user_id": str(user_id)})
+            row = tx.execute(
+                "SELECT cv.staff_sessions_revoke_v1(%s,%s,%s)", (user_id, key, fingerprint)
+            ).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
+            result = StaffSessionsRevoked.model_validate(row[0])
+        return result
+
+    def reset_password(
+        self, proof: str, key: UUID, user_id: UUID, body: StaffPasswordReset
+    ) -> StaffRecord:
+        # The database decides again; this only spares a refused caller the Argon2 cost.
+        access = self.access(proof)
+        if "staff.manage" not in access.permissions:
+            raise AuthenticationError("ACCESS_DENIED")
+        if access.identity.user_id == user_id:
+            raise AuthenticationError("STAFF_SELF_ACCESS_DENIED")
+        value = body.password.get_secret_value()
+        self.passwords.validate(value)
+        # Hashed with no transaction open, so the installation write lock is not held
+        # during Argon2; the hash is made exactly as account creation makes it.
+        credential = self.passwords.hash(value)
+        with self.staff(proof, administration=True) as tx:
+            fingerprint = self._fingerprint(
+                tx,
+                {
+                    "user_id": str(user_id),
+                    "expected_revision": body.expected_revision,
+                    "password": value,
+                },
+            )
+            row = tx.execute(
+                "SELECT cv.staff_password_reset_v1(%s,%s,%s,%s,%s)",
+                (user_id, key, fingerprint, body.expected_revision, credential),
+            ).fetchone()
+            if row is None or not isinstance(row[0], dict):
+                raise AuthenticationError("ACCESS_DENIED")
             result = StaffRecord.model_validate(row[0])
         return result
 

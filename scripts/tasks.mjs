@@ -162,6 +162,8 @@ switch (task) {
     run(process.execPath, ["tests/session-state.mjs"]);
     run(process.execPath, ["tests/quality-ci.mjs"]);
     run(process.execPath, ["tests/presentation.mjs"]);
+    run(process.execPath, ["tests/ui-tokens.mjs"]);
+    run(process.execPath, ["tests/ui-components.mjs"]);
     run(process.execPath, ["tests/runtime.mjs"]);
     run(process.execPath, ["tests/integrity-labels.mjs"]);
     run(process.execPath, ["tests/timeline-view.mjs"]);
@@ -169,9 +171,17 @@ switch (task) {
     run(process.execPath, ["tests/fairness-view.mjs"]);
     run(process.execPath, ["tests/erasure-view.mjs"]);
     run(process.execPath, ["tests/report-print.mjs"]);
+    run(process.execPath, ["tests/ui-rubric-health.mjs"]);
     run(process.execPath, ["tests/first-run-setup.mjs"]);
     run(process.execPath, ["tests/models-view.mjs"]);
     run(process.execPath, ["tests/backup-view.mjs"]);
+    run(process.execPath, ["tests/ui-notifications.mjs"]);
+    run(process.execPath, ["tests/ui-quick-position.mjs"]);
+    run(process.execPath, ["tests/ui-support.mjs"]);
+    run(process.execPath, ["tests/ui-announcements.mjs"]);
+    run(process.execPath, ["tests/ui-unread-polling.mjs"]);
+    run(process.execPath, ["tests/staff-accounts-view.mjs"]);
+    run(process.execPath, ["tests/password-change-view.mjs"]);
     run(process.execPath, ["scripts/clients.mjs", "check"]);
     break;
   case "auth:check":

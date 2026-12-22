@@ -6,8 +6,9 @@ cv_manager_previous until the new data is proven. Proving it is what `prepare` d
 database (roles, migration to this version, the document store), plus what a restore needs:
 
     the document store's binding     the restored data must name this store
-    the privacy fence                every erasure, withdrawal and revocation of the live journal
-                                     and of the backup's journal copy is applied again, before
+    the privacy fence                every erasure, withdrawal, revocation and administrator's
+                                     delete of a message or announcement in the live journal
+                                     and in the backup's journal copy is applied again, before
                                      any document is copied
     sessions                         every sign-in of the restored data is ended
     documents                        the files the restored data still needs and the store
@@ -67,6 +68,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import ENGLISH, tool_log
 
 RESTORING, PREVIOUS, FAILED = "cv_manager_restore", "cv_manager_previous", "cv_manager_failed"
 PHASES = ("staging", "swapped", "confirmed", "reinitializing")
@@ -1031,16 +1033,19 @@ def _copy_dump(work: _Run) -> Path:
 
 
 def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str:
-    """Run a PostgreSQL program as the cluster administrator; its output, or RESTORE_FAILED."""
+    """Run a PostgreSQL program as the cluster administrator; its output, or RESTORE_FAILED.
+    Its stderr reaches logs/<name>.log without the server's DETAIL and CONTEXT lines, which
+    hold the values of a row that failed to load (tool_log)."""
     import subprocess
 
     environment = {
         **os.environ,
+        **ENGLISH,
         "PGPASSWORD": password,
         "PGREQUIREAUTH": "scram-sha-256",
         "PGCONNECT_TIMEOUT": "10",
     }
-    with (layout.logs / f"{name}.log").open("w", encoding="utf-8") as log:
+    with tool_log(layout, name) as log:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool(name)), *arguments],
             check=False,
@@ -1126,7 +1131,8 @@ def _prove(work: _Run) -> None:
         report("check")
         # A session signed out after the backup must not become valid again.
         connection.execute(
-            "UPDATE cv.staff_session SET revoked_at=clock_timestamp() WHERE revoked_at IS NULL"
+            "UPDATE cv.staff_session SET revoked_at=clock_timestamp(), end_reason='restore' "
+            "WHERE revoked_at IS NULL"
         )
         # The key of staff command receipts travels in the backup, which leaves the locked data
         # folder; the receipts themselves do not (backup.COMMAND_RECEIPTS). The restored data

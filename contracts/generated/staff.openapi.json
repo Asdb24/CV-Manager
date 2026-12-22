@@ -43,6 +43,60 @@
         "title": "AiAssessmentLatest",
         "type": "object"
       },
+      "AiCoverage": {
+        "additionalProperties": false,
+        "description": "How much of the run's rubric the AI proposal knew: `known` of the `weighted` criteria\n(weight above 0), holding `known_weight_percent` (rounded down) and exactly `exact_share`\nof the weight. Titles are the run's rubric's.",
+        "properties": {
+          "exact_share": {
+            "title": "Exact Share",
+            "type": "string"
+          },
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "known_weight_percent": {
+            "title": "Known Weight Percent",
+            "type": "integer"
+          },
+          "mandatory_below": {
+            "items": {
+              "$ref": "#/components/schemas/MandatoryBelow"
+            },
+            "title": "Mandatory Below",
+            "type": "array"
+          },
+          "mandatory_unknown": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionNote"
+            },
+            "title": "Mandatory Unknown",
+            "type": "array"
+          },
+          "unknown": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionNote"
+            },
+            "title": "Unknown",
+            "type": "array"
+          },
+          "weighted": {
+            "title": "Weighted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "known",
+          "weighted",
+          "known_weight_percent",
+          "exact_share",
+          "unknown",
+          "mandatory_unknown",
+          "mandatory_below"
+        ],
+        "title": "AiCoverage",
+        "type": "object"
+      },
       "AiCriterionProposal": {
         "additionalProperties": false,
         "description": "One criterion's explanation card (AI_CV_Intelligence_PRD_Chi_Tiet.md, 13.6): the\nevidence (quotes), the reason (explanation_vi) and what the criterion names that the CV\ndoes not show yet, such as time, role, scale or results (missing_vi, empty when the CV\nshows all of it).",
@@ -323,6 +377,38 @@
         "title": "AiJobCounts",
         "type": "object"
       },
+      "AiPartialEstimate": {
+        "additionalProperties": false,
+        "description": "The AI proposal's levels averaged by weight over the criteria it knew, when some\nweighted criteria are Unknown (\"Chưa rõ\"). Unknown is in neither sum, never 0. Not a score,\nnot a total, not confirmed by staff; no recommendation; never stored or exported.",
+        "properties": {
+          "exact_value": {
+            "title": "Exact Value",
+            "type": "string"
+          },
+          "kind": {
+            "const": "ai_partial_estimate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "proposal_id",
+          "value",
+          "exact_value"
+        ],
+        "title": "AiPartialEstimate",
+        "type": "object"
+      },
       "AiProposal": {
         "additionalProperties": false,
         "properties": {
@@ -527,6 +613,283 @@
           "kind"
         ],
         "title": "AiQuote",
+        "type": "object"
+      },
+      "AnnouncementCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "AnnouncementCreate",
+        "type": "object"
+      },
+      "AnnouncementCursor": {
+        "additionalProperties": false,
+        "description": "Where a page of announcements ended: the last one's `created_at` and `id`. Sent back as\n`before_at` and `before_id`, it asks for the older ones after it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "id"
+        ],
+        "title": "AnnouncementCursor",
+        "type": "object"
+      },
+      "AnnouncementDeletion": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "replayed"
+        ],
+        "title": "AnnouncementDeletion",
+        "type": "object"
+      },
+      "AnnouncementList": {
+        "additionalProperties": false,
+        "description": "Announcements newest first; `next_before` is set exactly when `has_more` and asks for\nthe next page.",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnouncementCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "has_more",
+          "next_before"
+        ],
+        "title": "AnnouncementList",
+        "type": "object"
+      },
+      "AnnouncementReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "login_name": {
+            "title": "Login Name",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "recruiter"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "login_name",
+          "role",
+          "read_at"
+        ],
+        "title": "AnnouncementReceipt",
+        "type": "object"
+      },
+      "AnnouncementReceipts": {
+        "additionalProperties": false,
+        "description": "Every active account but the author, those who have not read it first.",
+        "properties": {
+          "announcement_id": {
+            "format": "uuid",
+            "title": "Announcement Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementReceipt"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "announcement_id",
+          "items"
+        ],
+        "title": "AnnouncementReceipts",
+        "type": "object"
+      },
+      "AnnouncementRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_login_name": {
+            "title": "Author Login Name",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "read_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Count"
+          },
+          "recipient_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Count"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "author_id",
+          "author_login_name",
+          "created_at",
+          "archived_at",
+          "read_at",
+          "read_count",
+          "recipient_count"
+        ],
+        "title": "AnnouncementRecord",
+        "type": "object"
+      },
+      "AnnouncementResult": {
+        "additionalProperties": false,
+        "properties": {
+          "announcement": {
+            "$ref": "#/components/schemas/AnnouncementRecord"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "announcement",
+          "replayed"
+        ],
+        "title": "AnnouncementResult",
         "type": "object"
       },
       "ApplicationConstraints": {
@@ -1556,6 +1919,16 @@
             "title": "Added At",
             "type": "string"
           },
+          "ai_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ai_estimate": {
             "anyOf": [
               {
@@ -1570,6 +1943,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_partial_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiPartialEstimate"
               },
               {
                 "type": "null"
@@ -3596,6 +3979,151 @@
         "title": "CriterionDefinition",
         "type": "object"
       },
+      "CriterionHealthRow": {
+        "additionalProperties": false,
+        "description": "Per-criterion raw counts plus purely descriptive observations.",
+        "properties": {
+          "ai_compared_count": {
+            "minimum": 0.0,
+            "title": "Ai Compared Count",
+            "type": "integer"
+          },
+          "ai_confirmed_count": {
+            "minimum": 0.0,
+            "title": "Ai Confirmed Count",
+            "type": "integer"
+          },
+          "ai_overridden_count": {
+            "minimum": 0.0,
+            "title": "Ai Overridden Count",
+            "type": "integer"
+          },
+          "ai_overridden_unknown_count": {
+            "minimum": 0.0,
+            "title": "Ai Overridden Unknown Count",
+            "type": "integer"
+          },
+          "assessed_count": {
+            "minimum": 0.0,
+            "title": "Assessed Count",
+            "type": "integer"
+          },
+          "criterion_key": {
+            "title": "Criterion Key",
+            "type": "string"
+          },
+          "criterion_title": {
+            "title": "Criterion Title",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "enum": [
+                "HIGH_UNKNOWN",
+                "LOW_DISCRIMINATION",
+                "FREQUENT_MANDATORY_FAIL"
+              ],
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "hints_vi": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hints Vi",
+            "type": "array"
+          },
+          "level_histogram": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "title": "Level Histogram",
+            "type": "object"
+          },
+          "mandatory_fail_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Fail Count",
+            "type": "integer"
+          },
+          "mandatory_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "minimum_level",
+                  "evidence_present"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandatory Kind"
+          },
+          "mandatory_pass_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Pass Count",
+            "type": "integer"
+          },
+          "mandatory_unknown_count": {
+            "minimum": 0.0,
+            "title": "Mandatory Unknown Count",
+            "type": "integer"
+          },
+          "unknown_count": {
+            "minimum": 0.0,
+            "title": "Unknown Count",
+            "type": "integer"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "string"
+          }
+        },
+        "required": [
+          "criterion_key",
+          "criterion_title",
+          "weight",
+          "mandatory_kind",
+          "assessed_count",
+          "level_histogram",
+          "unknown_count",
+          "mandatory_pass_count",
+          "mandatory_fail_count",
+          "mandatory_unknown_count",
+          "ai_compared_count",
+          "ai_confirmed_count",
+          "ai_overridden_count",
+          "ai_overridden_unknown_count",
+          "flags",
+          "hints_vi"
+        ],
+        "title": "CriterionHealthRow",
+        "type": "object"
+      },
+      "CriterionNote": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "title": "CriterionNote",
+        "type": "object"
+      },
       "CriterionView": {
         "additionalProperties": false,
         "properties": {
@@ -5095,6 +5623,16 @@
             "title": "Instance Id",
             "type": "string"
           },
+          "password_limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasswordLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "realm": {
             "enum": [
               "local",
@@ -5906,6 +6444,11 @@
           "identity": {
             "$ref": "#/components/schemas/StaffIdentity"
           },
+          "password_change_required": {
+            "default": false,
+            "title": "Password Change Required",
+            "type": "boolean"
+          },
           "token": {
             "title": "Token",
             "type": "string"
@@ -5916,6 +6459,41 @@
           "identity"
         ],
         "title": "LoginResult",
+        "type": "object"
+      },
+      "MandatoryBelow": {
+        "additionalProperties": false,
+        "description": "A mandatory minimum level the AI's proposed level is under. A note for staff only:\nit changes no number and no order.",
+        "properties": {
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "minimum": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Minimum",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "level",
+          "minimum"
+        ],
+        "title": "MandatoryBelow",
         "type": "object"
       },
       "MandatoryCounts": {
@@ -6046,6 +6624,52 @@
           "reason"
         ],
         "title": "Page",
+        "type": "object"
+      },
+      "PartialEstimateRule": {
+        "additionalProperties": false,
+        "description": "PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says\nthe rule the server uses: a partial estimate needs at least `min_known` known criteria\nholding at least `min_share` (exact, as \"1/2\") of the weight, `min_weight_percent` rounded\nup.",
+        "properties": {
+          "min_known": {
+            "title": "Min Known",
+            "type": "integer"
+          },
+          "min_share": {
+            "title": "Min Share",
+            "type": "string"
+          },
+          "min_weight_percent": {
+            "title": "Min Weight Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_known",
+          "min_share",
+          "min_weight_percent"
+        ],
+        "title": "PartialEstimateRule",
+        "type": "object"
+      },
+      "PasswordLimits": {
+        "additionalProperties": false,
+        "properties": {
+          "password_max_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Max Characters",
+            "type": "integer"
+          },
+          "password_min_characters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Password Min Characters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "password_min_characters",
+          "password_max_characters"
+        ],
+        "title": "PasswordLimits",
         "type": "object"
       },
       "PdfLifecycle": {
@@ -8291,6 +8915,115 @@
         "title": "RubricErrorRecord",
         "type": "object"
       },
+      "RubricHealthReport": {
+        "additionalProperties": false,
+        "description": "Staff-facing rubric health summary (raw counts, no AI accuracy metrics).",
+        "properties": {
+          "ai_assisted_count": {
+            "minimum": 0.0,
+            "title": "Ai Assisted Count",
+            "type": "integer"
+          },
+          "ai_disclaimer_vi": {
+            "const": "AI chưa được kiểm định độc lập",
+            "default": "AI chưa được kiểm định độc lập",
+            "title": "Ai Disclaimer Vi",
+            "type": "string"
+          },
+          "applications_count": {
+            "minimum": 0.0,
+            "title": "Applications Count",
+            "type": "integer"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "assessed_count": {
+            "minimum": 0.0,
+            "title": "Assessed Count",
+            "type": "integer"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/CriterionHealthRow"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "min_sample_size": {
+            "title": "Min Sample Size",
+            "type": "integer"
+          },
+          "position_id": {
+            "format": "uuid",
+            "title": "Position Id",
+            "type": "string"
+          },
+          "position_title": {
+            "title": "Position Title",
+            "type": "string"
+          },
+          "rubric_definition_id": {
+            "format": "uuid",
+            "title": "Rubric Definition Id",
+            "type": "string"
+          },
+          "rubric_status": {
+            "enum": [
+              "draft",
+              "approved"
+            ],
+            "title": "Rubric Status",
+            "type": "string"
+          },
+          "rubric_title": {
+            "title": "Rubric Title",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "integer"
+          },
+          "sample_status": {
+            "enum": [
+              "insufficient",
+              "sufficient"
+            ],
+            "title": "Sample Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "company_id",
+          "company_name",
+          "position_id",
+          "position_title",
+          "rubric_definition_id",
+          "rubric_version",
+          "rubric_title",
+          "rubric_status",
+          "applications_count",
+          "assessed_count",
+          "ai_assisted_count",
+          "min_sample_size",
+          "sample_status",
+          "criteria"
+        ],
+        "title": "RubricHealthReport",
+        "type": "object"
+      },
       "RubricQuality": {
         "additionalProperties": false,
         "properties": {
@@ -8622,6 +9355,35 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quotes",
+                  "quotes_done",
+                  "levels",
+                  "levels_done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "step_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Started At"
           }
         },
         "required": [
@@ -8672,6 +9434,9 @@
               }
             ]
           },
+          "partial_rule": {
+            "$ref": "#/components/schemas/PartialEstimateRule"
+          },
           "run": {
             "$ref": "#/components/schemas/ScreeningRun"
           }
@@ -8680,7 +9445,8 @@
           "run",
           "items",
           "ai_median_ms",
-          "as_of"
+          "as_of",
+          "partial_rule"
         ],
         "title": "ScreeningBoard",
         "type": "object"
@@ -8841,6 +9607,49 @@
         "title": "ScreeningItemAdd",
         "type": "object"
       },
+      "ScreeningItemJobs": {
+        "additionalProperties": false,
+        "description": "What the intake needs of one row of the board: whether the application is pinned to\nthe run's rubric, its newest AI job on that rubric and, when pinned to another one, its\nnewest job there. No name, no contact, no estimate.",
+        "properties": {
+          "ai_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "pinned_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningAiJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rubric_matches_run": {
+            "title": "Rubric Matches Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "application_id",
+          "rubric_matches_run",
+          "ai_job",
+          "pinned_job"
+        ],
+        "title": "ScreeningItemJobs",
+        "type": "object"
+      },
       "ScreeningItemResult": {
         "additionalProperties": false,
         "properties": {
@@ -8862,6 +9671,39 @@
           "replayed"
         ],
         "title": "ScreeningItemResult",
+        "type": "object"
+      },
+      "ScreeningItemState": {
+        "additionalProperties": false,
+        "description": "One application of a run (`cv.screening_item_state_v1`). `item` is null when the\napplication is not in the run or the caller may not read it now, as a row missing from\nthe board.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScreeningItemJobs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "item",
+          "as_of"
+        ],
+        "title": "ScreeningItemState",
         "type": "object"
       },
       "ScreeningRescore": {
@@ -9333,7 +10175,12 @@
                 "position.read",
                 "position.write",
                 "candidate.read",
-                "candidate.write"
+                "candidate.write",
+                "support.read",
+                "support.write",
+                "announcement.read",
+                "support.manage",
+                "announcement.manage"
               ],
               "type": "string"
             },
@@ -9425,6 +10272,17 @@
       "StaffCreate": {
         "additionalProperties": false,
         "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
@@ -9458,6 +10316,17 @@
       "StaffIdentity": {
         "additionalProperties": false,
         "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -9471,6 +10340,11 @@
           "login_name": {
             "title": "Login Name",
             "type": "string"
+          },
+          "password_change_required": {
+            "default": false,
+            "title": "Password Change Required",
+            "type": "boolean"
           },
           "role": {
             "enum": [
@@ -9508,12 +10382,70 @@
         "title": "StaffIdentity",
         "type": "object"
       },
+      "StaffPasswordChange": {
+        "additionalProperties": false,
+        "description": "A staff member's current and replacement passwords; never logged or shown back.",
+        "properties": {
+          "current_password": {
+            "format": "password",
+            "title": "Current Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "new_password": {
+            "format": "password",
+            "title": "New Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "StaffPasswordChange",
+        "type": "object"
+      },
+      "StaffPasswordReset": {
+        "additionalProperties": false,
+        "description": "An administrator's new password for another account; never logged or shown back.",
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "password": {
+            "format": "password",
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password",
+          "expected_revision"
+        ],
+        "title": "StaffPasswordReset",
+        "type": "object"
+      },
       "StaffRecord": {
         "additionalProperties": false,
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
           },
           "login_name": {
             "title": "Login Name",
@@ -9571,12 +10503,151 @@
         "title": "StaffRoleChoice",
         "type": "object"
       },
+      "StaffSessionList": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/StaffSessionRecord"
+            },
+            "maxItems": 100,
+            "title": "Sessions",
+            "type": "array"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "sessions",
+          "as_of"
+        ],
+        "title": "StaffSessionList",
+        "type": "object"
+      },
+      "StaffSessionRecord": {
+        "additionalProperties": false,
+        "description": "One session as an administrator sees it: no address, machine or device.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "logout",
+                  "revoked",
+                  "password_reset",
+                  "password_change",
+                  "account_changed",
+                  "replaced",
+                  "restore"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "expired",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "created_at",
+          "expires_at",
+          "state",
+          "ended_at",
+          "end_reason",
+          "current"
+        ],
+        "title": "StaffSessionRecord",
+        "type": "object"
+      },
+      "StaffSessionsRevoked": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "minimum": 0.0,
+            "title": "Revoked",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "revoked"
+        ],
+        "title": "StaffSessionsRevoked",
+        "type": "object"
+      },
       "StaffUpdate": {
         "additionalProperties": false,
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
           },
           "expected_revision": {
             "exclusiveMinimum": 0.0,
@@ -9637,6 +10708,432 @@
           "not_continuing"
         ],
         "title": "StageCounts",
+        "type": "object"
+      },
+      "SupportDeletion": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "replayed"
+        ],
+        "title": "SupportDeletion",
+        "type": "object"
+      },
+      "SupportMessageCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Application Id"
+          },
+          "body": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "SupportMessageCreate",
+        "type": "object"
+      },
+      "SupportMessagePage": {
+        "additionalProperties": false,
+        "description": "Messages oldest first; `next_before` (when `has_more`) asks for the page before.",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupportMessageRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "items",
+          "has_more",
+          "next_before"
+        ],
+        "title": "SupportMessagePage",
+        "type": "object"
+      },
+      "SupportMessageRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_login_name": {
+            "title": "Author Login Name",
+            "type": "string"
+          },
+          "author_side": {
+            "enum": [
+              "staff",
+              "admin"
+            ],
+            "title": "Author Side",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "unavailable": "#/components/schemas/SupportReferenceUnavailable",
+                    "visible": "#/components/schemas/SupportReferenceVisible"
+                  },
+                  "propertyName": "state"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SupportReferenceVisible"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SupportReferenceUnavailable"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "author_id",
+          "author_login_name",
+          "author_side",
+          "body",
+          "reference",
+          "created_at"
+        ],
+        "title": "SupportMessageRecord",
+        "type": "object"
+      },
+      "SupportMessageSent": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/SupportMessageRecord"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "replayed"
+        ],
+        "title": "SupportMessageSent",
+        "type": "object"
+      },
+      "SupportReadMark": {
+        "additionalProperties": false,
+        "properties": {
+          "through_seq": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Through Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "through_seq"
+        ],
+        "title": "SupportReadMark",
+        "type": "object"
+      },
+      "SupportReadState": {
+        "additionalProperties": false,
+        "properties": {
+          "read_seq": {
+            "minimum": 0.0,
+            "title": "Read Seq",
+            "type": "integer"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          },
+          "unread": {
+            "minimum": 0.0,
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "read_seq",
+          "unread"
+        ],
+        "title": "SupportReadState",
+        "type": "object"
+      },
+      "SupportReferenceUnavailable": {
+        "additionalProperties": false,
+        "description": "The reader cannot open the application now (consent withdrawn or ended, record\narchived or removed, or no permission). The desktop shows \"Hồ sơ không còn trong phạm vi\ncủa bạn\"; nothing says which application it was.",
+        "properties": {
+          "state": {
+            "const": "unavailable",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "SupportReferenceUnavailable",
+        "type": "object"
+      },
+      "SupportReferenceVisible": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "format": "uuid",
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "candidate_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Name"
+          },
+          "position_title": {
+            "title": "Position Title",
+            "type": "string"
+          },
+          "state": {
+            "const": "visible",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "application_id",
+          "candidate_id",
+          "candidate_name",
+          "position_title"
+        ],
+        "title": "SupportReferenceVisible",
+        "type": "object"
+      },
+      "SupportThreadList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SupportThreadSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SupportThreadList",
+        "type": "object"
+      },
+      "SupportThreadSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_message_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message At"
+          },
+          "last_message_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message Preview"
+          },
+          "last_message_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "staff",
+                  "admin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message Side"
+          },
+          "last_seq": {
+            "minimum": 0.0,
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "login_name": {
+            "title": "Login Name",
+            "type": "string"
+          },
+          "read_seq": {
+            "minimum": 0.0,
+            "title": "Read Seq",
+            "type": "integer"
+          },
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          },
+          "unread": {
+            "minimum": 0.0,
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "login_name",
+          "active",
+          "created_at",
+          "last_seq",
+          "last_message_at",
+          "last_message_side",
+          "last_message_preview",
+          "read_seq",
+          "unread"
+        ],
+        "title": "SupportThreadSummary",
+        "type": "object"
+      },
+      "SupportUnread": {
+        "additionalProperties": false,
+        "description": "What the caller has not read, for polling: messages from the other side and\nannouncements in force that someone else wrote.",
+        "properties": {
+          "announcements": {
+            "minimum": 0.0,
+            "title": "Announcements",
+            "type": "integer"
+          },
+          "messages": {
+            "minimum": 0.0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "messages",
+          "announcements",
+          "total"
+        ],
+        "title": "SupportUnread",
         "type": "object"
       },
       "TimelineMonth": {
@@ -10180,6 +11677,94 @@
         ]
       }
     },
+    "/auth/v1/password": {
+      "post": {
+        "operationId": "changeOwnPassword",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffIdentity"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/auth/v1/revoke": {
       "post": {
         "operationId": "revokeSession",
@@ -10387,6 +11972,16 @@
               }
             },
             "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "security": [
@@ -10451,6 +12046,668 @@
           }
         ],
         "summary": "Access",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/announcements": {
+      "get": {
+        "operationId": "listAnnouncements",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Announcements",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "createAnnouncement",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnouncementCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Publish",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/announcements/{announcement_id}/archive": {
+      "post": {
+        "operationId": "archiveAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Announcement Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/announcements/{announcement_id}/delete": {
+      "post": {
+        "operationId": "deleteAnnouncement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Announcement Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Announcement",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/announcements/{announcement_id}/read": {
+      "post": {
+        "operationId": "markAnnouncementRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Announcement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark Announcement Read",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/announcements/{announcement_id}/receipts": {
+      "get": {
+        "operationId": "listAnnouncementReceipts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "announcement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Announcement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementReceipts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Receipts",
         "tags": [
           "staff"
         ]
@@ -19004,6 +21261,104 @@
         ]
       }
     },
+    "/staff/v1/reports/rubric-health": {
+      "get": {
+        "operationId": "getRubricHealth",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "rubric_definition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rubric Definition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RubricHealthReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rubric Health",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/reports/summary": {
       "get": {
         "operationId": "getReportSummary",
@@ -19546,6 +21901,114 @@
         ]
       }
     },
+    "/staff/v1/screening-runs/{run_id}/items/{application_id}": {
+      "get": {
+        "operationId": "getScreeningItemState",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningItemState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Item State",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments": {
       "post": {
         "operationId": "requestRunAiAssessment",
@@ -19777,6 +22240,638 @@
           }
         ],
         "summary": "Rescore",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/support/messages/{message_id}/delete": {
+      "post": {
+        "operationId": "deleteSupportMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportDeletion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Message",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/support/threads": {
+      "get": {
+        "operationId": "listSupportThreads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportThreadList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Threads",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/support/threads/{staff_user_id}/messages": {
+      "get": {
+        "operationId": "listSupportMessages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Messages",
+        "tags": [
+          "staff"
+        ]
+      },
+      "post": {
+        "operationId": "sendSupportMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportMessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessageSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/support/threads/{staff_user_id}/read": {
+      "post": {
+        "operationId": "markSupportThreadRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportReadMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportReadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark Read",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/support/unread": {
+      "get": {
+        "operationId": "getSupportUnread",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportUnread"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unread",
         "tags": [
           "staff"
         ]
@@ -20050,6 +23145,300 @@
           }
         ],
         "summary": "Update User",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/users/{user_id}/password": {
+      "post": {
+        "operationId": "resetStaffPassword",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset Password",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/users/{user_id}/sessions": {
+      "get": {
+        "operationId": "listStaffSessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSessionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "User Sessions",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/users/{user_id}/sessions/revoke": {
+      "post": {
+        "operationId": "revokeStaffSessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSessionsRevoked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafeError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke User Sessions",
         "tags": [
           "staff"
         ]

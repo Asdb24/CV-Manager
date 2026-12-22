@@ -15,6 +15,12 @@ StaffPermission = Literal[
     "position.write",
     "candidate.read",
     "candidate.write",
+    # 0061: the message box with the administrators and the centre's announcements.
+    "support.read",
+    "support.write",
+    "announcement.read",
+    "support.manage",
+    "announcement.manage",
 ]
 
 

@@ -52,8 +52,9 @@ An existing settings file/snapshot ID is never refreshed or reused for creation.
 
 The owner of future numbered work supplies its actual phase owner. Regression tests keep origin
 names/IDs, but output follows this current owner. Use a new run for retry or re-verification.
-`scripts/checkpoint.mjs`, quality/design/company checkpoint wrappers, old acceptance wrappers and
-the old automated native exporter are retired with actionable errors. Archived executable source
+The old checkpoint wrappers (`scripts/checkpoint.mjs` and the quality/design/company variants),
+the old acceptance wrappers and the old automated native exporter have been removed from the
+repository (cleanup, 14/12/2026). Archived executable source
 under closed evidence trees is historical input, not a supported verification entrypoint.
 
 Python adapters use `Child.from_environment().json(name, value)` or `.publish(name, bytes)`.

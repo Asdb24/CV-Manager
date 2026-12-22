@@ -15,6 +15,11 @@
     "contracts/migration-state-26-rescore.json",
     "contracts/migration-state-27-fairness.json",
     "contracts/migration-state-28-erasure.json",
-    "contracts/migration-state-29-privacy-fence.json"
+    "contracts/migration-state-29-privacy-fence.json",
+    "contracts/migration-state-30-board-v3.json",
+    "contracts/migration-state-31-staff-chat.json",
+    "contracts/migration-state-32-staff-sessions.json",
+    "contracts/migration-state-33-rubric-health.json",
+    "contracts/migration-state-34-password-change.json"
   ]
 }

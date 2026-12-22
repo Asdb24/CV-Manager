@@ -245,7 +245,15 @@
   font-weight: 400;
 }
 .assessment-table tr.changed {
-  background: var(--accent-soft, #fff5d6);
+  background: var(--accent-soft, var(--live-changed-row));
+}
+/* Forced colours drop the amber; the system "marked text" pair keeps a changed row apart. */
+@media (forced-colors: active) {
+  .assessment-table tr.changed,
+  .assessment-table tr.changed > * {
+    background: Mark;
+    color: MarkText;
+  }
 }
 
 .assessment-history {

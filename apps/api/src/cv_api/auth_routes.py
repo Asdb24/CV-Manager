@@ -15,7 +15,11 @@ from cv_foundation.auth_contracts import (
     SessionRevoke,
     StaffCreate,
     StaffIdentity,
+    StaffPasswordChange,
+    StaffPasswordReset,
     StaffRecord,
+    StaffSessionList,
+    StaffSessionsRevoked,
     StaffUpdate,
 )
 from cv_foundation.contracts import SafeError
@@ -78,6 +82,16 @@ def router(authentication: Authentication) -> APIRouter:
         authentication.logout(token)
         return Confirmed()
 
+    @routes.post(
+        "/auth/v1/password",
+        operation_id="changeOwnPassword",
+        response_model=StaffIdentity,
+    )
+    def change_password(
+        body: StaffPasswordChange, token: StaffProof, key: OperationKey
+    ) -> StaffIdentity:
+        return authentication.change_password(token, key, body)
+
     @routes.post("/auth/v1/revoke", operation_id="revokeSession", response_model=Confirmed)
     def revoke(body: SessionRevoke, token: StaffProof) -> Confirmed:
         authentication.revoke(token, body.session_id)
@@ -98,6 +112,37 @@ def router(authentication: Authentication) -> APIRouter:
         user_id: UUID, body: StaffUpdate, token: StaffProof, key: OperationKey
     ) -> StaffRecord:
         return authentication.write_staff(token, key, body, user_id)
+
+    @routes.get(
+        "/staff/v1/users/{user_id}/sessions",
+        operation_id="listStaffSessions",
+        response_model=StaffSessionList,
+        responses={404: {"model": SafeError}},
+    )
+    def user_sessions(user_id: UUID, token: StaffProof) -> StaffSessionList:
+        return authentication.list_sessions(token, user_id)
+
+    @routes.post(
+        "/staff/v1/users/{user_id}/sessions/revoke",
+        operation_id="revokeStaffSessions",
+        response_model=StaffSessionsRevoked,
+        responses={404: {"model": SafeError}},
+    )
+    def revoke_user_sessions(
+        user_id: UUID, token: StaffProof, key: OperationKey
+    ) -> StaffSessionsRevoked:
+        return authentication.revoke_sessions(token, key, user_id)
+
+    @routes.post(
+        "/staff/v1/users/{user_id}/password",
+        operation_id="resetStaffPassword",
+        response_model=StaffRecord,
+        responses={404: {"model": SafeError}},
+    )
+    def reset_password(
+        user_id: UUID, body: StaffPasswordReset, token: StaffProof, key: OperationKey
+    ) -> StaffRecord:
+        return authentication.reset_password(token, key, user_id, body)
 
     @routes.get(
         "/staff/v1/policies", operation_id="listPolicies", response_model=list[PolicyRecord]

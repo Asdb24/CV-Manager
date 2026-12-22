@@ -1,4 +1,5 @@
 import {
+  useCallback,
   StrictMode,
   Suspense,
   lazy,
@@ -9,6 +10,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  readStaffAccess,
+  staffAuthorityKey,
+  StaffAccessUnavailable,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import { UIProvider } from "@cv/ui";
 import { Button } from "@cv/ui/reference/components/ui/button";
 import {
@@ -29,6 +36,17 @@ import { DesktopAccess } from "./companies/access";
 import { CandidateArea } from "./candidates";
 import { candidateAdapter } from "./candidate-adapter";
 import { StaffAccounts } from "./accounts";
+import {
+  DEFAULT_PASSWORD_LIMITS,
+  PASSWORD_CHANGE_SUCCESS,
+  didMandatoryChangeComplete,
+  shouldAcceptMandatoryCompletion,
+} from "./accounts/password-change";
+import {
+  PasswordChangeDialog,
+  PasswordChangeScreen,
+} from "./accounts/password-change-form";
+import { staffLabel } from "./accounts/view";
 import { ReviewStart } from "./unavailable-views";
 import { ComparePage } from "./compare/page";
 import { parseCompareTarget, type CompareTarget } from "./compare/model";
@@ -39,6 +57,16 @@ import "./reference-live.css";
 import { OverviewDesk } from "./overview";
 import { PdfUploads } from "./documents/uploads";
 import { ScreeningBoardPage } from "./screening/board";
+import { SupportWorkspace } from "./support/workspace";
+import {
+  resolveUnreadRejection,
+  useSupportUnread,
+} from "./support/unread-poller";
+import {
+  createShellAccessRetryController,
+  type ShellAccessRetryController,
+} from "./support/shell-access-retry";
+import { AnnouncementsWorkspace } from "./announcements/workspace";
 import { formatTimestamp, staffRoleLabel } from "./format";
 import { dataRefreshMs, developmentProfile } from "./refresh";
 import { clientConfiguration } from "./client-configuration";
@@ -65,6 +93,7 @@ type Navigation = {
   /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
   compare: CompareTarget;
   runId: string | null;
+  supportThreadId: string | null;
 };
 /** The hash is the single source of route truth; state is always parsed from it. */
 function parseRoute(hash: string): Navigation {
@@ -93,6 +122,7 @@ function parseRoute(hash: string): Navigation {
         ? parseCompareTarget(encoded, rest)
         : { positionId: null, applicationIds: [] },
     runId: named === "screening" ? id : null,
+    supportThreadId: named === "support" ? id : null,
   };
 }
 function readRoute(): Navigation {
@@ -184,6 +214,8 @@ function ActiveShell() {
 function Shell() {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
   const [navigation, setNavigation] = useState(readRoute);
+  const [passwordChangedNotice, setPasswordChangedNotice] = useState("");
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   useEffect(() => {
     void access.initialize();
     const change = () => {
@@ -194,19 +226,30 @@ function Shell() {
       window.removeEventListener("hashchange", change);
     };
   }, []);
+  const passwordChangeRequired = Boolean(
+    snapshot.identity?.password_change_required,
+  );
   const page = snapshot.identity
-    ? navigation.page === "login"
-      ? "overview"
-      : navigation.page
+    ? passwordChangeRequired
+      ? "login"
+      : navigation.page === "login"
+        ? "overview"
+        : navigation.page
     : "login";
   useEffect(() => {
-    document.title = `${staffLabels[page]} — Hồ sơ tuyển dụng`;
-  }, [page]);
+    document.title = passwordChangeRequired
+      ? "Đổi mật khẩu — Hồ sơ tuyển dụng"
+      : `${staffLabels[page]} — Hồ sơ tuyển dụng`;
+  }, [page, passwordChangeRequired]);
   // Clear the deep link when a session ends, so the next account does not
   // open the previous account's record.
   const sessionId = snapshot.identity?.session_id;
   const previousSession = useRef(sessionId);
   useEffect(() => {
+    if (previousSession.current !== sessionId) {
+      setPasswordChangedNotice("");
+      setPasswordDialogOpen(false);
+    }
     if (previousSession.current && !sessionId) {
       window.history.replaceState(
         null,
@@ -217,11 +260,43 @@ function Shell() {
     }
     previousSession.current = sessionId;
   }, [sessionId]);
+  useEffect(() => {
+    if (!passwordChangeRequired) return;
+    setPasswordDialogOpen(false);
+    setPasswordChangedNotice("");
+  }, [passwordChangeRequired]);
+  const previousMandatory = useRef({
+    sessionId,
+    required: passwordChangeRequired,
+  });
+  useEffect(() => {
+    const previous = previousMandatory.current;
+    previousMandatory.current = {
+      sessionId,
+      required: passwordChangeRequired,
+    };
+    if (
+      didMandatoryChangeComplete(previous, {
+        sessionId,
+        required: passwordChangeRequired,
+      })
+    ) {
+      setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+      go("overview");
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLElement>("main h1")?.focus(),
+      );
+    }
+  }, [sessionId, passwordChangeRequired]);
+  useEffect(() => {
+    if (page !== "settings") setPasswordDialogOpen(false);
+  }, [page]);
   function go(hash: string) {
     if (window.location.hash !== `#${hash}`) window.location.hash = hash;
     setNavigation(parseRoute(hash));
   }
   function navigate(next: StaffRoute) {
+    if (passwordChangeRequired) return;
     go(next);
     requestAnimationFrame(() =>
       document.querySelector<HTMLElement>("main h1")?.focus(),
@@ -238,6 +313,174 @@ function Shell() {
   function selectCandidate(id: string | null) {
     go(candidateHash(id));
   }
+  function selectSupportThread(
+    id: string | null,
+    options?: { replace?: boolean },
+  ) {
+    const hash = id ? `support/${encodeURIComponent(id)}` : "support";
+    if (options?.replace) {
+      if (window.location.hash !== `#${hash}`) {
+        window.history.replaceState(null, "", `#${hash}`);
+      }
+      setNavigation(parseRoute(hash));
+      return;
+    }
+    go(hash);
+  }
+  const authorityKey =
+    snapshot.identity && access.session && !passwordChangeRequired
+      ? staffAuthorityKey(access.session)
+      : null;
+  const [shellAccess, setShellAccess] = useState<{
+    authority: string | null;
+    state: "loading" | "ready" | "error";
+    value: StaffAccess | null;
+    errorMessage: string;
+  }>({
+    authority: null,
+    state: "loading",
+    value: null,
+    errorMessage: "",
+  });
+  const refreshShellAccess = useCallback(
+    async (signal?: AbortSignal): Promise<StaffAccess | null> => {
+      const currentSession = access.session;
+      const key = currentSession ? staffAuthorityKey(currentSession) : null;
+      if (
+        !currentSession ||
+        !key ||
+        currentSession.identity()?.password_change_required
+      ) {
+        setShellAccess({
+          authority: null,
+          state: "loading",
+          value: null,
+          errorMessage: "",
+        });
+        return null;
+      }
+      const ownController = signal ? null : new AbortController();
+      const effectiveSignal =
+        signal ?? ownController?.signal ?? new AbortController().signal;
+      try {
+        const value = await readStaffAccess(currentSession, effectiveSignal);
+        setShellAccess({
+          authority: key,
+          state: "ready",
+          value,
+          errorMessage: "",
+        });
+        return value;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return null;
+        }
+        if (err instanceof StaffAccessUnavailable && err.status === 401) {
+          void access.recheck();
+        }
+        if (currentSession.identity()?.password_change_required) return null;
+        setShellAccess((prev) =>
+          prev.authority === key && prev.value
+            ? prev
+            : {
+                authority: key,
+                state: "error",
+                value: null,
+                errorMessage: "Chưa kiểm tra được quyền truy cập.",
+              },
+        );
+        return null;
+      }
+    },
+    [],
+  );
+  const recheckAccess = useCallback(async () => {
+    const sessionValid = await access.recheck();
+    if (!sessionValid) return false;
+    return (await refreshShellAccess()) !== null;
+  }, [refreshShellAccess]);
+  useEffect(() => {
+    if (!authorityKey) {
+      setShellAccess({
+        authority: null,
+        state: "loading",
+        value: null,
+        errorMessage: "",
+      });
+      return;
+    }
+    setShellAccess({
+      authority: authorityKey,
+      state: "loading",
+      value: null,
+      errorMessage: "",
+    });
+    const controller = new AbortController();
+    void refreshShellAccess(controller.signal);
+    const onFocus = () => {
+      void refreshShellAccess();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [authorityKey, refreshShellAccess]);
+  const activeShellAccess =
+    authorityKey && shellAccess.authority === authorityKey
+      ? shellAccess
+      : {
+          authority: authorityKey,
+          state: "loading" as const,
+          value: null,
+          errorMessage: "",
+        };
+  const shellRetryBlocked = Boolean(snapshot.message);
+  const shellRetryRef = useRef<ShellAccessRetryController | null>(null);
+  useEffect(() => {
+    const ctrl = createShellAccessRetryController({
+      retry: (signal) => refreshShellAccess(signal),
+    });
+    shellRetryRef.current = ctrl;
+    return () => {
+      ctrl.dispose();
+      if (shellRetryRef.current === ctrl) {
+        shellRetryRef.current = null;
+      }
+    };
+  }, [refreshShellAccess]);
+  useEffect(() => {
+    shellRetryRef.current?.sync({
+      authorityKey,
+      blocked: shellRetryBlocked,
+      accessState: activeShellAccess.state,
+      hasValue: Boolean(activeShellAccess.value),
+    });
+  }, [
+    refreshShellAccess,
+    authorityKey,
+    shellRetryBlocked,
+    activeShellAccess.state,
+    activeShellAccess.value,
+  ]);
+  const { unread, livePollTick, refreshNow } = useSupportUnread({
+    session: access.session ?? null,
+    permissions: activeShellAccess.value?.permissions ?? null,
+    authorityKey,
+    route: page,
+    blocked: !!snapshot.message,
+    onAccessRejected: (status) =>
+      resolveUnreadRejection(status, {
+        identity: () => access.session?.identity(),
+        recheckSession: () => access.recheck(),
+        refreshPermissions: async () =>
+          (await refreshShellAccess())?.permissions ?? null,
+        recheckAccess: () => {
+          void recheckAccess();
+        },
+      }),
+  });
+  const mandatorySessionId = sessionId ?? null;
   const role = snapshot.identity ? staffRoleLabel(snapshot.identity.role) : "";
   // A message here is an outage: the access layer keeps rechecking on schedule.
   // Only a signed-in screen's message is an outage; setup and sign-in messages are answers.
@@ -251,7 +494,16 @@ function Shell() {
     <StaffFrame
       route={page}
       navigate={navigate}
-      account={snapshot.identity?.login_name ?? null}
+      account={
+        snapshot.identity && !passwordChangeRequired
+          ? staffLabel(snapshot.identity)
+          : null
+      }
+      statusLabel={
+        snapshot.identity && passwordChangeRequired
+          ? `Đổi mật khẩu cho ${staffLabel(snapshot.identity)}`
+          : undefined
+      }
       role={role}
       connection={connection}
       notice={
@@ -262,11 +514,39 @@ function Shell() {
       }
       // The review screen puts the CV beside the assessment and needs the width.
       compactNavigation={page === "review" && !!navigation.applicationId}
+      permissions={activeShellAccess.value?.permissions ?? null}
+      unreadBadges={{
+        support: unread.messages,
+        announcements: unread.announcements,
+      }}
       logout={() => {
         void access.logout();
       }}
     >
-      {page === "login" ? (
+      {passwordChangeRequired && access.session ? (
+        <PasswordChangeScreen
+          key={sessionId}
+          session={access.session}
+          limits={access.passwordLimits ?? DEFAULT_PASSWORD_LIMITS}
+          onCompleted={() => {
+            if (
+              !shouldAcceptMandatoryCompletion(
+                mandatorySessionId,
+                access.session?.identity()?.session_id ?? null,
+              )
+            )
+              return;
+            setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+            go("overview");
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>("main h1")?.focus(),
+            );
+          }}
+          onLogout={() => {
+            void access.logout();
+          }}
+        />
+      ) : page === "login" ? (
         snapshot.state === "setup" ? (
           <FirstRunSetup access={access} snapshot={snapshot} />
         ) : (
@@ -274,6 +554,20 @@ function Shell() {
         )
       ) : (
         <div key={snapshot.identity?.session_id} className="live-content">
+          {passwordChangedNotice && (
+            <div role="status" className="password-changed-banner">
+              <p>{passwordChangedNotice}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setPasswordChangedNotice("");
+                }}
+              >
+                Đóng
+              </Button>
+            </div>
+          )}
           {page === "companies" && (
             <CompanyArea
               access={access}
@@ -307,7 +601,7 @@ function Shell() {
             <OverviewDesk
               session={access.session}
               navigate={navigate}
-              account={snapshot.identity?.login_name ?? ""}
+              account={snapshot.identity ? staffLabel(snapshot.identity) : ""}
               role={role}
               connection={connection}
             />
@@ -323,6 +617,12 @@ function Shell() {
                 <dl>
                   <dt>Tài khoản</dt>
                   <dd>{snapshot.identity?.login_name}</dd>
+                  {snapshot.identity?.display_name && (
+                    <>
+                      <dt>Tên hiển thị</dt>
+                      <dd>{snapshot.identity.display_name}</dd>
+                    </>
+                  )}
                   <dt>Vai trò</dt>
                   <dd>{role}</dd>
                   <dt>Dữ liệu</dt>
@@ -330,7 +630,45 @@ function Shell() {
                 </dl>
                 <p>Tài khoản và vai trò do quản trị viên quản lý.</p>
                 <SessionRecheck message={snapshot.message} />
+                {access.session && (
+                  <div className="staff-account-actions">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setPasswordDialogOpen(true);
+                      }}
+                    >
+                      Đổi mật khẩu
+                    </Button>
+                  </div>
+                )}
               </section>
+              {passwordDialogOpen && access.session && (
+                <PasswordChangeDialog
+                  key={sessionId}
+                  session={access.session}
+                  limits={
+                    activeShellAccess.value?.constraints ??
+                    access.passwordLimits ??
+                    DEFAULT_PASSWORD_LIMITS
+                  }
+                  onCompleted={() => {
+                    if (
+                      !shouldAcceptMandatoryCompletion(
+                        mandatorySessionId,
+                        access.session?.identity()?.session_id ?? null,
+                      )
+                    )
+                      return;
+                    setPasswordDialogOpen(false);
+                    setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
+                  }}
+                  onClose={() => {
+                    setPasswordDialogOpen(false);
+                  }}
+                />
+              )}
               {snapshot.identity?.role === "admin" && (
                 <DefaultPoliciesPanel access={access} />
               )}
@@ -380,6 +718,7 @@ function Shell() {
                 runId={navigation.runId}
                 blocked={!!snapshot.message}
                 pollMs={configuration.screening.board_poll_ms}
+                aiQueueOrder={configuration.screening.ai_queue_order}
               />
             ) : (
               <Heading
@@ -413,6 +752,48 @@ function Shell() {
                 <ReportsPage
                   session={access.session}
                   blocked={!!snapshot.message}
+                />
+              )}
+            </>
+          )}
+          {page === "support" && (
+            <>
+              <Heading
+                route={page}
+                description="Trao đổi trực tiếp giữa nhân viên tuyển dụng và quản trị viên trung tâm."
+              />
+              {access.session && (
+                <SupportWorkspace
+                  session={access.session}
+                  accessSnapshot={activeShellAccess.value}
+                  accessState={activeShellAccess.state}
+                  accessErrorMessage={activeShellAccess.errorMessage}
+                  selectedThreadId={navigation.supportThreadId}
+                  onSelectThread={selectSupportThread}
+                  blocked={!!snapshot.message}
+                  onAccessRecheck={recheckAccess}
+                  onUnreadChanged={refreshNow}
+                  livePollTick={livePollTick}
+                />
+              )}
+            </>
+          )}
+          {page === "announcements" && (
+            <>
+              <Heading
+                route={page}
+                description="Thông báo chính thức của trung tâm gửi tới các tài khoản nhân viên."
+              />
+              {access.session && (
+                <AnnouncementsWorkspace
+                  session={access.session}
+                  accessSnapshot={activeShellAccess.value}
+                  accessState={activeShellAccess.state}
+                  accessErrorMessage={activeShellAccess.errorMessage}
+                  blocked={!!snapshot.message}
+                  onAccessRecheck={recheckAccess}
+                  onUnreadChanged={refreshNow}
+                  unreadAnnouncementsCount={unread.announcements}
                 />
               )}
             </>

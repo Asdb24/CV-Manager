@@ -6,6 +6,10 @@ import { DesktopAccess } from "../apps/desktop/src/companies/access.ts";
 // Owned HTTP transport supplement; real SQL authority has separate tests.
 const instance = randomUUID();
 const realm = "synthetic-access-recheck";
+const passwordLimits = {
+  password_min_characters: 20,
+  password_max_characters: 256,
+};
 let identity;
 let current;
 const server = createServer((request, response) => {
@@ -18,6 +22,7 @@ const server = createServer((request, response) => {
         realm: "local",
         realm_key: realm,
         state: "initialized",
+        password_limits: passwordLimits,
       }),
     );
   } else if (request.url === "/auth/v1/login") {
@@ -70,6 +75,7 @@ try {
       await access.initialize();
       await access.login("synthetic-employee", "synthetic-unit-password-only");
       assert.deepEqual(access.session.identity(), identity);
+      assert.deepEqual(access.passwordLimits, passwordLimits);
       assert.equal(
         await access.recheck(),
         true,

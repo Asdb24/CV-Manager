@@ -5,6 +5,7 @@ import {
   type SessionPersistence,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
+import type { PasswordLimits } from "../accounts/view";
 
 /** Whether this page load reloads the same document (F5), not a new or reopened tab. */
 function reloaded(): boolean {
@@ -104,6 +105,8 @@ export class DesktopAccess {
   readonly configuration: ClientConfiguration;
   readonly bootstrapProof: BootstrapProof;
   session: MemorySessionState | undefined;
+  /** The installed password policy; a forced change cannot read it from /staff/v1/access. */
+  passwordLimits: PasswordLimits | undefined;
   /** Default policies could not be made after setup; the admin retries from Settings. */
   policiesPending = false;
   #policiesFor: string | undefined;
@@ -167,6 +170,7 @@ export class DesktopAccess {
       ) {
         throw new Error("WORKSPACE_UNAVAILABLE");
       }
+      this.passwordLimits = result.data.password_limits ?? undefined;
       if (
         result.data.state === "new" &&
         this.configuration.profile === "standalone"
@@ -235,6 +239,7 @@ export class DesktopAccess {
         if (
           this.configuration.profile === "standalone" &&
           identity.role === "admin" &&
+          !identity.password_change_required &&
           this.#policiesFor !== identity.session_id
         ) {
           this.#policiesFor = identity.session_id;
@@ -446,6 +451,7 @@ export class DesktopAccess {
     if (this.#rechecking) return false;
     this.#rechecking = true;
     const ticket = session.ticket();
+    const beforeIdentity = this.#snapshot.identity;
     try {
       const result = await session.client().GET("/auth/v1/session");
       if (!session.isCurrent(ticket)) return false;
@@ -475,7 +481,14 @@ export class DesktopAccess {
         session.clear();
         return false;
       }
-      if (this.#snapshot.message)
+      if (previous !== beforeIdentity) return true;
+      const flag = (value: unknown) => Boolean(value);
+      if (
+        flag(result.data.password_change_required) !==
+        flag(previous.password_change_required)
+      ) {
+        session.updateIdentity(ticket, result.data);
+      } else if (this.#snapshot.message)
         this.#publish({
           state: "active",
           identity: result.data,

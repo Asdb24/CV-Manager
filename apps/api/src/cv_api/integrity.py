@@ -6,8 +6,9 @@ lives in the candidate's privacy scope, so erasing the scope removes every signa
 The board needs only a count and the kinds per row. They depend only on the stored result
 (its `result_digest`) and on this module's VERSION, so this process keeps them in a small LRU
 cache keyed by both: a new CV, a new parser definition or a new VERSION is a new key. The cache
-holds no CV text. A board request derives at most FILL_PER_REQUEST missing rows; the rest show
-nothing until a later poll. The review screen reads one application's signals with their
+holds no CV text. The board's own read (cv.screening_board_v3) returns each row's key; a board
+request derives at most FILL_PER_REQUEST missing rows, and the rest show nothing until a later
+poll. The review screen reads one application's signals with their
 excerpts; excerpts are never cached, stored or logged.
 
 The lines a model would not see are not shown either: when the parser withheld lines from
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
@@ -32,6 +33,7 @@ from cv_foundation.integrity_contracts import (
     IntegritySignal,
     IntegritySummary,
 )
+from cv_foundation.screening_contracts import IntegrityKey
 from cv_foundation.settings import Resources
 from cv_worker import integrity
 from cv_worker.local_ai.citations import Span, unclassified_lines
@@ -186,16 +188,17 @@ class IntegritySignals:
             return None
         return review_signals(extraction)
 
-    def board(self, tx: Transaction, run: UUID, definition: str) -> dict[UUID, IntegritySummary]:
-        """Summaries for a run's rows, inside the board's own transaction. A row whose entry
-        is not cached yet is derived now, up to `fill_per_request` per call."""
-        keys = self.value(tx, "SELECT cv.integrity_board_v1(%s,%s::cv.digest)", (run, definition))
+    def summaries(
+        self, tx: Transaction, keys: Sequence[tuple[UUID, IntegrityKey]], definition: str
+    ) -> dict[UUID, IntegritySummary]:
+        """Summaries for a board's rows (application, cache key), in the board's order and
+        inside its transaction. A row whose entry is not cached yet is derived now, up to
+        `fill_per_request` per call."""
         out: dict[UUID, IntegritySummary] = {}
         filled = 0
-        for key in keys:
-            application = UUID(str(key["application_id"]))
-            document = UUID(str(key["document_id"]))
-            cached = self.cache.get(str(key["result_digest"]))
+        for application, key in keys:
+            document = key.document_id
+            cached = self.cache.get(key.result_digest)
             if cached is None:
                 if filled >= self.fill_per_request:
                     continue

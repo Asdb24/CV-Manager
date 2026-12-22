@@ -316,9 +316,15 @@ export function BackupPanel() {
       <p>
         Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên
         đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài khoản sau thời
-        điểm đó (khóa tài khoản, đổi mật khẩu, thêm người dùng) sẽ mất; hãy làm
-        lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi
-        người phải đăng nhập lại.
+        điểm đó (khóa tài khoản, đặt lại mật khẩu, mật khẩu đã tự đổi, tên hiển
+        thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Ứng dụng sẽ
+        đóng, lần mở sau khôi phục rồi mọi người phải đăng nhập lại.
+      </p>
+      <p>
+        Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng
+        được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục, nên trước
+        khi khôi phục hãy ghi lại những tài khoản đã đặt lại hoặc tự đổi mật
+        khẩu sau thời điểm sao lưu để đặt lại hoặc đổi lại lần nữa.
       </p>
       <div className="signin-field">
         <label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</label>
@@ -408,11 +414,12 @@ export function BackupPanel() {
       )}
       <p>
         Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao
-        lưu cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này,
-        những người đó được xóa lại và những lần rút đồng ý được áp lại trước
-        khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công
-        cụ khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng
-        trống của ổ đĩa.
+        lưu, cùng tin nhắn và thông báo quản trị viên đã xóa sau đó, cho tới khi
+        bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này, những người đó,
+        những tin nhắn và thông báo đó được xóa lại, những lần rút đồng ý và thu
+        hồi chính sách được áp lại trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản
+        sao lưu vào PostgreSQL bằng công cụ khác, bước này không xảy ra. Phần dữ
+        liệu đã xóa có thể còn trên vùng trống của ổ đĩa.
       </p>
     </section>
   );

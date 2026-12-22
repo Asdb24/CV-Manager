@@ -1,35 +1,86 @@
+/* Scope criterion: wrap 100% of bare-tag-subject selectors (tag + optional pseudo, no class/attr/id on subject) with D1, excluding D3 globals (body) and D3 forced-colors accessibility rule (@media (forced-colors: active) .realm-options label -> PRIM-only). Decision A2: .new-workspace *, *::before, *::after shadow reset IS D1-wrapped. Locked classification: legacy focus rules (.new-workspace ... :focus-visible, .new-workspace h1:focus) stay D1 because base.css D3 rules already provide the 3px focus ring for bare tags in [data-cv-screen]; mixed :is(...) subject selector (~L1582) stays unwrapped (allow-listed in tests/ui-components.mjs). */
 /* Workspace shell: header, navigation, tables, fields and flat surfaces. */
 body,
 .new-workspace,
-input,
-select,
-textarea,
-button {
+input:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+select:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+textarea:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+button:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-family: var(--font-sans);
 }
 .new-workspace {
   color: var(--foreground);
   min-height: 100vh;
 }
-.new-workspace h1 {
+.new-workspace
+  h1:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 34px;
   line-height: 1.2;
   font-weight: 700;
   margin: 8px 0 12px;
 }
-.new-workspace h2 {
+.new-workspace
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 21px;
   line-height: 1.4;
 }
-.new-workspace h3 {
+.new-workspace
+  h3:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 17px;
 }
-.new-workspace button {
+.new-workspace
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   transition:
     background-color 0.15s,
     border-color 0.15s;
 }
-.new-workspace button:hover:not(:disabled) {
+.new-workspace
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):hover:not(:disabled) {
   filter: none;
   background-color: var(--accent);
   color: var(--foreground);
@@ -39,9 +90,27 @@ button {
   height: auto;
   white-space: normal;
 }
-.new-workspace input,
-.new-workspace textarea,
-.new-workspace select {
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--input);
@@ -49,19 +118,52 @@ button {
   min-height: 46px;
   max-width: 100%;
 }
-.new-workspace label {
+.new-workspace
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 15px;
   line-height: 1.5;
 }
-.new-workspace label > input:not([type="checkbox"]),
-.new-workspace label > textarea,
-.new-workspace label > select {
+.new-workspace
+  label
+  > input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):not([type="checkbox"]),
+.new-workspace
+  label
+  > textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  label
+  > select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   width: 100%;
   margin-top: 8px;
 }
-.new-workspace small {
+.new-workspace
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
 }
 .demo-strip {
@@ -108,13 +210,26 @@ button {
   letter-spacing: 0.3px;
   margin-top: 2px;
 }
-.global-header nav {
+.global-header
+  nav:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   gap: 24px;
   height: 100%;
   align-items: stretch;
 }
-.global-header nav button {
+.global-header
+  nav
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -133,7 +248,13 @@ button {
   align-items: center;
   font-size: 14px;
 }
-.account-button small {
+.account-button
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 12px;
 }
@@ -167,11 +288,24 @@ button {
   color: var(--ink-soft);
   padding: 0 12px 16px;
 }
-.workspace-nav nav {
+.workspace-nav
+  nav:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: grid;
   gap: 8px;
 }
-.workspace-nav nav button {
+.workspace-nav
+  nav
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   padding: 12px 12px;
@@ -195,7 +329,13 @@ button {
   margin-top: auto;
   padding-top: 48px;
 }
-.nav-meta p {
+.nav-meta
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 12px;
   padding: 0 12px;
   display: flex;
@@ -232,7 +372,13 @@ button {
   color: var(--ink-soft);
   border-bottom: 1px solid var(--rule);
 }
-.context-line span {
+.context-line
+  span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -244,7 +390,13 @@ button {
   gap: 24px;
   padding: 32px 0;
 }
-.work-heading p {
+.work-heading
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 0;
   color: var(--ink-soft);
   max-width: 700px;
@@ -270,7 +422,13 @@ button {
   gap: 12px;
   margin-bottom: 16px;
 }
-.section-head span {
+.section-head
+  span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 13px;
   color: var(--ink-soft);
 }
@@ -287,7 +445,13 @@ button {
   text-align: left;
   font-size: 14px;
 }
-.new-table th {
+.new-table
+  th:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 12px;
   font-weight: 700;
   background: var(--muted);
@@ -296,14 +460,34 @@ button {
   border-bottom: 1px solid var(--rule);
   white-space: nowrap;
 }
-.new-table td {
+.new-table
+  td:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   padding: 16px;
   border-bottom: 1px solid var(--border);
 }
-.new-table tr:last-child td {
+.new-table
+  tr:last-child
+  td:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border: 0;
 }
-.new-table td > small {
+.new-table
+  td
+  > small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 12px;
   margin-top: 4px;
@@ -315,12 +499,24 @@ button {
   text-align: left;
   min-width: 175px;
 }
-.person-link strong {
+.person-link
+  strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 14px;
   font-weight: 700;
 }
-.person-link small {
+.person-link
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 12px;
 }
@@ -345,24 +541,50 @@ button {
   margin-bottom: 24px;
   flex-wrap: wrap;
 }
-.filter-bar label {
+.filter-bar
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: 1;
   min-width: 230px;
 }
-.new-workspace .filter-bar label input {
+.new-workspace
+  .filter-bar
+  label
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 0;
 }
-.filter-bar > span {
+.filter-bar
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
 }
 .blank-state {
   padding: 48px 24px;
   text-align: center;
 }
-.blank-state > svg {
+.blank-state
+  > svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: auto;
 }
 .profile-banner {
@@ -373,8 +595,20 @@ button {
   margin: 12px 0 24px;
   border-bottom: 1px solid var(--rule);
 }
-.profile-banner h2,
-.profile-banner p {
+.profile-banner
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.profile-banner
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 0;
 }
 .profile-banner .status-label {
@@ -396,20 +630,44 @@ button {
   border: 1px solid var(--rule);
   border-radius: var(--radius-2xl);
 }
-.paper-panel h2 {
+.paper-panel
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 0 0 16px;
 }
-.paper-panel dl {
+.paper-panel
+  dl:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   margin: 24px 0;
 }
-.paper-panel dt {
+.paper-panel
+  dt:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
   color: var(--ink-soft);
 }
-.paper-panel dd {
+.paper-panel
+  dd:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
   margin: 0;
 }
@@ -418,12 +676,24 @@ button {
   padding: 0;
   margin: 20px 0;
 }
-.activity-list li {
+.activity-list
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   padding: 12px 0 12px 20px;
   border-left: 2px solid var(--rule);
   position: relative;
 }
-.activity-list li::before {
+.activity-list
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  )::before {
   content: "";
   width: 8px;
   height: 8px;
@@ -447,7 +717,13 @@ button {
   padding: 16px 0;
   border-bottom: 1px solid var(--rule);
 }
-.line-action small {
+.line-action
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
 }
 .review-person {
@@ -458,7 +734,13 @@ button {
   flex-wrap: wrap;
   font-size: 14px;
 }
-.review-person select {
+.review-person
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   min-width: 280px;
 }
 .analysis-grid {
@@ -479,18 +761,42 @@ button {
   box-shadow: 0 3px 12px color-mix(in oklch, var(--foreground), transparent 96%);
   line-height: 1.75;
 }
-.document-paper h2 {
+.document-paper
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 29px;
   margin-top: 16px;
 }
-.document-paper h3 {
+.document-paper
+  h3:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 28px 0 12px;
 }
-.document-paper h4 {
+.document-paper
+  h4:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 15px;
   font-weight: 700;
 }
-.document-paper hr {
+.document-paper
+  hr:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border-top: 1px solid var(--rule);
   margin: 24px 0;
 }
@@ -499,7 +805,13 @@ button {
   border-left: 3px solid var(--navy);
   padding: 12px;
 }
-.document-paper footer {
+.document-paper
+  footer:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 12px;
   border-top: 1px solid var(--rule);
   padding-top: 20px;
@@ -517,11 +829,23 @@ button {
   border-bottom: 1px solid var(--rule);
   margin-bottom: 24px;
 }
-.evaluation-score > span {
+.evaluation-score
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 13px;
   color: var(--ink-soft);
 }
-.evaluation-score > strong {
+.evaluation-score
+  > strong:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 42px;
   font-weight: 400;
@@ -529,12 +853,24 @@ button {
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.evaluation-score p {
+.evaluation-score
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 13px;
   color: var(--ink-soft);
   margin-bottom: 0;
 }
-.evaluation-score small {
+.evaluation-score
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 18px;
 }
 .evidence-card {
@@ -553,12 +889,25 @@ button {
   padding: 16px;
   background: var(--accent);
 }
-.evidence-card span > small {
+.evidence-card
+  span
+  > small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 12px;
   margin-top: 4px;
 }
-.evidence-card p,
+.evidence-card
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
 .evidence-card > .underlined {
   grid-column: 1/-1;
   font-size: 14px;
@@ -577,7 +926,13 @@ button {
   padding: 16px;
   margin-top: 24px;
 }
-.inline-note p {
+.inline-note
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 13px;
   margin: 0;
 }
@@ -590,7 +945,13 @@ button {
   border-top: 1px solid var(--rule);
   padding-top: 20px;
 }
-.review-bottom > span {
+.review-bottom
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -604,13 +965,25 @@ button {
   padding: 24px;
   margin-bottom: 24px;
 }
-.report-intro p {
+.report-intro
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-bottom: 0;
 }
 .settings-form {
   max-width: 680px;
 }
-.settings-form label {
+.settings-form
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin: 24px 0;
 }
 .new-notice {
@@ -627,18 +1000,60 @@ button {
   z-index: 60;
   box-shadow: 0 8px 30px color-mix(in oklch, var(--foreground), transparent 87%);
 }
-.new-notice span {
+.new-notice
+  span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
 }
-.new-workspace h1:focus {
+.new-workspace
+  h1:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus {
   /* ai-design-check-ignore-next-line focus-ring-removed -- h1 takes focus only from code after navigation (tabindex -1); it is not interactive */
   outline: none;
 }
-.new-workspace button:focus-visible,
-.new-workspace a:focus-visible,
-.new-workspace input:focus-visible,
-.new-workspace select:focus-visible,
-.new-workspace textarea:focus-visible,
+.new-workspace
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  a:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
 .new-table-wrap:focus-visible {
   outline: 3px solid var(--focus-color);
   outline-offset: 3px;
@@ -679,13 +1094,26 @@ button {
     height: auto;
     flex-wrap: wrap;
   }
-  .global-header nav {
+  .global-header
+    nav:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     order: 3;
     width: 100%;
     height: auto;
     gap: 24px;
   }
-  .global-header nav button {
+  .global-header
+    nav
+    button:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     padding: 12px 0;
   }
   .workspace-layout {
@@ -696,12 +1124,25 @@ button {
     border-bottom: 1px solid var(--rule);
     padding: 12px 20px;
   }
-  .workspace-nav nav {
+  .workspace-nav
+    nav:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .workspace-nav nav button {
+  .workspace-nav
+    nav
+    button:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 13px;
     padding: 8px;
   }
@@ -728,35 +1169,71 @@ button {
     padding: 8px 16px;
     font-size: 11px;
   }
-  .demo-strip span:last-child {
+  .demo-strip
+    span:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ):last-child {
     display: none;
   }
   .new-brand {
     font-size: 21px;
   }
-  .account-button > span:last-child {
+  .account-button
+    > span:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ):last-child {
     display: none;
   }
   .workspace-main {
     padding: 0 16px 32px;
   }
-  .context-line > span:last-child {
+  .context-line
+    > span:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ):last-child {
     display: none;
   }
   .context-line {
     padding: 12px 0;
   }
-  .new-workspace h1 {
+  .new-workspace
+    h1:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 29px;
   }
   .work-heading {
     padding: 24px 0;
     gap: 16px;
   }
-  .work-heading > div {
+  .work-heading
+    > div:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     max-width: 100%;
   }
-  .work-heading p {
+  .work-heading
+    p:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 14px;
   }
   .profile-banner {
@@ -777,7 +1254,13 @@ button {
   .evaluation-column {
     padding: 16px;
   }
-  .review-person select {
+  .review-person
+    select:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     min-width: 0;
     width: 100%;
   }
@@ -789,22 +1272,53 @@ button {
     right: 16px;
     bottom: 16px;
   }
-  .new-notice > svg {
+  .new-notice
+    > svg:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: none;
   }
-  .filter-bar label {
+  .filter-bar
+    label:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     min-width: 0;
     width: 100%;
     flex: auto;
   }
-  .new-table th,
-  .new-table td {
+  .new-table
+    th:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ),
+  .new-table
+    td:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     padding: 12px;
   }
   .report-intro {
     padding: 16px;
   }
-  .global-header nav button {
+  .global-header
+    nav
+    button:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 13px;
   }
   .new-workspace .new-brand:hover {
@@ -812,15 +1326,42 @@ button {
   }
 }
 .section-kicker,
-.section-head > span,
-.new-workspace small {
+.section-head
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   color: var(--readable-muted);
 }
-.workspace-nav nav button {
+.workspace-nav
+  nav
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   min-height: 48px;
   gap: 8px;
 }
-.workspace-nav nav button > svg {
+.workspace-nav
+  nav
+  button
+  > svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 18px;
 }
 .nav-section-label {
@@ -829,10 +1370,34 @@ button {
 }
 /* Explicit states override primitive variants and generic hover rules. */
 
-.new-workspace h1,
-.new-workspace h2,
-.new-workspace h3,
-.new-workspace h4,
+.new-workspace
+  h1:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h3:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h4:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
 .new-workspace [data-slot="dialog-title"] {
   font-family: var(--font-heading);
   letter-spacing: 0;
@@ -851,19 +1416,67 @@ button {
   color: var(--primary-foreground);
 }
 .new-workspace [data-slot="button"],
-.new-workspace input,
-.new-workspace textarea,
-.new-workspace select {
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border-radius: var(--radius-2xl);
 }
-.new-workspace input::placeholder,
-.new-workspace textarea::placeholder {
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  )::placeholder,
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  )::placeholder {
   color: var(--readable-muted);
   opacity: 1;
 }
-.new-workspace input,
-.new-workspace textarea,
-.new-workspace select {
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border-color: var(--control-border);
 }
 .new-workspace .evidence-card.chosen {
@@ -886,22 +1499,79 @@ button {
 /* Extra contrast on sage selected surfaces; preserve the raw theme tokens. */
 .new-workspace .initial-circle,
 .new-workspace .selection-text,
-.new-workspace .realm-options .is-selected small,
-.new-workspace .evidence-card.chosen small {
+.new-workspace
+  .realm-options
+  .is-selected
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  .evidence-card.chosen
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   color: var(--foreground);
 }
-.new-workspace h1,
-.new-workspace h2,
-.new-workspace h3,
-.new-workspace h4 {
+.new-workspace
+  h1:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h2:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h3:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  h4:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-family: var(--font-sans);
 }
 
 /* Flat surfaces: grouping uses spacing, tone and text rather than frames. */
 .new-workspace,
-.new-workspace *,
-.new-workspace *::before,
-.new-workspace *::after,
+.new-workspace
+  *:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ),
+.new-workspace
+  *:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  )::before,
+.new-workspace
+  *:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  )::after,
 [data-slot="dialog-content"],
 [data-slot="dialog-overlay"],
 [data-slot="tooltip-content"] {
@@ -959,21 +1629,72 @@ button {
   border-collapse: separate;
   background: var(--background);
 }
-.new-workspace .new-table thead {
+.new-workspace
+  .new-table
+  thead:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   background: var(--muted);
 }
-.new-workspace .new-table tbody tr:nth-child(odd) {
+.new-workspace
+  .new-table
+  tbody
+  tr:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):nth-child(odd) {
   background: var(--sidebar);
 }
-.new-workspace .new-table tbody tr:hover {
+.new-workspace
+  .new-table
+  tbody
+  tr:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):hover {
   background: var(--accent);
 }
-.new-workspace .new-table td:first-child,
-.new-workspace .new-table th:first-child {
+.new-workspace
+  .new-table
+  td:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):first-child,
+.new-workspace
+  .new-table
+  th:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):first-child {
   border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
-.new-workspace .new-table td:last-child,
-.new-workspace .new-table th:last-child {
+.new-workspace
+  .new-table
+  td:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):last-child,
+.new-workspace
+  .new-table
+  th:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):last-child {
   border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 .new-workspace .evidence-card {
@@ -1000,16 +1721,52 @@ button {
 .new-workspace .profile-banner {
   margin-bottom: 28px;
 }
-.new-workspace :is(input, textarea, select) {
+.new-workspace
+  :is(input, textarea, select):where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border: 1px solid var(--control-border);
   background: var(--card);
   color: var(--foreground);
 }
-.new-workspace button:focus-visible,
-.new-workspace a:focus-visible,
-.new-workspace input:focus-visible,
-.new-workspace select:focus-visible,
-.new-workspace textarea:focus-visible,
+.new-workspace
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  a:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  select:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
+.new-workspace
+  textarea:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):focus-visible,
 .new-workspace [tabindex="0"]:focus-visible,
 .new-workspace [data-slot="tabs-content"]:focus-visible {
   outline: 3px solid var(--focus-color);
@@ -1019,7 +1776,13 @@ button {
   border: 0;
   background: var(--popover);
 }
-[data-slot="dialog-content"] :is(input, textarea, select) {
+[data-slot="dialog-content"]
+  :is(input, textarea, select):where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   border: 1px solid var(--control-border);
   padding: 12px;
   border-radius: var(--radius-control);
@@ -1031,9 +1794,21 @@ button {
   outline: 3px solid var(--focus-color);
   outline-offset: 3px;
 }
-.new-workspace button:not(:disabled):not([aria-disabled="true"]),
+.new-workspace
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):not(:disabled):not([aria-disabled="true"]),
 [role="button"]:not([aria-disabled="true"]),
-[data-slot="dialog-content"] button:not(:disabled):not([aria-disabled="true"]) {
+[data-slot="dialog-content"]
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):not(:disabled):not([aria-disabled="true"]) {
   cursor: pointer;
 }
 .signin-scene {
@@ -1058,24 +1833,49 @@ button {
   font-weight: 600;
   color: var(--readable-muted);
 }
-.signin-story > p {
+.signin-story
+  > p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   max-width: 430px;
   color: var(--readable-muted);
   line-height: 1.8;
 }
-.signin-story ul {
+.signin-story
+  ul:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   padding: 0;
   list-style: none;
   margin: 24px 0 40px;
 }
-.signin-story li {
+.signin-story
+  li:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   margin: 20px 0;
   font-size: 14px;
 }
-.signin-story li svg {
+.signin-story
+  li
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 20px;
   height: 20px;
   color: var(--action-background);
@@ -1090,7 +1890,13 @@ button {
   margin-top: auto;
   padding-top: 24px;
 }
-.signin-assurance svg {
+.signin-assurance
+  svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 24px;
   height: 24px;
   color: var(--action-background);
@@ -1105,7 +1911,13 @@ button {
   width: 100%;
   max-width: 440px;
 }
-.signin-form > p {
+.signin-form
+  > p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
   color: var(--readable-muted);
 }
@@ -1117,12 +1929,24 @@ button {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.realm-options legend {
+.realm-options
+  legend:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 12px;
 }
-.realm-options label {
+.realm-options
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1135,7 +1959,14 @@ button {
 .realm-options label.is-selected {
   background: var(--accent);
 }
-.new-workspace .realm-options input {
+.new-workspace
+  .realm-options
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 20px;
   height: 20px;
   min-height: 20px;
@@ -1143,12 +1974,25 @@ button {
   margin: 0;
   flex-shrink: 0;
 }
-.realm-options label > svg {
+.realm-options
+  label
+  > svg:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   width: 20px;
   height: 20px;
   color: var(--action-background);
 }
-.realm-options small {
+.realm-options
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: block;
   font-size: 11px;
   margin-top: 4px;
@@ -1162,18 +2006,38 @@ button {
 .signin-field {
   margin-bottom: 20px;
 }
-.signin-field > label {
+.signin-field
+  > label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-weight: 600;
   margin-bottom: 8px;
 }
-.new-workspace .signin-field input {
+.new-workspace
+  .signin-field
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   min-height: 52px;
   padding: 12px 16px;
 }
 .password-control {
   position: relative;
 }
-.new-workspace .password-control input {
+.new-workspace
+  .password-control
+  input:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   padding-right: 64px;
 }
 .password-control [data-slot="button"] {
@@ -1218,7 +2082,14 @@ button {
   .signin-side {
     padding: 24px 8px;
   }
-  .realm-options label > svg {
+  .realm-options
+    label
+    > svg:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     display: none;
   }
 }
@@ -1230,7 +2101,13 @@ button {
   .signin-story {
     padding: 28px;
   }
-  .signin-story > p {
+  .signin-story
+    > p:where(
+      :not(
+        [data-cv-primitive],
+        [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+      )
+    ) {
     font-size: 14px;
     margin-bottom: 0;
   }
@@ -1239,7 +2116,7 @@ button {
   }
 }
 @media (forced-colors: active) {
-  .realm-options label,
+  .realm-options label:where(:not([data-cv-primitive])),
   .evidence-card {
     outline: 1px solid CanvasText;
   }
@@ -1252,14 +2129,28 @@ button {
   box-shadow: none;
   text-shadow: none;
 }
-.new-workspace .signin-scene button:disabled {
+.new-workspace
+  .signin-scene
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):disabled {
   cursor: wait;
 }
 .new-workspace .signin-form [role="alert"] {
   color: var(--destructive);
   font-size: 14px;
 }
-.new-workspace .realm-options label {
+.new-workspace
+  .realm-options
+  label:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1274,7 +2165,15 @@ button {
   padding: 0;
   flex: 0 0 20px;
 }
-.new-workspace .realm-options label > span {
+.new-workspace
+  .realm-options
+  label
+  > span:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   flex: 1;
   min-width: 0;
 }

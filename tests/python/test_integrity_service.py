@@ -24,7 +24,12 @@ from cv_api.integrity import (
 from cv_foundation.database import Transaction
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import CSV_COLUMNS, ReportRow
-from cv_foundation.screening_contracts import BoardRow, ScreeningBoardSource, board
+from cv_foundation.screening_contracts import (
+    BoardRow,
+    IntegrityKey,
+    ScreeningBoardSource,
+    board,
+)
 from cv_foundation.settings import Resources
 from cv_worker import integrity
 from cv_worker.pdf_normalization import (
@@ -156,7 +161,8 @@ def test_page_texts_follow_the_ai_rule() -> None:
 
 
 class FakeTx:
-    """Answers the two integrity functions from fixed rows and counts the calls."""
+    """Answers integrity_source_v1 from fixed rows and counts the calls. The keys are the
+    board's (cv.screening_board_v3 returns them with its rows); nothing reads them again."""
 
     def __init__(
         self,
@@ -169,12 +175,9 @@ class FakeTx:
 
     def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
         self.calls.append((statement, parameters))
-        if "integrity_board_v1" in statement:
-            value: Any = self.keys
-        elif "integrity_source_v1" in statement:
-            value = self.sources[str(parameters[0])]
-        else:
+        if "integrity_source_v1" not in statement:
             raise AssertionError(statement)
+        value = self.sources[str(parameters[0])]
         return SimpleNamespace(fetchone=lambda: (value,))
 
     def sources_read(self) -> int:
@@ -214,7 +217,27 @@ def signals_service(cache: SummaryCache | None = None, fill: int = 10) -> Integr
 
 
 def call_board(signals: IntegritySignals, tx: FakeTx) -> dict[UUID, IntegritySummary]:
-    return signals.board(cast(Transaction, tx), uuid4(), "0" * 64)
+    keys = [
+        (
+            UUID(key["application_id"]),
+            IntegrityKey(document_id=UUID(key["document_id"]), result_digest=key["result_digest"]),
+        )
+        for key in tx.keys
+    ]
+    return signals.summaries(cast(Transaction, tx), keys, "0" * 64)
+
+
+def test_the_board_keys_are_never_read_again() -> None:
+    """The keys come with the board's rows: a cached board reads nothing more."""
+    key, source = row(INSTRUCTION)
+    signals = signals_service()
+    tx = FakeTx([key], {key["application_id"]: source})
+    call_board(signals, tx)
+    call_board(signals, tx)
+    assert [statement for statement, _ in tx.calls] == [
+        "SELECT cv.integrity_source_v1(%s,%s::cv.digest)"
+    ]
+    assert call_board(signals, FakeTx([], {})) == {}
 
 
 def test_a_cached_digest_is_never_read_again() -> None:

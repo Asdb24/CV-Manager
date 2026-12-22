@@ -1,0 +1,2117 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+import {
+  SUPPORT_BODY_MAX_CHARS,
+  applyMessagePageArrival,
+  classifyComposerKeyDown,
+  classifySendError,
+  filterRecruitersForNewChat,
+  formatReferenceDisplay,
+  hasNonContiguousLatestGap,
+  highestSeq,
+  liveAnnouncementForArrival,
+  mergeOlderMessages,
+  nextFocusTargetAfterDelete,
+  reconcileLatestMessages,
+  resolveSendOperation,
+  scrollTopAfterPrepend,
+  senderDisplayName,
+  shouldAutoScrollOnArrival,
+  validateChatBody,
+} from "../apps/desktop/src/support/model.ts";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function resolveTsTarget(basePath) {
+  for (const ext of [
+    "",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    "/index.tsx",
+    "/index.ts",
+  ]) {
+    const candidate = basePath + ext;
+    if (existsSync(candidate)) {
+      return pathToFileURL(candidate).href;
+    }
+  }
+  return null;
+}
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.endsWith(".css")) {
+      return {
+        url: "data:text/javascript,export default {};",
+        shortCircuit: true,
+      };
+    }
+    if (specifier === "@cv/ui") {
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/index.tsx"),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/ui/reference/")) {
+      const rel = specifier.slice("@cv/ui/reference/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/ui/src/reference", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (specifier.startsWith("@cv/api-client/")) {
+      const rel = specifier.slice("@cv/api-client/".length);
+      const target = resolveTsTarget(
+        path.join(ROOT, "packages/api-client/src", rel),
+      );
+      if (target) return { url: target, shortCircuit: true };
+    }
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const target = resolveTsTarget(path.resolve(parentDir, specifier));
+      if (target) return { url: target, shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (
+      url.startsWith("file:") &&
+      (url.endsWith(".tsx") || url.endsWith(".ts"))
+    ) {
+      const filePath = fileURLToPath(url);
+      if (filePath.includes(`${path.sep}node_modules${path.sep}`)) {
+        return nextLoad(url, context);
+      }
+      if (url.endsWith(".tsx")) {
+        const source = readFileSync(filePath, "utf8");
+        const { outputText } = ts.transpileModule(source, {
+          fileName: filePath,
+          compilerOptions: {
+            module: ts.ModuleKind.ESNext,
+            target: ts.ScriptTarget.ES2022,
+            jsx: ts.JsxEmit.ReactJSX,
+          },
+        });
+        return { format: "module", source: outputText, shortCircuit: true };
+      }
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { SupportWorkspaceView } =
+  await import("../apps/desktop/src/support/workspace.tsx");
+const { createSupportController } =
+  await import("../apps/desktop/src/support/controller.ts");
+const { UIProvider } = await import("@cv/ui");
+
+function makeMsg(overrides = {}) {
+  return {
+    id: "m-1",
+    seq: 1,
+    author_id: "u-staff",
+    author_login_name: "recruiter.one",
+    author_side: "staff",
+    body: "Xin chào quản trị viên",
+    created_at: "2026-12-15T09:00:00Z",
+    reference: null,
+    ...overrides,
+  };
+}
+
+function makeThread(overrides = {}) {
+  return {
+    staff_user_id: "u-staff",
+    login_name: "recruiter.one",
+    active: true,
+    created_at: "2026-12-15T08:00:00Z",
+    last_seq: 2,
+    last_message_at: "2026-12-15T09:05:00Z",
+    last_message_preview: "Nhờ xem giúp hồ sơ",
+    last_message_side: "staff",
+    read_seq: 1,
+    unread: 1,
+    ...overrides,
+  };
+}
+
+test("validateChatBody matches server NFC, CRLF->LF, code-point count and Unicode Cc/Cf/Cs exclusions", () => {
+  assert.equal(validateChatBody("").reason, "empty");
+  assert.equal(validateChatBody("  \r\n \t  ").reason, "empty");
+
+  // CRLF turns to LF and NFD combining mark normalizes to NFC (1 code point).
+  const nfc = validateChatBody("  e\u0301\r\ndòng 2\tổn  ");
+  assert.equal(nfc.ok, true);
+  if (nfc.ok) {
+    assert.equal(nfc.text, "é\ndòng 2\tổn");
+    assert.equal(nfc.length, 11);
+  }
+
+  // Unicode code point limit (2000 astral emoji pass, 2001 fail).
+  const maxEmoji = "😀".repeat(SUPPORT_BODY_MAX_CHARS);
+  const okMax = validateChatBody(maxEmoji);
+  assert.equal(okMax.ok, true);
+  assert.equal(okMax.length, SUPPORT_BODY_MAX_CHARS);
+  assert.equal(validateChatBody(`${maxEmoji}😀`).reason, "too_long");
+
+  // ZWJ (U+200D) and ZWSP (U+200B) belong to Cf and must be rejected with clear Vietnamese message.
+  const zwj = validateChatBody("Gia đình 👨\u200D👩\u200D👧");
+  assert.equal(zwj.ok, false);
+  if (!zwj.ok) {
+    assert.equal(zwj.reason, "forbidden_char");
+    assert.match(zwj.message, /emoji|ký tự ẩn/iu);
+  }
+  const zwsp = validateChatBody("Xin\u200B chào");
+  assert.equal(zwsp.ok, false);
+  if (!zwsp.ok) assert.equal(zwsp.reason, "forbidden_char");
+
+  // Control characters other than \n and \t are rejected.
+  assert.equal(validateChatBody("abc\u0007").reason, "forbidden_char");
+  assert.equal(validateChatBody("abc\rdef").reason, "forbidden_char");
+  assert.equal(validateChatBody("abc\uD800").reason, "forbidden_char");
+});
+
+test("Idempotency-Key stays identical on retry and rotates when content or target changes", () => {
+  let counter = 0;
+  const makeKey = () => `key-${++counter}`;
+  const first = resolveSendOperation(null, "staff-1", "Xin chào", makeKey);
+  assert.equal(first.key, "key-1");
+
+  const retry = resolveSendOperation(first, "staff-1", "Xin chào", makeKey);
+  assert.equal(retry.key, "key-1");
+
+  const edited = resolveSendOperation(
+    retry,
+    "staff-1",
+    "Xin chào bạn",
+    makeKey,
+  );
+  assert.equal(edited.key, "key-2");
+
+  const switched = resolveSendOperation(
+    edited,
+    "staff-2",
+    "Xin chào bạn",
+    makeKey,
+  );
+  assert.equal(switched.key, "key-3");
+});
+
+test("classifySendError handles 404 SUPPORT_MESSAGE_NOT_FOUND retry vs 403/401/503", () => {
+  const deleted = classifySendError(404, "SUPPORT_MESSAGE_NOT_FOUND");
+  assert.equal(deleted.kind, "deleted_retry");
+  assert.equal(deleted.clearIdempotencyKey, true);
+  assert.equal(deleted.keepDraft, true);
+  assert.equal(
+    deleted.message,
+    "Tin này đã bị xóa, bấm Gửi để gửi lại như tin mới.",
+  );
+
+  const outage = classifySendError(503, null);
+  assert.equal(outage.clearIdempotencyKey, false);
+  assert.equal(outage.keepDraft, true);
+
+  const denied = classifySendError(403, "FORBIDDEN");
+  assert.equal(denied.kind, "forbidden");
+  assert.notEqual(denied.kind, "session_lost");
+
+  const expired = classifySendError(401, "AUTH_DENIED");
+  assert.equal(expired.kind, "session_lost");
+});
+
+test("senderDisplayName and formatReferenceDisplay render safe fallbacks without inventing fields", () => {
+  assert.equal(senderDisplayName("recruiter.minh"), "recruiter.minh");
+  assert.equal(senderDisplayName("  "), "Tài khoản chưa đặt tên");
+
+  assert.equal(formatReferenceDisplay(null), null);
+  assert.deepEqual(formatReferenceDisplay({ state: "unavailable" }), {
+    state: "unavailable",
+    text: "Hồ sơ không còn trong phạm vi của bạn",
+  });
+  assert.deepEqual(
+    formatReferenceDisplay({
+      state: "visible",
+      application_id: "app/1",
+      candidate_id: "cand-1",
+      candidate_name: null,
+      position_title: "Kỹ sư QA",
+    }),
+    {
+      state: "visible",
+      candidateName: "Ứng viên (không hiện tên)",
+      positionTitle: "Kỹ sư QA",
+      href: "#review/app%2F1",
+    },
+  );
+});
+
+test("pagination, live reconciliation, auto-scroll, aria-live and focus target work cleanly", () => {
+  const older = [
+    makeMsg({ id: "m-1", seq: 1 }),
+    makeMsg({ id: "m-2", seq: 2 }),
+  ];
+  const current = [
+    makeMsg({ id: "m-2", seq: 2 }),
+    makeMsg({ id: "m-3", seq: 3 }),
+  ];
+  const mergedOlder = mergeOlderMessages(current, older);
+  assert.deepEqual(
+    mergedOlder.map((m) => m.id),
+    ["m-1", "m-2", "m-3"],
+  );
+
+  // Live latest refresh appends seq 4, preserves older seq 1 before the tail window (cutoff=2),
+  // and removes hard-deleted seq 3 inside the refreshed tail window [seq 2, seq 4].
+  const reconciled = reconcileLatestMessages(mergedOlder, {
+    has_more: true,
+    items: [
+      makeMsg({ id: "m-2", seq: 2 }),
+      makeMsg({
+        id: "m-4",
+        seq: 4,
+        author_id: "u-admin",
+        author_login_name: "admin.1",
+        author_side: "admin",
+      }),
+    ],
+  });
+  assert.deepEqual(
+    reconciled.map((m) => m.seq),
+    [1, 2, 4],
+  );
+  // When !has_more (full thread fits in latest page), even deleted older messages disappear.
+  const reconciledFull = reconcileLatestMessages(mergedOlder, {
+    has_more: false,
+    items: [makeMsg({ id: "m-2", seq: 2 }), makeMsg({ id: "m-4", seq: 4 })],
+  });
+  assert.deepEqual(
+    reconciledFull.map((m) => m.seq),
+    [2, 4],
+  );
+  assert.equal(highestSeq(reconciled), 4);
+
+  // Deleted seq 4 already reflected in current [1,2,3,5]: no false gap reset (#2).
+  const currentAfterDelete4 = [
+    makeMsg({ id: "m-1", seq: 1 }),
+    makeMsg({ id: "m-2", seq: 2 }),
+    makeMsg({ id: "m-3", seq: 3 }),
+    makeMsg({ id: "m-5", seq: 5 }),
+  ];
+  const latestAfterDelete4 = {
+    has_more: true,
+    items: [makeMsg({ id: "m-5", seq: 5 }), makeMsg({ id: "m-6", seq: 6 })],
+  };
+  assert.equal(
+    hasNonContiguousLatestGap(
+      currentAfterDelete4,
+      latestAfterDelete4.items,
+      true,
+    ),
+    false,
+  );
+  assert.deepEqual(
+    reconcileLatestMessages(currentAfterDelete4, latestAfterDelete4).map(
+      (m) => m.seq,
+    ),
+    [1, 2, 3, 5, 6],
+  );
+  const arrivalAfterDelete4 = applyMessagePageArrival({
+    previousItems: currentAfterDelete4,
+    previousMaxSeq: 5,
+    page: latestAfterDelete4,
+    initial: false,
+    viewerUserId: "u-admin",
+    isNearBottom: false,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+  });
+  assert.equal(arrivalAfterDelete4.resetCursor, false);
+  assert.deepEqual(
+    arrivalAfterDelete4.items.map((m) => m.seq),
+    [1, 2, 3, 5, 6],
+  );
+
+  // Returning to bottom (isNearBottom: true) trims stale olderHead outside latest page so deleted older msgs disappear (Round 2 Old #9).
+  const arrivalTrimmedAtBottom = applyMessagePageArrival({
+    previousItems: currentAfterDelete4,
+    previousMaxSeq: 5,
+    page: latestAfterDelete4,
+    initial: false,
+    viewerUserId: "u-admin",
+    isNearBottom: true,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+  });
+  assert.equal(arrivalTrimmedAtBottom.resetCursor, true);
+  assert.deepEqual(
+    arrivalTrimmedAtBottom.items.map((m) => m.seq),
+    [5, 6],
+  );
+
+  // Genuine gap (current=[1,2,3], latest=[5,6], has_more=true) resets head AND cursor consistently.
+  const genuineCurrent = [
+    makeMsg({ id: "m-1", seq: 1 }),
+    makeMsg({ id: "m-2", seq: 2 }),
+    makeMsg({ id: "m-3", seq: 3 }),
+  ];
+  const genuinePage = {
+    has_more: true,
+    items: [makeMsg({ id: "m-5", seq: 5 }), makeMsg({ id: "m-6", seq: 6 })],
+  };
+  assert.equal(
+    hasNonContiguousLatestGap(genuineCurrent, genuinePage.items, true),
+    true,
+  );
+  assert.deepEqual(
+    reconcileLatestMessages(genuineCurrent, genuinePage).map((m) => m.seq),
+    [5, 6],
+  );
+  assert.equal(
+    applyMessagePageArrival({
+      previousItems: genuineCurrent,
+      previousMaxSeq: 3,
+      page: genuinePage,
+      initial: false,
+      viewerUserId: "u-admin",
+      isNearBottom: true,
+      visibilityState: "visible",
+      prevHasNewBelow: false,
+    }).resetCursor,
+    true,
+  );
+
+  // Live region speaks only for newly arrived messages from the other party, not own or old history.
+  assert.equal(liveAnnouncementForArrival(4, reconciled, "u-staff"), "");
+  assert.equal(liveAnnouncementForArrival(3, reconciled, "u-admin"), "");
+  assert.equal(
+    liveAnnouncementForArrival(3, reconciled, "u-staff"),
+    "Tin nhắn mới từ admin.1",
+  );
+
+  assert.equal(shouldAutoScrollOnArrival(true, "visible"), true);
+  assert.equal(shouldAutoScrollOnArrival(false, "visible"), false);
+  assert.equal(shouldAutoScrollOnArrival(true, "hidden"), false);
+
+  // Scrolled up on arrival: does NOT auto-scroll and shows "Có tin mới" flag; bottom+visible clears it.
+  const arrivalScrolledUp = applyMessagePageArrival({
+    previousItems: [makeMsg({ id: "m-1", seq: 1 })],
+    previousMaxSeq: 1,
+    page: {
+      has_more: false,
+      items: [
+        makeMsg({ id: "m-1", seq: 1 }),
+        makeMsg({
+          id: "m-2",
+          seq: 2,
+          author_id: "u-admin",
+          author_login_name: "admin.1",
+          author_side: "admin",
+        }),
+      ],
+    },
+    initial: false,
+    viewerUserId: "u-staff",
+    isNearBottom: false,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+  });
+  assert.equal(arrivalScrolledUp.shouldAutoScroll, false);
+  assert.equal(arrivalScrolledUp.hasNewBelow, true);
+  assert.equal(arrivalScrolledUp.announcement, "Tin nhắn mới từ admin.1");
+
+  const arrivalAtBottom = applyMessagePageArrival({
+    previousItems: [makeMsg({ id: "m-1", seq: 1 })],
+    previousMaxSeq: 1,
+    page: {
+      has_more: false,
+      items: [
+        makeMsg({ id: "m-1", seq: 1 }),
+        makeMsg({
+          id: "m-2",
+          seq: 2,
+          author_id: "u-admin",
+          author_login_name: "admin.1",
+          author_side: "admin",
+        }),
+      ],
+    },
+    initial: false,
+    viewerUserId: "u-staff",
+    isNearBottom: true,
+    visibilityState: "visible",
+    prevHasNewBelow: true,
+  });
+  assert.equal(arrivalAtBottom.shouldAutoScroll, true);
+  assert.equal(arrivalAtBottom.hasNewBelow, false);
+
+  // Deleting middle focuses next message, deleting last focuses previous, deleting only focuses composer.
+  const list = [
+    makeMsg({ id: "m-1", seq: 1 }),
+    makeMsg({ id: "m-2", seq: 2 }),
+    makeMsg({ id: "m-3", seq: 3 }),
+  ];
+  assert.deepEqual(nextFocusTargetAfterDelete(list, "m-2"), {
+    kind: "message",
+    id: "m-3",
+  });
+  assert.deepEqual(nextFocusTargetAfterDelete(list, "m-3"), {
+    kind: "message",
+    id: "m-2",
+  });
+  assert.deepEqual(nextFocusTargetAfterDelete([list[0]], "m-1"), {
+    kind: "composer",
+  });
+});
+
+test("IME composition never triggers send on Enter and recruiter picker excludes inactive/admin users", () => {
+  assert.equal(
+    classifyComposerKeyDown({
+      key: "Enter",
+      shiftKey: false,
+      isComposing: false,
+    }),
+    "send",
+  );
+  assert.equal(
+    classifyComposerKeyDown({
+      key: "Enter",
+      shiftKey: true,
+      isComposing: false,
+    }),
+    "newline",
+  );
+  assert.equal(
+    classifyComposerKeyDown({
+      key: "Enter",
+      shiftKey: false,
+      isComposing: true,
+    }),
+    "ignore",
+  );
+  assert.equal(
+    classifyComposerKeyDown({ key: "Process", shiftKey: false, keyCode: 229 }),
+    "ignore",
+  );
+
+  const grouped = filterRecruitersForNewChat(
+    [
+      {
+        user_id: "u-admin",
+        login_name: "admin",
+        role: "admin",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-off",
+        login_name: "off",
+        role: "recruiter",
+        active: false,
+        revision: 1,
+      },
+      {
+        user_id: "u-staff",
+        login_name: "recruiter.one",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-new",
+        login_name: "recruiter.two",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+    ],
+    [makeThread({ staff_user_id: "u-staff" })],
+  );
+  assert.deepEqual(
+    grouped.withoutThread.map((u) => u.login_name),
+    ["recruiter.two"],
+  );
+  assert.deepEqual(
+    grouped.withThread.map((x) => x.user.login_name),
+    ["recruiter.one"],
+  );
+});
+
+function renderView(props) {
+  return renderToStaticMarkup(
+    React.createElement(
+      UIProvider,
+      { appearance: "reference" },
+      React.createElement(SupportWorkspaceView, props),
+    ),
+  );
+}
+
+test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disabled Send, and references safely", () => {
+  const deniedHtml = renderView({
+    accessState: "denied",
+    canManage: false,
+    canWrite: false,
+    canPickNewStaff: false,
+    viewerUserId: "u-other",
+    activeThreadId: null,
+    activePartnerLoginName: null,
+    activeThreadIsActive: true,
+    blocked: false,
+    threads: { status: "idle", items: [] },
+    messages: {
+      status: "idle",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.match(deniedHtml, /chưa được cấp quyền/u);
+  assert.doesNotMatch(deniedHtml, /<textarea/u);
+
+  const recruiterHtml = renderView({
+    accessState: "ready",
+    canManage: false,
+    canWrite: true,
+    canPickNewStaff: false,
+    viewerUserId: "u-staff",
+    activeThreadId: "u-staff",
+    activePartnerLoginName: "Hỗ trợ quản trị viên",
+    activeThreadIsActive: true,
+    blocked: false,
+    threads: { status: "idle", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [
+        makeMsg({
+          reference: {
+            state: "visible",
+            application_id: "app-1",
+            candidate_id: "cand-1",
+            candidate_name: null,
+            position_title: "Chuyên viên Kiểm thử",
+          },
+        }),
+        makeMsg({
+          id: "m-2",
+          seq: 2,
+          author_id: "u-admin",
+          author_login_name: "admin.1",
+          author_side: "admin",
+          reference: { state: "unavailable" },
+        }),
+      ],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "Tin nhắn mới từ admin.1",
+    },
+    composer: { draft: "Đang gửi", sending: true, error: "" },
+  });
+  assert.doesNotMatch(recruiterHtml, /support-threads-pane/u);
+  assert.doesNotMatch(recruiterHtml, /Xóa tin/u);
+  assert.doesNotMatch(recruiterHtml, /Nhắn cho nhân viên/u);
+  assert.match(recruiterHtml, /Không ghi thông tin cá nhân của ứng viên/u);
+  assert.match(recruiterHtml, /Ứng viên \(không hiện tên\)/u);
+  assert.match(recruiterHtml, /Hồ sơ không còn trong phạm vi của bạn/u);
+  assert.match(recruiterHtml, /aria-live="polite"/u);
+  assert.match(recruiterHtml, /aria-disabled="true"/u);
+
+  const adminWithPicker = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-staff",
+    activePartnerLoginName: "recruiter.one",
+    activeThreadIsActive: true,
+    blocked: false,
+    threads: { status: "ready", items: [makeThread()] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [makeMsg()],
+      hasMore: true,
+      loadingMore: false,
+      hasNewBelow: true,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+    actions: {
+      onOpenNewChat: () => {},
+      onLoadOlder: () => {},
+      onRequestDelete: () => {},
+    },
+  });
+  assert.match(adminWithPicker, /Nhắn cho nhân viên/u);
+  assert.match(adminWithPicker, /Nhờ xem giúp hồ sơ/u);
+  assert.match(adminWithPicker, /Xóa tin/u);
+  assert.match(adminWithPicker, /Xem tin cũ hơn/u);
+  assert.match(adminWithPicker, /Có tin mới/u);
+
+  const adminWithoutStaffManage = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: false,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-staff",
+    activePartnerLoginName: "recruiter.one",
+    activeThreadIsActive: true,
+    blocked: false,
+    threads: { status: "ready", items: [makeThread()] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [makeMsg()],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+    actions: {
+      onOpenNewChat: () => {},
+    },
+  });
+  assert.doesNotMatch(adminWithoutStaffManage, /Nhắn cho nhân viên/u);
+});
+
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+test("Python whitespace trim and non-contiguous message gap reset cursor", () => {
+  const pythonTrimmed = validateChatBody(
+    "\u001C\u0085  Nội dung hợp lệ \u001F\u0085",
+  );
+  assert.equal(pythonTrimmed.ok, true);
+  if (pythonTrimmed.ok) {
+    assert.equal(pythonTrimmed.text, "Nội dung hợp lệ");
+  }
+  assert.match(classifySendError(409, null).message, /nội dung khác/u);
+
+  const stale = [
+    makeMsg({ id: "m-1", seq: 1 }),
+    makeMsg({ id: "m-2", seq: 2 }),
+  ];
+  const gappedPage = {
+    has_more: true,
+    next_before: 4,
+    items: [makeMsg({ id: "m-4", seq: 4 }), makeMsg({ id: "m-5", seq: 5 })],
+  };
+  const reconciled = reconcileLatestMessages(stale, gappedPage);
+  assert.deepEqual(
+    reconciled.map((m) => m.id),
+    ["m-4", "m-5"],
+  );
+  const arrival = applyMessagePageArrival({
+    previousItems: stale,
+    previousMaxSeq: 2,
+    page: gappedPage,
+    initial: false,
+    viewerUserId: "u-admin",
+    isNearBottom: true,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+  });
+  assert.equal(arrival.resetCursor, true);
+  assert.deepEqual(
+    arrival.items.map((m) => m.id),
+    ["m-4", "m-5"],
+  );
+});
+
+test("createSupportController pins auto-selected thread across reorders, marks read on send, and prevents poll overlap", async () => {
+  let visibility = "hidden";
+  let nearBottom = true;
+  let scrollHeight = 500;
+  let threadsResponses = [
+    {
+      items: [
+        makeThread({ staff_user_id: "T1", login_name: "nv.1", last_seq: 2 }),
+        makeThread({ staff_user_id: "T2", login_name: "nv.2", last_seq: 1 }),
+      ],
+    },
+    {
+      items: [
+        makeThread({
+          staff_user_id: "T2",
+          login_name: "nv.2",
+          last_seq: 9,
+          unread: 1,
+        }),
+        makeThread({ staff_user_id: "T1", login_name: "nv.1", last_seq: 2 }),
+      ],
+    },
+  ];
+  const calls = {
+    listThreads: 0,
+    listMessages: [],
+    sendMessage: [],
+    markRead: [],
+  };
+  const selectedCalls = [];
+  const scrollPlans = [];
+  let keyCounter = 0;
+
+  const client = {
+    async listThreads() {
+      calls.listThreads += 1;
+      return threadsResponses.shift() ?? { items: [] };
+    },
+    async listMessages(staffUserId, options) {
+      calls.listMessages.push({ staffUserId, before: options.before ?? null });
+      if (options.before != null) {
+        scrollHeight = 820;
+        return {
+          items: [makeMsg({ id: "m-old-1", seq: 1, body: "Tin cũ nhất" })],
+          has_more: false,
+          next_before: null,
+        };
+      }
+      return {
+        items: [
+          makeMsg({ id: "m-1", seq: 2, body: "Tin 2" }),
+          makeMsg({
+            id: "m-2",
+            seq: 3,
+            author_id: "u-staff",
+            body: "Tin chưa đọc",
+          }),
+        ],
+        has_more: true,
+        next_before: 2,
+      };
+    },
+    async sendMessage(staffUserId, body, idempotencyKey) {
+      calls.sendMessage.push({ staffUserId, body, idempotencyKey });
+      return {
+        message: makeMsg({
+          id: "m-3",
+          seq: 4,
+          author_id: "u-admin",
+          author_login_name: "admin",
+          author_side: "admin",
+          body,
+        }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      calls.markRead.push({ staffUserId, throughSeq });
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      return { deleted: true, message_id: "m-1" };
+    },
+  };
+
+  let latestState = null;
+  const ctrl = createSupportController({
+    client,
+    newIdempotencyKey: () => `k-${++keyCounter}`,
+    getVisibilityState: () => visibility,
+    getIsNearBottom: () => nearBottom,
+    captureStreamScrollHeight: () => scrollHeight,
+    captureStreamScrollTop: () => 200,
+    onStateChange: (s) => {
+      latestState = s;
+    },
+    onSelectThread: (id, opts) => {
+      selectedCalls.push({ id, replace: Boolean(opts?.replace) });
+    },
+    onScrollPlan: (plan) => {
+      if (plan.kind === "bottom") nearBottom = true;
+      scrollPlans.push(plan);
+    },
+  });
+
+  ctrl.syncContext({
+    authority: "auth-1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: null,
+    blocked: false,
+  });
+
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(latestState.activeThreadId, "T1");
+  assert.deepEqual(selectedCalls, [{ id: "T1", replace: true }]);
+  assert.equal(calls.markRead.length, 0);
+
+  // Reorder threads via pollTick — activeThreadId must stay pinned to T1.
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(latestState.activeThreadId, "T1");
+  assert.ok(
+    calls.listMessages.every((c) => c.staffUserId === "T1"),
+    "must not reload T2 when background reorder happens",
+  );
+
+  // When visible + near bottom, sending while unread-above exists calls markRead.
+  visibility = "visible";
+  nearBottom = false;
+  ctrl.setDraft("Trả lời mới");
+  await ctrl.send();
+  assert.equal(calls.sendMessage.length, 1);
+  assert.equal(calls.markRead.length, 1);
+  assert.equal(calls.markRead[0].throughSeq, 3);
+  assert.equal(latestState.composer.draft, "");
+
+  // Last page of loadOlder captures height after await and asks to focus oldest newly prepended message.
+  await ctrl.loadOlder(true);
+  const olderPlan = scrollPlans.find((p) => p.kind === "restore_older");
+  assert.equal(olderPlan?.beforeScrollHeight, 820);
+  assert.equal(
+    olderPlan?.beforeScrollTop,
+    200,
+    "the offset is captured with the height, just before the page merges",
+  );
+  assert.equal(olderPlan?.focusMessageId, "m-old-1");
+  ctrl.dispose();
+});
+
+test("createSupportController handles StrictMode abort recovery, non-overlapping slow polls, idempotency retries, and per-thread drafts/errors", async () => {
+  const abortedSignals = [];
+  let threadDeferred = createDeferred();
+  let msgDeferred = createDeferred();
+  let sendDeferred = createDeferred();
+  let listThreadsCalls = 0;
+  let listMessagesCalls = 0;
+  const sentKeys = [];
+  let keyCounter = 0;
+  let sendBehavior = "ok";
+
+  const strictClient = {
+    async listThreads(signal) {
+      listThreadsCalls += 1;
+      signal.addEventListener("abort", () => abortedSignals.push("threads"));
+      return threadDeferred.promise;
+    },
+    async listMessages(_id, _opts, signal) {
+      listMessagesCalls += 1;
+      signal.addEventListener("abort", () => abortedSignals.push("messages"));
+      return msgDeferred.promise;
+    },
+    async sendMessage(staffUserId, body, key) {
+      sentKeys.push({ staffUserId, body, key });
+      if (sendBehavior === "503") {
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      if (sendBehavior === "404_missing") {
+        throw Object.assign(new Error("gone"), {
+          status: 404,
+          code: "SUPPORT_MESSAGE_NOT_FOUND",
+        });
+      }
+      return sendDeferred.promise;
+    },
+    async markRead(id, seq) {
+      return { staff_user_id: id, read_seq: seq, unread: 0 };
+    },
+    async deleteMessage() {
+      return { deleted: true, message_id: "m-1" };
+    },
+  };
+
+  // StrictMode simulated mount 1 -> dispose before resolve -> mount 2 recovers cleanly.
+  const ctrl1 = createSupportController({
+    client: strictClient,
+    onStateChange: () => {},
+  });
+  ctrl1.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  ctrl1.dispose();
+  assert.deepEqual(abortedSignals.sort(), ["messages", "threads"]);
+
+  let state = null;
+  const ctrl2 = createSupportController({
+    client: strictClient,
+    newIdempotencyKey: () => `k-${++keyCounter}`,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  threadDeferred = createDeferred();
+  msgDeferred = createDeferred();
+  ctrl2.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  assert.equal(listThreadsCalls, 2);
+  assert.equal(listMessagesCalls, 2);
+
+  threadDeferred.resolve({
+    items: [
+      makeThread({ staff_user_id: "T1" }),
+      makeThread({ staff_user_id: "T2" }),
+    ],
+  });
+  msgDeferred.resolve({
+    items: [makeMsg({ id: "m-1", seq: 1 })],
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // Slow poll: tick 1 starts, tick 2 arrives before resolve -> does NOT abort or overlap, triggers 1 catch-up rerun after resolve.
+  threadDeferred = createDeferred();
+  msgDeferred = createDeferred();
+  abortedSignals.length = 0;
+  ctrl2.pollTick();
+  ctrl2.pollTick();
+  assert.equal(abortedSignals.length, 0);
+  assert.equal(listThreadsCalls, 3);
+  assert.equal(listMessagesCalls, 3);
+
+  const nextThreadDeferred = createDeferred();
+  const nextMsgDeferred = createDeferred();
+  const firstThreads = threadDeferred;
+  const firstMsgs = msgDeferred;
+  threadDeferred = nextThreadDeferred;
+  msgDeferred = nextMsgDeferred;
+  firstThreads.resolve({
+    items: [
+      makeThread({ staff_user_id: "T1" }),
+      makeThread({ staff_user_id: "T2" }),
+    ],
+  });
+  firstMsgs.resolve({
+    items: [makeMsg({ id: "m-1", seq: 1 })],
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(listThreadsCalls, 4);
+  assert.equal(listMessagesCalls, 4);
+  nextThreadDeferred.resolve({
+    items: [
+      makeThread({ staff_user_id: "T1" }),
+      makeThread({ staff_user_id: "T2" }),
+    ],
+  });
+  nextMsgDeferred.resolve({
+    items: [makeMsg({ id: "m-1", seq: 1 })],
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // 503 preserves key; 404 SUPPORT_MESSAGE_NOT_FOUND rotates key; T2 keeps clean composer state.
+  ctrl2.setDraft("Nội dung thử");
+  sendBehavior = "503";
+  await ctrl2.send();
+  assert.equal(sentKeys[0].key, "k-1");
+  assert.notEqual(state.sendErrorByThread.T1, "");
+
+  ctrl2.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T2",
+    blocked: false,
+  });
+  assert.equal(state.composer.error, "");
+  assert.equal(state.composer.sending, false);
+
+  ctrl2.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  sendBehavior = "404_missing";
+  await ctrl2.send();
+  assert.equal(sentKeys[1].key, "k-1");
+  sendBehavior = "ok";
+  sendDeferred = createDeferred();
+  const pendingSend = ctrl2.send();
+  ctrl2.setDraft("Tin mới đang gõ");
+  sendDeferred.resolve({
+    message: makeMsg({ id: "m-2", seq: 2, body: "Nội dung thử" }),
+  });
+  await pendingSend;
+  assert.equal(sentKeys[2].key, "k-2");
+  assert.equal(state.draftByThread.T1, "Tin mới đang gõ");
+  ctrl2.dispose();
+});
+
+test("a failed read acknowledgement is retried on the next unchanged message poll", async () => {
+  const pageItems = [
+    makeMsg({
+      id: "m-1",
+      seq: 1,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin 1",
+    }),
+    makeMsg({
+      id: "m-2",
+      seq: 2,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin 2",
+    }),
+  ];
+  const markReadCalls = [];
+  let failNext = true;
+  let state = null;
+  const client = {
+    async listThreads() {
+      return {
+        items: [
+          makeThread({ staff_user_id: "T1", login_name: "nv.1", unread: 2 }),
+        ],
+      };
+    },
+    async listMessages() {
+      return { items: pageItems, has_more: false, next_before: null };
+    },
+    async sendMessage() {
+      throw new Error("unused");
+    },
+    async markRead(staffUserId, throughSeq) {
+      markReadCalls.push({ staffUserId, throughSeq });
+      if (failNext) {
+        failNext = false;
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      throw new Error("unused");
+    },
+  };
+  const ctrl = createSupportController({
+    client,
+    newIdempotencyKey: () => "k",
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls.length, 1, "the first acknowledgement is sent");
+
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(
+    markReadCalls.length,
+    2,
+    "an unchanged poll retries the acknowledgement that failed",
+  );
+  assert.equal(markReadCalls[1].throughSeq, 2);
+  assert.equal(state.threads.items[0].unread, 0);
+
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls.length, 2, "nothing is sent once acknowledged");
+  ctrl.dispose();
+});
+
+test("createSupportController handles pollTick arrival bottom/scrolled-up (#4), single in-flight markRead (#7), and deleteMessage flows", async () => {
+  let visibility = "visible";
+  let nearBottom = false;
+  let keyCounter = 0;
+  let unreadChanges = 0;
+  let deleteMode = "503";
+  let pageItems = [
+    makeMsg({
+      id: "m-1",
+      seq: 1,
+      author_id: "u-admin",
+      author_login_name: "admin",
+      author_side: "admin",
+      body: "Tin 1",
+    }),
+  ];
+  const markReadDeferreds = [];
+  const markReadCalls = [];
+  const deleteCalls = [];
+  const scrollPlans = [];
+  let state = null;
+
+  const client = {
+    async listThreads() {
+      return {
+        items: [
+          makeThread({ staff_user_id: "T1", login_name: "nv.1", unread: 0 }),
+        ],
+      };
+    },
+    async listMessages() {
+      return { items: pageItems, has_more: false, next_before: null };
+    },
+    async sendMessage() {
+      throw new Error("unused");
+    },
+    async markRead(staffUserId, throughSeq) {
+      markReadCalls.push({ staffUserId, throughSeq });
+      const d = createDeferred();
+      markReadDeferreds.push(d);
+      return d.promise;
+    },
+    async deleteMessage(messageId, idempotencyKey) {
+      deleteCalls.push({ messageId, idempotencyKey });
+      if (deleteMode === "503") {
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      if (deleteMode === "404") {
+        throw Object.assign(new Error("missing"), {
+          status: 404,
+          code: "SUPPORT_MESSAGE_NOT_FOUND",
+        });
+      }
+      return { deleted: true, message_id: messageId };
+    },
+  };
+
+  const ctrl = createSupportController({
+    client,
+    newIdempotencyKey: () => `dk-${++keyCounter}`,
+    getVisibilityState: () => visibility,
+    getIsNearBottom: () => nearBottom,
+    onStateChange: (s) => {
+      state = s;
+    },
+    onUnreadChanged: () => {
+      unreadChanges += 1;
+    },
+    onScrollPlan: (plan) => {
+      scrollPlans.push(plan);
+    },
+  });
+
+  ctrl.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls.length, 0);
+
+  // pollTick while scrolled up shows "Có tin mới" + announcement without markRead (#4).
+  pageItems = [
+    ...pageItems,
+    makeMsg({
+      id: "m-2",
+      seq: 2,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin mới 2",
+    }),
+  ];
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(state.messages.hasNewBelow, true);
+  assert.equal(state.messages.announcement, "Tin nhắn mới từ nv.1");
+  assert.equal(markReadCalls.length, 0);
+
+  // Two back-to-back handleStreamScroll(true) calls trigger only 1 in-flight markRead (#7).
+  nearBottom = true;
+  ctrl.handleStreamScroll(true);
+  ctrl.handleStreamScroll(true);
+  assert.equal(markReadCalls.length, 1);
+  assert.equal(markReadCalls[0].throughSeq, 2);
+  markReadDeferreds[0].resolve({ staff_user_id: "T1", read_seq: 2, unread: 0 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(state.messages.hasNewBelow, false);
+
+  // pollTick while visible + nearBottom auto-scrolls and marks read (#4).
+  pageItems = [
+    ...pageItems,
+    makeMsg({
+      id: "m-3",
+      seq: 3,
+      author_id: "u-staff",
+      author_login_name: "nv.1",
+      author_side: "staff",
+      body: "Tin mới 3",
+    }),
+  ];
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(state.messages.hasNewBelow, false);
+  assert.ok(scrollPlans.some((p) => p.kind === "bottom"));
+  assert.equal(markReadCalls.length, 2);
+  assert.equal(markReadCalls[1].throughSeq, 3);
+  markReadDeferreds[1].resolve({ staff_user_id: "T1", read_seq: 3, unread: 0 });
+  await new Promise((r) => setTimeout(r, 20));
+
+  // deleteMessage 503 preserves key & item; retry ok reuses key and removes item; 404 cleans locally.
+  const del503 = await ctrl.deleteMessage("T1", "m-2");
+  assert.equal(del503.ok, false);
+  assert.equal(deleteCalls[0].idempotencyKey, "dk-1");
+  assert.equal(
+    state.messages.items.some((m) => m.id === "m-2"),
+    true,
+  );
+
+  deleteMode = "ok";
+  const delOk = await ctrl.deleteMessage("T1", "m-2");
+  assert.equal(delOk.ok, true);
+  assert.equal(deleteCalls[1].idempotencyKey, "dk-1");
+  assert.equal(
+    state.messages.items.some((m) => m.id === "m-2"),
+    false,
+  );
+  assert.ok(unreadChanges >= 1);
+
+  deleteMode = "404";
+  const del404 = await ctrl.deleteMessage("T1", "m-3");
+  assert.equal(del404.ok, true);
+  assert.equal(deleteCalls[2].idempotencyKey, "dk-2");
+  assert.equal(
+    state.messages.items.some((m) => m.id === "m-3"),
+    false,
+  );
+  ctrl.dispose();
+});
+
+test("createSupportController guards read_seq when gap before sent seq exists (Round 2 New #1) and re-latches on return to #support (#2)", async () => {
+  let state = null;
+  const markReadCalls = [];
+  const selectedCalls = [];
+  let msgFetchCount = 0;
+  let serverHasGapMsg = false;
+
+  const baseItems = [1, 2, 3, 4].map((seq) =>
+    makeMsg({
+      id: `m-${seq}`,
+      seq,
+      author_id: seq % 2 === 0 ? "u-staff" : "u-admin",
+      author_login_name: seq % 2 === 0 ? "nv.1" : "admin",
+      author_side: seq % 2 === 0 ? "staff" : "admin",
+      body: `Tin ${seq}`,
+    }),
+  );
+
+  const client = {
+    async listThreads() {
+      return {
+        items: [
+          makeThread({
+            staff_user_id: "T2",
+            login_name: "nv.2",
+            last_seq: 9,
+            unread: 1,
+          }),
+          makeThread({
+            staff_user_id: "T1",
+            login_name: "nv.1",
+            last_seq: 4,
+            unread: 0,
+          }),
+        ],
+      };
+    },
+    async listMessages(staffUserId) {
+      msgFetchCount += 1;
+      if (staffUserId === "T2") {
+        return {
+          items: serverHasGapMsg
+            ? [
+                ...baseItems,
+                makeMsg({
+                  id: "m-5",
+                  seq: 5,
+                  author_id: "u-staff",
+                  author_login_name: "nv.2",
+                  author_side: "staff",
+                  body: "Tin đến ngay trước lúc gửi",
+                }),
+                makeMsg({
+                  id: "m-6",
+                  seq: 6,
+                  author_id: "u-admin",
+                  author_login_name: "admin",
+                  author_side: "admin",
+                  body: "Tin vừa gửi",
+                }),
+              ]
+            : baseItems,
+          has_more: false,
+          next_before: null,
+        };
+      }
+      return { items: [], has_more: false, next_before: null };
+    },
+    async sendMessage() {
+      serverHasGapMsg = true;
+      return {
+        message: makeMsg({
+          id: "m-6",
+          seq: 6,
+          author_id: "u-admin",
+          author_login_name: "admin",
+          author_side: "admin",
+          body: "Tin vừa gửi",
+        }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      markReadCalls.push({ staffUserId, throughSeq });
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      return { deleted: true, message_id: "m-1" };
+    },
+  };
+
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => {
+      state = s;
+    },
+    onSelectThread: (id, opts) => {
+      selectedCalls.push({ id, replace: Boolean(opts?.replace) });
+    },
+  });
+
+  // Return to #support (selectedThreadId null after visiting T1) must immediately re-latch top thread T2 (#2).
+  ctrl.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrl.syncContext({
+    authority: "a1",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: null,
+    blocked: false,
+  });
+  assert.equal(state.activeThreadId, "T2");
+  assert.deepEqual(selectedCalls, [{ id: "T2", replace: true }]);
+  await new Promise((r) => setTimeout(r, 20));
+  // T2 loaded [1..4] and marked read up to seq 4.
+  assert.deepEqual(markReadCalls, [{ staffUserId: "T2", throughSeq: 4 }]);
+
+  // Now send a message returning seq 6 while seq 5 (from nv.2) has not yet loaded:
+  // /read must NOT jump to 6 on send; controller immediately refreshes messages, announces seq 5, then marks read 6.
+  const fetchesBeforeSend = msgFetchCount;
+  ctrl.setDraft("Tin vừa gửi");
+  await ctrl.send();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(markReadCalls[0].throughSeq, 4);
+  assert.equal(markReadCalls.length, 2);
+  assert.equal(markReadCalls[1].throughSeq, 6);
+  assert.ok(msgFetchCount > fetchesBeforeSend);
+  assert.equal(state.messages.announcement, "Tin nhắn mới từ nv.2");
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [1, 2, 3, 4, 5, 6],
+  );
+  ctrl.dispose();
+});
+
+test("an older-history page requested before a poll reset the cursor is never merged across the gap", async () => {
+  let nearBottom = false;
+  let latestCalls = 0;
+  const olderCalls = [];
+  const pendingOlder = [];
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 41 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        olderCalls.push(options.before);
+        if (olderCalls.length === 1) {
+          return { items: msgs(20, 21), has_more: true, next_before: 20 };
+        }
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      latestCalls += 1;
+      return latestCalls === 1
+        ? { items: msgs(30, 31), has_more: true, next_before: 30 }
+        : { items: msgs(40, 41), has_more: true, next_before: 40 };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => nearBottom,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-gap",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  nearBottom = false;
+  await ctrl.loadOlder(false);
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [20, 21, 30, 31],
+  );
+  assert.equal(state.nextBefore, 20);
+
+  // The user asks for more history, then returns to the bottom; a poll trims
+  // the history to the latest page and resets the cursor before it answers.
+  const older = ctrl.loadOlder(false);
+  nearBottom = true;
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [40, 41],
+  );
+  assert.equal(state.nextBefore, 40);
+
+  pendingOlder.shift()({
+    items: msgs(10, 11),
+    has_more: true,
+    next_before: 10,
+  });
+  await older;
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [40, 41],
+    "the old page must not be merged across the hidden gap",
+  );
+  assert.equal(state.nextBefore, 40);
+  assert.equal(state.messages.loadingMore, false);
+
+  // The next request for history continues from the new cursor.
+  void ctrl.loadOlder(false);
+  assert.equal(olderCalls.at(-1), 40);
+  ctrl.dispose();
+});
+
+test("a poll that keeps the history cursor leaves an older page in flight loading", async () => {
+  let latestCalls = 0;
+  const olderCalls = [];
+  const pendingOlder = [];
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 32 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        olderCalls.push(options.before);
+        return new Promise((resolve) => pendingOlder.push(resolve));
+      }
+      latestCalls += 1;
+      return latestCalls === 1
+        ? { items: msgs(30, 31), has_more: true, next_before: 30 }
+        : { items: msgs(30, 31, 32), has_more: true, next_before: 30 };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => false,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-keep",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+
+  const older = ctrl.loadOlder(false);
+  assert.equal(state.messages.loadingMore, true);
+  ctrl.pollTick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [30, 31, 32],
+  );
+  assert.equal(state.nextBefore, 30, "the poll kept the history cursor");
+  assert.equal(
+    state.messages.loadingMore,
+    true,
+    "the older page is still in flight",
+  );
+
+  // Asking again while it loads neither cancels nor repeats the request.
+  void ctrl.loadOlder(false);
+  assert.deepEqual(olderCalls, [30]);
+
+  pendingOlder.shift()({
+    items: msgs(20, 21),
+    has_more: true,
+    next_before: 20,
+  });
+  await older;
+  assert.deepEqual(
+    state.messages.items.map((m) => m.seq),
+    [20, 21, 30, 31, 32],
+  );
+  assert.equal(state.nextBefore, 20);
+  assert.equal(state.messages.loadingMore, false);
+  ctrl.dispose();
+});
+
+function supportCtx(authority) {
+  return {
+    authority,
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  };
+}
+
+test("a latest-message poll read before a send or delete never undoes it", async () => {
+  const msgs = (...seqs) =>
+    seqs.map((seq) => makeMsg({ id: `m-${seq}`, seq, body: `Tin ${seq}` }));
+  const pendingLatest = [];
+  let latestCalls = 0;
+  let server = msgs(1, 2);
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 2 })] };
+    },
+    async listMessages() {
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: server, has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => pendingLatest.push(resolve));
+    },
+    async sendMessage(_staffUserId, body) {
+      const sent = makeMsg({
+        id: "m-3",
+        seq: 3,
+        author_id: "u-admin",
+        author_login_name: "admin",
+        author_side: "admin",
+        body,
+      });
+      server = [...server, sent];
+      return { message: sent };
+    },
+    async deleteMessage(messageId) {
+      server = server.filter((m) => m.id !== messageId);
+      return { message_id: messageId, deleted: true };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "hidden",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-mut"));
+  await new Promise((r) => setTimeout(r, 20));
+  const seqs = () => states.at(-1).messages.items.map((m) => m.seq);
+  assert.deepEqual(seqs(), [1, 2]);
+
+  // A poll reads the thread, then the send commits before the poll returns.
+  ctrl.pollTick();
+  ctrl.setDraft("Tin mới");
+  await ctrl.send();
+  assert.deepEqual(seqs(), [1, 2, 3]);
+  assert.equal(states.at(-1).composer.draft, "");
+  let mark = states.length;
+  pendingLatest.shift()({
+    items: msgs(1, 2),
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(
+      s.messages.items.some((m) => m.id === "m-3"),
+      true,
+      "the stale poll must never hide the message just sent",
+    );
+  }
+  assert.equal(pendingLatest.length, 1, "the poll reads the thread again");
+  pendingLatest.shift()({ items: server, has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seqs(), [1, 2, 3]);
+
+  // Same for a delete: a page read before it must not bring the message back.
+  ctrl.pollTick();
+  const result = await ctrl.deleteMessage("T1", "m-2");
+  assert.equal(result.ok, true);
+  assert.deepEqual(seqs(), [1, 3]);
+  mark = states.length;
+  pendingLatest.shift()({
+    items: msgs(1, 2, 3),
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(
+      s.messages.items.some((m) => m.id === "m-2"),
+      false,
+      "the stale poll must never restore the deleted message",
+    );
+  }
+  assert.equal(pendingLatest.length, 1);
+  pendingLatest.shift()({ items: server, has_more: false, next_before: null });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(seqs(), [1, 3]);
+  ctrl.dispose();
+});
+
+test("a thread-list poll read before a mark-read never brings the unread count back", async () => {
+  const pendingThreads = [];
+  const pendingRead = [];
+  let threadCalls = 0;
+  let serverUnread = 1;
+  const thread = () =>
+    makeThread({
+      staff_user_id: "T1",
+      last_seq: 2,
+      read_seq: serverUnread ? 1 : 2,
+      unread: serverUnread,
+    });
+  const client = {
+    async listThreads() {
+      threadCalls += 1;
+      if (threadCalls === 1) return { items: [thread()] };
+      return new Promise((resolve) => pendingThreads.push(resolve));
+    },
+    async listMessages() {
+      return {
+        items: [makeMsg({ id: "m-1", seq: 1 }), makeMsg({ id: "m-2", seq: 2 })],
+        has_more: false,
+        next_before: null,
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return new Promise((resolve) =>
+        pendingRead.push(() => {
+          serverUnread = 0;
+          resolve({
+            staff_user_id: staffUserId,
+            read_seq: throughSeq,
+            unread: 0,
+          });
+        }),
+      );
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-read"));
+  await new Promise((r) => setTimeout(r, 20));
+  const unread = () => states.at(-1).threads.items[0].unread;
+  assert.equal(unread(), 1);
+  assert.equal(pendingRead.length, 1, "opening the thread marks it read");
+
+  // A thread poll reads the list, then the mark-read commits first.
+  const staleList = { items: [thread()] };
+  ctrl.pollTick();
+  pendingRead.shift()();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(unread(), 0);
+  const mark = states.length;
+  pendingThreads.shift()(staleList);
+  await new Promise((r) => setTimeout(r, 20));
+  for (const s of states.slice(mark)) {
+    assert.equal(s.threads.items[0].unread, 0);
+  }
+  assert.equal(pendingThreads.length, 1, "the list is read again");
+  pendingThreads.shift()({ items: [thread()] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(unread(), 0);
+  ctrl.dispose();
+});
+
+test("a foreground thread-list read dropped for a mark-read reads again in the foreground and shows a failure", async () => {
+  const pendingThreads = [];
+  const pendingRead = [];
+  let threadCalls = 0;
+  let serverUnread = 1;
+  const thread = () =>
+    makeThread({
+      staff_user_id: "T1",
+      last_seq: 2,
+      read_seq: serverUnread ? 1 : 2,
+      unread: serverUnread,
+    });
+  const client = {
+    async listThreads() {
+      threadCalls += 1;
+      if (threadCalls === 1) return { items: [thread()] };
+      return new Promise((resolve, reject) =>
+        pendingThreads.push({ resolve, reject }),
+      );
+    },
+    async listMessages() {
+      return {
+        items: [makeMsg({ id: "m-1", seq: 1 }), makeMsg({ id: "m-2", seq: 2 })],
+        has_more: false,
+        next_before: null,
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return new Promise((resolve) =>
+        pendingRead.push(() => {
+          serverUnread = 0;
+          resolve({
+            staff_user_id: staffUserId,
+            read_seq: throughSeq,
+            unread: 0,
+          });
+        }),
+      );
+    },
+  };
+  const states = [];
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: (s) => states.push(s),
+  });
+  ctrl.syncContext(supportCtx("auth-fg-threads"));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(states.at(-1).threads.items.length, 1);
+  assert.equal(pendingRead.length, 1, "opening the thread marks it read");
+
+  // A foreground list read starts, then the mark-read commits first.
+  const staleList = { items: [thread()] };
+  const load = ctrl.loadThreads(false);
+  pendingRead.shift()();
+  await new Promise((r) => setTimeout(r, 20));
+  pendingThreads.shift().resolve(staleList);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(states.at(-1).threads.items[0].unread, 0);
+  assert.equal(pendingThreads.length, 1, "the list is read again");
+
+  // The second read is still the foreground one: its failure is shown even
+  // though the list already has items.
+  pendingThreads.shift().reject(new Error("mạng lỗi"));
+  await load;
+  assert.equal(states.at(-1).threads.status, "error");
+  ctrl.dispose();
+});
+
+test("prepending older messages keeps the reader's offset plus the added height", () => {
+  assert.equal(
+    scrollTopAfterPrepend(200, 800, 1800),
+    1200,
+    "200 px into the stream, 1,000 px prepended: 1,200 px",
+  );
+  assert.equal(scrollTopAfterPrepend(0, 800, 1800), 1000);
+  assert.equal(scrollTopAfterPrepend(null, 800, 1800), 1000);
+  assert.equal(scrollTopAfterPrepend(50, 900, 800), 0);
+});
+
+test("a message sent past unloaded history acknowledges only the history read without a break", async () => {
+  let latestCalls = 0;
+  let releaseRefresh = null;
+  const reads = [];
+  const msgs = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({
+        id: `m-${from + i}`,
+        seq: from + i,
+        author_id: "u-staff",
+        author_login_name: "nv.1",
+        author_side: "staff",
+        body: `Tin ${from + i}`,
+      }),
+    );
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 50 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        return { items: [], has_more: false, next_before: null };
+      }
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: msgs(1, 50), has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => {
+        releaseRefresh = resolve;
+      });
+    },
+    async sendMessage() {
+      return {
+        message: makeMsg({ id: "m-151", seq: 151, body: "Tin vừa gửi" }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      reads.push(throughSeq);
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => true,
+    onStateChange: () => {},
+  });
+  ctrl.syncContext({
+    authority: "auth-sent-gap-read",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(reads, [50]);
+
+  // 51-150 arrive unseen; sending 151 asks for the latest page. Before it
+  // answers, the scroll after sending and a visible tab ask to mark read.
+  ctrl.setDraft("Tin vừa gửi");
+  await ctrl.send();
+  assert.ok(releaseRefresh, "sending past a gap asks for the latest page");
+  ctrl.handleStreamScroll(true);
+  ctrl.handleVisibilityVisible();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    reads,
+    [50],
+    "51-150 were never shown, so nothing past 50 is acknowledged",
+  );
+
+  releaseRefresh({ items: msgs(102, 151), has_more: true, next_before: 102 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(
+    reads,
+    [50, 151],
+    "the latest page, once shown at the bottom, is acknowledged",
+  );
+  ctrl.dispose();
+});
+
+test("a message sent past unloaded history never hides that history once the user scrolls up", async () => {
+  let nearBottom = true;
+  let latestCalls = 0;
+  let releaseRefresh = null;
+  const msgs = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({ id: `m-${from + i}`, seq: from + i, body: `Tin ${from + i}` }),
+    );
+  const client = {
+    async listThreads() {
+      return { items: [makeThread({ staff_user_id: "T1", last_seq: 50 })] };
+    },
+    async listMessages(_staffUserId, options) {
+      if (options.before != null) {
+        return { items: [], has_more: false, next_before: null };
+      }
+      latestCalls += 1;
+      if (latestCalls === 1) {
+        return { items: msgs(1, 50), has_more: false, next_before: null };
+      }
+      return new Promise((resolve) => {
+        releaseRefresh = resolve;
+      });
+    },
+    async sendMessage() {
+      return {
+        message: makeMsg({ id: "m-151", seq: 151, body: "Tin vừa gửi" }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+  };
+  let state = null;
+  const ctrl = createSupportController({
+    client,
+    getVisibilityState: () => "visible",
+    getIsNearBottom: () => nearBottom,
+    onStateChange: (s) => {
+      state = s;
+    },
+  });
+  ctrl.syncContext({
+    authority: "auth-sent-gap",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T1",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(state.messages.items.length, 50);
+  assert.equal(state.messages.hasMore, false);
+
+  // Messages 51-150 arrive unseen; sending 151 shows 1-50 plus 151 and asks
+  // for the latest page. The user scrolls up before that page answers.
+  ctrl.setDraft("Tin vừa gửi");
+  await ctrl.send();
+  assert.deepEqual(state.messages.items.map((m) => m.seq).slice(-2), [50, 151]);
+  assert.ok(releaseRefresh, "sending past a gap asks for the latest page");
+  nearBottom = false;
+  releaseRefresh({ items: msgs(102, 151), has_more: true, next_before: 102 });
+  await new Promise((r) => setTimeout(r, 20));
+
+  const seqs = state.messages.items.map((m) => m.seq);
+  assert.ok(
+    !seqs.includes(50),
+    "1-50 must not be joined to 102-151 as if 51-101 did not exist",
+  );
+  assert.deepEqual(
+    seqs,
+    msgs(102, 151).map((m) => m.seq),
+  );
+  assert.equal(state.messages.hasMore, true);
+  assert.equal(state.nextBefore, 102);
+  ctrl.dispose();
+});
+
+test("gap detection measures the history read without a break, not a sent message appended past it", () => {
+  const range = (from, to) =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      makeMsg({ id: `m-${from + i}`, seq: from + i }),
+    );
+  const shown = [...range(1, 50), makeMsg({ id: "m-151", seq: 151 })];
+  const page = { has_more: true, items: range(102, 151) };
+  assert.equal(hasNonContiguousLatestGap(shown, page.items, true, 50), true);
+  assert.deepEqual(
+    reconcileLatestMessages(shown, page, { historyMaxSeq: 50 }).map(
+      (m) => m.seq,
+    ),
+    range(102, 151).map((m) => m.seq),
+  );
+  const arrival = applyMessagePageArrival({
+    previousItems: shown,
+    previousMaxSeq: 50,
+    page,
+    initial: false,
+    viewerUserId: "u-admin",
+    isNearBottom: false,
+    visibilityState: "visible",
+    prevHasNewBelow: false,
+    historyMaxSeq: 50,
+  });
+  assert.equal(arrival.resetCursor, true);
+  assert.equal(arrival.items[0].seq, 102);
+
+  // A thread shown empty before the send has no history to join either:
+  // the page's cursor must take over so older messages stay reachable.
+  const sentIntoEmpty = [makeMsg({ id: "m-101", seq: 101 })];
+  const emptyPage = { has_more: true, items: range(52, 101) };
+  assert.equal(
+    hasNonContiguousLatestGap(sentIntoEmpty, emptyPage.items, true, 0),
+    true,
+  );
+  assert.equal(hasNonContiguousLatestGap([], emptyPage.items, true), true);
+});

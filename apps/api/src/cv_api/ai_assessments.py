@@ -3,11 +3,13 @@
 A staff request queues the job and, in the same transaction, reads what AI 1 may see (the JD,
 the rubric and the candidate's extracted CV with contact and private spans redacted). That input
 stays in this process's memory; the job row only says what is to be done. One daemon thread
-(AiJobRunner) runs the jobs this process queued, oldest first: it claims up to
-local_ai.batch_max_jobs of them, evaluates them as one batch (AI 1 loaded once for all, then
-AI 2, one model at a time) and stores each proposal or failure code as soon as it is final:
-after the AI 1 stage for a job that failed there or kept no validated quote, after the AI 2
-stage for the rest. A proposal is advice: nothing here writes cv.assessment.
+(AiJobRunner) runs the jobs this process queued, in queue order (screening.ai_queue_order:
+"arrival" takes them oldest first; "keyword" takes each cohort of waiting jobs in full, a
+screening run's jobs ordered by keyword match with its rubric and JD, see ai_queue_order): it
+claims up to local_ai.batch_max_jobs of them, evaluates them as one batch (AI 1 loaded once
+for all, then AI 2, one model at a time) and stores each proposal or failure code as soon as
+it is final: after the AI 1 stage for a job that failed there or kept no validated quote, after
+the AI 2 stage for the rest. A proposal is advice: nothing here writes cv.assessment.
 
 A claimed job may wait several model runs for its turn. Right before each of its model turns,
 and again before every request of a turn, the runner asks the database whether the job is still
@@ -31,21 +33,25 @@ API knows none of them (the rubric assistant reports AI_INTERRUPTED for an id it
 from __future__ import annotations
 
 import hashlib
+import itertools
 import logging
 import secrets
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 from uuid import UUID, uuid4
 
-from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob
+from cv_foundation.ai_proposal_contracts import AiAssessmentLatest, AiJob, AiJobStep
 from cv_foundation.database import PersistenceError, Transaction
 from cv_foundation.rubric_contracts import RubricDefinition
-from cv_foundation.settings import LocalAISettings, Resources, Settings
+from cv_foundation.safe_logging import describe
+from cv_foundation.settings import AiQueueOrder, LocalAISettings, Resources, Settings
+from cv_worker.keyword_rank import KeywordProfile
 from cv_worker.local_ai.ai1 import (
     OUTPUT_INVALID,
     CriterionBrief,
@@ -63,7 +69,7 @@ from cv_worker.local_ai.citations import (
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
-from cv_worker.local_ai.pipeline import Done, Lease, Outcome, evaluate_leased
+from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold, evaluate_leased
 from cv_worker.local_ai.supervisor import (
     INTERRUPTED,
     GpuBackend,
@@ -82,6 +88,7 @@ from cv_worker.pdf_normalization import Extraction
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
+from cv_api.ai_queue_order import GroupKey, Queued, cohort_order
 from cv_api.assessments import Assessments, fail
 from cv_api.authentication import Authentication, AuthenticationError
 
@@ -160,6 +167,11 @@ class SupervisedEvaluator:
         self._lock = threading.Lock()
         self._supervisor: Supervisor | None = None
         self._stopped = False
+        self._on_step: StepTold | None = None
+
+    def listen(self, on_step: StepTold) -> None:
+        """Tell `on_step` where each batch item is as its model turns start and end."""
+        self._on_step = on_step
 
     def _current(self) -> Supervisor:
         with self._lock:
@@ -181,7 +193,9 @@ class SupervisedEvaluator:
         was made (`provenance`)."""
         supervisor = self._current()
         with supervisor.batch():
-            return evaluate_leased(supervisor, leases, self._settings, on_done)
+            return evaluate_leased(
+                supervisor, leases, self._settings, on_done, on_step=self._on_step
+            )
 
     def provenance(self) -> Provenance | None:
         """Where this thread's batch runs, else the last batch; None before the first."""
@@ -333,10 +347,13 @@ def secret_digest(secret: bytes) -> str:
 
 @dataclass(frozen=True)
 class _Held:
-    """A queued job this runner may claim: its secret and AI 1's input."""
+    """A queued job this runner may claim: its secret, AI 1's input, its arrival number in this
+    process and its screening run (None for a single application's job)."""
 
     secret: bytes
     inp: EvaluationInput
+    seq: int = 0
+    run: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -432,9 +449,13 @@ class AiJobRunner:
         join_timeout_s: float = SHUTDOWN_JOIN_S,
         lease_retry_s: Sequence[float] = LEASE_RETRY_S,
         task_ttl_s: float = TASK_TTL_S,
+        queue_order: AiQueueOrder = "arrival",
     ) -> None:
         if batch_max_jobs < 1:
             raise ValueError("LOCAL_AI_BATCH_INVALID")
+        if queue_order not in ("arrival", "keyword"):
+            raise ValueError("AI_QUEUE_ORDER_INVALID")
+        self._queue_order = queue_order
         self._authentication = authentication
         self._evaluator = evaluator
         self._batch_max_jobs = batch_max_jobs
@@ -446,8 +467,14 @@ class AiJobRunner:
         self._task_ttl_s = task_ttl_s
         # Stored on every job this process queues; the startup interrupt spares these jobs.
         self.runner_id = uuid4()
-        # Insertion order is queue order.
+        # Insertion order is arrival order.
         self._held: dict[UUID, _Held] = {}
+        self._arrivals = itertools.count()
+        # "keyword" only, touched only by the runner thread: the sealed cohorts' jobs not yet
+        # claimed or dropped, in the order they will be taken, and the keyword profile of each
+        # ranking group (from rubric and JD, never from a CV). No score is kept.
+        self._order: list[UUID] = []
+        self._profiles: dict[GroupKey, KeywordProfile] = {}
         # Inputs of the claimed jobs of the batch being evaluated; a job's leaves once its
         # outcome is final or its lease refuses, the rest when the batch returns.
         self._running: dict[UUID, EvaluationInput] = {}
@@ -455,7 +482,12 @@ class AiJobRunner:
         self._tasks: dict[UUID, _Task] = {}
         # True while a batch or a task runs.
         self._busy = False
-        # Guards `_held`, `_running`, `_tasks` and `_busy`.
+        # The jobs of the batch being evaluated, in lease order, and the step each one is on
+        # (AiJobStep), with when it was told. Memory only: no CV text, read by the board while
+        # the batch runs.
+        self._batch: list[UUID] = []
+        self._steps: dict[UUID, tuple[AiJobStep, datetime]] = {}
+        # Guards `_held`, `_running`, `_tasks`, `_busy`, `_batch` and `_steps`.
         self._held_lock = threading.Lock()
         # Outcomes not recorded yet, in the order they became final. Touched only by the runner.
         self._pending: list[_Outcome] = []
@@ -463,6 +495,10 @@ class AiJobRunner:
         self._stopping = threading.Event()
         self._interrupted = False
         self._thread: threading.Thread | None = None
+        # An evaluator that can tell where each batch item is (SupervisedEvaluator.listen).
+        listen = getattr(evaluator, "listen", None)
+        if callable(listen):
+            listen(self._step)
 
     @property
     def alive(self) -> bool:
@@ -499,10 +535,13 @@ class AiJobRunner:
         self._thread = threading.Thread(target=self._loop, name="local-ai-runner", daemon=True)
         self._thread.start()
 
-    def submit(self, job: UUID, secret: bytes, inp: EvaluationInput) -> None:
-        """Hold a queued job; called once the transaction that queued it has committed."""
+    def submit(
+        self, job: UUID, secret: bytes, inp: EvaluationInput, *, run: UUID | None = None
+    ) -> None:
+        """Hold a queued job; called once the transaction that queued it has committed. `run`
+        is its screening run, None for a single application's job."""
         with self._held_lock:
-            self._held[job] = _Held(secret, inp)
+            self._held[job] = _Held(secret, inp, next(self._arrivals), run)
         self._wake.set()
 
     def holds(self, job: UUID) -> bool:
@@ -602,9 +641,10 @@ class AiJobRunner:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
             code = error.code
-        except Exception:
-            # Never an input in the log: the exception names code locations only.
-            logger.exception("AI_TASK_CRASHED task=%s", identity)
+        except Exception as error:
+            # Never an input in the log: the exception's types and code locations only, never
+            # its message, which a validation error fills with the value it refused.
+            logger.error("AI_TASK_CRASHED task=%s\n%s", identity, describe(error))
             code = RUNNER_FAILED
         finally:
             del task
@@ -618,6 +658,14 @@ class AiJobRunner:
         self._wake.wait(self._idle_poll_s)
 
     def _loop(self) -> None:
+        try:
+            self._turns()
+        except Exception as error:
+            # The runner thread ends here, as it would have; what the log gets is the types and
+            # code locations, not the message threading's default hook would print.
+            logger.error("AI_RUNNER_CRASHED\n%s", describe(error))
+
+    def _turns(self) -> None:
         while not self._stopping.is_set():
             # Cleared before looking at the queue, so a job queued meanwhile still wakes it.
             self._wake.clear()
@@ -643,9 +691,10 @@ class AiJobRunner:
         self._settle()
 
     def _next(self) -> list[UUID]:
-        """The oldest held jobs still queued, at most one batch. The input of every held job
-        that left the queue (erased with its privacy scope, or failed) is dropped here, between
-        two batches."""
+        """The next held jobs still queued, at most one batch: the oldest ("arrival"), or the
+        front of the sealed cohorts ("keyword", _take). The input of every held job that left
+        the queue (erased with its privacy scope, or failed) is dropped here, between two
+        batches."""
         with self._held_lock:
             held = [(job, entry.secret) for job, entry in self._held.items()]
         if not held:
@@ -663,7 +712,53 @@ class AiJobRunner:
             if job not in still:
                 logger.info("AI_INPUT_DROPPED job=%s", job)
                 self._drop(job)
-        return [job for job, _ in held if job in still][: self._batch_max_jobs]
+        live = [job for job, _ in held if job in still]
+        if self._queue_order == "keyword":
+            return self._take(live)
+        return live[: self._batch_max_jobs]
+
+    def _take(self, live: list[UUID]) -> list[UUID]:
+        """The front of the sealed cohorts, at most one batch. Jobs that left the queue leave
+        the order; while the batch is not full, the live jobs outside it are sealed as the next
+        cohort. A job is overtaken only by jobs of its own cohort, so none waits forever; a
+        claimed or running job is never reordered; one whose claim answered "later" stays in
+        front."""
+        alive = set(live)
+        self._order = [job for job in self._order if job in alive]
+        if len(self._order) < self._batch_max_jobs:
+            ordered = set(self._order)
+            if rest := [job for job in live if job not in ordered]:
+                self._order += self._seal(rest)
+        return self._order[: self._batch_max_jobs]
+
+    def _seal(self, jobs: list[UUID]) -> list[UUID]:
+        """A new cohort in keyword order, or in arrival order when ordering fails: an error
+        here never stops the runner. Logs counts only, never a term, score or position."""
+        with self._held_lock:
+            items = [
+                Queued(job, held.seq, held.run, held.inp)
+                for job in jobs
+                if (held := self._held.get(job)) is not None
+            ]
+            runs = {str(held.run) for held in self._held.values() if held.run is not None}
+        # Profiles of runs with no job left go now.
+        for key in [key for key in self._profiles if key[0] not in runs]:
+            del self._profiles[key]
+        started = time.perf_counter()
+        try:
+            order = cohort_order(items, self._profiles, self._stopping.is_set)
+        except Exception as error:
+            # The types and code locations only: a message could quote rubric or CV text.
+            logger.error("AI_QUEUE_ORDER_FAILED jobs=%d\n%s", len(items), describe(error))
+            return [item.job for item in sorted(items, key=lambda item: item.seq)]
+        logger.info(
+            "AI_QUEUE_ORDERED jobs=%d groups=%d ranked=%d ms=%d",
+            len(order.jobs),
+            order.groups,
+            order.ranked,
+            round((time.perf_counter() - started) * 1000),
+        )
+        return order.jobs
 
     def _claim(self, job: UUID) -> bytes | Literal["gone", "later"]:
         """The job's secret once claimed, its input moved to the running batch; "gone" when the
@@ -690,8 +785,8 @@ class AiJobRunner:
         return held.secret
 
     def _claim_batch(self, jobs: Sequence[UUID]) -> tuple[list[tuple[UUID, bytes]], bool]:
-        """Claim each job, oldest first, until the database stops answering; True as well when
-        it stopped answering. A job that is gone is skipped."""
+        """Claim each job, in queue order, until the database stops answering; True as well
+        when it stopped answering. A job that is gone is skipped."""
         claimed: list[tuple[UUID, bytes]] = []
         for job in jobs:
             claim = self._claim(job)
@@ -780,9 +875,31 @@ class AiJobRunner:
     def _release(self, job: UUID) -> None:
         with self._held_lock:
             self._running.pop(job, None)
+            self._steps.pop(job, None)
+
+    def _step(self, index: int, step: AiJobStep | None) -> None:
+        """The batch item at `index` is on `step` (pipeline.StepTold); None clears it. A model
+        task's batch (fairness twins) has no job here and is not kept, nor is a job whose
+        outcome is final."""
+        with self._held_lock:
+            if not 0 <= index < len(self._batch):
+                return
+            job = self._batch[index]
+            if job not in self._running:
+                return
+            if step is None:
+                self._steps.pop(job, None)
+            else:
+                self._steps[job] = (step, datetime.now(UTC))
+
+    def steps(self, jobs: Iterable[UUID]) -> dict[UUID, tuple[AiJobStep, datetime]]:
+        """The step of each of `jobs` the running batch has reached; a job not in it, or before
+        its first turn, is left out."""
+        with self._held_lock:
+            return {job: self._steps[job] for job in jobs if job in self._steps}
 
     def _run(self, jobs: Sequence[UUID]) -> None:
-        """Claim each job, oldest first, then evaluate the claimed ones as one batch. An outcome
+        """Claim each job, in queue order, then evaluate the claimed ones as one batch. An outcome
         the evaluator reports final is stored at once (no model runs then); the rest when the
         batch returns. Nothing claimed: the runner waits only when the database did not answer;
         when every job was gone (settled or erased since `_next`), the next held jobs are
@@ -816,16 +933,20 @@ class AiJobRunner:
 
         outcomes: list[Outcome] | None = None
         failed = RUNNER_FAILED
+        with self._held_lock:
+            self._batch = [job for job, _ in claimed]
         try:
             outcomes = self._evaluator([self._lease(job, secret) for job, secret in claimed], done)
         except LocalAIError as error:
             failed = error.code
-        except Exception:
-            # Never a CV text in the log: the exception names code locations only.
-            logger.exception("AI_BATCH_CRASHED jobs=%s", len(claimed))
+        except Exception as error:
+            # Never a CV text in the log: the exception's types and code locations only.
+            logger.error("AI_BATCH_CRASHED jobs=%s\n%s", len(claimed), describe(error))
         finally:
             with self._held_lock:
                 self._running.clear()
+                self._batch = []
+                self._steps.clear()
         if outcomes is not None and len(outcomes) != len(claimed):
             logger.warning("AI_BATCH_OUTCOMES_MISMATCH jobs=%s", len(claimed))
             outcomes = None
@@ -956,7 +1077,7 @@ class AiAssessments:
                     )
                 )
         # Handed over once committed: the runner only ever claims the jobs it holds.
-        runner.submit(job.id, secret, built)
+        runner.submit(job.id, secret, built, run=run)
         return job
 
     def _replay(

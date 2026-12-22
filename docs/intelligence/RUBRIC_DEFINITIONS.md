@@ -50,3 +50,12 @@ This guard is a bounded check, not universal detection of semantic proxies; job 
 and the semantic-review warning still require deliberate staff review. New immutable
 engine activations will identify a separately admitted qualification record and manifest;
 there is no staff API to create a qualification, activate an engine or execute scoring here.
+
+The screening board may show an AI estimate on the known criteria only (`ai_partial_estimate`)
+when some weighted criteria are Unknown: the weighted mean of the known levels, Unknown left out
+of both sums and never counted as 0. It appears only when the known criteria number at least
+`PARTIAL_MIN_KNOWN` (2) and hold at least `PARTIAL_MIN_SHARE` (1/2) of the weight; both are set
+once, in `cv_foundation/screening_contracts.py`. With weights 30/25/25/20, two known criteria
+fall on either side of that line (45, 50 or 55 percent). Like the full estimate it is derived
+on read, never stored, never a score or recommendation, and never in reports, the CSV, the PDF
+or a comparison. Mandatory rules are shown as notes beside it and change no number or order.

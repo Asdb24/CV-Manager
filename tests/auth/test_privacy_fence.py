@@ -26,11 +26,13 @@ from cv_api.app import create_app
 from cv_api.standalone import journal, upgrade
 from cv_api.standalone.layout import Layout
 from fastapi.testclient import TestClient
-from phase12_fixture import network_workspace
+from network_fixture import network_workspace
 from psycopg import sql
 from role_business_fixture import create_candidate
 from role_business_matrix_fixture import revoke_policy
 from test_ai_proposal_sql import store_upload
+from test_application_migration import migrate, migration_revision
+from test_applications import Recruitment, checked, setup_recruitment
 from test_candidate_erasure import (
     assert_finished,
     candidate_of,
@@ -42,15 +44,13 @@ from test_candidate_erasure import (
     withdraw,
 )
 from test_integrity_signals import recruitment
-from test_phase12_backend import Recruitment, checked, setup_recruitment
-from test_phase12_migration import migrate, migration_revision
 from test_screening import acl_snapshot, apply
 
 from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
-HEAD = "0059_privacy_fence"
+HEAD = "0064_password_change"
 PREDECESSOR = "0058_candidate_erasure"
 REPLAY = "SELECT cv.privacy_fence_replay_v1(%s,%s,%s,%s)"
 FUNCTIONS = (
@@ -59,7 +59,13 @@ FUNCTIONS = (
     "privacy_fence_replay_v1",
     "privacy_fence_withdrawal_v1",
 )
-FENCE_KINDS = ("erasure", "withdrawal", "policy_revocation")
+FENCE_KINDS = (
+    "erasure",
+    "withdrawal",
+    "policy_revocation",
+    "message_deletion",
+    "announcement_deletion",
+)
 REVISION_CHECKS = (
     "applications",
     "assessments",
@@ -72,6 +78,7 @@ REVISION_CHECKS = (
     "positions",
     "reports",
     "screening",
+    "support",
 )
 GONE = {"scopes": 0, "applications": 0, "profiles": 0, "contacts": 0}
 
@@ -493,6 +500,25 @@ def test_the_last_erasure_counts_the_fence(recruitment: Recruitment) -> None:
     replay(r, Fence("withdrawal", UUID(r.admin.tenant), uuid4(), later + timedelta(hours=1)))
     with r.workspace.connect() as db:
         assert upgrade.last_erasure(db) == later
+
+
+def test_an_administrators_delete_counts_as_an_erasure(recruitment: Recruitment) -> None:
+    """A payload before 0061 cannot read a fence that holds a deleted message or announcement,
+    so the copy made before the upgrade goes at the first such delete, as after an erasure."""
+    r = recruitment
+    tenant = UUID(r.admin.tenant)
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) is None
+        now = db.execute("SELECT clock_timestamp()").fetchone()
+    assert now is not None
+    later = now[0] + timedelta(hours=1)
+    replay(r, Fence("message_deletion", tenant, uuid4(), later))
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) == later
+    replay(r, Fence("announcement_deletion", tenant, uuid4(), later + timedelta(hours=1)))
+    replay(r, Fence("withdrawal", tenant, uuid4(), later + timedelta(hours=2)))
+    with r.workspace.connect() as db:
+        assert upgrade.last_erasure(db) == later + timedelta(hours=1)
 
 
 def test_a_replayed_erasure_counts_as_erased_when_it_was_replayed(

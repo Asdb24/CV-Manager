@@ -19,6 +19,7 @@ from cv_worker.local_ai.citations import Quote
 from cv_worker.local_ai.supervisor import LocalAIError
 from test_local_ai_ai1 import LEVELS_VI, StubClient, brief, local_ai_settings
 
+# The spec's 0.5, kept to exercise the decimal boundary; the app runs at the configured 0.40.
 MIN_P = Decimal("0.5")
 MIN_MARGIN = Decimal("0.10")
 QUOTE = Quote(page=1, start=0, end=22, text="3 năm lập trình Python", kind="CONTEXTUAL")
@@ -57,6 +58,20 @@ def test_low_probability_withholds_the_level() -> None:
     decision = admitted_choice(answer(spread(p4=0.45, p3=0.3, p5=0.25)), MIN_P, MIN_MARGIN)
     assert decision.reason == "low_confidence" and decision.level is None
     assert decision.p_max == 0.45 and decision.probabilities is not None
+
+
+def test_configured_minimum_probability_admits_0_45() -> None:
+    """Owner, 13/12/2026: 0.40 and 0.10. A clear lead at 0.45 is a level, 0.39 is not."""
+    client = StubClient(
+        lambda _path, _body: systemone_body(answer(spread(p4=0.45, p3=0.3, p5=0.25)))
+    )
+    decision = run_ai2(client, brief("python", "Python"), [QUOTE], local_ai_settings())
+    assert (decision.level, decision.reason) == (4, "scored")
+    client = StubClient(
+        lambda _path, _body: systemone_body(answer(spread(p4=0.39, p3=0.29, p5=0.32)))
+    )
+    decision = run_ai2(client, brief("python", "Python"), [QUOTE], local_ai_settings())
+    assert (decision.level, decision.reason) == (None, "low_confidence")
 
 
 def test_low_margin_withholds_the_level() -> None:

@@ -1,0 +1,1322 @@
+/* ==========================================================================
+   WCAG 2.2 AAA Semantic Design Tokens, Display Preferences & 3D Selection
+   ==========================================================================
+   All v2 theme token blocks and focus-ring defaults are strictly opt-in under
+   `html[data-ui="v2"]` so default `main` screens keep every computed token
+   value from `reference/index.css` and `reference/styles/tokens.css` untouched.
+
+   Specificity ladder (beats plain `:root` / `.dark` (0,1,0) in untouched
+   reference stylesheets when opted into v2):
+     - `html[data-ui="v2"]`                    (0,1,1) — Light v2
+     - `html[data-ui="v2"].dark`               (0,2,1) — Dark v2
+     - `html[data-ui="v2"].high-contrast`      (0,2,1) — High Contrast Light v2
+     - `html[data-ui="v2"].dark.high-contrast` (0,3,1) — High Contrast Dark v2
+
+   Inside the provider, FluentProvider (`UIProvider`'s `resolveFluentTheme` in
+   `index.tsx`) sets the Fluent `--colorNeutral*` / `--colorBrand*` variables on
+   `.cv-theme`, and they win for every descendant; this file never targets
+   `.cv-theme`. The `--colorNeutral*` / `--colorBrand*` values declared below on
+   `html[data-ui="v2"]` are fallbacks for content outside the provider, such as
+   portals to `document.body` (Radix dialogs, the report print sheet).
+
+   Fonts: no @font-face here. `--font-sans` / `--font-mono` name "Inter" and
+   "JetBrains Mono", which `reference/fonts/*.css` already bundles offline (via
+   `@cv/ui/reference/staff.css`), so importing this file adds no font to the
+   current screens.
+
+   Font scale: `html[data-font-scale]` changes the root font size (112.5% /
+   125%), so only rem-based sizes grow (most of `reference-live.css` and
+   `reference/styles/details.css`). Sizes set in px stay the same: `design.css`,
+   `styles.css`, `reference/styles/base.css`, `workspace.css` and most of
+   `screens.css`. Fluent controls grow because `resolveFluentTheme` multiplies
+   their px `fontSizeBase*` / `lineHeightBase*` tokens by the same factor.
+
+   Known limits:
+     - High contrast does not reach Fluent controls on live screens yet:
+       `.live-workspace` (apps/desktop/src/reference-live.css) remaps the
+       Fluent colour variables to the reference tokens (`--foreground`,
+       `--readable-muted`, ...), which switch to high contrast only under
+       `html[data-ui="v2"]`. It works once a screen opts into v2.
+     - Fluent's `colorNeutralForeground3` (#616161 on white, about 6.2:1) is
+       below AAA 7:1. `resolveFluentTheme` leaves it as is, also in high
+       contrast, so Fluent controls outside `.live-workspace` show it (live
+       screens remap it to `--readable-muted`). The AAA
+       `--colorNeutralForeground3` values below are only fallbacks outside the
+       provider.
+     - The explicit reduced-motion display preference
+       (`html[data-reduced-motion="true"]`) takes effect only under
+       `html[data-ui="v2"]`. The OS `prefers-reduced-motion` setting is still
+       honoured on current screens by `reference/styles/base.css` and
+       `design.css`.
+
+   Standard CSS only (no Tailwind v4 custom at-rules) so this file
+   works identically under Vite, Next.js/PostCSS, and plain CSS consumers.
+   ========================================================================== */
+
+/* Light Mode (opt-in v2) — crisp enterprise palette verified against WCAG 2.2 AAA.
+   Note: --destructive (#a6220a, 7.35:1), --success (#0f5e3d, 7.81:1), and
+   --warning (#784500, 7.92:1) are deepened from draft hexes so all three
+   clear 7:1 AAA on both #ffffff and #fcfcfc. */
+html[data-ui="v2"] {
+  color-scheme: light;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Core surfaces and ink */
+  --background: #fcfcfc;
+  --foreground: #0e142b;
+  --card: #ffffff;
+  --card-foreground: #0e142b;
+  --elevated: #ffffff;
+  --surface-elevated: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #0e142b;
+
+  /* Brand and interactive roles */
+  --primary: #1e49c9;
+  --primary-hover: #15369b;
+  --primary-foreground: #ffffff;
+  --brand-mark: #1e49c9;
+  --brand-text: #123fc4;
+  --brand-vivid: #2e67ff;
+
+  --secondary: #eef1f7;
+  --secondary-foreground: #0e142b;
+  --muted: #f1f4f9;
+  --muted-foreground: #2d3652;
+  --accent: #e8eefc;
+  --accent-foreground: #123fc4;
+  --accent-soft: #fff5d6;
+
+  /* Status roles */
+  --destructive: #a6220a;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fef1ed;
+  --destructive-soft-fg: #921e0a;
+  --success: #0f5e3d;
+  --success-soft: #ecfaf2;
+  --success-soft-fg: #0a5233;
+  --warning: #784500;
+  --warning-soft: #fff7e8;
+  --warning-soft-fg: #6b3b00;
+
+  /* Structural borders, controls and 3px WCAG AAA focus ring */
+  --border: #cbd3e1;
+  --input: #647087;
+  --input-bg: #ffffff;
+  --ring: #1e49c9;
+  --focus-ring-width: 3px;
+
+  /* Sidebar */
+  --sidebar: #f6f8fb;
+  --sidebar-foreground: #0e142b;
+  --sidebar-primary: #1e49c9;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8eefc;
+  --sidebar-accent-foreground: #123fc4;
+  --sidebar-border: #cbd3e1;
+  --sidebar-ring: #1e49c9;
+  --navigation-selection: #e6ecf5;
+
+  /* Data visualization */
+  --chart-1: #1e49c9;
+  --chart-2: #006e75;
+  --chart-3: #855600;
+  --chart-4: #0f5e3d;
+  --chart-5: #a6220a;
+  --donut-track: #e6ebf2;
+
+  /* Legacy reference & desktop token aliases */
+  --readable-muted: #2d3652;
+  --reading-color: var(--readable-muted);
+  --ink-soft: var(--readable-muted);
+  --canvas: var(--background);
+  --navy: var(--primary);
+  --rule: var(--border);
+  --action-background: #1e49c9;
+  --action-foreground: var(--primary-foreground);
+  --action-hover: #15369b;
+  --focus-color: #1e49c9;
+  --control-border: #647087;
+  --paper-surface: color-mix(in oklch, var(--card) 96%, var(--muted));
+
+  /* Root Fluent UI fallback aliases (FluentProvider remains single source of truth) */
+  --colorNeutralForeground1: #0e142b;
+  --colorNeutralForeground2: #2d3652;
+  --colorNeutralForeground3: #2d3652;
+  --colorNeutralBackground1: #fcfcfc;
+  --colorNeutralBackground2: #f1f4f9;
+  --colorNeutralBackground3: #e4e9f2;
+  --colorNeutralStroke1: #647087;
+  --colorNeutralStroke2: #cbd3e1;
+  --colorBrandBackground: #1e49c9;
+  --colorBrandBackgroundHover: #15369b;
+  --colorBrandBackgroundPressed: #102a7d;
+  --colorBrandBackground2: #e8eefc;
+  --colorBrandForeground1: #1e49c9;
+  --colorBrandStroke1: #1e49c9;
+  --colorNeutralForegroundOnBrand: #ffffff;
+  --colorPaletteRedForeground1: #a6220a;
+
+  /* Typography (faces bundled offline by reference/fonts/*.css) */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Angular enterprise radius scale */
+  --radius: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-badge: 0.25rem;
+
+  /* Multi-layer neutral elevation shadows */
+  --shadow-2xs: 0 1px 1px rgb(14 20 43 / 0.05);
+  --shadow-xs: 0 1px 2px rgb(14 20 43 / 0.08), 0 1px 1px rgb(14 20 43 / 0.05);
+  --shadow-sm:
+    0 1px 3px rgb(14 20 43 / 0.1), 0 1px 2px -1px rgb(14 20 43 / 0.08);
+  --shadow: 0 2px 4px rgb(14 20 43 / 0.08), 0 4px 10px -2px rgb(14 20 43 / 0.1);
+  --shadow-md:
+    0 3px 6px rgb(14 20 43 / 0.09), 0 8px 18px -4px rgb(14 20 43 / 0.14);
+  --shadow-lg:
+    0 4px 10px rgb(14 20 43 / 0.11), 0 14px 28px -6px rgb(14 20 43 / 0.18);
+  --shadow-xl:
+    0 10px 22px rgb(14 20 43 / 0.14), 0 24px 48px -12px rgb(14 20 43 / 0.26);
+  --shadow-2xl:
+    0 14px 32px rgb(14 20 43 / 0.18), 0 32px 64px -16px rgb(14 20 43 / 0.34);
+  --shadow-card:
+    0 1px 3px rgb(14 20 43 / 0.08), 0 8px 20px -6px rgb(14 20 43 / 0.14),
+    0 0 0 1px rgb(14 20 43 / 0.06);
+  --shadow-panel:
+    0 3px 8px rgb(14 20 43 / 0.1), 0 16px 32px -8px rgb(14 20 43 / 0.18),
+    0 0 0 1px rgb(14 20 43 / 0.06);
+  --shadow-dialog:
+    0 10px 24px rgb(14 20 43 / 0.16), 0 28px 56px -12px rgb(14 20 43 / 0.32);
+  --elevation-panel:
+    0 2px 6px rgb(14 20 43 / 0.05), 0 12px 26px -10px rgb(14 20 43 / 0.14),
+    0 0 0 1px rgb(14 20 43 / 0.05);
+  --elevation-feature:
+    0 4px 12px rgb(14 20 43 / 0.07), 0 20px 38px -12px rgb(14 20 43 / 0.18),
+    0 0 0 1px rgb(14 20 43 / 0.06);
+  --elevation-selection:
+    0 2px 5px rgb(14 20 43 / 0.05), 0 8px 18px -8px rgb(14 20 43 / 0.14);
+
+  /* Architectural honeycomb open-ring logo dither pattern */
+  --dither-logo-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cg fill='none' stroke='%231e49c9' stroke-width='9.5' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath transform='translate(0.5 -0.275) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3Cpath transform='translate(-7.5 13.725) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3Cpath transform='translate(8.5 13.725) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3C/g%3E%3C/svg%3E");
+  --dither-wash: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgb(30 73 201 / 0.04) 74%,
+    rgb(30 73 201 / 0.08) 100%
+  );
+  --dither-opacity: 0.24;
+
+  /* Refined 3px 3D selected-surface tokens */
+  --selected-surface: #eef4ff;
+  --selected-surface-bg: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #f4f8ff 52%,
+    #e4eeff 100%
+  );
+  --selected-border: #6c91dc;
+  --selected-surface-border: var(--selected-border);
+  --selected-bevel-lip: #93b2ef;
+  --selected-bevel-lip-deep: #6b90da;
+  --selected-edge: #6b90da;
+  --selected-ink: #0f37b2;
+  --selected-lift: -1px;
+  --selected-dither-color: #1e49c9;
+  --selected-dither-image: var(--dither-logo-pattern);
+  --selected-dither-opacity: 0.2;
+  --selected-shadow:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.96),
+    inset 0 -1px 0 0 rgb(14 20 43 / 0.08),
+    0 1.5px 0 0 var(--selected-bevel-lip), 0 3px 0 0 var(--selected-edge),
+    0 5px 8px -2px rgb(14 20 43 / 0.16), 0 10px 18px -5px rgb(14 20 43 / 0.12);
+  --selected-shadow-hover:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.98),
+    inset 0 -1px 0 0 rgb(14 20 43 / 0.1), 0 1.5px 0 0 var(--selected-bevel-lip),
+    0 3px 0 0 var(--selected-edge), 0 7px 12px -2px rgb(14 20 43 / 0.19),
+    0 13px 22px -6px rgb(14 20 43 / 0.15);
+  --selected-shadow-25d: var(--selected-shadow);
+  --selected-shadow-25d-pressed:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.9),
+    inset 0 2px 3px rgb(14 20 43 / 0.12), 0 1.5px 0 0 var(--selected-edge),
+    0 2px 5px -2px rgb(14 20 43 / 0.15);
+  --selected-pill-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.26),
+    inset 0 -1px 0 0 rgb(4 16 56 / 0.22), 0 1.5px 0 0 #0a2270,
+    0 3px 0 0 #06174e, 0 5px 9px -2px rgb(14 20 43 / 0.22),
+    0 9px 16px -5px rgb(14 20 43 / 0.16);
+  --selected-pill-shadow-25d-pressed:
+    inset 0 1.5px 2px rgb(0 0 0 / 0.24), 0 1px 0 0 #06174e,
+    0 2px 4px -1px rgb(14 20 43 / 0.2);
+  --selected-pill-inset-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.24),
+    inset 0 -2.5px 0 0 rgb(4 16 56 / 0.48),
+    inset 0 -5px 6px -3px rgb(4 16 56 / 0.22);
+  --selected-pill-inset-shadow-25d-pressed:
+    inset 0 1.5px 2px rgb(0 0 0 / 0.28), inset 0 -1px 0 0 rgb(4 16 56 / 0.48);
+  --selected-tab-line-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.94),
+    inset 1px 0 0 var(--selected-border), inset -1px 0 0 var(--selected-border),
+    0 1.5px 0 0 var(--selected-bevel-lip), 0 3px 0 0 var(--selected-edge),
+    0 5px 10px -3px rgb(14 20 43 / 0.15);
+  --selected-row-shadow-25d:
+    inset 3px 0 0 0 var(--brand-mark), inset 0 1px 0 0 rgb(255 255 255 / 0.85),
+    inset 0 -1px 0 0 var(--selected-border),
+    0 2px 0 0 var(--selected-bevel-lip), 0 4px 9px -3px rgb(14 20 43 / 0.12);
+  --selected-pill-dither-filter: brightness(0) invert(1);
+  --selected-pill-dither-opacity: 0.14;
+}
+
+/* Font scale display preferences (no !important so inline zoom tests win). */
+html[data-font-scale="normal"] {
+  font-size: 100%;
+}
+
+html[data-font-scale="large"] {
+  font-size: 112.5%;
+}
+
+html[data-font-scale="xlarge"] {
+  font-size: 125%;
+}
+
+/* Dark Mode (opt-in v2) — refined deep-slate theme (WCAG 2.2 AAA, zero neon glow). */
+html[data-ui="v2"].dark {
+  color-scheme: dark;
+
+  /* Core surfaces and ink */
+  --background: #0c0f16;
+  --foreground: #f1f5f9;
+  --card: #141923;
+  --card-foreground: #f1f5f9;
+  --elevated: #1c2230;
+  --surface-elevated: #1c2230;
+  --popover: #1c2230;
+  --popover-foreground: #f1f5f9;
+
+  /* Brand and interactive roles */
+  --primary: #7faeff;
+  --primary-hover: #9bc0ff;
+  --primary-foreground: #090d16;
+  --brand-mark: #5b93ff;
+  --brand-text: #7faeff;
+  --brand-vivid: #7faeff;
+
+  --secondary: #1c2230;
+  --secondary-foreground: #f1f5f9;
+  --muted: #161c27;
+  --muted-foreground: #c4cedd;
+  --accent: #172030;
+  --accent-foreground: #9ec2ff;
+  --accent-soft: #2a2210;
+
+  /* Status roles */
+  --destructive: #ff8a7a;
+  --destructive-foreground: #1a0705;
+  --destructive-soft: #2a1412;
+  --destructive-soft-fg: #ffb5a8;
+  --success: #5ee09e;
+  --success-soft: #0f2419;
+  --success-soft-fg: #8cebbd;
+  --warning: #f2c66d;
+  --warning-soft: #281f0c;
+  --warning-soft-fg: #f7d996;
+
+  /* Structural borders, controls and 3px WCAG AAA focus ring */
+  --border: #2d3748;
+  --input: #7c889e;
+  --input-bg: #10141e;
+  --ring: #7faeff;
+
+  /* Sidebar */
+  --sidebar: #10141e;
+  --sidebar-foreground: #f1f5f9;
+  --sidebar-primary: #7faeff;
+  --sidebar-primary-foreground: #090d16;
+  --sidebar-accent: #172030;
+  --sidebar-accent-foreground: #9ec2ff;
+  --sidebar-border: #242d3d;
+  --sidebar-ring: #7faeff;
+  --navigation-selection: #1f293b;
+
+  /* Data visualization */
+  --chart-1: #7faeff;
+  --chart-2: #52b8b8;
+  --chart-3: #e0b35a;
+  --chart-4: #5ee09e;
+  --chart-5: #f08078;
+  --donut-track: #232b3a;
+
+  /* Legacy reference & desktop token aliases */
+  --readable-muted: #c4cedd;
+  --action-background: #7faeff;
+  --action-foreground: var(--primary-foreground);
+  --action-hover: #9bc0ff;
+  --focus-color: #7faeff;
+  --control-border: #6c7990;
+
+  /* Root Fluent UI fallback aliases (FluentProvider remains single source of truth) */
+  --colorNeutralForeground1: #f1f5f9;
+  --colorNeutralForeground2: #c4cedd;
+  --colorNeutralForeground3: #c4cedd;
+  --colorNeutralBackground1: #0c0f16;
+  --colorNeutralBackground2: #141923;
+  --colorNeutralBackground3: #1c2230;
+  --colorNeutralStroke1: #6c7990;
+  --colorNeutralStroke2: #2d3748;
+  --colorBrandBackground: #7faeff;
+  --colorBrandBackgroundHover: #9bc0ff;
+  --colorBrandBackgroundPressed: #659cf5;
+  --colorBrandBackground2: #172030;
+  --colorBrandForeground1: #7faeff;
+  --colorBrandStroke1: #7faeff;
+  --colorNeutralForegroundOnBrand: #090d16;
+  --colorPaletteRedForeground1: #ff8a7a;
+
+  /* Grounded neutral shadows (strictly neutral alpha — zero neon glow) */
+  --shadow-2xs: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-xs:
+    0 1px 3px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-sm:
+    0 2px 5px rgb(0 0 0 / 0.6), 0 1px 2px -1px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow:
+    0 3px 8px rgb(0 0 0 / 0.62), 0 6px 14px -4px rgb(0 0 0 / 0.72),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --shadow-md:
+    0 4px 10px rgb(0 0 0 / 0.65), 0 12px 24px -6px rgb(0 0 0 / 0.78),
+    inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --shadow-lg:
+    0 6px 16px rgb(0 0 0 / 0.7), 0 18px 36px -8px rgb(0 0 0 / 0.84),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --shadow-xl:
+    0 12px 28px rgb(0 0 0 / 0.78), 0 28px 54px -12px rgb(0 0 0 / 0.9),
+    inset 0 1px 0 rgb(255 255 255 / 0.09);
+  --shadow-2xl:
+    0 16px 38px rgb(0 0 0 / 0.84), 0 36px 68px -16px rgb(0 0 0 / 0.94),
+    inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-card:
+    0 3px 8px rgb(0 0 0 / 0.6), 0 12px 26px -6px rgb(0 0 0 / 0.76),
+    0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --shadow-panel:
+    0 6px 18px rgb(0 0 0 / 0.72), 0 22px 42px -10px rgb(0 0 0 / 0.86),
+    0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-dialog:
+    0 14px 34px rgb(0 0 0 / 0.82), 0 32px 60px -12px rgb(0 0 0 / 0.94),
+    0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --elevation-panel:
+    0 3px 10px rgb(0 0 0 / 0.58), 0 14px 30px -10px rgb(0 0 0 / 0.78),
+    0 0 0 1px rgb(45 55 72 / 0.95);
+  --elevation-feature:
+    0 6px 18px rgb(0 0 0 / 0.66), 0 22px 44px -12px rgb(0 0 0 / 0.84),
+    0 0 0 1px rgb(45 55 72 / 1);
+  --elevation-selection:
+    0 2px 6px rgb(0 0 0 / 0.55), 0 10px 22px -8px rgb(0 0 0 / 0.72),
+    0 0 0 1px rgb(45 55 72 / 0.9);
+
+  /* Architectural honeycomb dither pattern for dark surfaces */
+  --dither-logo-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='28' viewBox='0 0 16 28'%3E%3Cg fill='none' stroke='%237faeff' stroke-width='9.5' stroke-linecap='butt' stroke-linejoin='miter'%3E%3Cpath transform='translate(0.5 -0.275) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3Cpath transform='translate(-7.5 13.725) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3Cpath transform='translate(8.5 13.725) scale(0.15)' d='M77 74V33L50 18 23 33v31l27 15 8-4.5'/%3E%3C/g%3E%3C/svg%3E");
+  --dither-wash: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgb(127 174 255 / 0.03) 74%,
+    rgb(127 174 255 / 0.06) 100%
+  );
+  --dither-opacity: 0.2;
+
+  /* Machined deep-slate 3px 3D selected-surface tokens (zero neon glow) */
+  --selected-surface: #1c2434;
+  --selected-surface-bg: linear-gradient(
+    180deg,
+    #242d3e 0%,
+    #1c2434 52%,
+    #151c29 100%
+  );
+  --selected-border: #46546b;
+  --selected-surface-border: var(--selected-border);
+  --selected-bevel-lip: #0d1119;
+  --selected-bevel-lip-deep: #04060a;
+  --selected-edge: #04060a;
+  --selected-ink: #f1f5f9;
+  --selected-lift: -1px;
+  --selected-dither-color: #7faeff;
+  --selected-dither-image: var(--dither-logo-pattern);
+  --selected-dither-opacity: 0.14;
+  --selected-shadow:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.12),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.38), 0 1.5px 0 0 var(--selected-bevel-lip),
+    0 3px 0 0 var(--selected-edge), 0 6px 10px -2px rgb(0 0 0 / 0.58),
+    0 11px 20px -5px rgb(0 0 0 / 0.45);
+  --selected-shadow-hover:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.16),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.42), 0 1.5px 0 0 var(--selected-bevel-lip),
+    0 3px 0 0 var(--selected-edge), 0 8px 14px -2px rgb(0 0 0 / 0.64),
+    0 14px 24px -6px rgb(0 0 0 / 0.52);
+  --selected-shadow-25d: var(--selected-shadow);
+  --selected-shadow-25d-pressed:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.08),
+    inset 0 2px 3px rgb(0 0 0 / 0.45), 0 1.5px 0 0 var(--selected-edge),
+    0 2px 5px -2px rgb(0 0 0 / 0.56);
+  --selected-pill-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 0 rgb(0 0 0 / 0.25), 0 1.5px 0 0 #4f79c4, 0 3px 0 0 #355898,
+    0 5px 9px -2px rgb(0 0 0 / 0.56), 0 10px 18px -5px rgb(0 0 0 / 0.42);
+  --selected-pill-shadow-25d-pressed:
+    inset 0 1.5px 2px rgb(0 0 0 / 0.28), 0 1px 0 0 #355898,
+    0 2px 5px -2px rgb(0 0 0 / 0.52);
+  --selected-pill-inset-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.32),
+    inset 0 -2.5px 0 0 rgb(0 0 0 / 0.36),
+    inset 0 -5px 6px -3px rgb(0 0 0 / 0.22);
+  --selected-pill-inset-shadow-25d-pressed:
+    inset 0 1.5px 2px rgb(0 0 0 / 0.32), inset 0 -1px 0 0 rgb(0 0 0 / 0.34);
+  --selected-tab-line-shadow-25d:
+    inset 0 1.5px 0 0 rgb(255 255 255 / 0.12),
+    inset 1px 0 0 var(--selected-border), inset -1px 0 0 var(--selected-border),
+    0 1.5px 0 0 var(--selected-bevel-lip), 0 3px 0 0 var(--selected-edge),
+    0 5px 11px -3px rgb(0 0 0 / 0.6);
+  --selected-row-shadow-25d:
+    inset 3px 0 0 0 var(--brand-mark), inset 0 1px 0 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 0 var(--selected-border), 0 2px 0 0 var(--selected-edge),
+    0 4px 10px -3px rgb(0 0 0 / 0.56);
+  --selected-pill-dither-filter: brightness(0);
+  --selected-pill-dither-opacity: 0.1;
+}
+
+/* The live workspace sets --navigation-selection from the reference palette
+   (apps/desktop/src/reference-live.css); v2 dark replaces it with its own. */
+html[data-ui="v2"].dark .live-workspace {
+  --navigation-selection: #1f293b;
+  --colorNeutralForegroundOnBrand: var(--primary-foreground);
+}
+
+/* High Contrast Mode — Light (opt-in v2) */
+html[data-ui="v2"].high-contrast {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --elevated: #ffffff;
+  --surface-elevated: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #002395;
+  --primary-hover: #00145c;
+  --primary-foreground: #ffffff;
+  --brand-mark: #002395;
+  --brand-text: #002395;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #000000;
+  --muted: #f2f2f2;
+  --muted-foreground: #000000;
+  --accent: #e6ecff;
+  --accent-foreground: #000000;
+  --destructive: #8a0000;
+  --destructive-foreground: #ffffff;
+  --success: #004d25;
+  --warning: #5c3300;
+  --border: #000000;
+  --input: #000000;
+  --ring: #002395;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --sidebar-border: #000000;
+  --sidebar-accent: #e6ecff;
+  --sidebar-accent-foreground: #000000;
+  --navigation-selection: #e6ecff;
+  --readable-muted: #000000;
+  --action-background: #002395;
+  --action-foreground: var(--primary-foreground);
+  --action-hover: #00145c;
+  --focus-color: #002395;
+  --control-border: #000000;
+  --colorNeutralForeground1: #000000;
+  --colorNeutralForeground2: #000000;
+  --colorNeutralForeground3: #000000;
+  --colorNeutralBackground1: #ffffff;
+  --colorNeutralBackground2: #f2f2f2;
+  --colorNeutralStroke1: #000000;
+  --colorNeutralStroke2: #000000;
+  --colorBrandBackground: #002395;
+  --colorBrandBackgroundHover: #00145c;
+  --colorBrandBackgroundPressed: #00145c;
+  --colorBrandForeground1: #002395;
+  --colorBrandStroke1: #002395;
+  --colorNeutralForegroundOnBrand: #ffffff;
+  --elevation-panel: none;
+  --elevation-feature: none;
+  --elevation-selection: none;
+  --dither-opacity: 0;
+  --selected-surface: #e6ecff;
+  --selected-surface-bg: none;
+  --selected-border: #000000;
+  --selected-edge: #000000;
+  --selected-ink: #000000;
+  --selected-dither-image: none;
+  --selected-dither-opacity: 0;
+  --selected-pill-dither-opacity: 0;
+  --selected-shadow: none;
+  --selected-shadow-hover: none;
+  --selected-shadow-25d: none;
+  --selected-shadow-25d-pressed: none;
+  --selected-pill-shadow-25d: none;
+  --selected-pill-shadow-25d-pressed: none;
+  --selected-pill-inset-shadow-25d: none;
+  --selected-pill-inset-shadow-25d-pressed: none;
+  --selected-tab-line-shadow-25d: none;
+  --selected-row-shadow-25d:
+    inset 4px 0 0 0 #000000, inset 0 2px 0 0 #000000, inset 0 -2px 0 0 #000000;
+}
+
+/* High Contrast Mode — Dark (opt-in v2, specificity (0,3,1) cleanly beats (0,2,1)) */
+html[data-ui="v2"].dark.high-contrast {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #000000;
+  --card-foreground: #ffffff;
+  --elevated: #0a0a0a;
+  --surface-elevated: #0a0a0a;
+  --popover: #000000;
+  --popover-foreground: #ffffff;
+  --primary: #9ec5ff;
+  --primary-hover: #c4ddff;
+  --primary-foreground: #000000;
+  --brand-mark: #9ec5ff;
+  --brand-text: #9ec5ff;
+  --secondary: #141414;
+  --secondary-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #ffffff;
+  --accent: #0d1f3d;
+  --accent-foreground: #ffffff;
+  --destructive: #ffb4a8;
+  --destructive-foreground: #000000;
+  --success: #7ef2b2;
+  --warning: #ffe08a;
+  --border: #ffffff;
+  --input: #ffffff;
+  --ring: #9ec5ff;
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-border: #ffffff;
+  --sidebar-accent: #0d1f3d;
+  --sidebar-accent-foreground: #ffffff;
+  --navigation-selection: #0d1f3d;
+  --readable-muted: #ffffff;
+  --action-background: #9ec5ff;
+  --action-foreground: var(--primary-foreground);
+  --action-hover: #c4ddff;
+  --focus-color: #9ec5ff;
+  --control-border: #ffffff;
+  --colorNeutralForeground1: #ffffff;
+  --colorNeutralForeground2: #ffffff;
+  --colorNeutralForeground3: #ffffff;
+  --colorNeutralBackground1: #000000;
+  --colorNeutralBackground2: #141414;
+  --colorNeutralStroke1: #ffffff;
+  --colorNeutralStroke2: #ffffff;
+  --colorBrandBackground: #9ec5ff;
+  --colorBrandBackgroundHover: #c4ddff;
+  --colorBrandBackgroundPressed: #c4ddff;
+  --colorBrandForeground1: #9ec5ff;
+  --colorBrandStroke1: #9ec5ff;
+  --colorNeutralForegroundOnBrand: #000000;
+  --elevation-panel: none;
+  --elevation-feature: none;
+  --elevation-selection: none;
+  --dither-opacity: 0;
+  --selected-surface: #0d1f3d;
+  --selected-surface-bg: none;
+  --selected-border: #ffffff;
+  --selected-edge: #ffffff;
+  --selected-ink: #ffffff;
+  --selected-dither-image: none;
+  --selected-dither-opacity: 0;
+  --selected-pill-dither-opacity: 0;
+  --selected-shadow: none;
+  --selected-shadow-hover: none;
+  --selected-shadow-25d: none;
+  --selected-shadow-25d-pressed: none;
+  --selected-pill-shadow-25d: none;
+  --selected-pill-shadow-25d-pressed: none;
+  --selected-pill-inset-shadow-25d: none;
+  --selected-pill-inset-shadow-25d-pressed: none;
+  --selected-tab-line-shadow-25d: none;
+  --selected-row-shadow-25d:
+    inset 4px 0 0 0 #ffffff, inset 0 2px 0 0 #ffffff, inset 0 -2px 0 0 #ffffff;
+}
+
+html[data-ui="v2"].high-contrast .live-workspace {
+  --navigation-selection: #e6ecff;
+}
+
+html[data-ui="v2"].dark.high-contrast .live-workspace {
+  --navigation-selection: #0d1f3d;
+}
+
+/* Zero-specificity 3px focus ring fallback (scoped strictly to v2 so default
+   main screens see zero focus-ring change; never overrides Fluent wrapper rings).
+
+   This rule and the two high-contrast copies below (`.high-contrast` and
+   `prefers-contrast: more`) skip the redesign primitives marked
+   `data-cv-primitive` (packages/ui/src/components/ui). `:where()` adds no
+   specificity, so every unmarked element matches them exactly as before. The
+   marked primitives draw their own 3px `outline-ring` focus outline, which
+   reads the same v2 `--ring` token. These rules are unlayered and would beat
+   it, and their `outline-offset: 2px` would move the inset (-3px) outline of
+   SelectItem and DropdownMenuItem outside the item, where the scrolling menu
+   clips it, and would recolour the destructive menu item's outline. The
+   forced-colors rule further down still reaches the primitives on purpose: it
+   sets only a 3px Highlight outline and keeps their offset. */
+html[data-ui="v2"]
+  :where(
+    button,
+    a,
+    input:not(.fui-Input__input),
+    select,
+    textarea:not(.fui-Textarea__textarea),
+    [tabindex]
+  ):where(:not([data-cv-primitive])):focus-visible {
+  outline: var(--focus-ring-width) solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Dither & Refined 3px 3D Selected-Surface Utilities
+   ========================================================================== */
+
+.cv-dither-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.cv-dither-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--dither-wash);
+}
+
+.cv-dither-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--dither-logo-pattern);
+  background-size: 16px 28px;
+  background-position: right center;
+  background-repeat: repeat;
+  opacity: var(--dither-opacity);
+  mask-image: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgb(0 0 0 / 0.42) 62%,
+    rgb(0 0 0 / 0.85) 84%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgb(0 0 0 / 0.42) 62%,
+    rgb(0 0 0 / 0.85) 84%,
+    #000 100%
+  );
+}
+
+.cv-dither-surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cv-selected-25d {
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--selected-surface);
+  background-image: var(--selected-surface-bg);
+  color: var(--selected-ink);
+  border-color: var(--selected-border);
+  box-shadow: var(--selected-shadow);
+}
+
+.cv-selected-25d:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+
+.cv-selected-25d:is(button, a, [role="tab"], [role="option"]):not(
+    :disabled
+  ):not([aria-disabled="true"]):hover,
+.cv-selected-25d.cv-selected-25d-lift:not(:disabled):not(
+    [aria-disabled="true"]
+  ):hover {
+  box-shadow: var(--selected-shadow-hover);
+}
+
+.cv-selected-25d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--selected-dither-image);
+  background-size: 16px 28px;
+  background-position: right center;
+  background-repeat: repeat;
+  opacity: var(--selected-dither-opacity);
+  mask-image: linear-gradient(
+    102deg,
+    transparent 40%,
+    rgb(0 0 0 / 0.42) 70%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    102deg,
+    transparent 40%,
+    rgb(0 0 0 / 0.42) 70%,
+    #000 100%
+  );
+}
+
+.cv-selected-25d > *:not(.cv-nav-accent-bar) {
+  z-index: 1;
+}
+
+.cv-selected-25d > *:not(.cv-nav-accent-bar):not(.absolute):not(.fixed) {
+  position: relative;
+}
+
+.cv-selected-25d-lift {
+  transition:
+    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cv-selected-pill-25d {
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: var(--selected-pill-shadow-25d);
+}
+
+.cv-selected-pill-25d:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+
+.cv-selected-pill-25d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--selected-dither-image);
+  background-size: 16px 28px;
+  background-position: right center;
+  background-repeat: repeat;
+  filter: var(--selected-pill-dither-filter);
+  opacity: var(--selected-pill-dither-opacity);
+  mask-image: linear-gradient(
+    102deg,
+    transparent 48%,
+    rgb(0 0 0 / 0.45) 78%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    102deg,
+    transparent 48%,
+    rgb(0 0 0 / 0.45) 78%,
+    #000 100%
+  );
+}
+
+.cv-selected-pill-25d > *:not(.absolute):not(.fixed) {
+  position: relative;
+  z-index: 1;
+}
+
+.cv-selected-tab-line-25d {
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--selected-surface);
+  background-image: var(--selected-surface-bg);
+  color: var(--selected-ink);
+  border-bottom-color: var(--brand-mark);
+  box-shadow: var(--selected-tab-line-shadow-25d);
+}
+
+.cv-selected-tab-line-25d:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+
+.cv-selected-tab-line-25d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: var(--selected-dither-image);
+  background-size: 16px 28px;
+  background-position: right center;
+  background-repeat: repeat;
+  opacity: calc(var(--selected-dither-opacity) * 0.75);
+  mask-image: linear-gradient(
+    102deg,
+    transparent 46%,
+    rgb(0 0 0 / 0.45) 76%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    102deg,
+    transparent 46%,
+    rgb(0 0 0 / 0.45) 76%,
+    #000 100%
+  );
+}
+
+.cv-selected-tab-line-25d > *:not(.absolute):not(.fixed) {
+  position: relative;
+  z-index: 1;
+}
+
+.cv-selected-row-25d {
+  background-color: var(--selected-surface);
+  background-image: var(--selected-surface-bg);
+  box-shadow: var(--selected-row-shadow-25d);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .cv-selected-25d-lift {
+    transform: translate3d(0, var(--selected-lift), 0);
+  }
+
+  html:not([data-reduced-motion="true"]) .cv-selected-25d-lift:active {
+    transform: translate3d(0, 1.5px, 0);
+    translate: none;
+    scale: none;
+    box-shadow: var(--selected-shadow-25d-pressed);
+  }
+
+  html:not([data-reduced-motion="true"])
+    .cv-selected-pill-25d:not([data-slot="toggle-group-item"]) {
+    transform: translate3d(0, var(--selected-lift), 0);
+  }
+
+  html:not([data-reduced-motion="true"])
+    .cv-selected-pill-25d:not([data-slot="toggle-group-item"]):active {
+    transform: translate3d(0, 1.5px, 0);
+    translate: none;
+    scale: none;
+    box-shadow: var(--selected-pill-shadow-25d-pressed);
+  }
+}
+
+html:not([data-reduced-motion="true"])
+  [data-slot="toggle-group"]
+  .cv-selected-pill-25d,
+[data-slot="toggle-group"] .cv-selected-pill-25d {
+  box-shadow: var(--selected-pill-inset-shadow-25d);
+  transform: none;
+}
+
+html:not([data-reduced-motion="true"])
+  [data-slot="toggle-group"]
+  .cv-selected-pill-25d:active,
+[data-slot="toggle-group"] .cv-selected-pill-25d:active {
+  box-shadow: var(--selected-pill-inset-shadow-25d-pressed);
+  transform: none;
+}
+
+/* High contrast, prefers-contrast, and forced-colors overrides (opt-in v2) */
+html[data-ui="v2"].high-contrast .cv-dither-surface::before,
+html[data-ui="v2"].high-contrast .cv-dither-surface::after,
+html[data-ui="v2"].high-contrast .cv-selected-25d::after,
+html[data-ui="v2"].high-contrast .cv-selected-pill-25d::after,
+html[data-ui="v2"].high-contrast .cv-selected-tab-line-25d::after,
+html[data-ui="v2"].high-contrast .priority-context::after {
+  display: none;
+  background-image: none;
+}
+
+html[data-ui="v2"].high-contrast .cv-selected-25d,
+html[data-ui="v2"].high-contrast .cv-selected-pill-25d,
+html[data-ui="v2"].high-contrast .cv-selected-tab-line-25d,
+html[data-ui="v2"].high-contrast
+  [data-slot="toggle-group"]
+  .cv-selected-pill-25d {
+  background-image: none;
+  box-shadow: none;
+  border: 2px solid var(--foreground);
+}
+
+html[data-ui="v2"].high-contrast .cv-selected-row-25d {
+  background-image: none;
+  box-shadow:
+    inset 4px 0 0 0 var(--foreground),
+    inset 0 2px 0 0 var(--foreground),
+    inset 0 -2px 0 0 var(--foreground);
+}
+
+html[data-ui="v2"].high-contrast
+  :is(
+    [data-slot="card"],
+    [data-slot="dialog-content"],
+    [data-slot="sheet-content"],
+    .work-priority,
+    .new-table-wrap
+  ) {
+  border: 2px solid var(--border);
+  box-shadow: none;
+}
+
+html[data-ui="v2"].high-contrast
+  :is(
+    button,
+    a,
+    input:not(.fui-Input__input),
+    select,
+    textarea:not(.fui-Textarea__textarea),
+    [tabindex]
+  ):where(:not([data-cv-primitive])):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  html[data-ui="v2"] {
+    --background: #ffffff;
+    --foreground: #000000;
+    --card: #ffffff;
+    --card-foreground: #000000;
+    --elevated: #ffffff;
+    --surface-elevated: #ffffff;
+    --popover: #ffffff;
+    --popover-foreground: #000000;
+    --primary: #002395;
+    --primary-hover: #00145c;
+    --primary-foreground: #ffffff;
+    --brand-mark: #002395;
+    --brand-text: #002395;
+    --secondary: #f2f2f2;
+    --secondary-foreground: #000000;
+    --muted: #f2f2f2;
+    --muted-foreground: #000000;
+    --accent: #e6ecff;
+    --accent-foreground: #000000;
+    --destructive: #8a0000;
+    --destructive-foreground: #ffffff;
+    --success: #004d25;
+    --warning: #5c3300;
+    --border: #000000;
+    --input: #000000;
+    --ring: #002395;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #000000;
+    --sidebar-border: #000000;
+    --sidebar-accent: #e6ecff;
+    --sidebar-accent-foreground: #000000;
+    --navigation-selection: #e6ecff;
+    --readable-muted: #000000;
+    --action-background: #002395;
+    --action-foreground: var(--primary-foreground);
+    --action-hover: #00145c;
+    --focus-color: #002395;
+    --control-border: #000000;
+    --colorNeutralForeground1: #000000;
+    --colorNeutralForeground2: #000000;
+    --colorNeutralForeground3: #000000;
+    --colorNeutralBackground1: #ffffff;
+    --colorNeutralBackground2: #f2f2f2;
+    --colorNeutralStroke1: #000000;
+    --colorNeutralStroke2: #000000;
+    --colorBrandBackground: #002395;
+    --colorBrandBackgroundHover: #00145c;
+    --colorBrandBackgroundPressed: #00145c;
+    --colorBrandForeground1: #002395;
+    --colorBrandStroke1: #002395;
+    --colorNeutralForegroundOnBrand: #ffffff;
+    --elevation-panel: none;
+    --elevation-feature: none;
+    --elevation-selection: none;
+    --dither-opacity: 0;
+    --selected-surface: #e6ecff;
+    --selected-surface-bg: none;
+    --selected-border: #000000;
+    --selected-edge: #000000;
+    --selected-ink: #000000;
+    --selected-dither-image: none;
+    --selected-dither-opacity: 0;
+    --selected-pill-dither-opacity: 0;
+    --selected-shadow: none;
+    --selected-shadow-hover: none;
+    --selected-shadow-25d: none;
+    --selected-shadow-25d-pressed: none;
+    --selected-pill-shadow-25d: none;
+    --selected-pill-shadow-25d-pressed: none;
+    --selected-pill-inset-shadow-25d: none;
+    --selected-pill-inset-shadow-25d-pressed: none;
+    --selected-tab-line-shadow-25d: none;
+    --selected-row-shadow-25d:
+      inset 4px 0 0 0 #000000, inset 0 2px 0 0 #000000, inset 0 -2px 0 0 #000000;
+  }
+
+  html[data-ui="v2"].dark {
+    color-scheme: dark;
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #000000;
+    --card-foreground: #ffffff;
+    --elevated: #0a0a0a;
+    --surface-elevated: #0a0a0a;
+    --popover: #000000;
+    --popover-foreground: #ffffff;
+    --primary: #9ec5ff;
+    --primary-hover: #c4ddff;
+    --primary-foreground: #000000;
+    --brand-mark: #9ec5ff;
+    --brand-text: #9ec5ff;
+    --secondary: #141414;
+    --secondary-foreground: #ffffff;
+    --muted: #141414;
+    --muted-foreground: #ffffff;
+    --accent: #0d1f3d;
+    --accent-foreground: #ffffff;
+    --destructive: #ffb4a8;
+    --destructive-foreground: #000000;
+    --success: #7ef2b2;
+    --warning: #ffe08a;
+    --border: #ffffff;
+    --input: #ffffff;
+    --ring: #9ec5ff;
+    --sidebar: #000000;
+    --sidebar-foreground: #ffffff;
+    --sidebar-border: #ffffff;
+    --sidebar-accent: #0d1f3d;
+    --sidebar-accent-foreground: #ffffff;
+    --navigation-selection: #0d1f3d;
+    --readable-muted: #ffffff;
+    --action-background: #9ec5ff;
+    --action-foreground: var(--primary-foreground);
+    --action-hover: #c4ddff;
+    --focus-color: #9ec5ff;
+    --control-border: #ffffff;
+    --colorNeutralForeground1: #ffffff;
+    --colorNeutralForeground2: #ffffff;
+    --colorNeutralForeground3: #ffffff;
+    --colorNeutralBackground1: #000000;
+    --colorNeutralBackground2: #141414;
+    --colorNeutralStroke1: #ffffff;
+    --colorNeutralStroke2: #ffffff;
+    --colorBrandBackground: #9ec5ff;
+    --colorBrandBackgroundHover: #c4ddff;
+    --colorBrandBackgroundPressed: #c4ddff;
+    --colorBrandForeground1: #9ec5ff;
+    --colorBrandStroke1: #9ec5ff;
+    --colorNeutralForegroundOnBrand: #000000;
+    --elevation-panel: none;
+    --elevation-feature: none;
+    --elevation-selection: none;
+    --dither-opacity: 0;
+    --selected-surface: #0d1f3d;
+    --selected-surface-bg: none;
+    --selected-border: #ffffff;
+    --selected-edge: #ffffff;
+    --selected-ink: #ffffff;
+    --selected-dither-image: none;
+    --selected-dither-opacity: 0;
+    --selected-pill-dither-opacity: 0;
+    --selected-shadow: none;
+    --selected-shadow-hover: none;
+    --selected-shadow-25d: none;
+    --selected-shadow-25d-pressed: none;
+    --selected-pill-shadow-25d: none;
+    --selected-pill-shadow-25d-pressed: none;
+    --selected-pill-inset-shadow-25d: none;
+    --selected-pill-inset-shadow-25d-pressed: none;
+    --selected-tab-line-shadow-25d: none;
+    --selected-row-shadow-25d:
+      inset 4px 0 0 0 #ffffff, inset 0 2px 0 0 #ffffff, inset 0 -2px 0 0 #ffffff;
+  }
+
+  html[data-ui="v2"] .live-workspace {
+    --navigation-selection: #e6ecff;
+  }
+
+  html[data-ui="v2"].dark .live-workspace {
+    --navigation-selection: #0d1f3d;
+  }
+
+  html[data-ui="v2"] .cv-dither-surface::before,
+  html[data-ui="v2"] .cv-dither-surface::after,
+  html[data-ui="v2"] .cv-selected-25d::after,
+  html[data-ui="v2"] .cv-selected-pill-25d::after,
+  html[data-ui="v2"] .cv-selected-tab-line-25d::after,
+  html[data-ui="v2"] .priority-context::after {
+    display: none;
+    background-image: none;
+  }
+
+  html[data-ui="v2"] .cv-selected-25d,
+  html[data-ui="v2"] .cv-selected-pill-25d,
+  html[data-ui="v2"] .cv-selected-tab-line-25d,
+  html[data-ui="v2"] [data-slot="toggle-group"] .cv-selected-pill-25d {
+    background-image: none;
+    box-shadow: none;
+    border: 2px solid var(--foreground);
+  }
+
+  html[data-ui="v2"] .cv-selected-row-25d {
+    background-image: none;
+    box-shadow:
+      inset 4px 0 0 0 var(--foreground),
+      inset 0 2px 0 0 var(--foreground),
+      inset 0 -2px 0 0 var(--foreground);
+  }
+
+  html[data-ui="v2"]
+    :is(
+      [data-slot="card"],
+      [data-slot="dialog-content"],
+      [data-slot="sheet-content"],
+      .work-priority,
+      .new-table-wrap
+    ) {
+    border: 2px solid var(--border);
+    box-shadow: none;
+  }
+
+  html[data-ui="v2"]
+    :is(
+      button,
+      a,
+      input:not(.fui-Input__input),
+      select,
+      textarea:not(.fui-Textarea__textarea),
+      [tabindex]
+    ):where(:not([data-cv-primitive])):focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  html[data-ui="v2"],
+  html[data-ui="v2"].dark {
+    --dither-opacity: 0;
+    --selected-dither-image: none;
+    --selected-dither-opacity: 0;
+    --selected-pill-dither-opacity: 0;
+    --selected-shadow: none;
+    --selected-shadow-hover: none;
+    --selected-shadow-25d: none;
+    --selected-shadow-25d-pressed: none;
+    --selected-pill-shadow-25d: none;
+    --selected-pill-shadow-25d-pressed: none;
+    --selected-pill-inset-shadow-25d: none;
+    --selected-pill-inset-shadow-25d-pressed: none;
+    --selected-tab-line-shadow-25d: none;
+  }
+
+  html[data-ui="v2"] .cv-dither-surface::before,
+  html[data-ui="v2"] .cv-dither-surface::after,
+  html[data-ui="v2"] .cv-selected-25d::after,
+  html[data-ui="v2"] .cv-selected-pill-25d::after,
+  html[data-ui="v2"] .cv-selected-tab-line-25d::after {
+    display: none;
+    background-image: none;
+  }
+
+  html[data-ui="v2"] .cv-selected-25d,
+  html[data-ui="v2"] .cv-selected-pill-25d,
+  html[data-ui="v2"] .cv-selected-tab-line-25d,
+  html[data-ui="v2"] [data-slot="toggle-group"] .cv-selected-pill-25d {
+    background-image: none;
+    box-shadow: none;
+    border: 2px solid Highlight;
+  }
+
+  html[data-ui="v2"] .cv-selected-row-25d {
+    background-image: none;
+    box-shadow:
+      inset 4px 0 0 0 Highlight,
+      inset 0 2px 0 0 Highlight,
+      inset 0 -2px 0 0 Highlight;
+  }
+
+  html[data-ui="v2"]
+    :where(
+      button,
+      a,
+      input:not(.fui-Input__input),
+      select,
+      textarea:not(.fui-Textarea__textarea),
+      [tabindex]
+    ):focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* Reduced Motion (both explicit display preference and OS media query), opt-in
+   v2 only: reference/styles/base.css and design.css already stop animations for
+   the OS prefers-reduced-motion setting on current screens; the explicit
+   data-reduced-motion preference has no effect there yet (see Known limits).
+   These rules reach the data-cv-primitive primitives on purpose: they only stop
+   animations, transitions and the Button press transform, and change no size,
+   outline or wrapping. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui="v2"] *,
+  html[data-ui="v2"] *::before,
+  html[data-ui="v2"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html[data-ui="v2"] .cv-selected-25d-lift,
+  html[data-ui="v2"] .cv-selected-25d-lift:hover,
+  html[data-ui="v2"] .cv-selected-25d-lift:active,
+  html[data-ui="v2"] .cv-selected-pill-25d,
+  html[data-ui="v2"] .cv-selected-pill-25d:hover,
+  html[data-ui="v2"] .cv-selected-pill-25d:active,
+  html[data-ui="v2"] button:active {
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-ui="v2"][data-reduced-motion="true"] *,
+html[data-ui="v2"][data-reduced-motion="true"] *::before,
+html[data-ui="v2"][data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift:hover,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-25d-lift:active,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d:hover,
+html[data-ui="v2"][data-reduced-motion="true"] .cv-selected-pill-25d:active,
+html[data-ui="v2"][data-reduced-motion="true"] button:active {
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+  transition: none !important;
+}

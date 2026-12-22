@@ -66,9 +66,10 @@ Các quy tắc sau áp dụng ở mọi màn hình:
 Màn hình này chỉ hiện một lần, khi bản cài chưa có quản trị viên. Người cài máy làm bước này và
 trở thành quản trị viên.
 
-> **Cảnh báo: không đặt lại được mật khẩu quản trị viên.** Màn hình ghi: "Hãy ghi nhớ mật khẩu:
-> hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Ứng dụng cũng chưa có chức năng
-> đổi mật khẩu. Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo.
+> **Cảnh báo: không đặt lại được mật khẩu quản trị viên duy nhất.** Màn hình ghi: "Hãy ghi nhớ mật
+> khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Bạn có thể tự đổi mật khẩu sau
+> khi đăng nhập (mục 3 và mục 18), nhưng nếu quên mật khẩu thì cần một quản trị viên khác đặt lại.
+> Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
 Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng.
 
@@ -119,8 +120,9 @@ Lưu ý:
   **Vị trí tuyển dụng**, **Công ty**, **Đánh giá hồ sơ**, **Đối chiếu**, **Báo cáo**.
 - Cuối thanh bên có trạng thái kết nối ("Dữ liệu lưu trên máy này"), nút **Cài đặt** và nút
   **Đăng xuất**.
-- Góc phải trên cùng là nút tài khoản (chữ cái đầu, tên đăng nhập, vai trò). Bấm vào sẽ mở
-  **Cài đặt**.
+- Góc phải trên cùng là nút tài khoản (chữ cái đầu, tên hiển thị hoặc tên đăng nhập nếu chưa
+  đặt tên hiển thị, vai trò). Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở
+  nút này từ lần đăng nhập sau.
 - Trang **Tổng quan** là trang đầu sau khi đăng nhập. Trang có lối tắt tới ứng viên, công ty,
   vị trí, khối **Phiên làm việc** và **Số liệu hồ sơ** của cả đơn vị ("Hồ sơ ứng tuyển", "Có tổng
   điểm đã chấm", "Chưa chấm", "Có tiêu chí Chưa rõ", "Đang phỏng vấn", "Đã tuyển").
@@ -133,6 +135,12 @@ Lưu ý:
 - Phiên cũ vẫn còn trên máy chủ đến khi hết hạn. Mỗi tài khoản có tối đa 10 phiên mở. Khi vượt,
   ứng dụng hiện nút **Đóng phiên cũ nhất và đăng nhập**. Thiết bị đang dùng phiên đó sẽ bị đăng
   xuất ở thao tác tiếp theo.
+- Khi quản trị viên **thu hồi phiên** của bạn, các phiên bị thu hồi đóng ngay; bạn đăng nhập lại
+  bằng mật khẩu đang dùng.
+- Khi quản trị viên **đặt lại mật khẩu** của bạn, mọi phiên đang mở đóng ngay; bạn đăng nhập bằng
+  mật khẩu tạm thời rồi bắt buộc đặt mật khẩu mới ở màn **Đổi mật khẩu** trước khi vào ứng dụng.
+- Để tự đổi mật khẩu bất cứ lúc nào, mở **Cài đặt** → **Phiên làm việc** và bấm **Đổi mật khẩu**.
+  Sau khi đổi thành công, các phiên đăng nhập khác của tài khoản sẽ tự động kết thúc.
 - Khi phiên hết hạn, bị vô hiệu hóa hoặc bị đổi vai trò, ứng dụng hiện "Phiên đã đóng hoặc quyền
   không còn hợp lệ. Đăng nhập lại để tiếp tục."
 - Để xem phiên còn hạn đến khi nào, mở **Cài đặt** và bấm **Kiểm tra lại phiên**.
@@ -175,38 +183,87 @@ Không có bước duyệt riêng theo vai trò. Người bấm duyệt bộ ti�
 Mở **Cài đặt**, khối **Tài khoản nhân viên**. Nhân viên tuyển dụng chỉ thấy câu "Bạn chưa có
 quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền."
 
-Bảng có các cột **Tên đăng nhập**, **Vai trò**, **Trạng thái** ("Đang hoạt động" / "Đã vô hiệu
-hóa") và **Thao tác**. Mỗi lần tải 25 tài khoản; bấm **Tải thêm tài khoản** để xem tiếp.
+Bảng có các cột **Tên đăng nhập**, **Tên hiển thị** (hiện "Chưa đặt" nếu để trống), **Vai trò**,
+**Trạng thái** ("Đang hoạt động" / "Đã vô hiệu hóa") và **Thao tác** (**Chỉnh sửa**, **Phiên đăng
+nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; bấm **Tải thêm tài khoản** để xem tiếp.
 
 ### Thêm tài khoản
 
 1. Bấm **Thêm tài khoản**.
 2. Nhập **Tên đăng nhập** (1–64 ký tự, cùng quy tắc như tên quản trị viên). Ô này không tự đổi
    sang chữ thường; hãy gõ chữ thường.
-3. Chọn **Vai trò**: **Quản trị viên** hoặc **Nhân viên tuyển dụng**.
-4. Nhập **Mật khẩu ban đầu** (15–128 ký tự).
-5. Bấm **Lưu tài khoản**. Thành công hiện "Đã tạo tài khoản."
-6. Báo tên đăng nhập và mật khẩu ban đầu cho người dùng bằng kênh an toàn.
+3. Nếu muốn, nhập **Tên hiển thị (không bắt buộc)**: tên mọi người thấy trên màn hình, tối đa 80
+   ký tự, một dòng. Để trống thì ứng dụng hiện tên đăng nhập.
+4. Chọn **Vai trò**: **Quản trị viên** hoặc **Nhân viên tuyển dụng**.
+5. Nhập **Mật khẩu ban đầu** (15–128 ký tự).
+6. Bấm **Lưu tài khoản**. Thành công hiện "Đã tạo tài khoản."
+7. Báo tên đăng nhập và mật khẩu ban đầu cho người dùng bằng kênh an toàn.
 
-### Sửa vai trò hoặc vô hiệu hóa
+### Sửa tên hiển thị, vai trò hoặc vô hiệu hóa
 
 1. Bấm **Chỉnh sửa** ở dòng của tài khoản.
-2. Đổi **Vai trò**, hoặc bỏ chọn ô **Tài khoản hoạt động** để vô hiệu hóa.
+2. Sửa **Tên hiển thị** (xóa trắng để quay về tên đăng nhập), đổi **Vai trò**, hoặc bỏ chọn ô
+   **Tài khoản hoạt động** để vô hiệu hóa.
 3. Khi vô hiệu hóa, đánh dấu thêm ô **Xác nhận vô hiệu hóa tài khoản này**.
 4. Bấm **Lưu tài khoản**. Thành công hiện "Đã cập nhật tài khoản."
 
 Để kích hoạt lại tài khoản đã vô hiệu hóa, bấm **Chỉnh sửa**, đánh dấu ô **Tài khoản hoạt động**,
 rồi bấm **Lưu tài khoản**.
 
-Lưu bất kỳ thay đổi vai trò hay trạng thái nào sẽ đóng mọi phiên đang mở của người đó. Họ phải
-đăng nhập lại.
+Đổi vai trò hoặc trạng thái sẽ đóng mọi phiên đang mở của người đó; họ phải đăng nhập lại. Chỉ
+đổi tên hiển thị thì không đóng phiên nào.
+
+Ở dòng của chính mình, bạn chỉ đổi được tên hiển thị ("Bạn chỉ đổi được tên hiển thị của chính
+mình."); ô vai trò và trạng thái bị khóa.
+
+### Đặt lại mật khẩu
+
+Dùng khi một nhân viên quên mật khẩu hoặc mật khẩu bị lộ.
+
+1. Bấm **Đặt lại mật khẩu** ở dòng của tài khoản. Nút này không có ở dòng của chính bạn.
+2. Nhập **Mật khẩu mới** và **Nhập lại mật khẩu mới** (15–128 ký tự theo chính sách hiện tại).
+   Nút **Hiện mật khẩu** / **Ẩn mật khẩu** cho xem lại hai ô.
+3. Bấm **Đặt lại mật khẩu**. Thành công hiện "Đã đặt lại mật khẩu cho … Mọi phiên của người này
+   đã đóng."
+4. Báo mật khẩu mới cho người đó qua kênh an toàn. Ứng dụng không hiện lại mật khẩu.
+
+Mọi phiên đang mở của người đó đóng ngay. Nếu hiện "Tài khoản đã thay đổi. Tải lại danh sách rồi
+mở lại hộp thoại.", có người vừa sửa tài khoản này: đóng hộp thoại, tải lại danh sách rồi làm lại.
+
+Cần biết trước khi đặt lại:
+
+- Ở lần đăng nhập tiếp theo, người được đặt lại sẽ bắt buộc phải tự đặt mật khẩu mới trước khi sử
+  dụng ứng dụng. Nhật ký ghi ai đã đặt lại cho ai và lúc nào.
+- Một quản trị viên đặt lại được mật khẩu của quản trị viên khác. Hộp thoại nhắc thêm khi tài
+  khoản được đặt lại là quản trị viên: chỉ đặt lại khi họ không đăng nhập được, và báo cho họ biết.
+- Tài khoản đang bị vô hiệu hóa vẫn đặt lại được mật khẩu, và vẫn bị vô hiệu hóa: người đó chưa
+  đăng nhập được cho tới khi bạn kích hoạt lại.
+- Lần đặt lại xóa số lần đăng nhập đã thử của tên đăng nhập đó, nên người đó đăng nhập được bằng
+  mật khẩu mới ngay, kể cả khi trước đó có người thử mật khẩu cũ nhiều lần.
+
+### Phiên đăng nhập và thu hồi phiên
+
+1. Bấm **Phiên đăng nhập** ở dòng của tài khoản. Hộp thoại liệt kê các phiên đang mở trước, sau
+   đó các phiên đã kết thúc hoặc hết hạn trong 7 ngày qua, với cột **Bắt đầu**, **Hết hạn**,
+   **Trạng thái** và **Thao tác**.
+2. Trạng thái là "Đang mở", "Đã hết hạn", "Phiên bạn đang dùng" hoặc "Đã kết thúc" kèm lý do
+   ("Đăng xuất", "Đã thu hồi", "Đặt lại mật khẩu", "Đổi mật khẩu", "Đổi vai trò hoặc trạng thái",
+   "Thay bằng phiên mới", "Khôi phục bản sao lưu").
+3. Bấm **Thu hồi phiên** ở một phiên đang mở để đóng riêng phiên đó, hoặc **Thu hồi mọi phiên**
+   rồi **Xác nhận thu hồi** để đóng mọi phiên đang mở của người đó. Người đó phải đăng nhập lại.
+4. Bấm **Tải lại** để xem danh sách mới nhất.
+
+Ứng dụng không ghi địa chỉ mạng, tên máy hay thời điểm dùng gần nhất của phiên. Phiên bạn đang
+dùng không có nút thu hồi; hãy dùng **Đăng xuất**.
 
 ### Không làm được
 
 - Đổi tên đăng nhập ("Tên đăng nhập không thể thay đổi.").
-- Đổi hoặc đặt lại mật khẩu của nhân viên.
+- Tự đặt lại mật khẩu khi đã quên. Bạn tự đổi được mật khẩu của chính mình khi nhớ mật khẩu hiện
+  tại (**Cài đặt** → **Phiên làm việc** → **Đổi mật khẩu**). Nếu đơn vị chỉ có một quản trị viên và
+  người này quên mật khẩu thì không lấy lại được trong ứng dụng; nên có ít nhất hai quản trị viên.
 - Xóa tài khoản.
-- Tự sửa tài khoản của chính mình.
+- Tự đổi vai trò hoặc vô hiệu hóa tài khoản của chính mình.
 - Vượt 100 tài khoản. Tài khoản đã vô hiệu hóa vẫn được tính vào con số này. Vì vậy vô hiệu hóa
   một tài khoản không giải phóng chỗ, dù thông báo khi đầy gợi ý ngừng kích hoạt tài khoản.
 
@@ -598,7 +655,7 @@ và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quy�
 2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí đã duyệt.
 3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày}"; sửa nếu
    muốn.
-4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 50 CV mỗi lô. CV chỉ được
+4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 100 CV mỗi lô. CV chỉ được
    đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm bắt đầu.
 5. Kiểm tra bảng **Xác nhận ứng viên của lô**: sửa **Họ và tên**, **Email**, **Số điện thoại**
    nếu cần. Bấm **Bỏ** để loại một dòng.
@@ -625,13 +682,33 @@ Nếu ứng dụng bị đóng giữa chừng, khi mở lại sẽ không còn k
 
 ### Bảng sàng lọc
 
-Bảng tự làm mới mỗi 5 giây và có hai phần:
+Bảng tự làm mới mỗi 5 giây khi còn việc đang chạy: AI đang đọc hoặc chờ đọc, CV đang tải lên
+hoặc đang trích xuất, hay lô đang nạp CV. Khi không còn việc gì, bảng chỉ làm mới khoảng 30 giây
+một lần. Bảng không làm mới khi cửa sổ ứng dụng bị ẩn, và đọc lại ngay khi cửa sổ hiện lại. Bảng
+có hai phần:
 
 - **Đã xác nhận ({n})**: hồ sơ nhân viên đã chấm, xếp theo tổng điểm đã chấm. Hồ sơ chưa đủ dữ
   liệu để tính tổng nằm cuối. Cột **Khuyến nghị** là khuyến nghị theo bản chấm của nhân viên.
 - **Chờ xác nhận — xếp theo ước tính AI ({n})**: thứ tự theo ước tính của AI, chưa phải điểm.
-  Cột **Ước tính AI** ghi "AI ước tính · chưa xác nhận" kèm số, hoặc "Chưa có". Khi AI để "Chưa
-  rõ" ở một tiêu chí có trọng số, dòng ghi "Có tiêu chí AI chưa rõ, không ước tính".
+  Phần này chia thành ba nhóm, mỗi nhóm có dòng tiêu đề kèm số hồ sơ:
+  - **Có ước tính AI ({n})**: cột **Ước tính AI** ghi "AI ước tính · chưa xác nhận" kèm số khi AI
+    đã rõ mọi tiêu chí có trọng số. Khi AI để "Chưa rõ" ở vài tiêu chí, cột ghi "AI ước tính ·
+    chưa đủ tiêu chí" kèm số, rồi "Ước tính trên các tiêu chí đã rõ ({k}/{n} tiêu chí) — chưa đủ"
+    và "Đã rõ {p}% trọng số. Chưa rõ: …". Số này chỉ tính các tiêu chí AI đã rõ; "Chưa rõ" không
+    được tính là 0. Hồ sơ chỉ có số này khi AI rõ đủ số tiêu chí và phần trọng số tối thiểu; ngưỡng
+    mặc định là ít nhất 2 tiêu chí và 50% trọng số, và dòng chú thích dưới bảng luôn ghi ngưỡng
+    đang áp dụng. Nhóm xếp theo số giảm dần; hai số bằng nhau thì hồ sơ AI rõ nhiều trọng số hơn đứng trước.
+  - **AI chưa rõ đủ tiêu chí để ước tính ({n})**: cột ghi "Chưa đủ để ước tính: AI mới rõ {k}
+    trong {n} tiêu chí ({p}% trọng số)" hoặc "AI chưa rõ tiêu chí nào, chưa ước tính". Nhóm xếp
+    theo phần trọng số AI đã rõ. Thiếu thông tin không có nghĩa là hồ sơ yếu: nhân viên mở hồ sơ
+    để chấm.
+  - **Chưa có đề xuất AI dùng được theo bộ tiêu chí này ({n})**: cột ghi "Chưa có", xếp theo thứ tự
+    nạp.
+
+  Với tiêu chí bắt buộc, cột ghi thêm "Tiêu chí bắt buộc chưa rõ: …" hoặc "AI đề xuất mức {n} ở
+  tiêu chí bắt buộc “…” (yêu cầu từ mức {m}); nhân viên cần kiểm tra". Các ghi chú này không đổi
+  số và không đổi thứ tự. Ước tính AI, đủ hay chưa đủ tiêu chí, không được lưu và không vào báo
+  cáo, CSV, PDF hay màn so sánh.
 
 Cách làm việc với bảng:
 
@@ -642,8 +719,14 @@ Cách làm việc với bảng:
 3. Với dòng AI lỗi hoặc cần chạy lại, dùng **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI theo
    bộ tiêu chí này**.
 
-Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ đang chờ AI, còn
-khoảng {m} phút". Dòng có huy hiệu "Cần xem lại CV ({n})" có gợi ý kiểm tra CV (xem
+Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%)", tính cho đợt việc AI
+hiện tại của lượt. Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ
+đang chờ AI, còn khoảng {m} phút". AI đọc mỗi lần một nhóm vài hồ sơ: bước 1 tìm câu trích trong
+CV cho cả nhóm, bước 2 đề xuất mức cho từng tiêu chí. Dòng của hồ sơ đang chạy ghi bước hiện tại,
+ví dụ "AI bước 1/2: tìm câu trích trong CV · đã 1 phút", "AI xong bước 1/2, chờ bước 2", "AI bước
+2/2: đề xuất mức cho từng tiêu chí" hoặc "AI xong bước 2/2, đang chờ lưu kết quả" (kết quả của cả
+nhóm được lưu cùng lúc). Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô
+hình không biết trước sẽ trả lời dài bao nhiêu. Dòng có huy hiệu "Cần xem lại CV ({n})" có gợi ý kiểm tra CV (xem
 [mục 14](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)).
 
 Các lượt cũ được liệt kê dưới phần **Sàng lọc lô** trong tab **Hồ sơ** của vị trí. Mỗi dòng ghi
@@ -937,6 +1020,18 @@ Mức lớn trong mỗi ô là mức nhân viên đã xác nhận. Nhãn "AI đ�
 Cột **AI** chỉ cho biết tình trạng AI của hồ sơ. Đề xuất AI không được tính là điểm. Báo cáo không
 tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
 
+### Sức khỏe bộ tiêu chí
+
+1. Trong **Báo cáo**, chọn **Công ty** rồi **Vị trí** để xem khối **Sức khỏe bộ tiêu chí**.
+2. Chọn một phiên bản đã duyệt ở ô **Phiên bản bộ tiêu chí** (mặc định là bản đã duyệt hiện hành).
+3. Đọc bảng số đếm thô kèm tổng số hồ sơ đã chấm N: phân bố mức 1–5, điều kiện bắt buộc và đối
+   chiếu AI (số hồ sơ có AI, xác nhận, sửa). Mức "Chưa rõ" tách riêng khỏi mức 1–5 và không bao
+   giờ tính là 0.
+
+Khi có dưới 5 hồ sơ đã chấm, mục ghi nhận hiện "Chưa đủ dữ liệu". "AI chưa được kiểm định độc
+lập": bảng chỉ nêu số đếm thô và ghi nhận mô tả, không tự sửa bộ tiêu chí. Bấm **Mở trang vị trí
+để sửa bộ tiêu chí** nếu nhân viên muốn tự chỉnh và duyệt phiên bản mới.
+
 ### Tải CSV
 
 1. Chọn bộ lọc như trên.
@@ -1003,7 +1098,8 @@ Nút xóa chỉ hiện khi chính sách xóa dữ liệu của hồ sơ cho phé
 Mở **Cài đặt** ở thanh bên, bằng nút tài khoản góc phải, hoặc **Xem cài đặt** ở **Tổng quan**.
 
 - **Phiên làm việc**: tài khoản, vai trò, nơi lưu dữ liệu. Bấm **Kiểm tra lại phiên** để xem phiên
-  còn hiệu lực đến khi nào. Tài khoản và vai trò do quản trị viên quản lý.
+  còn hiệu lực đến khi nào, hoặc bấm **Đổi mật khẩu** để tự đổi mật khẩu của chính mình (các phiên
+  đăng nhập khác sẽ kết thúc ngay). Tài khoản và vai trò do quản trị viên quản lý.
 - **Chính sách riêng tư mặc định** (chỉ quản trị viên): năm chính sách nguồn, đồng ý, lưu giữ, xóa
   và giới hạn tài nguyên. Mỗi chính sách có hiệu lực một năm. Ứng dụng tự tạo hoặc gia hạn chúng
   mỗi khi quản trị viên bắt đầu phiên, khi còn dưới 30 ngày. Bạn cũng có thể bấm **Tạo hoặc gia
@@ -1078,10 +1174,14 @@ không kết nối vẫn được nhắc, kèm "Chưa truy cập được …: h
 bị xóa. Bản sao lưu làm bằng lệnh không được nhắc.
 
 **Khôi phục** thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu
-lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đổi mật khẩu, thêm người
-dùng) sẽ mất; hãy làm lại sau khi khôi phục. Những lần xóa ứng viên, rút đồng ý và thu hồi chính
-sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng trước khi mở dữ liệu. Chỉ khôi phục
-được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
+lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, tự đổi
+mật khẩu, tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Mật khẩu đã đặt lại
+hoặc tự đổi sau thời điểm sao lưu đều trở về mật khẩu lúc sao lưu, nên cần đặt lại hoặc đổi lại lần
+nữa (nếu đơn vị chỉ có một quản trị viên, người này vẫn phải nhớ mật khẩu ở thời điểm sao lưu để
+đăng nhập lại). Những lần xóa ứng viên, rút đồng ý, thu hồi chính sách, và những tin nhắn, thông
+báo quản trị viên đã xóa sau thời điểm đó thì không mất: ứng dụng làm lại chúng trước khi mở dữ
+liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi phục được tại chỗ: trên đúng máy,
+đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.
 
 1. Ở ô **Thư mục chứa bản sao lưu**, gõ thư mục có các bản sao lưu (ví dụ `E:\Sao lưu CV Manager`)
    hoặc một thư mục `cv-backup-…`. Bấm **Kiểm tra**. Ứng dụng kiểm mã của từng tệp, có thể mất vài
@@ -1089,7 +1189,8 @@ sách sau thời điểm đó thì không mất: ứng dụng làm lại chúng 
 2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
    được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
    hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
-   lần xóa ứng viên, rút đồng ý, thu hồi chính sách sau thời điểm đó sẽ được làm lại.
+   lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo sau thời điểm đó
+   sẽ được làm lại.
 3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
    sẽ bị thay. Chọn **No** (**Không** trên Windows tiếng Việt) để thôi; chọn **Yes** (**Có**) để
    khôi phục.
@@ -1139,7 +1240,8 @@ việc bạn nên làm.
 - "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực…" — bấm tạo lại.
 - "Bản cài đặt này chưa hỗ trợ đăng nhập. Chỉ bản chạy trên máy này đăng nhập được." — bản cài
   này không dùng được; liên hệ người cài đặt.
-- Quên mật khẩu quản trị viên: không có cách đặt lại trong ứng dụng.
+- Quên mật khẩu quản trị viên: một quản trị viên khác đặt lại được (mục 5, **Đặt lại mật
+  khẩu**). Nếu đây là quản trị viên duy nhất thì không có cách đặt lại trong ứng dụng.
 
 ### Kết nối và lưu
 
@@ -1292,7 +1394,9 @@ việc bạn nên làm.
   AI**.
 - Bản sao lưu không được mã hóa và chỉ khôi phục được trên đúng máy, tài khoản Windows và thư mục
   dữ liệu đã tạo ra nó. Ứng dụng không tự xóa bản sao lưu.
-- Không đặt lại hay đổi được mật khẩu, kể cả mật khẩu quản trị viên.
+- Không tự khôi phục được mật khẩu khi quên; quản trị viên đặt lại mật khẩu cho tài khoản khác và
+  người đó bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo (mục 5, **Đặt lại mật khẩu**). Mọi tài
+  khoản đều tự đổi được mật khẩu khi nhớ mật khẩu hiện tại ở **Cài đặt** → **Phiên làm việc**.
 - Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
   phiên bản mới.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa.
@@ -1302,5 +1406,5 @@ việc bạn nên làm.
 - Đồng ý của ứng viên có hạn tối đa 7 ngày khi ghi nhận. Ứng dụng không tự xóa hồ sơ hết hạn;
   quản trị viên xóa từng hồ sơ.
 - Hệ thống không tự gộp ứng viên trùng.
-- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang. Mỗi lô sàng lọc tối đa 50 CV.
+- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang. Mỗi lô sàng lọc tối đa 100 CV.
 - Tệp CSV ghi tên thật và không bị xóa khi xóa dữ liệu ứng viên.

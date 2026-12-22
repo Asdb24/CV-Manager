@@ -58,3 +58,71 @@ The owner reopened free-form local generation for one place only: the rubric ass
   is no automatic purge.
 - **Licence (2026-12-08).** Project source code is MIT licensed; the two AI models keep their
   own licences (Apache-2.0 and LFM Open License v1.0).
+
+## One-machine decision (2026-12-15)
+
+Following the owner's decision of 2026-12-15 on the redesign proposals:
+
+- **Dropped, not deferred.** The product stays on one offline machine: no AI worker over the LAN,
+  no Tailscale or HTTPS bridge, no workstation monitoring, MachineGuid, online status or IP
+  address, and no Windows notifications.
+- **Permissions.** No later work may remove a permission that staff have today.
+- **Position hub screen ("Trung tâm vị trí").** Put off; not started.
+
+## Keyword queue order (2026-12-17)
+
+The owner brought Gemini's keyword ranking module (G5) into the product for one use only: the
+order in which a screening run's queued AI jobs reach the local model
+(`screening.ai_queue_order`, [M2 local AI design](../design/M2_LOCAL_AI.md) item 24). Every
+queued CV is still read; nothing is stored or shown.
+
+- **Prohibited (never built).** A keyword score, rank, matched or missing list shown to staff,
+  in a report, CSV or the printed report, or in any staff API response; reordering the board by
+  keyword; running the AI only for the top K CVs by keyword ("chỉ chạy AI cho K hồ sơ đầu"); a
+  "few keywords, review manually" label ("Ít từ khóa khớp, nên xem tay"). The first shows a
+  deficiency score, the second and third filter or rank CVs by keyword.
+- **Dropped from G5.** Free phrases of criterion descriptions and the JD as keywords, and fuzzy
+  matching: they let place, school, family-status and student proxies into the profile and
+  caused most false matches. Keywords come from the curated synonym table and criterion titles
+  only.
+
+## Rubric health and reporting proposals (2026-12-18)
+
+Following the owner's scope decision of 2026-12-18:
+
+- **Rubric health (approved, raw counts only).** Reports show per-criterion raw counts alongside
+  the assessed sample size `N`, with `"Chưa rõ"` separated from levels 1–5 and descriptive
+  observations only. No AI accuracy figure and no AI directional bias metric are computed or
+  shown.
+- **Fast-Pass (dropped).** Keyword-based triage and filtering are dropped because they contradict
+  the [Keyword queue order (2026-12-17)](#keyword-queue-order-2026-12-17) (G5) decision against
+  filtering or ranking CVs by keyword.
+- **What-if sensitivity and Gap-to-Hire (deferred).** Both proposals are deferred and require a
+  new owner-approved scope before any implementation.
+
+## Feature freeze (2026-12-20)
+
+On 2026-12-20 the owner froze feature work to stabilize the product. The last three features
+allowed to finish were PR #76 (AI progress on the screening board), PR #78 (rubric health in
+Reports) and PR #80 (mandatory and self-service password change), merged on 2026-12-21.
+
+The three areas below are **paused** as future development work, not dropped:
+
+- **UI redesign phases B and C.** Moving each screen to the new design stopped after PR #77. Already
+  merged: v2 design tokens, opt-in under `data-ui="v2"` (PR #67); shadcn primitives that no current
+  screen imports (PR #70); and legacy tag rules scoped so that a screen marked `data-cv-screen`
+  escapes them (PR #75, #77). No live screen uses any of them yet.
+- **Assigning CV batches to staff (`FEAT-004`).** Not implemented on `main`: no migration, API route
+  or screen. The permissions decision of 2026-12-15 above applies to it.
+- **`apps/web` folder.** The legacy Next.js code stays in the repository, unused and outside the
+  desktop installer. This does not reopen the public website or the connected mode, which stay
+  dropped ([Owner scope decisions](#owner-scope-decisions-2026-12-01-and-2026-12-08)); an online
+  edition needs a new owner-approved scope.
+
+**Exception (2026-12-22).** The owner approved one more feature after the freeze: a screen after the
+first-run setup that offers to add the two AI models, with a scan of the machine's drives for copies
+already there. The scan reads file names, sizes and attributes only.
+
+**Left for later from the account work (PR #72, #80):** asking for the administrator's password again
+before resetting another administrator, listing the accounts whose passwords changed after a backup
+when restoring it, and showing display names in messages, history and the company owner field.

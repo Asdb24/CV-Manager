@@ -48,6 +48,17 @@ from cv_foundation.database import PersistenceError
         (PersistenceError("COMPANY_CONFIGURATION_INVALID"), (500, "INTERNAL_ERROR")),
         (PersistenceError("DATABASE_MIGRATIONS_REQUIRED"), (503, "DATABASE_MIGRATIONS_REQUIRED")),
         (PersistenceError("REVISION_CONFLICT"), (409, "REVISION_CONFLICT")),
+        # 0062: staff password reset and sessions.
+        (PersistenceError("STAFF_INPUT_INVALID"), (422, "STAFF_INPUT_INVALID")),
+        (PersistenceError("STAFF_NOT_FOUND"), (404, "STAFF_NOT_FOUND")),
+        (PersistenceError("STAFF_SELF_ACCESS_DENIED"), (403, "STAFF_SELF_ACCESS_DENIED")),
+        (AuthenticationError("STAFF_SELF_ACCESS_DENIED"), (403, "STAFF_SELF_ACCESS_DENIED")),
+        # 0064: mandatory and self-service password change.
+        (PersistenceError("PASSWORD_CHANGE_REQUIRED"), (403, "PASSWORD_CHANGE_REQUIRED")),
+        (AuthenticationError("PASSWORD_CHANGE_REQUIRED"), (403, "PASSWORD_CHANGE_REQUIRED")),
+        (AuthenticationError("CURRENT_PASSWORD_INVALID"), (403, "CURRENT_PASSWORD_INVALID")),
+        (AuthenticationError("PASSWORD_CHANGE_THROTTLED"), (403, "PASSWORD_CHANGE_THROTTLED")),
+        (AuthenticationError("PASSWORD_UNCHANGED"), (422, "PASSWORD_UNCHANGED")),
     ],
 )
 def test_failure_status(error: Exception, expected: tuple[int, str]) -> None:
@@ -64,6 +75,15 @@ def test_failure_status(error: Exception, expected: tuple[int, str]) -> None:
         (PersistenceError("ACCESS_DENIED"), False),
         (PersistenceError("COMPANY_ACCESS_DENIED"), False),
         (PersistenceError("DATABASE_UNAVAILABLE"), False),
+        # Refusing an administrator's action on their own account keeps them signed in.
+        (PersistenceError("STAFF_SELF_ACCESS_DENIED"), False),
+        (AuthenticationError("STAFF_SELF_ACCESS_DENIED"), False),
+        # Password change refusals never discard the active session.
+        (PersistenceError("PASSWORD_CHANGE_REQUIRED"), False),
+        (AuthenticationError("PASSWORD_CHANGE_REQUIRED"), False),
+        (AuthenticationError("CURRENT_PASSWORD_INVALID"), False),
+        (AuthenticationError("PASSWORD_CHANGE_THROTTLED"), False),
+        (AuthenticationError("PASSWORD_UNCHANGED"), False),
     ],
 )
 def test_session_lost(error: Exception, lost: bool) -> None:
@@ -102,3 +122,80 @@ def test_unclassified_sqlstate_is_retryable_only_when_availability_failed(
     assert _unclassified(sqlstate) == code
     expected = (503, code) if code == "DATABASE_UNAVAILABLE" else (500, "INTERNAL_ERROR")
     assert classify(PersistenceError(code)) == expected
+
+
+def test_staff_codes_come_from_their_sqlstates() -> None:
+    from types import SimpleNamespace
+
+    from cv_api.errors import message
+    from cv_foundation.database import _safe_error
+
+    for sqlstate, code in (
+        ("P1981", "STAFF_INPUT_INVALID"),
+        ("P1982", "STAFF_NOT_FOUND"),
+        ("P1983", "STAFF_SELF_ACCESS_DENIED"),
+        ("P1984", "PASSWORD_CHANGE_REQUIRED"),
+    ):
+        error = SimpleNamespace(sqlstate=sqlstate, diag=SimpleNamespace(message_primary=code))
+        assert str(_safe_error(error)) == code  # type: ignore[arg-type]
+    assert message(403, "STAFF_SELF_ACCESS_DENIED") == (
+        "Không thể làm thao tác này với chính tài khoản của bạn."
+    )
+    assert message(403, "PASSWORD_CHANGE_REQUIRED") == (
+        "Bạn cần đổi mật khẩu mới trước khi tiếp tục sử dụng ứng dụng."
+    )
+    assert message(403, "CURRENT_PASSWORD_INVALID") == (
+        "Mật khẩu hiện tại không đúng. Kiểm tra lại rồi thử lại."
+    )
+    assert message(403, "PASSWORD_CHANGE_THROTTLED") == (
+        "Bạn đã nhập sai mật khẩu quá nhiều lần. Chờ một phút rồi thử lại."
+    )
+    assert message(422, "PASSWORD_UNCHANGED") == "Mật khẩu mới phải khác mật khẩu hiện tại."
+
+
+def test_documents_staff_passthrough_preserves_password_change_required() -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from typing import Any
+
+    from cv_api.documents import DocumentError, Documents
+
+    def make_documents(error: AuthenticationError, *, registered: bool) -> Documents:
+        @contextmanager
+        def failing_staff(_proof: str) -> Iterator[Any]:
+            raise error
+            yield  # pragma: no cover
+
+        stub_auth: Any = SimpleNamespace(staff=failing_staff)
+        stub_files: Any = SimpleNamespace(root_binding=lambda: "0" * 64)
+        stub_policy: Any = SimpleNamespace()
+        docs = Documents(stub_auth, stub_files, stub_policy, max_bytes=1024, realm="local")
+        docs._root_registered = registered
+        return docs
+
+    # Both before and after root registration, PASSWORD_CHANGE_REQUIRED is re-raised verbatim
+    # so the API returns 403 PASSWORD_CHANGE_REQUIRED instead of DocumentError("STORAGE_DENIED").
+    for registered in (False, True):
+        docs = make_documents(
+            AuthenticationError("PASSWORD_CHANGE_REQUIRED"), registered=registered
+        )
+        with pytest.raises(AuthenticationError) as raised:
+            with docs._staff("synthetic-token"):
+                pass
+        assert str(raised.value) == "PASSWORD_CHANGE_REQUIRED"
+        assert docs._root_registered is registered
+
+    # Control: other 403 AuthenticationError codes still map to DocumentError("STORAGE_DENIED"),
+    # and session-loss AuthenticationError codes still map to DocumentError("AUTH_DENIED").
+    denied_docs = make_documents(AuthenticationError("ACCESS_DENIED"), registered=True)
+    with pytest.raises(DocumentError) as denied:
+        with denied_docs._staff("synthetic-token"):
+            pass
+    assert str(denied.value) == "STORAGE_DENIED"
+
+    lost_docs = make_documents(AuthenticationError("AUTH_DENIED"), registered=True)
+    with pytest.raises(DocumentError) as lost:
+        with lost_docs._staff("synthetic-token"):
+            pass
+    assert str(lost.value) == "AUTH_DENIED"

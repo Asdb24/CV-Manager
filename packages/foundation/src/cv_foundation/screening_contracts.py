@@ -5,6 +5,12 @@ newest staff-confirmed assessment on the run's rubric. `AiEstimate` is derived o
 newest AI proposal's levels with `cv_foundation.scoring`: it is never stored, never a
 recommendation, never in reports or the CSV, and it is null whenever a weighted criterion is
 Unknown (Unknown is never 0).
+
+When some weighted criteria are Unknown, `AiPartialEstimate` is the mean on the known ones only
+(Unknown is left out of both sums, never 0), and only when they hold at least PARTIAL_MIN_SHARE
+of the weight and number at least PARTIAL_MIN_KNOWN. `AiCoverage` says how much the AI knew and
+notes mandatory criteria. Both are derived on read like `AiEstimate`, with the same limits: never
+stored, never a score or a recommendation, never in reports, the CSV, the PDF or a comparison.
 """
 
 from __future__ import annotations
@@ -12,20 +18,25 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Mapping
 from datetime import datetime
+from fractions import Fraction
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, Field, StrictInt, StrictStr
+from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
 
-from cv_foundation.ai_proposal_contracts import AiJobState
+from cv_foundation.ai_proposal_contracts import AiJobState, AiJobStep
 from cv_foundation.application_contracts import ApplicationStage
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import Recommendation
 from cv_foundation.rubric_contracts import Key, LevelNumber, RubricDefinition
-from cv_foundation.scoring import ScoringError, score
+from cv_foundation.scoring import ScoringError, known_criteria, score
 from cv_foundation.settings import ClosedModel
 
 TITLE_CHARACTERS = 120
+# The owner's thresholds for a partial AI estimate, kept here only: the known criteria must
+# hold at least this share of the rubric's weight, and be at least this many.
+PARTIAL_MIN_SHARE = Fraction(1, 2)
+PARTIAL_MIN_KNOWN = 2
 
 
 def screening_title(value: str) -> str:
@@ -148,6 +159,10 @@ class ScreeningAiJob(ClosedModel):
     source_document_id: UUID | None
     started_at: datetime | None
     finished_at: datetime | None
+    # Never stored: added to a running job when the board is read (AiJobStep). Null before
+    # its first turn, between turns it did not end normally, and for any job not running.
+    step: AiJobStep | None = None
+    step_started_at: datetime | None = None
 
 
 class ScreeningProposalSource(ClosedModel):
@@ -168,6 +183,14 @@ class ConfirmedSource(ClosedModel):
     ai_assisted: bool
 
 
+class IntegrityKey(ClosedModel):
+    """The review hints' cache key of a row (cv.integrity_board_v1's entry): the current CV
+    and the digest of its ready extraction under the parser definition."""
+
+    document_id: UUID
+    result_digest: str
+
+
 class BoardSourceRow(ClosedModel):
     application_id: UUID
     application_revision: int
@@ -184,6 +207,9 @@ class BoardSourceRow(ClosedModel):
     # The newest job and proposal on the run's rubric, whatever the application is pinned to.
     ai_proposal: ScreeningProposalSource | None
     assessment: ConfirmedSource | None
+    # For the API's review-hint cache only; never copied to a BoardRow. Null without a ready
+    # extraction of the current CV.
+    integrity_key: IntegrityKey | None = None
 
 
 class BoardRubric(ClosedModel):
@@ -202,7 +228,7 @@ class NewerRubric(ClosedModel):
 
 
 class ScreeningBoardSource(ClosedModel):
-    """What `cv.screening_board_v2` returns; the API turns it into `ScreeningBoard`."""
+    """What `cv.screening_board_v3` returns; the API turns it into `ScreeningBoard`."""
 
     run: ScreeningRun
     rubric: BoardRubric
@@ -236,6 +262,47 @@ class AiEstimate(ClosedModel):
     exact_total: str
 
 
+class AiPartialEstimate(ClosedModel):
+    """The AI proposal's levels averaged by weight over the criteria it knew, when some
+    weighted criteria are Unknown ("Chưa rõ"). Unknown is in neither sum, never 0. Not a score,
+    not a total, not confirmed by staff; no recommendation; never stored or exported."""
+
+    kind: Literal["ai_partial_estimate"]
+    proposal_id: UUID
+    # Rounded half-up once to two decimals; `exact_value` is the unrounded mean.
+    value: str
+    exact_value: str
+
+
+class CriterionNote(ClosedModel):
+    key: Key
+    title: str
+
+
+class MandatoryBelow(ClosedModel):
+    """A mandatory minimum level the AI's proposed level is under. A note for staff only:
+    it changes no number and no order."""
+
+    key: Key
+    title: str
+    level: LevelNumber
+    minimum: LevelNumber
+
+
+class AiCoverage(ClosedModel):
+    """How much of the run's rubric the AI proposal knew: `known` of the `weighted` criteria
+    (weight above 0), holding `known_weight_percent` (rounded down) and exactly `exact_share`
+    of the weight. Titles are the run's rubric's."""
+
+    known: StrictInt
+    weighted: StrictInt
+    known_weight_percent: StrictInt
+    exact_share: str
+    unknown: list[CriterionNote]
+    mandatory_unknown: list[CriterionNote]
+    mandatory_below: list[MandatoryBelow]
+
+
 class AiProposalRef(ClosedModel):
     id: UUID
     job_id: UUID
@@ -265,6 +332,12 @@ class BoardRow(ClosedModel):
     # Only while nothing is confirmed on the run's rubric, and only from the newest job's
     # proposal on the current CV: a confirmed row or a stale proposal never shows an AI number.
     ai_estimate: AiEstimate | None
+    # Under the same conditions as ai_estimate, while some weighted criterion is Unknown: the
+    # mean on the known criteria, only past the PARTIAL_MIN_* thresholds. Never with
+    # ai_estimate.
+    ai_partial_estimate: AiPartialEstimate | None = None
+    # Under the same conditions: how much of the rubric the proposal knew, on every such row.
+    ai_coverage: AiCoverage | None = None
     # How many review hints the current CV's extraction has, and of which kinds. Null when
     # there are none, none are derived yet, or the CV is not read. Never ranks the row.
     integrity: IntegritySummary | None = None
@@ -276,13 +349,57 @@ class BoardRow(ClosedModel):
     pinned_job: ScreeningAiJob | None = None
 
 
+class PartialEstimateRule(ClosedModel):
+    """PARTIAL_MIN_KNOWN and PARTIAL_MIN_SHARE as the board applies them, so the desktop says
+    the rule the server uses: a partial estimate needs at least `min_known` known criteria
+    holding at least `min_share` (exact, as "1/2") of the weight, `min_weight_percent` rounded
+    up."""
+
+    min_known: StrictInt
+    min_share: str
+    min_weight_percent: StrictInt
+
+
+def partial_rule() -> PartialEstimateRule:
+    share = PARTIAL_MIN_SHARE
+    return PartialEstimateRule(
+        min_known=PARTIAL_MIN_KNOWN,
+        min_share=str(share),
+        # Rounded up: the words never promise an estimate below the threshold.
+        min_weight_percent=-(-share.numerator * 100 // share.denominator),
+    )
+
+
 class ScreeningBoard(ClosedModel):
     run: ScreeningRun
     items: list[BoardRow]
     # Median run time of recent finished AI jobs, for the ETA; null before the first one.
     ai_median_ms: StrictInt | None
     as_of: datetime
+    # The thresholds of `BoardRow.ai_partial_estimate`; the same on every board.
+    partial_rule: PartialEstimateRule
     newer_rubric: NewerRubric | None = None
+
+
+class ScreeningItemJobs(ClosedModel):
+    """What the intake needs of one row of the board: whether the application is pinned to
+    the run's rubric, its newest AI job on that rubric and, when pinned to another one, its
+    newest job there. No name, no contact, no estimate."""
+
+    application_id: UUID
+    rubric_matches_run: StrictBool
+    ai_job: ScreeningAiJob | None
+    pinned_job: ScreeningAiJob | None
+
+
+class ScreeningItemState(ClosedModel):
+    """One application of a run (`cv.screening_item_state_v1`). `item` is null when the
+    application is not in the run or the caller may not read it now, as a row missing from
+    the board."""
+
+    run_id: UUID
+    item: ScreeningItemJobs | None
+    as_of: datetime
 
 
 class ScreeningErrorRecord(ClosedModel):
@@ -338,6 +455,55 @@ def ai_estimate(
     )
 
 
+def ai_reading(
+    definition: RubricDefinition, proposal: ScreeningProposalSource | None
+) -> tuple[AiEstimate | None, AiPartialEstimate | None, AiCoverage | None]:
+    """The full estimate, the partial one and the coverage of a proposal on the run's rubric.
+
+    The coverage is there whenever the levels can be read; the partial estimate only when the
+    full one is not, some weighted criterion is Unknown, at least PARTIAL_MIN_KNOWN criteria
+    are known and they hold at least PARTIAL_MIN_SHARE of the weight. All three are None when
+    there is no proposal or its levels cannot be scored."""
+    if proposal is None:
+        return None, None, None
+    ratings = {c.key: proposal.levels.get(c.key) for c in definition.criteria}
+    estimate = ai_estimate(definition, proposal)
+    try:
+        known = known_criteria(definition, ratings)
+    except ScoringError:
+        return None, None, None
+    titles = {c.key: c.title for c in definition.criteria}
+    coverage = AiCoverage(
+        known=len(known.known),
+        weighted=len(known.weighted),
+        # Rounded down: 49.9% never shows as 50.
+        known_weight_percent=known.known_weight * 100 // known.total_weight,
+        exact_share=known.share_text,
+        unknown=[CriterionNote(key=k, title=titles[k]) for k in known.unknown],
+        mandatory_unknown=[CriterionNote(key=k, title=titles[k]) for k in known.mandatory_unknown],
+        mandatory_below=[
+            MandatoryBelow(key=k, title=titles[k], level=level, minimum=minimum)
+            for k, level, minimum in known.mandatory_below
+        ],
+    )
+    partial = None
+    if (
+        estimate is None
+        and known.unknown
+        and len(known.known) >= PARTIAL_MIN_KNOWN
+        and known.share >= PARTIAL_MIN_SHARE
+        and known.mean is not None
+        and known.exact_mean_text is not None
+    ):
+        partial = AiPartialEstimate(
+            kind="ai_partial_estimate",
+            proposal_id=proposal.id,
+            value=f"{known.mean:.2f}",
+            exact_value=known.exact_mean_text,
+        )
+    return estimate, partial, coverage
+
+
 # Extraction states whose stored result the integrity signals are read from. An unreadable
 # CV (every page withheld, e.g. for text the parser could not trust) is stored too, and is
 # just the case whose pages a staff member should look at.
@@ -347,7 +513,8 @@ _READ = frozenset({"complete", "partial", "unreadable"})
 def board(
     source: ScreeningBoardSource, summaries: Mapping[UUID, IntegritySummary] | None = None
 ) -> ScreeningBoard:
-    """Separate a staff-confirmed score from an AI estimate; never both on one row.
+    """Separate a staff-confirmed score from an AI estimate; never both on one row. A row
+    has at most one of the full and the partial AI estimate.
 
     Only a score on the run's rubric counts as confirmed: one on the application's older rubric
     is `confirmed_elsewhere`, and the row ranks by its AI estimate on the run's rubric like any
@@ -383,6 +550,11 @@ def board(
         latest = proposal is not None and (item.ai_job is None or item.ai_job.id == proposal.job_id)
         # Only a proposal from the newest job on the current CV may rank the row.
         fresh = proposal is not None and latest and proposal.source_state == "current"
+        estimate, partial, coverage = (
+            (None, None, None)
+            if confirmed is not None or not fresh
+            else ai_reading(source.rubric.definition, proposal)
+        )
         rows.append(
             BoardRow(
                 application_id=item.application_id,
@@ -405,9 +577,9 @@ def board(
                     from_latest_job=latest,
                 ),
                 confirmed=confirmed,
-                ai_estimate=None
-                if confirmed is not None or not fresh
-                else ai_estimate(source.rubric.definition, proposal),
+                ai_estimate=estimate,
+                ai_partial_estimate=partial,
+                ai_coverage=coverage,
                 integrity=summary,
                 confirmed_elsewhere=None if matches else assessed,
                 pinned_job=None if matches else item.pinned_job,
@@ -418,5 +590,33 @@ def board(
         items=rows,
         ai_median_ms=source.ai_median_ms,
         as_of=source.as_of,
+        partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,
     )
+
+
+def running_job_ids(board_: ScreeningBoard) -> list[UUID]:
+    """The running AI jobs of a board's rows, the run's and the pinned rubric's."""
+    jobs = (job for row in board_.items for job in (row.ai_job, row.pinned_job))
+    return [job.id for job in jobs if job is not None and job.state == "running"]
+
+
+def with_steps(
+    board_: ScreeningBoard, steps: Mapping[UUID, tuple[AiJobStep, datetime]]
+) -> ScreeningBoard:
+    """The board with each running job's step added (AiJobStep). Nothing else of a row, and
+    no row's place, changes."""
+
+    def step(job: ScreeningAiJob | None) -> ScreeningAiJob | None:
+        if job is None or job.state != "running" or job.id not in steps:
+            return job
+        name, since = steps[job.id]
+        return job.model_copy(update={"step": name, "step_started_at": since})
+
+    if not steps:
+        return board_
+    items = [
+        row.model_copy(update={"ai_job": step(row.ai_job), "pinned_job": step(row.pinned_job)})
+        for row in board_.items
+    ]
+    return board_.model_copy(update={"items": items})

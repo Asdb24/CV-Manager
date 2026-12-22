@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0059_privacy_fence"
+SCHEMA_REVISION = "0064_password_change"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -128,6 +128,16 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1952": "FAIRNESS_SOURCE_CHANGED",
         "P1961": "ERASURE_INPUT_INVALID",
         "P1962": "ERASURE_POLICY_REQUIRED",
+        "P1971": "SUPPORT_INPUT_INVALID",
+        "P1972": "SUPPORT_THREAD_NOT_FOUND",
+        "P1973": "SUPPORT_MESSAGE_NOT_FOUND",
+        "P1974": "SUPPORT_REFERENCE_NOT_FOUND",
+        "P1975": "ANNOUNCEMENT_INPUT_INVALID",
+        "P1976": "ANNOUNCEMENT_NOT_FOUND",
+        "P1981": "STAFF_INPUT_INVALID",
+        "P1982": "STAFF_NOT_FOUND",
+        "P1983": "STAFF_SELF_ACCESS_DENIED",
+        "P1984": "PASSWORD_CHANGE_REQUIRED",
         "PR001": "ROLE_UPGRADE_AMBIGUOUS_CANDIDATE_CONTEXT",
         "PR002": "ROLE_UPGRADE_INVALID_LEGACY_PROFILE",
         "PR003": "ROLE_COMMAND_RECONCILIATION_REQUIRED",

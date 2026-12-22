@@ -4,6 +4,7 @@ import { DesktopAccess } from "./access";
 import { CompanyLogin } from "./login";
 import { CompanyWorkspace } from "./workspace";
 import { staffRoleLabel } from "../format";
+import { staffLabel } from "../accounts/view";
 import "./style.css";
 
 export function CompanyArea({
@@ -29,7 +30,7 @@ export function CompanyArea({
     <>
       {showIdentity && (
         <div className="company-identity">
-          <span>{snapshot.identity.login_name}</span>
+          <span>{staffLabel(snapshot.identity)}</span>
           <span>{staffRoleLabel(snapshot.identity.role)}</span>
           <Button
             appearance="subtle"

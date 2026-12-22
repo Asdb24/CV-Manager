@@ -102,6 +102,9 @@ function boardRow(
     error?: string;
     unknown?: boolean;
     integrity?: BoardRow["integrity"];
+    // An estimate on the known criteria only, and how much of the rubric the AI knew.
+    partial?: string;
+    coverage?: BoardRow["ai_coverage"];
   },
 ): BoardRow {
   const job = options.job ?? "completed";
@@ -162,8 +165,37 @@ function boardRow(
             total: options.estimate,
             exact_total: options.estimate,
           },
+    ai_partial_estimate:
+      options.partial === undefined
+        ? null
+        : {
+            kind: "ai_partial_estimate",
+            proposal_id: id(n + 400),
+            value: options.partial,
+            exact_value: options.partial,
+          },
+    ai_coverage: options.coverage ?? null,
     // Review hints of the row's current CV; null shows nothing.
     integrity: options.integrity ?? null,
+  };
+}
+
+/** A coverage of the 30/25/25/20 demo rubric. */
+function coverage(
+  known: number,
+  percent: number,
+  share: string,
+  changes: Partial<NonNullable<BoardRow["ai_coverage"]>> = {},
+): NonNullable<BoardRow["ai_coverage"]> {
+  return {
+    known,
+    weighted: 4,
+    known_weight_percent: percent,
+    exact_share: share,
+    unknown: [],
+    mandatory_unknown: [],
+    mandatory_below: [],
+    ...changes,
   };
 }
 
@@ -171,6 +203,7 @@ const BOARD: ScreeningBoard = {
   run: RUN,
   ai_median_ms: 150_000,
   as_of: AT,
+  partial_rule: { min_known: 2, min_share: "1/2", min_weight_percent: 50 },
   items: [
     boardRow(1, "Trần Thị Đã Chấm (hư cấu)", { confirmed: "3.10" }),
     boardRow(2, "Lê Văn Chưa Đủ (hư cấu)", { confirmed: null }),
@@ -192,8 +225,31 @@ const BOARD: ScreeningBoard = {
         codes: ["KEYWORD_STUFFING"],
       },
     }),
-    boardRow(5, "Ngô Thị Ước Cao (hư cấu)", { estimate: "4.75" }),
-    boardRow(6, "Vũ Văn Chưa Rõ (hư cấu)", { unknown: true }),
+    boardRow(5, "Ngô Thị Ước Cao (hư cấu)", {
+      estimate: "4.75",
+      coverage: coverage(4, 100, "1", {
+        mandatory_below: [
+          { key: "python", title: "Kinh nghiệm Python", level: 2, minimum: 3 },
+        ],
+      }),
+    }),
+    boardRow(6, "Vũ Văn Chưa Rõ (hư cấu)", {
+      unknown: true,
+      coverage: coverage(1, 30, "0.3", {
+        unknown: [
+          { key: "sql", title: "SQL" },
+          { key: "docker", title: "Docker" },
+          { key: "english", title: "Tiếng Anh" },
+        ],
+      }),
+    }),
+    boardRow(9, "Lý Thị Một Phần (hư cấu)", {
+      partial: "4.40",
+      coverage: coverage(3, 70, "0.7", {
+        unknown: [{ key: "python", title: "Kinh nghiệm Python" }],
+        mandatory_unknown: [{ key: "python", title: "Kinh nghiệm Python" }],
+      }),
+    }),
     boardRow(7, "Hồ Thị Gián Đoạn (hư cấu)", {
       job: "failed",
       error: "AI_INTERRUPTED",
@@ -400,11 +456,24 @@ test.describe.serial("Batch screening", () => {
     const pending = page.getByRole("table", { name: "Hồ sơ chờ xác nhận" });
     await expect(pending.locator(".screening-candidate")).toHaveText([
       "Ngô Thị Ước Cao (hư cấu)",
+      "Lý Thị Một Phần (hư cấu)",
       "Đỗ Văn Ước Thấp (hư cấu)",
       "Vũ Văn Chưa Rõ (hư cấu)",
       "Hồ Thị Gián Đoạn (hư cấu)",
       "Bùi Văn Chờ (hư cấu)",
     ]);
+    // Each group has a heading row that names it and counts its rows.
+    await expect(pending.locator(".screening-group th")).toHaveText([
+      "Có ước tính AI (3)",
+      "AI chưa rõ đủ tiêu chí để ước tính (1)",
+      "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (2)",
+    ]);
+    await expect(
+      pending.locator('.screening-group th[scope="rowgroup"]'),
+    ).toHaveCount(3);
+    await expect(pending.locator("caption")).toContainText(
+      "“Chưa rõ” không được tính là 0",
+    );
     // Two sections, never one shared numeric column.
     await expect(pending.getByRole("columnheader")).not.toContainText([
       "Tổng điểm đã chấm",
@@ -414,8 +483,34 @@ test.describe.serial("Batch screening", () => {
     await expect(high).toContainText("4,75");
     const badge = high.locator('[data-variant="estimate"]');
     await expect(badge).toHaveCSS("border-top-style", "dashed");
+    // A note on a mandatory criterion changes neither the number nor the order.
+    await expect(high).toContainText(
+      "AI đề xuất mức 2 ở tiêu chí bắt buộc “Kinh nghiệm Python” (yêu cầu từ mức 3); nhân viên cần kiểm tra",
+    );
+    // An estimate on the known criteria says so in words, not only by its look.
+    const partly = pending.getByRole("row", { name: /Lý Thị Một Phần/u });
+    await expect(partly).toContainText("AI ước tính · chưa đủ tiêu chí");
+    await expect(partly).not.toContainText("AI ước tính · chưa xác nhận");
+    await expect(partly).toContainText("4,40");
+    await expect(partly).toContainText("— chưa đủ");
+    await expect(partly).toContainText(
+      "Đã rõ 70% trọng số. Chưa rõ: Kinh nghiệm Python",
+    );
+    await expect(partly).toContainText(
+      "Tiêu chí bắt buộc chưa rõ: Kinh nghiệm Python",
+    );
+    // "3/4" is spoken "3 trên 4": the visible line is hidden from screen readers.
+    await expect(partly.locator(".sr-only")).toContainText([
+      "3 trên 4 tiêu chí",
+    ]);
+    await expect(partly.locator('[aria-hidden="true"]').first()).toContainText(
+      "(3/4 tiêu chí)",
+    );
     const unknown = pending.getByRole("row", { name: /Vũ Văn Chưa Rõ/u });
-    await expect(unknown).toContainText("Có tiêu chí AI chưa rõ");
+    await expect(unknown).toContainText("AI mới rõ 1 trong 4 tiêu chí");
+    await expect(unknown).toContainText(
+      "Chưa đủ để ước tính: AI mới rõ 1 trong 4 tiêu chí (30% trọng số)",
+    );
     await expect(unknown).not.toContainText("0,00");
     await expect(
       page.getByText(/1 hồ sơ đang chờ AI, còn khoảng 3 phút/u),
@@ -558,6 +653,12 @@ test.describe.serial("Batch screening", () => {
           finished_at: null,
         };
       if (p.endsWith("/board")) return { ...BOARD, items: [] };
+      // The intake reads one row of the run, not the board.
+      if (
+        call.method === "GET" &&
+        /\/screening-runs\/[0-9a-f-]{36}\/items\/[0-9a-f-]{36}$/u.test(p)
+      )
+        return { run_id: RUN_ID, item: null, as_of: AT };
       return undefined;
     });
 
@@ -672,5 +773,16 @@ test.describe.serial("Batch screening", () => {
         (call.body as { application_id: string }).application_id === id(630),
     );
     expect(attached, "the duplicate application is attached").toBeTruthy();
+    // The AI step reads the application's row, never the whole board.
+    const reads = calls
+      .filter(
+        (call) =>
+          call.method === "GET" && /\/items\/[0-9a-f-]{36}$/u.test(call.path),
+      )
+      .map((call) => call.path.replace(/[0-9a-f-]{36}/gu, ":id"));
+    expect(reads.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(reads)).toEqual(
+      new Set(["/staff/v1/screening-runs/:id/items/:id"]),
+    );
   });
 });

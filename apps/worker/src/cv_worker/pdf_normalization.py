@@ -19,7 +19,7 @@ MAX_ASSERTION_LINE = 2048
 
 
 class Contract(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
 class Span(Contract):

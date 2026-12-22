@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from datetime import datetime
 from hashlib import sha256
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID
 
+from cv_foundation.ai_proposal_contracts import AiJobStep
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.screening_contracts import (
     IntakeContact,
@@ -23,12 +25,15 @@ from cv_foundation.screening_contracts import (
     ScreeningErrorRecord,
     ScreeningItemAdd,
     ScreeningItemResult,
+    ScreeningItemState,
     ScreeningRescore,
     ScreeningRescoreResult,
     ScreeningRunCreate,
     ScreeningRunList,
     ScreeningRunResult,
     board,
+    running_job_ids,
+    with_steps,
 )
 from cv_foundation.settings import Resources, ScreeningSettings
 from cv_worker.pdf_extract import (
@@ -148,6 +153,12 @@ def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[Int
     return found
 
 
+class AiSteps(Protocol):
+    """Where the running AI jobs are in their batch (AiJobRunner.steps)."""
+
+    def steps(self, jobs: Iterable[UUID]) -> Mapping[UUID, tuple[AiJobStep, datetime]]: ...
+
+
 class Screening:
     def __init__(
         self,
@@ -155,12 +166,15 @@ class Screening:
         resources: Resources,
         settings: ScreeningSettings,
         integrity: IntegritySignals | None = None,
+        ai_steps: AiSteps | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
         self.settings = settings
         # Review hints of each row's current CV; None shows none.
         self.integrity = integrity
+        # The local AI runner's step of each running job; None adds none.
+        self.ai_steps = ai_steps
         self.definition = definition_digest(
             parser_definition(resources.max_pdf_pages, resources.max_text_characters)
         )
@@ -247,15 +261,33 @@ class Screening:
         with self.transaction(proof) as tx:
             source = ScreeningBoardSource.model_validate(
                 self.value(
-                    tx, "SELECT cv.screening_board_v2(%s,%s::cv.digest)", (run, self.definition)
+                    tx, "SELECT cv.screening_board_v3(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
             # Signals only add a hint to a row: the board's order and content stay as read.
             summaries = (
-                {} if self.integrity is None else self.integrity.board(tx, run, self.definition)
+                {}
+                if self.integrity is None
+                else self.integrity.summaries(
+                    tx,
+                    [(i.application_id, i.integrity_key) for i in source.items if i.integrity_key],
+                    self.definition,
+                )
             )
             # Derived inside the transaction, returned only after the final authority check.
             result = board(source, summaries)
+        if self.ai_steps is None:
+            return result
+        # From the runner's memory, for the running jobs of rows the caller has just read.
+        return with_steps(result, self.ai_steps.steps(running_job_ids(result)))
+
+    def item_state(self, proof: str, run: UUID, application: UUID) -> ScreeningItemState:
+        """One application's AI jobs on the run, for the intake: no name, no estimate."""
+        with self.transaction(proof) as tx:
+            # Validated inside the transaction, returned only after the final authority check.
+            result = ScreeningItemState.model_validate(
+                self.value(tx, "SELECT cv.screening_item_state_v1(%s,%s)", (run, application))
+            )
         return result
 
     def authorize_preview(self, proof: str) -> None:

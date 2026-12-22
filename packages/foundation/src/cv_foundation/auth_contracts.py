@@ -1,14 +1,17 @@
 """Versioned staff identity contracts. Public client never imports this graph."""
 
+import unicodedata
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
     AfterValidator,
+    BeforeValidator,
     Field,
     SecretStr,
     StrictBool,
+    StrictStr,
     field_validator,
     model_validator,
 )
@@ -26,6 +29,51 @@ def valid_unicode(value: str) -> str:
 
 UTF8Text = Annotated[str, AfterValidator(valid_unicode)]
 StaffRole = Literal["admin", "recruiter"]
+
+DISPLAY_NAME_MAX = 80
+# Control, format, surrogate, private-use, unassigned, line and paragraph separator
+# characters: none belongs in a name shown on one line. A format character can reorder what is
+# displayed around it; a private-use or unassigned one shows as nothing or as a box.
+_REFUSED_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
+# Nonspacing and enclosing marks in a row: more than this stacks marks over the line above and
+# below. After NFC a Vietnamese name has none.
+_MARK_CATEGORIES = frozenset({"Mn", "Me"})
+DISPLAY_NAME_MARK_RUN = 4
+
+
+def valid_display_name(value: str) -> str:
+    """NFC, trimmed, one line of 1 to 80 characters, no control, format, private-use or
+    unassigned character, at most 4 combining marks in a row."""
+    text = unicodedata.normalize("NFC", value).strip()
+    if not 1 <= len(text) <= DISPLAY_NAME_MAX:
+        raise ValueError("DISPLAY_NAME_INVALID")
+    run = 0
+    for character in text:
+        category = unicodedata.category(character)
+        if category in _REFUSED_CATEGORIES:
+            raise ValueError("DISPLAY_NAME_INVALID")
+        run = run + 1 if category in _MARK_CATEGORIES else 0
+        if run > DISPLAY_NAME_MARK_RUN:
+            raise ValueError("DISPLAY_NAME_INVALID")
+    return text
+
+
+def _blank_to_none(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+DisplayName = Annotated[StrictStr, AfterValidator(valid_display_name)]
+# An empty or blank name means "no display name": the login name is shown.
+OptionalDisplayName = Annotated[DisplayName | None, BeforeValidator(_blank_to_none)]
+SessionEndReason = Literal[
+    "logout",
+    "revoked",
+    "password_reset",
+    "password_change",
+    "account_changed",
+    "replaced",
+    "restore",
+]
 
 
 class AuthenticationPolicy(ClosedModel):
@@ -89,12 +137,20 @@ class BootstrapCreate(Credentials):
     agency_name: UTF8Text = Field(min_length=1, max_length=200)
 
 
+class PasswordLimits(ClosedModel):
+    password_min_characters: int = Field(gt=0, strict=True)
+    password_max_characters: int = Field(gt=0, strict=True)
+
+
 class InstanceStatus(ClosedModel):
     version: Literal["auth-v1"] = "auth-v1"
     instance_id: UUID
     realm: Literal["local", "server"]
     realm_key: str
     state: Literal["new", "initialized", "closed"]
+    # From the installed policy. A forced password change reads them here, because
+    # /staff/v1/access is refused until the password is changed.
+    password_limits: PasswordLimits | None = None
 
 
 class StaffIdentity(ClosedModel):
@@ -105,12 +161,17 @@ class StaffIdentity(ClosedModel):
     login_name: str
     role: StaffRole
     expires_at: datetime
+    # Absent from identities issued before 0062; None shows the login name.
+    display_name: str | None = None
+    # Absent from identities issued before 0064.
+    password_change_required: bool = False
 
 
 class LoginResult(ClosedModel):
     # The wire response necessarily carries a token; never log this model.
     token: str = Field(repr=False)
     identity: StaffIdentity
+    password_change_required: bool = False
 
 
 class StaffRecord(ClosedModel):
@@ -119,17 +180,71 @@ class StaffRecord(ClosedModel):
     role: StaffRole
     active: bool
     revision: int
+    # Absent from receipts made before 0062; None shows the login name.
+    display_name: str | None = None
 
 
 class StaffCreate(PasswordInput):
     login_name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")
     role: StaffRole
+    display_name: OptionalDisplayName = None
 
 
 class StaffUpdate(ClosedModel):
     expected_revision: int = Field(gt=0, strict=True)
     role: StaffRole
     active: bool = Field(strict=True)
+    # Three states: absent keeps the stored name, null clears it, a value sets it.
+    display_name: OptionalDisplayName = None
+
+
+class StaffPasswordReset(PasswordInput):
+    """An administrator's new password for another account; never logged or shown back."""
+
+    expected_revision: int = Field(gt=0, strict=True)
+
+
+class StaffPasswordChange(ClosedModel):
+    """A staff member's current and replacement passwords; never logged or shown back."""
+
+    current_password: SecretStr
+    new_password: SecretStr
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def bounded_secret(cls, value: SecretStr) -> SecretStr:
+        # Absolute parser ceiling; active policy applies the narrower password range.
+        secret = value.get_secret_value()
+        if not 1 <= len(secret) <= 1024:
+            raise ValueError("PASSWORD_INVALID")
+        try:
+            secret.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError("PASSWORD_INVALID") from None
+        return value
+
+
+class StaffSessionRecord(ClosedModel):
+    """One session as an administrator sees it: no address, machine or device."""
+
+    session_id: UUID
+    created_at: datetime
+    expires_at: datetime
+    state: Literal["active", "expired", "ended"]
+    ended_at: datetime | None
+    end_reason: SessionEndReason | None
+    current: bool
+
+
+class StaffSessionList(ClosedModel):
+    user_id: UUID
+    sessions: list[StaffSessionRecord] = Field(max_length=100)
+    as_of: datetime
+
+
+class StaffSessionsRevoked(ClosedModel):
+    user_id: UUID
+    revoked: int = Field(ge=0)
 
 
 class SessionRevoke(ClosedModel):

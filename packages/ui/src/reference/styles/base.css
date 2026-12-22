@@ -1,4 +1,12 @@
+/* Scope criterion: wrap every bare-tag-subject selector (tag + optional pseudo, no class/attr/id on subject) with D1, excluding D3 safety/globals; Decision A2 (.new-workspace *, *::before, *::after in workspace.css) IS D1-wrapped. */
 /* Base: global element rules and the skip link, shared by every surface. */
+/* Safety rules (L17-45: font, cursor, 3px focus ring, 44px min-height, wrapping) only
+   exclude [data-cv-primitive] so bare interactive tags inside migrated screens keep them.
+   Typography and visual tag rules use the D1 wrapper
+   :where(:not([data-cv-primitive], [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)))
+   so unmarked elements and [data-cv-legacy] subtrees keep exact origin/main specificity and
+   behavior while migrated [data-cv-screen] content uses screen-typography.css.
+   tests/ui-components.mjs compares each rule with tests/fixtures/ui-baseline/base.main.css. */
 * {
   box-sizing: border-box;
 }
@@ -6,60 +14,105 @@ body {
   font-size: 16px;
   line-height: 1.6;
 }
-button,
-input,
-select,
-textarea {
+button:where(:not([data-cv-primitive])),
+input:where(:not([data-cv-primitive])),
+select:where(:not([data-cv-primitive])),
+textarea:where(:not([data-cv-primitive])) {
   font: inherit;
 }
-button {
+button:where(:not([data-cv-primitive])) {
   cursor: pointer;
 }
-button:disabled {
+button:where(:not([data-cv-primitive])):disabled {
   cursor: default;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+button:where(:not([data-cv-primitive])):focus-visible,
+a:where(:not([data-cv-primitive])):focus-visible,
+input:where(:not([data-cv-primitive])):focus-visible,
+select:where(:not([data-cv-primitive])):focus-visible,
+textarea:where(:not([data-cv-primitive])):focus-visible {
   outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
-button,
+button:where(:not([data-cv-primitive])),
 [data-slot="button"],
-select,
-input {
+select:where(:not([data-cv-primitive])),
+input:where(:not([data-cv-primitive])) {
   min-height: 44px;
 }
-button {
+button:where(:not([data-cv-primitive])) {
   white-space: normal;
 }
-p {
+p:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   margin: 8px 0 16px;
 }
-h1,
-h2,
-h3,
-h4 {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h3:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+),
+h4:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   line-height: 1.35;
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
-h1 {
+h1:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 30px;
   font-weight: 650;
   margin: 8px 0;
 }
-h2 {
+h2:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 20px;
   font-weight: 650;
 }
-h3 {
+h3:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 17px;
   font-weight: 650;
 }
-small {
+small:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   font-size: 14px;
 }
 svg {
@@ -71,14 +124,25 @@ aside,
 div {
   min-width: 0;
 }
-select {
+select:where(
+  :not(
+    [data-cv-primitive],
+    [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+  )
+) {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--input);
   border-radius: var(--radius-2xl);
   padding: 8px 8px;
 }
-.criterion p {
+.criterion
+  p:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   font-size: 15px;
 }
 .criterion {
@@ -94,7 +158,13 @@ select {
   background: var(--accent);
   border-color: var(--primary);
 }
-.criterion small {
+.criterion
+  small:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-left: 8px;
 }
 .feedback {
@@ -112,7 +182,13 @@ select {
   border-radius: var(--radius-2xl);
   box-shadow: 0 8px 30px #0003;
 }
-.feedback button {
+.feedback
+  button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ) {
   margin-left: auto;
 }
 .field-label {
@@ -131,7 +207,12 @@ select {
 .skip-link:focus {
   top: 12px;
 }
-button:hover:not(:disabled) {
+button:where(
+    :not(
+      [data-cv-primitive],
+      [data-cv-screen] :not([data-cv-legacy], [data-cv-legacy] *)
+    )
+  ):hover:not(:disabled) {
   filter: brightness(0.94);
 }
 @media (prefers-reduced-motion: reduce) {

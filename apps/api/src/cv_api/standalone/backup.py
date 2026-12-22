@@ -50,6 +50,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
+from cv_api.standalone.tool_log import ENGLISH, tool_log
 
 FORMAT = "cv-manager-backup/1"
 PREFIX = "cv-backup-"
@@ -79,8 +80,9 @@ khoản ứng dụng: ai có thư mục này có thể thử đoán mật khẩu
 xóa bản sao lưu.
 
 Chỉ khôi phục bằng chính ứng dụng CV Manager. Khi khôi phục, ứng dụng xóa lại những người đã bị
-xóa và áp lại những lần rút đồng ý, thu hồi chính sách xảy ra sau thời điểm sao lưu. Nếu ai đó
-tự đưa tệp database.dump vào PostgreSQL bằng công cụ khác, bước đó không xảy ra.
+xóa, áp lại những lần rút đồng ý, thu hồi chính sách, và xóa lại những tin nhắn, thông báo quản
+trị viên đã xóa sau thời điểm sao lưu. Nếu ai đó tự đưa tệp database.dump vào PostgreSQL bằng
+công cụ khác, bước đó không xảy ra.
 
 Bản này chỉ khôi phục được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ
 liệu đã tạo ra nó. Đừng sửa hay xóa tệp nào trong thư mục: mọi tệp được kiểm bằng mã SHA-256,
@@ -508,6 +510,7 @@ def _environment(password: str) -> dict[str, str]:
     # Never on the command line, where other programs of this user could read it.
     return {
         **os.environ,
+        **ENGLISH,
         "PGPASSWORD": password,
         "PGREQUIREAUTH": "scram-sha-256",
         "PGCONNECT_TIMEOUT": "10",
@@ -524,8 +527,9 @@ def _write_failed(error: OSError) -> StandaloneError:
 
 def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path) -> tuple[int, str]:
     """pg_dump of the snapshot, streamed through Python into `target` and hashed on the way:
-    the destination's path never reaches a PostgreSQL program."""
-    with (layout.logs / "pg_dump.log").open("w", encoding="utf-8") as log:
+    the destination's path never reaches a PostgreSQL program. Its stderr reaches
+    logs/pg_dump.log without the server's DETAIL and CONTEXT lines (tool_log)."""
+    with tool_log(layout, "pg_dump") as log:
         process = subprocess.Popen(  # noqa: S603 - a program of this installation, no shell
             [
                 ansi_safe(layout.tool("pg_dump")),
@@ -572,7 +576,7 @@ def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path)
 def listable(layout: Layout, archive: Path) -> bool:
     """Whether pg_restore reads the archive's table of contents. The archive goes through
     stdin, so its path never has to be one PostgreSQL's programs can open."""
-    with (layout.logs / "pg_restore.log").open("w", encoding="utf-8") as log:
+    with tool_log(layout, "pg_restore") as log:
         process = subprocess.Popen(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool("pg_restore")), "--list"],
             stdin=subprocess.PIPE,

@@ -5,7 +5,7 @@
  */
 
 import type { Candidate } from "../candidates/client";
-import type { BoardRow } from "./client";
+import type { BoardRow, ScreeningBoard } from "./client";
 import type { IntakePerson } from "./orchestrator";
 
 export type StoredPdf = Readonly<{
@@ -318,18 +318,51 @@ export function confirmedRows(rows: readonly BoardRow[]): BoardRow[] {
     );
 }
 
-/** Unconfirmed rows by the exact AI estimate; rows without one come last, then
- * in the order they came in. */
+/** The groups of the pending table: 0 has an AI estimate (on every criterion or
+ * on the known ones), 1 an AI reading too thin to estimate, 2 no usable AI
+ * proposal on the run's rubric. Kept here, not in estimate.ts, because node runs
+ * this file without a bundler: it may import types only. */
+export type EstimateBand = 0 | 1 | 2;
+
+type Estimated = Pick<
+  BoardRow,
+  "ai_estimate" | "ai_partial_estimate" | "ai_coverage" | "added_at"
+>;
+
+export function estimateBand(row: Estimated): EstimateBand {
+  if (row.ai_estimate || row.ai_partial_estimate) return 0;
+  return row.ai_coverage ? 1 : 2;
+}
+
+/** The known criteria's exact share of the weight; a full estimate knows all of it. */
+function knownShare(row: Estimated): string | undefined {
+  return row.ai_estimate ? "1" : row.ai_coverage?.exact_share;
+}
+
+/** Group first. In group 0 the higher exact estimate first, then the larger known
+ * share (a full estimate before a partial one of the same value); in group 1 the
+ * larger known share. Then the order the rows came in. Each key is compared
+ * exactly (cross-multiplied fractions), so the order is total and transitive. */
+export function compareEstimated(a: Estimated, b: Estimated): number {
+  const band = estimateBand(a) - estimateBand(b);
+  if (band !== 0) return band;
+  const value =
+    estimateBand(a) === 0
+      ? byExactTotalDesc(
+          a.ai_estimate?.exact_total ?? a.ai_partial_estimate?.exact_value,
+          b.ai_estimate?.exact_total ?? b.ai_partial_estimate?.exact_value,
+        )
+      : 0;
+  return (
+    value ||
+    byExactTotalDesc(knownShare(a), knownShare(b)) ||
+    Date.parse(a.added_at) - Date.parse(b.added_at)
+  );
+}
+
+/** Unconfirmed rows in their groups and order (compareEstimated). */
 export function pendingRows(rows: readonly BoardRow[]): BoardRow[] {
-  return rows
-    .filter((row) => !row.confirmed)
-    .sort(
-      (a, b) =>
-        byExactTotalDesc(
-          a.ai_estimate?.exact_total,
-          b.ai_estimate?.exact_total,
-        ) || Date.parse(a.added_at) - Date.parse(b.added_at),
-    );
+  return rows.filter((row) => !row.confirmed).sort(compareEstimated);
 }
 
 // --- Rescoring ------------------------------------------------------------------------
@@ -348,7 +381,8 @@ export function rescoreTitle(sourceTitle: string, version: number): string {
 /** The job the intake asks for: on the run's rubric, or, for an application of an
  * earlier rubric, on that rubric (the one staff score it on). */
 export function intakeJob(
-  row: BoardRow | undefined,
+  row:
+    Pick<BoardRow, "rubric_matches_run" | "ai_job" | "pinned_job"> | undefined,
 ): BoardRow["ai_job"] | undefined {
   if (!row) return undefined;
   return row.rubric_matches_run ? row.ai_job : row.pinned_job;
@@ -384,11 +418,61 @@ export function readableNow(row: BoardRow, retrying: boolean): boolean {
   );
 }
 
+// --- Polling ----------------------------------------------------------------------------
+
+/** The longest wait between two board reads while nothing is running. */
+export const IDLE_POLL_MAX_MS = 60_000;
+
+/** The board shows work in progress: an AI job queued or running, a CV still being
+ * received or read. A CV nothing has read yet ("pending") is not: it may wait for
+ * staff for a long time. */
+function boardBusy(board: Pick<ScreeningBoard, "items">): boolean {
+  return board.items.some(
+    (row) =>
+      [row.ai_job, row.pinned_job].some(
+        (job) => job?.state === "queued" || job?.state === "running",
+      ) ||
+      row.document.upload === "receiving" ||
+      row.document.extraction === "running",
+  );
+}
+
+/** The rescore queue is at work: it runs in this window (a rescore run, a staff member
+ * who may write, the board not blocked), is not paused waiting for staff, and has rows
+ * left to send to the AI or to read. Rows it only counts are not work: a normal run, a
+ * read-only staff member or a pause leaves them as they are, so the board may wait. */
+export function queueWorking(
+  queue: Readonly<{
+    active: boolean;
+    paused: string | null;
+    waiting: number;
+    reading: number;
+  }>,
+): boolean {
+  return (
+    queue.active && queue.paused === null && queue.waiting + queue.reading > 0
+  );
+}
+
+/** The wait before the next board read: `pollMs` while something runs (on the
+ * board, in this window's intake or in the rescore queue), otherwise six times
+ * that, at least 30 s and at most IDLE_POLL_MAX_MS. */
+export function nextPollMs(
+  board: Pick<ScreeningBoard, "items"> | null,
+  activity: Readonly<{ intakeActive: boolean; queueBusy: boolean }>,
+  pollMs: number,
+): number {
+  if (activity.intakeActive || activity.queueBusy || !board || boardBusy(board))
+    return pollMs;
+  return Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
+}
+
 export type RankChange = Readonly<{ before: number; after: number }>;
 
 /**
  * How the AI order moved between two runs, for the applications both of them
- * estimate: each run's pending order (the board's), narrowed to those
+ * estimate (fully or on the known criteria): each run's pending order (the
+ * board's), narrowed to those
  * applications and numbered from 1. A row without an estimate in either run, or
  * confirmed in either, has no change: an estimate is never compared with a score.
  */
@@ -398,7 +482,7 @@ export function rankChanges(
 ): Map<string, RankChange> {
   const estimated = (rows: readonly BoardRow[]) =>
     pendingRows(rows)
-      .filter((row) => row.ai_estimate)
+      .filter((row) => row.ai_estimate || row.ai_partial_estimate)
       .map((row) => row.application_id);
   const before = estimated(previous);
   const after = estimated(current);
@@ -431,7 +515,93 @@ export function rankDetailText(change: RankChange | undefined): string | null {
 // --- Board status ------------------------------------------------------------------
 
 /** What the row is waiting for, in the order the intake fills it in. */
-export function progressText(row: BoardRow): string {
+// How long a step has run, in whole minutes: the board is read every few seconds, so a
+// seconds count would jump.
+function elapsedText(since: string | null | undefined, now: number): string {
+  if (!since) return "";
+  const ms = now - Date.parse(since);
+  if (!Number.isFinite(ms)) return "";
+  const minutes = Math.floor(Math.max(ms, 0) / 60_000);
+  return minutes < 1 ? " · chưa đến 1 phút" : ` · đã ${String(minutes)} phút`;
+}
+
+// A running job's step, as the local AI runner reports it (AiJobStep); `rubric` names the
+// rubric when it is not the run's. A step with no model turn running has no elapsed time. A
+// job with no step (before its first turn, or after a turn that did not end normally) reads
+// as running only, as `plain` says.
+function runningText(
+  job: NonNullable<BoardRow["ai_job"]>,
+  now: number | undefined,
+  plain: string,
+  rubric = "",
+): string {
+  const elapsed =
+    now === undefined ? "" : elapsedText(job.step_started_at, now);
+  switch (job.step) {
+    case "quotes":
+      return `AI bước 1/2: tìm câu trích trong CV${rubric}${elapsed}`;
+    case "quotes_done":
+      return `AI xong bước 1/2${rubric}, chờ bước 2`;
+    case "levels":
+      return `AI bước 2/2: đề xuất mức cho từng tiêu chí${rubric}${elapsed}`;
+    case "levels_done":
+      return `AI xong bước 2/2${rubric}, đang chờ lưu kết quả`;
+    default:
+      return plain;
+  }
+}
+
+export interface AiBatchProgress {
+  done: number;
+  total: number;
+  percent: number;
+}
+
+/** The run's current wave of AI work (the jobs on the run's rubric, as the time estimate
+ * counts them): the jobs waiting now, and every finished job whose time from queued to
+ * finished overlaps the wave's, step by step back. A job queued while others ran joins the
+ * wave and keeps the jobs that finished before it in; jobs that ended before the wave began
+ * are not counted, so a job queued mid-wave does not make `done` go down. Only jobs already
+ * queued count: `total` grows as more are sent to the AI, and a row run again counts once,
+ * as its new job (a row's ai_job is its newest). Failed jobs count as done: the AI is through
+ * with them. Null when none waits. */
+export function aiBatchProgress(
+  rows: readonly BoardRow[],
+): AiBatchProgress | null {
+  const jobs = rows.flatMap((row) => (row.ai_job ? [row.ai_job] : []));
+  const waiting = jobs.filter(
+    (job) => job.state === "queued" || job.state === "running",
+  );
+  if (waiting.length === 0) return null;
+  const finished = jobs
+    .filter(
+      (job) =>
+        (job.state === "completed" || job.state === "failed") &&
+        job.finished_at !== null,
+    )
+    .map((job) => ({
+      queued: Date.parse(job.created_at),
+      finished: Date.parse(job.finished_at ?? ""),
+    }))
+    .sort((a, b) => b.finished - a.finished);
+  let start = Math.min(...waiting.map((job) => Date.parse(job.created_at)));
+  let done = 0;
+  // Latest finish first: a job that finished after the wave began joins it and may move the
+  // beginning back; the first one that finished before it ends the wave.
+  for (const job of finished) {
+    if (!(job.finished >= start)) break;
+    done += 1;
+    start = Math.min(start, job.queued);
+  }
+  const total = done + waiting.length;
+  return { done, total, percent: Math.floor((done * 100) / total) };
+}
+
+export function aiBatchProgressText(progress: AiBatchProgress): string {
+  return `AI đã xong ${String(progress.done)}/${String(progress.total)} hồ sơ (${String(progress.percent)}%)`;
+}
+
+export function progressText(row: BoardRow, now?: number): string {
   const { document, ai_job: job } = row;
   if (document.upload === "none") return "Chưa có CV";
   if (document.upload === "receiving") return "Đang tải CV lên";
@@ -446,14 +616,21 @@ export function progressText(row: BoardRow): string {
   if (!job) {
     // An application of an earlier rubric: the AI read it on that rubric, for scoring.
     const pinned = row.rubric_matches_run ? null : row.pinned_job;
-    if (pinned?.state === "queued" || pinned?.state === "running")
+    if (pinned?.state === "running")
+      return runningText(
+        pinned,
+        now,
+        "AI đang đọc theo bộ tiêu chí của hồ sơ",
+        " (theo bộ tiêu chí của hồ sơ)",
+      );
+    if (pinned?.state === "queued")
       return "AI đang đọc theo bộ tiêu chí của hồ sơ";
     if (pinned?.state === "completed")
       return "Có đề xuất AI theo bộ tiêu chí của hồ sơ, chưa ước tính theo lượt";
     return "Chưa yêu cầu AI";
   }
   if (job.state === "queued") return "Chờ AI đọc";
-  if (job.state === "running") return "AI đang đọc";
+  if (job.state === "running") return runningText(job, now, "AI đang đọc");
   if (job.state === "failed")
     return job.error_code === "AI_INTERRUPTED"
       ? "AI bị gián đoạn khi ứng dụng đóng"
@@ -463,8 +640,13 @@ export function progressText(row: BoardRow): string {
     return "Đề xuất AI theo CV cũ, không ước tính";
   if (proposal?.source_state === "unavailable")
     return "CV AI đã đọc không còn mở được, không ước tính";
-  if (proposal && !row.ai_estimate)
-    return "Có tiêu chí AI chưa rõ, không ước tính";
+  if (proposal && !row.ai_estimate) {
+    if (row.ai_partial_estimate) return "Có đề xuất AI, còn tiêu chí chưa rõ";
+    const coverage = row.ai_coverage;
+    if (!coverage) return "Đề xuất AI không dùng được để ước tính";
+    if (coverage.known === 0) return "AI chưa rõ tiêu chí nào, cần chấm tay";
+    return `AI mới rõ ${String(coverage.known)} trong ${String(coverage.weighted)} tiêu chí, chưa đủ để ước tính`;
+  }
   return "Có đề xuất AI";
 }
 

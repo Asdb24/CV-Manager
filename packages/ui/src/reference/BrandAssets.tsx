@@ -9,7 +9,9 @@ import {
   IconClipboardCheck,
   IconLayoutDashboard,
   IconLogout,
+  IconMessageCircle,
   IconSettings,
+  IconSpeakerphone,
   IconUsers,
   type TablerIcon,
 } from "@tabler/icons-react";
@@ -59,6 +61,8 @@ export const CompaniesIcon = icon(IconBuilding);
 export const ReviewIcon = icon(IconClipboardCheck);
 export const CompareIcon = icon(IconArrowsDiff);
 export const ReportsIcon = icon(IconChartBar);
+export const SupportIcon = icon(IconMessageCircle);
+export const AnnouncementsIcon = icon(IconSpeakerphone);
 export const SettingsIcon = icon(IconSettings);
 export const LogoutIcon = icon(IconLogout);
 export function BrandMark({ size = 38, ...props }: Props) {

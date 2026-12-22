@@ -136,8 +136,16 @@
       },
       "ScreeningSettings": {
         "additionalProperties": false,
-        "description": "Batch screening: how many CVs one drop accepts (also the size cap of one run) and how\noften the board rereads while files and AI jobs are still in progress.",
+        "description": "Batch screening: how many CVs one drop accepts (also the size cap of one run), how\noften the board rereads while files and AI jobs are still in progress, and the order in\nwhich waiting AI jobs run (every job runs either way; the board order does not change).",
         "properties": {
+          "ai_queue_order": {
+            "enum": [
+              "arrival",
+              "keyword"
+            ],
+            "title": "Ai Queue Order",
+            "type": "string"
+          },
           "board_poll_ms": {
             "maximum": 60000.0,
             "minimum": 1000.0,
@@ -153,7 +161,8 @@
         },
         "required": [
           "max_files_per_batch",
-          "board_poll_ms"
+          "board_poll_ms",
+          "ai_queue_order"
         ],
         "title": "ScreeningSettings",
         "type": "object"

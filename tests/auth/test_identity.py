@@ -8,7 +8,16 @@ from cv_foundation.auth_contracts import AuthenticationPolicy
 
 
 def test_bootstrap_login_logout_and_argon2(workspace: AuthWorkspace) -> None:
-    assert workspace.client.get("/auth/v1/instance").json()["state"] == "new"
+    instance = workspace.client.get("/auth/v1/instance").json()
+    assert instance["state"] == "new"
+    # A forced password change reads the installed limits here (/staff/v1/access refuses it).
+    policy = AuthenticationPolicy.model_validate_json(
+        Path(workspace.settings.dependencies.authentication_policy_file).read_text(encoding="utf-8")
+    )
+    assert instance["password_limits"] == {
+        "password_min_characters": policy.password_min_characters,
+        "password_max_characters": policy.password_max_characters,
+    }
     workspace.bootstrap()
     assert workspace.client.get("/auth/v1/instance").json()["state"] == "initialized"
     with workspace.connect() as connection:
