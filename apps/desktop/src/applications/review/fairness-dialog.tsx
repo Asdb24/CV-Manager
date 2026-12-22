@@ -82,7 +82,10 @@ export function FairnessCheckButton({
           Kiểm tra công bằng
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-2rem))] max-w-[min(48rem,calc(100vw-2rem))] overflow-y-auto">
+      <DialogContent
+        data-cv-screen=""
+        className="max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-2rem))] max-w-[min(48rem,calc(100vw-2rem))] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>Kiểm tra công bằng</DialogTitle>
           <DialogDescription>{FAIRNESS_INTRO}</DialogDescription>

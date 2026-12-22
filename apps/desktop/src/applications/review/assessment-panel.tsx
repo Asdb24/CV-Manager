@@ -176,7 +176,7 @@ function ScoreTab({
         </p>
       )}
       <ol
-        className="m-0 grid min-w-0 list-none grid-cols-1 gap-2.5 p-0"
+        className="m-0 grid min-w-0 list-none grid-cols-1 gap-2.5 p-0 pb-3"
         aria-label="Tiêu chí chấm"
       >
         {context.criteria.map((criterion) => (
@@ -209,8 +209,6 @@ export function AssessmentPanel({
   session,
   applicationId,
   canWrite,
-  canQueueAi = canWrite,
-  onAccessRevoked,
   headingLevel = 4,
   refreshKey = 0,
   facts,
@@ -218,12 +216,11 @@ export function AssessmentPanel({
   integrityCount = 0,
   openIntegrity = 0,
   shownFacts = null,
+  onDirtyChange,
 }: {
   session: MemorySessionState;
   applicationId: string;
   canWrite: boolean;
-  canQueueAi?: boolean;
-  onAccessRevoked?: (message: string) => void;
   /** Rank of the panel heading on the host screen; the blocks inside go one deeper. */
   headingLevel?: HeadingLevel;
   /** Changed by the host after facts were reviewed beside the panel: read them again. */
@@ -238,13 +235,10 @@ export function AssessmentPanel({
   openIntegrity?: number;
   /** How many facts the "Dữ kiện" tab lists (the CV the host shows); null: unknown. */
   shownFacts?: number | null;
+  /** Notifies the host screen when the manual scoring draft has unsaved changes. */
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }) {
-  const review = useAssessmentDraft(
-    session,
-    applicationId,
-    refreshKey,
-    onAccessRevoked,
-  );
+  const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
   const editable = canWrite && !!context && !context.archived;
   const ai = useAiProposal({
@@ -252,13 +246,17 @@ export function AssessmentPanel({
     repository: review.repository,
     applicationId,
     context,
-    editable: editable && canQueueAi,
+    editable,
   });
   const [tab, setTab] = useState<Tab>("score");
   const factsPanel = useRef<HTMLDivElement>(null);
   const integrityPanel = useRef<HTMLDivElement>(null);
   const inner = deeper(headingLevel);
   const hasIntegrity = !!integrity;
+
+  useEffect(() => {
+    onDirtyChange?.(review.dirty);
+  }, [onDirtyChange, review.dirty]);
 
   useEffect(() => {
     if (openIntegrity === 0 || !hasIntegrity) return;
@@ -334,7 +332,7 @@ export function AssessmentPanel({
           <TabsList
             variant="line"
             aria-label="Nội dung đánh giá hồ sơ"
-            className="w-full min-w-0 flex-nowrap justify-start overflow-x-auto [&_[data-slot=tabs-trigger]]:px-2.5 [&_[data-slot=tabs-trigger]]:text-[0.8125rem]"
+            className="w-full min-w-0 flex-wrap justify-start gap-1 [&_[data-slot=cv-tabs-trigger]]:px-2.5 [&_[data-slot=cv-tabs-trigger]]:text-[0.8125rem]"
           >
             <TabsTrigger value="score">
               Chấm điểm
@@ -388,7 +386,6 @@ export function AssessmentPanel({
               ai={ai}
               context={context}
               editable={editable}
-              canQueueAi={canQueueAi}
               reviewFirst={reviewFirst}
               headingLevel={inner}
             />

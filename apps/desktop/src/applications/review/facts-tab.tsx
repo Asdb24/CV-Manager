@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconBan, IconCheck, IconPencil } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@cv/ui/reference/components/ui/select";
-import { Textarea } from "@cv/ui/reference/components/ui/textarea";
+} from "@cv/ui/components/ui/select";
+import { Textarea } from "@cv/ui/components/ui/textarea";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@cv/ui/reference/components/ui/toggle-group";
+} from "@cv/ui/components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@cv/ui/reference/components/ui/tooltip";
+} from "@cv/ui/components/ui/tooltip";
 import type { FactView, PdfTarget } from "../../documents/client";
 import { DECISION, KIND, months, usePdfFacts } from "../../documents/facts";
 import { focusLost, neighbourAfterRemoval } from "../../focus";
@@ -94,43 +94,65 @@ export function FactsTab({
       return;
     }
     settle.current = null;
-    const target =
+    const targetElement =
       editButtons.current.get(wanted.item) ??
       lines.current.get(wanted.item) ??
       (wanted.next === null ? undefined : lines.current.get(wanted.next)) ??
       progressLine.current;
-    target?.focus();
+    targetElement?.focus();
   }, [busy, draft, list]);
 
   const heading = (
-    <LevelHeading level={headingLevel} className="pdf-facts-title">
+    <LevelHeading
+      level={headingLevel}
+      className="pdf-facts-title m-0 text-base font-bold text-foreground"
+    >
       Dữ kiện trong CV
     </LevelHeading>
   );
 
   if (facts.missing)
     return (
-      <aside className="pdf-facts facts-tab" aria-label="Dữ kiện trích xuất">
+      <aside
+        className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
+        aria-label="Dữ kiện trích xuất"
+      >
         {heading}
-        <p>Tài liệu chưa được trích xuất dữ kiện.</p>
+        <p className="m-0 text-sm text-muted-foreground">
+          Tài liệu chưa được trích xuất dữ kiện.
+        </p>
         {canWrite && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              void facts.extract();
-            }}
-          >
-            {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
-          </Button>
+          <div>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                void facts.extract();
+              }}
+            >
+              {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
+            </Button>
+          </div>
         )}
-        {facts.message && <p role="alert">{facts.message}</p>}
+        {facts.message && (
+          <p
+            role="alert"
+            className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+          >
+            {facts.message}
+          </p>
+        )}
       </aside>
     );
   if (!list)
     return (
-      <aside className="pdf-facts facts-tab" aria-label="Dữ kiện trích xuất">
+      <aside
+        className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
+        aria-label="Dữ kiện trích xuất"
+      >
         {heading}
-        <p role="status">{facts.message || "Đang đọc dữ kiện…"}</p>
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          {facts.message || "Đang đọc dữ kiện…"}
+        </p>
       </aside>
     );
 
@@ -144,15 +166,22 @@ export function FactsTab({
   );
 
   return (
-    <aside className="pdf-facts facts-tab" aria-label="Dữ kiện trích xuất">
+    <aside
+      className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
+      aria-label="Dữ kiện trích xuất"
+    >
       {heading}
-      <p ref={progressLine} tabIndex={-1} className="pdf-facts-progress">
+      <p
+        ref={progressLine}
+        tabIndex={-1}
+        className="pdf-facts-progress m-0 text-[0.8125rem] text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
         Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
         thông tin riêng tư không hiện ở đây và không được dùng để chấm.
       </p>
       {list.facts.length > 0 && (
-        <div className="facts-toolbar">
+        <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
             size="sm"
@@ -169,10 +198,14 @@ export function FactsTab({
           </ToggleGroup>
           {kinds.length > 1 && (
             <Select value={kind} onValueChange={setKind}>
-              <SelectTrigger size="sm" aria-label="Loại dữ kiện">
+              <SelectTrigger
+                size="sm"
+                className="w-auto min-w-[9rem]"
+                aria-label="Loại dữ kiện"
+              >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent position="popper">
+              <SelectContent data-cv-screen="" position="popper">
                 <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
                 {kinds.map((value) => (
                   <SelectItem key={value} value={value}>
@@ -202,17 +235,26 @@ export function FactsTab({
         </div>
       )}
       {!list.facts.length && (
-        <p>
+        <p className="m-0 text-sm text-muted-foreground">
           Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
           được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
           xuất; bạn cũng có thể chấm tay ở tab Chấm điểm.
         </p>
       )}
-      {facts.message && <p role="alert">{facts.message}</p>}
-      {list.facts.length > 0 && shown.length === 0 && (
-        <p className="application-help">Không có dữ kiện khớp bộ lọc.</p>
+      {facts.message && (
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
+          {facts.message}
+        </p>
       )}
-      <ol className="fact-lines">
+      {list.facts.length > 0 && shown.length === 0 && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          Không có dữ kiện khớp bộ lọc.
+        </p>
+      )}
+      <ol className="m-0 grid min-w-0 list-none grid-cols-1 border-t border-border p-0">
         {shown.map((fact) => {
           const latest = fact.history[0];
           const a = fact.assertion;
@@ -228,7 +270,7 @@ export function FactsTab({
           return (
             <li
               key={fact.item}
-              className="fact-line"
+              className="grid min-w-0 grid-cols-1 gap-0.5 border-b border-border py-2 focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
               data-reviewed={latest ? latest.decision : "open"}
               tabIndex={-1}
               ref={(line) => {
@@ -236,13 +278,16 @@ export function FactsTab({
                 else lines.current.delete(fact.item);
               }}
             >
-              <div className="fact-line-main">
-                <span className="fact-line-kind">
-                  {KIND[a.kind] ?? a.kind}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="max-w-full flex-none truncate text-[0.8125rem] text-muted-foreground">
+                  {kindText}
                   {a.alias ? ` · ${a.alias}` : ""}
                   {months(a) ? ` · ${months(a)}` : ""}
                 </span>
-                <q className="fact-line-quote" title={redact(a.quote)}>
+                <q
+                  className="min-w-[6rem] flex-1 truncate text-foreground [overflow-wrap:normal]"
+                  title={redact(a.quote)}
+                >
                   {redact(a.quote)}
                 </q>
                 <Button
@@ -255,7 +300,7 @@ export function FactsTab({
                   Trang {a.locator.page}
                 </Button>
                 {canWrite && !editing && (
-                  <span className="fact-line-actions">
+                  <span className="ms-auto flex flex-none gap-1">
                     {ACTIONS.map(({ decision, label, icon }) => {
                       const chosen = latest?.decision === decision;
                       // The current decision stays visibly selected and, except a
@@ -275,7 +320,11 @@ export function FactsTab({
                                 redact(a.alias ?? a.quote),
                               )}
                               aria-pressed={chosen}
-                              className={chosen ? "pdf-fact-chosen" : undefined}
+                              className={
+                                chosen
+                                  ? "pdf-fact-chosen border-primary bg-accent font-semibold text-foreground"
+                                  : undefined
+                              }
                               aria-disabled={unavailable || undefined}
                               ref={
                                 decision === "corrected"
@@ -306,7 +355,7 @@ export function FactsTab({
                               {icon}
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>
+                          <TooltipContent data-cv-screen="">
                             {chosen ? (DECISION[decision] ?? label) : label}
                           </TooltipContent>
                         </Tooltip>
@@ -315,7 +364,13 @@ export function FactsTab({
                   </span>
                 )}
               </div>
-              <p className="fact-line-state">
+              <p
+                className={
+                  latest
+                    ? "m-0 text-[0.8125rem] text-muted-foreground"
+                    : "m-0 text-[0.8125rem] font-semibold text-foreground"
+                }
+              >
                 {latest ? "✓ " : ""}
                 {state}
                 {a.polarity !== "asserted" &&
@@ -325,8 +380,8 @@ export function FactsTab({
                 {latest?.note ? ` · Ghi chú: ${redact(latest.note)}` : ""}
               </p>
               {canWrite && editing && (
-                <div className="pdf-fact-form">
-                  <label>
+                <div className="pdf-fact-form mt-2 grid gap-2.5 rounded-[var(--radius)] border border-border bg-muted/45 p-3">
+                  <label className="grid gap-1 text-sm font-medium text-foreground">
                     Giá trị đúng
                     <Input
                       ref={valueInput}
@@ -340,7 +395,7 @@ export function FactsTab({
                     />
                   </label>
                   {fact.history.length > 0 && (
-                    <label>
+                    <label className="grid gap-1 text-sm font-medium text-foreground">
                       Ghi chú (không bắt buộc)
                       <Textarea
                         rows={2}
@@ -351,7 +406,7 @@ export function FactsTab({
                       />
                     </label>
                   )}
-                  <div className="pdf-fact-actions">
+                  <div className="pdf-fact-actions flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       disabled={busy || !facts.value.trim()}

@@ -51,7 +51,9 @@ export function StageDialog({
   onRestoreFocus: () => void;
 }) {
   const id = useId();
-  const invoker = useRef(document.activeElement);
+  const invoker = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   const choices = stageChoices(record.stage, role);
   const [target, setTarget] = useState<ApplicationMove["target_stage"] | "">(
     "",
@@ -71,7 +73,8 @@ export function StageDialog({
       }}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
+        data-cv-screen=""
+        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=cv-dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -129,8 +132,9 @@ export function StageDialog({
                 <SelectValue placeholder="Chọn giai đoạn" />
               </SelectTrigger>
               <SelectContent
+                data-cv-screen=""
                 position="popper"
-                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=select-item]]:whitespace-normal [&_[data-slot=select-item]]:[overflow-wrap:anywhere]"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
               >
                 {choices.map((stage) => (
                   <SelectItem key={stage} value={stage}>

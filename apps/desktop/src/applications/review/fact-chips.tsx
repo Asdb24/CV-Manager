@@ -153,7 +153,10 @@ export function FactChips({
               {chosen.length > 0 ? "Thêm căn cứ" : "Chọn dữ kiện làm căn cứ"}
             </Button>
           </PopoverTrigger>
-          <PopoverContent aria-label={`Dữ kiện làm căn cứ cho ${title}`}>
+          <PopoverContent
+            data-cv-screen=""
+            aria-label={`Dữ kiện làm căn cứ cho ${title}`}
+          >
             <div className="flex gap-1.5">
               <label className="sr-only" htmlFor={searchId}>
                 Tìm dữ kiện
@@ -173,7 +176,7 @@ export function FactChips({
                   <SelectTrigger aria-label="Loại dữ kiện">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent position="popper">
+                  <SelectContent data-cv-screen="" position="popper">
                     <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
                     {kinds.map((value) => (
                       <SelectItem key={value} value={value}>

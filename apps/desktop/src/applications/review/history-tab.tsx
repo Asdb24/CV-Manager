@@ -161,8 +161,8 @@ function ScoreBreakdown({
                 <span
                   className={
                     rated === null
-                      ? "font-mono font-semibold text-muted-foreground tabular-nums"
-                      : "font-mono font-semibold text-foreground tabular-nums"
+                      ? "font-semibold text-muted-foreground"
+                      : "font-semibold text-foreground tabular-nums"
                   }
                 >
                   {rated === null ? "Chưa rõ" : `Mức ${String(rated)}/5`}
@@ -176,7 +176,7 @@ function ScoreBreakdown({
                   <div
                     className={
                       rated === null
-                        ? "score-fill-unknown score-unknown-hatch box-border h-full rounded-[inherit] forced-colors:border-[CanvasText]!"
+                        ? "score-fill-unknown score-unknown-hatch box-border h-full rounded-[inherit] border border-border [background-image:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklab,var(--foreground)_14%,transparent)_4px_6px)] forced-colors:border-[CanvasText]!"
                         : "score-fill h-full bg-primary forced-colors:bg-[Highlight]"
                     }
                     style={{

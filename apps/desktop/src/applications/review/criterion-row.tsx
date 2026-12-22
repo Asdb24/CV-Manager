@@ -196,7 +196,7 @@ export function CriterionRow({
 
   return (
     <li
-      className="grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius)] border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-xs)]"
+      className="grid min-w-0 scroll-mb-44 grid-cols-1 gap-2 rounded-[var(--radius)] border border-border bg-card px-3.5 py-3 shadow-[var(--shadow-xs)]"
       aria-labelledby={`${id}-title`}
     >
       <div className="criterion-head flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
@@ -336,7 +336,7 @@ export function CriterionRow({
         <Accordion type="single" collapsible>
           <AccordionItem
             value="why"
-            className="rounded-[var(--radius)] bg-[color-mix(in_oklab,var(--muted)_35%,var(--card))] shadow-none"
+            className="rounded-[var(--radius)] border-0 bg-[color-mix(in_oklab,var(--muted)_45%,var(--card))] shadow-none"
           >
             <AccordionTrigger className="min-h-11 px-3 py-2 text-[0.8125rem] text-muted-foreground">
               Giải thích của AI

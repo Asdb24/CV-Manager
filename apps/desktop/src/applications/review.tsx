@@ -6,8 +6,6 @@ import {
 } from "@cv/api-client/assessment";
 import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import {
@@ -22,23 +20,17 @@ import {
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
-import { BLIND_NOTE, blindAlias } from "./blind";
-import { reportCodes } from "./integrity";
-import { IntegrityBadge } from "./integrity-badge";
 import { AssessmentPanel } from "./review/assessment-panel";
 import {
   BlindNameProvider,
   BlindPane,
-  BlindToggle,
   useBlindScoring,
 } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
-import { FairnessCheckButton } from "./review/fairness-dialog";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
-import { ReportPrintButton } from "./review/report-print";
+import { ReviewHeader } from "./review/review-header";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
 import { useShownFacts } from "./review/use-shown-facts";
-import { AiWorkerStatusChip } from "../operations/ai-worker-card";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
 type Documents =
@@ -53,22 +45,14 @@ type Loaded = {
   candidate: Pick<Candidate, "id" | "display_name">;
   target: PdfTarget;
   documents: Documents;
-  /** Permissions allow scoring assessments (Admin candidate.write or Recruiter application.read.assigned). */
+  /** Permissions allow scoring and reviewing facts; combined with `blocked` at render. */
   canWriteBase: boolean;
-  /** Permissions allow queueing / re-running AI jobs (`ai.queue`, Admin only). */
-  canQueueAi: boolean;
-  /** Permissions allow managing AI Worker (`ai.worker.manage`, Admin only). */
-  canManageWorker: boolean;
-  /** Permissions allow opening the global candidate profile (`candidate.read`, Admin only). */
-  canOpenCandidate: boolean;
 };
 
 type Failure = {
   message: string;
   candidateId: string | null;
   retry: boolean;
-  revoked?: boolean;
-  canOpenCandidate?: boolean;
 };
 
 /** The page on view and, after a jump from a citation, the quote cited there. */
@@ -120,6 +104,7 @@ export function ReviewScreen({
   const [shown, setShown] = useState<Shown | null>(null);
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
   const [factsVersion, setFactsVersion] = useState(0);
+  const [draftDirty, setDraftDirty] = useState(false);
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
@@ -144,34 +129,21 @@ export function ReviewScreen({
     const client = session.client();
     void (async () => {
       let candidateId: string | null = null;
-      let canOpenCandidate = false;
       try {
         const access = await readStaffAccess(session, signal);
-        const matched = staffAccessMatches(session, access);
-        canOpenCandidate =
-          matched && access.permissions.includes("candidate.read");
         const applicationResult = await client.GET(
           "/staff/v1/applications/{application_id}",
           { params: { path: { application_id: applicationId } }, signal },
         );
         if (!applicationResult.response.ok || !applicationResult.data) {
-          const errRecord = applicationResult.error as
-            { code?: unknown; message?: unknown } | undefined;
-          const revoked =
-            applicationResult.response.status === 403 &&
-            errRecord?.code === "BATCH_ACCESS_REVOKED";
           setLoaded(null);
           setSource(null);
           setShown(null);
           setFailure({
-            message: revoked
-              ? typeof errRecord.message === "string"
-                ? errRecord.message
-                : "Lô chấm này đã được thu hồi hoặc chuyển giao cho nhân viên khác."
-              : "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+            message:
+              "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
             candidateId: null,
             retry: false,
-            revoked,
           });
           return;
         }
@@ -185,22 +157,13 @@ export function ReviewScreen({
           },
         );
         if (!candidateResult.response.ok || !candidateResult.data) {
-          const errRecord = candidateResult.error as
-            { code?: unknown; message?: unknown } | undefined;
-          const revoked =
-            candidateResult.response.status === 403 &&
-            errRecord?.code === "BATCH_ACCESS_REVOKED";
           setLoaded(null);
           setSource(null);
           setShown(null);
           setFailure({
-            message: revoked
-              ? "Lô chấm chứa hồ sơ này đã bị thu hồi hoặc chuyển giao cho nhân viên khác."
-              : "Không đọc được thông tin ứng viên của hồ sơ này.",
-            candidateId: revoked ? null : candidateId,
-            retry: !revoked,
-            revoked,
-            canOpenCandidate: revoked ? false : canOpenCandidate,
+            message: "Không đọc được thông tin ứng viên của hồ sơ này.",
+            candidateId,
+            retry: true,
           });
           return;
         }
@@ -216,7 +179,6 @@ export function ReviewScreen({
               : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
             candidateId,
             retry: false,
-            canOpenCandidate,
           });
           return;
         }
@@ -260,12 +222,8 @@ export function ReviewScreen({
         }
         if (signal.aborted) return;
         const canWriteBase =
-          matched &&
-          (access.permissions.includes("candidate.write") ||
-            access.permissions.includes("application.read.assigned"));
-        const canQueueAi = matched && access.permissions.includes("ai.queue");
-        const canManageWorker =
-          matched && access.permissions.includes("ai.worker.manage");
+          staffAccessMatches(session, access) &&
+          access.permissions.includes("candidate.write");
         const records =
           documents.state === "ready" ? documents.records : ([] as PdfRecord[]);
         const fromSource =
@@ -279,9 +237,6 @@ export function ReviewScreen({
           target,
           documents,
           canWriteBase,
-          canQueueAi,
-          canManageWorker,
-          canOpenCandidate,
         });
         setSource((previous) =>
           sameSource(previous, latest) ? previous : latest,
@@ -297,12 +252,7 @@ export function ReviewScreen({
         setFailure(null);
       } catch {
         if (!signal.aborted)
-          setFailure({
-            message: CONNECTION,
-            candidateId,
-            retry: true,
-            canOpenCandidate,
-          });
+          setFailure({ message: CONNECTION, candidateId, retry: true });
       }
     })();
     return () => {
@@ -360,110 +310,9 @@ export function ReviewScreen({
     setFactsVersion((version) => version + 1);
   }, []);
 
-  const handleAccessRevoked = useCallback((revokedMessage: string) => {
-    setLoaded(null);
-    setSource(null);
-    setShown(null);
-    setFailure({
-      message: revokedMessage,
-      candidateId: null,
-      retry: false,
-      revoked: true,
-    });
-  }, []);
-
   const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
   const integrityReport =
     integrity.state.kind === "ready" ? integrity.state.report : null;
-  const heading = (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[var(--radius-card)] border border-border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
-      <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1
-            tabIndex={-1}
-            className="m-0 text-lg font-bold leading-[1.3] text-foreground"
-          >
-            Đánh giá hồ sơ
-          </h1>
-          {loaded && (
-            <Badge variant="secondary" className="whitespace-nowrap">
-              {loaded.application.stage_label}
-            </Badge>
-          )}
-        </div>
-        {loaded && (
-          <p className="m-0 text-[0.8125rem] leading-[1.45] text-muted-foreground">
-            <strong className="font-semibold text-foreground">
-              {blindOn
-                ? blindAlias(loaded.application.id)
-                : (loaded.candidate.display_name ??
-                  "Ứng viên chưa có tên hiển thị")}
-            </strong>{" "}
-            · {loaded.application.position_title} ·{" "}
-            {loaded.application.company_name} · Giai đoạn:{" "}
-            {loaded.application.stage_label}
-          </p>
-        )}
-        {blindOn && (
-          <p className="m-0 text-xs font-medium text-[var(--brand-text)]">
-            {BLIND_NOTE}
-          </p>
-        )}
-      </div>
-      <div className="flex min-w-0 max-w-full flex-[0_1_auto] flex-wrap items-center gap-2">
-        {loaded && integrityReport && (
-          <IntegrityBadge
-            summary={{
-              count: integrityReport.items.length,
-              codes: reportCodes(integrityReport),
-            }}
-            onOpen={() => {
-              setOpenIntegrity((count) => count + 1);
-            }}
-          />
-        )}
-        <BlindToggle />
-        {loaded && loaded.canQueueAi && (
-          <FairnessCheckButton
-            session={session}
-            applicationId={loaded.application.id}
-            canWrite={!blocked && loaded.canWriteBase}
-          />
-        )}
-        {loaded && (
-          <ReportPrintButton
-            session={session}
-            applicationId={loaded.application.id}
-            candidateName={
-              blindOn
-                ? blindAlias(loaded.application.id)
-                : (loaded.candidate.display_name ??
-                  "Ứng viên chưa có tên hiển thị")
-            }
-            positionTitle={loaded.application.position_title}
-            companyName={loaded.application.company_name}
-            stageLabel={loaded.application.stage_label}
-          />
-        )}
-        {candidateId &&
-        (loaded?.canOpenCandidate ?? failure?.canOpenCandidate) ? (
-          <Button variant="outline" size="sm" asChild>
-            <a href={`#candidates/${encodeURIComponent(candidateId)}`}>
-              <IconArrowLeft className="size-4" aria-hidden="true" />
-              Về hồ sơ ứng viên
-            </a>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" asChild>
-            <a href="#review">
-              <IconArrowLeft className="size-4" aria-hidden="true" />
-              Về danh sách đánh giá
-            </a>
-          </Button>
-        )}
-      </div>
-    </header>
-  );
 
   function body() {
     if (failure)
@@ -489,16 +338,10 @@ export function ReviewScreen({
                 Thử lại
               </Button>
             )}
-            {failure.revoked ? (
+            {!failure.candidateId && (
               <Button variant="outline" asChild>
-                <a href="#overview">Về trang Tổng quan</a>
+                <a href="#review">Về danh sách đánh giá</a>
               </Button>
-            ) : (
-              !failure.candidateId && (
-                <Button variant="outline" asChild>
-                  <a href="#review">Về danh sách đánh giá</a>
-                </Button>
-              )
             )}
           </div>
         </section>
@@ -556,10 +399,10 @@ export function ReviewScreen({
     );
 
     return (
-      <div className="review-split grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="review-split grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         <section
           ref={pane}
-          className="static flex min-w-0 max-h-none flex-col gap-2.5 overflow-visible rounded-[var(--radius-card)] border border-border bg-card p-3.5 shadow-[var(--shadow-panel)] lg:sticky lg:top-[72px] lg:max-h-[calc(100dvh-88px)] lg:overflow-auto [&>.pdf-pane]:flex! [&>.pdf-pane]:min-h-0 [&>.pdf-pane]:flex-auto [&>.pdf-pane]:flex-col [&_.pdf-viewer-pages]:min-h-48! [&_.pdf-viewer-pages]:max-h-[55dvh]! [&_.pdf-viewer-pages]:flex-none! [&_.pdf-viewer-pages]:rounded-[var(--radius)] [&_.pdf-viewer-pages]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]! [&_.pdf-viewer-pages]:p-2 lg:[&_.pdf-viewer-pages]:max-h-none! lg:[&_.pdf-viewer-pages]:flex-auto! [&_.pdf-viewer-pages_canvas]:shadow-[var(--shadow-card)]"
+          className="static flex min-w-0 max-h-none flex-col gap-2.5 overflow-visible rounded-[var(--radius-card)] border border-border bg-card p-3.5 shadow-[var(--shadow-panel,var(--shadow-card))] lg:sticky lg:top-[72px] lg:max-h-[calc(100dvh-88px)] lg:overflow-auto [&_.pdf-pane]:flex! [&_.pdf-pane]:min-h-0 [&_.pdf-pane]:flex-auto [&_.pdf-pane]:flex-col [&_.pdf-viewer-pages]:min-h-48! [&_.pdf-viewer-pages]:max-h-[55dvh]! [&_.pdf-viewer-pages]:flex-none! [&_.pdf-viewer-pages]:rounded-[var(--radius)] [&_.pdf-viewer-pages]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]! [&_.pdf-viewer-pages]:p-2 lg:[&_.pdf-viewer-pages]:max-h-none! lg:[&_.pdf-viewer-pages]:flex-auto! [&_.pdf-viewer-pages_canvas]:shadow-[var(--shadow-card)]"
           aria-label={blindOn ? "Bản chữ AI đọc của CV" : "CV của ứng viên"}
         >
           {paneNotice && (
@@ -594,24 +437,28 @@ export function ReviewScreen({
               actions={back}
             />
           ) : record && shown ? (
-            <PdfPane
-              key={record.id}
-              session={session}
-              target={target}
-              record={record}
-              page={shown.page}
-              setPage={(page) => {
-                setShown({ id: record.id, page, quote: null, seq: 0 });
-              }}
-              onPreview={noopPreview}
-              note={note}
-              quote={shown.quote ? { text: shown.quote, seq: shown.seq } : null}
-              clearQuote={() => {
-                setShown({ ...shown, quote: null });
-                setReturnTo(null);
-              }}
-              actions={back}
-            />
+            <div data-cv-legacy="" className="flex min-h-0 flex-auto flex-col">
+              <PdfPane
+                key={record.id}
+                session={session}
+                target={target}
+                record={record}
+                page={shown.page}
+                setPage={(page) => {
+                  setShown({ id: record.id, page, quote: null, seq: 0 });
+                }}
+                onPreview={noopPreview}
+                note={note}
+                quote={
+                  shown.quote ? { text: shown.quote, seq: shown.seq } : null
+                }
+                clearQuote={() => {
+                  setShown({ ...shown, quote: null });
+                  setReturnTo(null);
+                }}
+                actions={back}
+              />
+            </div>
           ) : documents.state === "failed" ? (
             <div className="grid justify-items-start gap-2 p-2" role="alert">
               <h2 className="m-0 text-base font-semibold text-foreground">
@@ -642,17 +489,16 @@ export function ReviewScreen({
         </section>
         <div
           ref={work}
-          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel)] [&_.assessment-panel]:my-0 [&_.pdf-facts]:max-h-none! [&_.pdf-facts]:overflow-visible! [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
+          className="@container/review-work flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card px-4 pt-3.5 pb-4 text-sm leading-[1.6] text-foreground shadow-[var(--shadow-panel,var(--shadow-card))] [&_.assessment-panel]:my-0 [&_.pdf-facts]:max-h-none! [&_.pdf-facts]:overflow-visible! [&_.pdf-facts]:p-0! [&_:is(p,h3,h4,td,dd)]:[overflow-wrap:anywhere]"
         >
           <AssessmentPanel
             session={session}
             applicationId={application.id}
             canWrite={canWrite}
-            canQueueAi={!blocked && loaded.canQueueAi}
-            onAccessRevoked={handleAccessRevoked}
             headingLevel={2}
             refreshKey={factsVersion}
             shownFacts={shownFacts}
+            onDirtyChange={setDraftDirty}
             facts={
               record
                 ? (level) => (
@@ -707,15 +553,20 @@ export function ReviewScreen({
       <CvAiSource.Provider value={reportSource}>
         {/* One tree in every state, so the focused page heading is never replaced. */}
         <BlindNameProvider value={loaded?.candidate.display_name ?? null}>
-          <div className="flex min-w-0 flex-col gap-3">
-            {heading}
+          <div data-cv-screen="" className="flex min-w-0 flex-col gap-3">
+            <ReviewHeader
+              session={session}
+              loaded={loaded}
+              candidateId={candidateId}
+              blocked={blocked}
+              blindOn={blindOn}
+              integrityReport={integrityReport}
+              dirty={draftDirty}
+              onOpenIntegrity={() => {
+                setOpenIntegrity((count) => count + 1);
+              }}
+            />
             {body()}
-            {loaded?.canManageWorker && (
-              <AiWorkerStatusChip
-                session={session}
-                enabled={loaded.canManageWorker}
-              />
-            )}
           </div>
         </BlindNameProvider>
       </CvAiSource.Provider>

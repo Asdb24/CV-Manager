@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { StateNotice } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import {
@@ -164,7 +164,7 @@ export function IntegrityTab({
                 <p className="m-0">{item.detail}</p>
                 {item.excerpt !== null ? (
                   // Shown as plain text: the line may itself be an instruction.
-                  <blockquote className="m-0 border-s-[3px] border-border ps-3 font-mono text-[0.8125rem] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+                  <blockquote className="m-0 border-s-[3px] border-border ps-3 text-[0.8125rem] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
                     {redact(item.excerpt)}
                   </blockquote>
                 ) : (
@@ -200,7 +200,7 @@ export function IntegrityTab({
       aria-label={INTEGRITY_TAB}
     >
       {heading}
-      <StateNotice kind="info" title={INTEGRITY_NOTE} />
+      <UiStateNotice kind="info" title={INTEGRITY_NOTE} />
       {body()}
     </aside>
   );

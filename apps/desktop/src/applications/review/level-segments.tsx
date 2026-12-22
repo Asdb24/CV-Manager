@@ -72,7 +72,7 @@ export function LevelSegments({
             <TooltipTrigger asChild>
               <span className="inline-flex">{item}</span>
             </TooltipTrigger>
-            <TooltipContent>{tip}</TooltipContent>
+            <TooltipContent data-cv-screen="">{tip}</TooltipContent>
           </Tooltip>
         ) : (
           <span key={value} className="inline-flex">
@@ -83,7 +83,7 @@ export function LevelSegments({
       <span className="inline-flex">
         <ToggleGroupItem
           value={UNKNOWN}
-          className="score-unknown-hatch border-dashed text-foreground data-[state=on]:border-warning! data-[state=on]:bg-warning-soft! data-[state=on]:text-warning! data-[state=on]:[background-image:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklch,var(--warning)_20%,transparent)_4px_6px)]! data-[state=on]:hover:bg-warning-soft! data-[state=on]:hover:text-warning!"
+          className="score-unknown-hatch border-dashed text-foreground [background-image:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklab,var(--foreground)_10%,transparent)_4px_6px)] data-[state=on]:border-warning! data-[state=on]:bg-warning-soft! data-[state=on]:text-warning! data-[state=on]:[background-image:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklch,var(--warning)_20%,transparent)_4px_6px)]! data-[state=on]:hover:bg-warning-soft! data-[state=on]:hover:text-warning!"
         >
           Chưa rõ
         </ToggleGroupItem>

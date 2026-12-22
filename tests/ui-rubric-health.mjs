@@ -281,7 +281,6 @@ const FORBIDDEN_PATTERNS = [
   /giảm\s*mức\s*bắt\s*buộc/iu,
   /bỏ\s*bắt\s*buộc/iu,
   /(?:đổi|tăng|giảm)\s*trọng\s*số/iu,
-  /data-cv-screen/u,
   /What-if/iu,
   /Gap-to-Hire/iu,
   /Fast-Pass/iu,
@@ -623,7 +622,9 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
 
   // Summary counts: exact span copy and strictly no percentages anywhere in .rubric-health-summary.
   const summaryMatch =
-    /<div class="rubric-health-summary">([\s\S]*?)<\/div>/u.exec(html);
+    /<div class="[^"]*\brubric-health-summary\b[^"]*">([\s\S]*?)<\/div>/u.exec(
+      html,
+    );
   assert.ok(summaryMatch, ".rubric-health-summary must render");
   const summarySpans = [
     ...summaryMatch[1].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/gu),
@@ -2115,19 +2116,29 @@ test("accessibility, HTML nesting, and rubric editor route contract", () => {
     }),
   );
 
-  // Heading landmark matches section aria-labelledby.
+  // Heading landmark matches section aria-labelledby and root carries data-cv-screen.
   const sectionLabelledBy = /<section[^>]*aria-labelledby="([^"]+)"/u.exec(
     html,
   );
   assert.ok(sectionLabelledBy);
-  assert.ok(
-    html.includes(`<h2 id="${sectionLabelledBy[1]}">Sức khỏe bộ tiêu chí</h2>`),
+  assert.ok(html.includes("data-cv-screen="));
+  const headingIdEscaped = sectionLabelledBy[1].replace(
+    /[.*+?^${}()|[\]\\]/gu,
+    "\\$&",
+  );
+  assert.match(
+    html,
+    new RegExp(
+      `<h2\\b[^>]*id="${headingIdEscaped}"[^>]*>Sức khỏe bộ tiêu chí</h2>`,
+      "u",
+    ),
   );
 
   // Label htmlFor matches SelectTrigger combobox id.
-  const labelFor = /<label for="([^"]+)">Phiên bản bộ tiêu chí<\/label>/u.exec(
-    html,
-  );
+  const labelFor =
+    /<label\b[^>]*for="([^"]+)"[^>]*>Phiên bản bộ tiêu chí<\/label>/u.exec(
+      html,
+    );
   assert.ok(labelFor);
   assert.ok(
     new RegExp(
@@ -2641,46 +2652,31 @@ test("switching position has zero 1-frame stale flash and immediately aborts in-
   );
 });
 
-test("rubric-health.tsx uses zero uncompiled Tailwind utilities and defines every rubric-health-* class in rubric-health.css", () => {
+test("rubric-health.tsx uses migrated @cv/ui/components/ui primitives, UiStateNotice, and data-cv-screen without legacy CSS", () => {
   const tsx = readFileSync(
     path.join(REPO_ROOT, "apps/desktop/src/reports/rubric-health.tsx"),
     "utf8",
   );
-  const css = readFileSync(
-    path.join(REPO_ROOT, "apps/desktop/src/reports/rubric-health.css"),
-    "utf8",
+
+  assert.equal(
+    tsx.includes("@cv/ui/reference/components/ui/"),
+    false,
+    "rubric-health.tsx must use migrated @cv/ui/components/ui/* primitives",
   );
-
-  assert.ok(tsx.includes('import "./style.css";'));
-  assert.ok(tsx.includes('import "./rubric-health.css";'));
-
-  const bannedUtilities = [
-    /\bspace-[xy]-[\d.]+\b/,
-    /\bgap-[xy]-[\d.]+\b/,
-    /\blist-(?:disc|none)\b/,
-    /\bps-\d+\b/,
-    /\bm-0\b/,
-    /\bp-0\b/,
-    /\btabular-nums\b/,
-    /\bfont-semibold\b/,
-  ];
-  for (const pattern of bannedUtilities) {
-    assert.ok(
-      !pattern.test(tsx),
-      `uncompiled Tailwind utility ${String(pattern)} must not appear in rubric-health.tsx`,
-    );
-  }
-
-  const usedClasses = new Set(
-    [...tsx.matchAll(/\brubric-health-[a-z0-9-]+\b/g)].map((m) => m[0]),
+  assert.equal(
+    tsx.includes('import "./style.css";'),
+    false,
+    "rubric-health.tsx must not import removed reports/style.css",
   );
-  assert.ok(usedClasses.size >= 8, "expected semantic rubric-health-* classes");
-  for (const cls of usedClasses) {
-    assert.ok(
-      css.includes(`.${cls}`),
-      `class .${cls} used in rubric-health.tsx must be defined in rubric-health.css`,
-    );
-  }
+  assert.equal(
+    tsx.includes('import "./rubric-health.css";'),
+    false,
+    "rubric-health.tsx must not import removed rubric-health.css",
+  );
+  assert.ok(tsx.includes('from "@cv/ui/components/ui/table"'));
+  assert.ok(tsx.includes('from "@cv/ui/components/ui/select"'));
+  assert.ok(tsx.includes("UiStateNotice"));
+  assert.ok(tsx.includes("data-cv-screen"));
 });
 
 test("attack 1: selectDefaultRubricId rejects draft approvedRubricId even when mixed with approved versions", () => {
@@ -3082,9 +3078,10 @@ test("attack 5: weight edge cases, n = 0 full-cell audit, and zero '%' anywhere 
     }),
   );
 
-  const zeroSummary = /<div class="rubric-health-summary">([\s\S]*?)<\/div>/u
-    .exec(zeroHtml)?.[1]
-    ?.replace(/<[^>]+>/gu, "");
+  const zeroSummary =
+    /<div class="[^"]*\brubric-health-summary\b[^"]*">([\s\S]*?)<\/div>/u
+      .exec(zeroHtml)?.[1]
+      ?.replace(/<[^>]+>/gu, "");
   assert.ok(zeroSummary);
   assert.ok(zeroSummary.includes("Đã chấm theo phiên bản 2: 0/2 hồ sơ"));
   assert.ok(zeroSummary.includes("Có tham khảo AI: 0/0 hồ sơ"));
@@ -3125,7 +3122,7 @@ test("attack 5: weight edge cases, n = 0 full-cell audit, and zero '%' anywhere 
   assert.equal(zeroHtml.includes('role="alert"'), false);
 });
 
-test("attack 4: <th scope='row' class='... rubric-health-row-head'> DOM & unlayered CSS cascade overrides TableHead utilities cleanly", () => {
+test("attack 4: <th scope='row' class='... rubric-health-row-head'> DOM uses cv-table-head with wrapping utilities cleanly", () => {
   const html = renderWithUi(
     React.createElement(RubricHealthContent, {
       companyId: COMPANY_ID,
@@ -3142,59 +3139,30 @@ test("attack 4: <th scope='row' class='... rubric-health-row-head'> DOM & unlaye
     }),
   );
 
-  // Every criterion row uses <th data-slot="table-head" scope="row" class="... rubric-health-row-head">.
+  // Every criterion row uses <th data-slot="cv-table-head" scope="row" class="... rubric-health-row-head">.
   const rowHeads = [
     ...html.matchAll(
-      /<th\b[^>]*data-slot="table-head"[^>]*scope="row"[^>]*>|<th\b[^>]*scope="row"[^>]*data-slot="table-head"[^>]*>/gu,
+      /<th\b[^>]*data-slot="cv-table-head"[^>]*scope="row"[^>]*>|<th\b[^>]*scope="row"[^>]*data-slot="cv-table-head"[^>]*>/gu,
     ),
   ];
   assert.equal(rowHeads.length, 3);
   for (const m of rowHeads) {
     assert.ok(m[0].includes("rubric-health-row-head"));
+    assert.ok(m[0].includes("h-auto"));
+    assert.ok(m[0].includes("font-normal"));
+    assert.ok(m[0].includes("whitespace-normal"));
+    assert.ok(m[0].includes("align-top"));
+    assert.ok(m[0].includes("[overflow-wrap:break-word]"));
   }
 
-  // Verify unlayered CSS cascade in rubric-health.css and style.css overrides TableHead's @layer utilities.
-  const rubricCss = readFileSync(
-    path.join(REPO_ROOT, "apps/desktop/src/reports/rubric-health.css"),
-    "utf8",
-  );
-  const reportCss = readFileSync(
-    path.join(REPO_ROOT, "apps/desktop/src/reports/style.css"),
-    "utf8",
-  );
-  assert.equal(
-    rubricCss.includes("@layer"),
-    false,
-    "rubric-health.css rules must remain unlayered so they override Tailwind @layer utilities",
-  );
-  assert.equal(
-    reportCss.includes("@layer"),
-    false,
-    "style.css rules must remain unlayered so .report-table th overrides TableHead @layer utilities",
-  );
-  const rowHeadRule = /\.rubric-health-row-head\s*\{([^}]*)\}/u.exec(
-    rubricCss,
-  )?.[1];
-  assert.ok(rowHeadRule, ".rubric-health-row-head rule must exist");
-  assert.match(rowHeadRule, /\bheight:\s*auto\b/u);
-  assert.match(rowHeadRule, /\bpadding:\s*8px\b/u);
-  assert.match(rowHeadRule, /\bfont-weight:\s*400\b/u);
-
-  const rowHeadSmallRule =
-    /\.rubric-health-row-head\s+small\s*\{([^}]*)\}/u.exec(rubricCss)?.[1];
-  assert.ok(rowHeadSmallRule, ".rubric-health-row-head small rule must exist");
-  assert.match(rowHeadSmallRule, /\bdisplay:\s*block\b/u);
-  assert.match(rowHeadSmallRule, /\bcolor:\s*var\(--readable-muted\)/u);
-
-  const tableCellRule =
-    /\.report-table\s+th,\s*\.report-table\s+td\s*\{([^}]*)\}/u.exec(
-      reportCss,
-    )?.[1];
-  assert.ok(
-    tableCellRule,
-    ".report-table th, .report-table td rule must exist",
-  );
-  assert.match(tableCellRule, /\bvertical-align:\s*top\b/u);
-  assert.match(tableCellRule, /\bwhite-space:\s*normal\b/u);
-  assert.match(tableCellRule, /\boverflow-wrap:\s*break-word\b/u);
+  // Every table cell allows wrapping so narrow widths never clip columns.
+  const bodyCells = [
+    ...html.matchAll(/<td\b[^>]*data-slot="cv-table-cell"[^>]*>/gu),
+  ];
+  assert.equal(bodyCells.length, 15);
+  for (const m of bodyCells) {
+    assert.ok(m[0].includes("whitespace-normal"));
+    assert.ok(m[0].includes("align-top"));
+    assert.ok(m[0].includes("[overflow-wrap:break-word]"));
+  }
 });

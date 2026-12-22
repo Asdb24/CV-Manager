@@ -25,6 +25,7 @@ export function ScoreBar({
 }) {
   const reasonId = useId();
   const latest = context.history[0] ?? null;
+  const savedTotal = latest ? totalLabel(latest.total) : null;
   const revising = context.current_revision > 0;
   const complete = context.criteria.every((c) => c.key in review.draft);
   const missingReason = revising && review.reason.trim() === "";
@@ -32,7 +33,7 @@ export function ScoreBar({
 
   return (
     <div
-      className="sticky bottom-0 z-[2] grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius-card)] border border-border bg-[color-mix(in_oklab,var(--muted)_88%,var(--card))] px-3.5 py-3 shadow-[var(--shadow-card)] forced-colors:border-[CanvasText]"
+      className="sticky bottom-0 z-[2] mt-2 grid min-w-0 grid-cols-1 gap-2 rounded-[var(--radius-card)] border border-border bg-[color-mix(in_oklab,var(--muted)_88%,var(--card))] px-3.5 py-3 shadow-[var(--shadow-card)] forced-colors:border-[CanvasText]"
       role="group"
       aria-label="Tổng điểm và lưu đánh giá"
     >
@@ -42,9 +43,15 @@ export function ScoreBar({
             <dt className="text-xs font-semibold leading-[1.2] text-muted-foreground">
               Tổng điểm đã lưu
             </dt>
-            <dd className="m-0 font-mono text-base font-bold leading-[1.3] text-foreground tabular-nums">
+            <dd
+              className={
+                savedTotal
+                  ? "m-0 font-mono text-base font-bold leading-[1.3] text-foreground tabular-nums"
+                  : "m-0 text-sm font-semibold leading-[1.3] text-muted-foreground"
+              }
+            >
               {latest
-                ? (totalLabel(latest.total) ?? "Chưa đủ dữ kiện để tính tổng")
+                ? (savedTotal ?? "Chưa đủ dữ kiện để tính tổng")
                 : "Chưa chấm"}
             </dd>
           </div>

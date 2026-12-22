@@ -24,7 +24,11 @@ import {
 } from "../blind";
 
 export function useBlindScoring(): boolean {
-  return useSyncExternalStore(subscribeBlindScoring, blindScoring);
+  return useSyncExternalStore(
+    subscribeBlindScoring,
+    blindScoring,
+    blindScoring,
+  );
 }
 
 /** The candidate's name on the screen below it, for the blind redaction of CV text. */
@@ -262,7 +266,7 @@ export function BlindPane({
             className="rounded-[var(--radius)] border border-border bg-card p-4 shadow-[var(--shadow-xs)]"
             aria-label={`Trang ${String(item.page)}`}
           >
-            <h3 className="mt-0 mb-2 font-mono text-xs font-semibold text-muted-foreground">
+            <h3 className="mt-0 mb-2 text-xs font-semibold text-muted-foreground tabular-nums">
               Trang {item.page}
             </h3>
             <p className="m-0 text-sm leading-[1.65] whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
@@ -274,7 +278,7 @@ export function BlindPane({
                 piece.kind === "hidden" ? (
                   <span
                     key={index}
-                    className="rounded-[var(--radius-badge)] bg-muted px-1 py-px font-mono text-[0.8125rem] text-muted-foreground"
+                    className="rounded-[var(--radius-badge)] bg-muted px-1 py-px text-[0.8125rem] font-medium text-muted-foreground"
                   >
                     {piece.text}
                   </span>

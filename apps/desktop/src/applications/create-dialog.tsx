@@ -67,7 +67,9 @@ export function CreateApplicationDialog({
   const companyReads = useRef(new CandidateReadSlot()).current;
   const positionReads = useRef(new CandidateReadSlot()).current;
   const alive = useRef(true);
-  const invoker = useRef(document.activeElement);
+  const invoker = useRef(
+    typeof document === "undefined" ? null : document.activeElement,
+  );
   const companyOperation = useRef<object | null>(null);
   const positionOperation = useRef<object | null>(null);
 
@@ -172,7 +174,8 @@ export function CreateApplicationDialog({
       }}
     >
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
+        data-cv-screen=""
+        className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto font-sans text-sm leading-[1.6] [&_[data-slot=cv-dialog-footer]]:flex-wrap [&_:is(p,label,h2)]:[overflow-wrap:anywhere]"
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -229,8 +232,9 @@ export function CreateApplicationDialog({
                 />
               </SelectTrigger>
               <SelectContent
+                data-cv-screen=""
                 position="popper"
-                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=select-item]]:whitespace-normal [&_[data-slot=select-item]]:[overflow-wrap:anywhere]"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
               >
                 {companies?.items.map((item) => (
                   <SelectItem key={item.id} value={item.id}>
@@ -273,8 +277,9 @@ export function CreateApplicationDialog({
                 />
               </SelectTrigger>
               <SelectContent
+                data-cv-screen=""
                 position="popper"
-                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=select-item]]:whitespace-normal [&_[data-slot=select-item]]:[overflow-wrap:anywhere]"
+                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
               >
                 {positions?.items.map((item) => {
                   const ready = readyForApplications(item);
