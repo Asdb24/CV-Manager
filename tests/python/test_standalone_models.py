@@ -13,8 +13,10 @@ import os
 import shutil
 import sys
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -352,3 +354,332 @@ def test_the_commands_answer_in_json(
     assert [item["state"] for item in status["models"]] == ["missing", "missing"]
     assert cli.main(["models-import", *common, "--from", str(tmp_path / "nowhere")]) == 3
     assert capsys.readouterr().err.strip() == "MODEL_SOURCE_NOT_FOUND"
+
+
+def test_scan_finds_deep_renamed_files_across_drives_and_skips_home_on_drive_pass(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive_a = tmp_path / "drive-a"
+    drive_b = tmp_path / "drive-b"
+    first = drive_a / "ollama" / "blobs" / "sha256-renamed-alpha"
+    second = drive_b / "lmstudio" / "cache" / "completely-different.bin"
+    first.parent.mkdir(parents=True)
+    second.parent.mkdir(parents=True)
+    first.write_bytes(FILES["ai1"][1])
+    second.write_bytes(FILES["ai2"][1])
+
+    result = models.scan(layout, roots=[drive_a, drive_b], home=home)
+    assert result["found"] == [
+        {"role": "ai1", "path": str(first)},
+        {"role": "ai2", "path": str(second)},
+    ]
+    assert result["folders"] > 0
+
+    # A home folder inside one of the scanned drives is walked in step 2 and skipped in step 3.
+    nested_home = drive_a / "user-home"
+    (nested_home / "downloads").mkdir(parents=True)
+    seen: list[str] = []
+    real_scandir = os.scandir
+
+    def recording_scandir(path: Any = ".") -> Any:
+        seen.append(os.path.normcase(os.path.normpath(os.path.abspath(path))))
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", recording_scandir)
+    first.unlink()
+    second.unlink()
+    empty = models.scan(layout, roots=[drive_a], home=nested_home)
+    assert empty["found"] == []
+    home_key = os.path.normcase(os.path.normpath(os.path.abspath(nested_home)))
+    assert seen.count(home_key) == 1
+
+    # Step 1 finds a CV-Manager-models pack at a drive root without walking folders.
+    pack = drive_b / models.PACK_FOLDER
+    pack.mkdir(parents=True)
+    for name, body in FILES.values():
+        (pack / name).write_bytes(body)
+    packed = models.scan(layout, roots=[drive_b], home=home)
+    assert packed == {
+        "found": [
+            {"role": "ai1", "path": str(pack / FILES["ai1"][0])},
+            {"role": "ai2", "path": str(pack / FILES["ai2"][0])},
+        ],
+        "folders": 0,
+    }
+
+
+def test_scan_ignores_matching_names_with_wrong_size(layout: Layout, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    downloads = drive / "downloads"
+    downloads.mkdir(parents=True)
+    (downloads / FILES["ai1"][0]).write_bytes(FILES["ai1"][1][:-1])
+    (downloads / FILES["ai2"][0]).write_bytes(FILES["ai2"][1] + b"x")
+
+    result = models.scan(layout, roots=[drive], home=home)
+    assert result["found"] == []
+    assert result["folders"] >= 2
+
+
+def test_scan_skips_app_data_and_root_system_folders_but_not_nested_windows(
+    layout: Layout, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    nested_layout = Layout.of(layout.payload, drive / "app-data")
+    nested_layout.ensure()
+
+    # Inside layout.data and inside system folders directly under a drive root: all skipped
+    # regardless of letter case.
+    (nested_layout.data / "backups").mkdir(parents=True, exist_ok=True)
+    (nested_layout.data / "backups" / "from-data.bin").write_bytes(FILES["ai1"][1])
+    (drive / "WINDOWS").mkdir(parents=True)
+    (drive / "WINDOWS" / "from-root-windows.bin").write_bytes(FILES["ai1"][1])
+    (drive / "$recycle.bin").mkdir(parents=True)
+    (drive / "$recycle.bin" / "from-recycle.bin").write_bytes(FILES["ai2"][1])
+    (drive / "System Volume Information").mkdir(parents=True)
+    (drive / "System Volume Information" / "from-svi.bin").write_bytes(FILES["ai2"][1])
+
+    assert models.scan(nested_layout, roots=[drive], home=home)["found"] == []
+
+    # A folder named "Windows" nested deeper inside a drive is NOT skipped.
+    nested = drive / "archive" / "Windows" / "kept-model.bin"
+    nested.parent.mkdir(parents=True)
+    nested.write_bytes(FILES["ai2"][1])
+    assert models.scan(nested_layout, roots=[drive], home=home)["found"] == [
+        {"role": "ai2", "path": str(nested)}
+    ]
+
+
+def test_scan_skips_junctions(layout: Layout, tmp_path: Path) -> None:
+    if sys.platform != "win32":
+        pytest.skip("junctions are a Windows notion")
+    import _winapi
+
+    home = tmp_path / "home"
+    home.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    hidden = outside / "via-junction.bin"
+    hidden.write_bytes(FILES["ai1"][1])
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    _winapi.CreateJunction(str(outside), str(drive / "link"))
+
+    assert models.scan(layout, roots=[drive], home=home)["found"] == []
+    # Without the junction, scanning `outside` directly finds the exact same file.
+    assert models.scan(layout, roots=[outside], home=home)["found"] == [
+        {"role": "ai1", "path": str(hidden)}
+    ]
+
+
+def test_scan_skips_cloud_only_files(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert not models._cloud_only(SimpleNamespace())
+    assert not models._cloud_only(SimpleNamespace(st_file_attributes=0))
+    assert not models._cloud_only(SimpleNamespace(st_file_attributes=0x20))
+    for flag in (0x1000, 0x40000, 0x400000, 0x20 | 0x400000):
+        assert models._cloud_only(SimpleNamespace(st_file_attributes=flag))
+
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    cloud = drive / "OneDrive" / "cloud-only.bin"
+    local = drive / "local" / "on-disk.bin"
+    cloud.parent.mkdir(parents=True)
+    local.parent.mkdir(parents=True)
+    cloud.write_bytes(FILES["ai1"][1])
+    local.write_bytes(FILES["ai2"][1])
+
+    def fake_cloud_only(info: object) -> bool:
+        size = getattr(info, "st_size", 0)
+        return isinstance(size, int) and size == len(FILES["ai1"][1])
+
+    monkeypatch.setattr(models, "_cloud_only", fake_cloud_only)
+    result = models.scan(layout, roots=[drive], home=home)
+    assert result["found"] == [{"role": "ai2", "path": str(local)}]
+
+
+def test_scan_continues_past_unreadable_folder(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    locked = drive / "locked"
+    readable = drive / "readable"
+    locked.mkdir(parents=True)
+    readable.mkdir(parents=True)
+    target = readable / "found-elsewhere.bin"
+    target.write_bytes(FILES["ai1"][1])
+
+    real_scandir = os.scandir
+    denied: list[Path] = []
+
+    def scandir_with_denial(path: Any = ".") -> Any:
+        if Path(path) == locked:
+            denied.append(Path(path))
+            raise PermissionError("access denied")
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scandir_with_denial)
+    result = models.scan(layout, roots=[drive], home=home)
+    assert denied == [locked]
+    assert result["found"] == [{"role": "ai1", "path": str(target)}]
+
+
+def test_scan_skips_installed_models_and_walks_nothing_when_all_ready(
+    layout: Layout, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    (drive / "copy-ai1.bin").write_bytes(FILES["ai1"][1])
+    second = drive / "copy-ai2.bin"
+    second.write_bytes(FILES["ai2"][1])
+
+    # Only ai1 is installed: scan looks for ai2 only.
+    (layout.models / FILES["ai1"][0]).write_bytes(FILES["ai1"][1])
+    result = models.scan(layout, roots=[drive], home=home)
+    assert result["found"] == [{"role": "ai2", "path": str(second)}]
+
+    # Both installed: scan returns immediately without touching os.scandir.
+    (layout.models / FILES["ai2"][0]).write_bytes(FILES["ai2"][1])
+
+    def fail_scandir(*_: Any, **__: Any) -> Any:
+        raise AssertionError("scan must not walk any folder when all models are ready")
+
+    monkeypatch.setattr(os, "scandir", fail_scandir)
+    assert models.scan(layout, roots=[drive], home=home) == {"found": [], "folders": 0}
+
+
+def test_scan_progress_reports_only_drive_name(
+    layout: Layout,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "secret-user-home"
+    (home / "private-documents").mkdir(parents=True)
+    drive = tmp_path / "secret-drive"
+    for index in range(3):
+        (drive / f"secret-sub-{index}" / "deep-folder").mkdir(parents=True)
+
+    # Exact binary fractions: 1 report at start of home, 1 at start of drive, 2 throttled mid-drive.
+    ticks = iter([10.0, 10.125, 10.25, 10.375, 10.5, 11.0, 11.125, 11.25, 11.375, 11.5, 11.625])
+
+    def advancing_clock() -> float:
+        return next(ticks, 20.0)
+
+    monkeypatch.setattr(time, "monotonic", advancing_clock)
+    capsys.readouterr()
+    models.scan(layout, roots=[drive], home=home)
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+
+    expected_place = Path(os.path.abspath(drive)).anchor
+    assert len(lines) == 4
+    for line in lines:
+        assert set(line) == {"event", "place", "folders", "found"}
+        assert line["event"] == "progress"
+        assert line["place"] == expected_place
+        assert "secret" not in line["place"]
+        assert "private" not in line["place"]
+        assert str(tmp_path) not in line["place"]
+        assert isinstance(line["folders"], int)
+        assert isinstance(line["found"], int)
+
+
+def test_import_files_partial_renamed_invalid_and_corrupt(layout: Layout, tmp_path: Path) -> None:
+    src = tmp_path / "sources"
+    src.mkdir()
+    one = src / "completely-renamed-one.bin"
+    two = src / "completely-renamed-two.bin"
+    one.write_bytes(FILES["ai1"][1])
+    two.write_bytes(FILES["ai2"][1])
+
+    with pytest.raises(StandaloneError, match="^MODEL_SOURCE_NOT_FOUND$"):
+        models.import_files(layout, {})
+    with pytest.raises(StandaloneError, match="^MODEL_SOURCE_NOT_FOUND$"):
+        models.import_files(layout, {"unknown": one})
+
+    # One model only: the other remains missing, target gets the manifest filename.
+    models.import_files(layout, {"ai1": one})
+    assert states(layout) == {"ai1": "ready", "ai2": "missing"}
+    assert (layout.models / FILES["ai1"][0]).read_bytes() == FILES["ai1"][1]
+    assert one.read_bytes() == FILES["ai1"][1]
+
+    # Source equal to the destination file itself is refused without overwriting it.
+    target_one = layout.models / FILES["ai1"][0]
+    with pytest.raises(StandaloneError, match="^MODEL_SOURCE_NOT_FOUND$"):
+        models.import_files(layout, {"ai1": target_one})
+    assert target_one.read_bytes() == FILES["ai1"][1]
+
+    # Right size, wrong bytes: refused with MODEL_DIGEST_MISMATCH and original file stays intact.
+    bad_bytes = b"Z" * len(FILES["ai2"][1])
+    bad_two = src / "bad-ai2.bin"
+    bad_two.write_bytes(bad_bytes)
+    with pytest.raises(StandaloneError, match="^MODEL_DIGEST_MISMATCH$"):
+        models.import_files(layout, {"ai2": bad_two})
+    assert states(layout) == {"ai1": "ready", "ai2": "missing"}
+    assert not list(layout.models.glob("*.import"))
+    assert bad_two.read_bytes() == bad_bytes
+
+    # Both models with arbitrary source filenames.
+    target_one.unlink()
+    models.import_files(layout, {"ai1": one, "ai2": two})
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
+    assert [item["state"] for item in models.state(layout, verify=True)["models"]] == [
+        "ready",
+        "ready",
+    ]
+    assert one.read_bytes() == FILES["ai1"][1]
+    assert two.read_bytes() == FILES["ai2"][1]
+
+
+def test_cli_models_import_files_and_scan(
+    layout: Layout,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from cv_api.standalone import cli
+
+    assert "models-find" not in cli.COMMANDS
+    common = ["--payload", str(layout.payload), "--data", str(layout.data)]
+
+    folder = tmp_path / "dir=with=equals"
+    folder.mkdir()
+    src = folder / "model=v1.gguf"
+    src.write_bytes(FILES["ai1"][1])
+
+    assert cli.main(["models-import-files", *common, "--file", f"ai1={src}"]) == 0
+    imported = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert {item["role"]: item["state"] for item in imported["models"]} == {
+        "ai1": "ready",
+        "ai2": "missing",
+    }
+
+    for bad_args in [
+        [],
+        ["--file", "ai1"],
+        ["--file", f"={src}"],
+        ["--file", "ai1="],
+        ["--file", f"ai1={src}", "--file", f"ai1={src}"],
+    ]:
+        assert cli.main(["models-import-files", *common, *bad_args]) == 3
+        assert capsys.readouterr().err.strip() == "MODEL_SOURCE_NOT_FOUND"
+
+    # Never touch real drives when exercising the models-scan CLI entry point.
+    def fake_scan(_layout: Layout) -> dict[str, Any]:
+        return {"found": [{"role": "ai2", "path": str(src)}], "folders": 3}
+
+    monkeypatch.setattr(models, "scan", fake_scan)
+    assert cli.main(["models-scan", *common]) == 0
+    scanned = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert scanned == {"found": [{"role": "ai2", "path": str(src)}], "folders": 3}

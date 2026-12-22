@@ -36,6 +36,23 @@ export type ModelsDone = {
   result: ModelsStatus | null;
 };
 
+export type ModelsFound = {
+  role: string;
+  path: string;
+};
+
+export type ScanProgress = {
+  place: string;
+  folders: number;
+  found: number;
+};
+
+export type ScanDone = {
+  ok: boolean;
+  code: string | null;
+  result: { found: ModelsFound[]; folders: number } | null;
+};
+
 type TauriCore = {
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 };
@@ -72,37 +89,76 @@ async function call<T>(
   }
 }
 
+async function listenPair(
+  progressEvent: string,
+  doneEvent: string,
+  onProgress: (payload: unknown) => void,
+  onDone: (payload: unknown) => void,
+): Promise<() => void> {
+  const shell = tauri();
+  if (!shell) return () => undefined;
+  const stops = await Promise.all([
+    shell.event.listen(progressEvent, (event) => {
+      onProgress(event.payload);
+    }),
+    shell.event.listen(doneEvent, (event) => {
+      onDone(event.payload);
+    }),
+  ]);
+  return () => {
+    stops.forEach((stop) => {
+      stop();
+    });
+  };
+}
+
 export const modelsClient = {
   status: (verify = false) => call<ModelsStatus>("models_status", { verify }),
+  // removed with the panel change
   find: () => call<{ packs: string[] }>("models_find"),
+  scan: () => call<null>("models_scan"),
+  cancelScan: () => call<null>("models_scan_cancel"),
   importFrom: (folder: string) => call<null>("models_import", { folder }),
+  importFiles: (found: readonly ModelsFound[]) => {
+    const files: Record<string, string> = {};
+    for (const item of found) files[item.role] = item.path;
+    return call<null>("models_import_files", { files });
+  },
   download: () => call<null>("models_download"),
   cancel: () => call<null>("models_cancel"),
-  async listen(
+  listen: (
     onProgress: (progress: ModelsProgress) => void,
     onDone: (done: ModelsDone) => void,
-  ): Promise<() => void> {
-    const shell = tauri();
-    if (!shell) return () => undefined;
-    const stops = await Promise.all([
-      shell.event.listen("models-progress", (event) => {
-        onProgress(event.payload as ModelsProgress);
-      }),
-      shell.event.listen("models-done", (event) => {
-        onDone(event.payload as ModelsDone);
-      }),
-    ]);
-    return () => {
-      stops.forEach((stop) => {
-        stop();
-      });
-    };
-  },
+  ): Promise<() => void> =>
+    listenPair(
+      "models-progress",
+      "models-done",
+      (payload) => {
+        onProgress(payload as ModelsProgress);
+      },
+      (payload) => {
+        onDone(payload as ModelsDone);
+      },
+    ),
+  listenScan: (
+    onProgress: (progress: ScanProgress) => void,
+    onDone: (done: ScanDone) => void,
+  ): Promise<() => void> =>
+    listenPair(
+      "models-scan-progress",
+      "models-scan-done",
+      (payload) => {
+        onProgress(payload as ScanProgress);
+      },
+      (payload) => {
+        onDone(payload as ScanDone);
+      },
+    ),
 };
 
 const ROLES: Readonly<Record<string, string>> = {
-  ai1: "AI 1 · đọc CV và đề xuất mức (Qwen3.5 4B)",
-  ai2: "AI 2 · kiểm tra căn cứ trích dẫn (LiquidAI d1 3B)",
+  ai1: "AI 1 · trích dẫn và giải thích (Qwen3.5 4B)",
+  ai2: "AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)",
 };
 
 export function roleLabel(role: string): string {
@@ -114,12 +170,13 @@ export function gigabytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(2).replace(".", ",")} GB`;
 }
 
-export function stateLabel(item: ModelItem): string {
-  if (item.state === "ready") return "Đã có";
+export function stateLabel(item: ModelItem, found = false): string {
+  if (item.state === "ready") return "Đã cài";
   if (item.state === "damaged") return "Tệp hỏng, cần tải hoặc nhập lại";
+  if (found) return "Có trên máy, chưa đưa vào phần mềm";
   if (item.partial_bytes > 0)
     return `Tải dở ${String(percent(item.partial_bytes, item.bytes))}%`;
-  return "Chưa có";
+  return "Chưa cài";
 }
 
 export function percent(done: number, total: number): number {
@@ -174,6 +231,19 @@ export function progressShare(progress: ModelsProgress): string {
   return `${String(percent(progress.done, progress.total))}%`;
 }
 
+/** Which drive is being scanned now, without any folder path. */
+export function scanLabel(progress: ScanProgress): string {
+  const drive = progress.place.replace(/[\\/]+$/u, "");
+  return drive ? `Đang quét ổ ${drive}…` : "Đang quét các ổ đĩa…";
+}
+
+/** After a drive scan ends: how many of the missing models were found on this machine. */
+export function scanMessage(found: number, missing: number): string {
+  if (found <= 0) return "Không thấy mô hình nào trên các ổ đĩa của máy.";
+  if (found >= missing) return "Đã tìm thấy đủ mô hình trên máy.";
+  return `Tìm thấy ${String(found)} trong ${String(missing)} mô hình còn thiếu. Phần còn lại cần tải về.`;
+}
+
 /** After a check of every file (`status(true)`): what it found, in a sentence. */
 export function verifiedMessage(status: ModelsStatus): string {
   const damaged = status.models.filter((item) => item.state === "damaged");
@@ -210,6 +280,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
+  MODELS_SCAN_BUSY: "Đang quét máy rồi.",
+  MODELS_SCAN_CANCELLED: "Đã dừng quét.",
 };
 
 export function modelMessage(code: string | null): string {
