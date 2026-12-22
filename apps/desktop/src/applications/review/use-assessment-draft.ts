@@ -225,6 +225,18 @@ export function useAssessmentDraft(
       appliedProposal !== null ||
       Object.values(overrideReasons).some((text) => text.trim() !== ""));
 
+  // Warn before closing or reloading the window while manual scoring changes are unsaved.
+  useEffect(() => {
+    if (!dirty || typeof window === "undefined") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty]);
+
   return {
     repository: repository.current,
     context,

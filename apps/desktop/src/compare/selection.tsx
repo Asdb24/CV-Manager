@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReportRow } from "@cv/api-client/report";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import type { RowSelection } from "../reports/table";
 import {
   compareHash,
@@ -9,7 +9,6 @@ import {
   refusalText,
   selectionBlock,
 } from "./model";
-import "./style.css";
 
 /**
  * The rows ticked for comparison among `rows`. A row that is no longer listed drops out, so
@@ -58,7 +57,7 @@ export function CompareBar({
   chosen: readonly ReportRow[];
   clear: () => void;
   /** Why the last row ticked could not join (useCompareSelection's `refused`). */
-  refused?: string | null;
+  refused?: string | null | undefined;
 }) {
   const count = chosen.length;
   const ready = count >= MIN_COMPARED;
@@ -67,8 +66,15 @@ export function CompareBar({
     chosen.map((row) => row.application_id),
   )}`;
   return (
-    <div className="compare-bar" role="group" aria-label="So sánh hồ sơ">
-      <p className="compare-bar-hint" aria-live="polite">
+    <div
+      className="mt-2 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-card)] border border-border bg-muted/65 px-4 py-3"
+      role="group"
+      aria-label="So sánh hồ sơ"
+    >
+      <p
+        className="m-0 flex-[1_1_18rem] text-sm text-muted-foreground"
+        aria-live="polite"
+      >
         {count === 0
           ? `Đánh dấu ${String(MIN_COMPARED)}–${String(MAX_COMPARED)} hồ sơ cùng vị trí và cùng phiên bản bộ tiêu chí để so sánh.`
           : `Đã chọn ${String(count)}/${String(MAX_COMPARED)} hồ sơ${ready ? "." : `, chọn thêm ít nhất ${String(MIN_COMPARED - count)} hồ sơ.`}`}

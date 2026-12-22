@@ -1,5 +1,12 @@
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconInfoCircle, IconUsers } from "@tabler/icons-react";
+import { Button } from "@cv/ui/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from "@cv/ui/components/ui/card";
 import { CompareBar, useCompareSelection } from "./compare/selection";
 import { ReportTable } from "./reports/table";
 import { useReportRows } from "./reports/use-rows";
@@ -16,57 +23,91 @@ export function ReviewStart({
   const { chosen, select, refused, clear } = useCompareSelection(
     state.kind === "ready" ? state.rows : [],
   );
+
   return (
-    // The reports panel class: the table needs more width than a text panel.
     <section
-      className="paper-panel report-rows"
+      data-cv-screen=""
       aria-label="Chọn hồ sơ để đánh giá"
+      className="space-y-3"
     >
-      <h2>Chọn hồ sơ ứng tuyển để đánh giá</h2>
-      <p>
-        Bấm “Mở đánh giá” ở hồ sơ cần chấm. Màn hình đánh giá đặt CV bên cạnh
-        bảng chấm theo tiêu chí và đề xuất AI.
-      </p>
-      {state.kind === "loading" && (
-        <p role="status" className="detail-muted">
-          Đang tải hồ sơ ứng tuyển…
-        </p>
-      )}
-      {state.kind === "failed" && (
-        <div role="alert" className="report-failure">
-          <p>{state.message}</p>
-          <Button variant="outline" onClick={retry}>
-            Thử lại
+      <Card>
+        <CardHeader className="flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+              Chọn hồ sơ ứng tuyển để đánh giá
+            </h2>
+            <CardDescription className="mt-1">
+              Bấm “Mở đánh giá” ở hồ sơ cần chấm. Màn hình đánh giá đặt CV bên
+              cạnh bảng chấm theo tiêu chí và đề xuất AI.
+            </CardDescription>
+          </div>
+          <Button variant="outline" onClick={openCandidates}>
+            <IconUsers className="size-4" aria-hidden="true" />
+            Mở danh sách ứng viên
           </Button>
-        </div>
-      )}
-      {state.kind === "ready" &&
-        (state.rows.length === 0 ? (
-          <p className="detail-muted">
-            Chưa có hồ sơ ứng tuyển nào. Tạo hồ sơ ứng tuyển từ trang của ứng
-            viên.
+        </CardHeader>
+
+        <CardContent className="space-y-3.5">
+          {state.kind === "loading" && (
+            <p
+              role="status"
+              className="m-0 rounded-[var(--radius)] border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
+            >
+              Đang tải hồ sơ ứng tuyển…
+            </p>
+          )}
+
+          {state.kind === "failed" && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
+            >
+              <p className="m-0 text-sm font-medium text-destructive-soft-fg">
+                {state.message}
+              </p>
+              <Button variant="outline" onClick={retry}>
+                Thử lại
+              </Button>
+            </div>
+          )}
+
+          {state.kind === "ready" &&
+            (state.rows.length === 0 ? (
+              <p className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground">
+                Chưa có hồ sơ ứng tuyển nào. Tạo hồ sơ ứng tuyển từ trang của
+                ứng viên.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {state.rows.length >= 2 && (
+                  <CompareBar chosen={chosen} clear={clear} refused={refused} />
+                )}
+                <ReportTable
+                  rows={state.rows}
+                  showPosition
+                  label="Hồ sơ ứng tuyển có thể đánh giá"
+                  select={state.rows.length >= 2 ? select : undefined}
+                />
+              </div>
+            ))}
+
+          <p className="m-0 text-sm text-muted-foreground">
+            Cũng có thể mở mục Ứng viên, chọn ứng viên rồi mở hồ sơ ứng tuyển.
           </p>
-        ) : (
-          <>
-            {state.rows.length >= 2 && (
-              <CompareBar chosen={chosen} clear={clear} refused={refused} />
-            )}
-            <ReportTable
-              rows={state.rows}
-              showPosition
-              label="Hồ sơ ứng tuyển có thể đánh giá"
-              select={state.rows.length >= 2 ? select : undefined}
+
+          <div className="flex items-start gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground">
+            <IconInfoCircle
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
             />
-          </>
-        ))}
-      <p>Cũng có thể mở mục Ứng viên, chọn ứng viên rồi mở hồ sơ ứng tuyển.</p>
-      <Button variant="outline" onClick={openCandidates}>
-        Mở danh sách ứng viên
-      </Button>
-      <p className="comparison-footnote">
-        Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
-        không được tính là 0 và kết quả đánh giá không tự chuyển giai đoạn.
-      </p>
+            <p className="m-0">
+              Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa
+              rõ” không được tính là 0 và kết quả đánh giá không tự chuyển giai
+              đoạn.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
     </section>
   );
 }

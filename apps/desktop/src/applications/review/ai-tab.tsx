@@ -4,14 +4,15 @@ import type {
   AssessmentContext,
 } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { IconCpu } from "@tabler/icons-react";
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from "@cv/ui/reference/components/ui/accordion";
-import { Badge } from "@cv/ui/reference/components/ui/badge";
-import { Button } from "@cv/ui/reference/components/ui/button";
+} from "@cv/ui/components/ui/accordion";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
 import type { PdfTarget } from "../../documents/client";
 import { PdfFacts } from "../../documents/facts";
 import { PdfViewer } from "../../documents/viewer";
@@ -121,7 +122,7 @@ function AiWaitTime({ since }: { since: string }) {
     };
   }, []);
   return (
-    <p aria-live="off">
+    <p aria-live="off" className="tabular-nums">
       Thường mất 3–5 phút
       {Number.isNaN(start) ? "." : ` · đã chờ ${formatElapsed(now - start)}`}
     </p>
@@ -172,13 +173,19 @@ export function AiTab({
     proposal?.criteria.filter((item) => item.probabilities !== null) ?? [];
 
   return (
-    <section className="ai-proposal-panel" aria-label="Đề xuất AI">
-      <header className="ai-proposal-header">
-        <div className="ai-proposal-title-group">
-          <LevelHeading level={headingLevel} className="ai-proposal-title">
+    <section
+      className="relative grid min-w-0 grid-cols-1 gap-3"
+      aria-label="Đề xuất AI"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid min-w-0 flex-[1_1_14rem] gap-1">
+          <LevelHeading
+            level={headingLevel}
+            className="m-0 text-[0.9375rem] font-bold leading-[1.35] text-foreground [overflow-wrap:anywhere]"
+          >
             Đề xuất AI
           </LevelHeading>
-          <p className="ai-proposal-disclaimer">
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
             Đề xuất của AI chỉ để tham khảo; nhân viên quyết định mức cuối cùng.
           </p>
         </div>
@@ -192,29 +199,33 @@ export function AiTab({
             void ai.run();
           }}
         >
+          <IconCpu className="size-4" aria-hidden="true" />
           {runLabel}
         </Button>
       </header>
 
       {reviewFirst && editable && ai.rubricReady && (
-        <p className="ai-proposal-note" role="note">
+        <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
           {proposal !== null
             ? "Chưa dùng được đề xuất AI vì CV chưa có dữ kiện nào được duyệt, mà mỗi mức cần ít nhất một dữ kiện làm căn cứ. Duyệt dữ kiện ở mục “Dữ kiện trong CV” trước, rồi chạy lại AI để AI gắn căn cứ cho từng mức."
             : "Nên duyệt dữ kiện ở mục “Dữ kiện trong CV” trước khi chạy AI. Mỗi mức cần ít nhất một dữ kiện đã duyệt làm căn cứ, nên đề xuất chạy khi chưa duyệt sẽ không dùng được."}
         </p>
       )}
 
+      {/* Keep the live region in the accessibility tree while empty so screen readers announce what appears in it. */}
       <div
         ref={liveRegion}
         aria-live="polite"
         tabIndex={-1}
-        className="ai-proposal-live"
+        className="empty:absolute empty:size-px empty:overflow-hidden empty:[clip-path:inset(50%)] focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {ai.requesting && state !== "running" && (
-          <p className="ai-proposal-note">Đang gửi yêu cầu cho AI…</p>
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
+            Đang gửi yêu cầu cho AI…
+          </p>
         )}
         {state === "running" && (
-          <div className="ai-proposal-status ai-proposal-status-running">
+          <div className="grid gap-1 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_45%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_65%,var(--card))] px-3.5 py-3 text-foreground [&_p]:m-0 [&_p]:text-[0.8125rem] [&_p]:text-foreground">
             <strong>AI đang đánh giá…</strong>
             {ai.busy !== null && (
               <p>
@@ -241,19 +252,21 @@ export function AiTab({
         {state !== "running" &&
           !ai.checkingModels &&
           ai.readinessNote !== null && (
-            <p className="ai-proposal-note">{readinessText}</p>
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
+              {readinessText}
+            </p>
           )}
         {state !== "running" &&
           ai.finished === "proposal" &&
           proposal !== null && (
-            <p className="ai-proposal-note">
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
               AI đã đề xuất xong lúc {formatTimestamp(proposal.created_at)}. Tóm
               tắt ở bên dưới; đề xuất cho từng tiêu chí ở tab Chấm điểm, nơi
               nhân viên quyết định mức.
             </p>
           )}
         {state !== "running" && ai.finished === "screening" && (
-          <p className="ai-proposal-note">
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
             Lượt sàng lọc không còn giữ AI cho hồ sơ này. Bạn có thể chạy đề
             xuất AI theo bộ tiêu chí của hồ sơ.
           </p>
@@ -261,7 +274,10 @@ export function AiTab({
       </div>
 
       {state === "unavailable" && (
-        <div className="ai-proposal-status" role="note">
+        <div
+          className="grid gap-1 rounded-[var(--radius)] border border-border bg-muted px-3.5 py-3 text-foreground [&_p]:m-0 [&_p]:text-[0.8125rem] [&_p]:text-muted-foreground"
+          role="note"
+        >
           <strong>AI chưa khả dụng</strong>
           <p>
             {unavailableMessage(ai.unavailableReason)} Bạn vẫn có thể chấm thủ
@@ -272,7 +288,7 @@ export function AiTab({
 
       {state === "failed" && (
         <div
-          className="ai-proposal-status ai-proposal-status-error"
+          className="grid gap-1 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_40%,var(--border))] bg-destructive-soft px-3.5 py-3 text-destructive-soft-fg [&_p]:m-0 [&_p]:text-[0.8125rem] [&_p]:text-destructive-soft-fg [&_strong]:text-destructive-soft-fg"
           role="alert"
         >
           <strong>Chạy đề xuất AI không thành công</strong>
@@ -281,15 +297,18 @@ export function AiTab({
       )}
 
       {ai.notice && (
-        <p role="alert" className="application-feedback ai-proposal-notice">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {ai.notice}
         </p>
       )}
 
       {proposal !== null && (
-        <div className="ai-proposal-body">
-          <div className="ai-proposal-meta-row">
-            <p className="ai-proposal-meta">
+        <div className="grid min-w-0 grid-cols-1 gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
               Tạo lúc{" "}
               <time dateTime={proposal.created_at}>
                 {formatTimestamp(proposal.created_at)}
@@ -298,14 +317,15 @@ export function AiTab({
                 ` · ${String(proposal.rejected_quotes)} trích dẫn không khớp CV đã bị loại`}
             </p>
             {ai.stale && (
-              <Badge variant="outline" className="ai-stale-badge">
-                Đề xuất từ lần chạy trước
-              </Badge>
+              <Badge variant="warning">Đề xuất từ lần chạy trước</Badge>
             )}
           </div>
 
           {sourceNotice !== null && (
-            <p className="ai-proposal-note" role="note">
+            <p
+              className="m-0 text-[0.8125rem] text-muted-foreground"
+              role="note"
+            >
               {sourceNotice}
             </p>
           )}
@@ -313,12 +333,12 @@ export function AiTab({
           <Accordion
             type="multiple"
             defaultValue={["summary", "verify", "questions"]}
-            className="ai-sections"
+            className="grid gap-2.5"
           >
             <AccordionItem value="summary">
               <AccordionTrigger>Tóm tắt</AccordionTrigger>
               <AccordionContent>
-                <p>
+                <p className="m-0">
                   {redact(proposal.summary_vi) || "Chưa có nội dung tóm tắt."}
                 </p>
               </AccordionContent>
@@ -329,13 +349,13 @@ export function AiTab({
               </AccordionTrigger>
               <AccordionContent>
                 {proposal.verify_items_vi.length > 0 ? (
-                  <ul>
+                  <ul className="m-0 grid gap-1.5 ps-5">
                     {proposal.verify_items_vi.map((item, index) => (
                       <li key={`${String(index)}-${item}`}>{redact(item)}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="application-help">
+                  <p className="m-0 text-[0.8125rem] text-muted-foreground">
                     Chưa có mục cần xác minh thêm.
                   </p>
                 )}
@@ -347,13 +367,13 @@ export function AiTab({
               </AccordionTrigger>
               <AccordionContent>
                 {proposal.interview_questions_vi.length > 0 ? (
-                  <ul>
+                  <ul className="m-0 grid gap-1.5 ps-5">
                     {proposal.interview_questions_vi.map((item, index) => (
                       <li key={`${String(index)}-${item}`}>{redact(item)}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="application-help">
+                  <p className="m-0 text-[0.8125rem] text-muted-foreground">
                     Chưa có gợi ý câu hỏi phỏng vấn.
                   </p>
                 )}
@@ -364,56 +384,82 @@ export function AiTab({
                 <AccordionTrigger>
                   Phân bố xác suất các mức 1–5
                 </AccordionTrigger>
-                <AccordionContent>
-                  <p className="application-help">
+                <AccordionContent className="grid gap-2">
+                  <p className="m-0 text-[0.8125rem] text-muted-foreground">
                     Dấu ✓ đánh dấu mức AI chọn cho từng tiêu chí.
                   </p>
-                  <table
-                    className="ai-prob-table"
-                    aria-label="Xác suất các mức theo tiêu chí"
+                  <div
+                    className="max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Xác suất các mức theo tiêu chí, có thể cuộn ngang"
                   >
-                    <thead>
-                      <tr>
-                        <th scope="col">Tiêu chí</th>
-                        {PROBABILITY_LEVELS.map((lvl) => (
-                          <th key={lvl} scope="col">
-                            Mức {lvl}
+                    <table
+                      className="w-full border-collapse text-[0.8125rem]"
+                      aria-label="Xác suất các mức theo tiêu chí"
+                    >
+                      <thead>
+                        <tr>
+                          <th
+                            scope="col"
+                            className="border-b border-border px-2 py-1.5 text-left align-middle font-semibold text-muted-foreground"
+                          >
+                            Tiêu chí
                           </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {withProbabilities.map((item) => {
-                        const title =
-                          titles.get(item.criterion_key) ?? item.criterion_key;
-                        return (
-                          <tr key={item.criterion_key}>
-                            <th scope="row">{title}</th>
-                            {PROBABILITY_LEVELS.map((lvl) => {
-                              const raw = item.probabilities?.[lvl] ?? 0;
-                              const text = formatPercent(raw);
-                              // Bold alone is not read out: the name and a mark say it too.
-                              const chosen =
-                                item.level !== null &&
-                                String(item.level) === lvl;
-                              return (
-                                <td
-                                  key={lvl}
-                                  aria-label={`${title}, mức ${lvl}: ${text}${chosen ? " (AI chọn)" : ""}`}
-                                  className={
-                                    chosen ? "ai-prob-chosen" : undefined
-                                  }
-                                >
-                                  {text}
-                                  {chosen && <span aria-hidden="true"> ✓</span>}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                          {PROBABILITY_LEVELS.map((lvl) => (
+                            <th
+                              key={lvl}
+                              scope="col"
+                              className="border-b border-border px-2 py-1.5 text-right align-middle font-semibold whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
+                              Mức {lvl}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {withProbabilities.map((item) => {
+                          const title =
+                            titles.get(item.criterion_key) ??
+                            item.criterion_key;
+                          return (
+                            <tr key={item.criterion_key}>
+                              <th
+                                scope="row"
+                                className="border-b border-border px-2 py-1.5 text-left align-middle font-medium text-foreground"
+                              >
+                                {title}
+                              </th>
+                              {PROBABILITY_LEVELS.map((lvl) => {
+                                const raw = item.probabilities?.[lvl] ?? 0;
+                                const text = formatPercent(raw);
+                                // Bold alone is not read out: the name and a mark say it too.
+                                const chosen =
+                                  item.level !== null &&
+                                  String(item.level) === lvl;
+                                return (
+                                  <td
+                                    key={lvl}
+                                    aria-label={`${title}, mức ${lvl}: ${text}${chosen ? " (AI chọn)" : ""}`}
+                                    className={
+                                      chosen
+                                        ? "border-b border-border px-2 py-1.5 text-right align-middle font-mono font-bold whitespace-nowrap text-[var(--brand-text)] tabular-nums"
+                                        : "border-b border-border px-2 py-1.5 text-right align-middle font-mono whitespace-nowrap tabular-nums"
+                                    }
+                                  >
+                                    {text}
+                                    {chosen && (
+                                      <span aria-hidden="true"> ✓</span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </AccordionContent>
               </AccordionItem>
             )}

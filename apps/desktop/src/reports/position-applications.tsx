@@ -1,5 +1,5 @@
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { Button } from "@cv/ui/components/ui/button";
 import { CompareBar, useCompareSelection } from "../compare/selection";
 import { ReportTable } from "./table";
 import { useReportRows } from "./use-rows";
@@ -20,16 +20,24 @@ export function PositionApplications({
   );
 
   return (
-    <section className="staff-job-section report-position-applications">
-      <h3>Hồ sơ gắn với vị trí</h3>
+    <section
+      data-cv-screen=""
+      className="staff-job-section flex min-w-0 flex-col gap-3"
+    >
+      <h3 className="m-0 text-base font-semibold text-foreground">
+        Hồ sơ gắn với vị trí
+      </h3>
       {state.kind === "loading" && (
-        <p role="status" className="detail-muted">
+        <p role="status" className="m-0 text-sm text-muted-foreground">
           Đang tải hồ sơ ứng tuyển…
         </p>
       )}
       {state.kind === "failed" && (
-        <div role="alert" className="report-failure">
-          <p>{state.message}</p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-destructive/35 bg-destructive-soft px-4 py-3.5 text-destructive-soft-fg"
+        >
+          <p className="m-0 text-sm font-medium">{state.message}</p>
           <Button variant="outline" onClick={retry}>
             Thử lại
           </Button>
@@ -37,7 +45,7 @@ export function PositionApplications({
       )}
       {state.kind === "ready" &&
         (state.rows.length === 0 ? (
-          <p className="detail-muted">
+          <p className="m-0 text-sm text-muted-foreground">
             Chưa có hồ sơ ứng tuyển nào vào vị trí này. Tạo hồ sơ ứng tuyển từ
             trang của ứng viên.
           </p>

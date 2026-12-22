@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { IconCpu } from "@tabler/icons-react";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@cv/ui/reference/components/ui/tabs";
-import { TooltipProvider } from "@cv/ui/reference/components/ui/tooltip";
+} from "@cv/ui/components/ui/tabs";
+import { TooltipProvider } from "@cv/ui/components/ui/tooltip";
 import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { AiQuoteViewer, AiTab } from "./ai-tab";
@@ -48,25 +49,28 @@ function ProposalStrip({
   if (proposal === null && bound === null) return null;
   const busy = !editable || review.saving;
   return (
-    <div className="proposal-strip">
-      <p className="proposal-strip-text">
-        {proposal !== null ? (
-          <>
-            Đề xuất AI lúc{" "}
-            <time dateTime={proposal.created_at}>
-              {formatTimestamp(proposal.created_at)}
-            </time>
-            {ai.stale ? " · từ lần chạy trước" : ""}. Chỉ để tham khảo.
-          </>
-        ) : (
-          "Đang gắn một đề xuất AI."
-        )}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_65%,var(--card))] px-3 py-2.5">
+      <p className="m-0 inline-flex flex-[1_1_14rem] items-center gap-2 text-[0.8125rem] font-semibold text-accent-foreground">
+        <IconCpu className="size-4 shrink-0" aria-hidden="true" />
+        <span>
+          {proposal !== null ? (
+            <>
+              Đề xuất AI lúc{" "}
+              <time dateTime={proposal.created_at}>
+                {formatTimestamp(proposal.created_at)}
+              </time>
+              {ai.stale ? " · từ lần chạy trước" : ""}. Chỉ để tham khảo.
+            </>
+          ) : (
+            "Đang gắn một đề xuất AI."
+          )}
+        </span>
       </p>
-      <div className="proposal-strip-actions">
+      <div className="flex flex-wrap gap-1.5">
         {proposal !== null && ai.rubricReady && (
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={busy || reviewFirst}
             onClick={() => {
@@ -79,7 +83,7 @@ function ProposalStrip({
         {bound !== null && (
           <Button
             type="button"
-            size="xs"
+            size="sm"
             variant="ghost"
             disabled={busy}
             onClick={review.clearApplied}
@@ -89,7 +93,10 @@ function ProposalStrip({
         )}
       </div>
       {bound !== null && proposal !== null && bound.id !== proposal.id && (
-        <p className="proposal-strip-note" role="note">
+        <p
+          className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
+          role="note"
+        >
           Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để gắn
           đề xuất đang hiện, hoặc chọn “Bỏ gắn đề xuất AI”.
         </p>
@@ -118,7 +125,7 @@ function ScoreTab({
   if (context.unavailable_reason)
     return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
   return (
-    <div className="score-tab">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       {context.archived && (
         <p role="status">
           Hồ sơ ứng tuyển đã lưu trữ. Bạn vẫn xem được lịch sử đánh giá nhưng
@@ -127,8 +134,11 @@ function ScoreTab({
       )}
       {reviewFirst &&
         (onOpenFacts ? (
-          <div role="status" className="assessment-review-first">
-            <p>
+          <div
+            role="status"
+            className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning"
+          >
+            <p className="m-0 flex-[1_1_16rem]">
               {unreviewedText(shownFacts)} Xác nhận dữ kiện ở tab{" "}
               <strong>Dữ kiện</strong>, rồi chọn chúng làm căn cứ khi chấm.
             </p>
@@ -142,7 +152,10 @@ function ScoreTab({
             </Button>
           </div>
         ) : (
-          <p role="status" className="assessment-review-first">
+          <p
+            role="status"
+            className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning"
+          >
             {unreviewedText(shownFacts)} Mở{" "}
             <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện trước,
             rồi chọn chúng làm căn cứ khi chấm.
@@ -155,11 +168,17 @@ function ScoreTab({
         reviewFirst={reviewFirst}
       />
       {ai.quotes.notice && (
-        <p role="alert" className="application-feedback">
+        <p
+          role="alert"
+          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+        >
           {ai.quotes.notice}
         </p>
       )}
-      <ol className="criterion-list" aria-label="Tiêu chí chấm">
+      <ol
+        className="m-0 grid min-w-0 list-none grid-cols-1 gap-2.5 p-0 pb-3"
+        aria-label="Tiêu chí chấm"
+      >
         {context.criteria.map((criterion) => (
           <CriterionRow
             key={criterion.key}
@@ -172,7 +191,7 @@ function ScoreTab({
           />
         ))}
       </ol>
-      <p className="application-help">
+      <p className="m-0 text-[0.8125rem] text-muted-foreground">
         Khuyến nghị chỉ để tham khảo. Nhân viên quyết định giai đoạn tuyển dụng.
       </p>
       <ScoreBar context={context} review={review} editable={editable} />
@@ -197,6 +216,7 @@ export function AssessmentPanel({
   integrityCount = 0,
   openIntegrity = 0,
   shownFacts = null,
+  onDirtyChange,
 }: {
   session: MemorySessionState;
   applicationId: string;
@@ -215,6 +235,8 @@ export function AssessmentPanel({
   openIntegrity?: number;
   /** How many facts the "Dữ kiện" tab lists (the CV the host shows); null: unknown. */
   shownFacts?: number | null;
+  /** Notifies the host screen when the manual scoring draft has unsaved changes. */
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
@@ -233,6 +255,10 @@ export function AssessmentPanel({
   const hasIntegrity = !!integrity;
 
   useEffect(() => {
+    onDirtyChange?.(review.dirty);
+  }, [onDirtyChange, review.dirty]);
+
+  useEffect(() => {
     if (openIntegrity === 0 || !hasIntegrity) return;
     setTab("integrity");
     const frame = requestAnimationFrame(() => {
@@ -245,8 +271,14 @@ export function AssessmentPanel({
 
   if (!context)
     return (
-      <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
-        <LevelHeading level={headingLevel} className="assessment-heading">
+      <section
+        className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
+        aria-label="Đánh giá hồ sơ"
+      >
+        <LevelHeading
+          level={headingLevel}
+          className="mt-0 mb-3 text-base font-semibold leading-[1.4] text-foreground"
+        >
           Đánh giá
         </LevelHeading>
         <p role="status">{review.message ?? "Đang đọc đánh giá…"}</p>
@@ -278,12 +310,15 @@ export function AssessmentPanel({
     value,
     forceMount: true as const,
     hidden: tab !== value,
-    className: "review-tab-panel",
+    className: "min-w-0 pt-3",
   });
 
   return (
     <TooltipProvider delayDuration={300}>
-      <section className="assessment-panel" aria-label="Đánh giá hồ sơ">
+      <section
+        className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
+        aria-label="Đánh giá hồ sơ"
+      >
         <LevelHeading level={headingLevel} className="sr-only">
           Đánh giá
         </LevelHeading>
@@ -292,14 +327,21 @@ export function AssessmentPanel({
           onValueChange={(value) => {
             setTab(value as Tab);
           }}
-          className="review-tabs"
+          className="min-w-0 gap-0"
         >
-          <TabsList variant="line" aria-label="Nội dung đánh giá hồ sơ">
+          <TabsList
+            variant="line"
+            aria-label="Nội dung đánh giá hồ sơ"
+            className="w-full min-w-0 flex-wrap justify-start gap-1 [&_[data-slot=cv-tabs-trigger]]:px-2.5 [&_[data-slot=cv-tabs-trigger]]:text-[0.8125rem]"
+          >
             <TabsTrigger value="score">
               Chấm điểm
               {review.dirty && (
                 <>
-                  <span className="review-tab-dot" aria-hidden="true" />
+                  <span
+                    className="ms-1.5 inline-block size-1.5 rounded-full bg-current align-middle forced-colors:bg-[CanvasText]"
+                    aria-hidden="true"
+                  />
                   <span className="sr-only"> (chưa lưu)</span>
                 </>
               )}

@@ -6,13 +6,13 @@ import {
   type CSSProperties,
 } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { StateNotice } from "@cv/ui";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { UiStateNotice } from "@cv/ui";
+import { Button } from "@cv/ui/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@cv/ui/reference/components/ui/tooltip";
+} from "@cv/ui/components/ui/tooltip";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import {
   formatMonth,
@@ -123,18 +123,25 @@ export function TimelineSection({
 }) {
   const redact = useRedact();
   const heading = (
-    <LevelHeading level={headingLevel} className="timeline-title">
+    <LevelHeading
+      level={headingLevel}
+      className="m-0 text-base font-bold text-foreground"
+    >
       {TIMELINE_TITLE}
     </LevelHeading>
   );
 
   function body() {
     if (state.kind === "loading")
-      return <p role="status">Đang dựng dòng thời gian…</p>;
+      return (
+        <p role="status" className="m-0">
+          Đang dựng dòng thời gian…
+        </p>
+      );
     if (state.kind === "failed")
       return (
-        <div role="alert" className="timeline-failed">
-          <p>{state.message}</p>
+        <div role="alert" className="grid justify-items-start gap-2">
+          <p className="m-0">{state.message}</p>
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             Thử lại
           </Button>
@@ -143,8 +150,10 @@ export function TimelineSection({
     const { report } = state;
     if (report.state === "unavailable")
       return (
-        <div className="timeline-failed">
-          <p role="status">{TIMELINE_UNAVAILABLE}</p>
+        <div className="grid justify-items-start gap-2">
+          <p role="status" className="m-0">
+            {TIMELINE_UNAVAILABLE}
+          </p>
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             Dựng lại
           </Button>
@@ -159,18 +168,28 @@ export function TimelineSection({
     return (
       <>
         {note && (
-          <p role="note" className="timeline-muted">
+          <p role="note" className="m-0 text-[0.8125rem] text-muted-foreground">
             {note}
           </p>
         )}
-        {summary && <p className="timeline-summary">{summary}</p>}
-        {omitted && <p className="timeline-muted">{omitted}</p>}
+        {summary && (
+          <p className="m-0 font-semibold text-foreground">{summary}</p>
+        )}
+        {omitted && (
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
+            {omitted}
+          </p>
+        )}
         {placed ? (
-          <div className="timeline-strip">
-            <div className="timeline-axis" aria-hidden="true">
+          <div className="grid gap-1.5 [--timeline-label:84px] [--timeline-lane:28px]">
+            <div
+              className="relative ms-[var(--timeline-label)] h-[1.1rem] font-mono text-xs text-muted-foreground tabular-nums"
+              aria-hidden="true"
+            >
               {placed.years.map(({ year, left }) => (
                 <span
                   key={year}
+                  className="absolute top-0 border-s border-border ps-0.5"
                   style={{ insetInlineStart: `${String(left)}%` }}
                 >
                   {year}
@@ -178,15 +197,19 @@ export function TimelineSection({
               ))}
             </div>
             {placed.rows.map((row) => (
-              <div key={row.kind} className="timeline-row" data-kind={row.kind}>
+              <div
+                key={row.kind}
+                className="grid grid-cols-[var(--timeline-label)_1fr] items-center"
+                data-kind={row.kind}
+              >
                 <span
-                  className="timeline-row-label"
+                  className="text-[0.8125rem] font-medium text-foreground"
                   title={SPAN_HINTS[row.kind]}
                 >
                   {SPAN_LABELS[row.kind]}
                 </span>
                 <ul
-                  className="timeline-track"
+                  className="relative m-0 h-[calc(var(--timeline-lanes,1)*var(--timeline-lane))] list-none rounded-[var(--radius-badge)] bg-muted p-0"
                   style={{ "--timeline-lanes": row.lanes } as CSSProperties}
                   aria-label={`${SPAN_LABELS[row.kind]}: ${SPAN_HINTS[row.kind]}`}
                 >
@@ -199,7 +222,7 @@ export function TimelineSection({
                       <li
                         key={`band-${String(index)}`}
                         aria-hidden="true"
-                        className="timeline-band"
+                        className="absolute inset-y-0 [background:repeating-linear-gradient(135deg,transparent_0_4px,color-mix(in_oklab,var(--foreground)_14%,transparent)_4px_6px)]"
                         data-code={item.code}
                         style={{
                           insetInlineStart: `${String(left)}%`,
@@ -210,7 +233,7 @@ export function TimelineSection({
                   {row.spans.map(({ item, left, width, lane }, index) => (
                     <li
                       key={`${item.quote}-${String(index)}`}
-                      className="timeline-slot"
+                      className="absolute h-[var(--timeline-lane)] px-[1px] py-[3px]"
                       style={{
                         insetInlineStart: `${String(left)}%`,
                         insetBlockStart: `calc(${String(lane)} * var(--timeline-lane))`,
@@ -221,7 +244,7 @@ export function TimelineSection({
                         <TooltipTrigger asChild>
                           <button
                             type="button"
-                            className="timeline-bar"
+                            className="relative block size-full min-h-0 min-w-1 cursor-pointer rounded-[3px] border border-transparent bg-[var(--timeline-bar)] p-0 [--timeline-bar:var(--primary)] after:absolute after:-inset-y-0.5 after:inset-x-0 after:content-[''] hover:not-disabled:bg-[var(--timeline-bar)] hover:not-disabled:text-inherit hover:not-disabled:brightness-[0.88] focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-default data-[approximate=true]:opacity-70 data-[kind=education]:[--timeline-bar:color-mix(in_oklab,var(--primary)_45%,var(--background))] data-[kind=other]:border-dashed data-[kind=other]:border-foreground data-[kind=other]:[--timeline-bar:var(--background)] data-[open=true]:[border-inline-end:3px_solid_var(--foreground)] forced-colors:border-[CanvasText] forced-colors:bg-[Highlight] forced-colors:data-[kind=other]:bg-[Canvas]"
                             data-kind={item.kind}
                             data-open={item.open_ended ? "true" : undefined}
                             data-approximate={
@@ -235,7 +258,10 @@ export function TimelineSection({
                             }}
                           />
                         </TooltipTrigger>
-                        <TooltipContent className="timeline-tip">
+                        <TooltipContent
+                          data-cv-screen=""
+                          className="grid max-w-[320px] gap-0.5 [overflow-wrap:anywhere]"
+                        >
                           <strong>{spanRange(item)}</strong>
                           <span>{redact(item.quote)}</span>
                         </TooltipContent>
@@ -245,36 +271,61 @@ export function TimelineSection({
                 </ul>
               </div>
             ))}
-            <p className="timeline-ends" aria-hidden="true">
+            <p
+              className="my-0 me-0 ms-[var(--timeline-label)] flex justify-between font-mono text-xs text-muted-foreground tabular-nums"
+              aria-hidden="true"
+            >
               <span>{formatMonth(placed.first)}</span>
               <span>{formatMonth(placed.last)}</span>
             </p>
           </div>
         ) : (
-          <p role="status">{TIMELINE_EMPTY}</p>
+          <p role="status" className="m-0">
+            {TIMELINE_EMPTY}
+          </p>
         )}
         {report.notes.length > 0 ? (
-          <ol className="timeline-notes" aria-label="Điểm có thể hỏi thêm">
+          <ol
+            className="m-0 grid list-none gap-2 p-0"
+            aria-label="Điểm có thể hỏi thêm"
+          >
             {report.notes.map((item, index) => (
-              <li key={`${item.code}-${String(index)}`} data-code={item.code}>
+              <li
+                key={`${item.code}-${String(index)}`}
+                data-code={item.code}
+                className="grid gap-0.5 border-s-2 border-border ps-2.5"
+              >
                 <strong>{NOTE_LABELS[item.code]}</strong>
                 <span>{item.text}</span>
               </li>
             ))}
           </ol>
         ) : (
-          placed && <p className="timeline-muted">{TIMELINE_NO_NOTES}</p>
+          placed && (
+            <p className="m-0 text-[0.8125rem] text-muted-foreground">
+              {TIMELINE_NO_NOTES}
+            </p>
+          )
         )}
-        {notesOmitted && <p className="timeline-muted">{notesOmitted}</p>}
-        <p className="timeline-muted">{TIMELINE_SOURCE}</p>
+        {notesOmitted && (
+          <p className="m-0 text-[0.8125rem] text-muted-foreground">
+            {notesOmitted}
+          </p>
+        )}
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          {TIMELINE_SOURCE}
+        </p>
       </>
     );
   }
 
   return (
-    <section className="timeline-section" aria-label={TIMELINE_TITLE}>
+    <section
+      className="mb-4 grid min-w-0 grid-cols-1 gap-2.5 border-b border-border pb-4"
+      aria-label={TIMELINE_TITLE}
+    >
       {heading}
-      <StateNotice kind="info" title={TIMELINE_NOTE} />
+      <UiStateNotice kind="info" title={TIMELINE_NOTE} />
       {body()}
     </section>
   );
