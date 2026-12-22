@@ -30,7 +30,10 @@ Hai lớp, mỗi lớp một việc:
 
 1. **Vỏ Rust (Tauri)** chỉ làm những việc Python không làm được: một bản duy nhất, Job Object, cửa
    sổ chờ và cửa sổ chính, chèn cấu hình client, bề mặt IPC tối thiểu, hộp thoại lỗi gốc của
-   Windows. Vỏ chỉ bật **một** tiến trình con.
+   Windows. Vỏ chỉ giữ **một** tiến trình con chạy suốt phiên (`python -m cv_api.standalone run`).
+   Ngoài ra vỏ bật tiến trình con riêng cho từng việc rồi để nó tự kết thúc: xem, kiểm, tìm, nhập
+   hoặc tải mô hình; tạo và kiểm bản sao lưu; ghi yêu cầu khôi phục, và chạy khôi phục ở lần mở kế
+   tiếp trước khi bật `run` (`apps/desktop/src-tauri/src/jobs.rs`, `models.rs`, `backups.rs`).
 2. **Lệnh `python -m cv_api.standalone run`** (Python riêng của ứng dụng, nằm trong wheel) giữ toàn
    bộ vòng đời: dựng và khởi động cụm PostgreSQL, tạo role, chạy migration, cấu hình cài đặt, sinh
    cấu hình API, bật API làm tiến trình con, theo dõi API và PostgreSQL, cấp bằng chứng thiết lập
@@ -515,7 +518,8 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 2. **Bản portable.** Chạy được trên một máy, nhưng thư mục dữ liệu không mang sang máy khác (kho tài
    liệu ghim theo NTFS, bí mật DPAPI theo người dùng). Đề nghị: làm sau bộ cài, và ghi rõ giới hạn
    này; hoặc hoãn hẳn.
-3. **Quên mật khẩu quản trị viên.** Hiện không có đường đặt lại. Đề nghị: lệnh đặt lại cục bộ do vỏ
+3. **Quên mật khẩu quản trị viên.** Từ migration 0062, một quản trị viên khác đặt lại được. Nơi chỉ
+   có một quản trị viên thì vẫn không có đường đặt lại. Đề nghị: lệnh đặt lại cục bộ do vỏ
    gọi (migration mới, ghi nhật ký kiểm toán, đóng mọi phiên), dựa trên nguyên tắc tài khoản Windows
    là chủ dữ liệu; hoặc ghi rõ là không khôi phục được.
 4. **Giấy phép**: mô hình d1-3B (LFM) và DLL CUDA của NVIDIA không do dự án phân phối (người dùng tự
