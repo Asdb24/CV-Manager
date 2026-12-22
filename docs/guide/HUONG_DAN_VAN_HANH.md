@@ -123,16 +123,15 @@ Không làm bước này với tệp mà bạn chưa so mã.
 ### Cài
 
 1. Bấm đúp vào tệp `-setup.exe`. Bộ cài không hỏi quyền quản trị. Các trang của bộ cài viết bằng
-   tiếng Anh; bấm **Next** để sang trang kế tiếp.
-2. Trang chọn thư mục (**Choose Install Location**) điền sẵn
+   tiếng Việt; nút sang trang kế tiếp nằm ở góc dưới bên phải.
+2. Trang chọn thư mục cài điền sẵn
    `%LOCALAPPDATA%\Quản lý hồ sơ tuyển dụng\`. `%LOCALAPPDATA%` là thư mục riêng của tài khoản
    Windows, thường là `C:\Users\{tên tài khoản}\AppData\Local`. Nên giữ nguyên, trừ khi đã gặp lỗi
    `PATH_NOT_SUPPORTED_BY_POSTGRESQL` (mục 1): khi đó đổi thành một thư mục không dấu, ví dụ
-   `%LOCALAPPDATA%\CVManager`. Bấm **Install** và chờ thanh tiến độ chạy hết.
-3. Ở trang cuối, bấm **Finish**. Mở ứng dụng bằng mục "Quản lý hồ sơ tuyển dụng" trong menu Start
-   (gõ "Quản lý hồ sơ" vào ô tìm kiếm của Start). Nếu trang cuối có ô tạo lối tắt trên màn hình nền
-   (**desktop shortcut**) và bạn chọn ô đó, lối tắt cũng có trên màn hình nền. Mục gỡ cài đặt cũng
-   mang tên "Quản lý hồ sơ tuyển dụng".
+   `%LOCALAPPDATA%\CVManager`. Bấm nút cài đặt ở góc dưới bên phải và chờ thanh tiến độ chạy hết.
+3. Ở trang cuối, bấm nút kết thúc. Mở ứng dụng bằng mục "Quản lý hồ sơ tuyển dụng" trong menu Start
+   (gõ "Quản lý hồ sơ" vào ô tìm kiếm của Start). Nếu trang cuối có ô **Tạo biểu tượng ngoài màn
+   hình** và bạn chọn ô đó, lối tắt cũng có trên màn hình nền. Mục gỡ cài đặt cũng mang tên "Quản lý hồ sơ tuyển dụng".
 
 Mỗi tài khoản Windows cài riêng và có dữ liệu riêng. Người dùng một tài khoản Windows khác trên
 cùng máy không thấy bản cài hay dữ liệu của bạn.
@@ -246,16 +245,15 @@ Không có tài khoản hay mật khẩu mặc định nào.
 Gỡ ở ứng dụng **Cài đặt** của Windows (không phải màn Cài đặt của CV Manager): mở **Cài đặt**,
 chọn **Ứng dụng**, rồi **Ứng dụng đã cài đặt**; tìm "Quản lý hồ sơ tuyển dụng", bấm dấu ba chấm
 rồi **Gỡ cài đặt**. Cũng có thể chạy `uninstall.exe` trong thư mục cài. Trình gỡ viết bằng tiếng
-Anh. Trước khi gỡ, trình gỡ dừng cơ sở dữ liệu của bản cài này. Nó chỉ dừng đúng cơ sở dữ liệu của
+Việt. Trước khi gỡ, trình gỡ dừng cơ sở dữ liệu của bản cài này. Nó chỉ dừng đúng cơ sở dữ liệu của
 thư mục dữ liệu này, không đụng tới Python hay PostgreSQL khác trên máy.
 
 - **Mặc định**, gỡ cài đặt xóa thư mục cài nhưng **giữ** thư mục dữ liệu
   `%LOCALAPPDATA%\org.coursework.agencycv`, kể cả dữ liệu ứng viên và CV. Cài lại sau đó, ứng dụng
   mở lại đúng dữ liệu cũ. Nếu bạn gỡ để thôi dùng hoặc trả máy, dữ liệu cá nhân của ứng viên vẫn
   còn trên máy.
-- Trình gỡ có một ô chọn xóa dữ liệu ứng dụng, chữ tiếng Anh (thường là **Delete the application
-  data**). **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh viễn**: cơ sở dữ liệu, CV, mô hình AI,
-  runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
+- Trình gỡ có ô chọn **Xóa dữ liệu ứng dụng**. **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh
+  viễn**: cơ sở dữ liệu, CV, mô hình AI, runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
   không cảnh báo hậu quả này. Hãy đọc kỹ trước khi bấm.
 
 ---
@@ -560,9 +558,9 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 
 1. Nhận bộ cài mới và so mã SHA-256 như ở [mục 2](#2-cài-đặt).
 2. Đóng cửa sổ ứng dụng và chờ khoảng một phút để ứng dụng tắt hẳn.
-3. Chạy bộ cài mới (tiếng Anh). Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
-   lại đúng thư mục đó, rồi bấm **Install**. Nếu ứng dụng vẫn đang chạy, bộ cài báo (bằng tiếng
-   Anh) và yêu cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
+3. Chạy bộ cài mới. Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
+   lại đúng thư mục đó, rồi bấm nút cài đặt. Nếu ứng dụng vẫn đang chạy, bộ cài báo và yêu
+   cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
    bản cài này, rồi xóa cả thư mục `payload\` cũ để không sót tệp nào của bản trước.
 4. Mở ứng dụng. Lần mở đầu sau nâng cấp, ứng dụng tự chuyển cơ sở dữ liệu sang cấu trúc mới
    (migration). Thư mục dữ liệu được giữ nguyên.
