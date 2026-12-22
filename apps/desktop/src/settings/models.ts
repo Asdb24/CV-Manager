@@ -238,6 +238,8 @@ export function remainingBytes(status: ModelsStatus): number {
 export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_DISK_FULL:
     "Ổ đĩa không đủ chỗ cho mô hình. Hãy giải phóng thêm dung lượng rồi thử lại.",
+  MODEL_WRITE_FAILED:
+    "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại.",
   MODEL_NOT_AVAILABLE:
     "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác.",
   MODEL_DOWNLOAD_FAILED:
@@ -250,6 +252,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
   MODEL_SOURCE_WRONG_SIZE:
     "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong.",
+  MODEL_SOURCE_UNREADABLE:
+    "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ tệp. Hãy kiểm tra rồi thử lại.",
   MODEL_FILE_IN_USE:
     "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",

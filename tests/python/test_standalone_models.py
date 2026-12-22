@@ -6,6 +6,7 @@ hub, with ranges, a broken transfer, a refusal and a redirect elsewhere.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import http.server
 import json
@@ -20,7 +21,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from cv_api.standalone import models
+from cv_api.standalone import cli, models
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 
@@ -160,6 +161,97 @@ def test_download_resumes_after_a_broken_transfer(layout: Layout, hub: tuple[str
     assert states(layout) == {"ai1": "ready", "ai2": "ready"}
     assert behaviour.ranges == [f"bytes={len(FILES['ai1'][1]) // 2}-"]
     assert (layout.models / name).read_bytes() == FILES["ai1"][1]
+
+
+def usb_with_every_model(tmp_path: Path) -> Path:
+    usb = tmp_path / "USB"
+    usb.mkdir()
+    for name, body in FILES.values():
+        (usb / name).write_bytes(body)
+    return usb
+
+
+def test_a_source_that_stops_being_readable_is_told_and_leaves_no_copy(
+    layout: Layout,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    if sys.platform != "win32":
+        pytest.skip("byte-range locks that stop a read are a Windows notion")
+    import msvcrt
+
+    usb = usb_with_every_model(tmp_path)
+    monkeypatch.setattr(models, "CHUNK", 64 * 1024)
+    # Another program holds bytes in the middle of the file: the read of the second block
+    # fails as it does when a stick is pulled out or a sector is bad.
+    with (usb / FILES["ai1"][0]).open("r+b", buffering=0) as held:
+        held.seek(100_000)
+        msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1000)
+        payload = layout.contracts.parent.parent
+        paths = ["--payload", str(payload), "--data", str(layout.data)]
+        code = cli.main(["models-import", *paths, "--from", str(usb)])
+    assert (code, capsys.readouterr().err.strip()) == (cli.REFUSED, "MODEL_SOURCE_UNREADABLE")
+    assert list(layout.models.iterdir()) == []
+
+
+class AlmostFull:
+    """A file on a drive that has room for one block more."""
+
+    def __init__(self, stream: Any, error: OSError) -> None:
+        self.stream, self.error, self.room = stream, error, 1
+
+    def __enter__(self) -> AlmostFull:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.stream.close()
+
+    def write(self, block: bytes) -> int:
+        if not self.room:
+            raise self.error
+        self.room -= 1
+        return int(self.stream.write(block))
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        # What a write through Python's file objects gives: errno alone, no winerror.
+        (OSError(errno.ENOSPC, "No space left on device"), "MODEL_DISK_FULL"),
+        (OSError(None, "disk full", None, 112), "MODEL_DISK_FULL"),
+        (OSError(errno.EIO, "I/O error"), "MODEL_WRITE_FAILED"),
+    ],
+)
+def test_a_failing_data_drive_is_not_told_as_a_lost_connection(
+    layout: Layout,
+    tmp_path: Path,
+    hub: tuple[str, Hub],
+    monkeypatch: pytest.MonkeyPatch,
+    error: OSError,
+    code: str,
+) -> None:
+    usb = usb_with_every_model(tmp_path)
+    monkeypatch.setattr(models, "CHUNK", 64 * 1024)
+    opened = Path.open
+
+    def on_a_full_drive(path: Path, mode: str = "r", *args: Any, **options: Any) -> Any:
+        stream = opened(path, mode, *args, **options)
+        return AlmostFull(stream, error) if mode in {"wb", "ab"} else stream
+
+    with monkeypatch.context() as full:
+        full.setattr(Path, "open", on_a_full_drive)
+        with pytest.raises(StandaloneError, match=f"^{code}$"):
+            models.download(layout, hub[0])
+        # What was received stays, for the next download to go on from.
+        partial = layout.models / (FILES["ai1"][0] + ".part")
+        assert partial.stat().st_size == models.CHUNK
+        with pytest.raises(StandaloneError, match=f"^{code}$"):
+            models.import_from(layout, usb)
+        assert [path.name for path in layout.models.iterdir()] == [partial.name]
+    models.download(layout, hub[0])
+    assert hub[1].ranges == [f"bytes={models.CHUNK}-"]
+    assert states(layout) == {"ai1": "ready", "ai2": "ready"}
 
 
 def test_download_refusals(layout: Layout, hub: tuple[str, Hub]) -> None:

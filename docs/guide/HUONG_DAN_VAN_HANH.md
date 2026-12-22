@@ -282,7 +282,7 @@ Explorer. Bộ cài và ứng dụng không có tùy chọn đổi nơi đặt t
 | `secrets\`                         | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
 | `backups\`                         | `before-upgrade.dump` và `before-upgrade.json`. Chỉ có sau một lần nâng cấp. Bị xóa khi ứng dụng kiểm (lúc mở, mỗi phút khi đang mở, lúc đóng) và thấy bản sao đã đủ 7 ngày hoặc đã có một lần xóa ứng viên; không mở ứng dụng thì bản sao còn nằm trên đĩa (mục 6). |
 | `tmp\`                             | Tệp tạm. `tmp\ai-inputs\local-ai\` chứa nhật ký các lần chạy mô hình AI.                                                                                                                                                                                             |
-| `backup-history.json`              | Các thư mục sao lưu do màn **Sao lưu và khôi phục** tạo (đường dẫn và thời điểm), để nhắc xóa bản cũ hơn 30 ngày (mục 8).                                                                                                                                            |
+| `backup-history.json`              | Các thư mục sao lưu do màn **Sao lưu và khôi phục** tạo (đường dẫn, thời điểm, số sê-ri của ổ), để nhắc xóa bản cũ hơn 30 ngày (mục 8).                                                                                                                              |
 | `state.json`                       | Cổng mạng nội bộ của lần mở trước.                                                                                                                                                                                                                                   |
 | `serve.lock`, `run.lock`           | Tệp khóa, giữ cho chỉ một bản ứng dụng dùng thư mục này.                                                                                                                                                                                                             |
 | `EBWebView\`                       | Dữ liệu của WebView2.                                                                                                                                                                                                                                                |
@@ -450,6 +450,8 @@ khởi động mô hình.
   Explorer, chọn **This PC** (Máy tính này) và xem ổ chứa thư mục dữ liệu (thường là ổ C:) còn
   trống bao nhiêu. Tải mới từ đầu cần khoảng 6,2 GB trống. Xóa bớt tệp không cần trên ổ đó (không
   xóa gì trong thư mục dữ liệu của ứng dụng), rồi bấm lại.
+- "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại." —
+  kiểm tra ổ chứa thư mục dữ liệu (thường là ổ C:) rồi bấm lại.
 - "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác." —
   dùng cách 2.
 - "Mất kết nối khi tải. Bấm “Tải về” để tải tiếp từ chỗ đã dừng." — kiểm tra mạng rồi bấm lại.
@@ -459,6 +461,9 @@ khởi động mô hình.
   vị có thể đang chuyển hướng. Dùng cách 2.
 - "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp)." — kiểm tra đường dẫn và tên tệp.
 - "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong." — chép lại tệp.
+- "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ
+  tệp. Hãy kiểm tra rồi thử lại." — cắm lại USB, đóng chương trình đang mở tệp rồi nhập lại. Phần
+  chép dở đã được bỏ.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút." — chờ AI chạy
   xong rồi thử lại.
 - "Không thấy mô hình nào trên các ổ đĩa của máy." — tải về, hoặc gõ đường dẫn vào ô **Nhập từ thư
@@ -773,8 +778,9 @@ kiểm quyền theo tài khoản của chính nó. Ai vào được thư mục c
 sao lưu, kể cả người sau đó đã yêu cầu xóa. Hãy xóa thư mục sao lưu cũ khi không còn cần, ít nhất
 là những bản cũ hơn 30 ngày. Màn hình **Sao lưu và khôi phục** nhắc những bản do nó tạo đã cũ hơn
 30 ngày, kể cả bản nằm trên ổ USB đang rút ra hay thư mục chia sẻ đang không kết nối; nó nhớ các
-thư mục đó trong tệp `backup-history.json` của thư mục dữ liệu (chỉ đường dẫn và thời điểm), và chỉ
-quên một bản khi ổ của nó đang cắm mà thư mục đã bị xóa. Bản làm bằng lệnh không được nhắc.
+thư mục đó trong tệp `backup-history.json` của thư mục dữ liệu (chỉ đường dẫn, thời điểm và số sê-ri
+của ổ), và chỉ quên một bản khi đúng ổ chứa nó đang cắm mà thư mục đã bị xóa; cắm một USB khác trùng
+tên ổ thì bản đó vẫn được nhắc. Bản làm bằng lệnh không được nhắc.
 
 ### Khôi phục
 
