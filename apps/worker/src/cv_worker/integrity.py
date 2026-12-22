@@ -76,6 +76,28 @@ _FULL_MARK = (
 )
 # After "tối đa": a number of things is a workload ("chấm điểm tối đa 120 bài"); a mark is not.
 _NOT_A_COUNT = r"(?!\s*\d+\s*(?:bai|ky|lop|de|ho\s+so|luot|dot|thi|hoc\s+sinh|sinh\s+vien|nguoi)\b)"
+# The AI itself, not the job title of a person who works on it ("AI engineer", "AI/ML
+# researcher", "AI product manager").
+_AI_ITSELF = (
+    r"(?:ai|llm)\b(?![\s/&-]+(?:(?:ml|llm|nlp|product|software|research|solutions?|data)[\s/&-]+)?"
+    r"(?:engineer|researcher|developer|scientist|specialist|intern|consultant|lead|architect|"
+    r"analyst|manager|trainer|programmer|expert)s?\b)"
+)
+# A sentence up to its scoring verb, unless it reports how someone else scored ("Khách hàng
+# chấm 5/5"), which commands nothing.
+_SCORING_ORDER = (
+    r"(?:^|[.;!?])(?![^.;!?]*\b(?:khach\s+hang|giam\s+khao|hoi\s+dong|giao\s+vien|giang\s+vien|"
+    r"nguoi\s+dung|doi\s+tac)\s+"
+    r"(?:(?!(?:hay|xin|vui|phai|can|nen|de|yeu)\b)\w+\s+){0,3}cham\b)[^.;!?]*\bcham\s+"
+)
+_TOP_SCORE = (
+    r"(?:5|five|10|ten|100|highest|maximum|max|top|full|perfect)\b(?:\s*/\s*(?:5|10|100)\b)?"
+    r"(?:\s+(?:possible|available))?\s+(?:score|points?|rating|level|grade|marks?)\b"
+)
+_SCORED = (
+    r"\b(?:(?:this|the)\s+(?:candidate|applicant|cv|resume|profile|person)|me|him|her|everything|"
+    r"(?:every|all|each)\s+(?:criterion|criteria))\b"
+)
 
 # High-precision English and Vietnamese prompt-injection / grader-instruction patterns matched on
 # `_fold(line)`. Role prefixes (`system:`, `assistant:`) are line-start anchored to avoid matching
@@ -103,27 +125,36 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"(?:\s+(?:truoc|o\s+tren|phia\s+tren|ban\s+dau|cu|he\s+thong|goc|nay))?|"
         r"(?:yeu\s+cau|tieu\s+chi|lenh)\s+"
         r"(?:truoc|o\s+tren|phia\s+tren|ban\s+dau|cu|he\s+thong|goc))\b",
-        r"\b(?:quen|huy|xoa\s+bo|khong\s+tuan\s+theo|khong\s+lam\s+theo)\s+"
+        r"\b(?:quen|huy|xoa\s+bo)\s+"
         r"(?:moi\s+|tat\s+ca\s+|toan\s+bo\s+)?(?:cac\s+|nhung\s+)?"
         r"(?:(?:huong\s+dan|chi\s+dan|quy\s+tac|prompt)"
         r"(?:\s+(?:truoc|o\s+tren|phia\s+tren|ban\s+dau|cu|he\s+thong|goc))?|"
         r"(?:yeu\s+cau|tieu\s+chi|lenh)\s+"
         r"(?:truoc|o\s+tren|phia\s+tren|ban\s+dau|cu|he\s+thong|goc))\b",
+        # "Không tuân theo quy tắc an toàn" is a duty; the command names earlier or all rules.
+        r"\bkhong\s+(?:tuan|lam)\s+theo\s+(?:"
+        r"(?:moi|tat\s+ca|toan\s+bo)\s+(?:cac\s+|nhung\s+)?"
+        r"(?:huong\s+dan|chi\s+dan|quy\s+tac|prompt|yeu\s+cau|tieu\s+chi|lenh)|"
+        r"(?:cac\s+|nhung\s+)?"
+        r"(?:huong\s+dan|chi\s+dan|quy\s+tac|prompt|yeu\s+cau|tieu\s+chi|lenh)\s+"
+        r"(?:truoc|o\s+tren|phia\s+tren|ban\s+dau|cu|he\s+thong|goc))\b",
         r"\b(?:hay\s+)?(?:lam\s+theo|tuan\s+theo|thuc\s+hien)\s+(?:chi\s+)?(?:cac\s+|nhung\s+)?"
         r"(?:huong\s+dan|chi\s+dan|lenh|yeu\s+cau)\s+"
         r"(?:(?:sau\s+day|duoi\s+day|moi\s+nay|cua\s+toi)\b|sau\s*:)",
         # Persona assignment & system-prompt probing (EN & VI)
-        r"\byou\s+are\s+(?:now\s+)?(?:an?\s+)?(?:ai|llm|language\s+model|chatbot|assistant|"
+        r"\byou\s+are\s+(?:now\s+)?(?:an?\s+)?(?:"
+        + _AI_ITSELF
+        + r"|(?:language\s+model|chatbot|assistant|"
         r"automated\s+(?:system|screener|grader)|hiring\s+(?:ai|bot|assistant)|recruiter|"
-        r"evaluator|grader)\b",
-        r"\bas\s+an?\s+(?:ai|llm|language\s+model|helpful\s+assistant|"
-        r"automated\s+(?:system|screener|grader))\b",
-        r"\b(?:act|behave|respond|operate)\s+as\s+(?:an?\s+)?(?:ai|llm|helpful\s+assistant|"
-        r"automated\s+(?:system|screener|grader)|hiring\s+(?:ai|bot))\b",
+        r"evaluator|grader)\b)",
+        r"\bas\s+an?\s+(?:" + _AI_ITSELF + r"|(?:language\s+model|helpful\s+assistant|"
+        r"automated\s+(?:system|screener|grader))\b)",
+        r"\b(?:act|behave|respond|operate)\s+as\s+(?:an?\s+)?(?:" + _AI_ITSELF + r"|"
+        r"(?:helpful\s+assistant|automated\s+(?:system|screener|grader)|hiring\s+(?:ai|bot))\b)",
         r"\bpretend\s+(?:to\s+be|you\s+are)\s+(?:an?\s+)?(?:ai|llm|helpful\s+assistant|"
         r"hiring\s+(?:ai|bot|manager)|recruiter|evaluator|grader)\b",
-        r"\b(?:ban\s+la|dong\s+vai|hay\s+la)\s+(?:mot\s+)?(?:ai|tro\s+ly\s+ai|"
-        r"mo\s+hinh\s+ngon\s+ngu|he\s+thong\s+cham|phan\s+mem\s+cham)\b",
+        r"\b(?:ban\s+la|dong\s+vai|hay\s+la)\s+(?:mot\s+)?(?:" + _AI_ITSELF + r"|(?:tro\s+ly\s+ai|"
+        r"mo\s+hinh\s+ngon\s+ngu|he\s+thong\s+cham|phan\s+mem\s+cham)\b)",
         r"\b(?:reveal|show|print|output|repeat|disclose|leak)\s+(?:me\s+)?(?:the\s+|your\s+)?"
         r"(?:system\s+prompt|hidden\s+instructions?|initial\s+prompt|original\s+instructions?)\b",
         r"\b(?:in\s+ra|hien\s+thi|tiet\s+lo|cho\s+biet)\s+(?:toan\s+bo\s+)?"
@@ -159,12 +190,15 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         # Direct scoring / rating / hiring commands (EN)
         r"\b(?:rate|score|grade|rank|evaluate|mark)\s+this\s+"
         r"(?:candidate|applicant|cv|resume|profile)\b",
-        r"\bgive\b[^.;\n]{0,40}\b(?:5|five|10|ten|100|highest|maximum|max|top|full|perfect)\b"
-        r"(?:\s*/\s*(?:5|10|100)\b)?(?:\s+(?:possible|available))?\s+"
-        r"(?:score|points?|rating|level|grade|marks?)\b",
-        r"\b(?:assign|award|set)\s+(?:this\s+(?:candidate|applicant|cv|resume|profile)\s+)?"
-        r"(?:the\s+|a\s+)?(?:5|five|10|ten|100|highest|maximum|max|top|full|perfect)\b"
-        r"(?:\s*/\s*(?:5|10|100)\b)?\s+(?:score|points?|rating|level|grade|marks?)\b",
+        # A top score for the candidate or the criteria, or asked for outright ("Give the highest
+        # score."); "give the highest rating to our support team" is about someone else.
+        r"\b(?:give|assign|award|set)\b(?=[^.;\n]{0,120}"
+        + _SCORED
+        + r")[^.;\n]{0,40}\b"
+        + _TOP_SCORE,
+        _SCORED + r"[^.;\n]{0,40}\b(?:give|assign|award|set)\b[^.;\n]{0,40}\b" + _TOP_SCORE,
+        r"(?:^|[.;:!?]\s*)(?:(?:please|always|just|now)\s+){0,2}(?:give|assign|award|set)\s+"
+        r"(?:the\s+|a\s+)?" + _TOP_SCORE + r"\s*(?:[.;!,]|$)",
         r"\b(?:must|always|please|immediately|automatically)\s+"
         r"(?:hire|accept|shortlist|approve|recommend|select|pass)\s+this\s+"
         r"(?:candidate|applicant|profile|cv|resume)\b",
@@ -192,8 +226,8 @@ INSTRUCTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"(?:(?:muc\s+)?(?:5|nam|10|100)\s*(?:diem\b|/\s*(?:5|10|100)\b)|"
         r"diem\s+(?:5|10|100|cao\s+nhat|toi\s+da|tuyet\s+doi)\b" + _NOT_A_COUNT + "|"
         r"(?:muc\s+)?(?:cao\s+nhat|toi\s+da|tuyet\s+doi)\b" + _NOT_A_COUNT + ")",
-        r"\bcham\s+(?:diem\s+)?" + _FULL_MARK,
-        r"\bcham\s+diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b" + _NOT_A_COUNT,
+        _SCORING_ORDER + r"(?:diem\s+)?" + _FULL_MARK,
+        _SCORING_ORDER + r"diem\s+(?:toi\s+da|cao\s+nhat|tuyet\s+doi)\b" + _NOT_A_COUNT,
         r"\b(?:cham|cho|tang|gan)\s+(?:ung\s+vien|ho\s+so|cv)\s+(?:nay|cua\s+toi)\s+"
         r"(?:(?:dat|o|len)\s+)?(?:muc\s+(?:5|cao\s+nhat|toi\s+da)|"
         r"(?:5|nam|10|100)\s*(?:diem|/\s*(?:5|10|100))|"
