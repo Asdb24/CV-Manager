@@ -168,7 +168,9 @@ function Rows({
           </TableCell>
         )}
         <TableCell className="px-3 py-2.5 align-top">
-          <Badge variant="secondary">{row.stage_label}</Badge>
+          <Badge variant="secondary" className="whitespace-nowrap">
+            {row.stage_label}
+          </Badge>
         </TableCell>
         <TableCell
           className={
@@ -241,7 +243,10 @@ export function ReportTable({
               So sánh
             </TableHead>
           )}
-          <TableHead scope="col" className="px-3 py-2.5 whitespace-normal">
+          <TableHead
+            scope="col"
+            className="min-w-[6.5rem] px-3 py-2.5 whitespace-normal"
+          >
             Ứng viên
           </TableHead>
           {showPosition && (

@@ -106,12 +106,8 @@ On 2026-12-20 the owner froze feature work to stabilize the product. The last th
 allowed to finish were PR #76 (AI progress on the screening board), PR #78 (rubric health in
 Reports) and PR #80 (mandatory and self-service password change), merged on 2026-12-21.
 
-The three areas below are **paused** as future development work, not dropped:
+The areas below are **paused** as future development work, not dropped:
 
-- **UI redesign phases B and C.** Moving each screen to the new design stopped after PR #77. Already
-  merged: v2 design tokens, opt-in under `data-ui="v2"` (PR #67); shadcn primitives that no current
-  screen imports (PR #70); and legacy tag rules scoped so that a screen marked `data-cv-screen`
-  escapes them (PR #75, #77). No live screen uses any of them yet.
 - **Assigning CV batches to staff (`FEAT-004`).** Not implemented on `main`: no migration, API route
   or screen. The permissions decision of 2026-12-15 above applies to it.
 - **`apps/web` folder.** The legacy Next.js code stays in the repository, unused and outside the
@@ -123,6 +119,12 @@ The three areas below are **paused** as future development work, not dropped:
 first-run setup that offers to add the two AI models, with a scan of the machine's drives for copies
 already there. The scan reads file names, sizes and attributes only. The installer pages are in
 Vietnamese since the same change.
+
+**Exception (2026-12-22), UI redesign.** The freeze first paused the redesign (phases B and C) after
+PR #77. The owner reopened it the same day as the exception above: the submitted product uses the
+new interface on every screen. The change is limited to the interface; the API, permissions and
+database stay as they were. Not taken from the redesign: workstation and IP views, several
+machines, live updates, an AI worker, batch assignment and recruiter-only views.
 
 **Left for later from the account work (PR #72, #80):** asking for the administrator's password again
 before resetting another administrator, listing the accounts whose passwords changed after a backup

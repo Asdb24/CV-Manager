@@ -148,8 +148,8 @@ export function CandidateListView({
                     key={item.id}
                     data-state={selectedId === item.id ? "selected" : undefined}
                   >
-                    <TableCell className="min-w-[200px]">
-                      <strong className="block font-semibold whitespace-nowrap text-foreground">
+                    <TableCell className="min-w-[8.5rem] whitespace-normal">
+                      <strong className="block font-semibold text-foreground">
                         {item.display_name ?? "Hồ sơ hạn chế truy cập"}
                       </strong>
                       <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
@@ -179,7 +179,10 @@ export function CandidateListView({
                       </span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <Badge variant={consentBadgeVariant(item.consent_status)}>
+                      <Badge
+                        className="whitespace-nowrap"
+                        variant={consentBadgeVariant(item.consent_status)}
+                      >
                         {consentLabels[item.consent_status]}
                       </Badge>
                     </TableCell>

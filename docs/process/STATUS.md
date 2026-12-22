@@ -37,8 +37,8 @@ Quyết định của chủ dự án còn hiệu lực:
   (không qua phiên đánh giá Gemini như ghi chú 12/12); phiên chính kiểm tra, migrate, chạy CI và mở
   PR; merge vẫn theo quy tắc trên.
 - Chốt tính năng để ổn định (20/12/2026): không thêm tính năng mới sau PR #76, #78 và #80; tạm
-  dừng thiết kế lại giao diện đợt B–C, giao lô CV cho nhân viên (`FEAT-004`) và thư mục `apps/web`.
-  Ngoại lệ duyệt ngày 22/12/2026: màn thêm AI ở lần mở đầu, có quét máy tìm mô hình (xem
+  dừng giao lô CV cho nhân viên (`FEAT-004`) và thư mục `apps/web`.
+  Ngoại lệ duyệt ngày 22/12/2026: màn thêm AI ở lần mở đầu và giao diện mới cho mọi màn hình (xem
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)).
 
 ## Đang làm
@@ -52,10 +52,11 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
 - **Ngoại lệ 1, đã merge (PR #82, 22/12/2026):** màn thêm AI ở lần mở đầu và quét các ổ đĩa tìm hai
   mô hình đã có trên máy; bộ cài hiện tiếng Việt. Đã thử giao diện với vỏ giả ở 1280×800 và
   1024×768; chưa thử trên bản cài thật với mô hình thật.
-- **Ngoại lệ 2, đang làm (duyệt 22/12/2026):** chuyển mọi màn hình sang giao diện mới, nhánh
-  `claude/ui-new`. Khung ứng dụng, Tổng quan, đăng nhập, công ty, ứng viên, chấm điểm, đối chiếu và
-  báo cáo đã chuyển và đã rà soát; vị trí, sàng lọc, cài đặt, tài khoản, tin nhắn và thông báo đang
-  chuyển.
+- **Ngoại lệ 2, đang ở PR (duyệt 22/12/2026):** chuyển mọi màn hình sang giao diện mới, nhánh
+  `claude/ui-new`, một PR. Không đổi API, quyền hay cơ sở dữ liệu. Đã rà soát từng màn, chụp ở
+  1280×800 (sáng, tối) và 1024×768, và chạy lại các kịch bản trình duyệt không cần máy chủ (tạo vị
+  trí nhanh, trợ lý tiêu chí, đối chiếu). Các kịch bản `tests/ui` cần máy chủ thật chưa chạy lại trên
+  giao diện mới; ảnh cũ trong `docs/demo` chụp giao diện trước đó.
 - **Hai phần tạm dừng** (chi tiết ở
   [DEFERRED_SCOPE.md](../product/DEFERRED_SCOPE.md#feature-freeze-2026-12-20)):
   - giao lô CV cho nhân viên (`FEAT-004`): chưa có gì trên `main`;

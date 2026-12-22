@@ -174,6 +174,7 @@ export function CompanyListView({
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <Badge
+                        className="whitespace-nowrap"
                         variant={item.archived_at ? "secondary" : "success"}
                       >
                         {item.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
