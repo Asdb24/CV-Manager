@@ -3902,6 +3902,42 @@ export interface components {
             /** Level */
             level: number;
         };
+        /**
+         * ListedPolicy
+         * @description A stored policy; it confers nothing before activated_at (the PC clock may be set back).
+         */
+        ListedPolicy: {
+            /**
+             * Activated At
+             * Format: date-time
+             */
+            activated_at: string;
+            /** Definition */
+            definition: components["schemas"]["PolicyDefinition"] | components["schemas"]["LegacyPolicyDefinition"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Kind */
+            kind: string;
+            /** Owner Role */
+            owner_role: string;
+            /**
+             * Owner User Id
+             * Format: uuid
+             */
+            owner_user_id: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Revoked */
+            revoked: boolean;
+            /** Version */
+            version: string;
+        };
         /** Liveness */
         Liveness: {
             /** Alive */
@@ -12076,7 +12112,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PolicyRecord"][];
+                    "application/json": components["schemas"]["ListedPolicy"][];
                 };
             };
             /** @description Unauthorized */

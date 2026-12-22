@@ -66,11 +66,12 @@ from cv_foundation.rubric_contracts import (
     LevelAnchor,
     LevelNumber,
     MinimumLevel,
+    Outcome,
     RecommendationPolicy,
     RubricDefinition,
     quality,
 )
-from cv_foundation.scoring import PRECEDENCE, Outcome, score
+from cv_foundation.scoring import PRECEDENCE, score
 from cv_foundation.settings import ClosedModel
 from cv_worker.local_ai.ai1 import CriterionBrief
 from cv_worker.local_ai.citations import (

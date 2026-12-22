@@ -19,6 +19,7 @@ from cv_foundation.auth_contracts import (
     AuthenticationPolicy,
     BootstrapCreate,
     InstanceStatus,
+    ListedPolicy,
     LoginRequest,
     LoginResult,
     PasswordLimits,
@@ -247,12 +248,7 @@ class Authentication:
                         identity=identity,
                         password_change_required=identity.password_change_required,
                     )
-                    if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
-                        tx.execute(
-                            "SELECT cv.auth_bind_restricted_v1(%s,%s)", (body.instance_id, proof)
-                        )
-                    else:
-                        tx.execute("SELECT cv.auth_bind(%s,%s)", (body.instance_id, proof))
+                    self._bind_restricted(tx, body.instance_id, proof)
                     tx.validate_constraints()
                     tx.execute("SELECT cv.auth_validate_transaction()")
         if result is None:
@@ -270,6 +266,13 @@ class Authentication:
             self._procedures.add(signature)
             return True
         return False
+
+    def _bind_restricted(self, tx: Transaction, instance_id: UUID, proof: str) -> None:
+        """Bind a session that may still owe a password change (0064); older schemas know none."""
+        if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
+            tx.execute("SELECT cv.auth_bind_restricted_v1(%s,%s)", (instance_id, proof))
+        else:
+            tx.execute("SELECT cv.auth_bind(%s,%s)", (instance_id, proof))
 
     @contextmanager
     def staff(self, proof: str, *, administration: bool = False) -> Iterator[Transaction]:
@@ -303,12 +306,7 @@ class Authentication:
             if administration and self._procedure_available(tx, "cv.auth_lock_installation()"):
                 # Take the write lock first; never upgrade auth_bind's shared lock.
                 tx.execute("SELECT cv.auth_lock_installation()")
-            if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
-                tx.execute(
-                    "SELECT cv.auth_bind_restricted_v1(%s,%s)", (instance.instance_id, proof)
-                )
-            else:
-                tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
+            self._bind_restricted(tx, instance.instance_id, proof)
             yield tx
             tx.validate_constraints()
             tx.execute("SELECT cv.auth_validate_transaction()")
@@ -347,12 +345,7 @@ class Authentication:
     def logout(self, proof: str) -> None:
         with self.transaction() as tx:
             instance = self.descriptor(tx)
-            if self._procedure_available(tx, "cv.auth_bind_restricted_v1(uuid,text)"):
-                tx.execute(
-                    "SELECT cv.auth_bind_restricted_v1(%s,%s)", (instance.instance_id, proof)
-                )
-            else:
-                tx.execute("SELECT cv.auth_bind(%s,%s)", (instance.instance_id, proof))
+            self._bind_restricted(tx, instance.instance_id, proof)
             tx.validate_constraints()
             tx.execute("SELECT cv.auth_logout()")
             # No response/caller work after self-revocation and before commit.
@@ -518,16 +511,16 @@ class Authentication:
             result = StaffRecord.model_validate(row[0])
         return result
 
-    def list_policies(self, proof: str, after: UUID | None) -> list[PolicyRecord]:
+    def list_policies(self, proof: str, after: UUID | None) -> list[ListedPolicy]:
         with self.staff(proof) as tx:
             row = tx.execute("SELECT cv.auth_policy_list_v2(%s)", (after,)).fetchone()
             if row is None:
                 raise AuthenticationError("ACCESS_DENIED")
-            result = [PolicyRecord.model_validate(value) for value in row[0]]
+            result = [ListedPolicy.model_validate(value) for value in row[0]]
         return result
 
-    def all_policies(self, proof: str) -> list[PolicyRecord]:
-        records: list[PolicyRecord] = []
+    def all_policies(self, proof: str) -> list[ListedPolicy]:
+        records: list[ListedPolicy] = []
         after: UUID | None = None
         while True:
             page = self.list_policies(proof, after)
@@ -567,14 +560,9 @@ class Authentication:
                 payload["policy_id"] = str(policy_id)
             else:
                 raise AuthenticationError("INPUT_INVALID")
-            fingerprint = hmac.new(
-                self.configuration(tx),
-                json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8"),
-                hashlib.sha256,
-            ).hexdigest()
             row = tx.execute(
                 "SELECT cv.auth_policy_write_v2(%s,%s,%s,%s)",
-                (operation, key, fingerprint, Jsonb(payload)),
+                (operation, key, self._fingerprint(tx, payload), Jsonb(payload)),
             ).fetchone()
             if row is None or not isinstance(row[0], dict):
                 raise AuthenticationError("ACCESS_DENIED")

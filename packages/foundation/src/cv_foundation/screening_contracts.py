@@ -27,8 +27,7 @@ from pydantic import AfterValidator, Field, StrictBool, StrictInt, StrictStr
 from cv_foundation.ai_proposal_contracts import AiJobState, AiJobStep
 from cv_foundation.application_contracts import ApplicationStage
 from cv_foundation.integrity_contracts import IntegritySummary
-from cv_foundation.report_contracts import Recommendation
-from cv_foundation.rubric_contracts import Key, LevelNumber, RubricDefinition
+from cv_foundation.rubric_contracts import Key, LevelNumber, Outcome, RubricDefinition
 from cv_foundation.scoring import ScoringError, known_criteria, score
 from cv_foundation.settings import ClosedModel
 
@@ -177,7 +176,7 @@ class ConfirmedSource(ClosedModel):
     revision: int
     total: str | None
     exact_total: str | None
-    recommendation: Recommendation
+    recommendation: Outcome
     rubric_version: int
     assessed_at: datetime
     ai_assisted: bool
@@ -246,7 +245,7 @@ class ConfirmedScore(ClosedModel):
     revision: int
     total: str | None
     exact_total: str | None
-    recommendation: Recommendation
+    recommendation: Outcome
     rubric_version: int
     assessed_at: datetime
     ai_assisted: bool
