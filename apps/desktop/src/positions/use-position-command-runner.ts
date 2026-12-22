@@ -1,0 +1,313 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import type { MemorySessionState } from "@cv/api-client/session";
+import {
+  positionRecord,
+  rubricRecord,
+  type Position,
+  type PositionRestoreCommand,
+  type Quality,
+} from "@cv/api-client/position";
+import { staffAuthorityKey } from "@cv/api-client/company";
+import { describeRestore } from "../restore-summary";
+import {
+  RequestFailure,
+  commands,
+  type CommandResult,
+  type Completion,
+  type DraftSnapshot,
+  type Pending,
+  type SourceDraft,
+  type TransportResult,
+} from "./workspace-store";
+
+export function usePositionCommandRunner({
+  session,
+  authority,
+  scopeKey,
+  store,
+  selected,
+  canWrite,
+  conflict,
+  aliveRef,
+  viewRef,
+  currentSelectedRef,
+  writeAllowedRef,
+  restoredRef,
+  onPositionSaved,
+  onCreated,
+  onSourceSaved,
+  onRubricSaved,
+  onClearCommandUi,
+  onSetReport,
+  onSetConflict,
+  onRestoreConflict,
+  onSetLoading,
+  onSetMessage,
+  onSetSuccess,
+  onSetRestoredResult,
+  onRefresh,
+}: {
+  session: MemorySessionState;
+  authority: string | null;
+  scopeKey: string;
+  store: Map<string, DraftSnapshot>;
+  selected: string | null;
+  canWrite: boolean;
+  conflict: boolean;
+  aliveRef: RefObject<boolean>;
+  viewRef: RefObject<number>;
+  currentSelectedRef: RefObject<string | null>;
+  writeAllowedRef: RefObject<boolean>;
+  restoredRef: RefObject<DraftSnapshot | undefined>;
+  onPositionSaved: (position: Position | null) => void;
+  onCreated: () => void;
+  onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
+  onRubricSaved: (rubricId: string, quality: Quality) => void;
+  onClearCommandUi: () => void;
+  onSetReport: (quality: Quality | null) => void;
+  onSetConflict: (isConflict: boolean) => void;
+  onRestoreConflict: () => void;
+  onSetLoading: (loading: boolean) => void;
+  onSetMessage: (message: string) => void;
+  onSetSuccess: (message: string) => void;
+  onSetRestoredResult: (
+    result: { id: string; summary: PositionRestoreCommand["restore"] } | null,
+  ) => void;
+  onRefresh: () => void;
+}) {
+  const map = commands.get(session) ?? new Map<string, Pending>();
+  commands.set(session, map);
+
+  const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(() => map.has(scopeKey));
+  const operation = useRef<Pending | null>(null);
+
+  const reconcile = useCallback(
+    (command: Pending, outcome: Completion) => {
+      if (
+        !aliveRef.current ||
+        !session.isCurrent(command.ticket) ||
+        command.authority !== staffAuthorityKey(session) ||
+        map.get(scopeKey) !== command ||
+        !writeAllowedRef.current ||
+        currentSelectedRef.current !== command.position
+      ) {
+        return;
+      }
+      setBusy(false);
+      if (operation.current === command) operation.current = null;
+      if (outcome.ok) {
+        const saved = outcome.value;
+        viewRef.current += 1;
+        onSetLoading(false);
+        map.delete(scopeKey);
+        restoredRef.current = undefined;
+        const snapshot = store.get(scopeKey);
+        const savedPosition =
+          saved.position ??
+          (snapshot?.position && saved.positionRevision !== undefined
+            ? { ...snapshot.position, revision: saved.positionRevision }
+            : (snapshot?.position ?? null));
+        const patch = {
+          position: saved.created ? null : savedPosition,
+          conflict: false,
+          ...(saved.created ? { title: "" } : {}),
+          ...(saved.source
+            ? {
+                sourceBase: saved.source.id,
+                sourceDraft: {
+                  title: saved.source.title,
+                  content: saved.source.content,
+                  provenance: saved.source.provenance,
+                  license: saved.source.license,
+                },
+              }
+            : {}),
+          ...(saved.rubric
+            ? {
+                definitionBase: saved.rubric.id,
+                report: saved.rubric.quality,
+                reviewed: [],
+              }
+            : {}),
+        };
+        if (snapshot && session.isCurrent(snapshot.ticket)) {
+          store.set(scopeKey, { ...snapshot, ...patch });
+        }
+        onPositionSaved(patch.position);
+        if (saved.created) onCreated();
+        if (patch.sourceBase !== undefined && patch.sourceDraft) {
+          onSourceSaved(patch.sourceBase, patch.sourceDraft);
+        }
+        if (saved.rubric) {
+          onRubricSaved(saved.rubric.id, saved.rubric.quality);
+        }
+        onClearCommandUi();
+        setUncertain(false);
+        onSetMessage("");
+        onSetRestoredResult(
+          saved.restore && saved.position
+            ? { id: saved.position.id, summary: saved.restore }
+            : null,
+        );
+        onSetSuccess(
+          saved.restore && saved.position
+            ? describeRestore(
+                saved.restore,
+                saved.position.archived_at !== null,
+              )
+            : "Đã lưu thay đổi.",
+        );
+        onRefresh();
+      } else {
+        const error = outcome.error;
+        const unknown =
+          !(error instanceof RequestFailure) || error.status >= 500;
+        if (!unknown) map.delete(scopeKey);
+        setUncertain(unknown);
+        onSetMessage(
+          error instanceof RequestFailure
+            ? error.message
+            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
+        );
+        if (error instanceof RequestFailure) {
+          onSetReport(error.quality ?? null);
+          onSetConflict(error.status === 409);
+          if (command.kind === "restore" && error.status === 409) {
+            onRestoreConflict();
+            onRefresh();
+          }
+        }
+      }
+    },
+    [
+      aliveRef,
+      currentSelectedRef,
+      map,
+      onClearCommandUi,
+      onCreated,
+      onPositionSaved,
+      onRefresh,
+      onRestoreConflict,
+      onRubricSaved,
+      onSetConflict,
+      onSetLoading,
+      onSetMessage,
+      onSetReport,
+      onSetRestoredResult,
+      onSetSuccess,
+      onSourceSaved,
+      restoredRef,
+      scopeKey,
+      session,
+      store,
+      viewRef,
+      writeAllowedRef,
+    ],
+  );
+
+  useEffect(() => {
+    const command = map.get(scopeKey);
+    const attempt = command?.completion;
+    if (command && attempt) {
+      void attempt.then((outcome) => {
+        if (command.completion === attempt) reconcile(command, outcome);
+      });
+    }
+  }, [map, scopeKey, reconcile]);
+
+  async function send(
+    execute?: (key: string) => Promise<TransportResult>,
+    kind: Pending["kind"] = "write",
+  ) {
+    if (!canWrite) return;
+    if (conflict && execute) {
+      onSetMessage(
+        "Đọc bản mới và chọn áp dụng lại trước khi gửi nội dung đã giữ.",
+      );
+      return;
+    }
+    if (operation.current || busy) return;
+    let command = map.get(scopeKey);
+    if (command?.active) {
+      onSetMessage(
+        "Thao tác trước vẫn đang chờ phản hồi; chưa gửi thêm yêu cầu.",
+      );
+      return;
+    }
+    if (
+      command &&
+      (!session.isCurrent(command.ticket) ||
+        command.authority !== staffAuthorityKey(session))
+    ) {
+      map.delete(scopeKey);
+      setUncertain(false);
+      onSetMessage(
+        "Phiên đã đổi. Đọc lại lịch sử bằng quyền hiện tại trước khi tạo thao tác mới.",
+      );
+      return;
+    }
+    if (!command) {
+      if (!execute) return;
+      const key = crypto.randomUUID();
+      command = {
+        authority,
+        key,
+        position: selected,
+        ticket: session.ticket(),
+        execute: () => execute(key),
+        completion: null,
+        active: false,
+        kind,
+      };
+      map.set(scopeKey, command);
+    }
+    operation.current = command;
+    command.active = true;
+    setBusy(true);
+    onSetMessage("");
+    onSetSuccess("");
+    onSetRestoredResult(null);
+    onSetConflict(false);
+    const pending = command;
+    const completion: Promise<Completion> = Promise.resolve()
+      .then(pending.execute)
+      .then((saved): CommandResult => {
+        const { position: savedPos, rubric: savedRubric, ...rest } = saved;
+        if (!savedPos && !Number.isInteger(saved.positionRevision)) {
+          throw new Error("POSITION_COMMAND_RESPONSE_INVALID");
+        }
+        return {
+          ...rest,
+          ...(savedPos ? { position: positionRecord(savedPos) } : {}),
+          ...(savedRubric ? { rubric: rubricRecord(savedRubric) } : {}),
+        };
+      })
+      .then(
+        (value) => {
+          pending.active = false;
+          return { ok: true, value };
+        },
+        (error: unknown) => {
+          pending.active = false;
+          return { ok: false, error };
+        },
+      );
+    pending.completion = completion;
+    const outcome = await completion;
+    if (pending.completion === completion) reconcile(pending, outcome);
+  }
+
+  return {
+    busy,
+    uncertain,
+    hasPendingCommand: map.has(scopeKey),
+    send,
+  };
+}

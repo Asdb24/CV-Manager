@@ -40,6 +40,25 @@ registerHooks({
         source: "export default {};",
       };
     }
+    if (url.includes("/@radix-ui/react-portal/dist/index.")) {
+      return {
+        format: "module",
+        shortCircuit: true,
+        source:
+          'import * as React from "react"; export const Portal = React.forwardRef(function Portal({ children }, _ref) { return React.createElement(React.Fragment, null, children); }); export const Root = Portal;',
+      };
+    }
+    if (
+      url.includes("/react-remove-scroll/dist/") &&
+      url.endsWith("/index.js")
+    ) {
+      return {
+        format: "module",
+        shortCircuit: true,
+        source:
+          "export function RemoveScroll({ children }) { return children; } export default RemoveScroll;",
+      };
+    }
     if (
       (url.endsWith(".ts") || url.endsWith(".tsx")) &&
       (!url.includes("/node_modules/") || url.includes("/node_modules/@cv/"))
@@ -1476,7 +1495,14 @@ test("SSR QuickPositionDialog returns empty markup when closed or missing positi
       onCreated: () => {},
     }),
   );
-  assert.ok(recruiterHtml.includes("<dialog"), "must render native <dialog>");
+  assert.ok(
+    recruiterHtml.includes('role="dialog"'),
+    'must render dialog with role="dialog"',
+  );
+  assert.ok(
+    recruiterHtml.includes('data-cv-screen=""'),
+    'dialog portal content must carry data-cv-screen=""',
+  );
   assert.ok(recruiterHtml.includes("Tạo vị trí nhanh"));
   assert.equal(
     recruiterHtml.includes("Tạo công ty mới"),
@@ -1972,9 +1998,10 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2>
     false,
     "read-only user must render bare <h2> without .quick-position-heading wrapper",
   );
-  assert.ok(
-    readOnlyAuthoringHtml.includes("<h2>Vị trí và tiêu chí đánh giá</h2>"),
-    "read-only authoring view must preserve exact bare <h2> heading",
+  assert.match(
+    readOnlyAuthoringHtml,
+    /<h2\b[^>]*>Vị trí và tiêu chí đánh giá<\/h2>/u,
+    "read-only authoring view must preserve <h2> heading",
   );
 
   const readOnlyReferenceHtml = renderWithUi(
@@ -1989,8 +2016,8 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2>
   assert.equal(readOnlyReferenceHtml.includes("Tạo vị trí nhanh"), false);
   assert.equal(readOnlyReferenceHtml.includes("quick-position-heading"), false);
   assert.ok(
-    readOnlyReferenceHtml.includes('class="quick-position-contents"'),
-    "reference mode must wrap root in .quick-position-contents (display: contents) to preserve grid gap",
+    readOnlyReferenceHtml.includes('data-cv-screen=""'),
+    'reference mode must mark root with data-cv-screen=""',
   );
 
   // Case C: non-admin recruiter with position.read + position.write -> renders .quick-position-heading + "Tạo vị trí nhanh"
@@ -2026,8 +2053,8 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2>
     }),
   );
   assert.ok(
-    recruiterReferenceHtml.includes('class="quick-position-contents"'),
-    "recruiter reference mode must use .quick-position-contents wrapper",
+    recruiterReferenceHtml.includes('data-cv-screen=""'),
+    'recruiter reference mode must mark root with data-cv-screen=""',
   );
   assert.ok(
     recruiterReferenceHtml.includes("Tạo vị trí nhanh"),
@@ -2519,12 +2546,15 @@ test("SSR quick position: a kept company that is gone is not replaced; the user 
     "true",
     "no position is created until a company is chosen",
   );
-  const select = extractElementsByTag(gone, "select")[0];
-  assert.ok(select, "the active companies stay on offer");
+  const combobox = extractElementsByTag(gone, "button").find(
+    (el) =>
+      el.attrs.role === "combobox" &&
+      el.attrs["aria-label"] === "Công ty khách hàng",
+  );
+  assert.ok(combobox, "the active companies stay on offer");
   assert.ok(
-    /<option value="" selected="">Chọn công ty khách hàng<\/option>/u.test(
-      gone,
-    ),
+    "data-placeholder" in combobox.attrs &&
+      gone.includes("Chọn công ty khách hàng"),
     "no other company is selected in its place",
   );
 

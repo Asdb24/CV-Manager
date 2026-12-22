@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
+import { IconUpload } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
+import { UiStateNotice } from "@cv/ui";
+import { Badge } from "@cv/ui/components/ui/badge";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent } from "@cv/ui/components/ui/card";
+import { clientConfiguration } from "../client-configuration";
 import { formatTimestamp } from "../format";
 import { SYNTHETIC_ONLY } from "../refresh";
-import { clientConfiguration } from "../client-configuration";
 import { listRuns, type ScreeningRun } from "./client";
 import { IntakeDialog } from "./intake-dialog";
 import { IntakeError } from "./orchestrator";
-import "./style.css";
 
 const configuration = clientConfiguration();
 
@@ -26,9 +29,10 @@ export function ScreeningEntry({
   const [runs, setRuns] = useState<ScreeningRun[] | null>(null);
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
+
   useEffect(() => {
     const controller = new AbortController();
-    listRuns(session, positionId, controller.signal).then(
+    void listRuns(session, positionId, controller.signal).then(
       (items) => {
         setRuns(items);
       },
@@ -48,59 +52,97 @@ export function ScreeningEntry({
   }, [session, positionId]);
 
   return (
-    <section
-      className="staff-job-section screening-section"
-      aria-labelledby={`screening-${positionId}`}
-    >
-      <h3 id={`screening-${positionId}`}>Sàng lọc lô</h3>
-      <div className="screening-entry">
-        <p className="screening-muted">
-          Thả nhiều CV một lần: ứng dụng tạo ứng viên, hồ sơ ứng tuyển, đọc CV
-          và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quyết định.
-        </p>
-        {canIntake && (
-          <Button
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            Sàng lọc lô
-          </Button>
-        )}
-      </div>
-      {message && <p role="alert">{message}</p>}
-      {runs && runs.length > 0 && (
-        <ul className="screening-runs" aria-label="Các lượt sàng lọc trước">
-          {runs.map((run) => (
-            <li key={run.id}>
-              <a href={`#screening/${encodeURIComponent(run.id)}`}>
-                {run.title}
-              </a>{" "}
-              <span className="screening-muted">
-                · tiêu chí phiên bản {run.rubric_version} ·{" "}
-                {formatTimestamp(run.created_at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && (
-        <IntakeDialog
-          session={session}
-          positionId={positionId}
-          positionTitle={positionTitle}
-          maxFiles={configuration.screening.max_files_per_batch}
-          progressIntervalMs={configuration.company_ui.session_recheck_ms}
-          syntheticAttestation={SYNTHETIC_ONLY}
-          onClose={() => {
-            setOpen(false);
-          }}
-          onStarted={(runId) => {
-            setOpen(false);
-            window.location.hash = `screening/${encodeURIComponent(runId)}`;
-          }}
-        />
-      )}
-    </section>
+    <Card data-cv-screen="">
+      <CardContent className="pt-4 pb-4">
+        <section
+          className="grid min-w-0 gap-3"
+          aria-labelledby={`screening-${positionId}`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="grid min-w-0 flex-1 gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  id={`screening-${positionId}`}
+                  className="m-0 text-base font-semibold text-foreground"
+                >
+                  Sàng lọc lô
+                </h3>
+                {runs !== null && runs.length > 0 && (
+                  <Badge variant="secondary" size="sm">
+                    <span className="font-mono tabular-nums">
+                      {runs.length}
+                    </span>{" "}
+                    lượt
+                  </Badge>
+                )}
+              </div>
+              <p className="m-0 text-sm text-muted-foreground">
+                Thả nhiều CV một lần: ứng dụng tạo ứng viên, hồ sơ ứng tuyển,
+                đọc CV và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và
+                quyết định.
+              </p>
+            </div>
+            {canIntake && (
+              <Button
+                type="button"
+                onClick={() => {
+                  setOpen(true);
+                }}
+              >
+                <IconUpload className="size-4" aria-hidden="true" />
+                Sàng lọc lô
+              </Button>
+            )}
+          </div>
+
+          {message && (
+            <UiStateNotice kind="error" className="my-0" title={message} />
+          )}
+
+          {runs && runs.length > 0 && (
+            <ul
+              className="m-0 grid list-none divide-y divide-border rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-0"
+              aria-label="Các lượt sàng lọc trước"
+            >
+              {runs.map((run) => (
+                <li
+                  key={run.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                >
+                  <a
+                    href={`#screening/${encodeURIComponent(run.id)}`}
+                    className="font-semibold text-[var(--brand-text,#123fc4)] underline underline-offset-4"
+                  >
+                    {run.title}
+                  </a>
+                  <span className="text-xs text-muted-foreground">
+                    tiêu chí phiên bản {run.rubric_version} ·{" "}
+                    {formatTimestamp(run.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {open && (
+            <IntakeDialog
+              session={session}
+              positionId={positionId}
+              positionTitle={positionTitle}
+              maxFiles={configuration.screening.max_files_per_batch}
+              progressIntervalMs={configuration.company_ui.session_recheck_ms}
+              syntheticAttestation={SYNTHETIC_ONLY}
+              onClose={() => {
+                setOpen(false);
+              }}
+              onStarted={(runId) => {
+                setOpen(false);
+                window.location.hash = `screening/${encodeURIComponent(runId)}`;
+              }}
+            />
+          )}
+        </section>
+      </CardContent>
+    </Card>
   );
 }

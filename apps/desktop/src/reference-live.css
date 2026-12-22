@@ -189,164 +189,9 @@ html:has(.live-workspace) {
   overflow-wrap: anywhere;
 }
 
-/* Shared density, reading scale and controls for the real workflows. */
-.live-workspace .position-workspace {
-  min-inline-size: 0;
-  font-size: 0.875rem;
-  line-height: 1.65;
-}
-
-.live-workspace .position-workspace .fui-Button {
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: var(--radius-control);
-  font: 500 0.875rem/1.5 var(--font-sans);
-  white-space: normal;
-}
-.live-workspace .position-workspace .fui-Field {
-  min-width: 0;
-  /* A taller neighbour in the same grid row (a hint, a long note) must not stretch
-     this field's label and control out of line with the field beside it. */
-  align-self: start;
-  align-content: start;
-}
-.live-workspace .position-workspace .fui-Field__label {
-  /* Field labels sit below the group titles (16px) and above the 16px input text. */
-  margin-block-end: 8px;
-  font: 600 0.875rem/1.5 var(--font-sans);
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Field__hint, .fui-Field__validationMessage) {
-  font: 400 0.875rem/1.65 var(--font-sans);
-  overflow-wrap: anywhere;
-}
-.live-workspace .position-workspace .fui-Field__validationMessage {
-  font-size: 1rem;
-}
-.live-workspace .position-workspace :is(.fui-Input, .fui-Textarea) {
-  min-width: 0;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  color: var(--foreground);
-  font: 400 1rem/1.6 var(--font-sans);
-}
-.live-workspace .position-workspace .fui-Input {
-  min-height: 48px;
-  padding-inline: 12px;
-}
-.live-workspace .position-workspace :is(.fui-Input, .fui-Textarea)::after {
-  display: none;
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Input input, .fui-Textarea textarea) {
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-/* The Fluent wrapper draws the field frame, so its inner element has none. Naming Fluent's
-   own slot class outranks the shared `.new-workspace` input rules without !important. */
-.live-workspace
-  .position-workspace
-  :is(
-    .fui-Input input.fui-Input__input,
-    .fui-Textarea textarea.fui-Textarea__textarea
-  ) {
-  border: 0;
-  border-radius: 0;
-}
-.live-workspace .position-workspace .fui-Textarea {
-  padding: 12px;
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Input, .fui-Textarea):focus-within {
-  outline: 3px solid var(--focus-color);
-  outline-offset: 3px;
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Input input, .fui-Textarea textarea):focus-visible {
-  /* ai-design-check-ignore-next-line focus-ring-removed -- the wrapper draws the ring with :focus-within */
-  outline: none;
-}
-.live-workspace .position-workspace .fui-Select__select {
-  min-height: 48px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-control);
-  padding-inline: 12px 36px;
-  background: var(--card);
-  color: var(--foreground);
-  font: 400 1rem/1.6 var(--font-sans);
-}
-.live-workspace .position-workspace .fui-Select,
+/* Shared density, reading scale and controls for remaining live forms. */
 .live-workspace :is(.candidate-form, .cv-field) button[role="combobox"] {
   font-size: 1rem;
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Input, .fui-Textarea):has(:disabled) {
-  background: var(--muted);
-  color: var(--readable-muted);
-}
-.live-workspace
-  .position-workspace
-  :is(.fui-Input, .fui-Textarea):has([aria-invalid="true"]) {
-  border-color: var(--destructive);
-}
-
-/* The reference's separated table rows preserve all real record columns. */
-
-.live-workspace table.position-list {
-  display: table;
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 4px;
-  color: var(--foreground);
-  font-variant-numeric: tabular-nums;
-}
-.live-workspace table.position-list th {
-  padding: 12px 16px;
-  border: 0;
-  background: var(--muted);
-  color: var(--readable-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.5;
-  text-align: start;
-}
-.live-workspace table.position-list td {
-  padding: 16px;
-  border: 0;
-  font-size: 0.875rem;
-  line-height: 1.55;
-  text-align: start;
-  vertical-align: middle;
-  overflow-wrap: anywhere;
-}
-.live-workspace table.position-list tbody tr:nth-child(odd) {
-  background: var(--sidebar);
-}
-.live-workspace table.position-list tbody tr:has([aria-current="page"]) {
-  background: var(--accent);
-}
-.live-workspace table.position-list :is(th, td):first-child {
-  border-radius: 12px 0 0 12px;
-}
-.live-workspace table.position-list :is(th, td):last-child {
-  border-radius: 0 12px 12px 0;
-}
-
-.live-workspace .cv-table-caption {
-  gap: 12px;
-  font-size: 0.8125rem;
-  color: var(--readable-muted);
 }
 
 /* Reading panels, histories and conflict receipts remain fully visible. */
@@ -415,9 +260,6 @@ html:has(.live-workspace) {
   font-size: 24px;
   line-height: 1.3;
 }
-.live-workspace .position-fields {
-  gap: 20px;
-}
 .live-workspace .cv-dialog-actions {
   gap: 12px;
   padding-block-start: 20px;
@@ -425,52 +267,8 @@ html:has(.live-workspace) {
   flex-wrap: wrap;
 }
 
-.live-workspace .position-workspace {
-  padding-block-start: 28px;
-  margin-block-start: 28px;
-  border-color: var(--border);
-}
-.live-workspace .position-workspace h2 {
-  font-size: 24px;
-  line-height: 1.3;
-}
-.live-workspace .position-workspace fieldset {
-  padding: 24px;
-  margin-block: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-inset);
-  background: var(--card);
-}
-.live-workspace .position-workspace legend {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.live-workspace .position-workspace summary {
-  padding-block: 16px;
-  color: var(--action-background);
-  font-weight: 600;
-  cursor: pointer;
-}
-.live-workspace .position-saved {
-  padding-block: 20px;
-  border-block-end: 1px solid var(--border);
-}
-.live-workspace .position-saved pre {
-  max-width: 100%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-@media (hover: hover) {
-  .live-workspace table.position-list tbody tr:hover {
-    background: var(--accent);
-  }
-}
 @media (max-width: 767px) {
-  .live-workspace .position-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .live-workspace :is(.cv-dialog, .position-workspace fieldset) {
+  .live-workspace .cv-dialog {
     padding: 20px;
   }
 
@@ -489,11 +287,6 @@ html:has(.live-workspace) {
   }
   .live-workspace .configured-realm-card {
     outline: 2px solid Highlight;
-  }
-  .live-workspace
-    .position-workspace
-    :is(.fui-Input, .fui-Textarea):focus-within {
-    outline-color: Highlight;
   }
 }
 

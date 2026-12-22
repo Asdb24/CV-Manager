@@ -1065,7 +1065,7 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
             dialogsChecked.add(rel);
           }
         }
-        if (tag === "ApplicationsWorkspace" || tag === "PositionWorkspace") {
+        if (tag === "ApplicationsWorkspace") {
           const wrapped = ancestors.some(
             (anc) =>
               ts.isJsxElement(anc) &&
@@ -1080,7 +1080,7 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
     visit(sf, []);
   }
 
-  const expectedEmbeds = ["ApplicationsWorkspace", "PositionWorkspace"];
+  const expectedEmbeds = ["ApplicationsWorkspace"];
   assert.deepEqual([...legacyEmbeds].sort(), expectedEmbeds);
   for (const dialogFile of [
     "apps/desktop/src/candidates/dialog.tsx",

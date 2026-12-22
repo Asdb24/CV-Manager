@@ -37,6 +37,7 @@ export function CompanyWorkspaceBanners({
   selectedId,
   company,
   headerRef,
+  hideHeading = false,
   canRead,
   canWrite,
   accessLoading,
@@ -57,6 +58,7 @@ export function CompanyWorkspaceBanners({
   selectedId: string | null;
   company: Company | null;
   headerRef: RefObject<HTMLHeadingElement | null>;
+  hideHeading?: boolean | undefined;
   canRead: boolean;
   canWrite: boolean;
   accessLoading: boolean;
@@ -97,36 +99,38 @@ export function CompanyWorkspaceBanners({
 
   return (
     <>
-      <section className="company-heading flex flex-wrap items-center justify-between gap-4 [&>h1]:outline-offset-[6px] [&>h2]:outline-offset-[6px]">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <HeadingTag
-            ref={headerRef}
-            tabIndex={-1}
-            className="text-2xl font-bold text-foreground"
-          >
-            {headingTitle}
-          </HeadingTag>
-          <InfoHint label={`Thông tin mục ${headingTitle}`}>
-            {headingHint}
-          </InfoHint>
-          {canRead && !canWrite && (
-            <Badge variant="secondary" size="sm">
-              <IconEye className="size-3.5" aria-hidden="true" />
-              Chỉ đọc
-            </Badge>
+      {!hideHeading && (
+        <section className="company-heading flex flex-wrap items-center justify-between gap-4 [&>h1]:outline-offset-[6px] [&>h2]:outline-offset-[6px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <HeadingTag
+              ref={headerRef}
+              tabIndex={-1}
+              className="text-2xl font-bold text-foreground"
+            >
+              {headingTitle}
+            </HeadingTag>
+            <InfoHint label={`Thông tin mục ${headingTitle}`}>
+              {headingHint}
+            </InfoHint>
+            {canRead && !canWrite && (
+              <Badge variant="secondary" size="sm">
+                <IconEye className="size-3.5" aria-hidden="true" />
+                Chỉ đọc
+              </Badge>
+            )}
+          </div>
+          {!selectedId && canWrite && (
+            <Button
+              variant="default"
+              {...actionProps("create")}
+              onClick={onOpenCreate}
+            >
+              <IconPlus className="size-4" aria-hidden="true" />
+              Thêm công ty
+            </Button>
           )}
-        </div>
-        {!selectedId && canWrite && (
-          <Button
-            variant="default"
-            {...actionProps("create")}
-            onClick={onOpenCreate}
-          >
-            <IconPlus className="size-4" aria-hidden="true" />
-            Thêm công ty
-          </Button>
-        )}
-      </section>
+        </section>
+      )}
       {showPendingNotice && (
         <UiStateNotice kind="info" title="Chưa xác nhận kết quả lưu">
           <p id={pendingNoticeId} className="m-0">

@@ -188,6 +188,7 @@ switch (task) {
     run(process.execPath, ["tests/password-change-view.mjs"]);
     run(process.execPath, ["tests/ui-people-screens.mjs"]);
     run(process.execPath, ["tests/ui-settings-screens.mjs"]);
+    run(process.execPath, ["tests/ui-positions-screens.mjs"]);
     run(process.execPath, ["scripts/clients.mjs", "check"]);
     break;
   case "auth:check":

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { Button } from "@cv/ui/reference/components/ui/button";
-import { Input } from "@cv/ui/reference/components/ui/input";
-import { Progress } from "@cv/ui/reference/components/ui/progress";
+import { Button } from "@cv/ui/components/ui/button";
+import { Input } from "@cv/ui/components/ui/input";
+import { Label } from "@cv/ui/components/ui/label";
+import { Progress } from "@cv/ui/components/ui/progress";
 import {
   Table,
   TableBody,
@@ -10,7 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@cv/ui/reference/components/ui/table";
+} from "@cv/ui/components/ui/table";
 import {
   intakeSteps,
   parked,
@@ -43,8 +44,9 @@ function statusText(row: IntakeRow): string {
     case "failed":
       return row.failure?.message ?? "Chưa xong";
     case "waiting":
-      if (parked(row))
+      if (parked(row)) {
         return "Chờ lượt AI cũ của hồ sơ này chạy xong, các CV khác vẫn tiếp tục";
+      }
       return row.failure === null && row.step !== "candidate"
         ? `Chờ ${stepLabels[row.step].toLocaleLowerCase("vi")}`
         : "Đang chờ";
@@ -59,36 +61,46 @@ function PersonFix({
   row: IntakeRow;
   onRetry: (person: IntakePerson) => void;
 }) {
+  const idPrefix = useId();
   const [person, setPerson] = useState(row.person);
   // A visible label over each field: the values are filled in, so a placeholder never shows.
   // The name adds the file, as the table has a row per CV.
-  const field = (key: keyof IntakePerson, label: string) => (
-    <label>
-      {label}
-      <Input
-        aria-label={`${label} trong ${row.file.name}`}
-        value={person[key]}
-        onChange={(event) => {
-          setPerson({ ...person, [key]: event.target.value });
-        }}
-      />
-    </label>
-  );
+  const field = (key: keyof IntakePerson, label: string) => {
+    const inputId = `${idPrefix}-${key}`;
+    return (
+      <div className="flex min-w-[10rem] flex-col gap-1">
+        <Label htmlFor={inputId} className="text-xs">
+          {label}
+        </Label>
+        <Input
+          id={inputId}
+          aria-label={`${label} trong ${row.file.name}`}
+          value={person[key]}
+          onChange={(event) => {
+            setPerson({ ...person, [key]: event.target.value });
+          }}
+        />
+      </div>
+    );
+  };
   return (
-    <span className="screening-fix">
+    <div className="mt-2 grid gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-2.5 sm:grid-cols-3">
       {field("display_name", "Họ và tên")}
       {field("email", "Email")}
       {field("phone", "Số điện thoại")}
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          onRetry(person);
-        }}
-      >
-        Sửa và thử lại
-      </Button>
-    </span>
+      <div className="sm:col-span-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            onRetry(person);
+          }}
+        >
+          Sửa và thử lại
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -114,43 +126,53 @@ export function IntakeProgress({
   const value =
     rows.reduce((sum, row) => sum + intakeSteps.indexOf(row.step), 0) /
     Math.max(rows.length * done, 1);
+
   return (
-    <section className="screening-section" aria-labelledby="intake">
-      <h2 id="intake">
+    <section
+      className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
+      aria-labelledby="intake"
+    >
+      <h2 id="intake" className="m-0 text-base font-semibold text-foreground">
         Đang nạp CV ({finished}/{rows.length})
       </h2>
-      <p className="screening-muted">
+      <p className="m-0 text-sm text-muted-foreground">
         {snapshot.active
           ? "Giữ ứng dụng mở đến khi nạp xong: đóng ứng dụng sẽ dừng các CV còn lại."
           : failed > 0
             ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
             : "Hàng nạp đang dừng."}
       </p>
-      {note && <p className="screening-muted">{note}</p>}
+      {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
       {!snapshot.active && stopped > 0 && (
-        <Button
-          variant="outline"
-          className="screening-resume"
-          onClick={() => {
-            retryIntake(session, runId, null);
-          }}
-        >
-          Tiếp tục {stopped} CV đã dừng
-        </Button>
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              retryIntake(session, runId, null);
+            }}
+          >
+            Tiếp tục {stopped} CV đã dừng
+          </Button>
+        </div>
       )}
       <Progress
         value={Math.round(value * 100)}
         aria-label="Tiến độ nạp CV của lượt"
       />
-      <Table className="screening-table" aria-label="Các CV đang nạp">
+      <Table aria-label="Các CV đang nạp">
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Tệp CV</TableHead>
-            <TableHead scope="col" className="screening-name">
+            <TableHead scope="col" className="px-3 py-2.5">
+              Tệp CV
+            </TableHead>
+            <TableHead scope="col" className="px-3 py-2.5">
               Ứng viên
             </TableHead>
-            <TableHead scope="col">Bước</TableHead>
-            <TableHead scope="col" className="screening-status">
+            <TableHead scope="col" className="px-3 py-2.5">
+              Bước
+            </TableHead>
+            <TableHead scope="col" className="px-3 py-2.5">
               Tình trạng
             </TableHead>
           </TableRow>
@@ -160,30 +182,48 @@ export function IntakeProgress({
             const state = rowState(row);
             return (
               <TableRow key={row.id}>
-                <TableCell>{row.file.name}</TableCell>
-                <TableCell>
-                  <span className="screening-candidate">
+                <TableCell className="px-3 py-2 font-medium text-foreground">
+                  {row.file.name}
+                </TableCell>
+                <TableCell className="px-3 py-2">
+                  <span className="font-medium text-foreground">
                     {row.person.display_name}
                   </span>
-                  {row.existing && <small>Dùng ứng viên có sẵn</small>}
+                  {row.existing && (
+                    <small className="block text-xs text-muted-foreground">
+                      Dùng ứng viên có sẵn
+                    </small>
+                  )}
                 </TableCell>
-                <TableCell>{stepLabels[row.step]}</TableCell>
-                <TableCell>
-                  <span className="screening-actions">
-                    <span role={state === "failed" ? "alert" : undefined}>
-                      {statusText(row)}
-                    </span>
-                    {state === "failed" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          retryIntake(session, runId, row.id);
-                        }}
+                <TableCell className="px-3 py-2 text-sm text-foreground">
+                  {stepLabels[row.step]}
+                </TableCell>
+                <TableCell className="px-3 py-2">
+                  <div className="grid gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        role={state === "failed" ? "alert" : undefined}
+                        className={
+                          state === "failed"
+                            ? "text-sm font-medium text-destructive"
+                            : "text-sm text-foreground"
+                        }
                       >
-                        Thử lại
-                      </Button>
-                    )}
+                        {statusText(row)}
+                      </span>
+                      {state === "failed" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            retryIntake(session, runId, row.id);
+                          }}
+                        >
+                          Thử lại
+                        </Button>
+                      )}
+                    </div>
                     {state === "failed" && personEditable(row) && (
                       <PersonFix
                         row={row}
@@ -193,7 +233,7 @@ export function IntakeProgress({
                         }}
                       />
                     )}
-                  </span>
+                  </div>
                 </TableCell>
               </TableRow>
             );
