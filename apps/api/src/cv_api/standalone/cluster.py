@@ -57,6 +57,14 @@ LOG_BYTES = 5 * 1024 * 1024
 RUNNING = 0
 
 
+def _environment(command: list[str]) -> dict[str, str]:
+    """The environment in which `command` means what it says. These tools start `postgres`
+    through cmd.exe, which replaces %NAME% in a path by the variable of that name, quoted or
+    not, and leaves a name it does not know: so the names the paths spell are left out."""
+    line = " ".join(command).upper()
+    return {k: v for k, v in os.environ.items() if f"%{k.upper()}%" not in line}
+
+
 def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
     # The long-lived server inherits pg_ctl's handles, so output goes to a file: a pipe would
     # keep its reader waiting until the server exits.
@@ -68,6 +76,7 @@ def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
             stdin=subprocess.DEVNULL,
             stdout=output,
             stderr=subprocess.STDOUT,
+            env=_environment(command),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     if result.returncode != 0:
