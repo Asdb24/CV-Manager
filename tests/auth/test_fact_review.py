@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
+from cv_api.app import create_app
 from fastapi.testclient import TestClient
 from role_business_fixture import headers
 from test_pdf_extraction_runs import path, upload
@@ -78,6 +79,35 @@ def test_list_hides_private_facts_and_keeps_page_citations(
         client, scenario, url, min(private), {"expected_revision": 0, "decision": "confirmed"}
     )
     assert refused.status_code == 404 and refused.json()["code"] == "FACT_NOT_FOUND"
+
+
+def test_a_cv_read_by_an_earlier_parser_waits_to_be_read_again(
+    scenario: Scenario, client: TestClient
+) -> None:
+    """An upgrade that changes the parser definition keeps the old result stored and shows the
+    CV as not read yet; staff's next reading stores the new one beside it."""
+    url, _ = extracted(client, scenario)
+    recruiter = headers(scenario.business.recruiter)
+    old = client.get(url + "?revision=1", headers=recruiter).json()
+    settings = scenario.settings()
+    limits = settings.resources.model_copy(
+        update={"max_text_characters": settings.resources.max_text_characters - 1}
+    )
+    with TestClient(
+        create_app(settings.model_copy(update={"resources": limits})),
+        base_url=str(scenario.workspace.client.base_url),
+    ) as upgraded:
+        waiting = upgraded.get(url + "?revision=1", headers=recruiter)
+        assert waiting.status_code == 200 and waiting.json()["state"] == "pending"
+        assert upgraded.get(url + "/pages/1?revision=1", headers=recruiter).status_code == 404
+        facts = upgraded.get(url + "/facts?revision=1", headers=recruiter)
+        assert facts.status_code == 409 and facts.json()["code"] == "FACT_EXTRACTION_REQUIRED"
+        again = upgraded.post(url + "?revision=1", headers=recruiter).json()
+        assert again["state"] == old["state"] == "complete"
+        assert again["definition_digest"] != old["definition_digest"]
+        assert upgraded.get(url + "/facts?revision=1", headers=recruiter).status_code == 200
+    with scenario.workspace.connect() as db:
+        assert db.execute("SELECT count(*) FROM cv.staff_pdf_extraction").fetchone() == (2,)
 
 
 def test_reviews_are_append_only_need_a_note_to_change_and_replay(
