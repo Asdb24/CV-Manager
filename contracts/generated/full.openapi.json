@@ -2138,7 +2138,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },
@@ -6655,7 +6655,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },
@@ -10651,7 +10651,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },

@@ -452,6 +452,21 @@ test("an emptied display name is sent as null, a new one normalised", () =>
     assert.equal(seen.length, 2);
   }));
 
+test("the browser accepts the login name rule the server hands to the account form", () => {
+  const contract = JSON.parse(
+    readFileSync(
+      new URL("../contracts/generated/staff.openapi.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const { pattern } =
+    contract.components.schemas.StaffCreate.properties.login_name;
+  // An input's pattern is compiled with "v"; one it cannot compile is silently ignored.
+  const rule = new RegExp(pattern, "v");
+  for (const name of ["nhan-vien.1", "a_b", "0a"]) assert.match(name, rule);
+  for (const name of ["-a", "Nhân", "a b", ""]) assert.doesNotMatch(name, rule);
+});
+
 test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on logout", async () => {
   const { StaffAccounts } = loadTsxModule(
     "apps/desktop/src/accounts/workspace.tsx",

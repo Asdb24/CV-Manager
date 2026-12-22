@@ -28,6 +28,9 @@ def valid_unicode(value: str) -> str:
 
 
 UTF8Text = Annotated[str, AfterValidator(valid_unicode)]
+# The account form hands this pattern to the browser, which reads it in the regular expression
+# "v" mode: a hyphen inside a class must be escaped there, or the whole rule is ignored.
+LoginName = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._\-]*$")]
 StaffRole = Literal["admin", "recruiter"]
 
 DISPLAY_NAME_MAX = 80
@@ -124,7 +127,7 @@ class PasswordInput(ClosedModel):
 
 class Credentials(PasswordInput):
     instance_id: UUID
-    login_name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    login_name: LoginName
 
 
 class LoginRequest(Credentials):
@@ -185,7 +188,7 @@ class StaffRecord(ClosedModel):
 
 
 class StaffCreate(PasswordInput):
-    login_name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+    login_name: LoginName
     role: StaffRole
     display_name: OptionalDisplayName = None
 
