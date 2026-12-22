@@ -24,8 +24,8 @@ GpuKind = Literal["cuda", "vulkan"]
 GPU_ORDER: tuple[GpuKind, ...] = ("cuda", "vulkan")
 # Each GPU backend offloads every layer; the device itself is named per machine with -dev.
 GPU_LAYERS = "99"
-# Where the probe goes: d1's decision endpoint (ai2.SYSTEMONE_PATH).
-PROBE_PATH = "/v1/systemone"
+# d1's decision endpoint, which also answers the device probe.
+SYSTEMONE_PATH = "/v1/systemone"
 
 _DEVICE_LINE = re.compile(
     r"^\s*(?P<id>[A-Za-z]+[0-9]+): (?P<name>.+) "

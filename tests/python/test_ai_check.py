@@ -21,8 +21,8 @@ from cv_worker.local_ai.ai1 import (
     repair_request,
     task_budget_ms,
 )
-from cv_worker.local_ai.ai2 import SYSTEMONE_PATH
 from cv_worker.local_ai.citations import REDACTED
+from cv_worker.local_ai.devices import SYSTEMONE_PATH
 from cv_worker.local_ai.supervisor import LocalAIPaths, ModelFile, ModelRole
 from test_local_ai_supervisor import FakeLauncher, settings
 
