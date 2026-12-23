@@ -45,6 +45,17 @@ def test_labelled_lines_and_the_name_are_swapped_and_the_ai_reads_the_same() -> 
     assert result.omitted == 0
 
 
+def test_a_name_repeated_without_its_marks_is_swapped_like_the_first() -> None:
+    cv = (
+        "NGUYỄN VĂN AN\nEmail: an@example.invalid\n"
+        + WORK
+        + "Chứng chỉ\nTOEIC 800 - NGUYEN VAN AN\n"
+    )
+    twin, result = compare([cv])
+    assert "NGUYEN VAN AN" not in twin.pages[0]
+    assert result.differences == []
+
+
 def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None:
     intro = "Giới thiệu\nTốt nghiệp ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
     # Without a contact block: the parser hides the lines under one, the sentence too.
