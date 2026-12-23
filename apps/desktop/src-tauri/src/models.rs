@@ -45,7 +45,11 @@ pub fn attach_job(mut status: Value, job: Snapshot) -> Value {
 /// Command arguments for importing the model pack from a folder typed in the panel.
 pub fn import_arguments(folder: &str) -> Result<Vec<String>, String> {
     let folder = backups::checked_folder(folder, "MODEL_SOURCE_INVALID")?;
-    Ok(vec!["models-import".to_string(), "--from".to_string(), folder])
+    Ok(vec![
+        "models-import".to_string(),
+        "--from".to_string(),
+        folder,
+    ])
 }
 
 /// Command arguments for importing individual model files (`--file role=path`).
@@ -173,7 +177,7 @@ mod tests {
             "E:CV-Manager-models",
             r"\\?\E:\CV-Manager-models",
             r"\\.\PhysicalDrive0",
-            "E:\\CV-Manager-models\n",
+            "E:\\CV-Manager\nmodels",
         ] {
             assert_eq!(
                 import_arguments(bad),
