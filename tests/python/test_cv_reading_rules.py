@@ -1571,6 +1571,15 @@ def test_the_person_below_a_contact_label_among_the_jobs_is_hidden(label: str, p
     assert got.shown[5:] == list(job)
 
 
+@pytest.mark.parametrize(
+    "job", ["Viettel Group (01/2018 - 12/2022)", "Siêu Thị Big C Đà Nẵng 01/2018 - 12/2022"]
+)
+def test_a_job_below_an_empty_contact_label_is_read(job: str) -> None:
+    got = read("Kinh nghiệm làm việc", BEFORE, "Liên hệ:", job, AFTER)
+    assert got.shown[3] == job
+    assert got.timeline.work_months == ALL_MONTHS
+
+
 def test_duties_below_a_contact_label_are_read() -> None:
     duties = ("Liên hệ:", "Đặt phòng họp, đón khách", "Làm việc với nhà cung cấp")
     assert read("Kinh nghiệm làm việc", BEFORE, *duties).shown[2:] == list(duties)
@@ -1735,6 +1744,7 @@ def test_the_job_after_a_referee_is_read_when_its_dates_come_last(details: tuple
         "12 Trần Phú, đường số 5",
         "12 Lạc Long Quân, hà nội",
         "12 Main st., Boston",
+        "45 New Road, Leeds LS1 4QA",
         "45 Đại lộ Bình Dương, Thủ Dầu Một",
         "Số 7 Khu tập thể Thanh Xuân Bắc, Thanh Xuân, Hà Nội",
         "20 Cách mạng tháng 8, Quận 3",
@@ -1785,6 +1795,9 @@ def test_a_name_below_a_side_column_is_hidden_and_proposed(column: tuple[str, ..
         "Add: 25 nguyễn trãi, hải châu, đà nẵng",
         "Sinh: 12 03 1995 tại Hà Nội",
         "Sinh: 1995 tại Huế",
+        "Sinh: 88 quê Nam Định",
+        "Add: 45 New Road, Leeds",
+        "Add: 3 Tháng 2, Q.10, TP.HCM",
         "NS: 1990 nữ",
         "NS: 12031995",
         "Ba ruột: Nguyễn Văn Hùng",
@@ -1864,6 +1877,16 @@ def test_a_name_with_a_title_below_a_side_column_is_the_candidate(heading: str) 
     got = read(*lines, "KINH NGHIỆM LÀM VIỆC", BEFORE, "Trần Thị Mai chịu trách nhiệm báo cáo thuế")
     assert guess_display_name("\n".join(lines)) == "Trần Thị Mai"
     assert "Trần" not in "".join(got.shown)
+
+
+def test_a_name_of_two_words_above_a_title_is_hidden_alone_too() -> None:
+    got = read("LÊ HÀ", "SINH VIÊN", "MỤC TIÊU", "Tôi là Lê Hà, sinh viên năm cuối")
+    assert "Lê Hà" not in got.shown[-1]
+
+
+@pytest.mark.parametrize("title", ["TONG GIAM DOC", "Tong Dai Vien", "Chu Cua Hang"])
+def test_a_title_without_marks_above_the_name_is_no_name(title: str) -> None:
+    assert guess_display_name(f"{title}\nNGUYEN VAN AN") == "Nguyen Van An"
 
 
 def test_the_given_words_above_the_family_name_are_hidden_alone_too() -> None:

@@ -270,10 +270,12 @@ _HOUSE_NUMBER = (
     r"(?![23]d\s|(?:[abc][12]|n[1-5])\s+(?:tiếng|english|japanese|chinese|korean|french|german)\b)"
     r"(?:(?:số(?:\s+nhà)?|nhà(?:\s+số)?)\s+)?[a-z]?[0-9]{1,4}[a-z]?(?:/[0-9]{1,4}[a-z]?)*"
 )
-# A number of things or of a time, no house: "500 khách hàng", "5 new features".
+# A number of things or of a time, no house: "500 Khách hàng", "5 new features", not "45 New Road",
+# "3 Tháng 2".
 _COUNTED = (
-    rf"[0-9]+\s+(?:{_TIME_UNIT}|khách hàng|dự án|đối tác|nhân viên|nhân sự|kỹ sư|sản phẩm|bài|"
-    r"khóa học|khoá học|hợp đồng|đơn hàng|chứng chỉ|giải thưởng|tính năng|new|more)\b"
+    rf"[0-9]+\s+(?-i:{_TIME_UNIT}|[Kk]hách hàng|[Dd]ự án|[Đđ]ối tác|[Nn]hân viên|[Nn]hân sự|"
+    r"[Kk]ỹ sư|[Ss]ản phẩm|[Kk]hóa học|[Kk]hoá học|[Hh]ợp đồng|[Đđ]ơn hàng|[Cc]hứng chỉ|"
+    r"[Gg]iải thưởng|[Tt]ính năng|new|more)\b"
 )
 # What names a personal detail only as a label with its colon, or in front of its value.
 _PRIVATE_SHORT_LABEL = (
@@ -283,8 +285,9 @@ _PRIVATE_SHORT_LABEL = (
     r"nhà riêng\s*[:：](?!\s*[0-9]+\s+(?:căn|biệt thự|ngôi|công trình|dự án)\b)|"
     r"gia đình\s*[:：]\s*(?=[^\W\d])|"
     # A date of birth in any form, but no staff ("NS: 50 nhân sự") and no mark ("Sinh: 8.5").
-    rf"(?:ns|sinh)\s*[:：]\s*(?=[0-9])(?![0-9][.,][0-9]{{1,2}}(?![0-9.])|"
-    rf"(?!{_YEAR})[0-9]+\s+(?!(?:th|năm|tuổi|{_MONTH_NAME}))(?-i:(?=[^\W\d_])[^{UPPER}]))|"
+    r"sinh\s*[:：]\s*(?=[0-9])(?![0-9][.,][0-9](?![0-9.]))|"
+    rf"ns\s*[:：]\s*(?=[0-9])(?!(?!{_YEAR})[0-9]+\s+"
+    rf"(?!(?:th|năm|tuổi|{_MONTH_NAME}))(?-i:(?=[^\W\d_])[^{UPPER}]))|"
     rf"add\s*[:：]\s*(?=[0-9])(?!{_COUNTED})|"
     r"(?:gt|giới)\s*[:：]\s*(?=(?:nam|nữ|male|female)\b)|"
     # The candidate's family: "Vợ: Lê Thị Mai, giáo viên", "Em gái: Thu Hà". See _RELATIVE for
@@ -1703,7 +1706,8 @@ def _grouped_lines(
 
 def _labels_somebody(line: str, following: str) -> bool:
     """Whether a line among the jobs is a contact label alone ("Liên hệ:") over somebody's name:
-    capitalized words one after another ("John Smith - Engineering Manager")."""
+    capitalized words one after another ("John Smith - Engineering Manager"), but no job, which
+    follows a label left empty."""
     title = _heading(line)
     return (
         title is not None
@@ -1712,6 +1716,8 @@ def _labels_somebody(line: str, following: str) -> bool:
         and title.marker == ""
         and title.offset == len(line)
         and STARTS_CAPITALIZED.match(following) is not None
+        and _PERIOD.search(following) is None
+        and _JOB_DETAIL.match(following) is None
     )
 
 

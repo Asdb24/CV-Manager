@@ -105,6 +105,12 @@ _OTHER_WORDS = (
     "thủ kho",
     "chủ tịch",
     "chủ nhiệm",
+    "chủ cửa hàng",
+    "chủ đầu tư",
+    "chủ quán",
+    "tổng giám đốc",
+    "tổng đài",
+    "tổng kho",
     "tổng quan",
     "tổng hợp",
     "từ xa",
@@ -384,11 +390,13 @@ def _name_upside_down(line: str, following: str) -> str | None:
 def _as_written(name: str, line: str, following: str) -> list[str]:
     """A name set over two lines, then the words of the heading that the name does not cover as
     they stand there: both lines in their own order, or each alone when something parts them. A
-    first line that is a whole name may be all of it: "Nguyễn Văn An" over "Vinh"."""
+    first line that is a whole name may be all of it: "Nguyễn Văn An" over "Vinh", not "NGUYỄN VĂN"
+    over "HÙNG"."""
     parts = [beside_removed(line), beside_removed(following)]
     heading, together = f"{line}\n{following}", " ".join(parts)
     if name_spans(heading, name):
-        whole = family_name(line) if len(parts[0].split()) > NAME_WORDS[0] else None
+        partial = unmarked(parts[0].split()[-1]) in _MIDDLE_NAMES
+        whole = None if partial else family_name(line)
         return [name, whole] if whole else [name]
     if name_spans(heading, together):
         return [name, together]
