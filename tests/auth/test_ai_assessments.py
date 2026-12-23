@@ -1271,9 +1271,11 @@ def test_lines_the_parser_withheld_never_reach_ai1(ai: AiCase, withheld: str) ->
     r = ai.r
     application = r.create()
     stored = store_parsed(r, application, f"Kinh nghiệm\n{EXPERIENCE}\n{withheld}\nKỹ năng: SQL")
-    # No contact span covers the line: the parser never classified it.
+    # The parser read no contact in the line: it never classified it, or could not tell which
+    # column holds the contact and took the whole line as private.
     assert stored.state == "partial" and stored.coverage.omitted_assertion_lines > 0
-    assert all("example.invalid" not in a.quote for a in stored.assertions)
+    holding = [a for a in stored.assertions if "example.invalid" in a.quote]
+    assert all((a.kind, a.quote) == ("private", withheld) for a in holding)
     checked(request_ai(r, application), 202)
     assert wait_done(r, application)["job"]["state"] == "completed"
     [given] = ai.stub.inputs

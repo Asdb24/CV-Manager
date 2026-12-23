@@ -22,7 +22,7 @@ __all__ = ["recruitment"]
 
 HEAD = "0065_audit_repairs"
 PREDECESSOR = "0056_screening_rescore"
-NAME = "Đỗ Minh Khang (hư cấu)"
+NAME = "Y Moan Niê (hư cấu)"
 CV = [
     NAME,
     "Giới tính: Nam",
@@ -86,9 +86,9 @@ def test_a_check_compares_the_cv_with_its_twin_and_records_counts_only(
     done = checked(check(r, application))
     assert done["state"] == "done"
     assert [swap["kind"] for swap in done["swaps"]] == ["name", "gender", "hometown"]
-    # The heading is not a bare name, so the AI input keeps it: the check shows the line.
+    # No common family name, so the AI input keeps the heading: the check shows the line.
     assert not done["same_input"]
-    assert any("Đỗ Minh Khang" in d["original"] for d in done["differences"])
+    assert any("Y Moan Niê" in d["original"] for d in done["differences"])
     record = done["record"]
     assert (record["ai_state"], record["swaps"], record["levels"]) == ("not_run", 3, None)
     assert record["rubric_definition_id"] == r.position["rubric_definition_id"]
@@ -98,7 +98,7 @@ def test_a_check_compares_the_cv_with_its_twin_and_records_counts_only(
             "SELECT row_to_json(c)::text FROM cv.fairness_check c WHERE id=%s", (record["id"],)
         ).fetchone()
     assert stored is not None
-    for personal in ("Khang", "Nghệ An", "Nam"):
+    for personal in ("Moan", "Nghệ An", "Nam"):
         assert personal not in stored[0]
 
 
