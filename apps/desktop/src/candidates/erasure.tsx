@@ -23,6 +23,7 @@ import {
   ERASURE_FAILED,
   ErasureRequestError,
   confirmationMatches,
+  dueRecordOpens,
   dueStatusText,
   eraseCandidate,
   listErasureDue,
@@ -321,7 +322,7 @@ export function ErasureDueView({
                           </span>
                         </div>
                         <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
-                          {item.consent_status !== "policy_ended" && (
+                          {dueRecordOpens(item) && (
                             <Button
                               type="button"
                               variant="outline"

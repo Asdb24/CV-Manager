@@ -4688,7 +4688,7 @@
       },
       "ErasureDueItem": {
         "additionalProperties": false,
-        "description": "A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)\na policy pinned on the record no longer in force, in which case there is no end date. No\nname or contact: those close with the record.",
+        "description": "A candidate staff can no longer open: consent expired or withdrawn, a policy pinned on the\nrecord no longer in force (`policy_ended`), or one that has not started because the PC clock\nis behind (`policy_not_started`); the last two have no end date. No name or contact: those\nclose with the record.",
         "properties": {
           "applications": {
             "minimum": 0.0,
@@ -4716,7 +4716,8 @@
             "enum": [
               "expired",
               "withdrawn",
-              "policy_ended"
+              "policy_ended",
+              "policy_not_started"
             ],
             "title": "Consent Status",
             "type": "string"

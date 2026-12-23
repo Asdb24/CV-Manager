@@ -13,9 +13,11 @@ from uuid import uuid4
 
 import pytest
 from conftest import AuthWorkspace
+from cv_api import pdf_extraction
 from cv_api.authentication import Authentication
 from cv_foundation.database import Transaction, configured_database
 from cv_foundation.rubric_contracts import EXACT_TOTAL_CHARACTERS
+from cv_worker.pdf_extract import ExtractionError
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from psycopg.types.json import Jsonb
@@ -24,6 +26,7 @@ from test_applications import APPLICATIONS, approved_position, authority, checke
 from test_fact_review import review
 from test_pdf_extraction_runs import path, upload
 from test_pdf_upload import base, client, pdf
+from test_screening import RUNS
 from test_storage_integration import Scenario, scenario
 
 assert scenario is not None and client is not None
@@ -233,8 +236,40 @@ def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario)
     set_clock_back_a_year(case.workspace)
     [item] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
     assert (item["candidate_id"], item["erasure_allowed"]) == (target, True)
+    # Nothing has ended: the list says to check the clock first.
+    assert (item["consent_status"], item["consent_ended_at"]) == ("policy_not_started", None)
     checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
     assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
+
+
+def test_a_cv_read_again_after_the_clock_is_set_back_is_read(
+    scenario: Scenario, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case, api, h = scenario, client, headers(scenario.business.recruiter)
+    target = application(api, case).split("/")[-2]
+    position = checked(api.get(f"{APPLICATIONS}/{target}", headers=h))["position_id"]
+    body = {"position_id": position, "title": "Lô thử nghiệm (hư cấu)"}
+    run = checked(api.post(RUNS, headers=headers(case.business.recruiter), json=body), 201)["run"]
+    items = f"{RUNS}/{run['id']}/items"
+    body = {"application_id": target}
+    checked(api.post(items, headers=headers(case.business.recruiter), json=body))
+    document = upload(api, case, pdf(message=b") Tj 0 -20 Td (".join(EXPERIENCE)))
+    reading = path(case, document) + "?revision=1"
+
+    def timed_out(*_: Any, **__: Any) -> None:
+        raise ExtractionError("EXTRACTION_TIMEOUT")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pdf_extraction, "run_pdf_extraction", timed_out)
+        failed = checked(api.post(reading, headers=headers(case.business.recruiter)))
+    assert failed["state"] == "failed"
+    with case.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute("UPDATE cv.staff_pdf_parse_attempt SET closed_at=closed_at+interval '1 day'")
+    again = checked(api.post(reading, headers=headers(case.business.recruiter)))
+    assert again["state"] == "complete"
+    [row] = checked(api.get(f"{RUNS}/{run['id']}/board", headers=h))["items"]
+    assert row["document"]["extraction"] == "complete"
 
 
 def test_default_policies_from_the_future_are_replaced(workspace: AuthWorkspace) -> None:

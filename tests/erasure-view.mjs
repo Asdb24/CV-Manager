@@ -38,6 +38,15 @@ test("a due candidate is shown by a short id, never a name", () => {
     dueStatusText({ ...item("policy_ended"), consent_ended_at: null }),
     "Chính sách của hồ sơ đã hết hiệu lực",
   );
+  // Nothing has ended when the PC clock is behind: the row asks to check it first.
+  const early = { ...item("policy_not_started"), consent_ended_at: null };
+  assert.match(dueStatusText(early), /kiểm tra ngày giờ của máy/u);
+  assert.deepEqual(
+    ["withdrawn", "expired", "policy_ended", "policy_not_started"].map(
+      (status) => erasure.dueRecordOpens(item(status)),
+    ),
+    [true, true, false, false],
+  );
   assert.match(erasure.ERASED_BEFORE, /đã được xóa vĩnh viễn trước đó/u);
 });
 

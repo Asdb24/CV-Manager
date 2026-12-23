@@ -3246,9 +3246,10 @@ export interface components {
         };
         /**
          * ErasureDueItem
-         * @description A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)
-         *     a policy pinned on the record no longer in force, in which case there is no end date. No
-         *     name or contact: those close with the record.
+         * @description A candidate staff can no longer open: consent expired or withdrawn, a policy pinned on the
+         *     record no longer in force (`policy_ended`), or one that has not started because the PC clock
+         *     is behind (`policy_not_started`); the last two have no end date. No name or contact: those
+         *     close with the record.
          */
         ErasureDueItem: {
             /** Applications */
@@ -3264,7 +3265,7 @@ export interface components {
              * Consent Status
              * @enum {string}
              */
-            consent_status: "expired" | "withdrawn" | "policy_ended";
+            consent_status: "expired" | "withdrawn" | "policy_ended" | "policy_not_started";
             /** Erasure Allowed */
             erasure_allowed: boolean;
             /** Positions */

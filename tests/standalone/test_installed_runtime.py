@@ -192,6 +192,14 @@ def test_a_data_folder_that_spells_a_windows_variable(installation: Installation
     assert installation.done("stop") == {"stopped": True}
 
 
+def test_an_installation_folder_with_a_percent_sign(installation: Installation) -> None:
+    # The migrations read their folder through ConfigParser, where % starts a reference.
+    folder = installation.payload.parent / "50% %(xong)s"
+    installation.payload = installation.payload.rename(folder)
+    assert installation.done("prepare")["state"] == "new"
+    assert installation.done("stop") == {"stopped": True}
+
+
 def test_serve_before_prepare_and_an_incomplete_payload_are_refused(
     installation: Installation,
 ) -> None:

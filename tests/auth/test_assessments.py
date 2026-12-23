@@ -537,8 +537,17 @@ def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitme
     """A CV with extracted facts must be reviewed first; attestation is only for a CV with none."""
     r = recruitment
     application = r.create()
-    store_upload(r, application, "c" * 64)
+    intent = store_upload(r, application, "c" * 64)
     with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.staff_pdf_parse_attempt(tenant_id,scope_id,instance_id,id,"
+            "document_id,document_revision,actor_id,session_id,definition_digest,deadline,"
+            "state,error_code,closed_at) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,%s,i.storage_document_id,"
+            "i.revision,%s,%s,%s,now()+interval '1 minute','ready',NULL,now() "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (uuid4(), r.recruiter.user, uuid4(), "d" * 64, intent),
+        )
         db.execute(
             "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,content_digest,"
             "definition_digest,result_digest,result) "

@@ -62,7 +62,7 @@ from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import second_application, store_upload
 from test_applications import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
-from test_screening import RUNS, add, open_run
+from test_screening import RUNS, add, board, open_run, row_of
 
 ROOT = Path(__file__).resolve().parents[2]
 FAKE = ROOT / "tests/fakes/fake_llama_server.py"
@@ -1072,12 +1072,8 @@ def test_a_proposal_cites_the_upload_its_job_read(ai: AiCase) -> None:
     assert rerun["summary_vi"] == "Ứng viên có kỹ năng: Python, bản hai."
 
 
-def test_unfinished_jobs_of_an_earlier_process_fail_at_startup(
-    recruitment: Recruitment, tmp_path: Path
-) -> None:
-    r = recruitment
-    application = r.create()
-    # A job queued by a process that is gone: its input lived only in that process's memory.
+def queue_for_a_dead_process(r: Recruitment, application: dict[str, Any]) -> None:
+    """A job queued by a process that is gone: its input lived only in that process's memory."""
     with r.workspace.connect("cv_runtime") as db:
         db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
         db.execute(
@@ -1086,6 +1082,14 @@ def test_unfinished_jobs_of_an_earlier_process_fail_at_startup(
         )
         db.execute("SET CONSTRAINTS ALL IMMEDIATE")
         db.execute("SELECT cv.auth_validate_transaction()")
+
+
+def test_unfinished_jobs_of_an_earlier_process_fail_at_startup(
+    recruitment: Recruitment, tmp_path: Path
+) -> None:
+    r = recruitment
+    application = r.create()
+    queue_for_a_dead_process(r, application)
     assert job_rows(r) == [(application_id(application), "queued", None)]
     stub = StubEvaluator()
 
@@ -1096,6 +1100,70 @@ def test_unfinished_jobs_of_an_earlier_process_fail_at_startup(
     with TestClient(create_app(settings, ai_evaluator=stubbed)):
         assert job_rows(r) == [(application_id(application), "failed", "AI_INTERRUPTED")]
     assert stub.inputs == [] and stub.stopped
+
+
+def set_clock_back(r: Recruitment) -> None:
+    """What the AI tables look like after the PC clock, a day ahead until now, was corrected:
+    every time recorded so far lies in the future."""
+    with r.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.ai_assessment_job SET created_at=created_at+interval '1 day',"
+            "started_at=started_at+interval '1 day',finished_at=finished_at+interval '1 day'"
+        )
+        db.execute("UPDATE cv.ai_assessment_proposal SET created_at=created_at+interval '1 day'")
+
+
+def test_jobs_end_after_the_clock_is_set_back(ai: AiCase) -> None:
+    r = ai.r
+    running = two_waiting(ai, ["mã một", "mã hai"])
+    queued = second_application(r, "SYNTHETIC mã ba")
+    store_extraction(r, queued)
+    checked(request_ai(r, queued), 202)
+    set_clock_back(r)
+    ai.stub.outcome = scored(4)
+    ai.stub.gate.set()
+    for application in [*running, queued]:
+        value = wait_done(r, application)
+        assert value["job"]["state"] == "completed"
+        assert value["proposal"]["job_id"] == value["job"]["id"]
+
+
+def test_jobs_of_an_earlier_process_fail_after_the_clock_is_set_back(
+    recruitment: Recruitment, tmp_path: Path
+) -> None:
+    r = recruitment
+    applications = [r.create(), second_application(r, "SYNTHETIC mã hai")]
+    for application in applications:
+        queue_for_a_dead_process(r, application)
+    set_clock_back(r)
+    settings = enabled(r.workspace.settings, tmp_path / "restart")
+    with TestClient(create_app(settings, ai_evaluator=lambda _s, _m: StubEvaluator())):
+        assert job_rows(r) == [
+            (application_id(application), "failed", "AI_INTERRUPTED")
+            for application in applications
+        ]
+
+
+def test_the_job_asked_for_last_is_the_one_shown_after_the_clock_is_set_back(ai: AiCase) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    run = checked(open_run(r), 201)["run"]["id"]
+    checked(add(r, run, application))
+    # Once from a failed job, then from a job whose proposal a new one replaces.
+    for outcome in (failing("AI_TIMEOUT"), scored(3)):
+        ai.stub.outcome = outcome
+        checked(request_ai(r, application), 202)
+        wait_done(r, application)
+        set_clock_back(r)
+        ai.stub.outcome = scored(4)
+        asked = checked(request_ai(r, application), 202)
+        value = wait_done(r, application)
+        assert (value["job"]["id"], value["job"]["state"]) == (asked["id"], "completed")
+        assert value["proposal"]["job_id"] == asked["id"]
+        row = row_of(board(r, run), application)
+        assert row["ai_job"]["state"] == "completed" and row["ai_estimate"] is not None
 
 
 def test_ratings_against_a_proposal_derive_their_source(ai: AiCase) -> None:

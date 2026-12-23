@@ -1,7 +1,10 @@
--- Back to 0064: restore the eight replaced functions verbatim (0021 auth_login_begin; 0040
--- auth_policy_list_v2, candidate_profile_guard_v2, candidate_page_v2, candidate_duplicates_v2;
--- 0051 fact_review_usable_v1, assessment_reviewable_v1; 0056 report_rows_v2), then drop the two
--- 0065 functions they no longer call.
+-- Back to 0064: drop the two triggers, restore the replaced functions verbatim (0021
+-- auth_login_begin; 0040 auth_policy_list_v2, candidate_profile_guard_v2, candidate_page_v2,
+-- candidate_duplicates_v2; 0051 fact_review_usable_v1, assessment_reviewable_v1; 0056
+-- report_rows_v2; 0058 erasure_authority_v1, erasure_due_v1; 0060 screening_document_v2; 0061
+-- announcement_archive_v1), then drop the functions of 0065 that nothing calls any more.
+DROP TRIGGER ai_proposal_times ON cv.ai_assessment_proposal;
+DROP TRIGGER ai_job_times ON cv.ai_assessment_job;
 GRANT CREATE ON SCHEMA cv TO cv_guard;
 SET ROLE cv_guard;
 
@@ -196,6 +199,111 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   WHERE (v.tenant_id,v.id,v.kind)=(t,p,'erasure') AND v.activated_at<=instant)
 $$;
 
-DROP FUNCTION cv.candidate_profile_current_v1(uuid,uuid),cv.upload_openable_v1(uuid,uuid,uuid);
+CREATE OR REPLACE FUNCTION cv.screening_document_v2(t uuid,scope uuid,definition cv.digest,f cv.file_intent)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE version_number integer; attempt cv.staff_pdf_parse_attempt; saved text;
+BEGIN
+ IF f.id IS NULL THEN
+  RETURN jsonb_build_object('upload',CASE WHEN EXISTS(SELECT 1 FROM cv.staff_pdf_upload p
+   JOIN cv.file_intent i ON (i.tenant_id,i.scope_id,i.id)=(p.tenant_id,p.scope_id,p.intent_id)
+   JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
+   WHERE (p.tenant_id,p.scope_id)=(t,scope) AND i.storage_epoch=s.privacy_epoch
+   AND i.state='finalized' AND p.version_number IS NOT NULL
+   AND i.storage_removed_at IS NULL) THEN 'held'
+   WHEN EXISTS(SELECT 1 FROM cv.staff_pdf_upload p
+   JOIN cv.file_intent i ON (i.tenant_id,i.scope_id,i.id)=(p.tenant_id,p.scope_id,p.intent_id)
+   JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(i.tenant_id,i.scope_id)
+   WHERE (p.tenant_id,p.scope_id)=(t,scope) AND i.storage_epoch=s.privacy_epoch
+   AND i.state IN ('reserved','written','committed') AND i.expires_at>clock_timestamp()
+   AND i.storage_removed_at IS NULL AND i.storage_invalidated_at IS NULL)
+   THEN 'receiving' ELSE 'none' END,
+   'document_id',NULL,'version_number',NULL,'extraction',NULL,'extraction_error',NULL);
+ END IF;
+ SELECT p.version_number INTO version_number FROM cv.staff_pdf_upload p
+ WHERE (p.tenant_id,p.scope_id,p.intent_id)=(t,scope,f.id);
+ SELECT * INTO attempt FROM cv.staff_pdf_parse_attempt a
+ WHERE (a.tenant_id,a.scope_id,a.document_id,a.definition_digest,a.document_revision)=
+  (t,scope,f.storage_document_id,definition,f.revision)
+ ORDER BY (a.state='running') DESC,a.closed_at DESC,a.id LIMIT 1;
+ IF attempt.state='ready' THEN
+  SELECT e.result->>'state' INTO saved FROM cv.staff_pdf_extraction e
+  WHERE (e.tenant_id,e.scope_id,e.instance_id,e.content_digest,e.definition_digest)=
+   (t,scope,attempt.instance_id,f.content_digest,definition);
+ END IF;
+ RETURN jsonb_build_object('upload','ready','document_id',f.storage_document_id,
+  'version_number',version_number,
+  'extraction',CASE WHEN attempt.id IS NULL THEN 'pending'
+   WHEN attempt.state='running' AND attempt.deadline<=clock_timestamp() THEN 'failed'
+   WHEN attempt.state='ready' THEN coalesce(saved,'failed')
+   ELSE attempt.state END,
+  'extraction_error',CASE WHEN attempt.state='running' AND attempt.deadline<=clock_timestamp()
+   THEN 'EXTRACTION_INTERRUPTED' WHEN attempt.state='ready' AND saved IS NULL
+   THEN 'EXTRACTION_SOURCE_UNAVAILABLE' ELSE attempt.error_code END);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.announcement_archive_v1(target uuid,key uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb; t uuid; u uuid; ann cv.center_announcement; fingerprint cv.digest; prior uuid;
+BEGIN
+ a:=cv.staff_require_v2('announcement.manage');t:=(a->>'tenant_id')::uuid;u:=(a->>'user_id')::uuid;
+ IF target IS NULL OR key IS NULL THEN
+  RAISE EXCEPTION 'ANNOUNCEMENT_INPUT_INVALID' USING ERRCODE='P1975';
+ END IF;
+ fingerprint:=cv.canonical_digest_v1(jsonb_build_array(target));
+ prior:=cv.phase12_command_begin_v1('announcement.archive',key,fingerprint);
+ SELECT * INTO ann FROM cv.center_announcement x WHERE (x.tenant_id,x.id)=(t,target) FOR UPDATE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'ANNOUNCEMENT_NOT_FOUND' USING ERRCODE='P1976';
+ END IF;
+ IF prior IS NOT NULL THEN
+  RETURN jsonb_build_object('announcement',cv.announcement_record_v1(ann,u,true),'replayed',true);
+ END IF;
+ IF ann.archived_at IS NULL THEN
+  UPDATE cv.center_announcement x SET archived_at=clock_timestamp()
+  WHERE (x.tenant_id,x.id)=(t,target) RETURNING * INTO ann;
+ END IF;
+ PERFORM cv.command_finish_v2('announcement.archive',key,fingerprint,NULL,target);
+ RETURN jsonb_build_object('announcement',cv.announcement_record_v1(ann,u,true),'replayed',false);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.erasure_due_v1(cap integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb; t uuid; instant timestamptz:=clock_timestamp();
+BEGIN
+ a:=cv.staff_require_v2('staff.manage');t:=(a->>'tenant_id')::uuid;
+ IF cap IS NULL OR cap NOT BETWEEN 1 AND 500 THEN
+  RAISE EXCEPTION 'ERASURE_INPUT_INVALID' USING ERRCODE='P1961';
+ END IF;
+ -- Due: consent withdrawn or expired, or a pinned policy no longer live. In each case staff
+ -- can no longer open the record (candidate_profile_guard_v2), so only erasure is left.
+ RETURN jsonb_build_object(
+  'items',coalesce((SELECT jsonb_agg(d.item ORDER BY d.n) FROM (
+   SELECT row_number() OVER (ORDER BY d0.ended NULLS LAST,d0.candidate_id) n,
+    jsonb_build_object('candidate_id',d0.candidate_id,'consent_status',d0.state,
+     'consent_ended_at',d0.ended,
+     'applications',(SELECT count(*) FROM cv.application x
+      WHERE (x.tenant_id,x.candidate_id)=(t,d0.candidate_id)),
+     'positions',coalesce((SELECT jsonb_agg(q.title ORDER BY q.title) FROM (
+       SELECT DISTINCT y.title FROM cv.application x JOIN cv.position y
+       ON (y.tenant_id,y.id)=(x.tenant_id,x.position_id)
+       WHERE (x.tenant_id,x.candidate_id)=(t,d0.candidate_id)) q),'[]'::jsonb),
+     'erasure_allowed',coalesce((SELECT v.definition->'candidate_erasure_allowed'='true'::jsonb
+      FROM cv.policy_version v WHERE (v.tenant_id,v.id)=(t,d0.erasure_policy_id)),false)) item
+   FROM (SELECT p.candidate_id,s.erasure_policy_id,
+     CASE WHEN s.revoked_at IS NOT NULL THEN 'withdrawn'
+      WHEN s.consent_expires_at<=instant THEN 'expired' ELSE 'policy_ended' END state,
+     CASE WHEN s.revoked_at IS NOT NULL THEN s.revoked_at
+      WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended
+    FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s
+     ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id)
+    WHERE p.tenant_id=t AND (s.revoked_at IS NOT NULL OR s.consent_expires_at<=instant
+     OR NOT cv.authority_policies_live(t,to_jsonb(s),instant))
+    ORDER BY 4 NULLS LAST,1 LIMIT cap) d0) d),'[]'::jsonb),
+  'files_pending',(SELECT count(*) FROM cv.erasure_request r
+   WHERE r.tenant_id=t AND r.status='files_pending'));
+END $$;
+
+DROP FUNCTION cv.candidate_profile_current_v1(uuid,uuid),cv.upload_openable_v1(uuid,uuid,uuid),
+ cv.ai_job_times_v1(),cv.ai_proposal_times_v1();
 RESET ROLE;
 REVOKE CREATE ON SCHEMA cv FROM cv_guard;

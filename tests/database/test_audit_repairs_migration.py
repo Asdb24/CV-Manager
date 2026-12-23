@@ -16,10 +16,13 @@ from .test_password_change_migration import (
 PREDECESSOR = "0064_password_change"
 HEAD = "0065_audit_repairs"
 NEW_FUNCTIONS = (
+    "ai_job_times_v1()",
+    "ai_proposal_times_v1()",
     "candidate_profile_current_v1(uuid,uuid)",
     "upload_openable_v1(uuid,uuid,uuid)",
 )
 REPLACED_FUNCTIONS = (
+    "announcement_archive_v1(uuid,uuid)",
     "assessment_reviewable_v1(uuid,uuid)",
     "auth_login_begin(uuid,text)",
     "auth_policy_list_v2(uuid)",
@@ -27,8 +30,10 @@ REPLACED_FUNCTIONS = (
     "candidate_page_v2(uuid,text,boolean,integer,jsonb)",
     "candidate_profile_guard_v2(uuid,uuid,boolean)",
     "erasure_authority_v1(uuid,uuid,timestamptz)",
+    "erasure_due_v1(integer)",
     "fact_review_usable_v1(cv.fact_review)",
     "report_rows_v2(uuid,uuid,text,text,uuid,integer)",
+    "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
 )
 
 
@@ -49,7 +54,7 @@ def test_0065_audit_repairs_upgrade_downgrade_and_reupgrade(
                 new != old for new, old in zip(new_definitions, old_definitions, strict=True)
             )
             new_acl = _acl_snapshot(db)
-            # The replaced functions keep their callers; the two new ones are internal.
+            # The replaced functions keep their callers; the new ones are internal.
             added = [row for row in new_acl if row not in old_acl]
             assert [row[1].removeprefix("cv.") for row in added] == list(NEW_FUNCTIONS)
             assert [row for row in new_acl if row not in added] == old_acl

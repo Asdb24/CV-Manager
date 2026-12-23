@@ -1090,7 +1090,10 @@ rút lại đồng ý, hoặc có chính sách đã hết hiệu lực. Nhân vi
 
 - Mỗi dòng ghi "Hồ sơ #XXXXXXXX" (không hiện tên vì liên hệ đã bị khóa), lý do và thời điểm.
 - Dòng phụ cho biết số hồ sơ ứng tuyển và các vị trí.
-- Nút **Mở hồ sơ** (trừ dòng "Chính sách của hồ sơ đã hết hiệu lực") và **Xóa vĩnh viễn** (chỉ
+- Dòng "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa" nghĩa là
+  đồng hồ của máy đang chậm hơn ngày bắt đầu của chính sách. Hãy chỉnh lại ngày giờ; hồ sơ sẽ mở
+  được như trước, không cần xóa.
+- Nút **Mở hồ sơ** (trừ các dòng nói về chính sách) và **Xóa vĩnh viễn** (chỉ
   khi chính sách xóa của hồ sơ cho phép; nếu không, dòng phụ ghi "Chính sách xóa của hồ sơ không
   cho phép xóa").
 

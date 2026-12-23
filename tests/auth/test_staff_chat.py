@@ -574,6 +574,17 @@ def test_announcement_pages_reach_every_one_once(recruitment: Recruitment) -> No
         assert last["id"] not in response.text
 
 
+def test_an_announcement_is_archived_after_the_clock_is_set_back(recruitment: Recruitment) -> None:
+    r = recruitment
+    notice = checked(announce(r, "Nghỉ lễ (hư cấu)", "Nghỉ từ thứ Hai."), 201)["announcement"]
+    with r.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute("UPDATE cv.center_announcement SET created_at=created_at+interval '1 day'")
+    archive = f"{ANNOUNCEMENTS}/{notice['id']}/archive"
+    checked(r.workspace.client.post(archive, headers=r.admin.headers()))
+    assert checked(announcements(r, r.recruiter))["items"] == []
+
+
 def test_an_archived_announcement_leaves_staff_and_a_deleted_one_leaves_a_journal(
     recruitment: Recruitment,
 ) -> None:

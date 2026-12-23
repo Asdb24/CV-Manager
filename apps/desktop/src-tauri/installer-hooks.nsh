@@ -7,9 +7,11 @@
 ; fail, and stopping its database would leave it broken in front of the user.
 
 !macro CV_STOP_DATABASE
-  IfFileExists "$INSTDIR\payload\python\python.exe" 0 +3
+  ; Not a relative jump: a plugin call compiles to several instructions.
+  ${If} ${FileExists} "$INSTDIR\payload\python\python.exe"
     nsExec::Exec '"$INSTDIR\payload\python\python.exe" -I -m cv_api.standalone stop --payload "$INSTDIR\payload" --data "$LOCALAPPDATA\org.coursework.agencycv"'
     Pop $0
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
