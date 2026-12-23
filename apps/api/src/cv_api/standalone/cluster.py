@@ -69,7 +69,11 @@ def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
     # The long-lived server inherits pg_ctl's handles, so output goes to a file: a pipe would
     # keep its reader waiting until the server exits.
     command = [ansi_safe(layout.tool(tool)), *arguments]
-    with (layout.logs / f"{tool}.log").open("w", encoding="utf-8") as output:
+    try:
+        output = (layout.logs / f"{tool}.log").open("w", encoding="utf-8")
+    except OSError:
+        raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
+    try:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             command,
             check=False,
@@ -79,6 +83,10 @@ def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
             env=_environment(command),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
+    except OSError:
+        raise StandaloneError(failure) from None
+    finally:
+        output.close()
     if result.returncode != 0:
         raise StandaloneError(failure)
 

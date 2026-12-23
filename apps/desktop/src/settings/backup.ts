@@ -179,7 +179,8 @@ const COMPATIBILITY: Readonly<Record<Compatibility, string>> = {
   other_installation:
     "Của một bản cài khác; chỉ khôi phục được trên đúng máy và tài khoản đã tạo nó",
   damaged: "Hỏng hoặc thiếu tệp, không khôi phục được",
-  unsupported: "Định dạng mà phiên bản này không đọc được",
+  unsupported:
+    "Định dạng hoặc phiên bản cơ sở dữ liệu mà phiên bản này không đọc được",
 };
 
 export function compatibilityLabel(value: Compatibility): string {
@@ -306,6 +307,8 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   BACKUP_NOT_FOUND: "Không tìm thấy bản sao lưu trong thư mục này.",
   BACKUP_SOURCE_INVALID:
     "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu, ví dụ E:\\Sao lưu CV Manager.",
+  BACKUP_SOURCE_UNREADABLE:
+    "Không đọc được bản sao lưu (ổ đĩa có thể đã bị rút ra hoặc đọc lỗi). Bản sao lưu không bị coi là hỏng; hãy cắm lại ổ đĩa rồi kiểm tra lại.",
   BACKUP_CHECK_BUSY:
     "Đang kiểm tra một bản sao lưu khác. Hãy chờ lần kiểm tra đó xong.",
   BACKUP_UNSUPPORTED_FORMAT:

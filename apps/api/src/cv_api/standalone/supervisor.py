@@ -77,7 +77,10 @@ class _Api:
         # Appended to across starts; past LOG_BYTES at a start it becomes api.log.1, so a long
         # session can still grow it.
         cluster.rotate(layout.logs / "api.log")
-        log = (layout.logs / "api.log").open("ab")
+        try:
+            log = (layout.logs / "api.log").open("ab")
+        except OSError:
+            raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
         try:
             self.process = subprocess.Popen(  # noqa: S603 - this interpreter and package
                 [

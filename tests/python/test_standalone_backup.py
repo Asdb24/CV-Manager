@@ -8,14 +8,18 @@ import base64
 import errno
 import hashlib
 import json
+import os
+import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from cv_api.standalone import backup, cluster, journal, restore
+from cv_api.standalone import backup, cluster, journal, restore, runtime, startup
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.recovery import statement, verifier
@@ -332,24 +336,54 @@ def test_a_refused_password_is_told_apart_from_other_failures() -> None:
     assert not cluster.login_refused(psycopg.OperationalError("connection refused"))
 
 
-def test_changes_after_counts_only_records_later_than_the_backup() -> None:
+def test_changes_after_counts_records_missing_from_the_backup_copy(tmp_path: Path) -> None:
     created = datetime(2026, 12, 9, 8, 30, tzinfo=UTC)
-    records = (
-        journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=29)),
-        journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=31)),
-        journal.Record("withdrawal", uuid4(), uuid4(), created.replace(hour=9)),
-        journal.Record("policy_revocation", uuid4(), uuid4(), created),
-        journal.Record("message_deletion", uuid4(), uuid4(), created.replace(minute=45)),
-        journal.Record("message_deletion", uuid4(), uuid4(), created.replace(hour=10)),
-        journal.Record("announcement_deletion", uuid4(), uuid4(), created.replace(minute=1)),
+    in_backup_before = journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=29))
+    # Present in the backup even with a later timestamp: already included, not counted.
+    later_in_copy = journal.Record("policy_revocation", uuid4(), uuid4(), created.replace(hour=9))
+    # Clock moved back after backup: timestamp is earlier than `created`, yet absent from backup.
+    erased_after_skew = journal.Record("erasure", uuid4(), uuid4(), created.replace(minute=5))
+    withdrawn_after = journal.Record("withdrawal", uuid4(), uuid4(), created.replace(hour=9))
+    message_one = journal.Record("message_deletion", uuid4(), uuid4(), created.replace(minute=45))
+    message_two = journal.Record("message_deletion", uuid4(), uuid4(), created.replace(hour=10))
+    in_backup_ann = journal.Record(
+        "announcement_deletion", uuid4(), uuid4(), created.replace(minute=1)
     )
-    assert backup._changes_after(records, created) == {
+    copied = (in_backup_before, later_in_copy, in_backup_ann)
+    live = (
+        in_backup_before,
+        later_in_copy,
+        in_backup_ann,
+        erased_after_skew,
+        withdrawn_after,
+        message_one,
+        message_two,
+        erased_after_skew,
+    )
+    assert journal.missing(live, copied) == [
+        message_one,
+        message_two,
+        withdrawn_after,
+        erased_after_skew,
+    ]
+    assert backup._changes_after(live, copied) == {
         "erasure": 1,
         "withdrawal": 1,
         "policy_revocation": 0,
         "message_deletion": 2,
         "announcement_deletion": 0,
     }
+
+    # inspect() counts a live record absent from the backup even when created is in the future.
+    place = layout(tmp_path)
+    place.ensure()
+    folder = make_backup(tmp_path / "cv-backup-future")
+    edit_manifest(folder, lambda m: m.update(created="2099-01-01T00:00:00+00:00"))
+    earlier = journal.Record("erasure", uuid4(), uuid4(), datetime(2026, 12, 9, 8, 0, tzinfo=UTC))
+    journal.rewrite(place, (RECORD, earlier))
+    for check in (False, True):
+        [item] = backup.inspect(place, folder, check=check, pre_upgrade=False)["backups"]
+        assert item["changes_after"]["erasure"] == 1
 
 
 def test_a_network_share_gets_no_access_list(tmp_path: Path) -> None:
@@ -485,3 +519,291 @@ def test_the_room_check_counts_both_copies_of_a_missing_document_and_the_store_r
         assert code(caught) == "RESTORE_NO_ROOM"
     else:
         restore._check_room(work, _ReservingStore())  # type: ignore[arg-type]
+
+
+def test_drive_io_error_during_verify_and_restore_is_unreadable_not_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = make_backup((tmp_path / "cv-backup-1").resolve(), {uuid4().hex: b"%PDF"})
+    manifest = backup.read_manifest(folder)
+
+    def io_error(path: Path) -> tuple[int, str]:
+        raise OSError(errno.EIO, "I/O error")
+
+    monkeypatch.setattr(backup, "digest", io_error)
+    with pytest.raises(StandaloneError) as caught:
+        backup.verify(manifest)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+    with pytest.raises(StandaloneError) as caught:
+        restore.from_folder(folder, full=True)
+    assert code(caught) == "RESTORE_COPY_FAILED"
+
+    monkeypatch.undo()
+    target = folder / backup.DUMP
+    real_stat = Path.stat
+
+    def failing_stat(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if self == target:
+            raise OSError(errno.EIO, "I/O error")
+        return real_stat(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", failing_stat)
+    with pytest.raises(StandaloneError) as caught:
+        backup.check_sizes(manifest)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+    with pytest.raises(StandaloneError) as caught:
+        restore.from_folder(folder, full=False)
+    assert code(caught) == "RESTORE_COPY_FAILED"
+
+    monkeypatch.undo()
+    # Drive unplugged after the manifest was read: the folder itself is gone.
+    shutil.rmtree(folder)
+    with pytest.raises(StandaloneError) as caught:
+        backup.check_sizes(manifest)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+    with pytest.raises(StandaloneError) as caught:
+        backup.journal_copy(manifest)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+
+def test_inspect_raises_unreadable_instead_of_marking_backups_damaged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    root = (tmp_path / "backups").resolve()
+    root.mkdir()
+    first = make_backup(root / "cv-backup-20261209-080000", {uuid4().hex: b"%PDF one"})
+    make_backup(root / "cv-backup-20261209-090000", {uuid4().hex: b"%PDF two"})
+
+    def io_error(path: Path) -> tuple[int, str]:
+        raise OSError(errno.EIO, "I/O error")
+
+    monkeypatch.setattr(backup, "digest", io_error)
+    with pytest.raises(StandaloneError) as caught:
+        backup.inspect(place, root, check=True, pre_upgrade=False)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+    monkeypatch.undo()
+    real_read_bytes = Path.read_bytes
+
+    def failing_read(self: Path) -> bytes:
+        if self == first / backup.JOURNAL_COPY:
+            raise OSError(errno.EIO, "I/O error")
+        return real_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", failing_read)
+    with pytest.raises(StandaloneError) as caught:
+        backup.inspect(place, root, check=False, pre_upgrade=False)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+    monkeypatch.undo()
+    real_stat = Path.stat
+
+    def failing_root(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        if self == root:
+            raise OSError(errno.EIO, "I/O error")
+        return real_stat(self, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", failing_root)
+    with pytest.raises(StandaloneError) as caught:
+        backup.inspect(place, root, check=False, pre_upgrade=False)
+    assert code(caught) == "BACKUP_SOURCE_UNREADABLE"
+
+
+def test_inspect_and_request_refuse_unsupported_postgresql_major(tmp_path: Path) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    folder = make_backup(tmp_path / "cv-backup-pg17")
+    edit_manifest(folder, lambda m: m.update(postgresql_major="17"))
+    [item] = backup.inspect(place, folder, check=False, pre_upgrade=False)["backups"]
+    assert item["compatible"] == "unsupported"
+    with pytest.raises(StandaloneError) as caught:
+        restore.request(place, folder, pre_upgrade=False, accept_unsynced=False)
+    assert code(caught) == "CLUSTER_VERSION_UNSUPPORTED"
+    assert not place.restore_request.exists()
+
+
+def test_inspect_and_request_check_document_store_binding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path)
+    place.ensure()
+    assert backup._current_storage_binding(place) is None
+    assert list(place.documents.iterdir()) == []
+    settings = runtime.write(place, 18080)
+    store = runtime.check_documents(settings)
+    binding = store.root_binding()
+    assert backup._current_storage_binding(place) == binding
+
+    folder = make_backup(tmp_path / "cv-backup-moved")
+    same_instance = backup.read_manifest(folder).instance_id
+
+    def current_instance(target: Layout) -> UUID | None:
+        return same_instance
+
+    monkeypatch.setattr(backup, "_current_instance", current_instance)
+    [item] = backup.inspect(place, folder, check=False, pre_upgrade=False)["backups"]
+    assert item["compatible"] == "other_installation"
+    with pytest.raises(StandaloneError) as caught:
+        restore.request(place, folder, pre_upgrade=False, accept_unsynced=False)
+    assert code(caught) == "BACKUP_FROM_OTHER_INSTALLATION"
+    assert not place.restore_request.exists()
+
+    edit_manifest(folder, lambda m: m["installation"].update(storage_binding=binding))
+    [matched] = backup.inspect(place, folder, check=False, pre_upgrade=False)["backups"]
+    assert matched["compatible"] in {"same", "older"}
+    requested = restore.request(place, folder, pre_upgrade=False, accept_unsynced=False)
+    assert requested["requested"]["schema"] == "0059_privacy_fence"
+    assert place.restore_request.is_file()
+
+
+def test_errors_after_confirmation_during_restore_report_unfinished_while_finish_keeps_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = layout(tmp_path / "recover")
+    place.ensure()
+    owner = OwnerPasswords("a" * 43, "b" * 43)
+    confirmed = restore.State(
+        "confirmed", "2026-12-09T08:00:00+00:00", "E:\\cv-backup-1", "0059_privacy_fence"
+    )
+    restore.write_state(place, confirmed)
+
+    def unwritable(
+        target: Layout,
+        port: int,
+        password: str,
+        *,
+        full: bool,
+        database: str = cluster.DATABASE,
+    ) -> journal.Outcome:
+        raise StandaloneError("ERASURE_JOURNAL_UNWRITABLE")
+
+    monkeypatch.setattr(journal, "reconcile", unwritable)
+    # Direct finish() (used by `prepare`) preserves the journal error code.
+    with pytest.raises(StandaloneError) as caught:
+        restore.finish(place, 1, owner, _EmptyStore())  # type: ignore[arg-type]
+    assert code(caught) == "ERASURE_JOURNAL_UNWRITABLE"
+
+    # _recover_earlier during a restore command wraps post-confirmation errors as unfinished.
+    def no_files(target: Layout) -> restore.Recovered | None:
+        return None
+
+    def fake_cluster(target: Layout) -> tuple[int, OwnerPasswords]:
+        return 1, owner
+
+    def db_confirmed(target: Layout, port: int, creds: OwnerPasswords) -> restore.Recovered:
+        return "confirmed"
+
+    def store_unavailable(
+        target: Layout, port: int, creds: OwnerPasswords, *, copy_before_upgrade: bool
+    ) -> startup.Opened:
+        raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE")
+
+    monkeypatch.setattr(restore, "recover_files", no_files)
+    monkeypatch.setattr(startup, "cluster_up", fake_cluster)
+    monkeypatch.setattr(restore, "recover_database", db_confirmed)
+    monkeypatch.setattr(startup, "open_database", store_unavailable)
+    with pytest.raises(StandaloneError) as caught:
+        restore._recover_earlier(place)
+    assert code(caught) == "RESTORE_UNFINISHED"
+    entries = [
+        json.loads(line)
+        for line in (place.logs / "restore.log").read_text(encoding="utf-8").splitlines()
+    ]
+    assert entries[-1]["event"] == "failed"
+    assert entries[-1]["stage"] == "finish"
+    assert entries[-1]["error"] == "DOCUMENT_STORAGE_ROOT_UNAVAILABLE"
+
+    class FakeOpened:
+        store = _EmptyStore()
+
+    def opened_ok(
+        target: Layout, port: int, creds: OwnerPasswords, *, copy_before_upgrade: bool
+    ) -> FakeOpened:
+        return FakeOpened()
+
+    monkeypatch.setattr(startup, "open_database", opened_ok)
+    with pytest.raises(StandaloneError) as caught:
+        restore._recover_earlier(place)
+    assert code(caught) == "RESTORE_UNFINISHED"
+    entries = [
+        json.loads(line)
+        for line in (place.logs / "restore.log").read_text(encoding="utf-8").splitlines()
+    ]
+    assert entries[-1]["error"] == "ERASURE_JOURNAL_UNWRITABLE"
+
+    # _stage_and_swap wraps every error after phase="confirmed" (both _store and finish).
+    swap_place = layout(tmp_path / "swap")
+    swap_place.ensure()
+    source = restore.Source(
+        label="E:\\cv-backup-1",
+        created="2026-12-09T08:30:12+00:00",
+        schema="0059_privacy_fence",
+        postgresql_major="18",
+        dump=tmp_path / "database.dump",
+        dump_bytes=1,
+        dump_sha256="0" * 64,
+        database_bytes=1,
+    )
+
+    @contextmanager
+    def fake_admin(port: int, creds: OwnerPasswords) -> Iterator[object]:
+        yield object()
+
+    def fake_copy(run: restore._Run) -> Path:
+        return tmp_path / "database.dump"
+
+    def fake_load(run: restore._Run, dump: Path) -> None:
+        return None
+
+    def fake_terminate(connection: object, *names: str) -> None:
+        return None
+
+    def fake_rename(connection: object, *pairs: tuple[str, str]) -> None:
+        return None
+
+    def fake_prove(run: restore._Run) -> None:
+        return None
+
+    def failing_store(target: Layout, port: int) -> object:
+        raise StandaloneError("DOCUMENT_STORAGE_ROOT_UNAVAILABLE")
+
+    monkeypatch.setattr(restore, "_copy_dump", fake_copy)
+    monkeypatch.setattr(restore, "_load", fake_load)
+    monkeypatch.setattr(restore, "_admin", fake_admin)
+    monkeypatch.setattr(restore, "_terminate", fake_terminate)
+    monkeypatch.setattr(restore, "_rename", fake_rename)
+    monkeypatch.setattr(restore, "_prove", fake_prove)
+    monkeypatch.setattr(restore, "_store", failing_store)
+    work = restore._Run(
+        swap_place, source, 1, owner, restore.State("staging", "", source.label, source.schema)
+    )
+    with pytest.raises(StandaloneError) as caught:
+        restore._stage_and_swap(work)
+    assert code(caught) == "RESTORE_UNFINISHED"
+    saved = restore.read_state(swap_place)
+    assert saved is not None and saved.phase == "confirmed"
+    swap_log = [
+        json.loads(line)
+        for line in (swap_place.logs / "restore.log").read_text(encoding="utf-8").splitlines()
+    ]
+    assert swap_log[-1]["error"] == "DOCUMENT_STORAGE_ROOT_UNAVAILABLE"
+
+    def empty_store(target: Layout, port: int) -> _EmptyStore:
+        return _EmptyStore()
+
+    monkeypatch.setattr(restore, "_store", empty_store)
+    work2 = restore._Run(
+        swap_place, source, 1, owner, restore.State("staging", "", source.label, source.schema)
+    )
+    with pytest.raises(StandaloneError) as caught:
+        restore._stage_and_swap(work2)
+    assert code(caught) == "RESTORE_UNFINISHED"
+    swap_log = [
+        json.loads(line)
+        for line in (swap_place.logs / "restore.log").read_text(encoding="utf-8").splitlines()
+    ]
+    assert swap_log[-1]["event"] == "failed"
+    assert swap_log[-1]["stage"] == "finish"
+    assert swap_log[-1]["error"] == "ERASURE_JOURNAL_UNWRITABLE"

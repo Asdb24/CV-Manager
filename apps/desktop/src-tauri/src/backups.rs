@@ -61,6 +61,8 @@ const RESTORED: &str = "Đã khôi phục dữ liệu như lúc sao lưu. Mọi 
 Những thay đổi tài khoản sau thời điểm sao lưu (tài khoản mới, mật khẩu đã đặt lại, mật khẩu \
 đã tự đổi, tài khoản đã khóa) cần làm lại. Hãy đặt lại hoặc đổi lại lần nữa mật khẩu của những \
 tài khoản đã đặt lại hoặc tự đổi sau thời điểm sao lưu, nhất là mật khẩu từng bị lộ.";
+const RESTORE_ROLLED_BACK: &str = "Lần khôi phục trước dừng giữa chừng nên ứng dụng đã đưa dữ \
+liệu cũ về, chưa khôi phục từ bản sao lưu. Dữ liệu hiện tại được giữ nguyên.";
 
 /// A folder typed in the panel, as the runtime gets it: a full path on a drive or a network
 /// share. A relative path would be read against the installation folder, a device path
@@ -303,6 +305,11 @@ pub fn restore_failure_lead(code: &str) -> &'static str {
 /// What the person is told after the restore that ran at this open.
 pub fn restored_text() -> &'static str {
     RESTORED
+}
+
+/// What the person is told when an interrupted restore was undone at this start.
+pub fn restore_rolled_back_text() -> &'static str {
+    RESTORE_ROLLED_BACK
 }
 
 /// The check of a backup folder (`backup-inspect --verify`, minutes on a large backup): one at

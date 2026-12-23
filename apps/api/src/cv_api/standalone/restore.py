@@ -46,7 +46,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from secrets import token_urlsafe
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 from uuid import UUID
 
 import psycopg
@@ -400,6 +400,14 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
     note(layout, event="completed")
 
 
+def _unfinished(layout: Layout, error: Exception) -> NoReturn:
+    if isinstance(error, StandaloneError) and error.code == "RESTORE_UNFINISHED":
+        raise error
+    code = error.code if isinstance(error, StandaloneError) else type(error).__name__
+    note(layout, event="failed", stage="finish", error=code)
+    raise StandaloneError("RESTORE_UNFINISHED") from None
+
+
 def _sync_directory(folder: Path) -> None:
     """Flush a folder's entries, through a handle opened for backup semantics. The data
     folder is on NTFS (`runtime.check_documents`), which allows it; a failure is an OSError."""
@@ -536,12 +544,32 @@ def from_folder(folder: Path | None, *, full: bool) -> Source:
     """A backup folder, checked whole (`full`) or by its manifest and sizes only."""
     if folder is None:
         raise StandaloneError("BACKUP_NOT_FOUND")
-    manifest = backup.read_manifest(folder.resolve())
-    if full:
-        records = backup.verify(manifest, progress=True)
-    else:
-        backup.check_sizes(manifest)
-        records = ()
+    try:
+        manifest = backup.read_manifest(folder.resolve())
+    except StandaloneError as error:
+        if error.code == "BACKUP_SOURCE_UNREADABLE":
+            raise StandaloneError("RESTORE_COPY_FAILED") from None
+        raise
+    except OSError:
+        raise StandaloneError("RESTORE_COPY_FAILED") from None
+    try:
+        if full:
+            records = backup.verify(manifest, progress=True)
+        else:
+            backup.check_sizes(manifest)
+            records = ()
+        manifest_sha256 = manifest_digest(manifest.folder)
+    except StandaloneError as error:
+        if error.code == "BACKUP_SOURCE_UNREADABLE":
+            raise StandaloneError("RESTORE_COPY_FAILED") from None
+        if error.code == "BACKUP_NOT_FOUND":
+            try:
+                present = manifest.folder.is_dir()
+            except OSError:
+                present = False
+            if not present:
+                raise StandaloneError("RESTORE_COPY_FAILED") from None
+        raise
     return Source(
         label=str(manifest.folder),
         created=manifest.created.isoformat(),
@@ -557,15 +585,17 @@ def from_folder(folder: Path | None, *, full: bool) -> Source:
         records=records,
         instance_id=manifest.instance_id,
         storage_binding=manifest.storage_binding,
-        manifest_sha256=manifest_digest(manifest.folder),
+        manifest_sha256=manifest_sha256,
     )
 
 
 def manifest_digest(folder: Path) -> str:
     try:
         return hashlib.sha256((folder / backup.MANIFEST).read_bytes()).hexdigest()
-    except OSError:
+    except FileNotFoundError:
         raise StandaloneError("BACKUP_NOT_FOUND") from None
+    except OSError:
+        raise StandaloneError("BACKUP_SOURCE_UNREADABLE") from None
 
 
 def _resume_with(layout: Layout, folder: Path) -> bool:
@@ -616,11 +646,9 @@ def from_pre_upgrade(layout: Layout, *, full: bool) -> Source:
 
 def _source(layout: Layout, folder: Path | None, pre_upgrade: bool, *, full: bool) -> Source:
     source = from_pre_upgrade(layout, full=full) if pre_upgrade else from_folder(folder, full=full)
-    known, _ = backup.revisions(layout)
-    if source.schema not in known:
-        raise StandaloneError("BACKUP_NEWER_THAN_APPLICATION")
-    if source.postgresql_major != cluster.MAJOR:
-        raise StandaloneError("CLUSTER_VERSION_UNSUPPORTED")
+    known, head = backup.revisions(layout)
+    place = backup.Place(known, head, None, None)
+    backup.require_compatible(source.schema, source.postgresql_major, None, None, place)
     return source
 
 
@@ -635,17 +663,17 @@ def request(
     open, before anything is touched."""
     layout.ensure()
     with startup.backing_up(layout):
-        source = _source(layout, folder, pre_upgrade, full=False)
-        if not source.pre_upgrade and cluster.initialized(layout):
-            port = cluster.running_port(layout)
-            if port is not None:
-                owner = secrets.owner(layout.secrets)
-                with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
-                    row = connection.execute(
-                        "SELECT instance_id FROM cv.auth_installation"
-                    ).fetchone()
-                if row is None or UUID(str(row[0])) != source.instance_id:
-                    raise StandaloneError("BACKUP_FROM_OTHER_INSTALLATION")
+        if pre_upgrade:
+            source = from_pre_upgrade(layout, full=False)
+        else:
+            source = from_folder(folder, full=False)
+        backup.require_compatible(
+            source.schema,
+            source.postgresql_major,
+            source.instance_id,
+            source.storage_binding,
+            backup.current_place(layout),
+        )
         value = {
             "source": source.label,
             "created": source.created,
@@ -735,8 +763,11 @@ def _recover_earlier(layout: Layout) -> None:
         return
     port, owner = startup.cluster_up(layout)
     if recover_database(layout, port, owner) == "confirmed":
-        opened = startup.open_database(layout, port, owner, copy_before_upgrade=False)
-        finish(layout, port, owner, opened.store)
+        try:
+            opened = startup.open_database(layout, port, owner, copy_before_upgrade=False)
+            finish(layout, port, owner, opened.store)
+        except Exception as error:
+            _unfinished(layout, error)
 
 
 def _starts(layout: Layout) -> bool:
@@ -994,10 +1025,13 @@ def _stage_and_swap(work: _Run) -> dict[str, Any]:
         raise AssertionError("unreachable") from None
     work.state = replace(work.state, phase="confirmed")
     write_state(layout, work.state)
-    checkpoint("confirmed")
-    report("cleanup")
-    store = _store(layout, work.port)
-    finish(layout, work.port, work.owner, store)
+    try:
+        checkpoint("confirmed")
+        report("cleanup")
+        store = _store(layout, work.port)
+        finish(layout, work.port, work.owner, store)
+    except Exception as error:
+        _unfinished(layout, error)
     return {
         "restored": {
             "created": work.source.created,
@@ -1111,12 +1145,7 @@ def _prove(work: _Run) -> None:
             raise StandaloneError("BACKUP_FROM_OTHER_INSTALLATION")
         report("replay")
         records = journal.union(journal.read(layout).records, source.records)
-        known = {record.key for record in journal.stored(connection, layout)}
-        missing = sorted(
-            (record for record in records if record.key not in known),
-            key=lambda record: (journal.REPLAY_ORDER[record.kind], record.at),
-        )
-        for record in missing:
+        for record in journal.missing(records, journal.stored(connection, layout)):
             # The database part only: the files are reconciled once the data is confirmed.
             journal.replay(layout, connection, record)
             work.replayed[record.kind] += 1
