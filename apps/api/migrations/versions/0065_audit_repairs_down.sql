@@ -190,6 +190,12 @@ BEGIN
    'total',CASE WHEN last_total IS NULL THEN NULL ELSE last_total::text END,'id',last_id) END);
 END $$;
 
+CREATE OR REPLACE FUNCTION cv.erasure_authority_v1(t uuid,p uuid,instant timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT EXISTS(SELECT 1 FROM cv.policy_version v
+  WHERE (v.tenant_id,v.id,v.kind)=(t,p,'erasure') AND v.activated_at<=instant)
+$$;
+
 DROP FUNCTION cv.candidate_profile_current_v1(uuid,uuid),cv.upload_openable_v1(uuid,uuid,uuid);
 RESET ROLE;
 REVOKE CREATE ON SCHEMA cv FROM cv_guard;

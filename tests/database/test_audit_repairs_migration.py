@@ -26,6 +26,7 @@ REPLACED_FUNCTIONS = (
     "candidate_duplicates_v2(uuid,integer)",
     "candidate_page_v2(uuid,text,boolean,integer,jsonb)",
     "candidate_profile_guard_v2(uuid,uuid,boolean)",
+    "erasure_authority_v1(uuid,uuid,timestamptz)",
     "fact_review_usable_v1(cv.fact_review)",
     "report_rows_v2(uuid,uuid,text,text,uuid,integer)",
 )

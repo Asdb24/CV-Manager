@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use runtime::{failure_text, Paths, Runtime, Startup};
+use runtime::{failure_reason, failure_reference, failure_text, Paths, Runtime, Startup};
 use tauri::http::header::{HeaderValue, CONTENT_SECURITY_POLICY};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -315,13 +315,13 @@ fn after_restore(
     }
 }
 
-/// A restore at this open that did not complete: what state it left, then the code's text.
+/// A restore at this open that did not complete: what state it left, then why when the code
+/// says so. The application still opens, so nothing here may say that it could not start.
 fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
-    format!(
-        "{}\n\n{}",
-        backups::restore_failure_lead(code),
-        failure_text(code, logs)
-    )
+    let mut parts = vec![backups::restore_failure_lead(code).to_string()];
+    parts.extend(failure_reason(code).map(str::to_string));
+    parts.push(failure_reference(code, logs));
+    parts.join("\n\n")
 }
 
 /// Starts the runtime, then shows the application when it is ready.
@@ -467,6 +467,11 @@ mod tests {
         // Stopped half-way: the start undoes it; nothing says it opens as it was.
         assert!(lead("RESTORE_ROLLBACK_FAILED").contains("dữ liệu cũ về"));
         assert!(!restore_failure_text("RESTORE_ROLLBACK_FAILED", logs).contains("mở tiếp"));
+        // A code without its own sentence: the state it left, never a failed start.
+        let other = restore_failure_text("INTERNAL_ERROR", logs);
+        assert!(other.contains("Ứng dụng sẽ mở tiếp"));
+        assert!(!other.contains("Không khởi động được"));
+        assert!(other.contains("Mã lỗi: INTERNAL_ERROR"));
         // Not run: the request waits for the next open.
         for code in [
             "ALREADY_RUNNING",

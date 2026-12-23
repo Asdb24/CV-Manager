@@ -57,6 +57,8 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
     "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
   AI_INPUT_TOO_LONG:
     "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
+  AI_JOB_WITHDRAWN:
+    "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
   AI_CV_TEXT_MISSING:
     "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:

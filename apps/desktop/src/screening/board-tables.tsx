@@ -45,7 +45,7 @@ export const ESTIMATE_LABEL = "AI ước tính · chưa xác nhận";
 export function OpenReview({ row }: { row: BoardRow }) {
   const name = candidateName(row, useBlindScoring(), "ứng viên");
   return (
-    <Button variant="link" size="sm" className="px-2" asChild>
+    <Button variant="link" size="sm" className="px-2 whitespace-nowrap" asChild>
       <a
         href={`#review/${encodeURIComponent(row.application_id)}`}
         aria-label={`Mở chấm điểm hồ sơ của ${name}`}

@@ -21,8 +21,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
   AND cv.upload_openable_v1(r.tenant_id,r.scope_id,r.document_id)
 $$;
 
--- 0051's count, over the extractions of uploads staff can open: nobody can review the facts of a
--- removed CV, so they must not ask for a citation either.
+-- 0051's count, over what staff can still review: the last reading of each upload they can open.
+-- Nobody can review the facts of a removed CV or of an earlier parser's reading that a new one
+-- replaced, so they must not ask for a citation either.
 CREATE OR REPLACE FUNCTION cv.assessment_reviewable_v1(t uuid,scope uuid) RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
  SELECT count(*)::integer FROM cv.staff_pdf_extraction e
@@ -31,7 +32,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
  AND EXISTS (SELECT 1 FROM cv.file_intent i
   WHERE (i.tenant_id,i.scope_id,i.storage_instance_id,i.content_digest)=
   (e.tenant_id,e.scope_id,e.instance_id,e.content_digest)
-  AND cv.upload_openable_v1(i.tenant_id,i.scope_id,i.storage_document_id))
+  AND cv.upload_openable_v1(i.tenant_id,i.scope_id,i.storage_document_id)
+  AND e.definition_digest=(SELECT r.definition_digest FROM cv.staff_pdf_parse_attempt r
+   WHERE (r.tenant_id,r.scope_id,r.instance_id,r.document_id,r.state)=
+   (i.tenant_id,i.scope_id,i.storage_instance_id,i.storage_document_id,'ready')
+   ORDER BY r.closed_at DESC LIMIT 1))
 $$;
 
 -- 0021's throttle, with a window that starts in the future (the PC clock was ahead and has been
@@ -237,6 +242,14 @@ BEGIN
   'next_after',CASE WHEN has_more THEN jsonb_build_object(
    'total',CASE WHEN last_total IS NULL THEN NULL ELSE last_total::text END,'id',last_id) END);
 END $$;
+
+-- 0058's rule without the clock. A scope pins only a policy that was in force when the scope was
+-- written, so the start date can lie ahead of the clock only after the clock was set back, and
+-- then the people recorded before could not be erased until that date came.
+CREATE OR REPLACE FUNCTION cv.erasure_authority_v1(t uuid,p uuid,instant timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT EXISTS(SELECT 1 FROM cv.policy_version v WHERE (v.tenant_id,v.id,v.kind)=(t,p,'erasure'))
+$$;
 
 REVOKE ALL ON FUNCTION cv.upload_openable_v1(uuid,uuid,uuid),
  cv.candidate_profile_current_v1(uuid,uuid) FROM PUBLIC,cv_runtime,cv_public,cv_probe;

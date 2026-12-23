@@ -291,7 +291,18 @@ fn record_warning(logs: &Path, code: &str) {
 
 /// The text shown when the installed copy cannot start.
 pub fn failure_text(code: &str, logs: &Path) -> String {
-    let reason = match code {
+    let reason = failure_reason(code).unwrap_or("Không khởi động được các dịch vụ của ứng dụng.");
+    format!("{reason}\n\n{}", failure_reference(code, logs))
+}
+
+/// What the person quotes to whoever helps them.
+pub fn failure_reference(code: &str, logs: &Path) -> String {
+    format!("Mã lỗi: {code}\nNhật ký: {}", logs.display())
+}
+
+/// Why a start or a restore failed, for the codes that have their own sentence.
+pub fn failure_reason(code: &str) -> Option<&'static str> {
+    Some(match code {
         "ALREADY_RUNNING" | "API_ALREADY_RUNNING" => {
             "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."
         }
@@ -394,14 +405,13 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "PAYLOAD_INCOMPLETE" | "RUNTIME_START_FAILED" => {
             "Bản cài thiếu tệp. Hãy cài lại ứng dụng."
         }
-        _ => "Không khởi động được các dịch vụ của ứng dụng.",
-    };
-    format!("{reason}\n\nMã lỗi: {code}\nNhật ký: {}", logs.display())
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{failure_text, record_warning};
+    use super::{failure_reason, failure_text, record_warning};
     use std::path::Path;
 
     #[test]
@@ -421,8 +431,6 @@ mod tests {
     #[test]
     fn privacy_fence_and_restore_codes_have_their_own_text() {
         let logs = Path::new("logs");
-        let fallback = failure_text("SOMETHING_ELSE", logs);
-        let fallback = fallback.split("\n\n").next().unwrap_or_default();
         for code in [
             "ERASURE_JOURNAL_BUSY",
             "ERASURE_JOURNAL_DAMAGED",
@@ -448,11 +456,9 @@ mod tests {
             "PRE_UPGRADE_NOT_FOR_THIS_VERSION",
             "CLUSTER_VERSION_UNSUPPORTED",
         ] {
+            let reason = failure_reason(code).expect(code);
             let text = failure_text(code, logs);
-            assert!(
-                !text.starts_with(fallback),
-                "{code} falls back to the generic text"
-            );
+            assert!(text.starts_with(reason));
             assert!(text.contains(&format!("Mã lỗi: {code}")));
         }
     }

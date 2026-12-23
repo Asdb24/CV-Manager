@@ -117,6 +117,39 @@ def test_a_cv_staff_can_no_longer_open_is_no_evidence(
     checked(rate(api, case, url, 2, [], expected=1), 201)
 
 
+def test_facts_a_later_reading_replaced_ask_for_no_citation(
+    scenario: Scenario, client: TestClient
+) -> None:
+    """After an upgrade a CV is read again. When the new reading holds no fact, those of the
+    earlier one are listed nowhere, so nobody could review one and score by hand."""
+    api, case = client, scenario
+    url = application(api, case)
+    document = upload(api, case, pdf(message=b") Tj 0 -20 Td (".join(EXPERIENCE)))
+    h = headers(case.business.recruiter)
+    checked(api.post(path(case, document) + "?revision=1", headers=h))
+    assert checked(api.get(url, headers=h))["reviewable_facts"] > 0
+    refusal(rate(api, case, url, 3, []), 422, "ASSESSMENT_EVIDENCE_REQUIRED")
+
+    later = "e" * 64
+    with case.workspace.connect() as db:
+        db.execute(
+            """INSERT INTO cv.staff_pdf_extraction
+            SELECT (jsonb_populate_record(e,jsonb_build_object('definition_digest',%s::text,
+             'result',jsonb_set(e.result,'{assertions}','[]')))).*
+            FROM cv.staff_pdf_extraction e""",
+            (later,),
+        )
+        db.execute(
+            """INSERT INTO cv.staff_pdf_parse_attempt
+            SELECT (jsonb_populate_record(r,jsonb_build_object('definition_digest',%s::text,
+             'id',gen_random_uuid(),'closed_at',clock_timestamp()))).*
+            FROM cv.staff_pdf_parse_attempt r""",
+            (later,),
+        )
+    assert checked(api.get(url, headers=h))["reviewable_facts"] == 0
+    checked(rate(api, case, url, 3, []), 201)
+
+
 def test_a_line_cited_from_two_uploads_counts_once(scenario: Scenario, client: TestClient) -> None:
     api, case = client, scenario
     url = application(api, case)
@@ -179,18 +212,38 @@ def test_a_sign_in_window_from_the_future_has_expired(workspace: AuthWorkspace) 
     assert answers == [200] * (policy.account_attempt_limit - 1) + [401]
 
 
-def test_default_policies_from_the_future_are_replaced(workspace: AuthWorkspace) -> None:
-    w = workspace
-    w.bootstrap()
-    admin = w.login()
-    defaults = "/staff/v1/policies/defaults"
-    first = checked(w.client.post(defaults, headers=headers(admin)))
+def set_clock_back_a_year(w: AuthWorkspace) -> None:
+    """What the database looks like after the PC clock was a year ahead and was then corrected:
+    everything recorded until now lies in the future."""
     with w.connect() as db:
         db.execute("SET session_replication_role=replica")
         db.execute(
             "UPDATE cv.policy_version SET activated_at=activated_at+interval '1 year',"
             "expires_at=expires_at+interval '1 year'"
         )
+        db.execute(
+            "UPDATE cv.privacy_scope SET consent_expires_at=consent_expires_at+interval '1 year'"
+        )
+
+
+def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario) -> None:
+    case = scenario
+    api, admin = case.workspace.client, headers(case.business.admin)
+    target = case.candidate["id"]
+    set_clock_back_a_year(case.workspace)
+    [item] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
+    assert (item["candidate_id"], item["erasure_allowed"]) == (target, True)
+    checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
+    assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
+
+
+def test_default_policies_from_the_future_are_replaced(workspace: AuthWorkspace) -> None:
+    w = workspace
+    w.bootstrap()
+    admin = w.login()
+    defaults = "/staff/v1/policies/defaults"
+    first = checked(w.client.post(defaults, headers=headers(admin)))
+    set_clock_back_a_year(w)
     second = checked(w.client.post(defaults, headers=headers(admin)))
     assert sorted(second["created"]) == sorted(first["created"])
     pins = {f"{kind}_policy_id": second[kind] for kind in second["created"]}
