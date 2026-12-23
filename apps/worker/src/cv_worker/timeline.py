@@ -1,12 +1,13 @@
 """Neutral CV timeline built from normalized work and education assertions."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from cv_worker.pdf_normalization import Assertion, DatePart
+from cv_worker.pdf_normalization import OPEN_DATES, Assertion, DatePart
 
 VERSION: Final[Literal["tl-v1"]] = "tl-v1"
 _MAX_EXCERPT_CHARS: Final[int] = 80
@@ -16,6 +17,18 @@ MAX_SPANS: Final[int] = 200
 # Notes a timeline shows; past this (a date-stuffed CV) the rest are counted in
 # `notes_omitted`, the latest first to go.
 MAX_NOTES: Final[int] = 30
+# Sections whose dated lines tell what the candidate did.
+_CAREER_SECTIONS: Final = frozenset({"work", "education", "projects", "certifications"})
+# A range of years whatever its months look like ("Tháng 1/2018 – Tháng 12/2022", "Jan 2018 –
+# Dec 2022", "01.2018 → nay").
+_YEAR_RANGE: Final = re.compile(
+    r"(?<!\d)(?P<start>(?:19|20)\d{2})\s{0,4}(?:[-–—~→]{1,2}|đến|to|until)\s{0,4}"
+    r"(?:[^\W\d]{1,9}\.?\s{0,4})?(?:\d{1,2}[/.\s-]\s{0,2}){0,2}"
+    r"(?:(?P<end>(?:19|20)\d{2})(?!\d)|(?P<open>"
+    + "|".join(re.escape(word) for word in sorted(OPEN_DATES, key=len, reverse=True))
+    + r")\b)",
+    re.IGNORECASE,
+)
 
 
 class Contract(BaseModel):
@@ -186,6 +199,76 @@ def _resolve_assertion(assertion: Assertion, today: Month) -> _ResolvedSpan | No
         start_has_month=start_has_month,
         end_has_month=end_has_month,
     )
+
+
+def _covered(assertion: Assertion, today: Month) -> _ResolvedSpan | None:
+    """The time a line that is not drawn still accounts for: its period when only the claim is in
+    doubt, otherwise the range of years it names (an unread date form, a qualified range, a line
+    kept private)."""
+    if assertion.polarity == "unknown":
+        certain = _resolve_assertion(assertion.model_copy(update={"polarity": "asserted"}), today)
+        if isinstance(certain, _ResolvedSpan):
+            return certain
+    years = _YEAR_RANGE.search(assertion.quote)
+    if years is None:
+        return None
+    start = Month(year=int(years["start"]), month=1)
+    end = today if years["open"] else Month(year=int(years["end"]), month=12)
+    if _month_index(start) > _month_index(end):
+        return None
+    open_ended = years["open"] is not None
+    return _ResolvedSpan(
+        span=Span(
+            kind="other",
+            start=start,
+            end=end,
+            open_ended=open_ended,
+            approximate=True,
+            quote=assertion.quote,
+            page=assertion.locator.page,
+        ),
+        start_idx=_month_index(start),
+        end_idx=_month_index(end),
+        start_has_month=False,
+        end_has_month=open_ended,
+    )
+
+
+def _undrawn(
+    outcomes: Sequence[tuple[Assertion, _ResolvedSpan | Note | None]], today: Month
+) -> tuple[list[_ResolvedSpan], list[Note]]:
+    """The time covered by dated career lines the timeline does not draw, and a note for each
+    job or schooling line among them that has none yet. The CV does record something for that
+    time, so it is no gap. A negated line records none ("chưa từng làm ...")."""
+    drawn: dict[int, list[tuple[int, int]]] = {}
+    rest = []
+    for item, outcome in outcomes:
+        if isinstance(outcome, _ResolvedSpan) or item.polarity == "negated":
+            drawn.setdefault(item.locator.page, []).append((item.locator.start, item.locator.end))
+        elif item.section in _CAREER_SECTIONS:
+            rest.append((item, outcome))
+    covered: list[_ResolvedSpan] = []
+    notes: list[Note] = []
+    seen: set[tuple[int, int]] = set()
+    for item, outcome in rest:
+        place = (item.locator.page, item.locator.start)
+        if place in seen:
+            continue
+        span = _covered(item, today)
+        if span is None or any(
+            start < item.locator.end and item.locator.start < end
+            for start, end in drawn.get(item.locator.page, ())
+        ):
+            continue
+        seen.add(place)
+        covered.append(span)
+        if (
+            outcome is None
+            and item.section in {"work", "education"}
+            and item.kind not in {"contact", "private"}
+        ):
+            notes.append(_unreadable_note("UNDATED", item.quote))
+    return covered, notes
 
 
 def _span_sort_key(
@@ -532,13 +615,15 @@ def build(
 
     resolved: list[_ResolvedSpan] = []
     notes: list[Note] = []
-    for assertion in assertions:
-        outcome = _resolve_assertion(assertion, today)
+    outcomes = [(item, _resolve_assertion(item, today)) for item in assertions]
+    for assertion, outcome in outcomes:
         if isinstance(outcome, _ResolvedSpan):
             resolved.append(outcome)
         elif outcome is not None and assertion.kind != "job_text":
             # An unreadable date on a project or a break is not worth asking about.
             notes.append(outcome)
+    covered, undated = _undrawn(outcomes, today)
+    notes.extend(undated)
 
     # The same line twice (a repeated heading) is one line.
     unique = {
@@ -552,7 +637,13 @@ def build(
     jobs = _jobs(work_entries)
     today_idx = _month_index(today)
 
-    notes.extend(_gap_notes(resolved, today_idx=today_idx, gap_months=gap_months))
+    notes.extend(
+        _gap_notes(
+            sorted([*resolved, *covered], key=_span_sort_key),
+            today_idx=today_idx,
+            gap_months=gap_months,
+        )
+    )
     overlaps, overlaps_dropped = _overlap_notes(jobs, overlap_months=overlap_months)
     notes.extend(overlaps)
     notes.extend(

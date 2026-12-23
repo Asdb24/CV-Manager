@@ -1319,7 +1319,7 @@ def test_end_to_end_with_pdf_normalization_gap_undated_and_unordered() -> None:
                     "Kinh nghiệm",
                     "Công ty A, 01/2020 - 02/2022",
                     "Công ty B, 11/2022 - 06/2024",
-                    "Công ty C, 03/04/2022 – hiện tại",
+                    "Công ty C, 03/04/2025 – hiện tại",
                     "Công ty D, 2024 – 2023",
                 ]
             ),

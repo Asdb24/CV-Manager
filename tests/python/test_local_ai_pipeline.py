@@ -25,8 +25,8 @@ from cv_worker.local_ai.ai1 import (
     task_budget_ms,
     validated_quotes,
 )
-from cv_worker.local_ai.ai2 import SYSTEMONE_PATH
 from cv_worker.local_ai.citations import REDACTED, Quote
+from cv_worker.local_ai.devices import SYSTEMONE_PATH
 from cv_worker.local_ai.pipeline import DeadlineClient, evaluate, evaluate_batch, evaluate_leased
 from cv_worker.local_ai.supervisor import (
     LocalAIError,

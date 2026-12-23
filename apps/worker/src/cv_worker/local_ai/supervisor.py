@@ -50,7 +50,7 @@ from pydantic import Field, model_validator
 from cv_worker.local_ai.devices import (
     GPU_LAYERS,
     GPU_ORDER,
-    PROBE_PATH,
+    SYSTEMONE_PATH,
     Backend,
     Device,
     GpuKind,
@@ -888,10 +888,10 @@ class Supervisor:
         deadline = time.monotonic() + settings.startup_timeout_ms / 1000 + 3 * timeout_s
         target = _Target(gpu.kind, gpu.paths, gpu.preflight, device, gpu)
         with self._run(ModelRole.AI2, target, deadline) as client:
-            client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
-            before = client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
+            client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
+            before = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
             started = time.monotonic()
-            body = client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
+            body = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
             probe_ms = round((time.monotonic() - started) * 1000)
         repeated = body.get("answers") == before.get("answers")
         return body, probe_ms, repeated

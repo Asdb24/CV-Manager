@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 from cv_worker.local_ai import prompts
 from cv_worker.local_ai.ai2 import (
-    SYSTEMONE_PATH,
     admitted_choice,
     ai2_request,
     ai2_state,
@@ -16,6 +15,7 @@ from cv_worker.local_ai.ai2 import (
     run_ai2,
 )
 from cv_worker.local_ai.citations import Quote
+from cv_worker.local_ai.devices import SYSTEMONE_PATH
 from cv_worker.local_ai.supervisor import LocalAIError
 from test_local_ai_ai1 import LEVELS_VI, StubClient, brief, local_ai_settings
 

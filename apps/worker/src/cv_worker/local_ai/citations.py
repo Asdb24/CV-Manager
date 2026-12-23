@@ -193,7 +193,7 @@ _DOCUMENT_TITLES = frozenset(
 # A Vietnamese syllable written without its marks: an initial consonant, one to three vowels
 # and a final. Every word of a name heading is one ("NGUYEN VAN AN" as much as "Nguyễn Văn An");
 # an English job title is not ("SENIOR BACKEND ENGINEER").
-_SYLLABLE = re.compile(
+SYLLABLE = re.compile(
     r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?"
 )
 # Vietnamese words of a section heading or a job title that a CV may open with ("KINH NGHIỆM",
@@ -266,7 +266,7 @@ def headline_name(pages: Sequence[str]) -> str | None:
     """The candidate's name as a CV opens with it, when its first line (after a document title
     such as "CURRICULUM VITAE") looks like a Vietnamese personal name: two to five words of
     letters only, either all capitals or each word capitalized with a letter outside ASCII,
-    every word a Vietnamese syllable (_SYLLABLE, marks set aside), and no words of a section
+    every word a Vietnamese syllable (SYLLABLE, marks set aside), and no words of a section
     heading or a job title (_HEADING_WORDS). "TRẦN QUỐC BẢO", "NGUYEN VAN AN" and "Nguyễn Văn
     An" are names; "SENIOR BACKEND ENGINEER", "KINH NGHIỆM" and "KỸ SƯ PHẦN MỀM" are not, and
     nothing of them is hidden, since a title or heading hidden from AI 1 is evidence lost. None
@@ -289,7 +289,7 @@ def headline_name(pages: Sequence[str]) -> str | None:
             2 <= len(words) <= 5
             and all(word.isalpha() for word in words)
             and (line.isupper() or titled)
-            and all(_SYLLABLE.fullmatch(_unmarked(word)) for word in words)
+            and all(SYLLABLE.fullmatch(_unmarked(word)) for word in words)
             and not _HEADING.search(unicodedata.normalize("NFC", joined.casefold()))
         ):
             return joined

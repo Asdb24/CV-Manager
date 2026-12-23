@@ -19,10 +19,10 @@ from cv_foundation.settings import ClosedModel, LocalAISettings
 from cv_worker.local_ai import prompts
 from cv_worker.local_ai.ai1 import OUTPUT_INVALID, CriterionBrief
 from cv_worker.local_ai.citations import Quote
+from cv_worker.local_ai.devices import SYSTEMONE_PATH
 from cv_worker.local_ai.prompts import neutralized
 from cv_worker.local_ai.supervisor import LocalAIError, ModelClient
 
-SYSTEMONE_PATH = "/v1/systemone"
 # The runtime returns softmax probabilities; float rounding may move their sum this far.
 SUM_TOLERANCE = Decimal("0.00001")
 
