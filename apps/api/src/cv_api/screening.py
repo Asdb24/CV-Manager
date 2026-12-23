@@ -42,7 +42,13 @@ from cv_worker.pdf_extract import (
     run_pdf_extraction,
 )
 from cv_worker.pdf_normalization import Assertion
-from cv_worker.pdf_ontology import DOCUMENT_TITLES, HEADING_TITLES
+from cv_worker.pdf_ontology import (
+    DOCUMENT_TITLES,
+    INTRODUCTIONS,
+    LABEL_HEADINGS,
+    SECTIONS,
+    STANDALONE_HEADINGS,
+)
 from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
 
 from cv_api.authentication import Authentication
@@ -102,7 +108,15 @@ def fail(code: str) -> ScreeningError:
 # --- Preview helpers (pure) ---------------------------------------------------------------
 
 # Section headings and the title lines a CV often opens with are never a name.
-_NO_NAMES = HEADING_TITLES.union(DOCUMENT_TITLES)
+_HEADINGS = frozenset(
+    [
+        alias
+        for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
+        for aliases in headings.values()
+        for alias in aliases
+    ]
+    + [*INTRODUCTIONS, *DOCUMENT_TITLES]
+)
 # The motto above a Vietnamese application letter.
 _NATIONAL_LINES = ("cộng hòa xã hội chủ nghĩa việt nam", "độc lập")
 _HEADING_NUMBER = re.compile(r"^(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*")
@@ -118,7 +132,7 @@ def _as_name(line: str) -> str | None:
     if (
         not _NAME_WORDS[0] <= len(words) <= _NAME_WORDS[1]
         or len(text) > _NAME_CHARACTERS
-        or _HEADING_NUMBER.sub("", text).casefold().rstrip(":") in _NO_NAMES
+        or _HEADING_NUMBER.sub("", text).casefold().rstrip(":") in _HEADINGS
         or text.casefold().startswith((*_NATIONAL_LINES, *DOCUMENT_TITLES))
         or not all(all(c.isalpha() or c in "'.-" for c in word) for word in words)
         or not all(word[0].isalpha() for word in words)
