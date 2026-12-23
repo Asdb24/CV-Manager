@@ -1,8 +1,6 @@
 "use client";
 
 import { FluentProvider } from "@fluentui/react-provider";
-import { Button } from "@fluentui/react-button";
-import { Text } from "@fluentui/react-text";
 import { webDarkTheme, webLightTheme, type Theme } from "@fluentui/react-theme";
 import {
   createContext,
@@ -33,8 +31,6 @@ import {
   type UIAppearance,
 } from "./presentation";
 
-export { Button, Text };
-export * from "./controls";
 export * from "./presentation";
 /*
  * Redesign primitives (./components/ui/*). How they stay apart from the current screens:
@@ -65,8 +61,7 @@ export * from "./presentation";
  * primitives and [data-cv-screen] descendants (measured on origin/main e6de7c9):
  * - reference/styles/screens.css (2,303 lines, 206 bare-tag-subject selectors);
  * - apps/desktop/src/reference-live.css (729 lines, 48 bare-tag-subject selectors);
- * - design.css (458 lines, 101 .cv-* selectors incl. 25 bare-tag descendants — migrated
- *   screens must not use .cv-* classes);
+ * - design.css (under .cv-theme and .cv-dialog — migrated screens must not use .cv-* classes);
  * - reference/styles/brand.css (57 lines, 12 selectors incl. 6 bare-tag-subject such as
  *   .logo-mark > svg);
  * - per-screen apps/desktop/src/<screen>/style.css (12 files, 4,108 lines, 208 bare-tag-subject

@@ -78,7 +78,6 @@ export function CompanyWorkspace({
     reloadEditConflict,
   } = useCompanyWorkspace({
     session,
-    access,
     selectedId,
     onSelect,
     blocked,

@@ -1184,3 +1184,321 @@ test("DefaultPoliciesPanel syncs live with policiesPending", async () => {
     view.unmount();
   }
 });
+
+test("ModelsPanel ignores late listen and listenScan events after unmount", async () => {
+  const { ModelsPanel: MountedModelsPanel } = loadTsxModule(
+    "apps/desktop/src/settings/models-panel.tsx",
+  );
+  const { markFoundImport, withKnownDamage } = loadTsxModule(
+    "apps/desktop/src/settings/models.ts",
+  );
+
+  const makeModel = (overrides = {}) => ({
+    role: "ai1",
+    file: "Qwen3.5-4B-Q4_K_M.gguf",
+    bytes: 2_740_937_888,
+    repo: "unsloth/Qwen3.5-4B-GGUF",
+    revision: "e87f1764",
+    license: "Apache-2.0",
+    state: "missing",
+    partial_bytes: 0,
+    ...overrides,
+  });
+
+  const makeStatus = (overrides = {}) => ({
+    folder: "C:\\data\\models",
+    busy: false,
+    models: [
+      makeModel({ role: "ai1", state: "missing" }),
+      makeModel({
+        role: "ai2",
+        file: "d1-3B-Q8_0.gguf",
+        bytes: 2_874_781_280,
+        repo: "LiquidAI/d1-3B-GGUF",
+        revision: "bb1e436e",
+        license: "lfm1.0",
+        state: "missing",
+      }),
+    ],
+    ...overrides,
+  });
+
+  const resetModels = () => {
+    withKnownDamage({ folder: "", models: [] }, true);
+    markFoundImport(false);
+  };
+
+  // Scenario 1: mounted panel processes live progress/done events, then ignores late events after unmount.
+  resetModels();
+  const captured = new Map();
+  let statusCalls = 0;
+  let currentStatus = makeStatus({ busy: true, progress: null });
+  const onStateCalls = [];
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") {
+          statusCalls += 1;
+          return currentStatus;
+        }
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        // Retain the handler even after unlisten() to simulate a late IPC event already in flight.
+        captured.set(name, handler);
+        return () => {};
+      },
+    },
+  };
+
+  const view = mount(MountedModelsPanel, {
+    onState: (next) => {
+      onStateCalls.push(next);
+    },
+  });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    assert.equal(statusCalls, 1);
+
+    // While mounted, listen progress and done callbacks update the UI normally.
+    captured.get("models-progress")({
+      payload: { file: "Qwen3.5-4B-Q4_K_M.gguf", done: 1, total: 4 },
+    });
+    await view.waitFor(() => view.text().includes("25%"));
+    assert.match(view.text(), /Đang nhận tệp Qwen3\.5-4B-Q4_K_M\.gguf…/u);
+
+    currentStatus = makeStatus({ busy: false });
+    captured.get("models-done")({
+      payload: { ok: true, code: null, result: currentStatus },
+    });
+    await view.waitFor(() => view.text().includes("còn thiếu 2"));
+
+    // While mounted, listenScan progress and done callbacks update the UI normally.
+    const scanBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Quét máy tìm mô hình",
+    );
+    assert.ok(scanBtn);
+    scanBtn.props.onClick();
+    await view.waitFor(() => view.text().includes("Đang quét các ổ đĩa…"));
+
+    captured.get("models-scan-progress")({
+      payload: { place: "D:\\", folders: 12, found: 0 },
+    });
+    await view.waitFor(() => view.text().includes("Đang quét ổ D:…"));
+
+    captured.get("models-scan-done")({
+      payload: { ok: true, code: null, result: { found: [], folders: 12 } },
+    });
+    await view.waitFor(() =>
+      view.text().includes("Không thấy mô hình nào trên các ổ đĩa của máy."),
+    );
+
+    // Seed knownDamage so an unguarded late models-done with a newer modified_ns would clear it.
+    withKnownDamage(
+      makeStatus({
+        models: [
+          makeModel({
+            role: "ai1",
+            file: "a.gguf",
+            state: "damaged",
+            modified_ns: "100",
+          }),
+        ],
+      }),
+      true,
+    );
+
+    view.unmount();
+    onStateCalls.length = 0;
+    const statusCallsBefore = statusCalls;
+
+    // Emit late events for all 4 listeners after unmount.
+    captured.get("models-progress")({
+      payload: { file: "late.gguf", done: 3, total: 4 },
+    });
+    captured.get("models-done")({
+      payload: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+
+    let donePayloadRead = false;
+    captured.get("models-done")({
+      payload: {
+        get ok() {
+          donePayloadRead = true;
+          return true;
+        },
+        get code() {
+          donePayloadRead = true;
+          return null;
+        },
+        get result() {
+          donePayloadRead = true;
+          return makeStatus({
+            models: [
+              makeModel({
+                role: "ai1",
+                file: "a.gguf",
+                state: "ready",
+                modified_ns: "200",
+              }),
+            ],
+          });
+        },
+      },
+    });
+
+    captured.get("models-scan-progress")({
+      payload: { place: "E:\\", folders: 5, found: 1 },
+    });
+
+    let scanDonePayloadRead = false;
+    captured.get("models-scan-done")({
+      payload: {
+        get ok() {
+          scanDonePayloadRead = true;
+          return true;
+        },
+        get code() {
+          scanDonePayloadRead = true;
+          return null;
+        },
+        get result() {
+          scanDonePayloadRead = true;
+          return {
+            found: [{ role: "ai1", path: "E:\\a.gguf" }],
+            folders: 5,
+          };
+        },
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(statusCalls, statusCallsBefore);
+    assert.equal(donePayloadRead, false);
+    assert.equal(scanDonePayloadRead, false);
+    assert.deepEqual(onStateCalls, []);
+    assert.equal(
+      withKnownDamage(
+        makeStatus({
+          models: [
+            makeModel({
+              role: "ai1",
+              file: "a.gguf",
+              state: "ready",
+              modified_ns: "100",
+            }),
+          ],
+        }),
+        false,
+      ).models[0].state,
+      "damaged",
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+    resetModels();
+  }
+
+  // Scenario 2: panel unmounts while event.listen promises are still pending.
+  resetModels();
+  const pendingListeners = [];
+  const pendingCaptured = new Map();
+  let pendingStatusCalls = 0;
+  let unlistens = 0;
+  const pendingStateCalls = [];
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") {
+          pendingStatusCalls += 1;
+          return makeStatus();
+        }
+        return null;
+      },
+    },
+    event: {
+      listen: (name, handler) =>
+        new Promise((resolve) => {
+          pendingCaptured.set(name, handler);
+          pendingListeners.push(() => {
+            resolve(() => {
+              unlistens += 1;
+            });
+          });
+        }),
+    },
+  };
+
+  const pendingView = mount(MountedModelsPanel, {
+    onState: (next) => {
+      pendingStateCalls.push(next);
+    },
+  });
+  try {
+    assert.equal(pendingCaptured.size, 4);
+    pendingView.unmount();
+    pendingStateCalls.length = 0;
+
+    let earlyDoneRead = false;
+    let earlyScanDoneRead = false;
+    pendingCaptured.get("models-progress")({
+      payload: { file: "a.gguf", done: 1, total: 2 },
+    });
+    pendingCaptured.get("models-done")({
+      payload: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+    pendingCaptured.get("models-done")({
+      payload: {
+        get ok() {
+          earlyDoneRead = true;
+          return true;
+        },
+        get code() {
+          earlyDoneRead = true;
+          return null;
+        },
+        get result() {
+          earlyDoneRead = true;
+          return null;
+        },
+      },
+    });
+    pendingCaptured.get("models-scan-progress")({
+      payload: { place: "D:\\", folders: 1, found: 0 },
+    });
+    pendingCaptured.get("models-scan-done")({
+      payload: {
+        get ok() {
+          earlyScanDoneRead = true;
+          return true;
+        },
+        get code() {
+          earlyScanDoneRead = true;
+          return null;
+        },
+        get result() {
+          earlyScanDoneRead = true;
+          return { found: [], folders: 1 };
+        },
+      },
+    });
+
+    for (const resolveListen of pendingListeners) resolveListen();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(unlistens, 4);
+    assert.equal(pendingStatusCalls, 0);
+    assert.equal(earlyDoneRead, false);
+    assert.equal(earlyScanDoneRead, false);
+    assert.deepEqual(pendingStateCalls, []);
+  } finally {
+    pendingView.unmount();
+    delete globalThis.__TAURI__;
+    resetModels();
+  }
+});

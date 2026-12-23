@@ -4,6 +4,7 @@ import {
   AssessmentRequestError,
   type AssessmentContext,
 } from "@cv/api-client/assessment";
+import type { ReportRow } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { candidateName } from "../applications/blind";
@@ -16,7 +17,7 @@ import {
 import type { CvPageRequest } from "../documents/page-target";
 import { focusedControl } from "../focus";
 import { ReportTable } from "../reports/table";
-import { useReportRows, type ReportRows } from "../reports/use-rows";
+import { useReportRows } from "../reports/use-rows";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
 import { CompareBar, useCompareSelection } from "./selection";
 import { CompareTable, RubricMismatch, type Column } from "./table";
@@ -166,19 +167,16 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
   };
 }
 
-/** Candidate names from the position's list; a missing list leaves numbered names. */
+/** Candidate names from the position's rows; falls back to numbered names. */
 function columnsOf(
   contexts: AssessmentContext[],
-  rows: ReportRows,
+  rows: readonly ReportRow[],
   blindOn: boolean,
 ): Column[] {
   return contexts.map((context, index) => {
-    const row =
-      rows.kind === "ready"
-        ? rows.rows.find(
-            (item) => item.application_id === context.application_id,
-          )
-        : undefined;
+    const row = rows.find(
+      (item) => item.application_id === context.application_id,
+    );
     return {
       context,
       name: candidateName(
@@ -194,11 +192,13 @@ function columnsOf(
   });
 }
 
-function foreignRows(contexts: AssessmentContext[], rows: ReportRows): boolean {
-  if (rows.kind !== "ready") return false;
+function foreignRows(
+  contexts: AssessmentContext[],
+  rows: readonly ReportRow[],
+): boolean {
   return contexts.some(
     (context) =>
-      !rows.rows.some((row) => row.application_id === context.application_id),
+      !rows.some((row) => row.application_id === context.application_id),
   );
 }
 
@@ -331,7 +331,7 @@ function Comparison({
       {positionId &&
         state.kind === "ready" &&
         rows.kind === "ready" &&
-        (foreignRows(state.contexts, rows) ? (
+        (foreignRows(state.contexts, rows.rows) ? (
           <p
             role="alert"
             className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-3 text-sm font-medium text-destructive-soft-fg"
@@ -341,13 +341,13 @@ function Comparison({
           </p>
         ) : sameRubric(state.contexts) ? (
           <CompareTable
-            columns={columnsOf(state.contexts, rows, blindOn)}
+            columns={columnsOf(state.contexts, rows.rows, blindOn)}
             pdf={pdf}
           />
         ) : (
           <RubricMismatch
             positionId={positionId}
-            columns={columnsOf(state.contexts, rows, blindOn)}
+            columns={columnsOf(state.contexts, rows.rows, blindOn)}
           />
         ))}
       {pdf.notice && (

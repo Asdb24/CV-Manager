@@ -44,6 +44,7 @@ export function CandidateForm({
   editing,
   syntheticAttestation,
   busy,
+  pending,
   failure,
   onSubmit,
   onClose,
@@ -56,6 +57,7 @@ export function CandidateForm({
   editing: boolean;
   syntheticAttestation: boolean;
   busy: boolean;
+  pending: boolean;
   failure: CandidateFailure | null;
   onSubmit: () => void;
   onClose: () => void;
@@ -288,7 +290,12 @@ export function CandidateForm({
         </UiStateNotice>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={onClose}
+        >
           Đóng
         </Button>
         <Button variant="default" type="submit" disabled={busy}>

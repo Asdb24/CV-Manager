@@ -1682,3 +1682,446 @@ test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("R22: StaffAccounts reloads users after blocked interrupts initial fetch or after 503 without wiping list error", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiterId = randomUUID();
+  let usersMode = "ok";
+  let usersCalls = 0;
+  let holdUsers = null;
+
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 50,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/users") {
+      usersCalls += 1;
+      const sendUsers = () => {
+        if (response.destroyed || response.writableEnded) return;
+        if (usersMode === "503") {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ code: "SERVICE_UNAVAILABLE" }));
+          return;
+        }
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiterId,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: 3,
+              display_name: "Nguyễn Lan",
+            },
+          ]),
+        );
+      };
+      if (holdUsers) {
+        const gate = holdUsers;
+        holdUsers = null;
+        gate.arrived();
+        gate.promise.then(sendUsers, sendUsers);
+        return;
+      }
+      sendUsers();
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const makeSession = (realmKey) => {
+    const session = new MemorySessionState({
+      instanceId: identity.instance_id,
+      realmKey,
+      mode: "standalone",
+      origin,
+      timeoutMs: 1000,
+    });
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-r22-token",
+        identity,
+      }),
+      true,
+    );
+    return session;
+  };
+
+  try {
+    // Case A: access returns 200, users fetch is aborted by blocked -> unblocking must reload users.
+    {
+      const session = makeSession("synthetic-r22-case-a");
+      let arrivedResolve;
+      const arrived = new Promise((r) => {
+        arrivedResolve = r;
+      });
+      let releaseUsers;
+      const release = new Promise((r) => {
+        releaseUsers = r;
+      });
+      holdUsers = { arrived: arrivedResolve, promise: release };
+      usersMode = "ok";
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await waitWithin(arrived, 2000, "initial /staff/v1/users");
+        await view.flush();
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        releaseUsers();
+        await view.flush();
+        assert.equal(view.text().includes("lan.nguyen"), false);
+
+        const usersBeforeUnblock = usersCalls;
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await view.waitFor(() => view.text().includes("lan.nguyen"));
+        assert.ok(
+          usersCalls > usersBeforeUnblock,
+          "unblocking after an aborted initial list fetch must reload /staff/v1/users",
+        );
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+      } finally {
+        holdUsers = null;
+        releaseUsers?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // Case B: users returns 503 -> blocked toggle retries /staff/v1/users without access check wiping list error.
+    {
+      const session = makeSession("synthetic-r22-case-b");
+      let releaseRetryUsers;
+      usersMode = "503";
+      holdUsers = null;
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() =>
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "list load error must stay visible while blocked",
+        );
+
+        let retryArrivedResolve;
+        const retryArrived = new Promise((r) => {
+          retryArrivedResolve = r;
+        });
+        const retryRelease = new Promise((r) => {
+          releaseRetryUsers = r;
+        });
+        holdUsers = { arrived: retryArrivedResolve, promise: retryRelease };
+        const usersBeforeRetry = usersCalls;
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await waitWithin(
+          retryArrived,
+          2000,
+          "retry /staff/v1/users after 503 and unblock",
+        );
+        await view.flush();
+        assert.ok(
+          usersCalls > usersBeforeRetry,
+          "unblocking after a 503 list failure must automatically retry /staff/v1/users",
+        );
+        assert.ok(
+          view.text().includes("Đang tải danh sách tài khoản"),
+          "list reload indicator should be visible while retry is in flight",
+        );
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "access check completing before list load must not wipe the list error banner",
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        releaseRetryUsers();
+        await view.waitFor(
+          () => !view.text().includes("Đang tải danh sách tài khoản"),
+        );
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "repeated 503 must keep showing the list load error",
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        // Once the server recovers, unblocking reloads rows and clears the error.
+        usersMode = "ok";
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await view.waitFor(() => view.text().includes("lan.nguyen"));
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+      } finally {
+        holdUsers = null;
+        releaseRetryUsers?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne finishes while blocked", async () => {
+  const { SessionsDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/sessions-dialog.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const targetStaff = {
+    user_id: randomUUID(),
+    login_name: "lan.nguyen",
+    display_name: "Nguyễn Lan",
+    role: "recruiter",
+    active: true,
+    revision: 3,
+  };
+  const sessId = randomUUID();
+  let revoked = false;
+  let sessionGetCalls = 0;
+  const revokeBodies = [];
+  let holdRevoke = null;
+
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      const url = new URL(request.url, "http://127.0.0.1");
+      if (
+        request.method === "GET" &&
+        url.pathname === `/staff/v1/users/${targetStaff.user_id}/sessions`
+      ) {
+        sessionGetCalls += 1;
+        response.end(
+          JSON.stringify({
+            user_id: targetStaff.user_id,
+            as_of: "2026-12-20T09:00:00Z",
+            sessions: [
+              {
+                session_id: sessId,
+                created_at: "2026-12-20T08:00:00Z",
+                expires_at: "2026-12-20T16:00:00Z",
+                state: revoked ? "ended" : "active",
+                end_reason: revoked ? "revoked" : null,
+                ended_at: revoked ? "2026-12-20T08:30:00Z" : null,
+                current: false,
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/auth/v1/revoke") {
+        revokeBodies.push(text ? JSON.parse(text) : null);
+        const finishRevoke = () => {
+          if (response.destroyed || response.writableEnded) return;
+          revoked = true;
+          response.statusCode = 200;
+          response.end("{}");
+        };
+        if (holdRevoke) {
+          const gate = holdRevoke;
+          holdRevoke = null;
+          gate.arrived();
+          gate.promise.then(finishRevoke, finishRevoke);
+          return;
+        }
+        finishRevoke();
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-r30-sessions",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-r30-token",
+      identity,
+    }),
+    true,
+  );
+  const noop = () => {};
+  const makeProps = (blocked) => ({
+    session,
+    base: targetStaff,
+    own: false,
+    command: null,
+    blocked,
+    stale: false,
+    reloadToken: 0,
+    notice: null,
+    onRevokeAll: noop,
+    onRetry: noop,
+    onClose: noop,
+  });
+
+  try {
+    let releaseRevoke;
+    const view = mount(SessionsDialog, makeProps(false));
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Đang mở") &&
+          view.text().includes("Thu hồi phiên"),
+      );
+      assert.equal(
+        sessionGetCalls,
+        1,
+        "initial mount must fetch sessions once",
+      );
+
+      let revokeArrivedResolve;
+      const revokeArrived = new Promise((r) => {
+        revokeArrivedResolve = r;
+      });
+      const revokeRelease = new Promise((r) => {
+        releaseRevoke = r;
+      });
+      holdRevoke = { arrived: revokeArrivedResolve, promise: revokeRelease };
+
+      const revokeBtn = view.find(
+        (n) => n.type === "button" && n.text() === "Thu hồi phiên",
+      );
+      assert.ok(revokeBtn);
+      revokeBtn.props.onClick();
+      await waitWithin(revokeArrived, 2000, "in-flight /auth/v1/revoke");
+      assert.deepEqual(revokeBodies, [{ session_id: sessId }]);
+
+      // blocked turns true before POST /auth/v1/revoke finishes, skipping the post-revoke reload.
+      view.rerender(makeProps(true));
+      await view.flush();
+      releaseRevoke();
+      await view.waitFor(() => view.text().includes("Đã thu hồi phiên."));
+      await view.flush();
+      assert.equal(sessionGetCalls, 1);
+
+      // Once blocked clears, SessionsDialog must reload the list and show the revoked state.
+      view.rerender(makeProps(false));
+      await view.waitFor(() =>
+        view.text().includes("Đã kết thúc · Đã thu hồi"),
+      );
+      assert.equal(
+        sessionGetCalls,
+        2,
+        "clearing blocked must reload the session list once",
+      );
+      assert.equal(view.text().includes("Đang mở"), false);
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text() === "Thu hồi phiên"),
+        null,
+      );
+      assert.ok(view.text().includes("Đã thu hồi phiên."));
+    } finally {
+      holdRevoke = null;
+      releaseRevoke?.();
+      view.unmount();
+    }
+
+    // Opening while blocked must defer the read until blocked clears.
+    revoked = false;
+    const getsBeforeBlockedMount = sessionGetCalls;
+    const blockedView = mount(SessionsDialog, makeProps(true));
+    try {
+      await blockedView.flush();
+      assert.equal(sessionGetCalls, getsBeforeBlockedMount);
+      blockedView.rerender(makeProps(false));
+      await blockedView.waitFor(() => blockedView.text().includes("Đang mở"));
+      assert.equal(sessionGetCalls, getsBeforeBlockedMount + 1);
+    } finally {
+      blockedView.unmount();
+    }
+  } finally {
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

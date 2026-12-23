@@ -65,7 +65,8 @@ export function StaffAccounts({
   const [more, setMore] = useState(false);
   const [reading, setReading] = useState(false);
   const [stale, setStale] = useState(false);
-  const [error, setError] = useState("");
+  const [accessError, setAccessError] = useState("");
+  const [listError, setListError] = useState("");
   const [success, setSuccess] = useState("");
   const [editor, setEditor] = useState<FormEditor | null>(null);
   const [nameProblem, setNameProblem] = useState("");
@@ -91,6 +92,7 @@ export function StaffAccounts({
   const blockedRef = useRef(blocked);
   blockedRef.current = blocked;
   const accessRef = useRef<StaffAccess | null>(null);
+  const listLoadedRef = useRef(false);
   const alive = useRef(false);
   const accessGeneration = useRef(0);
   const listGeneration = useRef(0);
@@ -119,8 +121,11 @@ export function StaffAccounts({
 
   const clearView = useCallback(() => {
     accessRef.current = null;
+    listLoadedRef.current = false;
     setAccess(null);
     setStale(false);
+    setAccessError("");
+    setListError("");
     setRows([]);
     rowsRef.current = [];
     setMore(false);
@@ -151,8 +156,8 @@ export function StaffAccounts({
         session.isCurrent(ticket) &&
         scope === staffAuthorityKey(session) &&
         accessRef.current?.permissions.includes("staff.manage") === true;
+      if (after === null) listLoadedRef.current = false;
       setReading(true);
-      setError("");
       try {
         const result = await session.client().GET("/staff/v1/users", {
           signal: controller.signal,
@@ -176,14 +181,17 @@ export function StaffAccounts({
         )
           throw new Error("STAFF_PAGE_CONSTRAINT_INVALID");
         rowsRef.current = nextRows;
+        listLoadedRef.current = true;
         setRows(nextRows);
         setMore(page.length === metadata.constraints.page_size);
+        setListError("");
       } catch {
         if (current()) {
+          listLoadedRef.current = false;
           rowsRef.current = [];
           setRows([]);
           setMore(false);
-          setError(
+          setListError(
             "Chưa tải được danh sách tài khoản. Kiểm tra kết nối rồi chọn “Tải lại danh sách”.",
           );
         }
@@ -236,24 +244,27 @@ export function StaffAccounts({
         accessRef.current = metadata;
         setAccess(metadata);
         setStale(false);
-        setError("");
+        setAccessError("");
         if (!metadata.permissions.includes("staff.manage")) {
           commands.purge();
+          listLoadedRef.current = false;
           rowsRef.current = [];
           setRows([]);
           setMore(false);
+          setListError("");
           resetDialogs();
           setState("denied");
           return;
         }
         setState("ready");
-        if (loadList || !hadManage) await loadUsers(metadata);
+        if (loadList || !hadManage || !listLoadedRef.current)
+          await loadUsers(metadata);
       } catch (err) {
         if (!current()) return;
         if (authorityLost(err) || !accessRef.current) {
           clearView();
           setState("error");
-          setError(
+          setAccessError(
             "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra kết nối rồi chọn “Kiểm tra lại quyền”. Nếu vẫn lỗi, đăng nhập lại.",
           );
           return;
@@ -276,6 +287,7 @@ export function StaffAccounts({
     setState(blockedRef.current ? "error" : "loading");
     const unsubscribe = subscribeAuthorityScope(session, {
       onSameScope: () => {
+        listLoadedRef.current = false;
         if (!blockedRef.current) void refreshAccess(true);
       },
       onScopeLost: () => {
@@ -305,7 +317,7 @@ export function StaffAccounts({
       return;
     }
     if (!accessRef.current) setState("loading");
-    void refreshAccess(accessRef.current === null);
+    void refreshAccess(accessRef.current === null || !listLoadedRef.current);
     const refresh = () => {
       void refreshAccess();
     };
@@ -502,7 +514,7 @@ export function StaffAccounts({
       <StaffAccountsErrorCard
         intervalValid={intervalValid}
         blocked={blocked}
-        error={error}
+        error={accessError}
         onRecheck={() => {
           void refreshAccess(true);
         }}
@@ -524,7 +536,7 @@ export function StaffAccounts({
         blocked={blocked}
         stale={stale}
         success={success}
-        error={error}
+        error={listError}
         pendingCommand={
           command && !editor && !resetFor && !sessionsFor ? command : null
         }
@@ -598,7 +610,7 @@ export function StaffAccounts({
           confirmedDisable={confirmedDisable}
           command={command}
           reading={reading}
-          error={error}
+          error={listError}
           more={more}
           latest={latest}
           onEditorChange={setEditor}

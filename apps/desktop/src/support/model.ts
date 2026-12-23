@@ -13,6 +13,7 @@ export type SupportReadState = components["schemas"]["SupportReadState"];
 export type SupportDeletion = components["schemas"]["SupportDeletion"];
 export type SupportUnread = components["schemas"]["SupportUnread"];
 export type SupportMessageReference = SupportMessageRecord["reference"];
+export type LoadStatus = "idle" | "loading" | "ready" | "error";
 export type SupportThreadActivityStatus = "active" | "inactive" | "unknown";
 
 export function resolveSupportThreadActivityStatus(
@@ -20,7 +21,8 @@ export function resolveSupportThreadActivityStatus(
     canManage: boolean;
     activeThreadId: string | null;
     activeSummary: Pick<SupportThreadSummary, "active"> | null;
-    confirmedActiveThreadId: string | null;
+    threadsStatus: LoadStatus;
+    messagesStatus: LoadStatus;
   }>,
 ): SupportThreadActivityStatus {
   if (!args.canManage) return "active";
@@ -29,7 +31,8 @@ export function resolveSupportThreadActivityStatus(
   }
   if (
     args.activeThreadId !== null &&
-    args.confirmedActiveThreadId === args.activeThreadId
+    args.threadsStatus === "ready" &&
+    args.messagesStatus === "ready"
   ) {
     return "active";
   }

@@ -312,18 +312,19 @@ function Shell() {
     blindOn,
     navigation: {
       openCandidate: (candidateId) => {
-        go(candidateHash(candidateId));
+        go(candidateHash(candidateId), focusHeading);
       },
       openPosition: (companyId, positionId) => {
         go(companyHash("positions", companyId), () => {
           setPositionRequest({ companyId, positionId });
+          focusHeading();
         });
       },
       openCompany: (companyId) => {
-        go(companyHash("companies", companyId));
+        go(companyHash("companies", companyId), focusHeading);
       },
       openReview: (applicationId) => {
-        go(`review/${encodeURIComponent(applicationId)}`);
+        go(`review/${encodeURIComponent(applicationId)}`, focusHeading);
       },
     },
   });

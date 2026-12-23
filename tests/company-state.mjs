@@ -404,13 +404,11 @@ async function withArchiveWorkspace(initialCompany, options, run) {
     }),
     true,
   );
-  const stableAccess = {};
   let latestWorkspace = null;
 
   function CompanyArchiveProbe() {
     const ws = useCompanyWorkspace({
       session: workspaceSession,
-      access: stableAccess,
       selectedId: currentCompany.id,
       onSelect() {},
       blocked: false,

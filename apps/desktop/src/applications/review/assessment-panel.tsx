@@ -239,7 +239,7 @@ export function AssessmentPanel({
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
   const editable = canWrite && !!context && !context.archived;
-  useRegisterUnsavedDraft(review.dirty && editable);
+  useRegisterUnsavedDraft(review.dirty);
   const ai = useAiProposal({
     session,
     repository: review.repository,

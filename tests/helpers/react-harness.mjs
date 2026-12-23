@@ -55,6 +55,9 @@ class HostNode {
   querySelectorAll() {
     return [];
   }
+  closest() {
+    return null;
+  }
   scrollTo() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
@@ -82,31 +85,62 @@ function createClassList() {
   };
 }
 
-/** The address bar: a changed hash is announced a moment later, a replaced one is not. */
+/** The address bar and history stack: hash changes and steps announce; pushState/replaceState do not. */
 function createAddress(announce) {
-  let hash = "";
+  const entries = [""];
+  let index = 0;
   const asHash = (value) => {
     const name = String(value).replace(/^#/u, "");
     return name ? `#${name}` : "";
+  };
+  const hashFromUrl = (url) => {
+    const [, name = ""] = String(url ?? "").split("#");
+    return asHash(name);
+  };
+  const step = (delta) => {
+    const nextIndex = index + delta;
+    if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index)
+      return;
+    const before = entries[index];
+    index = nextIndex;
+    if (entries[index] !== before) queueMicrotask(announce);
   };
   return {
     location: {
       pathname: "/",
       search: "",
       get hash() {
-        return hash;
+        return entries[index];
       },
       set hash(value) {
         const next = asHash(value);
-        if (next === hash) return;
-        hash = next;
+        if (next === entries[index]) return;
+        entries.splice(index + 1);
+        entries.push(next);
+        index = entries.length - 1;
         queueMicrotask(announce);
       },
     },
     history: {
+      get length() {
+        return entries.length;
+      },
       replaceState(_state, _title, url) {
-        const [, name = ""] = String(url).split("#");
-        hash = asHash(name);
+        entries[index] = hashFromUrl(url);
+      },
+      pushState(_state, _title, url) {
+        entries.splice(index + 1);
+        entries.push(hashFromUrl(url));
+        index = entries.length - 1;
+      },
+      back() {
+        step(-1);
+      },
+      forward() {
+        step(1);
+      },
+      go(delta = 0) {
+        step(delta);
       },
     },
   };
@@ -528,8 +562,46 @@ function createRadixMock() {
       },
       Portal: ({ children }) => jsx(Fragment, { children }),
       Overlay: ({ ...rest }) => jsx("div", { ...rest }),
-      Content: ({ children, ...rest }) =>
-        jsx("div", { role: "dialog", ...rest, children }),
+      Content: function DialogContent({ children, onCloseAutoFocus, ...rest }) {
+        const openerRef = useRef(undefined);
+        if (openerRef.current === undefined) {
+          openerRef.current =
+            typeof document === "undefined" ? null : document.activeElement;
+        }
+        const onCloseRef = useRef(onCloseAutoFocus);
+        onCloseRef.current = onCloseAutoFocus;
+        useEffect(
+          () => () => {
+            if (typeof document === "undefined") return;
+            let prevented = false;
+            const event = {
+              get defaultPrevented() {
+                return prevented;
+              },
+              preventDefault() {
+                prevented = true;
+              },
+            };
+            onCloseRef.current?.(event);
+            if (
+              !prevented &&
+              openerRef.current &&
+              typeof openerRef.current.focus === "function" &&
+              openerRef.current.isConnected
+            ) {
+              openerRef.current.focus();
+            }
+          },
+          [],
+        );
+        return jsx("div", {
+          role: "dialog",
+          "data-state": "open",
+          ...rest,
+          ...(onCloseAutoFocus !== undefined ? { onCloseAutoFocus } : {}),
+          children,
+        });
+      },
       Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
       Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
     },
@@ -561,7 +633,12 @@ function createRadixMock() {
       Portal: ({ children }) => jsx(Fragment, { children }),
       Overlay: ({ ...rest }) => jsx("div", { ...rest }),
       Content: ({ children, ...rest }) =>
-        jsx("div", { role: "alertdialog", ...rest, children }),
+        jsx("div", {
+          role: "alertdialog",
+          "data-state": "open",
+          ...rest,
+          children,
+        }),
       Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
       Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
       Action: ({ children, ...rest }) =>

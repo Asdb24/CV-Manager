@@ -85,6 +85,13 @@ export function SupportWorkspaceView(props: SupportViewProps) {
   const { actions, composer, messages } = props;
   const threadStatus = props.activeThreadStatus;
   const isThreadActive = threadStatus === "active";
+  const verifyingThreadStatus =
+    props.threads.status !== "error" &&
+    messages.status !== "error" &&
+    (props.threads.status === "loading" ||
+      props.threads.status === "idle" ||
+      messages.status === "loading" ||
+      messages.status === "idle");
   const validation = useMemo(
     () => validateChatBody(composer.draft),
     [composer.draft],
@@ -230,8 +237,7 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                   props.activeThreadId &&
                   threadStatus === "unknown" && (
                     <p className="m-0 text-xs text-muted-foreground">
-                      {props.threads.status === "loading" ||
-                      props.threads.status === "idle"
+                      {verifyingThreadStatus
                         ? "Đang xác nhận trạng thái tài khoản…"
                         : "Chưa xác nhận được trạng thái tài khoản"}
                     </p>
@@ -431,8 +437,7 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                       role="status"
                       className="m-0 text-xs text-muted-foreground"
                     >
-                      {props.threads.status === "loading" ||
-                      props.threads.status === "idle"
+                      {verifyingThreadStatus
                         ? "Đang xác nhận trạng thái tài khoản…"
                         : "Chưa xác nhận được tài khoản còn hoạt động nên chưa mở khung gửi tin."}
                     </p>
