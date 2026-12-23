@@ -144,6 +144,19 @@ jobs:
           if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
           if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
           'INSTALLER_CHECKED'
+      - name: Install where the product name has no short form
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # As on most drives other than the system one; the runner is thrown away afterwards.
+          fsutil 8dot3name set 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $parent = Join-Path $env:RUNNER_TEMP 'cv-install'
+          $chosen = "$parent\Quản lý hồ sơ tuyển dụng"
+          Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$chosen"
+          & "$parent\CV Manager\payload\pgsql\bin\postgres.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'INSTALL_FOLDER_NOT_CHOSEN' }
+          if (Test-Path $chosen) { throw 'UNUSABLE_FOLDER_LEFT' }
+          Start-Process -Wait -FilePath "$parent\CV Manager\uninstall.exe" -ArgumentList '/S'
       - name: Installer checksum
         if: github.event_name == 'workflow_dispatch'
         run: |

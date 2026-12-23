@@ -367,7 +367,7 @@ pub fn failure_reason(code: &str) -> Option<&'static str> {
             "Bản sao lưu hoặc dữ liệu dùng một phiên bản PostgreSQL mà bản cài này không chạy được."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
-            "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
+            "Thư mục cài đặt hoặc thư mục dữ liệu có tên mà cơ sở dữ liệu không đọc được trên máy này. Hãy cài lại ứng dụng vào thư mục tên không dấu."
         }
         "DOCUMENT_STORAGE_ROOT_UNAVAILABLE" => {
             "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."

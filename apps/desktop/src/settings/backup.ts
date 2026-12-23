@@ -350,7 +350,7 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   POSTGRESQL_TOOL_MISSING:
     "Bản cài thiếu công cụ sao lưu của PostgreSQL. Hãy cài lại ứng dụng.",
   PATH_NOT_SUPPORTED_BY_POSTGRESQL:
-    "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này.",
+    "Thư mục cài đặt hoặc thư mục dữ liệu có tên mà cơ sở dữ liệu không đọc được trên máy này. Hãy cài lại ứng dụng vào thư mục tên không dấu.",
   CONFIGURATION_INVALID:
     "Cấu hình của ứng dụng không đọc được. Hãy đóng và mở lại ứng dụng.",
   DOCUMENT_STORAGE_ROOT_UNAVAILABLE:

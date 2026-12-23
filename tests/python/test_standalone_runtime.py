@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import os
 import socket
+import subprocess
 from pathlib import Path
 
 import pytest
-from cv_api.standalone import cli, ports, runtime, secrets
+from cv_api.standalone import ansi, cli, cluster, ports, runtime, secrets
 from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
@@ -140,6 +141,30 @@ def test_postgresql_gets_an_ascii_path_for_a_vietnamese_folder(layout: Layout) -
     assert safe.isascii() and safe.endswith("pg.new")
     assert Path(safe).parent.samefile(layout.data)
     assert ansi_safe(Path("C:/Windows/System32")) == str(Path("C:/Windows/System32"))
+
+
+def test_a_volume_without_short_names_takes_what_the_code_page_holds(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ansi, "_short", lambda path: path)
+    # Code pages 1252 and 1258 both hold this letter, and neither holds the other name.
+    held = layout.data.parent.parent / "Bé"
+    held.mkdir()
+    assert ansi_safe(held / "pg") == str(held / "pg")
+    with pytest.raises(StandaloneError, match="^PATH_NOT_SUPPORTED_BY_POSTGRESQL$"):
+        ansi_safe(layout.data)
+
+
+def test_the_pid_file_of_such_a_folder_is_read(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout.cluster.mkdir()
+    lines = "4242\nC:/Bé/pg\n1790000000\n21125\n\n127.0.0.1\n"
+    (layout.cluster / "postmaster.pid").write_bytes(lines.encode("mbcs"))
+    running = subprocess.CompletedProcess[bytes]([], cluster.RUNNING)
+    monkeypatch.setattr(Layout, "tool", lambda self, name: self.payload / name)
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: running)
+    assert cluster.running_port(layout) == 21125
 
 
 def test_the_run_configuration_is_absolute_valid_and_holds_no_secret(layout: Layout) -> None:

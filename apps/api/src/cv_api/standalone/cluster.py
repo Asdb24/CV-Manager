@@ -148,6 +148,11 @@ def initialize(layout: Layout, password: str) -> None:
         secret.unlink(missing_ok=True)
 
 
+def _pid_lines(layout: Layout) -> list[str]:
+    """postmaster.pid by lines: the data folder in the ANSI code page, all else ASCII."""
+    return (layout.cluster / "postmaster.pid").read_text(encoding="mbcs").splitlines()
+
+
 def running_port(layout: Layout) -> int | None:
     """The port of this cluster's server when one is running, from its own pid file."""
     status = subprocess.run(  # noqa: S603
@@ -161,7 +166,7 @@ def running_port(layout: Layout) -> int | None:
     if status.returncode != RUNNING:
         return None
     try:
-        lines = (layout.cluster / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+        lines = _pid_lines(layout)
         return int(lines[3])
     except (OSError, ValueError, IndexError):
         raise StandaloneError("CLUSTER_STATE_UNREADABLE") from None
@@ -204,7 +209,7 @@ def _ready(layout: Layout) -> bool:
     """Whether the running server accepts connections: the status line of postmaster.pid
     says "ready" (it says "starting" while the log is replayed)."""
     try:
-        lines = (layout.cluster / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+        lines = _pid_lines(layout)
     except OSError:
         return False
     return len(lines) > 7 and lines[7].strip() == "ready"
