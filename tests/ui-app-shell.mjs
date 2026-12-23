@@ -30,6 +30,12 @@ const {
   saveSidebarCollapsed,
 } = loadTsxModule("apps/desktop/src/shell-preferences.ts");
 const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
+const {
+  UnsavedDraftProvider,
+  useGuardedRoute,
+  useRegisterUnsavedDraft,
+  useUnsavedDraft,
+} = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -817,6 +823,223 @@ test("Light/Dark toggle persists and applies via presentation.ts", async () => {
     assert.equal(classes.has("dark"), false);
     assert.equal(fakeDoc.documentElement.dataset.theme, "light");
     assert.equal(loadDisplayPreferences(storage, defaults).theme, "light");
+  } finally {
+    view.unmount();
+  }
+});
+
+/** The shell around one screen that can hold a draft, routed by the address bar. */
+function mountGuardedShell() {
+  const opened = [];
+  const routeOf = (hash) => hash.replace(/^#/u, "") || "overview";
+  function Screen({ dirty }) {
+    useRegisterUnsavedDraft(dirty);
+    return null;
+  }
+  function Shell({ dirty }) {
+    const { route, open } = useGuardedRoute(routeOf);
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        route: route.split("/")[0],
+        onNavigate: (next) => {
+          open(next);
+        },
+        searchHits: [
+          {
+            id: "hit-pos-1",
+            title: "Kỹ sư Backend",
+            subtitle: "Công ty Alpha",
+            group: "Vị trí",
+            onSelect: () => {
+              open("positions/comp-1", () => {
+                opened.push("pos-1");
+              });
+            },
+          },
+        ],
+      }),
+      HarnessReact.createElement("span", { "data-testid": "route" }, route),
+      route.startsWith("review/") &&
+        HarnessReact.createElement(Screen, { dirty }),
+    );
+  }
+  const view = mount(
+    ({ dirty }) =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(Shell, { dirty }),
+      ),
+    { dirty: false },
+  );
+  return {
+    view,
+    opened,
+    route: () => view.find((n) => n.props["data-testid"] === "route").text(),
+    dialogs: () => view.findAll((n) => n.props.role === "dialog"),
+    async press(label) {
+      const button = view.find(
+        (n) => n.type === "button" && n.text().trim() === label,
+      );
+      assert.ok(button, label);
+      button.props.onClick();
+      await view.flush();
+    },
+    async follow(hash) {
+      window.location.hash = hash;
+      await view.flush();
+    },
+  };
+}
+
+test("Every way out of a screen with an unsaved draft asks first, in one dialog", async () => {
+  const shell = mountGuardedShell();
+  const { view, opened, route, dialogs, press, follow } = shell;
+  const stayed = () => {
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "review/app-1");
+    assert.equal(window.location.hash, "#review/app-1");
+  };
+  const asked = () => {
+    assert.equal(dialogs().length, 1);
+    assert.match(dialogs()[0].text(), /Bản nháp đánh giá chưa lưu/u);
+    assert.equal(route(), "review/app-1");
+    // The address stays the open screen's, whichever way out was tried.
+    assert.equal(window.location.hash, "#review/app-1");
+  };
+  try {
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    // The sidebar.
+    await press("Báo cáo");
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+
+    // The breadcrumb, refused with Escape.
+    await press("Trang chủ");
+    asked();
+    const key = (name, ctrlKey = false) => {
+      window.dispatchEvent({
+        type: "keydown",
+        key: name,
+        ctrlKey,
+        metaKey: false,
+        preventDefault: () => {},
+      });
+      return view.flush();
+    };
+    await key("Escape");
+    stayed();
+
+    // Quick search: what the result opens waits for the answer too.
+    await key("k", true);
+    view
+      .find(
+        (n) => n.props.role === "option" && n.text().includes("Kỹ sư Backend"),
+      )
+      .props.onClick();
+    await view.flush();
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+    assert.deepEqual(opened, []);
+
+    // A link or a typed address.
+    await follow("#candidates/cand-2");
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+
+    // Agreeing goes there, once.
+    await follow("#candidates/cand-2");
+    asked();
+    await press("Rời màn hình");
+    await view.flush();
+    assert.equal(route(), "candidates/cand-2");
+    assert.equal(window.location.hash, "#candidates/cand-2");
+    assert.equal(dialogs().length, 0);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Without a draft every way out goes at once", async () => {
+  const { view, opened, route, dialogs, press, follow } = mountGuardedShell();
+  try {
+    await follow("#review/app-1");
+    await press("Báo cáo");
+    assert.equal(route(), "reports");
+    assert.equal(window.location.hash, "#reports");
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+    assert.equal(dialogs().length, 0);
+    assert.deepEqual(opened, []);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("The question closes by itself once there is nothing left to lose", async () => {
+  function Draft({ dirty }) {
+    useRegisterUnsavedDraft(dirty);
+    return null;
+  }
+  let left = 0;
+  function Leave() {
+    const { confirmLeave } = useUnsavedDraft();
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          confirmLeave(() => {
+            left += 1;
+          });
+        },
+      },
+      "Rời đi",
+    );
+  }
+  const view = mount(
+    ({ screen, dirty }) =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        screen && HarnessReact.createElement(Draft, { dirty }),
+        HarnessReact.createElement(Leave, null),
+      ),
+    { screen: true, dirty: true },
+  );
+  const leave = async () => {
+    view
+      .find((n) => n.type === "button" && n.text() === "Rời đi")
+      .props.onClick();
+    await view.flush();
+  };
+  const asking = () => view.find((n) => n.props.role === "dialog") !== null;
+  try {
+    await leave();
+    assert.equal(asking(), true);
+    // Saved, or the permission to write went.
+    view.rerender({ screen: true, dirty: false });
+    await view.flush();
+    assert.equal(asking(), false);
+
+    view.rerender({ screen: true, dirty: true });
+    await leave();
+    assert.equal(asking(), true);
+    // The session ended: the screen is gone.
+    view.rerender({ screen: false, dirty: true });
+    await view.flush();
+    assert.equal(asking(), false);
+    assert.equal(left, 0);
+    await leave();
+    assert.equal(left, 1);
   } finally {
     view.unmount();
   }

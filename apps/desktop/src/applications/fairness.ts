@@ -29,6 +29,16 @@ export const FAIRNESS_NOTE =
 export const FAIRNESS_FAILED =
   "Chưa kiểm tra được. Kiểm tra kết nối rồi thử lại.";
 
+/** Whether the check has a compared CV and rubric version (false for an unavailable CV or
+ * a task lost after a server restart). */
+export function hasComparison(check: FairnessCheck): boolean {
+  return (
+    check.document_id !== null &&
+    check.version_number !== null &&
+    check.rubric_version !== null
+  );
+}
+
 /** What the comparison of the two inputs says, in one sentence. */
 export function inputVerdict(check: FairnessCheck): string {
   if (check.swaps.length === 0)

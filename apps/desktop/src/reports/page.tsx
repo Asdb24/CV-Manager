@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconDownload, IconInfoCircle } from "@tabler/icons-react";
 import {
   ReportRepository,
@@ -221,6 +221,7 @@ export function ReportsPage({
     | { kind: "busy" }
     | { kind: "done" | "failed"; text: string }
   >({ kind: "idle" });
+  const csvRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -316,10 +317,29 @@ export function ReportsPage({
     };
   }, [repository, scope, attempt]);
 
+  useEffect(() => {
+    csvRequest.current?.abort();
+    csvRequest.current = null;
+    setDownload({ kind: "idle" });
+    return () => {
+      csvRequest.current?.abort();
+      csvRequest.current = null;
+    };
+  }, [repository, scope.companyId, scope.positionId]);
+
   async function saveCsv() {
+    csvRequest.current?.abort();
+    const controller = new AbortController();
+    csvRequest.current = controller;
     setDownload({ kind: "busy" });
     try {
-      const { blob, fileName } = await repository.csv(scope);
+      const { blob, fileName } = await repository.csv(
+        scope,
+        "total_desc",
+        controller.signal,
+      );
+      if (controller.signal.aborted || csvRequest.current !== controller)
+        return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -335,10 +355,14 @@ export function ReportsPage({
         text: `Đã tạo tệp ${fileName} trong thư mục Tải xuống của máy. Mở tệp bằng Excel để xem.`,
       });
     } catch (error) {
+      if (controller.signal.aborted || csvRequest.current !== controller)
+        return;
       setDownload({
         kind: "failed",
         text: message(error, "Chưa tạo được tệp CSV. Thử lại sau."),
       });
+    } finally {
+      if (csvRequest.current === controller) csvRequest.current = null;
     }
   }
 

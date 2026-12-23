@@ -49,9 +49,13 @@ class HostNode {
   }
   showModal() {}
   close() {}
+  querySelector() {
+    return null;
+  }
   querySelectorAll() {
     return [];
   }
+  scrollTo() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
   }
@@ -74,6 +78,36 @@ function createClassList() {
       if (next) set.add(name);
       else set.delete(name);
       return next;
+    },
+  };
+}
+
+/** The address bar: a changed hash is announced a moment later, a replaced one is not. */
+function createAddress(announce) {
+  let hash = "";
+  const asHash = (value) => {
+    const name = String(value).replace(/^#/u, "");
+    return name ? `#${name}` : "";
+  };
+  return {
+    location: {
+      pathname: "/",
+      search: "",
+      get hash() {
+        return hash;
+      },
+      set hash(value) {
+        const next = asHash(value);
+        if (next === hash) return;
+        hash = next;
+        queueMicrotask(announce);
+      },
+    },
+    history: {
+      replaceState(_state, _title, url) {
+        const [, name = ""] = String(url).split("#");
+        hash = asHash(name);
+      },
     },
   };
 }
@@ -110,6 +144,11 @@ function toggleGlobals(install) {
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
       dispatchEvent: (e) => listeners.get(e.type)?.forEach((fn) => fn(e)),
+      ...createAddress(() =>
+        listeners
+          .get("hashchange")
+          ?.forEach((fn) => fn({ type: "hashchange" })),
+      ),
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
     };
@@ -287,6 +326,11 @@ const TabsContext = createContext({
   value: undefined,
   onValueChange: undefined,
 });
+const SelectContext = createContext({
+  value: undefined,
+  onValueChange: undefined,
+  disabled: false,
+});
 
 function createRadixMock() {
   return {
@@ -384,6 +428,58 @@ function createRadixMock() {
           children,
         });
       },
+    },
+    Select: {
+      Root: ({ children, value, onValueChange, disabled }) =>
+        jsx(SelectContext.Provider, {
+          value: { value, onValueChange, disabled: Boolean(disabled) },
+          children,
+        }),
+      Group: ({ children, ...rest }) =>
+        jsx("div", { role: "group", ...rest, children }),
+      Value: ({ children, placeholder, ...rest }) =>
+        jsx("span", { ...rest, children: children ?? placeholder ?? null }),
+      Trigger: function SelectTrigger({ children, disabled, ...rest }) {
+        const ctx = useContext(SelectContext);
+        return jsx("button", {
+          type: "button",
+          role: "combobox",
+          disabled: Boolean(disabled || ctx.disabled),
+          ...rest,
+          children,
+        });
+      },
+      Icon: ({ children, asChild, ...rest }) =>
+        asChild ? children : jsx("span", { ...rest, children }),
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Content: ({ children, ...rest }) =>
+        jsx("div", { role: "listbox", ...rest, children }),
+      Viewport: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+      Label: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+      Item: function SelectItem({ children, value, disabled, ...rest }) {
+        const ctx = useContext(SelectContext);
+        const isDisabled = Boolean(disabled || ctx.disabled);
+        const selected = ctx.value === value;
+        return jsx("div", {
+          role: "option",
+          "aria-selected": selected,
+          "data-value": value,
+          "data-disabled": isDisabled ? "" : undefined,
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            if (!isDisabled) ctx.onValueChange?.(value);
+          },
+          children,
+        });
+      },
+      ItemText: ({ children, ...rest }) => jsx("span", { ...rest, children }),
+      ItemIndicator: ({ children }) => jsx(Fragment, { children }),
+      ScrollUpButton: ({ children, ...rest }) =>
+        jsx("div", { ...rest, children }),
+      ScrollDownButton: ({ children, ...rest }) =>
+        jsx("div", { ...rest, children }),
+      Separator: ({ ...rest }) => jsx("div", { role: "separator", ...rest }),
     },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {

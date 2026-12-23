@@ -19,6 +19,7 @@ import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import { CandidateReadSlot } from "../candidates/lifecycle";
+import { useUnsavedDraft } from "../unsaved-guard";
 import {
   applicationCommands,
   currentApplicationCommand,
@@ -46,6 +47,7 @@ export function ApplicationsWorkspace({
   blocked: boolean;
   onOpenCandidate: (id: string) => void;
 }) {
+  const unsaved = useUnsavedDraft();
   const authority = staffAuthorityKey(session);
   const canRead =
     !blocked &&
@@ -387,7 +389,7 @@ export function ApplicationsWorkspace({
     void observe(previous);
   }
 
-  function select(id: string) {
+  function performSelect(id: string) {
     const unchangedSelection = current.current.selected === id;
     current.current.selected = id;
     detailReads.clear();
@@ -398,6 +400,12 @@ export function ApplicationsWorkspace({
     if (unchangedSelection) setRefresh((value) => value + 1);
     setFailure(null);
     setSuccess("");
+  }
+
+  function select(id: string) {
+    unsaved.confirmLeave(() => {
+      performSelect(id);
+    });
   }
 
   function reload() {
@@ -490,7 +498,9 @@ export function ApplicationsWorkspace({
             variant="outline"
             size="sm"
             disabled={working || loadingList}
-            onClick={reload}
+            onClick={() => {
+              unsaved.confirmLeave(reload);
+            }}
           >
             <IconRefresh className="size-4" aria-hidden="true" />
             Tải lại ứng tuyển

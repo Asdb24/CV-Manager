@@ -118,6 +118,43 @@ def test_nothing_is_there_at_first(layout: Layout) -> None:
     assert {item["license"] for item in result["models"]} == {"Apache-2.0", "lfm1.0"}
 
 
+def test_wrong_size_model_files_are_reported_damaged(layout: Layout) -> None:
+    first = layout.models / FILES["ai1"][0]
+    second = layout.models / FILES["ai2"][0]
+    first.write_bytes(FILES["ai1"][1][:-1])
+    second.write_bytes(FILES["ai2"][1] + b"extra")
+    assert states(layout) == {"ai1": "damaged", "ai2": "damaged"}
+    verified = {item["role"]: item["state"] for item in models.state(layout, verify=True)["models"]}
+    assert verified == {"ai1": "damaged", "ai2": "damaged"}
+    # A 0-byte file on disk is still damaged; removing it makes it missing again.
+    first.write_bytes(b"")
+    second.unlink()
+    assert states(layout) == {"ai1": "damaged", "ai2": "missing"}
+    verified_again = {
+        item["role"]: item["state"] for item in models.state(layout, verify=True)["models"]
+    }
+    assert verified_again == {"ai1": "damaged", "ai2": "missing"}
+
+
+def test_state_reports_modified_ns_and_updates_when_file_is_replaced(layout: Layout) -> None:
+    initial = {item["role"]: item["modified_ns"] for item in models.state(layout)["models"]}
+    assert initial == {"ai1": None, "ai2": None}
+
+    first = layout.models / FILES["ai1"][0]
+    first.write_bytes(FILES["ai1"][1])
+    os.utime(first, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    after_write = {item["role"]: item["modified_ns"] for item in models.state(layout)["models"]}
+    assert isinstance(after_write["ai1"], str)
+    assert after_write["ai1"] == str(first.stat().st_mtime_ns)
+    assert after_write["ai2"] is None
+
+    first.write_bytes(FILES["ai1"][1])
+    os.utime(first, ns=(1_700_000_005_000_000_000, 1_700_000_005_000_000_000))
+    after_replace = {item["role"]: item["modified_ns"] for item in models.state(layout)["models"]}
+    assert after_replace["ai1"] == str(first.stat().st_mtime_ns)
+    assert after_replace["ai1"] != after_write["ai1"]
+
+
 def test_import_from_a_folder_checks_size_and_digest(layout: Layout, tmp_path: Path) -> None:
     usb = tmp_path / "USB" / "Gói mô hình"
     usb.mkdir(parents=True)

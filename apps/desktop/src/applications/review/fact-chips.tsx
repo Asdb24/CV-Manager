@@ -18,7 +18,12 @@ import {
 } from "@cv/ui/components/ui/select";
 import { CvPageTarget } from "../../documents/page-target";
 import { neighbourAfterRemoval } from "../../focus";
-import { factText, kindLabel, type Fact } from "./draft";
+import {
+  EVIDENCE_PER_CRITERION_MAX,
+  factText,
+  kindLabel,
+  type Fact,
+} from "./draft";
 import { useRedact } from "./blind-pane";
 
 const ALL_KINDS = "all";
@@ -86,8 +91,10 @@ export function FactChips({
   const shown = context.facts.filter((fact) =>
     matches(fact, redact(factText(fact)), query, kind),
   );
+  const atLimit = cited.length >= EVIDENCE_PER_CRITERION_MAX;
 
   function toggle(id: string, on: boolean) {
+    if (on && (cited.includes(id) || atLimit)) return;
     onChange?.(on ? [...cited, id] : cited.filter((item) => item !== id));
   }
 
@@ -220,22 +227,44 @@ export function FactChips({
                 </Select>
               )}
             </div>
+            {atLimit && (
+              <p role="status" className="m-0 text-xs font-medium text-warning">
+                Đã chọn tối đa {EVIDENCE_PER_CRITERION_MAX} căn cứ cho tiêu chí
+                này. Bỏ bớt để chọn dữ kiện khác.
+              </p>
+            )}
+            {!atLimit && context.facts.length > EVIDENCE_PER_CRITERION_MAX && (
+              <p className="m-0 text-xs text-muted-foreground tabular-nums">
+                Đã chọn {cited.length}/{EVIDENCE_PER_CRITERION_MAX} căn cứ.
+              </p>
+            )}
             {shown.length > 0 ? (
               <ul className="m-0 grid max-h-64 list-none gap-0.5 overflow-y-auto p-0">
-                {shown.map((fact) => (
-                  <li key={fact.review_id}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground hover:bg-accent">
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={cited.includes(fact.review_id)}
-                        onCheckedChange={(checked) => {
-                          toggle(fact.review_id, checked === true);
-                        }}
-                      />
-                      <span>{redact(factText(fact))}</span>
-                    </label>
-                  </li>
-                ))}
+                {shown.map((fact) => {
+                  const selected = cited.includes(fact.review_id);
+                  const blocked = disabled || (!selected && atLimit);
+                  return (
+                    <li key={fact.review_id}>
+                      <label
+                        className={
+                          blocked
+                            ? "flex min-h-11 cursor-not-allowed items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground opacity-60"
+                            : "flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground hover:bg-accent"
+                        }
+                      >
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={selected}
+                          disabled={blocked}
+                          onCheckedChange={(checked) => {
+                            toggle(fact.review_id, checked === true);
+                          }}
+                        />
+                        <span>{redact(factText(fact))}</span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="m-0 text-muted-foreground">

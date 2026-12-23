@@ -10,7 +10,14 @@ const { FirstRunSetup } = loadTsxModule("apps/desktop/src/companies/setup.tsx");
 const { ModelsPanel } = loadTsxModule(
   "apps/desktop/src/settings/models-panel.tsx",
 );
-const { forgetDamage } = loadTsxModule("apps/desktop/src/settings/models.ts");
+const { markFoundImport, withKnownDamage } = loadTsxModule(
+  "apps/desktop/src/settings/models.ts",
+);
+
+function resetModelState() {
+  withKnownDamage({ folder: "", models: [] }, true);
+  markFoundImport(false);
+}
 
 function modelItem(overrides = {}) {
   return {
@@ -46,7 +53,7 @@ function twoModels(ai1State = "missing", ai2State = "missing", busy = false) {
 }
 
 function installTauri({ status = twoModels(), onInvoke } = {}) {
-  forgetDamage();
+  resetModelState();
   const calls = [];
   const handlers = new Map();
   let currentStatus = status;
@@ -93,7 +100,7 @@ function installTauri({ status = twoModels(), onInvoke } = {}) {
     },
     cleanup() {
       delete globalThis.__TAURI__;
-      forgetDamage();
+      resetModelState();
     },
   };
 }
@@ -543,6 +550,248 @@ test("a damaged model stays damaged when the panel is reopened during an import 
     await view.waitFor(() => view.text().includes("còn thiếu 1"));
     assert.ok(view.text().includes("Tệp hỏng"));
     assert.ok(!view.text().includes("AI sẵn sàng"));
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("reopening ModelsPanel after a background failure shows the error without overwriting new user actions", async () => {
+  const tauri = installTauri({ status: twoModels() });
+  let view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => findButtonContaining(view, "Tải về") !== null);
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    view.unmount();
+
+    // The download failed while the panel was closed.
+    tauri.setStatus({
+      ...twoModels("missing", "missing", false),
+      progress: null,
+      last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() => view.text().includes("Mất kết nối khi tải"));
+    assert.equal(findButton(view, "Dừng"), null);
+    assert.match(
+      view.find((n) => n.props.role === "status").text(),
+      /Mất kết nối khi tải/u,
+    );
+    view.unmount();
+
+    // A found-file import that failed while closed keeps the found-file error wording.
+    markFoundImport(true);
+    tauri.setStatus({
+      ...twoModels("missing", "missing", false),
+      progress: null,
+      last: { ok: false, code: "MODEL_DIGEST_MISMATCH", result: null },
+    });
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() =>
+      view.text().includes("Tệp tìm thấy không khớp mã kiểm tra"),
+    );
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+
+  // If the user submits an invalid folder before initial status resolves, stale last must not overwrite it.
+  let resolveStatus;
+  const pendingStatus = new Promise((resolve) => {
+    resolveStatus = resolve;
+  });
+  const tauriRace = installTauri({
+    onInvoke: async (command) => {
+      if (command === "models_status") return pendingStatus;
+      if (command === "models_import") throw "MODEL_SOURCE_INVALID";
+      return null;
+    },
+  });
+  const raceView = mount(ModelsPanel, {});
+  try {
+    await settle(raceView);
+    const input = raceView.find((n) => n.type === "input");
+    assert.ok(input);
+    input.props.onChange({ target: { value: "- E:\\CV-Manager-models" } });
+    await raceView.flush();
+    findButton(raceView, "Nhập").props.onClick();
+    await raceView.waitFor(() => raceView.text().includes("đủ đường dẫn"));
+    resolveStatus({
+      ...twoModels("missing", "missing", false),
+      progress: null,
+      last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+    await raceView.waitFor(
+      () => raceView.find((n) => n.type === "ul") !== null,
+    );
+    await settle(raceView);
+    assert.match(raceView.text(), /đủ đường dẫn/u);
+    assert.doesNotMatch(raceView.text(), /Mất kết nối khi tải/u);
+  } finally {
+    raceView.unmount();
+    tauriRace.cleanup();
+  }
+});
+
+test("reopening ModelsPanel after background repair clears known damage and stops overcounting remainingBytes", async () => {
+  const ai2Base = {
+    role: "ai2",
+    file: "d1-3B-Q8_0.gguf",
+    bytes: 2_874_781_280,
+    repo: "LiquidAI/d1-3B-GGUF",
+    revision: "bb1e436e",
+    license: "lfm1.0",
+  };
+  const statusOf = (ai1, ai2, extra = {}) => ({
+    folder: "C:\\data\\models",
+    busy: false,
+    progress: null,
+    last: null,
+    ...extra,
+    models: [
+      modelItem({ role: "ai1", ...ai1 }),
+      modelItem({ ...ai2Base, ...ai2 }),
+    ],
+  });
+
+  const tauri = installTauri({
+    status: statusOf(
+      { state: "ready", modified_ns: "1700000000000000100" },
+      { state: "missing", modified_ns: null },
+    ),
+  });
+  let view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => findButton(view, "Kiểm tra tệp") !== null);
+    tauri.setStatus(
+      statusOf(
+        { state: "damaged", modified_ns: "1700000000000000100" },
+        { state: "missing", modified_ns: null },
+      ),
+    );
+    findButton(view, "Kiểm tra tệp").props.onClick();
+    await view.waitFor(() => view.text().includes("Tệp hỏng"));
+    assert.equal(
+      findButtonContaining(view, "Tải về")?.text(),
+      "Tải về (5,62 GB)",
+    );
+
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    view.unmount();
+
+    const repaired = statusOf(
+      { state: "ready", modified_ns: "1700000005000000200" },
+      { state: "ready", modified_ns: "1700000005000000300" },
+    );
+    tauri.setStatus({
+      ...repaired,
+      last: { ok: true, code: null, result: repaired },
+    });
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() => view.text().includes("AI sẵn sàng"));
+    assert.ok(!view.text().includes("Tệp hỏng"));
+    assert.equal(findButtonContaining(view, "Tải về")?.text(), "Tải về");
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("reopening while a background job is still running shows its last progress immediately", async () => {
+  const runningStatus = {
+    ...twoModels("missing", "missing", true),
+    progress: {
+      file: "Qwen3.5-4B-Q4_K_M.gguf",
+      done: 1_370_468_944,
+      total: 2_740_937_888,
+    },
+    last: null,
+  };
+  const tauri = installTauri({ status: runningStatus });
+  const view = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    await settle(view);
+    assert.match(view.text(), /Đang nhận tệp Qwen3\.5-4B-Q4_K_M\.gguf…/u);
+    assert.match(view.text(), /50%/u);
+    const bar = view.find((n) => n.props.role === "progressbar");
+    assert.ok(bar);
+    assert.equal(bar.props["aria-valuenow"], 50);
+    assert.ok(findButton(view, "Vào phần mềm, tiếp tục chạy nền"));
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("a damaged model replaced before a later model fails becomes Đã cài and leaves remainingBytes accurate", async () => {
+  const ai2Base = {
+    role: "ai2",
+    file: "d1-3B-Q8_0.gguf",
+    bytes: 2_874_781_280,
+    repo: "LiquidAI/d1-3B-GGUF",
+    revision: "bb1e436e",
+    license: "lfm1.0",
+  };
+  const statusOf = (ai1, ai2, extra = {}) => ({
+    folder: "C:\\data\\models",
+    busy: false,
+    progress: null,
+    last: null,
+    ...extra,
+    models: [
+      modelItem({ role: "ai1", ...ai1 }),
+      modelItem({ ...ai2Base, ...ai2 }),
+    ],
+  });
+
+  const tauri = installTauri({
+    status: statusOf(
+      { state: "ready", modified_ns: "1700000000000000100" },
+      { state: "missing", modified_ns: null },
+    ),
+  });
+  const view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => findButton(view, "Kiểm tra tệp") !== null);
+    tauri.setStatus(
+      statusOf(
+        { state: "damaged", modified_ns: "1700000000000000100" },
+        { state: "missing", modified_ns: null },
+      ),
+    );
+    findButton(view, "Kiểm tra tệp").props.onClick();
+    await view.waitFor(() => view.text().includes("Tệp hỏng"));
+    assert.equal(
+      findButtonContaining(view, "Tải về")?.text(),
+      "Tải về (5,62 GB)",
+    );
+
+    findButtonContaining(view, "Tải về").props.onClick();
+    await view.waitFor(() => findButton(view, "Dừng") !== null);
+    tauri.setStatus(
+      statusOf(
+        { state: "ready", modified_ns: "1700000005000000200" },
+        { state: "missing", modified_ns: null },
+        { last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null } },
+      ),
+    );
+    tauri.emit("models-done", {
+      ok: false,
+      code: "MODEL_DOWNLOAD_FAILED",
+      result: null,
+    });
+    await view.waitFor(() => view.text().includes("Mất kết nối khi tải"));
+    await settle(view);
+
+    assert.match(view.text(), /Đã cài/u);
+    assert.ok(!view.text().includes("Tệp hỏng"));
+    assert.equal(
+      findButtonContaining(view, "Tải về")?.text(),
+      "Tải về (2,87 GB)",
+    );
   } finally {
     view.unmount();
     tauri.cleanup();

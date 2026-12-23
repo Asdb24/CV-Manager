@@ -236,6 +236,7 @@ export function ScreeningBoardPage({
     session,
     board,
     active: autoQueue,
+    working,
     onQueued: () => {
       setAttempt((value) => value + 1);
     },
@@ -290,6 +291,7 @@ export function ScreeningBoardPage({
       row,
       async () => {
         const state = await readCv(session, row.candidate_id, documentId);
+        aiQueue.noteRead(row.application_id);
         return state === "complete" || state === "partial"
           ? `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`
           : `Không đọc được chữ trong CV của ${name}. Mở chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
@@ -516,7 +518,7 @@ export function ScreeningBoardPage({
                 partialRule={board.partial_rule}
                 working={working}
                 onRerun={rerun}
-                onRead={autoQueue ? aiQueue.retry : read}
+                onRead={read}
                 canWrite={writer}
                 autoQueue={autoQueue}
                 intakeActive={intakeActive}

@@ -37,7 +37,7 @@ from cv_api.application_routes import router as application_router
 from cv_api.application_validation import project_validation as application_validation
 from cv_api.applications import ApplicationError, Applications
 from cv_api.assessment_routes import router as assessment_router
-from cv_api.assessments import AssessmentError, Assessments
+from cv_api.assessments import AssessmentError, Assessments, assessment_validation
 from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
 from cv_api.auth_routes import proof, router
 from cv_api.authentication import Authentication, AuthenticationError
@@ -309,6 +309,13 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
         support = support_validation(request.scope.get("route"), exc)
         if support is not None:
             return JSONResponse(status_code=422, content=support)
+        assessment = assessment_validation(request.scope.get("route"), exc)
+        if assessment is not None:
+            return JSONResponse(
+                status_code=422,
+                content=assessment,
+                headers={"Cache-Control": "no-store"},
+            )
         operation = getattr(request.scope.get("route"), "operation_id", None)
         if operation in RUBRIC_OPERATIONS:
             return JSONResponse(

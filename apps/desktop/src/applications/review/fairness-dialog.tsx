@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { IconScale } from "@tabler/icons-react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@cv/ui/components/ui/dialog";
 import { formatTimestamp } from "../../format";
 import { useBlindScoring } from "./blind-pane";
@@ -24,6 +23,7 @@ import {
   aiVerdict,
   failureText,
   forgetCheck,
+  hasComparison,
   inputVerdict,
   levelText,
   listFairnessChecks,
@@ -75,31 +75,48 @@ export function FairnessCheckButton({
   canWrite: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          <IconScale className="size-4" aria-hidden="true" />
-          Kiểm tra công bằng
-        </Button>
-      </DialogTrigger>
-      <DialogContent
-        data-cv-screen=""
-        className="max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-2rem))] max-w-[min(48rem,calc(100vw-2rem))] overflow-y-auto"
+    <>
+      <Button
+        ref={opener}
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(true);
+        }}
       >
-        <DialogHeader>
-          <DialogTitle>Kiểm tra công bằng</DialogTitle>
-          <DialogDescription>{FAIRNESS_INTRO}</DialogDescription>
-        </DialogHeader>
-        {open && (
-          <FairnessBody
-            session={session}
-            applicationId={applicationId}
-            canWrite={canWrite}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+        <IconScale className="size-4" aria-hidden="true" />
+        Kiểm tra công bằng
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          data-cv-screen=""
+          className="max-h-[calc(100dvh-2rem)] w-[min(48rem,calc(100vw-2rem))] max-w-[min(48rem,calc(100vw-2rem))] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            if (opener.current?.isConnected) {
+              event.preventDefault();
+              opener.current.focus();
+            }
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Kiểm tra công bằng</DialogTitle>
+            <DialogDescription>{FAIRNESS_INTRO}</DialogDescription>
+          </DialogHeader>
+          {open && (
+            <FairnessBody
+              session={session}
+              applicationId={applicationId}
+              canWrite={canWrite}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -316,6 +333,15 @@ function CheckResult({
       >
         CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Dữ kiện
         rồi thử lại.
+      </p>
+    );
+  if (check.state === "failed" && !hasComparison(check))
+    return (
+      <p
+        role="alert"
+        className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
+      >
+        {failureText(check)}
       </p>
     );
   return (

@@ -98,16 +98,28 @@ export function ReviewScreen({
   const [shown, setShown] = useState<Shown | null>(null);
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
   const [factsVersion, setFactsVersion] = useState(0);
-  const [draftDirty, setDraftDirty] = useState(false);
+  const [blindDocumentId, setBlindDocumentId] = useState<string | null>(null);
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
   const blindOn = useBlindScoring();
+  useEffect(() => {
+    setBlindDocumentId(null);
+  }, [applicationId, blindOn]);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
+  const records =
+    loaded?.documents.state === "ready" ? loaded.documents.records : undefined;
+  const newest = records?.[0];
+  const pdfRecord = shown
+    ? records?.find((item) => item.id === shown.id)
+    : undefined;
+  const activeDocumentId = blindOn
+    ? (blindDocumentId ?? newest?.id ?? null)
+    : (pdfRecord?.id ?? null);
   const shownFacts = useShownFacts(
     session,
     loaded?.target ?? null,
-    shown?.id ?? null,
+    activeDocumentId,
     factsVersion,
   );
   // Where a citation was clicked while the CV is stacked above the work.
@@ -133,11 +145,20 @@ export function ReviewScreen({
           setLoaded(null);
           setSource(null);
           setShown(null);
+          const status = applicationResult.response.status;
+          if (status === 403 || status === 404) {
+            setFailure({
+              message:
+                "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+              candidateId: null,
+              retry: false,
+            });
+            return;
+          }
           setFailure({
-            message:
-              "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+            message: CONNECTION,
             candidateId: null,
-            retry: false,
+            retry: true,
           });
           return;
         }
@@ -254,8 +275,6 @@ export function ReviewScreen({
     };
   }, [session, applicationId, attempt]);
 
-  const records =
-    loaded?.documents.state === "ready" ? loaded.documents.records : undefined;
   const showPage = useCallback(
     ({ documentId, page, quote }: CvPageRequest) => {
       const record = records?.find((item) => item.id === documentId);
@@ -347,12 +366,7 @@ export function ReviewScreen({
 
     const { application, target, documents } = loaded;
     const canWrite = !blocked && loaded.canWriteBase;
-    const newest =
-      documents.state === "ready" ? documents.records[0] : undefined;
-    const record =
-      shown && documents.state === "ready"
-        ? documents.records.find((item) => item.id === shown.id)
-        : undefined;
+    const record = pdfRecord;
     const readByAi =
       !!record &&
       !!source &&
@@ -407,6 +421,7 @@ export function ReviewScreen({
           )}
           {blindOn ? (
             <BlindPane
+              key={application.id}
               session={session}
               applicationId={application.id}
               refreshKey={factsVersion}
@@ -427,6 +442,7 @@ export function ReviewScreen({
                 setReturnTo(null);
               }}
               actions={back}
+              onDocument={setBlindDocumentId}
             />
           ) : record && shown ? (
             <div className="flex min-h-0 flex-auto flex-col">
@@ -490,30 +506,33 @@ export function ReviewScreen({
             headingLevel={2}
             refreshKey={factsVersion}
             shownFacts={shownFacts}
-            onDirtyChange={setDraftDirty}
             facts={
-              record
+              activeDocumentId !== null
                 ? (level) => (
                     <>
                       <TimelineSection
                         state={timeline.state}
                         retry={timeline.retry}
-                        shownDocumentId={record.id}
+                        shownDocumentId={activeDocumentId}
                         headingLevel={level}
                         goTo={(documentId, page, quote) => {
                           showPage({ documentId, page, quote });
                         }}
                       />
                       <FactsTab
-                        key={record.id}
+                        key={activeDocumentId}
                         session={session}
                         target={target}
-                        documentId={record.id}
+                        documentId={activeDocumentId}
                         canWrite={canWrite}
                         headingLevel={level}
                         onChanged={factsChanged}
                         goTo={(page, quote) => {
-                          showPage({ documentId: record.id, page, quote });
+                          showPage({
+                            documentId: activeDocumentId,
+                            page,
+                            quote,
+                          });
                         }}
                       />
                     </>
@@ -524,7 +543,7 @@ export function ReviewScreen({
               <IntegrityTab
                 state={integrity.state}
                 retry={integrity.retry}
-                shownDocumentId={record?.id ?? null}
+                shownDocumentId={activeDocumentId}
                 goTo={(documentId, page) => {
                   // No quote: an excerpt is cut or has hidden parts, so it may not match.
                   showPage({ documentId, page });
@@ -553,7 +572,6 @@ export function ReviewScreen({
               blocked={blocked}
               blindOn={blindOn}
               integrityReport={integrityReport}
-              dirty={draftDirty}
               onOpenIntegrity={() => {
                 setOpenIntegrity((count) => count + 1);
               }}

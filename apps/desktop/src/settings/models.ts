@@ -14,13 +14,20 @@ export type ModelItem = {
   license: string;
   state: ModelState;
   partial_bytes: number;
+  modified_ns?: string | null;
 };
 
-/** `busy`: an import or a download started earlier is still running in the shell. */
+/**
+ * `busy`: an import or a download started earlier is still running in the shell, `progress`
+ * its last reported progress. `last`: how the last job ended, for a screen that was away when
+ * it did.
+ */
 export type ModelsStatus = {
   models: ModelItem[];
   folder: string;
   busy?: boolean;
+  progress?: ModelsProgress | null;
+  last?: ModelsDone | null;
 };
 
 /** `stage` "verify": a file already in place is being checked before it is kept. */
@@ -133,52 +140,75 @@ export function percent(done: number, total: number): number {
     : 0;
 }
 
-// Files a check found damaged. The quick status compares sizes only, so it would call such a
-// file ready again; what a check found holds until a download or an import succeeds.
-const knownDamaged = new Set<string>();
+// Files a check found damaged, keyed by file name to their modification timestamp. The quick
+// status compares sizes only, so it would call an unchanged damaged file ready again; once
+// replaced on disk its modification timestamp changes and the file is no longer marked damaged.
+const knownDamaged = new Map<string, string | null>();
 
-/** A status as the screen shows it: a file a check found damaged stays damaged. */
+/** A status as the screen shows it: an unchanged file a check found damaged stays damaged. */
 export function withKnownDamage(
   status: ModelsStatus,
   verified: boolean,
 ): ModelsStatus {
   if (verified) {
     knownDamaged.clear();
-    for (const item of status.models)
-      if (item.state === "damaged") knownDamaged.add(item.file);
+    for (const item of status.models) {
+      if (item.state === "damaged")
+        knownDamaged.set(item.file, item.modified_ns ?? null);
+    }
     return status;
   }
   return {
     ...status,
-    models: status.models.map((item) =>
-      item.state === "ready" && knownDamaged.has(item.file)
-        ? { ...item, state: "damaged" }
-        : item,
-    ),
+    models: status.models.map((item): ModelItem => {
+      if (!knownDamaged.has(item.file)) return item;
+      const recorded = knownDamaged.get(item.file) ?? null;
+      const current = item.modified_ns ?? null;
+      if (item.state === "missing") {
+        knownDamaged.delete(item.file);
+        return item;
+      }
+      if (item.state === "ready") {
+        if (current === recorded) return { ...item, state: "damaged" };
+        knownDamaged.delete(item.file);
+        return item;
+      }
+      if (current !== recorded) knownDamaged.set(item.file, current);
+      return item;
+    }),
   };
 }
 
-/**
- * After a job that succeeded. A download or a pack import checked and replaced every file; an
- * import of files found on the machine replaced only `files`.
- */
-export function forgetDamage(files?: readonly string[]): void {
-  if (files) for (const file of files) knownDamaged.delete(file);
-  else knownDamaged.clear();
+// Whether the current or most recent job is an import of files found on the machine (rather
+// than a download or a folder import). Kept here, not in the panel: the job goes on when the
+// panel closes, and a panel reopened later still needs to word its failure as one of a found
+// file.
+let lastJobWasFoundImport = false;
+
+/** Records whether the job about to start imports files found on the machine, returning the previous value. */
+export function markFoundImport(active: boolean): boolean {
+  const before = lastJobWasFoundImport;
+  lastJobWasFoundImport = active;
+  return before;
 }
 
-// The files the running import takes from a scan's results; null for a download or a pack import.
-// Kept here, not in the panel: the import goes on when the panel closes, and the panel that
-// hears its end must still know which files it covered.
-let foundImport: readonly string[] | null = null;
+/** Whether the current or most recent job imported files found on the machine. */
+export function wasFoundImport(): boolean {
+  return lastJobWasFoundImport;
+}
 
-/** Says what the job about to start covers, and answers what was said before. */
-export function coverFoundImport(
-  files: readonly string[] | null,
-): readonly string[] | null {
-  const before = foundImport;
-  foundImport = files;
-  return before;
+/** What a job's end leaves on the screen: the message, and whether found files were unusable. */
+export function doneOutcome(
+  done: ModelsDone,
+  status: ModelsStatus | null,
+  fromFoundImport: boolean,
+): { message: string; dropFound: boolean } {
+  if (done.ok) return { message: doneMessage(status), dropFound: false };
+  const unusable = fromFoundImport ? foundFileMessage(done.code) : null;
+  return {
+    message: unusable ?? modelMessage(done.code),
+    dropFound: unusable !== null,
+  };
 }
 
 /** After a job that succeeded: AI needs both models, and a file import may bring only one. */
@@ -248,6 +278,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại.",
   MODEL_REDIRECT_REFUSED:
     "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải.",
+  MODEL_SOURCE_INVALID:
+    "Hãy gõ đủ đường dẫn thư mục chứa gói mô hình, ví dụ E:\\CV-Manager-models.",
   MODEL_SOURCE_NOT_FOUND:
     "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
   MODEL_SOURCE_WRONG_SIZE:

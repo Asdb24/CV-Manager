@@ -65,19 +65,22 @@ export function useAssessmentDraft(
   const pendingKey = useRef(new RetryKey());
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal): Promise<boolean> => {
       try {
         const value = await repository.current.context(applicationId, signal);
+        if (signal?.aborted) return false;
         setContext(value);
         setDraft(draftFrom(value));
         setMessage(null);
+        return true;
       } catch (error) {
-        if (signal?.aborted) return;
+        if (signal?.aborted) return false;
         setMessage(
           error instanceof AssessmentRequestError
             ? error.detail
             : "Chưa đọc được đánh giá.",
         );
+        return false;
       }
     },
     [applicationId],
@@ -201,18 +204,27 @@ export function useAssessmentDraft(
       pendingKey.current.settle();
       setReason("");
       clearApplied();
-      await load();
-      setMessage("Đã lưu đánh giá.");
+      const loaded = await load();
+      setMessage(
+        loaded
+          ? "Đã lưu đánh giá."
+          : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
+      );
     } catch (error) {
       const failure = error instanceof AssessmentRequestError ? error : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (!failure || !outcomeUnknown(failure.status))
         pendingKey.current.settle();
       if (failure?.code === "ASSESSMENT_REVISION_CONFLICT") {
+        // Drop any bound AI proposal and reason before loading the newer revision.
+        clearApplied();
+        setReason("");
         // load() replaces the draft and clears the message, so explain afterwards.
-        await load();
+        const loaded = await load();
         setMessage(
-          "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
+          loaded
+            ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
+            : "Đánh giá vừa được người khác lưu phiên bản mới, nhưng chưa đọc lại được phiên bản đó. Hãy tải lại màn hình trước khi lưu lại.",
         );
       } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
         setOverrideError(
