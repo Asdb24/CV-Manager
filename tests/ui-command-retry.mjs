@@ -1196,7 +1196,7 @@ test("position and company commands keep their key after a timeout or throttle",
       compIdentity = identity;
       const access = {
         configuration: {
-          company_ui: { session_recheck_ms: 60_000, data_refresh_ms: 60_000 },
+          company_ui: { session_recheck_ms: 60_000 },
         },
       };
       let workspace = null;

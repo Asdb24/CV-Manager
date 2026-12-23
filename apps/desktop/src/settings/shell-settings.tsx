@@ -14,7 +14,7 @@ import { PasswordChangeDialog } from "../accounts/password-change-form";
 import type { AccessSnapshot, DesktopAccess } from "../companies/access";
 import { DefaultPoliciesPanel } from "../companies/default-policies";
 import { formatTimestamp } from "../format";
-import { dataRefreshMs } from "../refresh";
+import { DATA_REFRESH_MS } from "../refresh";
 import { backupAvailable } from "./backup";
 import { BackupPanel } from "./backup-panel";
 import { modelsAvailable } from "./models";
@@ -203,7 +203,7 @@ export function SettingsSection({
         <StaffAccounts
           session={access.session}
           blocked={!!snapshot.message}
-          recheckMs={dataRefreshMs(configuration)}
+          recheckMs={DATA_REFRESH_MS}
         />
       )}
     </div>

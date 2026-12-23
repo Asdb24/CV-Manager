@@ -20,7 +20,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "./access";
 import { describeRestore } from "../restore-summary";
 import { draftOf, type CompanyDraft } from "./form";
-import { authorityLost, dataRefreshMs } from "../refresh";
+import { authorityLost, DATA_REFRESH_MS } from "../refresh";
 import {
   companyCommands,
   executeCompanyCommand,
@@ -320,7 +320,7 @@ export function useCompanyWorkspace({
     };
     const timer = setInterval(() => {
       void refresh();
-    }, dataRefreshMs(access.configuration));
+    }, DATA_REFRESH_MS);
     const focus = () => {
       void refresh();
     };

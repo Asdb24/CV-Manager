@@ -28,7 +28,7 @@ import {
 } from "./command-helpers";
 import { candidateDraft, type CandidateDraft } from "./draft";
 import type { CandidateListQuery } from "./list-view";
-import { authorityLost, dataRefreshMs, SYNTHETIC_ONLY } from "../refresh";
+import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
 
 export function useCandidateWorkspace({
   session,
@@ -350,7 +350,7 @@ export function useCandidateWorkspace({
     };
     const timer = setInterval(() => {
       void refresh();
-    }, dataRefreshMs(access.configuration));
+    }, DATA_REFRESH_MS);
     const focused = () => {
       void refresh();
     };

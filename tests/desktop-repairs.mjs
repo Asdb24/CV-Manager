@@ -4,9 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DesktopAccess } from "../apps/desktop/src/companies/access.ts";
 import {
   authorityLost,
-  dataRefreshMs,
   developmentProfile,
-  DEFAULT_DATA_REFRESH_MS,
 } from "../apps/desktop/src/refresh.ts";
 import {
   localDateTimeOf,
@@ -22,24 +20,6 @@ import {
   StaffAccessUnavailable,
 } from "../packages/api-client/src/company.ts";
 import { previewAllowed } from "../packages/ui/src/presentation.ts";
-
-// Data refresh is separate from the 1 s session recheck.
-const base = { company_ui: { session_recheck_ms: 1000 } };
-assert.equal(dataRefreshMs(base), DEFAULT_DATA_REFRESH_MS);
-assert.equal(DEFAULT_DATA_REFRESH_MS, 30_000);
-assert.equal(
-  dataRefreshMs({
-    company_ui: { session_recheck_ms: 1000, data_refresh_ms: 45_000 },
-  }),
-  45_000,
-);
-for (const invalid of [0, 999, 1.5, "30000", null, 2_147_483_648])
-  assert.equal(
-    dataRefreshMs({
-      company_ui: { session_recheck_ms: 1000, data_refresh_ms: invalid },
-    }),
-    DEFAULT_DATA_REFRESH_MS,
-  );
 
 // Synthetic attestation only for development and test builds.
 for (const profile of ["development", "test"])
