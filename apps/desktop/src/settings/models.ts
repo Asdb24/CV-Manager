@@ -2,6 +2,7 @@
 // the desktop shell (src-tauri/src/models.rs) and the standalone runtime; this file only calls
 // the shell and words what it answers.
 import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import { ToldEnds, type JobEnd } from "./told-ends";
 
 export type ModelState = "ready" | "missing" | "damaged";
 
@@ -38,7 +39,7 @@ export type ModelsProgress = {
   stage?: "verify";
 };
 
-export type ModelsDone = {
+export type ModelsDone = JobEnd & {
   ok: boolean;
   code: string | null;
   result: ModelsStatus | null;
@@ -70,6 +71,9 @@ const call = shellCaller({
   unavailable: "MODELS_UNAVAILABLE",
   failed: "MODELS_FAILED",
 });
+
+/** The imports and downloads whose end was shown. */
+export const toldModelEnds = new ToldEnds();
 
 export const modelsClient = {
   status: (verify = false) => call<ModelsStatus>("models_status", { verify }),

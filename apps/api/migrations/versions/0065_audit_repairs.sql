@@ -455,10 +455,13 @@ BEGIN
    FROM (SELECT p.candidate_id,s.erasure_policy_id,
      CASE WHEN s.revoked_at IS NOT NULL THEN 'withdrawn'
       WHEN s.consent_expires_at<=instant THEN 'expired'
-      WHEN EXISTS(SELECT 1 FROM cv.policy_version v WHERE v.tenant_id=t AND v.activated_at>instant
-       AND v.id IN (s.purpose_id,s.source_policy_id,s.consent_policy_id,s.retention_policy_id,
-        s.erasure_policy_id,s.resource_policy_id)) THEN 'policy_not_started'
-      ELSE 'policy_ended' END state,
+      -- A policy that ended counts first: setting the clock right brings none back.
+      WHEN EXISTS(SELECT 1 FROM cv.policy_version v WHERE v.tenant_id=t
+       AND v.id IN (s.source_policy_id,s.consent_policy_id,s.retention_policy_id,
+        s.erasure_policy_id,s.resource_policy_id)
+       AND (v.expires_at<=instant OR EXISTS(SELECT 1 FROM cv.policy_revocation r
+        WHERE (r.tenant_id,r.policy_id)=(t,v.id)))) THEN 'policy_ended'
+      ELSE 'policy_not_started' END state,
      CASE WHEN s.revoked_at IS NOT NULL THEN s.revoked_at
       WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended,
      cv.authority_policies_live(t,to_jsonb(s),instant) openable

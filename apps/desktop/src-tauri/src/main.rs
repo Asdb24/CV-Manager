@@ -280,7 +280,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
         return Ok(());
     }
     open_splash(app.handle(), SPLASH_WINDOW, "splash.html")?;
-    start_runtime(app.handle(), paths, false);
+    start_runtime(app.handle(), paths);
     Ok(())
 }
 
@@ -294,8 +294,9 @@ fn open_splash(app: &tauri::AppHandle, label: &str, page: &str) -> tauri::Result
     Ok(())
 }
 
-/// After the restore of this open: the ordinary splash, the runtime on the restored data or
-/// on the data that was kept, then what happened.
+/// After the restore of this open: the ordinary splash, what happened, then the runtime on the
+/// restored data or on the data that was kept. The box is closed before the runtime starts,
+/// which may have an end of an interrupted restore of its own to tell.
 fn after_restore(
     app: &tauri::AppHandle,
     paths: Paths,
@@ -310,14 +311,13 @@ fn after_restore(
     if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
         let _ = window.close();
     }
-    let restore_reported = matches!(outcome, Ok(result) if !result["restored"].is_null());
-    start_runtime(app, paths, restore_reported);
     match outcome {
         // Nothing was asked after all (the request went before this open read it).
         Ok(result) if result["restored"].is_null() => {}
         Ok(_) => native::info_box(0, TITLE, backups::restored_text()),
         Err(code) => native::error_box(TITLE, &restore_failure_text(code, &logs)),
     }
+    start_runtime(app, paths);
 }
 
 /// A restore at this open that did not complete: what state it left, then why when the code
@@ -327,20 +327,16 @@ fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
 }
 
 /// Notice shown once the application window opens, when `prepare` completed or undid an
-/// interrupted restore that this open has not already reported.
-fn startup_restore_notice(
-    restore: Option<Restored>,
-    restore_reported: bool,
-) -> Option<&'static str> {
+/// interrupted restore.
+fn startup_restore_notice(restore: Restored) -> &'static str {
     match restore {
-        Some(Restored::Completed) if !restore_reported => Some(backups::restored_text()),
-        Some(Restored::RolledBack) => Some(backups::restore_rolled_back_text()),
-        _ => None,
+        Restored::Completed => backups::restored_text(),
+        Restored::RolledBack => backups::restore_rolled_back_text(),
     }
 }
 
 /// Starts the runtime, then shows the application when it is ready.
-fn start_runtime(app: &tauri::AppHandle, paths: Paths, restore_reported: bool) {
+fn start_runtime(app: &tauri::AppHandle, paths: Paths) {
     let logs = paths.logs();
     let (runtime, outcome) = match Runtime::start(&paths) {
         Ok(started) => started,
@@ -361,7 +357,7 @@ fn start_runtime(app: &tauri::AppHandle, paths: Paths, restore_reported: bool) {
         }) => {
             let opened = handle.clone();
             let window_logs = logs.clone();
-            let notice = startup_restore_notice(restore, restore_reported);
+            let notice = restore.map(startup_restore_notice);
             let _ = handle.run_on_main_thread(move || {
                 if open_application(&opened, &client, &origin).is_err() {
                     fail(&opened, &window_logs, "WINDOW_UNAVAILABLE");
@@ -558,18 +554,13 @@ mod tests {
     }
 
     #[test]
-    fn startup_restore_notice_reports_recovery_once() {
-        let completed = startup_restore_notice(Some(Restored::Completed), false);
-        assert_eq!(completed, Some(backups::restored_text()));
-        let already = startup_restore_notice(Some(Restored::Completed), true);
-        assert_eq!(already, None);
-        let rolled_back = startup_restore_notice(Some(Restored::RolledBack), false);
-        assert_eq!(rolled_back, Some(backups::restore_rolled_back_text()));
-        let text = rolled_back.unwrap();
-        assert!(text.contains("đưa dữ liệu cũ về"));
-        assert!(text.contains("chưa khôi phục"));
-        let after_other = startup_restore_notice(Some(Restored::RolledBack), true);
-        assert_eq!(after_other, Some(backups::restore_rolled_back_text()));
-        assert_eq!(startup_restore_notice(None, false), None);
+    fn startup_restore_notice_says_how_an_interrupted_restore_ended() {
+        assert_eq!(
+            startup_restore_notice(Restored::Completed),
+            backups::restored_text()
+        );
+        let rolled_back = startup_restore_notice(Restored::RolledBack);
+        assert!(rolled_back.contains("đưa dữ liệu cũ về"));
+        assert!(rolled_back.contains("chưa khôi phục"));
     }
 }

@@ -25,6 +25,7 @@ import {
   restorable,
   staleBackups,
   staleNote,
+  toldBackupEnds,
   type BackupProgress,
   type BackupResult,
   type BackupStatus,
@@ -97,8 +98,13 @@ export function BackupPanel() {
         setBusy(true);
         setMessage("");
         if (next.progress) setProgress((seen) => seen ?? next.progress);
-      } else if (scope.lastBackup && next.last) {
+      } else if (
+        scope.lastBackup &&
+        next.last &&
+        toldBackupEnds.isNew(next.last)
+      ) {
         // It ended while this screen was closed: say how.
+        toldBackupEnds.tell(next.last);
         const outcome = doneOutcome(next.last);
         setMade(outcome.made);
         setMessage(outcome.message);
@@ -161,6 +167,7 @@ export function BackupPanel() {
           backupOp.current += 1;
           setBusy(false);
           setProgress(null);
+          toldBackupEnds.tell(done);
           const outcome = doneOutcome(done);
           setMade(outcome.made);
           setMessage(outcome.message);

@@ -330,6 +330,17 @@ def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario)
     assert item["openable"] is False
     # Nothing has ended: the list says to check the clock first.
     assert (item["consent_status"], item["consent_ended_at"]) == ("policy_not_started", None)
+    with case.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.policy_version SET activated_at=clock_timestamp()-interval '2 days',"
+            "expires_at=clock_timestamp()-interval '1 day' WHERE id="
+            "(SELECT source_policy_id FROM cv.privacy_scope WHERE candidate_id=%s)",
+            (target,),
+        )
+    # One policy has: no clock opens the record again.
+    [ended] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
+    assert ended["consent_status"] == "policy_ended"
     checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
     assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
 

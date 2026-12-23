@@ -583,7 +583,6 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     covers an earlier one's letter bodies, or when glyphs are placed less than
     one point across in some direction.
     """
-    crop = _visible_area(page)
     resources = _resolve(page.get("/Resources"))
     states = xobjects = font_resources = None
     if isinstance(resources, DictionaryObject):
@@ -591,7 +590,6 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
         xobjects = _resolve(resources.get("/XObject"))
         font_resources = _resolve(resources.get("/Font"))
     fonts = page._layout_mode_fonts()
-    state = _GraphicsState()
     stack: list[_GraphicsState] = []
     # The current path in user space: no `cm` can change the CTM before it is painted.
     points: list[tuple[float, float]] = []
@@ -603,7 +601,12 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     text_matrix = line_matrix = _IDENTITY
     shown = _ShownText()
     try:
-        points_per_unit = _user_unit(page)
+        # Everything is placed in points, the unit of the limits above.
+        unit = _user_unit(page)
+        points_matrix = (unit, 0.0, 0.0, unit, 0.0, 0.0)
+        left, bottom, right, top = _visible_area(page)
+        crop = _bounds(points_matrix, [(left, bottom), (right, top)])
+        state = _GraphicsState(ctm=points_matrix)
         for operands, operator in operations:
             # Renderers differ on operators inside a path object, which PDF syntax does not
             # allow: a `cm` can apply when the path is built or when it is painted, and text
@@ -736,7 +739,7 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
             if run is None:
                 continue
             if (
-                run.em * points_per_unit < _MIN_EM_POINTS
+                run.em < _MIN_EM_POINTS
                 or not _inside(run.ink, crop)
                 or not _inside(run.unclipped, _intersect(state.clip, crop))
                 or shown.concealed(run.body, run.em)

@@ -2,6 +2,7 @@
 // by the desktop shell (src-tauri/src/backups.rs) and the standalone runtime; this file only
 // calls the shell and words what it answers.
 import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import { ToldEnds, type JobEnd } from "./told-ends";
 
 /** A backup just made (the `backup` result line). */
 export type BackupResult = {
@@ -23,7 +24,7 @@ export type BackupProgress = {
   total?: number;
 };
 
-export type BackupDone = {
+export type BackupDone = JobEnd & {
   ok: boolean;
   code: string | null;
   result: { backup?: BackupResult } | null;
@@ -97,6 +98,9 @@ const call = shellCaller({
   unavailable: "BACKUP_UNAVAILABLE",
   failed: "BACKUP_FAILED",
 });
+
+/** The backups whose end was shown. */
+export const toldBackupEnds = new ToldEnds();
 
 export const backupClient = {
   status: () => call<BackupStatus>("backup_status"),

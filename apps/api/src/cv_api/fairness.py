@@ -213,6 +213,14 @@ class FairnessChecks:
             str(self.value(tx, "SELECT cv.staff_require_v2(%s)", ("candidate.write",))["user_id"])
         )
 
+    def _source(self, tx: Transaction, application: UUID) -> dict[str, Any]:
+        """What the check reads, refused unless this person may see it now (consent, visibility,
+        an approved pin)."""
+        source: dict[str, Any] = self.value(
+            tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
+        )
+        return source
+
     def _record(
         self,
         proof: str,
@@ -280,9 +288,7 @@ class FairnessChecks:
     def create(self, proof: str, application: UUID, body: FairnessCheckRequest) -> FairnessCheck:
         with self.transaction(proof) as tx:
             owner = self._writer(tx)
-            source = self.value(
-                tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
-            )
+            source = self._source(tx, application)
             name: str | None = None
             if source.get("extraction") is not None:
                 row = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
@@ -317,6 +323,10 @@ class FairnessChecks:
                     record=record,
                 )
             inputs.append(built)
+        # Consent or the session may have ended while the versions were read.
+        with self.transaction(proof) as tx:
+            self._writer(tx)
+            self._source(tx, application)
         try:
             task = runner.submit_task(
                 EvaluationTask(
@@ -335,11 +345,7 @@ class FairnessChecks:
     def state(self, proof: str, application: UUID, task: UUID) -> FairnessCheck:
         with self.transaction(proof) as tx:
             owner = self._writer(tx)
-            # The source's rules again (consent, visibility, an approved pin) before anything of
-            # the check is shown.
-            self.value(
-                tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
-            )
+            self._source(tx, application)
         runner = self.ai.runner
         known = runner.task_state(task, owner) if runner is not None else None
         if (

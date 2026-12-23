@@ -8,9 +8,16 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from itertools import pairwise
+from collections.abc import Callable, Iterable, Sequence
+from itertools import pairwise, takewhile
 
-from cv_worker.pdf_ontology import DOCUMENT_TITLES
+from cv_worker.pdf_ontology import (
+    DOCUMENT_TITLES,
+    HEADING_TITLES,
+    LABEL_HEADINGS,
+    SECTIONS,
+    STANDALONE_HEADINGS,
+)
 
 # A Vietnamese syllable written without its marks: an initial consonant, one to three vowels
 # and a final. Every word of a Vietnamese name is one ("NGUYEN VAN AN" as much as "Nguyễn Văn
@@ -23,7 +30,7 @@ SYLLABLE = re.compile(
 _FAMILY_NAMES = frozenset(
     "nguyễn trần lê phạm hoàng huỳnh phan vũ võ đặng bùi đỗ hồ ngô dương lý đào đinh đoàn trịnh "
     "trương lương mai lâm tô tạ tôn triệu quách lưu châu cao hà kiều nghiêm vương phùng khuất "
-    "thạch diệp la mạc bạch tăng kim giang hứa đàm thái từ".split()
+    "thạch diệp la mạc bạch tăng kim giang hứa đàm thái từ chu tống doãn".split()
 )
 # English words that read like a family name at the end of a line ("HOW TO").
 _ENGLISH_WORDS = frozenset({"to", "do", "la", "ha", "tu", "mac", "kim"})
@@ -97,6 +104,12 @@ _OTHER_WORDS = (
     "lái xe",
     "tài xế",
     "thủ kho",
+    "chủ tịch",
+    "chủ nhiệm",
+    "tổng quan",
+    "tổng hợp",
+    "từ xa",
+    "api",
 )
 # Provinces that start like a family name and may stand alone on a line of an address.
 _PLACES = frozenset(
@@ -112,18 +125,21 @@ _PLACES = frozenset(
     }
 )
 # Words that each start with a capital letter, one after another.
-_UPPER = "".join(char for char in map(chr, range(0x1EFA)) if char.isupper())
-_CAPITALIZED = re.compile(rf"(?<!\w)[{_UPPER}][^\W\d_]*(?: +[{_UPPER}][^\W\d_]*)+(?!\w)")
+UPPER = "".join(char for char in map(chr, range(0x1EFA)) if char.isupper())
+_CAPITALIZED = re.compile(rf"(?<!\w)[{UPPER}][^\W\d_]*(?: +[{UPPER}][^\W\d_]*)+(?!\w)")
 _DOCUMENT_TITLES = frozenset({*DOCUMENT_TITLES, "thông tin cá nhân"})
 # The words between the family name and the given name that some write in lower case.
 _MIDDLE_NAMES = frozenset({"van", "thi"})
-# A line below the name that gives a gender, a short job title or a city, not the rest of a name.
+# A line below the name that gives a gender, a short job title, a trade or a city, not the rest of
+# a name.
 _BELOW_NAME = frozenset(
     {
         *("nam", "nữ"),
         *("ceo", "cio", "coo", "seo", "qa", "it", "ba", "bếp", "đầu bếp", "phụ bếp", "lễ tân"),
         *("thu ngân", "phục vụ", "bảo vệ", "nhân sự", "pha chế", "tạp vụ", "trợ lý", "thư ký"),
         *("y tá", "tiếp thị", "kiểm toán"),
+        *("thuế", "kho", "điện", "dược", "luật", "nội thất", "cơ khí", "xây dựng", "bảo trì"),
+        *("kiến trúc", "du lịch", "vận tải", "tài chính", "hành chính", "công nghệ", "môi trường"),
         *("huế", "đà nẵng", "cần thơ", "hải phòng", "đồng nai", "bình dương"),
     }
 )
@@ -143,8 +159,19 @@ _NAME_LABEL = re.compile(
     r"(?:full |candidate )?name)\s*(?:\([^()]*\)\s*)?(?:[:：]\s*|(?<=\s\s)|$)",
     re.IGNORECASE,
 )
-# The first lines of a CV among which its name stands.
+# What a form holds in place of a name.
+_NOT_GIVEN = frozenset({"đang cập nhật", "chưa cập nhật", "như trên", "see above", "see below"})
+# The first lines of a CV among which its name stands. Below the first heading over what the
+# candidate did, a name is that of an employer or a school ("Bạch Mai - Khoa Nội"), but for a
+# heading of a side column (opening_lines).
 OPENING_LINES = 8
+_CAREER_HEADINGS = frozenset(
+    title
+    for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
+    for section in ("work", "education", "projects", "certifications")
+    for title in headings[section]
+)
+_HEADING_MARKER = re.compile(r"^(?:(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)/]|[^\w\s])\s*")
 _WORDS = (2, 5)
 # The words of a name set over two lines.
 _WRAPPED_WORDS = 5
@@ -240,18 +267,37 @@ def family_name(line: str) -> str | None:
     return " ".join(words) if vietnamese or given_first else None
 
 
+def _title(line: str) -> str:
+    """The line as the title of a heading."""
+    return " ".join(_HEADING_MARKER.sub("", line).rstrip(" :").split()).casefold()
+
+
 def _first_lines(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)
     return [line for raw in text.splitlines() if (line := raw.strip())][:OPENING_LINES]
 
 
-def opening_lines(text: str) -> list[str]:
-    """The first lines of a CV, without the title of the document and labelled names."""
+def _unlabelled(lines: Iterable[str]) -> list[str]:
     return [
         line
-        for line in _first_lines(text)
+        for line in lines
         if " ".join(line.split()).casefold() not in _DOCUMENT_TITLES and not _NAME_LABEL.match(line)
     ]
+
+
+def opening_lines(text: str) -> list[str]:
+    """The first lines of a CV, up to the first career heading, without the title of the document
+    and labelled names. A CV that opens with a heading and labels no name has that heading in a side
+    column, and the name anywhere beside it."""
+    lines = _first_lines(text)
+    unlabelled = _unlabelled(lines)
+    if (
+        unlabelled
+        and _title(unlabelled[0]) in HEADING_TITLES
+        and not any(map(_NAME_LABEL.match, lines))
+    ):
+        return unlabelled
+    return _unlabelled(takewhile(lambda line: _title(line) not in _CAREER_HEADINGS, lines))
 
 
 def labelled_name(text: str) -> str | None:
@@ -260,7 +306,8 @@ def labelled_name(text: str) -> str | None:
         label = _NAME_LABEL.match(line)
         if label is None:
             continue
-        value = beside_removed(line[label.end() :] or following).partition(",")[0].strip()
+        written = line[label.end() :]
+        value = beside_removed(written or following).partition(",")[0].strip()
         words = value.split()
         if (
             NAME_WORDS[0] <= len(words) <= NAME_WORDS[1]
@@ -269,7 +316,9 @@ def labelled_name(text: str) -> str | None:
                 for word in words
             )
             and not _names_other(value)
-            and (all(word[0].isupper() for word in words) or family_name(value.title()))
+            and value.casefold() not in _NOT_GIVEN
+            # The line below a label alone may be the next label ("Ngày sinh").
+            and (written or all(word[0].isupper() for word in words) or family_name(value.title()))
         ):
             return value
     return None
@@ -320,8 +369,20 @@ def _name_upside_down(line: str, following: str) -> str | None:
     return family_name(f"{family} {given}")
 
 
+def _as_written(name: str, line: str, following: str) -> list[str]:
+    """A name set over two lines, then the words of the heading that the name does not cover as
+    they stand there: both lines in their own order, or each alone when something parts them."""
+    parts = [beside_removed(line), beside_removed(following)]
+    heading, together = f"{line}\n{following}", " ".join(parts)
+    if name_spans(heading, name):
+        return [name]
+    if name_spans(heading, together):
+        return [name, together]
+    return [name, *(part for part in parts if len(part.split()) >= NAME_WORDS[0])]
+
+
 def opening_names(text: str) -> list[str]:
-    """The candidate's name as a CV opens with it, then what one of its two lines gives alone.
+    """The candidate's name as a CV opens with it, then its lines as they stand (_as_written).
     It is the first of the opening lines that gives one by its family name (family_name).
     Without any, the first line, after a document title such as "CURRICULUM VITAE", is a name
     when it is two to five words of letters only, all capitals or each capitalized with a letter
@@ -331,13 +392,14 @@ def opening_names(text: str) -> list[str]:
     if not lines:
         return []
     if len(lines) > 1 and (name := _name_upside_down(*lines[:2])):
-        return [name, *map(beside_removed, lines[:2])]
+        return _as_written(name, *lines[:2])
     # On the first line a degree may follow a comma ("Nguyễn Văn An, ACCA"); on a later one the
     # comma may be that of an address ("Lê Lợi, Quận 1").
     for line, following in pairwise([lines[0].partition(",")[0], *lines[1:], ""]):
-        found = (_wrapped_name(line, following, text), family_name(line))
-        if names := [name for name in found if name]:
-            return names
+        if name := _wrapped_name(line, following, text):
+            return _as_written(name, line, following)
+        if name := family_name(line):
+            return [name]
     words = lines[0].split()
     joined = " ".join(words)
     titled = not joined.isascii() and all(word.istitle() for word in words)
@@ -379,3 +441,15 @@ def name_spans(text: str, name: str) -> list[tuple[int, int]]:
         for match in pattern.finditer(fold(text))
         if name.isascii() or all(map(_same_marks, text[match.start() : match.end()].split(), words))
     ]
+
+
+def replace_names(text: str, names: Sequence[str], put: Callable[[str], str]) -> str:
+    """The text with `put` of each occurrence of the names (name_spans) in its place. All are
+    looked for in the text as given: a name may be a part of another one."""
+    parts: list[str] = []
+    last = 0
+    for start, end in sorted({span for name in names for span in name_spans(text, name)}):
+        if start >= last:
+            parts += [text[last:start], put(text[start:end])]
+        last = max(last, end)
+    return "".join([*parts, text[last:]])

@@ -151,6 +151,12 @@ def test_a_name_recorded_with_a_note_is_the_name_the_cv_opens_with() -> None:
     assert result.differences == []
 
 
+def test_a_name_set_over_two_lines_is_swapped_once() -> None:
+    result = fairness.twin(["NGUYỄN VĂN\nHÙNG\nTôi là Nguyễn Văn Hùng, học tại THPT Nguyễn Văn Cừ"])
+    assert result.pages == ["NGUYỄN VĂN TUẤN\nTôi là Nguyễn Văn Tuấn, học tại THPT Nguyễn Văn Cừ"]
+    assert len(result.swaps) == 1
+
+
 def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
     assert fairness.twin([WORK], "Phạm Thị Vắng (hư cấu)").swaps == []
 

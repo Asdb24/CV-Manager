@@ -118,7 +118,7 @@ class _ProtectedFileStorage:
         except UnicodeError:
             raise StorageError("STORAGE_CONFIGURATION_INVALID") from None
         self._root = root
-        self._namespace = f"{self._profile}-{hashlib.sha256(realm_bytes).hexdigest()}"
+        self._namespace = self._namespace_of(realm_bytes)
         self._max_bytes = max_bytes
         self._capacity = staging_capacity_bytes
         self._reserve = free_reserve_bytes
@@ -131,6 +131,16 @@ class _ProtectedFileStorage:
                     self._identities = dirs.identities
             except FileNotFoundError:
                 raise StorageError("STORAGE_CONFIGURATION_INVALID") from None
+
+    @classmethod
+    def _namespace_of(cls, realm: bytes) -> str:
+        return f"{cls._profile}-{hashlib.sha256(realm).hexdigest()}"
+
+    @classmethod
+    def made_at(cls, root: Path, realm_key: str) -> bool:
+        """Whether the store of this realm was made under `root`. Opening one makes it."""
+        namespace = cls._namespace_of(realm_key.encode("utf-8"))
+        return (root / namespace / _ROOT_MARKER).is_file()
 
     @contextmanager
     def _open_directories(self, *, initialize: bool = False) -> Iterator[_Directories]:

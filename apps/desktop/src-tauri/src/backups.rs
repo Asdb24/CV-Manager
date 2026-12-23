@@ -10,7 +10,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Component, Path};
+use std::path::{Component, Path, Prefix};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -140,6 +140,16 @@ pub fn volume_root(folder: &str) -> Option<String> {
     }
 }
 
+/// Whether a root is a network share, which its name tells for good. A drive letter goes to the
+/// next USB stick.
+fn is_share(root: &str) -> bool {
+    matches!(
+        Path::new(root).components().next(),
+        Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    )
+}
+
 /// The roots among `roots` that answer within `wait`, all asked at once, each with the serial
 /// number of the volume there now. A drive that is unplugged, or a share whose server is down,
 /// does not hold the caller past `wait`.
@@ -191,9 +201,10 @@ pub fn remember(data: &Path, result: &Value) {
 /// The backups this application made, each with `present`, `reachable` and `root`. `present`
 /// is whether `root` answered within `wait`; `reachable` is whether the backup's manifest was
 /// found there. A backup is forgotten when its volume answers and its manifest is gone: when
-/// its recorded volume serial matches, or when it has no recorded volume and lies on `data`'s
-/// own drive (which cannot be swapped for another). Any other that is not found is kept as not
-/// reachable, since another USB stick may have that letter. An entry without a volume (made
+/// its recorded volume serial matches, or, with a serial not recorded or not told now, when it
+/// lies on a share or on `data`'s own drive (which cannot be swapped for another). Any other
+/// that is not found is kept as not reachable, since another USB stick may have that letter. An
+/// entry without a volume (made
 /// before volumes were recorded, or when the drive did not tell) gets one when its backup is
 /// seen.
 pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
@@ -225,9 +236,9 @@ fn known_with_root(data: &Path, data_root: Option<&str>, wait: Duration) -> Vec<
         let serial = answered.copied().flatten();
         let reachable = present && Path::new(&folder).join("manifest.json").is_file();
         let recorded = item["volume"].as_u64();
-        let same_volume = match recorded {
-            Some(id) => serial.is_some_and(|s| id == u64::from(s)),
-            None => data_root.is_some_and(|here| root.eq_ignore_ascii_case(here)),
+        let same_volume = match (recorded, serial) {
+            (Some(before), Some(now)) => before == u64::from(now),
+            _ => is_share(&root) || data_root.is_some_and(|here| root.eq_ignore_ascii_case(here)),
         };
         if present && !reachable && same_volume {
             gone.insert(folder);
@@ -874,6 +885,14 @@ mod tests {
             Ok(json!({ "requested": {} }))
         );
         assert_eq!((asked.get(), requested.get()), (3, 1));
+    }
+
+    #[test]
+    fn a_share_is_told_by_its_name_and_a_drive_is_not() {
+        assert!(super::is_share(r"\\server\share\"));
+        assert!(super::is_share(r"\\?\UNC\server\share\"));
+        assert!(!super::is_share(r"E:\"));
+        assert!(!super::is_share(r"\\?\E:\"));
     }
 
     #[test]

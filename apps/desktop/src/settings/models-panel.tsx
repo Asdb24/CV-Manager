@@ -22,6 +22,7 @@ import {
   scanMessage,
   stateLabel,
   verifiedMessage,
+  toldModelEnds,
   wasFoundImport,
   withKnownDamage,
   type ModelsFound,
@@ -152,8 +153,15 @@ export function ModelsPanel({
           const snapshotProgress = next.progress;
           setProgress((seen) => seen ?? snapshotProgress);
         }
-      } else if (first && next.last && !userActed && !busyRef.current) {
+      } else if (
+        first &&
+        next.last &&
+        toldModelEnds.isNew(next.last) &&
+        !userActed &&
+        !busyRef.current
+      ) {
         // It ended while this screen was closed: say how.
+        toldModelEnds.tell(next.last);
         const outcome = doneOutcome(next.last, applied, wasFoundImport());
         if (outcome.dropFound) setFound([]);
         setMessage(outcome.message);
@@ -201,6 +209,7 @@ export function ModelsPanel({
           busyRef.current = false;
           setBusy(false);
           setProgress(null);
+          toldModelEnds.tell(done);
           const next = done.result ? withKnownDamage(done.result, false) : null;
           // A found file that cannot be used is dropped: "Tải về" is the way on again.
           const outcome = doneOutcome(done, next, wasFoundImport());

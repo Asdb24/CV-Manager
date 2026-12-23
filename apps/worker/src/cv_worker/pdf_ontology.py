@@ -234,6 +234,17 @@ DOCUMENT_TITLES = (
     "thông tin ứng viên",
 )
 
+# Every line that reads as a heading alone.
+HEADING_TITLES = frozenset(
+    [
+        title
+        for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
+        for titles in headings.values()
+        for title in titles
+    ]
+    + [*INTRODUCTIONS]
+)
+
 SKILLS = {
     "python": ("Python",),
     "sql": ("SQL", "PostgreSQL"),
