@@ -27,6 +27,8 @@ const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 
 const UNAVAILABLE_REASONS: Record<string, string> = {
   ...LOCAL_AI_UNAVAILABLE_REASONS,
+  LOCAL_AI_CHECKING:
+    "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
   AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
   LOCAL_AI_PROMPT_MISMATCH:
     "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",

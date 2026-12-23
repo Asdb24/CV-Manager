@@ -38,6 +38,7 @@ export const REQUIREMENT_MAX = 1500;
 // Why the assistant cannot run now (the `reason` of RUBRIC_ASSIST_UNAVAILABLE).
 const REASONS: Record<string, string> = {
   ...LOCAL_AI_UNAVAILABLE_REASONS,
+  LOCAL_AI_CHECKING: "Đang kiểm tra tệp mô hình AI; thử lại sau ít phút.",
   RUBRIC_ASSIST_DISABLED: "Trợ lý AI đang tắt trên máy này.",
   RUBRIC_ASSIST_PROMPT_MISMATCH:
     "Cấu hình trợ lý AI chưa được kiểm định; liên hệ người quản trị.",
