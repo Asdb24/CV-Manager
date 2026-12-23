@@ -88,17 +88,37 @@ export const shellBootstrapProof: BootstrapProof = async () => {
 /** Profiles whose desktop signs staff in directly against the configured local API. */
 const SIGN_IN_PROFILES = ["development", "test", "standalone"];
 
+/** Matches backend `LoginName` contract (`auth_contracts.py`). */
+export const LOGIN_NAME_MAX_LENGTH = 64;
+export const LOGIN_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+
+export function validSetupLoginName(value: string): boolean {
+  return LOGIN_NAME_PATTERN.test(value);
+}
+
 export const SETUP_MESSAGES: Readonly<Record<string, string>> = {
   PASSWORD_POLICY:
     "Mật khẩu chưa đạt yêu cầu: dài từ 15 đến 128 ký tự và không chứa ký tự điều khiển.",
   INPUT_INVALID:
-    "Thông tin chưa hợp lệ. Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên cơ quan từ 1 đến 200 ký tự.",
+    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên cơ quan từ 1 đến 200 ký tự.",
   BOOTSTRAP_DENIED:
     "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực. Bấm tạo lại để thử với mã mới.",
   BOOTSTRAP_CLOSED: "Bản cài này đã có quản trị viên. Hãy đăng nhập.",
   BOOTSTRAP_PROOF_UNAVAILABLE:
     "Không lấy được mã thiết lập từ ứng dụng. Đóng và mở lại ứng dụng rồi thử lại.",
 };
+
+const LOGIN_MESSAGES = {
+  SESSION_LIMIT:
+    "Tài khoản này đang có quá nhiều phiên mở, kể cả những lần mở ứng dụng trước mà chưa đăng xuất. Bấm “Đóng phiên cũ nhất và đăng nhập” bên dưới để tiếp tục.",
+  AUTH_BUSY: "Hệ thống đang bận xử lý đăng nhập. Chờ một lát rồi thử lại.",
+  TOO_MANY_REQUESTS:
+    "Bạn gửi yêu cầu đăng nhập quá nhanh. Chờ một phút rồi thử lại.",
+  SERVICE_ERROR:
+    "Dịch vụ đăng nhập đang gặp sự cố hoặc tạm gián đoạn. Thử lại sau ít phút.",
+  INVALID_CREDENTIALS:
+    "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu (phân biệt chữ hoa, chữ thường). Nếu đã nhập sai nhiều lần, chờ một phút rồi thử lại.",
+} as const;
 
 /** Developer and installed-copy identity UI; the connected realm is out of scope. */
 export class DesktopAccess {
@@ -108,7 +128,11 @@ export class DesktopAccess {
   /** The installed password policy; a forced change cannot read it from /staff/v1/access. */
   passwordLimits: PasswordLimits | undefined;
   /** Default policies could not be made after setup; the admin retries from Settings. */
-  policiesPending = false;
+  get policiesPending(): boolean {
+    const current = this.session?.identity()?.session_id;
+    return current !== undefined && current === this.#policiesFailedFor;
+  }
+  #policiesFailedFor: string | undefined;
   #policiesFor: string | undefined;
   #instanceId: string | undefined;
   #snapshot: AccessSnapshot = { state: "idle", message: "", pending: false };
@@ -351,17 +375,22 @@ export class DesktopAccess {
    */
   async ensureDefaultPolicies(): Promise<boolean> {
     const session = this.session;
-    if (!session?.identity()) return false;
+    const asked = session?.identity()?.session_id;
+    if (!session || asked === undefined) return false;
+    let made = false;
     try {
       const result = await session
         .client()
         .POST("/staff/v1/policies/defaults", {});
-      this.policiesPending = !result.response.ok;
+      made = result.response.ok;
     } catch {
-      this.policiesPending = true;
+      // No answer: the administrator tries again from Settings.
     }
+    // The answer is about the session that asked, not one signed in since.
+    if (this.session?.identity()?.session_id !== asked) return false;
+    this.#policiesFailedFor = made ? undefined : asked;
     this.#publish({ ...this.#snapshot });
-    return !this.policiesPending;
+    return made;
   }
   /**
    * Sign in. `replaceOldest` closes the account's oldest live session when the
@@ -395,7 +424,7 @@ export class DesktopAccess {
         !result.response.ok ||
         !session.accept(ticket, result.data)
       )
-        return this.#refuseLogin(result.error);
+        return this.#refuseLogin(result.error, result.response.status);
     } catch {
       if (operation.signal.aborted) return false;
       // A wrong-credential 401 clears the (empty) session, which also aborts
@@ -412,19 +441,32 @@ export class DesktopAccess {
     }
     return false;
   }
-  #refuseLogin(error?: unknown): boolean {
+  #refuseLogin(error?: unknown, status?: number): boolean {
     if (this.session?.identity()) return false;
-    const reply = error as { code?: unknown; message?: unknown } | undefined;
+    const reply =
+      typeof error === "object" && error !== null
+        ? (error as { code?: unknown; message?: unknown })
+        : undefined;
     // The session limit is the one refusal a staff member can resolve alone.
     // The server speaks of other devices; on one computer the open sessions
     // are usually earlier runs of this app that never logged out.
     const limited =
       reply?.code === "AUTH_SESSION_LIMIT" && typeof reply.message === "string";
+    let message: string;
+    if (limited) {
+      message = LOGIN_MESSAGES.SESSION_LIMIT;
+    } else if (reply?.code === "AUTH_BUSY") {
+      message = LOGIN_MESSAGES.AUTH_BUSY;
+    } else if (status === 429) {
+      message = LOGIN_MESSAGES.TOO_MANY_REQUESTS;
+    } else if (status !== undefined && status >= 500) {
+      message = LOGIN_MESSAGES.SERVICE_ERROR;
+    } else {
+      message = LOGIN_MESSAGES.INVALID_CREDENTIALS;
+    }
     this.#publish({
       state: "login",
-      message: limited
-        ? "Tài khoản này đang có quá nhiều phiên mở, kể cả những lần mở ứng dụng trước mà chưa đăng xuất. Bấm “Đóng phiên cũ nhất và đăng nhập” bên dưới để tiếp tục."
-        : "Không đăng nhập được. Kiểm tra tên đăng nhập và mật khẩu (phân biệt chữ hoa, chữ thường). Nếu đã nhập sai nhiều lần, chờ một phút rồi thử lại.",
+      message,
       pending: false,
       sessionLimit: limited,
     });

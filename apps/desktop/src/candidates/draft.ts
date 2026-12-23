@@ -5,7 +5,11 @@ import type {
   CandidateMetadata,
   CandidatePolicy,
 } from "./client";
-import { localDateTimeOf, zonedTimestampOf } from "../format";
+import {
+  localDateTimeOf,
+  normalizeParagraph,
+  zonedTimestampOf,
+} from "../format";
 
 export type CandidateDraft = {
   display_name: string;
@@ -143,7 +147,7 @@ export function candidateBody(
     email: draft.email === "" ? null : draft.email,
     phone: draft.phone === "" ? null : draft.phone,
     source_kind: draft.source_kind,
-    source_description: draft.source_description,
+    source_description: normalizeParagraph(draft.source_description),
     source_policy_id: draft.source_policy_id,
     consent_policy_id: draft.consent_policy_id,
     retention_policy_id: draft.retention_policy_id,

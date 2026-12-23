@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
+import { AccessNotice } from "./access-notice";
 import type { PendingAccount, StaffRecord } from "./commands";
 import { AccountDialog } from "./dialog";
 import {
@@ -23,6 +24,8 @@ export function ResetDialog({
   error,
   command,
   locked,
+  blocked,
+  stale,
   onSubmit,
   onRetry,
   onClose,
@@ -36,6 +39,8 @@ export function ResetDialog({
   error: string;
   command: PendingAccount | null;
   locked: boolean;
+  blocked: boolean;
+  stale: boolean;
   onSubmit: () => void;
   onRetry: () => void;
   onClose: () => void;
@@ -58,13 +63,14 @@ export function ResetDialog({
         <strong className="font-semibold text-foreground">{label}</strong> (
         {base.login_name})
       </p>
+      <AccessNotice blocked={blocked} stale={stale} />
       <form
         className="space-y-4"
         aria-busy={pending}
         onSubmit={(event) => {
           event.preventDefault();
           // The button stays focusable while a reset is pending; pressing it does nothing.
-          if (locked) return;
+          if (locked || blocked) return;
           const found = passwordProblem(password, repeat, limits);
           setProblem(found ?? "");
           if (!found) onSubmit();
@@ -176,9 +182,10 @@ export function ResetDialog({
               <Button
                 type="button"
                 variant="outline"
-                aria-disabled={pending}
+                disabled={blocked}
+                aria-disabled={pending || blocked}
                 onClick={() => {
-                  if (!pending) onRetry();
+                  if (!pending && !blocked) onRetry();
                 }}
               >
                 {pending ? "Đang lưu…" : "Thử lại thao tác"}
@@ -196,7 +203,11 @@ export function ResetDialog({
           >
             Đóng
           </Button>
-          <Button type="submit" aria-disabled={locked}>
+          <Button
+            type="submit"
+            disabled={blocked}
+            aria-disabled={locked || blocked}
+          >
             {pending ? "Đang lưu…" : "Đặt lại mật khẩu"}
           </Button>
         </div>

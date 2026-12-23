@@ -79,6 +79,7 @@ _ERRORS = {
     "STORAGE_INPUT_INVALID": (422, "Thông tin tệp hoặc thao tác không hợp lệ."),
     "STORAGE_ROOT_MISMATCH": (503, "Kho tài liệu đang dùng không khớp cấu hình đã đăng ký."),
     "STORAGE_SPACE_INSUFFICIENT": (503, "Kho tài liệu không đủ chỗ trống."),
+    "STORAGE_CAPACITY_EXCEEDED": (503, "Vùng tạm tải tệp đang đầy. Hãy thử lại sau ít phút."),
     "PDF_DUPLICATE_REVIEW": (409, "Hồ sơ đã có tài liệu trùng nội dung. Hãy kiểm tra bản hiện có."),
     "PDF_MEDIA_TYPE_INVALID": (415, "Yêu cầu tải lên phải gửi dữ liệu PDF."),
     "PDF_UPLOAD_LIMIT": (413, "Tệp vượt giới hạn kích thước cho phép."),

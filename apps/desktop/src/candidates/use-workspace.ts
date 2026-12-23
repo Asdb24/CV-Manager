@@ -109,6 +109,8 @@ export function useCandidateWorkspace({
   const view = useRef(0);
   const current = useRef({ authority, selectedId, blocked, canWrite });
   current.current = { authority, selectedId, blocked, canWrite };
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
   const watched = useRef<CandidateCommand | null>(null);
   const successTarget = useRef<string | null>(null);
 
@@ -327,8 +329,13 @@ export function useCandidateWorkspace({
             historyReads.clear();
             setHistory(null);
             setDuplicates(null);
-            setEditor(null);
-            setDraft(candidateDraft(null));
+            if (editorRef.current && editorRef.current.kind !== "create") {
+              setEditor(null);
+              setDraft(candidateDraft(null));
+              setReason("");
+              setFormFailure(null);
+              setConflict(false);
+            }
           }
         }
       } catch (error) {
@@ -425,7 +432,10 @@ export function useCandidateWorkspace({
       setFormFailure(null);
       setConflict(false);
       // A correction arriving after selection/navigation cannot revive the old person.
-      if (current.current.selectedId !== operation.id) {
+      if (
+        operation.kind !== "create" &&
+        current.current.selectedId !== operation.id
+      ) {
         void load();
         return;
       }
@@ -496,6 +506,7 @@ export function useCandidateWorkspace({
       session,
       authority,
       syntheticAttestation,
+      constraints: metadata.constraints,
     });
     if (!built.ok) {
       if (built.failure) setFormFailure(built.failure);

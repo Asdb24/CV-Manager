@@ -117,10 +117,23 @@ export type QuickCreateOutcome =
     };
 
 /**
+ * Thrown by a transport when the server returned a structured API error
+ * message that may be shown to staff directly.
+ */
+export class QuickCreateApiError extends Error {
+  readonly record: { message: string };
+
+  constructor(message: string) {
+    super(message);
+    this.record = { message };
+  }
+}
+
+/**
  * Thrown by a transport when the step's target was archived, removed or changed
  * since it was created, so the same request with the same key keeps failing.
  */
-export class QuickCreateStaleError extends Error {}
+export class QuickCreateStaleError extends QuickCreateApiError {}
 
 const STALE_CONFLICT_CODES = new Set([
   "POSITION_REVISION_CONFLICT",
@@ -418,18 +431,6 @@ export function readQuickCreateErrorMessage(
       const recordMessage = (record as { message: string }).message.trim();
       if (recordMessage !== "") return recordMessage;
     }
-  }
-  if (error instanceof Error && error.message.trim() !== "") {
-    return error.message.trim();
-  }
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "message" in error &&
-    typeof (error as { message?: unknown }).message === "string"
-  ) {
-    const message = (error as { message: string }).message.trim();
-    if (message !== "") return message;
   }
   return fallback;
 }

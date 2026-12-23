@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 import {
   SUPPORT_BODY_MAX_CHARS,
   applyMessagePageArrival,
@@ -21,6 +22,7 @@ import {
   nextFocusTargetAfterDelete,
   reconcileLatestMessages,
   resolveSendOperation,
+  resolveSupportThreadActivityStatus,
   scrollTopAfterPrepend,
   senderDisplayName,
   shouldAutoScrollOnArrival,
@@ -590,7 +592,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-other",
     activeThreadId: null,
     activePartnerLoginName: null,
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "idle", items: [] },
     messages: {
@@ -615,7 +617,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-staff",
     activeThreadId: "u-staff",
     activePartnerLoginName: "Hỗ trợ quản trị viên",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "idle", items: [] },
     messages: {
@@ -664,7 +666,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-admin",
     activeThreadId: "u-staff",
     activePartnerLoginName: "recruiter.one",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "ready", items: [makeThread()] },
     messages: {
@@ -697,7 +699,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-admin",
     activeThreadId: "u-staff",
     activePartnerLoginName: "recruiter.one",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "ready", items: [makeThread()] },
     messages: {
@@ -2148,7 +2150,7 @@ test("SupportWorkspaceView masks candidate names on application reference links 
     viewerUserId: "u-staff",
     activeThreadId: "u-staff",
     activePartnerLoginName: "Hỗ trợ quản trị viên",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "idle", items: [] },
     messages: {
@@ -2184,5 +2186,379 @@ test("SupportWorkspaceView masks candidate names on application reference links 
     assert.ok(openHtml.includes("Nguyễn Minh Anh (giả định)"));
   } finally {
     setBlindScoring(false);
+  }
+});
+
+test("V22-UI: resolveSupportThreadActivityStatus and SupportController keep sending blocked when admin thread active status is unknown or inactive", async () => {
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: false,
+      activeThreadId: "u-recruiter",
+      activeSummary: null,
+      confirmedActiveThreadId: null,
+    }),
+    "active",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-direct",
+      activeSummary: null,
+      confirmedActiveThreadId: null,
+    }),
+    "unknown",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-picked",
+      activeSummary: null,
+      confirmedActiveThreadId: "u-picked",
+    }),
+    "active",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-other",
+      activeSummary: null,
+      confirmedActiveThreadId: "u-picked",
+    }),
+    "unknown",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-off",
+      activeSummary: { active: false },
+      confirmedActiveThreadId: "u-off",
+    }),
+    "inactive",
+  );
+
+  const sent = [];
+  const threadsDeferred = createDeferred();
+  let failThreads = false;
+  const client = {
+    async listThreads() {
+      if (failThreads) {
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      return threadsDeferred.promise;
+    },
+    async listMessages() {
+      return { items: [], has_more: false, next_before: null };
+    },
+    async sendMessage(staffUserId, body, idempotencyKey) {
+      sent.push({ staffUserId, body, idempotencyKey });
+      return {
+        message: makeMsg({
+          id: `m-v22-${sent.length}`,
+          seq: sent.length,
+          author_id: "u-admin",
+          author_login_name: "admin",
+          author_side: "admin",
+          body,
+        }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      return { deleted: true, message_id: "m-1" };
+    },
+  };
+
+  // 1. Admin opens #support/T-unknown while threads are still loading -> send() does nothing.
+  const ctrl = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-unknown",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin gửi khi chưa biết trạng thái");
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    0,
+    "must not send while thread list is still loading",
+  );
+
+  // 2. Threads load without T-unknown -> sending to T-unknown stays blocked.
+  threadsDeferred.resolve({
+    items: [
+      makeThread({ staff_user_id: "T-inactive", active: false }),
+      makeThread({ staff_user_id: "T-active", active: true }),
+    ],
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    0,
+    "must not send when thread is absent from threads.items and not confirmed active",
+  );
+
+  // 3. Known inactive thread -> send() stays blocked.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-inactive",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin gửi tới tài khoản đã ngừng");
+  await ctrl.send();
+  assert.equal(sent.length, 0, "must not send to an inactive thread");
+
+  // 4. Newly picked active recruiter (confirmedActiveThreadId matches) -> send() works.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-picked",
+    confirmedActiveThreadId: "T-picked",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin mở đầu cho nhân viên mới");
+  await ctrl.send();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].staffUserId, "T-picked");
+
+  // 5. Known active thread in threads.items -> send() works.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-active",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin gửi tài khoản đang hoạt động");
+  await ctrl.send();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].staffUserId, "T-active");
+  ctrl.dispose();
+
+  // 6. Thread list load failure -> admin send() stays blocked.
+  failThreads = true;
+  const ctrlErr = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrlErr.syncContext({
+    authority: "auth-v22-err",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-err",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrlErr.setDraft("Tin gửi khi danh sách lỗi");
+  await ctrlErr.send();
+  assert.equal(sent.length, 2, "must not send when thread list failed to load");
+  ctrlErr.dispose();
+
+  // 7. Recruiter (canManage: false) does not require threads.items to send.
+  const ctrlRecruiter = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrlRecruiter.syncContext({
+    authority: "auth-v22-recruiter",
+    viewerUserId: "u-recruiter",
+    accessState: "ready",
+    canManage: false,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: null,
+    blocked: false,
+  });
+  ctrlRecruiter.setDraft("Nhân viên gửi hỗ trợ");
+  await ctrlRecruiter.send();
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].staffUserId, "u-recruiter");
+  ctrlRecruiter.dispose();
+});
+
+test("V22-UI: SupportWorkspaceView keeps composer closed when activeThreadStatus is unknown without falsely marking account inactive", () => {
+  const loadingUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-direct",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "loading", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.doesNotMatch(
+    loadingUnknownHtml,
+    /<textarea/u,
+    "must not render composer textarea while active status is unknown",
+  );
+  assert.match(loadingUnknownHtml, /Đang xác nhận trạng thái tài khoản/u);
+  assert.doesNotMatch(
+    loadingUnknownHtml,
+    /đã ngừng hoạt động/u,
+    "must not falsely label unknown account as deactivated",
+  );
+
+  const errorUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-direct",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "error", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+    actions: { onRetryThreads: () => {} },
+  });
+  assert.doesNotMatch(errorUnknownHtml, /<textarea/u);
+  assert.match(errorUnknownHtml, /Chưa xác nhận được tài khoản còn hoạt động/u);
+  assert.doesNotMatch(errorUnknownHtml, /đã ngừng hoạt động/u);
+  assert.match(errorUnknownHtml, /Tải lại danh sách/u);
+
+  const inactiveHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-off",
+    activePartnerLoginName: "recruiter.off",
+    activeThreadStatus: "inactive",
+    blocked: false,
+    threads: {
+      status: "ready",
+      items: [makeThread({ staff_user_id: "u-off", active: false })],
+    },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.match(inactiveHtml, /Tài khoản đã ngừng hoạt động/u);
+  assert.match(inactiveHtml, /readonly/iu);
+});
+
+test("L14: SupportPickerDialog shows display_name alongside login_name when set and falls back cleanly to login_name", () => {
+  const { SupportPickerDialog } = loadTsxModule(
+    "apps/desktop/src/support/dialogs.tsx",
+  );
+  const picked = [];
+  const noop = () => {};
+  const view = mount(SupportPickerDialog, {
+    open: true,
+    status: "ready",
+    withoutThread: [
+      {
+        user_id: "u-lan",
+        login_name: "lan.nguyen",
+        display_name: "Nguyễn Minh Lan",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-two",
+        login_name: "recruiter.two",
+        display_name: null,
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+    ],
+    withThread: [
+      {
+        user: {
+          user_id: "u-same",
+          login_name: "recruiter.same",
+          display_name: "recruiter.same",
+          role: "recruiter",
+          active: true,
+          revision: 1,
+        },
+        thread: makeThread({
+          staff_user_id: "u-same",
+          login_name: "recruiter.same",
+        }),
+      },
+    ],
+    onRetry: noop,
+    onPick: (row) => picked.push(row),
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const items = view.findAll((n) => n.type === "li");
+    assert.equal(items.length, 3);
+    const buttons = items.map((li) =>
+      li.children.find((child) => child.type === "button"),
+    );
+    assert.ok(buttons[0].text().includes("Nguyễn Minh Lan"));
+    assert.ok(buttons[0].text().includes("(lan.nguyen)"));
+    assert.ok(buttons[1].text().includes("recruiter.two"));
+    assert.equal(buttons[1].text().includes("(recruiter.two)"), false);
+    assert.ok(buttons[2].text().includes("recruiter.same"));
+    assert.equal(buttons[2].text().includes("(recruiter.same)"), false);
+
+    buttons[0].props.onClick();
+    assert.deepEqual(picked, [
+      { userId: "u-lan", loginName: "lan.nguyen", isNew: true },
+    ]);
+  } finally {
+    view.unmount();
   }
 });

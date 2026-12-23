@@ -25,6 +25,7 @@ import {
   senderDisplayName,
   validateChatBody,
   type SupportMessageRecord,
+  type SupportThreadActivityStatus,
 } from "./model";
 import { ThreadListPane } from "./thread-list";
 
@@ -60,7 +61,7 @@ export type SupportViewProps = Readonly<{
   viewerUserId: string;
   activeThreadId: string | null;
   activePartnerLoginName: string | null;
-  activeThreadIsActive: boolean;
+  activeThreadStatus: SupportThreadActivityStatus;
   blocked: boolean;
   threads: SupportThreadsViewState;
   messages: SupportMessagesViewState;
@@ -82,6 +83,8 @@ export function SupportWorkspaceView(props: SupportViewProps) {
   const inactiveNoteId = useId();
   const errorNoteId = useId();
   const { actions, composer, messages } = props;
+  const threadStatus = props.activeThreadStatus;
+  const isThreadActive = threadStatus === "active";
   const validation = useMemo(
     () => validateChatBody(composer.draft),
     [composer.draft],
@@ -91,14 +94,11 @@ export function SupportWorkspaceView(props: SupportViewProps) {
     validation.reason !== "empty" &&
     composer.draft.length > 0;
   const sendBlocked =
-    composer.sending ||
-    props.blocked ||
-    !props.activeThreadIsActive ||
-    !validation.ok;
+    composer.sending || props.blocked || !isThreadActive || !validation.ok;
   const composerDescribedBy = [
     hintId,
     props.blocked ? blockedNoteId : null,
-    !props.activeThreadIsActive ? inactiveNoteId : null,
+    threadStatus === "inactive" ? inactiveNoteId : null,
     composer.error || showDraftError ? errorNoteId : null,
   ]
     .filter(Boolean)
@@ -221,9 +221,19 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                 </h2>
                 {props.canManage &&
                   props.activeThreadId &&
-                  !props.activeThreadIsActive && (
+                  threadStatus === "inactive" && (
                     <p className="m-0 text-xs text-muted-foreground">
                       Tài khoản đã ngừng hoạt động
+                    </p>
+                  )}
+                {props.canManage &&
+                  props.activeThreadId &&
+                  threadStatus === "unknown" && (
+                    <p className="m-0 text-xs text-muted-foreground">
+                      {props.threads.status === "loading" ||
+                      props.threads.status === "idle"
+                        ? "Đang xác nhận trạng thái tài khoản…"
+                        : "Chưa xác nhận được trạng thái tài khoản"}
                     </p>
                   )}
               </div>
@@ -307,7 +317,11 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                     {messages.items.length === 0 ? (
                       <UiStateNotice
                         kind="empty"
-                        title="Chưa có tin nhắn nào. Nhập nội dung bên dưới để gửi tin đầu tiên."
+                        title={
+                          props.canWrite && isThreadActive
+                            ? "Chưa có tin nhắn nào. Nhập nội dung bên dưới để gửi tin đầu tiên."
+                            : "Chưa có tin nhắn nào."
+                        }
                         className="my-0"
                       />
                     ) : (
@@ -410,81 +424,107 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                 </div>
               )}
 
-              {props.canWrite && (
-                <form
-                  className="shrink-0 space-y-2.5 border-t border-border bg-card p-3.5"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!sendBlocked) actions?.onSend?.();
-                  }}
-                >
-                  {(composer.error || showDraftError) && (
+              {props.canWrite &&
+                (threadStatus === "unknown" ? (
+                  <div className="shrink-0 space-y-2 border-t border-border bg-card p-3.5">
                     <p
-                      id={errorNoteId}
-                      role="alert"
-                      className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg"
-                    >
-                      {composer.error ||
-                        (!validation.ok ? validation.message : "")}
-                    </p>
-                  )}
-                  {props.blocked && (
-                    <p
-                      id={blockedNoteId}
-                      className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3 py-2 text-xs font-medium text-foreground"
-                    >
-                      Mất kết nối máy chủ, tạm thời chưa gửi được tin mới.
-                    </p>
-                  )}
-                  {!props.activeThreadIsActive && (
-                    <p
-                      id={inactiveNoteId}
+                      role="status"
                       className="m-0 text-xs text-muted-foreground"
                     >
-                      Tài khoản này đã ngừng hoạt động nên không thể gửi tin
-                      mới.
+                      {props.threads.status === "loading" ||
+                      props.threads.status === "idle"
+                        ? "Đang xác nhận trạng thái tài khoản…"
+                        : "Chưa xác nhận được tài khoản còn hoạt động nên chưa mở khung gửi tin."}
                     </p>
-                  )}
-
-                  <label className="sr-only" htmlFor={composerId}>
-                    Nội dung tin nhắn
-                  </label>
-                  <Textarea
-                    id={composerId}
-                    ref={props.composerRef}
-                    rows={3}
-                    value={composer.draft}
-                    readOnly={!props.activeThreadIsActive}
-                    placeholder="Nhập tin nhắn trao đổi…"
-                    aria-describedby={composerDescribedBy}
-                    aria-invalid={
-                      showDraftError || !!composer.error || undefined
-                    }
-                    className="min-h-[4.75rem] max-h-36 resize-y"
-                    onChange={(event) => {
-                      actions?.onDraftChange?.(event.target.value);
-                    }}
-                    onKeyDown={actions?.onComposerKeyDown}
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p
-                      id={hintId}
-                      className="m-0 text-xs text-muted-foreground tabular-nums"
-                    >
-                      Không ghi thông tin cá nhân của ứng viên ·{" "}
-                      {validation.length}/
-                      {SUPPORT_BODY_MAX_CHARS.toLocaleString("vi-VN")} ký tự
-                    </p>
-                    <Button
-                      type="submit"
-                      aria-disabled={sendBlocked || undefined}
-                    >
-                      {composer.sending ? "Đang gửi…" : "Gửi"}
-                    </Button>
+                    {props.threads.status === "error" &&
+                      actions?.onRetryThreads && (
+                        <div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={actions.onRetryThreads}
+                          >
+                            Tải lại danh sách
+                          </Button>
+                        </div>
+                      )}
                   </div>
-                </form>
-              )}
+                ) : (
+                  <form
+                    className="shrink-0 space-y-2.5 border-t border-border bg-card p-3.5"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!sendBlocked) actions?.onSend?.();
+                    }}
+                  >
+                    {(composer.error || showDraftError) && (
+                      <p
+                        id={errorNoteId}
+                        role="alert"
+                        className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive-soft-fg"
+                      >
+                        {composer.error ||
+                          (!validation.ok ? validation.message : "")}
+                      </p>
+                    )}
+                    {props.blocked && (
+                      <p
+                        id={blockedNoteId}
+                        className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3 py-2 text-xs font-medium text-foreground"
+                      >
+                        Mất kết nối máy chủ, tạm thời chưa gửi được tin mới.
+                      </p>
+                    )}
+                    {threadStatus === "inactive" && (
+                      <p
+                        id={inactiveNoteId}
+                        className="m-0 text-xs text-muted-foreground"
+                      >
+                        Tài khoản này đã ngừng hoạt động nên không thể gửi tin
+                        mới.
+                      </p>
+                    )}
+
+                    <label className="sr-only" htmlFor={composerId}>
+                      Nội dung tin nhắn
+                    </label>
+                    <Textarea
+                      id={composerId}
+                      ref={props.composerRef}
+                      rows={3}
+                      value={composer.draft}
+                      readOnly={threadStatus === "inactive"}
+                      placeholder="Nhập tin nhắn trao đổi…"
+                      aria-describedby={composerDescribedBy}
+                      aria-invalid={
+                        showDraftError || !!composer.error || undefined
+                      }
+                      className="min-h-[4.75rem] max-h-36 resize-y"
+                      onChange={(event) => {
+                        actions?.onDraftChange?.(event.target.value);
+                      }}
+                      onKeyDown={actions?.onComposerKeyDown}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p
+                        id={hintId}
+                        className="m-0 text-xs text-muted-foreground tabular-nums"
+                      >
+                        Không ghi thông tin cá nhân của ứng viên ·{" "}
+                        {validation.length}/
+                        {SUPPORT_BODY_MAX_CHARS.toLocaleString("vi-VN")} ký tự
+                      </p>
+                      <Button
+                        type="submit"
+                        aria-disabled={sendBlocked || undefined}
+                      >
+                        {composer.sending ? "Đang gửi…" : "Gửi"}
+                      </Button>
+                    </div>
+                  </form>
+                ))}
             </>
           )}
         </div>

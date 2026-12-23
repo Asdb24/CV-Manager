@@ -22,9 +22,11 @@ import {
 import {
   formatTimestamp,
   localDateTimeOf,
+  paragraphLength,
   policyOwnerRoleLabel,
   zonedTimestampOf,
 } from "../format";
+import { ParagraphCount } from "../paragraph-count";
 
 export {
   candidateBody,
@@ -81,6 +83,8 @@ export function CandidateForm({
   const emailError = error("email");
   const phoneError = error("phone");
   const reasonError = error("correction_reason");
+  const correctionTooLong =
+    paragraphLength(draft.correction_reason) > limits.reason_characters;
 
   return (
     <form
@@ -212,10 +216,15 @@ export function CandidateForm({
               id={reasonId}
               aria-label="Lý do hiệu chỉnh"
               aria-required="true"
-              aria-invalid={reasonError ? true : undefined}
-              aria-describedby={reasonError ? `${reasonId}-error` : undefined}
+              aria-invalid={
+                reasonError !== null || correctionTooLong ? true : undefined
+              }
+              aria-describedby={
+                reasonError
+                  ? `${reasonId}-error ${reasonId}-hint`
+                  : `${reasonId}-hint`
+              }
               value={draft.correction_reason}
-              maxLength={limits.reason_characters}
               onChange={(event) => {
                 change("correction_reason", event.target.value);
               }}
@@ -230,6 +239,11 @@ export function CandidateForm({
                 {reasonError}
               </p>
             )}
+            <ParagraphCount
+              id={`${reasonId}-hint`}
+              text={draft.correction_reason}
+              limit={limits.reason_characters}
+            />
           </div>
         )}
       </CandidatePolicyFields>
@@ -334,6 +348,8 @@ export function CandidatePolicyFields({
   const sourceKindError = error("source_kind");
   const sourceDescError = error("source_description");
   const expiresError = error("consent_expires_at");
+  const sourceTooLong =
+    paragraphLength(draft.source_description) > limits.source_characters;
 
   return (
     <>
@@ -481,17 +497,15 @@ export function CandidatePolicyFields({
               id={sourceDescId}
               aria-label="Nội dung ghi nhận nguồn"
               aria-required="true"
-              aria-invalid={sourceDescError ? true : undefined}
+              aria-invalid={
+                sourceDescError !== null || sourceTooLong ? true : undefined
+              }
               aria-describedby={
-                [
-                  sourceDescError ? `${sourceDescId}-error` : null,
-                  `${sourceDescId}-hint`,
-                ]
-                  .filter(Boolean)
-                  .join(" ") || undefined
+                sourceDescError
+                  ? `${sourceDescId}-error ${sourceDescId}-hint`
+                  : `${sourceDescId}-hint`
               }
               value={draft.source_description}
-              maxLength={limits.source_characters}
               onChange={(event) => {
                 change("source_description", event.target.value);
               }}
@@ -506,12 +520,13 @@ export function CandidatePolicyFields({
                 {sourceDescError}
               </p>
             )}
-            <p
+            <ParagraphCount
               id={`${sourceDescId}-hint`}
-              className="m-0 text-sm leading-snug text-muted-foreground"
+              text={draft.source_description}
+              limit={limits.source_characters}
             >
               Đây là lời ghi nhận có nguồn, chưa xác minh độc lập.
-            </p>
+            </ParagraphCount>
           </div>
         </div>
       </fieldset>

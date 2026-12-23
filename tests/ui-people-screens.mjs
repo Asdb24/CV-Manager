@@ -7,7 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const h = React.createElement;
@@ -146,8 +150,10 @@ const { CandidateListView } =
   await import("../apps/desktop/src/candidates/list-view.tsx");
 const { CandidateWorkspaceBanners } =
   await import("../apps/desktop/src/candidates/status-banners.tsx");
-const { CandidateForm, candidateDraft } =
+const { CandidateForm, candidateBody, candidateDraft } =
   await import("../apps/desktop/src/candidates/form.tsx");
+const { buildCandidateCommand } =
+  await import("../apps/desktop/src/candidates/command-helpers.ts");
 const { CandidateDuplicateReview } =
   await import("../apps/desktop/src/candidates/duplicate-review.tsx");
 const { EraseCandidate, ErasureDueView } =
@@ -1189,5 +1195,929 @@ test("CandidateEditorDialog blocks Escape and disables Đóng while pending is t
     assert.equal(closed, 1, "Escape closes once pending is false");
   } finally {
     view.unmount();
+  }
+});
+
+function withInteractiveSelect(fn) {
+  const selectMod = loadTsxModule("packages/ui/src/components/ui/select.tsx");
+  const origSelect = selectMod.Select;
+  const origSelectTrigger = selectMod.SelectTrigger;
+  const origSelectItem = selectMod.SelectItem;
+  const SelectCtx = HarnessReact.createContext({
+    value: "",
+    disabled: false,
+    onValueChange: undefined,
+  });
+  selectMod.Select = function MockSelect({
+    value,
+    disabled,
+    onValueChange,
+    children,
+  }) {
+    return HarnessReact.createElement(
+      SelectCtx.Provider,
+      { value: { value, disabled: Boolean(disabled), onValueChange } },
+      children,
+    );
+  };
+  selectMod.SelectTrigger = function MockSelectTrigger({ children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        role: "combobox",
+        disabled: ctx.disabled,
+        ...rest,
+      },
+      children,
+    );
+  };
+  selectMod.SelectItem = function MockSelectItem({ value, children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        role: "option",
+        "data-select-value": value,
+        "aria-selected": ctx.value === value,
+        disabled: ctx.disabled,
+        ...rest,
+        onClick: () => {
+          if (!ctx.disabled) ctx.onValueChange?.(value);
+        },
+      },
+      children,
+    );
+  };
+  return Promise.resolve()
+    .then(fn)
+    .finally(() => {
+      selectMod.Select = origSelect;
+      selectMod.SelectTrigger = origSelectTrigger;
+      selectMod.SelectItem = origSelectItem;
+    });
+}
+
+function patchBoundingClientRect() {
+  const proto = globalThis.HTMLElement?.prototype;
+  if (!proto || typeof proto.getBoundingClientRect === "function") {
+    return () => {};
+  }
+  proto.getBoundingClientRect = () => ({
+    height: 0,
+    width: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  });
+  return () => {
+    delete proto.getBoundingClientRect;
+  };
+}
+
+function makeWorkspaceFixture({
+  records,
+  permissions = ["candidate.read", "candidate.write"],
+  accessStatus = 200,
+  onCreate = null,
+}) {
+  const access = makeAccess();
+  const session = access.session;
+  const identity = access.snapshot().identity;
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  let currentPermissions = permissions;
+  let currentAccessStatus = accessStatus;
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        if (currentAccessStatus !== 200) {
+          return {
+            response: { ok: false, status: currentAccessStatus },
+            error: {},
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: currentPermissions,
+            staff_access_version: 1,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10_000_000, queue_size: 10 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after: null,
+            limit: 25,
+            constraints: {
+              max_page_size: 100,
+              page_size: 25,
+              reason_characters: 500,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const client = {
+    metadata: async () => metadata,
+    list: async () => ({
+      items: [...records.values()],
+      next_after: null,
+      limit: 25,
+      constraints: metadata.constraints,
+    }),
+    get: async (id) => {
+      const found = records.get(id);
+      if (!found) throw new Error(`Missing test candidate ${id}`);
+      return found;
+    },
+    history: async () => ({ items: [], next_after_revision: null, limit: 25 }),
+    duplicates: async () => ({
+      automatic_merge: false,
+      items: [],
+      limit: 10,
+    }),
+    create: async (body, key, signal) => {
+      if (!onCreate) throw new Error("Unexpected create");
+      return onCreate(body, key, signal);
+    },
+    edit: async () => {
+      throw new Error("Unexpected edit");
+    },
+    archive: async () => {
+      throw new Error("Unexpected archive");
+    },
+    restore: async () => {
+      throw new Error("Unexpected restore");
+    },
+    withdraw: async () => {
+      throw new Error("Unexpected withdraw");
+    },
+  };
+
+  return {
+    access,
+    session,
+    client,
+    metadata,
+    setPermissions: (next) => {
+      currentPermissions = next;
+    },
+    setAccessStatus: (status) => {
+      currentAccessStatus = status;
+    },
+  };
+}
+
+test("CandidateWorkspace keeps create dialog open on inactive consent refresh but closes edit dialog and closes create on permission or session loss", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  // 1. Create dialog stays open and preserves draft when selected candidate A has inactive consent on refresh;
+  //    then closes when candidate.write is revoked on refresh.
+  {
+    const records = new Map([
+      [
+        "cand-A",
+        sampleCandidate({
+          id: "cand-A",
+          display_name: null,
+          email: null,
+          phone: null,
+          source_description: null,
+          consent_status: "expired",
+        }),
+      ],
+    ]);
+    const fixture = makeWorkspaceFixture({ records });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-A",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã hết hạn") &&
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Thêm ứng viên") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      const createBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thêm ứng viên"),
+      );
+      createBtn.props.onClick();
+      await view.flush();
+
+      const nameInput = view.find(
+        (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+      );
+      assert.ok(nameInput);
+      nameInput.props.onChange({ target: { value: "Nguyễn Tân (giả định)" } });
+      await view.flush();
+
+      const sourceInput = view.find(
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+      );
+      assert.ok(sourceInput);
+      sourceInput.props.onChange({ target: { value: "Ghi nhận thử nghiệm" } });
+      await view.flush();
+
+      // Refresh observes inactive consent ("withdrawn") on viewed candidate A.
+      records.set(
+        "cand-A",
+        sampleCandidate({
+          id: "cand-A",
+          display_name: null,
+          email: null,
+          phone: null,
+          source_description: null,
+          consent_status: "withdrawn",
+        }),
+      );
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(() => view.text().includes("Đồng ý đã được rút lại"));
+      assert.ok(
+        view.find((n) => n.props.role === "dialog"),
+        "Create dialog must stay open when selected candidate consent is inactive",
+      );
+      assert.equal(
+        view.find(
+          (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+        )?.props.value,
+        "Nguyễn Tân (giả định)",
+      );
+      assert.equal(
+        view.find(
+          (n) =>
+            n.type === "textarea" &&
+            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        )?.props.value,
+        "Ghi nhận thử nghiệm",
+      );
+
+      // Revoking candidate.write MUST still close the create dialog.
+      fixture.setPermissions(["candidate.read"]);
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () => view.find((n) => n.props.role === "dialog") === null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 2. Edit dialog on candidate A DOES close when candidate A's consent flips to inactive on refresh.
+  {
+    const records = new Map([
+      ["cand-A", sampleCandidate({ id: "cand-A", consent_status: "active" })],
+    ]);
+    const fixture = makeWorkspaceFixture({ records });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-A",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Sửa hồ sơ") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      const editBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Sửa hồ sơ"),
+      );
+      editBtn.props.onClick();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      records.set(
+        "cand-A",
+        sampleCandidate({
+          id: "cand-A",
+          display_name: null,
+          email: null,
+          phone: null,
+          source_description: null,
+          consent_status: "withdrawn",
+        }),
+      );
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã được rút lại") &&
+          view.find((n) => n.props.role === "dialog") === null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 3. Session loss (401) on refresh DOES close the create dialog.
+  {
+    const records = new Map([
+      [
+        "cand-A",
+        sampleCandidate({
+          id: "cand-A",
+          display_name: null,
+          email: null,
+          phone: null,
+          source_description: null,
+          consent_status: "expired",
+        }),
+      ],
+    ]);
+    const fixture = makeWorkspaceFixture({ records });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-A",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Thêm ứng viên") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      const createBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thêm ứng viên"),
+      );
+      createBtn.props.onClick();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      fixture.setAccessStatus(401);
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () => view.find((n) => n.props.role === "dialog") === null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+});
+
+test("CandidateWorkspace selects newly created candidate B and shows success banner when created while viewing candidate A", async () => {
+  await withInteractiveSelect(async () => {
+    const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+      "apps/desktop/src/candidates/workspace.tsx",
+    );
+    const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+      "apps/desktop/src/documents/uploads.tsx",
+    );
+
+    const candA = sampleCandidate({
+      id: "cand-A",
+      display_name: "Ứng viên A (giả định)",
+    });
+    const candB = sampleCandidate({
+      id: "cand-B",
+      display_name: "Ứng viên B (giả định)",
+      email: "b@example.com",
+      source_description: "Ứng viên gửi qua cổng tuyển dụng",
+    });
+    const records = new Map([["cand-A", candA]]);
+    let createdBody = null;
+    const selectedHistory = [];
+    const fixture = makeWorkspaceFixture({
+      records,
+      onCreate: async (body) => {
+        createdBody = body;
+        records.set("cand-B", candB);
+        return { candidate: candB, replayed: false };
+      },
+    });
+
+    function Wrapper() {
+      const [selectedId, setSelectedId] = HarnessReact.useState("cand-A");
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId,
+          onSelect: (nextId) => {
+            selectedHistory.push(nextId);
+            setSelectedId(nextId);
+          },
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Ứng viên A (giả định)") &&
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Thêm ứng viên") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+
+      view
+        .find((n) => n.type === "button" && n.text().includes("Thêm ứng viên"))
+        .props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+        )
+        .props.onChange({ target: { value: "Ứng viên B (giả định)" } });
+      await view.flush();
+
+      view
+        .find((n) => n.type === "input" && n.props["aria-label"] === "Email")
+        .props.onChange({ target: { value: "b@example.com" } });
+      await view.flush();
+
+      const kindOption = view.find(
+        (n) =>
+          n.props.role === "option" &&
+          n.props["data-select-value"] === "candidate_provided",
+      );
+      assert.ok(kindOption);
+      kindOption.props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.type === "textarea" &&
+            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        )
+        .props.onChange({
+          target: { value: "  Ứng viên gửi\r\n\n  qua cổng tuyển dụng  " },
+        });
+      await view.flush();
+
+      const consentBox = view.find(
+        (n) =>
+          n.props.role === "checkbox" &&
+          String(n.props.id ?? "").endsWith("-consent_confirmed"),
+      );
+      assert.ok(consentBox);
+      consentBox.props.onClick();
+      await view.flush();
+
+      const syntheticBox = view.find(
+        (n) =>
+          n.props.role === "checkbox" &&
+          String(n.props.id ?? "").endsWith("-synthetic"),
+      );
+      assert.ok(syntheticBox);
+      syntheticBox.props.onClick();
+      await view.flush();
+
+      const form = view.find(
+        (n) =>
+          n.type === "form" && n.props["aria-label"] === "Thông tin ứng viên",
+      );
+      assert.ok(form);
+      form.props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          selectedHistory.includes("cand-B") &&
+          view.text().includes("Ứng viên B (giả định)"),
+      );
+      assert.deepEqual(selectedHistory, ["cand-B"]);
+      assert.ok(view.text().includes("Đã tạo ứng viên."));
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(
+        createdBody?.source_description,
+        "Ứng viên gửi qua cổng tuyển dụng",
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  });
+});
+
+test("Candidate paragraph fields normalize whitespace on submit and count/validate on normalized text", async () => {
+  const { session } = makeSession();
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const tightConstraints = {
+    ...metadata.constraints,
+    source_characters: 16,
+    reason_characters: 25,
+  };
+  const baseDraft = {
+    ...candidateDraft(null, metadata),
+    display_name: "Trần An (giả định)",
+    email: "an@example.com",
+    source_kind: "candidate_provided",
+    source_description: "  Nguồn 1\r\n\n\t  Nguồn 2  ",
+    consent_confirmed: true,
+    synthetic: true,
+  };
+
+  assert.equal(
+    candidateBody(baseDraft, true)?.source_description,
+    "Nguồn 1 Nguồn 2",
+  );
+
+  // Create: normalizes multiline/multispace text and validates normalized length.
+  const created = buildCandidateCommand({
+    editor: { kind: "create", base: null },
+    draft: baseDraft,
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.operation.body.source_description, "Nguồn 1 Nguồn 2");
+
+  const emptySource = buildCandidateCommand({
+    editor: { kind: "create", base: null },
+    draft: { ...baseDraft, source_description: "  \n\t\u00a0 " },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(emptySource.ok, false);
+  assert.equal(emptySource.failure?.field, "source_description");
+  assert.equal(emptySource.failure?.errors?.[0]?.code, "FIELD_REQUIRED");
+
+  const overSource = buildCandidateCommand({
+    editor: { kind: "create", base: null },
+    draft: { ...baseDraft, source_description: "12345678901234567" },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(overSource.ok, false);
+  assert.equal(overSource.failure?.field, "source_description");
+  assert.equal(overSource.failure?.errors?.[0]?.code, "VALUE_INVALID");
+
+  // Edit: normalizes correction_reason and rejects empty or over-limit normalized text.
+  const baseCandidate = sampleCandidate();
+  const edited = buildCandidateCommand({
+    editor: { kind: "edit", base: baseCandidate },
+    draft: {
+      ...baseDraft,
+      scope_change_confirmed: true,
+      correction_reason: "  Sửa email\r\n\n  theo xác nhận  ",
+    },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(edited.ok, true);
+  assert.equal(
+    edited.operation.body.correction_reason,
+    "Sửa email theo xác nhận",
+  );
+
+  const emptyCorrection = buildCandidateCommand({
+    editor: { kind: "edit", base: baseCandidate },
+    draft: {
+      ...baseDraft,
+      scope_change_confirmed: true,
+      correction_reason: " \n\r\t ",
+    },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(emptyCorrection.ok, false);
+  assert.equal(emptyCorrection.failure?.field, "correction_reason");
+  assert.equal(emptyCorrection.failure?.errors?.[0]?.code, "FIELD_REQUIRED");
+
+  const overCorrection = buildCandidateCommand({
+    editor: { kind: "edit", base: baseCandidate },
+    draft: {
+      ...baseDraft,
+      scope_change_confirmed: true,
+      correction_reason: "12345678901234567890123456",
+    },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(overCorrection.ok, false);
+  assert.equal(overCorrection.failure?.field, "correction_reason");
+  assert.equal(overCorrection.failure?.errors?.[0]?.code, "VALUE_INVALID");
+
+  // Lifecycle (archive/restore/withdraw): normalizes reason and rejects empty/over-limit.
+  const archived = buildCandidateCommand({
+    editor: { kind: "archive", base: baseCandidate },
+    draft: baseDraft,
+    reason: "  Hết nhu cầu\r\n\t  tuyển  ",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(archived.ok, true);
+  assert.equal(archived.operation.body.reason, "Hết nhu cầu tuyển");
+
+  const emptyLifecycle = buildCandidateCommand({
+    editor: { kind: "withdraw", base: baseCandidate },
+    draft: baseDraft,
+    reason: "\n\t   ",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(emptyLifecycle.ok, false);
+  assert.equal(emptyLifecycle.failure?.field, "reason");
+  assert.equal(emptyLifecycle.failure?.errors?.[0]?.code, "FIELD_REQUIRED");
+
+  const overLifecycle = buildCandidateCommand({
+    editor: { kind: "restore", base: baseCandidate },
+    draft: baseDraft,
+    reason: "12345678901234567890123456",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: tightConstraints,
+  });
+  assert.equal(overLifecycle.ok, false);
+  assert.equal(overLifecycle.failure?.field, "reason");
+  assert.equal(overLifecycle.failure?.errors?.[0]?.code, "VALUE_INVALID");
+
+  // Mounted CandidateForm counts normalized characters (e.g. "a\n\n   b" -> 3, not 7).
+  const { CandidateForm: HarnessCandidateForm } = loadTsxModule(
+    "apps/desktop/src/candidates/form.tsx",
+  );
+  const smallMeta = {
+    ...metadata,
+    constraints: {
+      ...metadata.constraints,
+      source_characters: 10,
+      reason_characters: 10,
+    },
+  };
+  const formProps = {
+    draft: {
+      ...baseDraft,
+      source_description: "a\n\n   b",
+      correction_reason: "x\r\n\t   y",
+    },
+    onChange: noop,
+    metadata: smallMeta,
+    editing: true,
+    syntheticAttestation: true,
+    busy: false,
+    failure: null,
+    onSubmit: noop,
+    onClose: noop,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  };
+  const formView = mount(HarnessCandidateForm, formProps);
+  try {
+    const sourceArea = formView.find(
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+    );
+    const correctionArea = formView.find(
+      (n) =>
+        n.type === "textarea" && n.props["aria-label"] === "Lý do hiệu chỉnh",
+    );
+    assert.ok(sourceArea);
+    assert.ok(correctionArea);
+    assert.equal(sourceArea.props.maxLength, undefined);
+    assert.equal(correctionArea.props.maxLength, undefined);
+    assert.equal(sourceArea.props["aria-invalid"], undefined);
+    assert.equal(correctionArea.props["aria-invalid"], undefined);
+    const sourceHint = formView.find(
+      (n) => n.props.id === sourceArea.props["aria-describedby"],
+    );
+    const correctionHint = formView.find(
+      (n) => n.props.id === correctionArea.props["aria-describedby"],
+    );
+    assert.ok(
+      sourceHint
+        ?.text()
+        .includes("Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."),
+    );
+    assert.ok(sourceHint?.text().includes("3/10 ký tự."));
+    assert.ok(correctionHint?.text().includes("3/10 ký tự."));
+
+    formView.rerender({
+      ...formProps,
+      draft: {
+        ...formProps.draft,
+        source_description: "12345678901",
+        correction_reason: "12345678901",
+      },
+    });
+    await formView.flush();
+    assert.equal(
+      formView.find(
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+      )?.props["aria-invalid"],
+      true,
+    );
+    assert.equal(
+      formView.find(
+        (n) =>
+          n.type === "textarea" && n.props["aria-label"] === "Lý do hiệu chỉnh",
+      )?.props["aria-invalid"],
+      true,
+    );
+  } finally {
+    formView.unmount();
+  }
+
+  // Mounted CandidateEditorDialog counts normalized characters and disables submit on invalid reason.
+  const { CandidateEditorDialog: HarnessEditorDialog } = loadTsxModule(
+    "apps/desktop/src/candidates/editor-dialog.tsx",
+  );
+  const dialogBaseProps = {
+    editor: { kind: "archive", base: baseCandidate },
+    metadata: smallMeta,
+    blocked: false,
+    stale: false,
+    conflict: false,
+    draft: baseDraft,
+    onDraftChange: noop,
+    reason: "a\n\n   b",
+    onReasonChange: noop,
+    syntheticAttestation: false,
+    formBusy: false,
+    pending: false,
+    formFailure: null,
+    policiesPending: false,
+    onSubmit: noop,
+    onPoliciesMore: noop,
+    onReloadConflict: noop,
+    onClose: noop,
+  };
+  const dialogView = mount(HarnessEditorDialog, dialogBaseProps);
+  try {
+    const area = dialogView.find((n) => n.type === "textarea");
+    assert.ok(area);
+    assert.equal(area.props.maxLength, undefined);
+    assert.equal(area.props["aria-invalid"], undefined);
+    const limit = dialogView.find(
+      (n) => n.props.id === area.props["aria-describedby"],
+    );
+    assert.ok(limit?.text().includes("3/10 ký tự."));
+    assert.equal(
+      dialogView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+      )?.props.disabled,
+      false,
+    );
+
+    dialogView.rerender({ ...dialogBaseProps, reason: "   \n\t  " });
+    await dialogView.flush();
+    assert.ok(dialogView.text().includes("0/10 ký tự."));
+    assert.equal(
+      dialogView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+      )?.props.disabled,
+      true,
+    );
+
+    // Raw text > 10 chars due to extra newlines/spaces, but normalized ("a b") is 3 <= 10.
+    dialogView.rerender({ ...dialogBaseProps, reason: "   a\n\n\n\n   b   " });
+    await dialogView.flush();
+    assert.ok(dialogView.text().includes("3/10 ký tự."));
+    assert.equal(
+      dialogView.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      undefined,
+    );
+    assert.equal(
+      dialogView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+      )?.props.disabled,
+      false,
+    );
+
+    // Normalized text > 10 chars disables submit and marks textarea invalid.
+    dialogView.rerender({ ...dialogBaseProps, reason: "12345678901" });
+    await dialogView.flush();
+    assert.ok(dialogView.text().includes("11/10 ký tự."));
+    assert.equal(
+      dialogView.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      true,
+    );
+    assert.equal(
+      dialogView.find(
+        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+      )?.props.disabled,
+      true,
+    );
+  } finally {
+    dialogView.unmount();
   }
 });

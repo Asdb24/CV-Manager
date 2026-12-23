@@ -15,7 +15,7 @@ import {
   type CandidateDraft,
 } from "../candidates/form";
 import { neighbourAfterRemoval } from "../focus";
-import { formatDate, localDateOf } from "../format";
+import { formatDate, localDateOf, paragraphLength } from "../format";
 import {
   createRun,
   findDuplicates,
@@ -333,10 +333,17 @@ export function IntakeDialog({
       { ...draft, display_name: "-", email: "-", phone: "" },
       syntheticAttestation,
     );
-    if (missing.length > 0 || !shared || !draft.source_description.trim()) {
+    const sourceLength = paragraphLength(draft.source_description);
+    if (missing.length > 0 || !shared || sourceLength === 0) {
       setMessage(
         missing[0]?.message ??
           "Chọn loại nguồn, ghi nhận nguồn và xác nhận đồng ý cho cả lô.",
+      );
+      return;
+    }
+    if (sourceLength > metadata.constraints.source_characters) {
+      setMessage(
+        `Nội dung ghi nhận nguồn tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
       );
       return;
     }

@@ -13,6 +13,28 @@ export type SupportReadState = components["schemas"]["SupportReadState"];
 export type SupportDeletion = components["schemas"]["SupportDeletion"];
 export type SupportUnread = components["schemas"]["SupportUnread"];
 export type SupportMessageReference = SupportMessageRecord["reference"];
+export type SupportThreadActivityStatus = "active" | "inactive" | "unknown";
+
+export function resolveSupportThreadActivityStatus(
+  args: Readonly<{
+    canManage: boolean;
+    activeThreadId: string | null;
+    activeSummary: Pick<SupportThreadSummary, "active"> | null;
+    confirmedActiveThreadId: string | null;
+  }>,
+): SupportThreadActivityStatus {
+  if (!args.canManage) return "active";
+  if (args.activeSummary) {
+    return args.activeSummary.active ? "active" : "inactive";
+  }
+  if (
+    args.activeThreadId !== null &&
+    args.confirmedActiveThreadId === args.activeThreadId
+  ) {
+    return "active";
+  }
+  return "unknown";
+}
 
 export const SUPPORT_BODY_MAX_CHARS = 2000;
 export const SUPPORT_DEFAULT_PAGE = 50;

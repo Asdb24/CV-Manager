@@ -2,7 +2,8 @@
 -- auth_login_begin; 0040 auth_policy_list_v2, candidate_profile_guard_v2, candidate_page_v2,
 -- candidate_duplicates_v2; 0051 fact_review_usable_v1, assessment_reviewable_v1; 0056
 -- report_rows_v2; 0058 erasure_authority_v1, erasure_due_v1; 0060 screening_document_v2; 0061
--- announcement_archive_v1), then drop the functions of 0065 that nothing calls any more.
+-- support_thread_v1, announcement_archive_v1; 0064 auth_login_finish_v2), then drop the
+-- functions of 0065 that nothing calls any more.
 DROP TRIGGER ai_proposal_times ON cv.ai_assessment_proposal;
 DROP TRIGGER ai_job_times ON cv.ai_assessment_job;
 GRANT CREATE ON SCHEMA cv TO cv_guard;
@@ -54,6 +55,46 @@ DECLARE w cv.auth_installation; a cv.auth_attempt; h cv.digest; u cv.staff_user;
  IF NOT FOUND THEN RETURN jsonb_build_object('admitted',true,'credential',NULL); END IF;
  RETURN jsonb_build_object('admitted',true,'credential',
   jsonb_build_object('user_id',u.id,'credential_hash',u.credential_hash));
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.auth_login_finish_v2(i uuid,u uuid,observed_hash text,token_hash cv.digest,
+ replace_oldest boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE w cv.auth_installation; actor cv.staff_user; member cv.membership;
+ sid uuid; expiry timestamptz; oldest uuid; BEGIN
+ SELECT * INTO w FROM cv.auth_installation WHERE singleton FOR UPDATE;
+ IF w.instance_id IS DISTINCT FROM i OR w.state<>'initialized' OR token_hash IS NULL
+ OR replace_oldest IS NULL THEN
+  RAISE EXCEPTION 'AUTH_DENIED' USING ERRCODE='42501'; END IF;
+ SELECT * INTO actor FROM cv.staff_user WHERE (tenant_id,id)=(w.tenant_id,u) FOR SHARE;
+ SELECT * INTO member FROM cv.membership WHERE (tenant_id,user_id)=(w.tenant_id,u) FOR SHARE;
+ IF actor.id IS NULL OR member.user_id IS NULL OR NOT actor.active OR NOT member.active
+ OR actor.credential_hash IS DISTINCT FROM observed_hash THEN
+  RAISE EXCEPTION 'AUTH_DENIED' USING ERRCODE='42501'; END IF;
+ IF (SELECT count(*) FROM cv.staff_session WHERE (tenant_id,user_id)=(w.tenant_id,u)
+ AND revoked_at IS NULL AND expires_at>clock_timestamp())>=(w.policy->>'session_limit')::integer
+ THEN
+  IF NOT replace_oldest THEN RETURN NULL; END IF;
+  -- Close exactly one session, the oldest live one, so the count drops below the limit.
+  SELECT id INTO oldest FROM cv.staff_session WHERE (tenant_id,user_id)=(w.tenant_id,u)
+  AND revoked_at IS NULL AND expires_at>clock_timestamp()
+  ORDER BY created_at, id LIMIT 1 FOR UPDATE;
+  UPDATE cv.staff_session SET revoked_at=clock_timestamp(),end_reason='replaced'
+  WHERE (tenant_id,id)=(w.tenant_id,oldest);
+  INSERT INTO cv.auth_audit(instance_id,actor_id,action,record_id)
+  VALUES(i,u,'session-replace',oldest);
+  IF (SELECT count(*) FROM cv.staff_session WHERE (tenant_id,user_id)=(w.tenant_id,u)
+  AND revoked_at IS NULL AND expires_at>clock_timestamp())>=(w.policy->>'session_limit')::integer
+  THEN RETURN NULL; END IF;
+ END IF;
+ sid:=gen_random_uuid(); expiry:=clock_timestamp()+make_interval(secs=>(w.policy->>'session_ttl_seconds')::integer);
+ INSERT INTO cv.staff_session(tenant_id,id,user_id,token_digest,expires_at)
+ VALUES(w.tenant_id,sid,u,token_hash,expiry);
+ INSERT INTO cv.auth_session VALUES(w.tenant_id,sid,i);
+ INSERT INTO cv.auth_audit(instance_id,actor_id,action,record_id) VALUES(i,u,'login',sid);
+ RETURN jsonb_build_object('instance_id',i,'tenant_id',w.tenant_id,'user_id',u,'session_id',sid,
+ 'login_name',actor.login_name,'role',member.role,'expires_at',expiry,
+ 'display_name',actor.display_name,'password_change_required',actor.password_change_required);
 END $$;
 
 CREATE OR REPLACE FUNCTION cv.auth_policy_list_v2(after_id uuid) RETURNS jsonb
@@ -239,6 +280,37 @@ BEGIN
   'extraction_error',CASE WHEN attempt.state='running' AND attempt.deadline<=clock_timestamp()
    THEN 'EXTRACTION_INTERRUPTED' WHEN attempt.state='ready' AND saved IS NULL
    THEN 'EXTRACTION_SOURCE_UNAVAILABLE' ELSE attempt.error_code END);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.support_thread_v1(t uuid,u uuid,manager boolean,staff_user uuid,creating boolean)
+RETURNS cv.support_thread LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE thr cv.support_thread;
+BEGIN
+ IF staff_user IS NULL OR manager IS NULL OR creating IS NULL THEN
+  RAISE EXCEPTION 'SUPPORT_INPUT_INVALID' USING ERRCODE='P1971';
+ END IF;
+ IF NOT manager AND staff_user<>u THEN
+  RAISE EXCEPTION 'SUPPORT_THREAD_NOT_FOUND' USING ERRCODE='P1972';
+ END IF;
+ IF creating THEN
+  SELECT * INTO thr FROM cv.support_thread y WHERE (y.tenant_id,y.staff_user_id)=(t,staff_user)
+  FOR UPDATE;
+ ELSE
+  SELECT * INTO thr FROM cv.support_thread y WHERE (y.tenant_id,y.staff_user_id)=(t,staff_user);
+ END IF;
+ IF FOUND THEN RETURN thr; END IF;
+ IF NOT EXISTS(SELECT 1 FROM cv.membership mb
+  JOIN cv.staff_user su ON (su.tenant_id,su.id)=(mb.tenant_id,mb.user_id)
+  WHERE (mb.tenant_id,mb.user_id)=(t,staff_user) AND mb.role='recruiter' AND mb.active AND su.active)
+ THEN
+  RAISE EXCEPTION 'SUPPORT_THREAD_NOT_FOUND' USING ERRCODE='P1972';
+ END IF;
+ IF NOT creating THEN RETURN thr; END IF;
+ INSERT INTO cv.support_thread(tenant_id,id,staff_user_id) VALUES(t,gen_random_uuid(),staff_user)
+ ON CONFLICT (tenant_id,staff_user_id) DO NOTHING;
+ SELECT * INTO STRICT thr FROM cv.support_thread y
+ WHERE (y.tenant_id,y.staff_user_id)=(t,staff_user) FOR UPDATE;
+ RETURN thr;
 END $$;
 
 CREATE OR REPLACE FUNCTION cv.announcement_archive_v1(target uuid,key uuid) RETURNS jsonb

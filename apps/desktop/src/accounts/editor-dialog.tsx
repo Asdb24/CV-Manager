@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { staffRoleLabel } from "../format";
+import { AccessNotice } from "./access-notice";
 import type {
   Editor,
   PendingAccount,
@@ -69,7 +70,7 @@ export function saveRefusalMessage(
         : status === 403
           ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
           : code === "STAFF_LIMIT"
-            ? "Đã đạt số tài khoản tối đa của cơ quan. Ngừng kích hoạt tài khoản không dùng trước khi thêm mới."
+            ? "Đã đạt số tài khoản tối đa của cơ quan (tính cả tài khoản đã ngừng hoạt động; ứng dụng không xóa tài khoản). Bạn có thể dùng lại một tài khoản đã ngừng bằng cách đổi tên hiển thị, đặt lại mật khẩu và kích hoạt lại."
             : code === "CONFLICT" && done.kind === "create"
               ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
               : status === 409
@@ -80,11 +81,65 @@ export function saveRefusalMessage(
   );
 }
 
+export function validateAccountForm(
+  editor: FormEditor,
+  access: StaffAccess,
+  password: string,
+  confirmedDisable: boolean,
+): { formError: string; nameProblem?: string | undefined } | null {
+  if (
+    !editor.role ||
+    !access.assignable_roles.some((choice) => choice.value === editor.role)
+  ) {
+    return { formError: "Chọn một vai trò trong danh sách." };
+  }
+  const name = displayNameDraft(editor.displayName);
+  if (name.problem) {
+    return { formError: name.problem, nameProblem: name.problem };
+  }
+  if (editor.kind === "create") {
+    const c = access.constraints;
+    let loginMatches = false;
+    try {
+      loginMatches = new RegExp(c.login_pattern, "u").test(editor.login);
+    } catch {
+      return {
+        formError:
+          "Chưa kiểm tra được tên đăng nhập. Đóng biểu mẫu, tải lại danh sách rồi thử lại. Nếu vẫn lỗi, liên hệ quản trị viên.",
+      };
+    }
+    if (
+      editor.login.length < c.login_min_characters ||
+      editor.login.length > c.login_max_characters ||
+      !loginMatches
+    ) {
+      return {
+        formError: `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
+      };
+    }
+    const count = Array.from(password).length;
+    if (
+      !password.isWellFormed() ||
+      count < c.password_min_characters ||
+      count > c.password_max_characters
+    ) {
+      return {
+        formError: `Mật khẩu cần từ ${String(c.password_min_characters)} đến ${String(c.password_max_characters)} ký tự hợp lệ.`,
+      };
+    }
+  } else if (!editor.active && editor.base.active && !confirmedDisable) {
+    return { formError: "Xác nhận vô hiệu hóa tài khoản trước khi lưu." };
+  }
+  return null;
+}
+
 export function AccountEditorDialog({
   editor,
   access,
   own,
   locked,
+  blocked,
+  stale,
   password,
   visible,
   nameProblem,
@@ -112,6 +167,8 @@ export function AccountEditorDialog({
   access: StaffAccess;
   own: boolean;
   locked: boolean;
+  blocked: boolean;
+  stale: boolean;
   password: string;
   visible: boolean;
   nameProblem: string;
@@ -156,11 +213,12 @@ export function AccountEditorDialog({
           </strong>
         </p>
       )}
+      <AccessNotice blocked={blocked} stale={stale} />
       <form
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          onSubmit();
+          if (!blocked) onSubmit();
         }}
         aria-busy={pending}
       >
@@ -226,8 +284,9 @@ export function AccountEditorDialog({
             id={`${id}-display-help`}
             className="m-0 text-xs text-muted-foreground"
           >
-            Tên mọi người thấy trên màn hình, tối đa 80 ký tự. Để trống thì hiện
-            tên đăng nhập.
+            Tối đa 80 ký tự. Hiện trên nút tài khoản, mục Cài đặt, quản lý tài
+            khoản và hộp thoại Nhắn cho nhân viên; các mục khác vẫn hiện tên
+            đăng nhập. Để trống thì hiện tên đăng nhập.
           </p>
           {/* Always in the page: the problem is announced when the field is left,
               never while typing. */}
@@ -394,9 +453,10 @@ export function AccountEditorDialog({
               <Button
                 type="button"
                 variant="outline"
-                aria-disabled={command.active}
+                disabled={blocked}
+                aria-disabled={command.active || blocked}
                 onClick={() => {
-                  if (!command.active) onRetryCommand();
+                  if (!command.active && !blocked) onRetryCommand();
                 }}
               >
                 {command.active ? "Đang lưu…" : "Thử lại thao tác"}
@@ -415,7 +475,7 @@ export function AccountEditorDialog({
               <Button
                 type="button"
                 variant="outline"
-                disabled={reading}
+                disabled={reading || blocked}
                 onClick={onReloadList}
               >
                 Tải lại danh sách
@@ -424,7 +484,7 @@ export function AccountEditorDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={reading}
+                  disabled={reading || blocked}
                   onClick={onLoadMore}
                 >
                   Tải thêm để tìm tài khoản này
@@ -481,8 +541,8 @@ export function AccountEditorDialog({
           </Button>
           <Button
             type="submit"
-            disabled={conflict || !editor.role}
-            aria-disabled={locked}
+            disabled={conflict || !editor.role || blocked}
+            aria-disabled={locked || blocked}
           >
             {command?.active ? "Đang lưu…" : "Lưu tài khoản"}
           </Button>

@@ -24,19 +24,34 @@ import {
   PolicyIntervalRow,
 } from "./rubric-criterion";
 
-function sumWeights(criteria: readonly Definition["criteria"][number][]): {
-  valid: boolean;
-  total: number;
-} {
-  let total = 0;
-  for (const criterion of criteria) {
-    const raw = criterion.weight.trim();
-    if (raw === "") return { valid: false, total };
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed < 0) return { valid: false, total };
-    total += parsed;
-  }
-  return { valid: true, total };
+/** The decimal syntax the server accepts: no sign, spaces, exponent or spare leading zero. */
+const EXACT_DECIMAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
+
+/** The exact total of the weights, or null while one of them is not an accepted decimal. */
+export function weightTotal(
+  criteria: readonly Definition["criteria"][number][],
+  decimalCharacters: number,
+): string | null {
+  const weights = criteria.map((criterion) => criterion.weight);
+  if (
+    weights.some(
+      (weight) =>
+        weight.length > decimalCharacters || !EXACT_DECIMAL.test(weight),
+    )
+  )
+    return null;
+  const scale = Math.max(
+    0,
+    ...weights.map((weight) => (weight.split(".")[1] ?? "").length),
+  );
+  const total = weights.reduce((sum, weight) => {
+    const [whole = "", fraction = ""] = weight.split(".");
+    return sum + BigInt(whole + fraction.padEnd(scale, "0"));
+  }, 0n);
+  const digits = total.toString().padStart(scale + 1, "0");
+  const fraction = digits.slice(digits.length - scale).replace(/0+$/u, "");
+  const whole = digits.slice(0, digits.length - scale);
+  return scale === 0 || fraction === "" ? whole : `${whole}.${fraction}`;
 }
 
 export function RubricForm({
@@ -94,11 +109,7 @@ export function RubricForm({
     node?.focus();
   }, [intervalCount]);
 
-  const weightSummary = sumWeights(value.criteria);
-  const weightExact =
-    weightSummary.valid && Math.abs(weightSummary.total - 100) < 1e-9;
-  // Nine digits hide float noise and still tell 99.999 from 100.
-  const formattedWeightTotal = String(Number(weightSummary.total.toFixed(9)));
+  const total = weightTotal(value.criteria, bounds.decimal_characters);
 
   return (
     <fieldset
@@ -187,17 +198,24 @@ export function RubricForm({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
-        <p className="m-0 text-sm text-muted-foreground">
-          Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
-          tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm
-          tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức nhân
-          viên đã chấm.
-        </p>
-        <Badge variant={weightExact ? "success" : "warning"}>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="m-0 text-sm text-muted-foreground">
+            Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
+            tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm
+            tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức
+            nhân viên đã chấm.
+          </p>
+          {total === null && (
+            <p className="m-0 text-xs text-muted-foreground">
+              Trọng số phải là số thập phân chính xác không âm, không chứa
+              khoảng trắng hay số 0 đứng đầu thừa (tối đa{" "}
+              {String(bounds.decimal_characters)} ký tự).
+            </p>
+          )}
+        </div>
+        <Badge variant={total === "100" ? "success" : "warning"}>
           Tổng trọng số:{" "}
-          <span className="font-mono tabular-nums">
-            {weightSummary.valid ? `${formattedWeightTotal}/100` : "—/100"}
-          </span>
+          <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
         </Badge>
       </div>
 
