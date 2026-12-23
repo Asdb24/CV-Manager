@@ -9,7 +9,8 @@ import {
   IconUserCheck,
   IconUsers,
 } from "@tabler/icons-react";
-import type { ReportRow, ReportSummary } from "@cv/api-client/report";
+import type { ApplicationStage } from "@cv/api-client/application";
+import type { ReportSummary } from "@cv/api-client/report";
 import type { StaffRoute } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -28,24 +29,15 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import { cn } from "@cv/ui/lib/utils";
+import { stageLabels } from "../applications/commands";
 import { recommendationLabel } from "../format";
 
-type StageKey = ReportRow["stage"];
-
-const STAGE_ORDER: readonly {
-  key: StageKey;
-  label: string;
-  colorVar: string;
-}[] = [
-  { key: "received", label: "Đã nhận", colorVar: "var(--chart-1)" },
-  { key: "evaluating", label: "Đang đánh giá", colorVar: "var(--chart-2)" },
-  { key: "interview", label: "Phỏng vấn", colorVar: "var(--chart-3)" },
-  { key: "hired", label: "Đã tuyển", colorVar: "var(--chart-4)" },
-  {
-    key: "not_continuing",
-    label: "Không tiếp tục",
-    colorVar: "var(--chart-5)",
-  },
+const STAGE_ORDER: readonly { key: ApplicationStage; colorVar: string }[] = [
+  { key: "received", colorVar: "var(--chart-1)" },
+  { key: "evaluating", colorVar: "var(--chart-2)" },
+  { key: "interview", colorVar: "var(--chart-3)" },
+  { key: "hired", colorVar: "var(--chart-4)" },
+  { key: "not_continuing", colorVar: "var(--chart-5)" },
 ];
 
 const RECOMMENDATION_ORDER: readonly {
@@ -248,9 +240,9 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
 
   const totalApps = summary.applications;
   const stageSegments: DonutSegment[] = STAGE_ORDER.map(
-    ({ key, label, colorVar }) => ({
+    ({ key, colorVar }) => ({
       key,
-      label,
+      label: stageLabels[key],
       value: summary.stages[key],
       color: colorVar,
     }),
@@ -331,9 +323,11 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {STAGE_ORDER.map(({ key, label }) => (
+                {STAGE_ORDER.map(({ key }) => (
                   <TableRow key={key}>
-                    <TableCell className="font-semibold">{label}</TableCell>
+                    <TableCell className="font-semibold">
+                      {stageLabels[key]}
+                    </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
                       {summary.stages[key]}
                     </TableCell>

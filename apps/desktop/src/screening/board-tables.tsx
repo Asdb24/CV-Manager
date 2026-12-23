@@ -13,7 +13,11 @@ import { candidateName } from "../applications/blind";
 import { stageLabels } from "../applications/commands";
 import { IntegrityBadge } from "../applications/integrity-badge";
 import { useBlindScoring } from "../applications/review/blind-pane";
-import { formatTimestamp, recommendationLabel } from "../format";
+import {
+  formatTimestamp,
+  RECOMMENDATION_VARIANT,
+  recommendationLabel,
+} from "../format";
 import type { BoardRow } from "./client";
 import {
   bandTitle,
@@ -122,13 +126,7 @@ export function ConfirmedTable({ rows }: { rows: BoardRow[] }) {
               <TableCell className="px-3 py-2">
                 {confirmed && (
                   <Badge
-                    variant={
-                      confirmed.recommendation === "tot"
-                        ? "success"
-                        : confirmed.recommendation === "loai"
-                          ? "destructive"
-                          : "outline"
-                    }
+                    variant={RECOMMENDATION_VARIANT[confirmed.recommendation]}
                   >
                     {recommendationLabel(confirmed.recommendation)}
                   </Badge>

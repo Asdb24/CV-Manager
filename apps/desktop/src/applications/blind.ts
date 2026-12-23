@@ -74,23 +74,20 @@ export function candidateName(
 /** The marker the blind text and redacted quotes use for a hidden part. */
 export const HIDDEN = "[đã ẩn]";
 
-/** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
-function unmarked(text: string): string {
-  return text.replace(/\p{L}/gu, (letter) => {
-    const base = letter
-      .toLowerCase()
-      .replace("đ", "d")
-      .normalize("NFD")
-      .charAt(0);
-    return base.length === letter.length ? base : letter;
-  });
+/** A word without its Vietnamese marks: "Đỗ" -> "Do". */
+function unmarked(word: string): string {
+  return word
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/gu, "d")
+    .replace(/Đ/gu, "D");
 }
 
 /**
  * The text with every occurrence of the candidate's name (any case, any spacing between its
  * words, whole words only; a name of several words also without its marks) replaced by the
- * marker, as the server does (person_names.name_spans). Quotes and facts are the CV's own words:
- * while blind scoring is on, they must not bring back the name the alias stands for.
+ * marker, as the server does (person_names.name_spans). Quotes and facts are the CV's own
+ * words: while blind scoring is on, they must not bring back the name the alias stands for.
  */
 export function withoutName(
   text: string,
@@ -101,23 +98,17 @@ export function withoutName(
   let out = text.normalize("NFC");
   for (const form of forms) {
     const words = form.split(/\s+/u);
-    const fold = words.length > 1 ? unmarked : (part: string) => part;
-    const escaped = words.map((word) =>
-      fold(word).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
-    );
-    const found = fold(out).matchAll(
+    const written = words.map((word) => {
+      const ways = words.length > 1 ? [word, unmarked(word)] : [word];
+      return `(?:${ways.map((way) => way.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("|")})`;
+    });
+    out = out.replace(
       new RegExp(
-        `(?<![\\p{L}\\p{N}\\p{M}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
+        `(?<![\\p{L}\\p{N}\\p{M}])${written.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
         "giu",
       ),
+      HIDDEN,
     );
-    let shown = "";
-    let position = 0;
-    for (const match of found) {
-      shown += out.slice(position, match.index) + HIDDEN;
-      position = match.index + match[0].length;
-    }
-    out = shown + out.slice(position);
   }
   return out;
 }

@@ -18,16 +18,13 @@ import {
 import { formatTimestamp } from "../format";
 import { LevelHeading, type HeadingLevel } from "../heading-level";
 import { focusLost } from "../focus";
-import { factActionLabel } from "../applications/review/draft";
+import {
+  FACT_VALUE_MAX_CHARS,
+  factActionLabel,
+  kindLabel,
+} from "../applications/review/draft";
 import "./style.css";
 
-export const KIND: Record<string, string> = {
-  skill: "Kỹ năng",
-  quantity: "Số lượng",
-  work_period: "Thời gian làm việc",
-  education: "Học vấn",
-  job_text: "Mô tả công việc",
-};
 export const DECISION: Record<string, string> = {
   confirmed: "Đã xác nhận",
   corrected: "Đã sửa",
@@ -451,7 +448,7 @@ export function PdfFactsView({
             >
               <div className="pdf-fact-head">
                 <span className="text-xs font-semibold text-foreground">
-                  {KIND[a.kind] ?? a.kind}
+                  {kindLabel(a.kind)}
                   {a.alias ? ` · ${a.alias}` : ""}
                   {months(a) ? ` · ${months(a)}` : ""}
                 </span>
@@ -499,7 +496,7 @@ export function PdfFactsView({
                           // focus.
                           autoFocus
                           value={value}
-                          maxLength={2000}
+                          maxLength={FACT_VALUE_MAX_CHARS}
                           onChange={(event) => {
                             setValue(event.target.value);
                           }}
@@ -565,7 +562,7 @@ export function PdfFactsView({
                             // three buttons are told apart.
                             aria-label={factActionLabel(
                               label,
-                              KIND[a.kind] ?? a.kind,
+                              kindLabel(a.kind),
                               a.alias ?? a.quote,
                             )}
                             aria-pressed={chosen}

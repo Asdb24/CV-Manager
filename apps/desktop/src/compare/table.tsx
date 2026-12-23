@@ -7,21 +7,23 @@ import {
   BlindNameProvider,
   useRedact,
 } from "../applications/review/blind-pane";
-import { mandatoryText } from "../applications/review/criterion-row";
 import { totalLabel, type Criterion } from "../applications/review/draft";
 import { FactChips } from "../applications/review/fact-chips";
 import {
   missingSourceText,
   MISSING_UPLOAD,
 } from "../applications/review/quote-pdf";
+import {
+  confirmedRecord,
+  mandatoryRule,
+} from "../applications/review/report-model";
 import { CvPageTarget, type CvPageRequest } from "../documents/page-target";
-import { recommendationLabel } from "../format";
+import { RECOMMENDATION_VARIANT, recommendationLabel } from "../format";
 import {
   aiItem,
   compareHash,
   confirmedFacts,
   confirmedLevel,
-  confirmedRecord,
   levelSpread,
   MIN_COMPARED,
   RUBRIC_MISMATCH,
@@ -142,15 +144,7 @@ function CandidateHead({ column }: { column: Column }) {
       </span>
       {record ? (
         <Badge
-          variant={
-            record.recommendation === "tot"
-              ? "success"
-              : record.recommendation === "loai"
-                ? "destructive"
-                : record.recommendation === "pending"
-                  ? "warning"
-                  : "accent"
-          }
+          variant={RECOMMENDATION_VARIANT[record.recommendation]}
           className="mt-1.5 !inline-flex"
         >
           {recommendationLabel(record.recommendation)}
@@ -389,7 +383,7 @@ export function CompareTable({
         </thead>
         <tbody>
           {criteria.map((criterion) => {
-            const mandatory = mandatoryText(criterion);
+            const mandatory = mandatoryRule(criterion);
             const spread = spreads.get(criterion.key) ?? null;
             const wide = widest.has(criterion.key);
             return (

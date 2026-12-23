@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import { MANDATORY_RULE_LABELS } from "../applications/review/report-model";
 import { formatTimestamp } from "../format";
 
 export const AI_DISCLAIMER_VI = "AI chưa được kiểm định độc lập";
@@ -45,10 +46,6 @@ const VERSIONS_ERR =
   "Chưa đọc được danh sách phiên bản bộ tiêu chí. Kiểm tra kết nối rồi thử lại.";
 const REPORT_ERR =
   "Chưa đọc được số liệu sức khỏe bộ tiêu chí. Kiểm tra kết nối rồi thử lại.";
-const MANDATORY_LABELS: Record<"minimum_level" | "evidence_present", string> = {
-  minimum_level: " · Bắt buộc đạt mức tối thiểu",
-  evidence_present: " · Bắt buộc có bằng chứng",
-};
 
 export type RubricVersionChoice = {
   id: string;
@@ -479,7 +476,13 @@ function RubricHealthBody(p: {
           <TableBody>
             {report.criteria.map((row, i) => {
               const w = row.weight.trim();
-              const meta = `${w ? `Trọng số ${w.replace(".", ",")}%` : "Chưa khai báo trọng số"}${row.mandatory_kind ? MANDATORY_LABELS[row.mandatory_kind] : ""}`;
+              const weightMeta = w
+                ? `Trọng số ${w.replace(".", ",")}%`
+                : "Chưa khai báo trọng số";
+              const mandatoryMeta = row.mandatory_kind
+                ? ` · ${MANDATORY_RULE_LABELS[row.mandatory_kind]}`
+                : "";
+              const meta = `${weightMeta}${mandatoryMeta}`;
               return (
                 <TableRow key={`${row.criterion_key}-${String(i)}`}>
                   <TableHead

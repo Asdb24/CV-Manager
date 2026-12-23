@@ -27,6 +27,7 @@ import {
 } from "./draft";
 import { FactChips } from "./fact-chips";
 import { LevelSegments } from "./level-segments";
+import { mandatoryRule } from "./report-model";
 import type { AiProposalState } from "./use-ai-proposal";
 import type { AssessmentDraft } from "./use-assessment-draft";
 import { useRedact } from "./blind-pane";
@@ -49,14 +50,6 @@ const QUOTE_KIND_LABELS: Record<AiQuoteKind, string> = {
   CONTEXTUAL: "Có ngữ cảnh",
   SUPPORTED: "Có sản phẩm/kết quả",
 };
-
-/** The mandatory rule of a criterion in words, or null when it has none. */
-export function mandatoryText(criterion: Criterion) {
-  if (!criterion.mandatory) return null;
-  return criterion.mandatory.kind === "minimum_level"
-    ? "Bắt buộc tối thiểu mức " + String(criterion.mandatory.level)
-    : "Bắt buộc có căn cứ trong CV";
-}
 
 /** The AI's reading of one criterion: status, explanation, keywords and quotes. */
 function AiExplanation({
@@ -173,7 +166,7 @@ export function CriterionRow({
   const cap = levelCap(context, value.facts);
   const anchor = criterion.levels.find((l) => l.level === value.level);
   const busy = !editable || review.saving;
-  const mandatory = mandatoryText(criterion);
+  const mandatory = mandatoryRule(criterion);
   const hint = review.hints[criterion.key];
 
   // The proposal shown now, which may be newer than the one applied to the draft.

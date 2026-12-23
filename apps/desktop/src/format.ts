@@ -1,3 +1,6 @@
+import type { AiJobState, AssessmentRecord } from "@cv/api-client/assessment";
+import type { BadgeProps } from "@cv/ui/components/ui/badge";
+
 const calendarDate = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
@@ -103,6 +106,23 @@ export function recommendationLabel(value: string): string {
   if (value === "pending") return "Chờ bổ sung";
   return "Chưa xác định";
 }
+
+export type Recommendation = AssessmentRecord["recommendation"];
+export type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+export const RECOMMENDATION_VARIANT: Record<Recommendation, BadgeVariant> = {
+  tot: "success",
+  xem_xet: "accent",
+  loai: "destructive",
+  pending: "warning",
+};
+
+export const AI_JOB_STATE_LABELS: Record<AiJobState, string> = {
+  queued: "AI đang chờ",
+  running: "AI đang chạy",
+  completed: "Có đề xuất AI",
+  failed: "AI lỗi",
+};
 
 /** Privacy-policy ownership labels do not describe staff session authority. */
 export function policyOwnerRoleLabel(value: string): string {

@@ -14,24 +14,15 @@ import {
 } from "@cv/ui/components/ui/table";
 import { candidateName } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
-import { recommendationLabel } from "../format";
+import { MANDATORY_STATE_LABELS } from "../applications/review/report-model";
+import {
+  AI_JOB_STATE_LABELS,
+  RECOMMENDATION_VARIANT,
+  recommendationLabel,
+} from "../format";
 
 export const SORT_CAPTION = "Sắp xếp theo tổng điểm đã chấm";
 export const INSUFFICIENT_GROUP = "Chưa đủ dữ liệu";
-
-const MANDATORY: Record<string, string> = {
-  pass: "Đạt",
-  fail: "Chưa đạt",
-  unknown: "Chưa rõ",
-  not_required: "Không yêu cầu",
-};
-
-const AI_STATE: Record<string, string> = {
-  queued: "AI đang chờ",
-  running: "AI đang chạy",
-  completed: "Có đề xuất AI",
-  failed: "AI lỗi",
-};
 
 const points = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
@@ -48,28 +39,14 @@ function recommendation(row: ReportRow) {
   if (!row.assessment)
     return <span className="text-sm text-muted-foreground">Chưa đánh giá</span>;
   const value = row.assessment.recommendation;
-  const mandatory = MANDATORY[row.assessment.mandatory] ?? "";
   return (
     <span className="flex flex-col items-start gap-1">
-      <Badge
-        variant={
-          value === "tot"
-            ? "success"
-            : value === "loai"
-              ? "destructive"
-              : value === "pending"
-                ? "warning"
-                : "accent"
-        }
-        className="report-badge"
-      >
+      <Badge variant={RECOMMENDATION_VARIANT[value]} className="report-badge">
         {recommendationLabel(value)}
       </Badge>
-      {mandatory && (
-        <small className="block text-xs leading-snug text-muted-foreground">
-          Bắt buộc: {mandatory}
-        </small>
-      )}
+      <small className="block text-xs leading-snug text-muted-foreground">
+        Bắt buộc: {MANDATORY_STATE_LABELS[row.assessment.mandatory]}
+      </small>
     </span>
   );
 }
@@ -91,7 +68,7 @@ function aiChip(row: ReportRow) {
                 : "secondary"
           }
         >
-          {AI_STATE[state] ?? state}
+          {AI_JOB_STATE_LABELS[state]}
         </Badge>
       )}
       {used && (
