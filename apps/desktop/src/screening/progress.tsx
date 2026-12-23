@@ -14,6 +14,7 @@ import {
 } from "@cv/ui/components/ui/table";
 import { blindAlias } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { midSentence } from "../format";
 import {
   intakeSteps,
   parked,
@@ -42,7 +43,7 @@ function statusText(row: IntakeRow): string {
     case "done":
       return "Xong";
     case "running":
-      return `Đang ${stepLabels[row.step].toLocaleLowerCase("vi")}…`;
+      return `Đang ${midSentence(stepLabels[row.step])}…`;
     case "failed":
       return row.failure?.message ?? "Chưa xong";
     case "waiting":
@@ -50,7 +51,7 @@ function statusText(row: IntakeRow): string {
         return "Chờ lượt AI cũ của hồ sơ này chạy xong, các CV khác vẫn tiếp tục";
       }
       return row.failure === null && row.step !== "candidate"
-        ? `Chờ ${stepLabels[row.step].toLocaleLowerCase("vi")}`
+        ? `Chờ ${midSentence(stepLabels[row.step])}`
         : "Đang chờ";
   }
 }

@@ -1,6 +1,6 @@
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { normalizeParagraph, paragraphLength } from "../format";
+import { midSentence, normalizeParagraph, paragraphLength } from "../format";
 import { describeRestore } from "../restore-summary";
 import {
   hasRestoreSummary,
@@ -256,7 +256,7 @@ export function describeCandidateSuccess(
   }
   if (kind === "create") return "Đã tạo ứng viên.";
   if (kind === "edit") return "Đã lưu hiệu chỉnh ứng viên.";
-  return `Đã ghi nhận: ${actionLabels[kind].toLocaleLowerCase("vi")}.`;
+  return `Đã ghi nhận: ${midSentence(actionLabels[kind])}.`;
 }
 
 export function isRetryableCandidateError(

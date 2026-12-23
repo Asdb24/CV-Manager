@@ -7,6 +7,7 @@ import type {
 } from "./client";
 import {
   localDateTimeOf,
+  midSentence,
   normalizeParagraph,
   zonedTimestampOf,
 } from "../format";
@@ -114,7 +115,7 @@ export function missingChoices(
       errors.push({
         field: `${kind}_policy_id`,
         code: "FIELD_REQUIRED",
-        message: `Chọn ${policyLabels[kind].toLocaleLowerCase("vi")}.`,
+        message: `Chọn ${midSentence(policyLabels[kind])}.`,
       });
   }
   if (!draft.consent_expires_at)

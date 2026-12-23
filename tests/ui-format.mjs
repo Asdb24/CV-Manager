@@ -6,6 +6,7 @@ import {
   formatDate,
   formatTimestamp,
   localDateOf,
+  midSentence,
   normalizeParagraph,
   policyOwnerRoleLabel,
   staffRoleLabel,
@@ -171,4 +172,9 @@ test("normalizeParagraph collapses runs of whitespace and line breaks into one t
   assert.equal(withEmoji, "Ứng viên 😀 đạt");
   assert.equal(Array.from(withEmoji).length, 14);
   assert.equal(withEmoji.length, 15);
+});
+
+test("a label inside a sentence keeps its abbreviations", () => {
+  assert.equal(midSentence("Tải CV lên"), "tải CV lên");
+  assert.equal(midSentence("Đọc nội dung CV"), "đọc nội dung CV");
 });

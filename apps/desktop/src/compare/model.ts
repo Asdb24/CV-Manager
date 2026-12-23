@@ -7,6 +7,7 @@ import type {
 } from "@cv/api-client/assessment";
 import type { ReportRow } from "@cv/api-client/report";
 import { confirmedRecord } from "../applications/review/report-model";
+import { midSentence } from "../format";
 
 export const MIN_COMPARED = 2;
 export const MAX_COMPARED = 4;
@@ -75,7 +76,7 @@ export function selectionBlock(
 
 /** What the comparison bar says when a row that cannot join is ticked: the reason in view. */
 export function refusalText(block: string): string {
-  return `Không chọn được hồ sơ này: ${block.charAt(0).toLocaleLowerCase("vi")}${block.slice(1)}.`;
+  return `Không chọn được hồ sơ này: ${midSentence(block)}.`;
 }
 
 /** Applications grouped by the rubric version their assessment context is pinned to. */

@@ -6,7 +6,9 @@ import test from "node:test";
 registerHooks({
   resolve: (specifier, context, next) =>
     next(
-      /^\.{1,2}\/.*\/[\w-]+$/u.test(specifier) ? `${specifier}.ts` : specifier,
+      /^\.{1,2}\/(?:.*\/)?[\w-]+$/u.test(specifier)
+        ? `${specifier}.ts`
+        : specifier,
       context,
     ),
 });

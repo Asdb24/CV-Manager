@@ -151,3 +151,8 @@ export function normalizeParagraph(value: string): string {
 export function paragraphLength(value: string): number {
   return Array.from(normalizeParagraph(value)).length;
 }
+
+/** A label inside a sentence: only its first letter changes, so "Tải CV lên" keeps "CV". */
+export function midSentence(label: string): string {
+  return label.charAt(0).toLocaleLowerCase("vi") + label.slice(1);
+}
