@@ -255,7 +255,7 @@
     "apps/api/migrations/versions/0064_password_change.sql": "8a850c0ad2bdf18cdfd5ec1804606e9c16f21acfc2c75cc25c5959977e506d19",
     "apps/api/migrations/versions/0064_password_change_down.sql": "1a827cc0c2cdd9fbbe90ddd0bb0cfb759079864d72af2e8b2af8847ddba740c3",
     "apps/api/migrations/versions/0065_audit_repairs.py": "152a279ddf63d73420f4fa9a3347ff1a3012cb851931f1ba8cf44f46d678693f",
-    "apps/api/migrations/versions/0065_audit_repairs.sql": "77566dd6bb912e2c679ddc04e60e03227fa21b42e26fa43a5a23cc456d79e33e",
+    "apps/api/migrations/versions/0065_audit_repairs.sql": "357f6eace7a17536a4e679a1b07d1d21a0df227af413a1820f124e09ff2a644e",
     "apps/api/migrations/versions/0065_audit_repairs_down.sql": "a64bd0032cbd9ef2a50d5b910c5dd5ee15a37de176090f50f48728fff88d4b80"
   },
   "head": "0065_audit_repairs",
