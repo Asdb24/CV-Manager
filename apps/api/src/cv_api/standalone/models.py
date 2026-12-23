@@ -96,9 +96,20 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
     items = []
     for model in manifest(layout):
         path = layout.models / model.file
-        present = path.is_file() and not path.is_symlink() and path.stat().st_size == model.bytes
-        valid = present and (not verify or digest(path) == model.sha256)
+        info: os.stat_result | None = None
+        try:
+            if path.is_file() and not path.is_symlink():
+                info = path.stat()
+        except OSError:
+            info = None
+        present = info is not None
+        sized = info is not None and info.st_size == model.bytes
+        valid = sized and (not verify or digest(path) == model.sha256)
         partial = layout.models / (model.file + ".part")
+        try:
+            partial_bytes = partial.stat().st_size if partial.is_file() else 0
+        except OSError:
+            partial_bytes = 0
         items.append(
             {
                 "role": model.role,
@@ -108,7 +119,8 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
                 "revision": model.revision,
                 "license": model.license,
                 "state": "ready" if valid else ("damaged" if present else "missing"),
-                "partial_bytes": partial.stat().st_size if partial.is_file() else 0,
+                "partial_bytes": partial_bytes,
+                "modified_ns": str(info.st_mtime_ns) if info is not None else None,
             }
         )
     return {"models": items, "folder": str(layout.models)}

@@ -27,6 +27,9 @@ RatingSource = Literal["staff", "ai_confirmed", "ai_overridden"]
 
 # Extraction kinds that describe work actually done, as opposed to a listed skill or degree.
 EXPERIENCE_KINDS = ("quantity", "work_period", "job_text")
+# Maximum reviewed CV facts a single criterion rating may cite.
+EVIDENCE_PER_CRITERION_MAX = 20
+EvidenceIds = Annotated[list[UUID], Field(max_length=EVIDENCE_PER_CRITERION_MAX)]
 
 
 class EvidencePolicy(ClosedModel):
@@ -59,7 +62,7 @@ class RatingInput(ClosedModel):
     evidence_confirmed: StrictBool = False
     # Reviewed CV facts (fact review ids) the rating rests on. When the candidate has any
     # usable reviewed fact, a 1-5 level must cite at least one.
-    evidence: Annotated[list[UUID], Field(max_length=20)] = Field(default_factory=list)
+    evidence: EvidenceIds = Field(default_factory=list)
     # Why the rater left the AI level. Required exactly when a proposal is given and this
     # level differs from it; the database derives the rating's source and enforces this.
     override_reason: str | None = None

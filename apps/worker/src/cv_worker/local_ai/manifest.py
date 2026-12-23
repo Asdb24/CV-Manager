@@ -342,12 +342,20 @@ def check(
     )
 
 
+def _identity_now(path: Path) -> FileIdentity | None:
+    try:
+        return _identity(path.stat())
+    except OSError:
+        return None
+
+
 class LocalAIReadiness:
     """`check` for readiness without blocking a request thread on hashing.
 
-    Each call runs the cheap checks inline. Hashing runs on one background thread; until its
-    first result the state is CHECKING, afterwards the last full result is reported. A cheap
-    failure (a file removed or resized) is reported at once."""
+    Each call runs the cheap checks inline and reports a cheap failure (a file removed or
+    resized) at once. Hashing runs on one background thread. Its result counts only for the
+    files it read, by their identity: until there is one for the files as they are now, the
+    state is CHECKING."""
 
     def __init__(
         self,
@@ -365,7 +373,7 @@ class LocalAIReadiness:
         self._keys = tuple(keys)
         self._lock = threading.Lock()
         self._worker: threading.Thread | None = None
-        self._hashed: Verification | None = None
+        self._hashed: tuple[tuple[FileIdentity | None, ...], Verification] | None = None
 
     def _check(self, *, hashes: bool) -> Verification:
         return check(
@@ -377,15 +385,32 @@ class LocalAIReadiness:
             keys=self._keys,
         )
 
+    def _identities(self) -> tuple[FileIdentity | None, ...]:
+        """The files a check reads, as they are on disk now."""
+        if self._manifest is None:
+            return ()
+        roots = self._settings.dependencies
+        return tuple(
+            _identity_now(
+                Path(roots.runtime_root if asset.role == AssetRole.RUNTIME else roots.model_root)
+                / asset.path
+            )
+            for asset in self._manifest.assets
+            if asset.role == AssetRole.RUNTIME or asset.role.value in self._keys
+        )
+
     def _hash(self) -> None:
+        before = self._identities()
         result = self._check(hashes=True)
-        with self._lock:
-            self._hashed = result
+        if self._identities() == before:
+            with self._lock:
+                self._hashed = (before, result)
 
     def current(self) -> Verification:
         quick = self._check(hashes=False)
         if quick.state != VerificationState.READY:
             return quick
+        present = self._identities()
         with self._lock:
             if self._worker is None or not self._worker.is_alive():
                 self._worker = threading.Thread(
@@ -393,4 +418,6 @@ class LocalAIReadiness:
                 )
                 self._worker.start()
             hashed = self._hashed
-        return hashed if hashed is not None else Verification(state=VerificationState.CHECKING)
+        if hashed is None or hashed[0] != present:
+            return Verification(state=VerificationState.CHECKING)
+        return hashed[1]

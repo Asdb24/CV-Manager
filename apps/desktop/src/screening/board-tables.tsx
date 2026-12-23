@@ -343,6 +343,7 @@ export function PendingTable({
             // The queue reads a CV once; after a failed reading it waits for staff too.
             const read =
               unread &&
+              row.document.document_id !== null &&
               (byHand ||
                 (canWrite &&
                   !intakeActive &&

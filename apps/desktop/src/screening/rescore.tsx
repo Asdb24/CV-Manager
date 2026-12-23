@@ -214,11 +214,14 @@ export function useRunAiQueue({
   session,
   board,
   active,
+  working = null,
   onQueued,
 }: {
   session: MemorySessionState;
   board: ScreeningBoard | null;
   active: boolean;
+  /** An application staff are acting on directly; the queue leaves it alone until done. */
+  working?: string | null;
   onQueued: () => void;
 }): {
   waiting: number;
@@ -226,8 +229,8 @@ export function useRunAiQueue({
   paused: string | null;
   failures: ReadonlyMap<string, string>;
   resume: () => void;
-  /** Try one set-aside row again; a CV whose reading failed is read again. */
-  retry: (row: BoardRow) => void;
+  /** Record that staff read this row's CV directly, without unpausing the queue. */
+  noteRead: (applicationId: string) => void;
 } {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
@@ -262,6 +265,7 @@ export function useRunAiQueue({
       parked.current.get(item.application_id) ?? 0;
     const open = board.items.filter(
       (item) =>
+        item.application_id !== working &&
         !failures.has(item.application_id) &&
         (needsRunAi(item) ||
           (readableNow(item, rereading.current.has(item.application_id)) &&
@@ -339,7 +343,7 @@ export function useRunAiQueue({
         settle(null);
       }, settle);
     }
-  }, [session, board, active, paused, failures, turn]);
+  }, [session, board, active, working, paused, failures, turn]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board
@@ -363,14 +367,12 @@ export function useRunAiQueue({
       setFailures(new Map());
       setPaused(null);
     },
-    retry: (row) => {
-      const applicationId = row.application_id;
+    noteRead: (applicationId) => {
       parked.current.delete(applicationId);
-      read.current.delete(applicationId);
-      if (awaitsReading(row) || row.document.extraction === "failed") {
-        rereading.current.add(applicationId);
-      }
+      read.current.add(applicationId);
+      rereading.current.delete(applicationId);
       setFailures((previous) => {
+        if (!previous.has(applicationId)) return previous;
         const next = new Map(previous);
         next.delete(applicationId);
         return next;

@@ -66,6 +66,7 @@ import {
 import { ReportRepository } from "@cv/api-client/report";
 import { useQuickSearch } from "./use-quick-search";
 import { useShellAccess } from "./use-shell-access";
+import { UnsavedDraftProvider, useGuardedRoute } from "./unsaved-guard";
 
 const configuration = clientConfiguration();
 const developmentBuild = developmentProfile(configuration);
@@ -121,14 +122,17 @@ function parseRoute(hash: string): Navigation {
     supportThreadId: named === "support" ? id : null,
   };
 }
-function readRoute(): Navigation {
-  return parseRoute(window.location.hash);
-}
 function companyHash(page: "companies" | "positions", id: string | null) {
   return id ? `${page}/${encodeURIComponent(id)}` : page;
 }
 function candidateHash(id: string | null) {
   return id ? `candidates/${encodeURIComponent(id)}` : "candidates";
+}
+/** After the next paint, when the new screen's heading is there. */
+function focusHeading() {
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>("main h1")?.focus(),
+  );
 }
 function ActiveShell() {
   useSyncExternalStore(access.subscribe, access.snapshot);
@@ -137,7 +141,9 @@ function ActiveShell() {
       session={access.session}
       progressIntervalMs={configuration.company_ui.session_recheck_ms}
     >
-      <Shell />
+      <UnsavedDraftProvider>
+        <Shell />
+      </UnsavedDraftProvider>
     </PdfUploads>
   );
 }
@@ -145,7 +151,11 @@ function Shell() {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
   const { resolvedTheme, updatePreferences } = useDisplayPreferences();
   const blindOn = useBlindScoring();
-  const [navigation, setNavigation] = useState(readRoute);
+  const {
+    route: navigation,
+    open: openRoute,
+    replace: replaceRoute,
+  } = useGuardedRoute(parseRoute);
   const [positionRequest, setPositionRequest] =
     useState<PositionOpenRequest | null>(null);
   const clearPositionRequest = useCallback(() => {
@@ -174,13 +184,6 @@ function Shell() {
 
   useEffect(() => {
     void access.initialize();
-    const change = () => {
-      setNavigation(readRoute());
-    };
-    window.addEventListener("hashchange", change);
-    return () => {
-      window.removeEventListener("hashchange", change);
-    };
   }, []);
 
   const passwordChangeRequired = Boolean(
@@ -217,15 +220,10 @@ function Shell() {
     }
     if (previousSession.current && !sessionId) {
       setFirstRunModels(false);
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search,
-      );
-      setNavigation(readRoute());
+      replaceRoute("");
     }
     previousSession.current = sessionId;
-  }, [sessionId]);
+  }, [sessionId, replaceRoute]);
   useEffect(() => {
     if (!passwordChangeRequired) return;
     setPasswordDialogOpen(false);
@@ -248,27 +246,22 @@ function Shell() {
       })
     ) {
       setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
-      go("overview");
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>("main h1")?.focus(),
-      );
+      go("overview", focusHeading);
     }
   }, [sessionId, passwordChangeRequired]);
   useEffect(() => {
     if (page !== "settings") setPasswordDialogOpen(false);
   }, [page]);
 
-  function go(hash: string) {
-    setFirstRunModels(false);
-    if (window.location.hash !== `#${hash}`) window.location.hash = hash;
-    setNavigation(parseRoute(hash));
+  function go(route: string, then?: () => void) {
+    openRoute(route, () => {
+      setFirstRunModels(false);
+      then?.();
+    });
   }
   function navigate(next: StaffRoute) {
     if (passwordChangeRequired) return;
-    go(next);
-    requestAnimationFrame(() =>
-      document.querySelector<HTMLElement>("main h1")?.focus(),
-    );
+    go(next, focusHeading);
   }
   function selectCompany(id: string | null) {
     go(
@@ -287,10 +280,7 @@ function Shell() {
   ) {
     const hash = id ? `support/${encodeURIComponent(id)}` : "support";
     if (options?.replace) {
-      if (window.location.hash !== `#${hash}`) {
-        window.history.replaceState(null, "", `#${hash}`);
-      }
-      setNavigation(parseRoute(hash));
+      replaceRoute(hash);
       return;
     }
     go(hash);
@@ -325,8 +315,9 @@ function Shell() {
         go(candidateHash(candidateId));
       },
       openPosition: (companyId, positionId) => {
-        go(companyHash("positions", companyId));
-        setPositionRequest({ companyId, positionId });
+        go(companyHash("positions", companyId), () => {
+          setPositionRequest({ companyId, positionId });
+        });
       },
       openCompany: (companyId) => {
         go(companyHash("companies", companyId));
@@ -482,10 +473,7 @@ function Shell() {
             )
               return;
             setPasswordChangedNotice(PASSWORD_CHANGE_SUCCESS);
-            go("overview");
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLElement>("main h1")?.focus(),
-            );
+            go("overview", focusHeading);
           }}
           onLogout={() => {
             void access.logout();
@@ -562,9 +550,7 @@ function Shell() {
               <FirstRunModels
                 onContinue={() => {
                   setFirstRunModels(false);
-                  requestAnimationFrame(() =>
-                    document.querySelector<HTMLElement>("main h1")?.focus(),
-                  );
+                  focusHeading();
                 }}
               />
             ) : (

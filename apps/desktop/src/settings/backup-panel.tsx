@@ -32,6 +32,13 @@ import {
   type KnownBackup,
 } from "./backup";
 
+type StatusApply = {
+  backup: boolean;
+  lastBackup: boolean;
+  inspect: boolean;
+  lastInspect: boolean;
+};
+
 /**
  * Admin settings of an installed copy: back up to a folder, and restore a backup in place.
  * A backup runs in the background while everyone keeps working. A restore is only asked for
@@ -69,47 +76,72 @@ export function BackupPanel() {
   // older than what that end brought, so it neither replaces the list nor marks the screen
   // busy again.
   const ended = useRef(0);
+  // Backup starts and completions on this screen: an earlier status reply cannot overwrite
+  // what the user just started or saw fail.
+  const backupOp = useRef(0);
+  // Folder checks and restore requests on this screen: an earlier status reply or poll
+  // cannot overwrite what the user just asked for.
+  const inspectOp = useRef(0);
   // Whether the first status has been read; only it brings back what this screen missed.
   const opened = useRef(false);
+  const goneRef = useRef(false);
 
-  const apply = useCallback((next: BackupStatus, first: boolean) => {
+  const apply = useCallback((next: BackupStatus, scope: StatusApply) => {
     setKnown(next.backups);
     // The newest backup's place is offered again.
     const newest = next.backups[next.backups.length - 1];
     if (newest) setFolder((typed) => typed || parentFolder(newest.folder));
-    if (next.busy) {
-      // A backup started on an earlier visit is still running: its stage, and Stop.
-      setBusy(true);
-      if (next.progress) setProgress((seen) => seen ?? next.progress);
-    } else if (first && next.last) {
-      // It ended while this screen was closed: say how.
-      const outcome = doneOutcome(next.last);
-      setMade(outcome.made);
-      setMessage(outcome.message);
+    if (scope.backup) {
+      if (next.busy) {
+        // A backup started on an earlier visit is still running: its stage, and Stop.
+        setBusy(true);
+        setMessage("");
+        if (next.progress) setProgress((seen) => seen ?? next.progress);
+      } else if (scope.lastBackup && next.last) {
+        // It ended while this screen was closed: say how.
+        const outcome = doneOutcome(next.last);
+        setMade(outcome.made);
+        setMessage(outcome.message);
+      }
     }
-    if (next.checking) {
-      const checkingFolder = next.checking;
-      setChecking(true);
-      setWaitingCheck(true);
-      setSource((typed) => typed || checkingFolder);
-    } else if (next.inspection && first) {
-      const record = next.inspection;
-      const outcome = inspectionOutcome(record);
-      setSource((typed) => typed || record.folder);
-      setFound(outcome.found);
-      setRestoreMessage(outcome.message);
+    if (scope.inspect) {
+      if (next.checking) {
+        const checkingFolder = next.checking;
+        setChecking(true);
+        setWaitingCheck(true);
+        setSource((typed) => typed || checkingFolder);
+      } else if (scope.lastInspect && next.inspection) {
+        const record = next.inspection;
+        const outcome = inspectionOutcome(record);
+        setSource((typed) => typed || record.folder);
+        setFound(outcome.found);
+        setRestoreMessage(outcome.message);
+      }
     }
   }, []);
 
   const refresh = useCallback(async () => {
-    const before = ended.current;
+    const beforeEnded = ended.current;
+    const beforeBackup = backupOp.current;
+    const beforeInspect = inspectOp.current;
     const first = !opened.current;
     try {
       const next = await backupClient.status();
-      if (ended.current !== before) return;
+      if (goneRef.current || ended.current !== beforeEnded) return;
       opened.current = true;
-      apply(next, first);
+      apply(next, {
+        backup: backupOp.current === beforeBackup,
+        lastBackup: first && beforeBackup === 0,
+        inspect: beforeInspect === 0 && inspectOp.current === 0,
+        lastInspect: first,
+      });
     } catch (error) {
+      if (
+        goneRef.current ||
+        ended.current !== beforeEnded ||
+        backupOp.current !== beforeBackup
+      )
+        return;
       setMessage(backupMessage((error as Error).message));
     }
   }, [apply]);
@@ -117,16 +149,24 @@ export function BackupPanel() {
   useEffect(() => {
     let stop: (() => void) | undefined;
     let gone = false;
+    goneRef.current = false;
     void backupClient
-      .listen(setProgress, (done) => {
-        ended.current += 1;
-        setBusy(false);
-        setProgress(null);
-        const outcome = doneOutcome(done);
-        setMade(outcome.made);
-        setMessage(outcome.message);
-        void refresh();
-      })
+      .listen(
+        (nextProgress) => {
+          if (!gone) setProgress(nextProgress);
+        },
+        (done) => {
+          if (gone) return;
+          ended.current += 1;
+          backupOp.current += 1;
+          setBusy(false);
+          setProgress(null);
+          const outcome = doneOutcome(done);
+          setMade(outcome.made);
+          setMessage(outcome.message);
+          void refresh();
+        },
+      )
       .then((unlisten) => {
         if (gone) {
           unlisten();
@@ -138,6 +178,7 @@ export function BackupPanel() {
       });
     return () => {
       gone = true;
+      goneRef.current = true;
       stop?.();
     };
   }, [refresh]);
@@ -145,10 +186,18 @@ export function BackupPanel() {
   // A check started on an earlier visit has no answer for this screen: ask until it ends.
   useEffect(() => {
     if (!waitingCheck) return;
+    let cancelled = false;
     const timer = setInterval(() => {
+      const beforeInspect = inspectOp.current;
       void backupClient
         .status()
         .then((next) => {
+          if (
+            cancelled ||
+            goneRef.current ||
+            inspectOp.current !== beforeInspect
+          )
+            return;
           if (next.checking) return;
           setWaitingCheck(false);
           setChecking(false);
@@ -161,11 +210,14 @@ export function BackupPanel() {
         .catch(() => undefined);
     }, 2000);
     return () => {
+      cancelled = true;
       clearInterval(timer);
     };
   }, [waitingCheck]);
 
   async function begin() {
+    backupOp.current += 1;
+    const op = backupOp.current;
     setMessage("");
     setMade(null);
     setBusy(true);
@@ -174,6 +226,7 @@ export function BackupPanel() {
     try {
       await backupClient.create(folder.trim());
     } catch (error) {
+      if (goneRef.current || backupOp.current !== op) return;
       const code = (error as Error).message;
       // Already running (started on an earlier visit): its progress and its end still come.
       if (code !== "BACKUP_BUSY") setBusy(false);
@@ -182,29 +235,38 @@ export function BackupPanel() {
   }
 
   async function check() {
+    inspectOp.current += 1;
+    const op = inspectOp.current;
+    setWaitingCheck(false);
     setRestoreMessage("");
     setFound(null);
     setChecking(true);
     restoreStatus.current?.focus();
     try {
       const inspection = await backupClient.inspect(source.trim(), true);
+      if (goneRef.current || inspectOp.current !== op) return;
       setFound(inspection.backups);
       if (inspection.backups.length === 0)
         setRestoreMessage("Không tìm thấy bản sao lưu trong thư mục này.");
     } catch (error) {
+      if (goneRef.current || inspectOp.current !== op) return;
       setRestoreMessage(backupMessage((error as Error).message));
     } finally {
-      setChecking(false);
+      if (!goneRef.current && inspectOp.current === op) setChecking(false);
     }
   }
 
   async function restore(item: FoundBackup) {
+    inspectOp.current += 1;
+    const op = inspectOp.current;
     setRestoreMessage("");
     setRestoring(true);
     try {
       await backupClient.restore(item.folder);
+      if (goneRef.current || inspectOp.current !== op) return;
       setRestoreMessage("Đang đóng ứng dụng để khôi phục…");
     } catch (error) {
+      if (goneRef.current || inspectOp.current !== op) return;
       setRestoreMessage(backupMessage((error as Error).message));
       setRestoring(false);
     }
@@ -328,7 +390,7 @@ export function BackupPanel() {
               <div
                 role="status"
                 aria-live="polite"
-                className="text-sm text-foreground"
+                className="space-y-1.5 text-sm text-foreground"
               >
                 {busy && (
                   <p className="m-0 font-medium">
@@ -345,7 +407,7 @@ export function BackupPanel() {
                     CV.
                   </p>
                 )}
-                {!busy && message && (
+                {message && (
                   <p className="m-0 rounded-[var(--radius)] border border-border bg-muted/50 px-3.5 py-2.5 font-medium">
                     {message}
                   </p>

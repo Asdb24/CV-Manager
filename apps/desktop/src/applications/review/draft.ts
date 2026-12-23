@@ -30,6 +30,9 @@ export const EMPTY_ENTRY: DraftEntry = {
 /** Recorded for a level that differs from the AI proposal when no reason was typed. */
 export const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
 
+/** Maximum reviewed CV facts a single criterion rating may cite; matches RatingInput. */
+export const EVIDENCE_PER_CRITERION_MAX = 20;
+
 export type FactKind = Exclude<
   FactView["assertion"]["kind"],
   "contact" | "private"
@@ -231,12 +234,16 @@ export function withFacts(
   entry: DraftEntry,
   facts: string[],
 ): DraftEntry {
+  const limited = Array.from(new Set(facts)).slice(
+    0,
+    EVIDENCE_PER_CRITERION_MAX,
+  );
   return {
     ...entry,
-    facts,
+    facts: limited,
     level:
-      facts.length > 0 && entry.level !== null
-        ? Math.min(entry.level, levelCap(context, facts))
+      limited.length > 0 && entry.level !== null
+        ? Math.min(entry.level, levelCap(context, limited))
         : null,
   };
 }
@@ -272,10 +279,11 @@ export function applyProposal(
       continue;
     }
     const suggested = item.suggested_review_ids.filter((id) => usable.has(id));
-    const facts =
+    const merged =
       suggested.length > 0
         ? Array.from(new Set([...current.facts, ...suggested]))
         : current.facts;
+    const facts = merged.slice(0, EVIDENCE_PER_CRITERION_MAX);
     if (item.level === null) {
       nextDraft[key] = { ...current, facts, level: null };
     } else if (facts.length > 0) {

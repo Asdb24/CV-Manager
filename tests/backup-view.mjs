@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loadTsxModule } from "./helpers/react-harness.mjs";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const {
   backupAvailable,
@@ -384,6 +384,326 @@ test("the calls and events go through the shell", async () => {
     stop();
     assert.deepEqual(Object.keys(handlers), []);
   } finally {
+    delete globalThis.__TAURI__;
+  }
+});
+
+const { BackupPanel } = loadTsxModule(
+  "apps/desktop/src/settings/backup-panel.tsx",
+);
+
+function inputForLabel(view, labelText) {
+  const label = view.find(
+    (node) => node.type === "label" && node.text() === labelText,
+  );
+  assert.ok(label, `missing label ${labelText}`);
+  const input = view.find(
+    (node) => node.type === "input" && node.props.id === label.props.htmlFor,
+  );
+  assert.ok(input, `missing input for ${labelText}`);
+  return input;
+}
+
+function buttonNamed(view, text) {
+  const button = view.find(
+    (node) => node.type === "button" && node.text() === text,
+  );
+  assert.ok(button, `missing button ${text}`);
+  return button;
+}
+
+test("delayed initial backup_status does not overwrite a fresh check error with an older inspection", async () => {
+  let markRequested;
+  const statusRequested = new Promise((resolve) => {
+    markRequested = resolve;
+  });
+  let resolveStatus;
+  const statusPending = new Promise((resolve) => {
+    resolveStatus = resolve;
+  });
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          markRequested();
+          return statusPending;
+        }
+        if (command === "backup_inspect") throw "BACKUP_SOURCE_INVALID";
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await statusRequested;
+    const sourceInput = inputForLabel(view, "Thư mục chứa bản sao lưu");
+    sourceInput.props.onChange({ target: { value: "khong-hop-le" } });
+    await view.flush();
+
+    const checkButton = buttonNamed(view, "Kiểm tra");
+    assert.equal(Boolean(checkButton.props.disabled), false);
+    checkButton.props.onClick();
+
+    await view.waitFor(() =>
+      view.text().includes(BACKUP_MESSAGES.BACKUP_SOURCE_INVALID),
+    );
+
+    resolveStatus({
+      backups: [
+        {
+          folder: "E:\\LuuCu\\cv-backup-20250101-080000",
+          created: "2025-01-01T08:00:00Z",
+          present: false,
+          reachable: false,
+          root: "E:\\",
+        },
+      ],
+      busy: false,
+      progress: null,
+      last: null,
+      checking: null,
+      inspection: {
+        folder: "E:\\Cu",
+        result: {
+          backups: [
+            {
+              folder: "E:\\Cu\\cv-backup-20261201-090000",
+              created: "2026-12-01T09:00:00Z",
+              documents: 4,
+              bytes: 1_500_000,
+              compatible: "same",
+            },
+          ],
+        },
+      },
+    });
+
+    await view.waitFor(() => view.text().includes("Có 1 bản sao lưu"));
+    await view.flush();
+
+    const text = view.text();
+    assert.ok(text.includes("E:\\LuuCu\\cv-backup-20250101-080000"));
+    assert.ok(text.includes(BACKUP_MESSAGES.BACKUP_SOURCE_INVALID));
+    assert.equal(text.includes("E:\\Cu\\cv-backup-20261201-090000"), false);
+    const restoreButtons = view.findAll(
+      (node) => node.type === "button" && node.text() === "Khôi phục…",
+    );
+    assert.equal(restoreButtons.length, 0);
+    assert.equal(
+      inputForLabel(view, "Thư mục chứa bản sao lưu").props.value,
+      "khong-hop-le",
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("delayed initial backup_status does not overwrite a fresh backup error with an older result", async () => {
+  let markRequested;
+  const statusRequested = new Promise((resolve) => {
+    markRequested = resolve;
+  });
+  let resolveStatus;
+  const statusPending = new Promise((resolve) => {
+    resolveStatus = resolve;
+  });
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          markRequested();
+          return statusPending;
+        }
+        if (command === "backup_create") throw "BACKUP_DESTINATION_INVALID";
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await statusRequested;
+    const folderInput = inputForLabel(view, "Thư mục lưu bản sao lưu");
+    folderInput.props.onChange({ target: { value: "khong-hop-le" } });
+    await view.flush();
+
+    const startButton = buttonNamed(view, "Sao lưu ngay");
+    assert.equal(Boolean(startButton.props.disabled), false);
+    startButton.props.onClick();
+
+    await view.waitFor(() =>
+      view.text().includes(BACKUP_MESSAGES.BACKUP_DESTINATION_INVALID),
+    );
+
+    resolveStatus({
+      backups: [
+        {
+          folder: "E:\\LuuCu\\cv-backup-20250101-080000",
+          created: "2025-01-01T08:00:00Z",
+          present: false,
+          reachable: false,
+          root: "E:\\",
+        },
+      ],
+      busy: false,
+      progress: null,
+      last: {
+        ok: true,
+        code: null,
+        result: {
+          backup: {
+            folder: "E:\\Cu\\cv-backup-1",
+            created: "2026-12-01T08:00:00Z",
+            schema: "0059_privacy_fence",
+            documents: 3,
+            bytes: 1_000_000,
+            protected: true,
+            encrypted: false,
+            notice: "",
+          },
+        },
+      },
+      checking: null,
+      inspection: null,
+    });
+
+    await view.waitFor(() => view.text().includes("Có 1 bản sao lưu"));
+    await view.flush();
+
+    const text = view.text();
+    assert.ok(text.includes(BACKUP_MESSAGES.BACKUP_DESTINATION_INVALID));
+    assert.equal(text.includes("Đã sao lưu lúc"), false);
+    assert.equal(text.includes("E:\\Cu\\cv-backup-1"), false);
+    assert.equal(
+      inputForLabel(view, "Thư mục lưu bản sao lưu").props.value,
+      "khong-hop-le",
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("BACKUP_BUSY keeps busy state and notice when initial backup_status arrives late", async () => {
+  const busyText = BACKUP_MESSAGES.BACKUP_BUSY;
+  const handlers = {};
+  let statusCalls = 0;
+  let markRequested;
+  const statusRequested = new Promise((resolve) => {
+    markRequested = resolve;
+  });
+  let resolveFirstStatus;
+  const firstStatusPending = new Promise((resolve) => {
+    resolveFirstStatus = resolve;
+  });
+  const finishedBackup = {
+    folder: "E:\\Moi\\cv-backup-20261220-100000",
+    created: "2026-12-20T10:00:00Z",
+    schema: "0059_privacy_fence",
+    documents: 2,
+    bytes: 500_000,
+    protected: true,
+    encrypted: false,
+    notice: "",
+  };
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          statusCalls += 1;
+          if (statusCalls === 1) {
+            markRequested();
+            return firstStatusPending;
+          }
+          return {
+            backups: [],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: {
+              folder: "E:\\Cu",
+              result: {
+                backups: [
+                  {
+                    folder: "E:\\Cu\\cv-backup-stale",
+                    created: "2026-12-01T09:00:00Z",
+                    compatible: "same",
+                  },
+                ],
+              },
+            },
+          };
+        }
+        if (command === "backup_create") throw "BACKUP_BUSY";
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        handlers[name] = handler;
+        return () => {
+          delete handlers[name];
+        };
+      },
+    },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await statusRequested;
+    const folderInput = inputForLabel(view, "Thư mục lưu bản sao lưu");
+    folderInput.props.onChange({ target: { value: "E:\\Moi" } });
+    await view.flush();
+
+    buttonNamed(view, "Sao lưu ngay").props.onClick();
+
+    await view.waitFor(() => view.text().includes(busyText));
+    assert.ok(buttonNamed(view, "Dừng"));
+    assert.equal(
+      Boolean(buttonNamed(view, "Sao lưu ngay").props.disabled),
+      true,
+    );
+
+    resolveFirstStatus({
+      backups: [
+        {
+          folder: "E:\\LuuCu\\cv-backup-20250101-080000",
+          created: "2025-01-01T08:00:00Z",
+          present: false,
+          reachable: false,
+          root: "E:\\",
+        },
+      ],
+      busy: true,
+      progress: { stage: "database" },
+      last: null,
+      checking: null,
+      inspection: null,
+    });
+
+    await view.waitFor(() => view.text().includes("Có 1 bản sao lưu"));
+    await view.flush();
+    assert.ok(view.text().includes(busyText));
+    assert.ok(buttonNamed(view, "Dừng"));
+
+    handlers["backup-done"]({
+      payload: { ok: true, code: null, result: { backup: finishedBackup } },
+    });
+
+    await view.waitFor(() =>
+      view.text().includes("E:\\Moi\\cv-backup-20261220-100000"),
+    );
+    await view.waitFor(() => !view.text().includes("Có 1 bản sao lưu"));
+    assert.equal(view.text().includes(busyText), false);
+    assert.equal(view.text().includes("E:\\Cu\\cv-backup-stale"), false);
+    const stopButtons = view.findAll(
+      (node) => node.type === "button" && node.text() === "Dừng",
+    );
+    assert.equal(stopButtons.length, 0);
+  } finally {
+    view.unmount();
     delete globalThis.__TAURI__;
   }
 });

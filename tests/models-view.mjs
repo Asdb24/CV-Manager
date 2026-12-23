@@ -6,7 +6,7 @@ import test from "node:test";
 import { loadTsxModule } from "./helpers/react-harness.mjs";
 
 const {
-  forgetDamage,
+  doneOutcome,
   gigabytes,
   modelMessage,
   modelsAvailable,
@@ -139,44 +139,104 @@ test("a check of the files in place reads apart from a transfer", () => {
   assert.match(verifiedMessage(status(["ready", "missing"])), /thiếu/u);
 });
 
-test("a file a check found damaged stays damaged until a repair succeeds", () => {
-  const quick = () => ({
+test("a file a check found damaged stays damaged only while its identity is unchanged", () => {
+  const reset = () => withKnownDamage({ folder: "", models: [] }, true);
+  const makeStatus = (ai1, ai2) => ({
     folder: "C:/data/models",
     models: [
-      item({ state: "ready" }),
-      item({ role: "ai2", file: "b.gguf", state: "ready" }),
+      item({ role: "ai1", file: "a.gguf", ...ai1 }),
+      item({ role: "ai2", file: "b.gguf", ...ai2 }),
     ],
   });
-  const checked = {
-    folder: "C:/data/models",
-    models: [
-      item({ state: "ready" }),
-      item({ role: "ai2", file: "b.gguf", state: "damaged" }),
-    ],
-  };
-  forgetDamage();
-  assert.deepEqual(withKnownDamage(checked, true), checked);
-  // The quick status compares sizes only and would say "ready" again.
-  assert.deepEqual(
-    withKnownDamage(quick(), false).models.map((m) => m.state),
-    ["ready", "damaged"],
-  );
-  forgetDamage();
-  assert.deepEqual(
-    withKnownDamage(quick(), false).models.map((m) => m.state),
-    ["ready", "ready"],
-  );
-  // A later check that finds nothing clears what an earlier one found.
-  withKnownDamage(checked, true);
-  withKnownDamage(quick(), true);
-  assert.deepEqual(
-    withKnownDamage(quick(), false).models.map((m) => m.state),
-    ["ready", "ready"],
-  );
+  reset();
+  try {
+    const checked = makeStatus(
+      { state: "damaged", modified_ns: "1700000000000000100" },
+      { state: "damaged", modified_ns: "1700000000000000200" },
+    );
+    assert.deepEqual(withKnownDamage(checked, true), checked);
+    // The quick status compares sizes only: unchanged files keep their damaged state.
+    assert.deepEqual(
+      withKnownDamage(
+        makeStatus(
+          { state: "ready", modified_ns: "1700000000000000100" },
+          { state: "ready", modified_ns: "1700000000000000200" },
+        ),
+        false,
+      ).models.map((m) => m.state),
+      ["damaged", "damaged"],
+    );
+    // Replacing a.gguf changes its modified_ns so it clears on its own while untouched b.gguf stays damaged.
+    assert.deepEqual(
+      withKnownDamage(
+        makeStatus(
+          { state: "ready", modified_ns: "1700000005000000900" },
+          { state: "ready", modified_ns: "1700000000000000200" },
+        ),
+        false,
+      ).models.map((m) => m.state),
+      ["ready", "damaged"],
+    );
+    // Once cleared, a.gguf stays cleared while untouched b.gguf remains damaged.
+    assert.deepEqual(
+      withKnownDamage(
+        makeStatus(
+          { state: "ready", modified_ns: "1700000000000000100" },
+          { state: "ready", modified_ns: "1700000000000000200" },
+        ),
+        false,
+      ).models.map((m) => m.state),
+      ["ready", "damaged"],
+    );
+    // A later check that finds nothing clears what an earlier one found.
+    withKnownDamage(
+      makeStatus(
+        { state: "ready", modified_ns: "1700000005000000900" },
+        { state: "ready", modified_ns: "1700000000000000200" },
+      ),
+      true,
+    );
+    assert.deepEqual(
+      withKnownDamage(
+        makeStatus(
+          { state: "ready", modified_ns: "1700000005000000900" },
+          { state: "ready", modified_ns: "1700000000000000200" },
+        ),
+        false,
+      ).models.map((m) => m.state),
+      ["ready", "ready"],
+    );
+    assert.deepEqual(
+      doneOutcome(
+        { ok: false, code: "MODEL_DIGEST_MISMATCH", result: null },
+        null,
+        true,
+      ),
+      {
+        message:
+          "Tệp tìm thấy không khớp mã kiểm tra nên không dùng được. Hãy tải về.",
+        dropFound: true,
+      },
+    );
+    assert.deepEqual(
+      doneOutcome(
+        { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+        null,
+        false,
+      ),
+      {
+        message: MODEL_MESSAGES.MODEL_DOWNLOAD_FAILED,
+        dropFound: false,
+      },
+    );
+  } finally {
+    reset();
+  }
 });
 
 // Codes of the desktop shell (src-tauri/src/models.rs).
 const SHELL = [
+  "MODEL_SOURCE_INVALID",
   "MODELS_BUSY",
   "MODELS_CANCELLED",
   "MODELS_SCAN_BUSY",
@@ -198,6 +258,8 @@ test("every code the runtime can report has a Vietnamese explanation", () => {
     assert.equal(modelMessage(code), MODEL_MESSAGES[code]);
   }
   // The stick pulled out is not told as a lost connection, nor a full drive as either.
+  assert.match(modelMessage("MODEL_SOURCE_INVALID"), /đủ đường dẫn/u);
+  assert.doesNotMatch(modelMessage("MODEL_SOURCE_INVALID"), /!/u);
   assert.match(modelMessage("MODEL_SOURCE_UNREADABLE"), /USB/u);
   assert.match(modelMessage("MODEL_DISK_FULL"), /không đủ chỗ/u);
   assert.equal(modelMessage("MODELS_SCAN_BUSY"), "Đang quét máy rồi.");

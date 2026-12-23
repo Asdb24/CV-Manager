@@ -72,12 +72,11 @@ async fn models_status(
     if verify {
         arguments.push("--verify".into());
     }
-    let mut status = tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &arguments))
+    let status = tauri::async_runtime::spawn_blocking(move || models::ask(&paths, &arguments))
         .await
         .map_err(|_| "MODELS_UNAVAILABLE".to_string())??;
     // Read last, so a job that ends after this answer still sends its `models-done`.
-    status["busy"] = serde_json::Value::Bool(shell.models.running());
-    Ok(status)
+    Ok(models::attach_job(status, shell.models.snapshot()))
 }
 
 /// Scans the machine's drives for existing model files, in the background.
@@ -108,7 +107,7 @@ fn models_import(
     folder: String,
 ) -> Result<(), String> {
     let paths = shell.paths_for(&window, "MODELS")?;
-    let arguments = ["models-import".to_string(), "--from".to_string(), folder];
+    let arguments = models::import_arguments(&folder)?;
     models::start(&shell.models, &paths, &arguments, app)?;
     shell.scan.cancel();
     Ok(())

@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadTsxModule } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -36,6 +40,9 @@ test("desktop UI input limits match server contracts and shipped standalone conf
   );
   const { RUN_TITLE_CHARACTERS } = loadTsxModule(
     "apps/desktop/src/screening/matching.ts",
+  );
+  const { EVIDENCE_PER_CRITERION_MAX } = loadTsxModule(
+    "apps/desktop/src/applications/review/draft.ts",
   );
 
   const standalone = readJson("infra/config/standalone.json");
@@ -90,4 +97,176 @@ test("desktop UI input limits match server contracts and shipped standalone conf
       "TITLE_CHARACTERS",
     ),
   );
+  assert.equal(
+    EVIDENCE_PER_CRITERION_MAX,
+    pyInt(
+      "packages/foundation/src/cv_foundation/assessment_contracts.py",
+      "EVIDENCE_PER_CRITERION_MAX",
+    ),
+  );
+});
+
+function sampleFacts(count) {
+  return Array.from({ length: count }, (_, index) => ({
+    review_id: `fact-${String(index + 1)}`,
+    document_id: "doc-1",
+    item: index + 1,
+    decision: "confirmed",
+    value: null,
+    kind: "work_period",
+    alias: null,
+    quote: `Kinh nghiệm dự án ${String(index + 1)}`,
+    page: 1,
+  }));
+}
+
+function sampleAssessmentContext(facts) {
+  return {
+    application_id: "app-1",
+    archived: false,
+    rubric_id: "rub-1",
+    rubric_version: 1,
+    unavailable_reason: null,
+    criteria: [
+      {
+        key: "python",
+        title: "Kinh nghiệm Python",
+        description: "Phát triển hệ thống Python",
+        weight: "100",
+        mandatory: null,
+        levels: [1, 2, 3, 4, 5].map((level) => ({
+          level,
+          description: `Mức ${String(level)}`,
+          duration: null,
+        })),
+      },
+    ],
+    current_revision: 0,
+    history: [],
+    facts,
+    reviewable_facts: facts.length,
+    evidence_policy: {
+      levels_by_citations: [3, 4, 5],
+      experience_kinds: ["quantity", "work_period", "job_text"],
+      skill_only_max_level: 2,
+    },
+    reason_characters: 500,
+    ai: "idle",
+    ai_reason: null,
+    job: null,
+    proposal: null,
+  };
+}
+
+test("FactChips caps citations and re-enables after removal", async () => {
+  const { EVIDENCE_PER_CRITERION_MAX } = loadTsxModule(
+    "apps/desktop/src/applications/review/draft.ts",
+  );
+  const { FactChips } = loadTsxModule(
+    "apps/desktop/src/applications/review/fact-chips.tsx",
+  );
+  const facts = sampleFacts(EVIDENCE_PER_CRITERION_MAX + 2);
+  const context = sampleAssessmentContext(facts);
+  const allIds = facts.map((fact) => fact.review_id);
+  const initial = allIds.slice(0, EVIDENCE_PER_CRITERION_MAX);
+  const limit = String(EVIDENCE_PER_CRITERION_MAX);
+  const below = String(EVIDENCE_PER_CRITERION_MAX - 1);
+  let latest = initial;
+
+  function Wrapper() {
+    const [cited, setCited] = HarnessReact.useState(initial);
+    latest = cited;
+    return HarnessReact.createElement(FactChips, {
+      context,
+      title: "Kinh nghiệm Python",
+      cited,
+      disabled: false,
+      onChange: setCited,
+    });
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    const checkboxes = () =>
+      view.findAll(
+        (node) => node.type === "button" && node.props.role === "checkbox",
+      );
+    assert.equal(checkboxes().length, EVIDENCE_PER_CRITERION_MAX + 2);
+
+    // At 20 selected facts, unselected checkboxes are disabled and clicks cannot add a 21st.
+    const twentyFirst = checkboxes()[EVIDENCE_PER_CRITERION_MAX];
+    assert.equal(twentyFirst.props.disabled, true);
+    assert.equal(twentyFirst.props["aria-checked"], false);
+    assert.equal(checkboxes()[0].props.disabled, false);
+    assert.equal(checkboxes()[0].props["aria-checked"], true);
+
+    const notice = view.find(
+      (node) => node.type === "p" && node.props.role === "status",
+    );
+    assert.ok(notice, "limit status notice should render at maximum");
+    assert.ok(notice.text().includes(limit));
+
+    twentyFirst.props.onClick();
+    await view.flush();
+    assert.equal(latest.length, EVIDENCE_PER_CRITERION_MAX);
+    assert.equal(latest.includes(allIds[EVIDENCE_PER_CRITERION_MAX]), false);
+
+    // Unchecking one selected fact drops to 19 and re-enables the 21st checkbox.
+    checkboxes()[0].props.onClick();
+    await view.flush();
+    assert.equal(latest.length, EVIDENCE_PER_CRITERION_MAX - 1);
+    const reopened = checkboxes()[EVIDENCE_PER_CRITERION_MAX];
+    assert.equal(reopened.props.disabled, false);
+    assert.ok(view.text().includes(`${below}/${limit}`));
+
+    // Selecting the 21st fact brings citations back to 20 and locks the 22nd.
+    reopened.props.onClick();
+    await view.flush();
+    assert.equal(latest.length, EVIDENCE_PER_CRITERION_MAX);
+    assert.equal(latest.includes(allIds[EVIDENCE_PER_CRITERION_MAX]), true);
+    const twentySecond = checkboxes()[EVIDENCE_PER_CRITERION_MAX + 1];
+    assert.equal(twentySecond.props.disabled, true);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("applyProposal and withFacts cap citations at the limit", () => {
+  const { applyProposal, EVIDENCE_PER_CRITERION_MAX, withFacts } =
+    loadTsxModule("apps/desktop/src/applications/review/draft.ts");
+  const facts = sampleFacts(EVIDENCE_PER_CRITERION_MAX + 4);
+  const context = sampleAssessmentContext(facts);
+  const allIds = facts.map((fact) => fact.review_id);
+  const existing = allIds.slice(0, EVIDENCE_PER_CRITERION_MAX - 2);
+  const suggested = allIds.slice(EVIDENCE_PER_CRITERION_MAX - 3);
+  const draft = {
+    python: { level: 4, evidence: false, facts: existing },
+  };
+
+  const applied = applyProposal(context, draft, {}, [
+    {
+      criterion_key: "python",
+      level: 5,
+      reason: "scored",
+      status: "MATCH",
+      probabilities: null,
+      quotes: [],
+      jd_keywords: [],
+      explanation_vi: "",
+      missing_vi: "",
+      suggested_review_ids: suggested,
+    },
+  ]);
+
+  const cited = applied.draft.python.facts;
+  assert.equal(cited.length, EVIDENCE_PER_CRITERION_MAX);
+  assert.equal(new Set(cited).size, EVIDENCE_PER_CRITERION_MAX);
+  assert.deepEqual(cited, allIds.slice(0, EVIDENCE_PER_CRITERION_MAX));
+
+  const direct = withFacts(
+    context,
+    { level: 5, evidence: false, facts: [] },
+    allIds,
+  );
+  assert.equal(direct.facts.length, EVIDENCE_PER_CRITERION_MAX);
 });

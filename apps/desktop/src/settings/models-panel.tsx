@@ -8,11 +8,9 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Progress } from "@cv/ui/components/ui/progress";
 import { focusLost } from "../focus";
 import {
-  coverFoundImport,
-  doneMessage,
-  forgetDamage,
-  foundFileMessage,
+  doneOutcome,
   gigabytes,
+  markFoundImport,
   modelMessage,
   modelsClient,
   percent,
@@ -24,6 +22,7 @@ import {
   scanMessage,
   stateLabel,
   verifiedMessage,
+  wasFoundImport,
   withKnownDamage,
   type ModelsFound,
   type ModelsProgress,
@@ -58,6 +57,10 @@ export function ModelsPanel({
   // than what that end brought, so it neither replaces the models shown nor marks the screen
   // busy again.
   const ended = useRef(0);
+  // Whether the first status has been read; only it brings back what this screen missed.
+  const opened = useRef(false);
+  // Incremented on any user action in this panel so an in-flight initial status never overwrites it.
+  const acted = useRef(0);
   const statusRegion = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(busy);
   const busyRef = useRef(false);
@@ -110,6 +113,7 @@ export function ModelsPanel({
   }, []);
 
   const startScan = useCallback(async () => {
+    acted.current += 1;
     userCancelledScan.current = false;
     scanningRef.current = true;
     setMessage("");
@@ -131,28 +135,50 @@ export function ModelsPanel({
 
   const refresh = useCallback(async () => {
     const before = ended.current;
+    const actedBefore = acted.current;
+    const first = !opened.current;
     try {
       const next = await modelsClient.status();
       if (goneRef.current || ended.current !== before) return;
+      opened.current = true;
       const applied = withKnownDamage(next, false);
       applyStatus(applied);
+      const userActed = acted.current !== actedBefore;
       // A job started on an earlier visit is still running: show its progress and Stop.
       if (next.busy) {
         busyRef.current = true;
         setBusy(true);
+        if (next.progress) {
+          const snapshotProgress = next.progress;
+          setProgress((seen) => seen ?? snapshotProgress);
+        }
+      } else if (first && next.last && !userActed && !busyRef.current) {
+        // It ended while this screen was closed: say how.
+        const outcome = doneOutcome(next.last, applied, wasFoundImport());
+        if (outcome.dropFound) setFound([]);
+        setMessage(outcome.message);
       }
       if (!autoScanned.current) {
         autoScanned.current = true;
         if (
           autoScanRef.current &&
           !next.busy &&
+          !next.last &&
+          !userActed &&
+          !busyRef.current &&
           applied.models.some((m) => m.state === "missing")
         ) {
           void startScan();
         }
       }
     } catch (error) {
-      if (goneRef.current) return;
+      if (
+        goneRef.current ||
+        ended.current !== before ||
+        acted.current !== actedBefore
+      ) {
+        return;
+      }
       setMessage(modelMessage((error as Error).message));
     }
   }, [applyStatus, startScan]);
@@ -162,21 +188,19 @@ export function ModelsPanel({
     let gone = false;
     goneRef.current = false;
     autoScanned.current = false;
+    opened.current = false;
     void Promise.all([
       modelsClient.listen(setProgress, (done) => {
         ended.current += 1;
-        const taken = coverFoundImport(null);
+        opened.current = true;
         busyRef.current = false;
         setBusy(false);
         setProgress(null);
-        if (done.ok) forgetDamage(taken ?? undefined);
         const next = done.result ? withKnownDamage(done.result, false) : null;
         // A found file that cannot be used is dropped: "Tải về" is the way on again.
-        const unusable = taken && !done.ok ? foundFileMessage(done.code) : null;
-        if (unusable) setFound([]);
-        setMessage(
-          done.ok ? doneMessage(next) : (unusable ?? modelMessage(done.code)),
-        );
+        const outcome = doneOutcome(done, next, wasFoundImport());
+        if (outcome.dropFound) setFound([]);
+        setMessage(outcome.message);
         if (next) applyStatus(next);
         else void refresh();
       }),
@@ -224,6 +248,7 @@ export function ModelsPanel({
   }, [applyStatus, refresh]);
 
   async function check() {
+    acted.current += 1;
     setMessage("");
     setChecking(true);
     statusRegion.current?.focus();
@@ -240,13 +265,11 @@ export function ModelsPanel({
     }
   }
 
-  async function begin(
-    action: () => Promise<unknown>,
-    taken: string[] | null = null,
-  ) {
+  async function begin(action: () => Promise<unknown>, fromFound = false) {
+    acted.current += 1;
     setMessage("");
     userCancelledScan.current = false;
-    const before = coverFoundImport(taken);
+    const before = markFoundImport(fromFound);
     busyRef.current = true;
     setBusy(true);
     // The button just pressed is now disabled: focus goes where the progress is told.
@@ -260,9 +283,8 @@ export function ModelsPanel({
       setScanProgress(null);
     } catch (error) {
       const code = (error as Error).message;
-      // Already running (started on an earlier visit): what it covers stands, and its progress
-      // and its end still come.
-      coverFoundImport(code === "MODELS_BUSY" ? before : null);
+      // No new job started (busy or refused): restore what the running or previous job was.
+      markFoundImport(before);
       if (goneRef.current) return;
       if (code !== "MODELS_BUSY") {
         busyRef.current = false;
@@ -428,12 +450,7 @@ export function ModelsPanel({
                 variant="default"
                 disabled={busy || checking || !status}
                 onClick={() => {
-                  void begin(
-                    () => modelsClient.importFiles(usableFound),
-                    (status?.models ?? [])
-                      .filter((m) => usableFound.some((f) => f.role === m.role))
-                      .map((m) => m.file),
-                  );
+                  void begin(() => modelsClient.importFiles(usableFound), true);
                 }}
               >
                 Dùng bản có trên máy
@@ -470,6 +487,7 @@ export function ModelsPanel({
                 disabled={busy || checking}
                 onClick={() => {
                   if (scanning) {
+                    acted.current += 1;
                     userCancelledScan.current = true;
                     void modelsClient.cancelScan().catch(() => undefined);
                   } else {
