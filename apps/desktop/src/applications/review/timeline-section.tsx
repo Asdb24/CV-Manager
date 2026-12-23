@@ -244,6 +244,7 @@ export function TimelineSection({
                         <TooltipTrigger asChild>
                           <button
                             type="button"
+                            data-cv-primitive=""
                             className="relative block size-full min-h-0 min-w-1 cursor-pointer rounded-[3px] border border-transparent bg-[var(--timeline-bar)] p-0 [--timeline-bar:var(--primary)] after:absolute after:-inset-y-0.5 after:inset-x-0 after:content-[''] hover:not-disabled:bg-[var(--timeline-bar)] hover:not-disabled:text-inherit hover:not-disabled:brightness-[0.88] focus-visible:outline-[3px] focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-default data-[approximate=true]:opacity-70 data-[kind=education]:[--timeline-bar:color-mix(in_oklab,var(--primary)_45%,var(--background))] data-[kind=other]:border-dashed data-[kind=other]:border-foreground data-[kind=other]:[--timeline-bar:var(--background)] data-[open=true]:[border-inline-end:3px_solid_var(--foreground)] forced-colors:border-[CanvasText] forced-colors:bg-[Highlight] forced-colors:data-[kind=other]:bg-[Canvas]"
                             data-kind={item.kind}
                             data-open={item.open_ended ? "true" : undefined}

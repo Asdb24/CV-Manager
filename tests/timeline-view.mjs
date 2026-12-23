@@ -176,6 +176,20 @@ test("a long career keeps at most eight year ticks", () => {
   assert.ok(placed.years[0].left > 0);
 });
 
+test("a year too near the end of the strip to be written has no tick", () => {
+  const placed = layout(
+    report([
+      span("education", m(2019, 1), m(2022, 12)),
+      span("work", m(2025, 4), m(2026, 3)),
+    ]),
+  );
+  assert.deepEqual(
+    placed.years.map((tick) => tick.year),
+    [2019, 2020, 2021, 2022, 2023, 2024, 2025],
+  );
+  assert.deepEqual(placed.last, m(2026, 3));
+});
+
 test("a strip opening in September has no tick crowding the next January", () => {
   const placed = layout(
     report([
