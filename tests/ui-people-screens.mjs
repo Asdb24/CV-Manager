@@ -536,6 +536,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
       editing: true,
       syntheticAttestation: true,
       busy: false,
+      pending: false,
       failure: {
         code: "INVALID",
         message: "Kiểm tra lại thông tin.",
@@ -1283,6 +1284,11 @@ function makeWorkspaceFixture({
   permissions = ["candidate.read", "candidate.write"],
   accessStatus = 200,
   onCreate = null,
+  onGet = null,
+  applications = null,
+  assessmentContexts = null,
+  duplicatesByCandidate = null,
+  onErase = null,
 }) {
   const access = makeAccess();
   const session = access.session;
@@ -1298,7 +1304,7 @@ function makeWorkspaceFixture({
   let currentAccessStatus = accessStatus;
 
   session.client = () => ({
-    GET: async (apiPath) => {
+    GET: async (apiPath, options) => {
       if (apiPath === "/staff/v1/access") {
         if (currentAccessStatus !== 200) {
           return {
@@ -1328,10 +1334,14 @@ function makeWorkspaceFixture({
         };
       }
       if (apiPath === "/staff/v1/applications") {
+        const candidateId = options?.params?.query?.candidate_id;
+        const items = applications
+          ? applications.filter((item) => item.candidate_id === candidateId)
+          : [];
         return {
           response: { ok: true, status: 200 },
           data: {
-            items: [],
+            items,
             next_after: null,
             limit: 25,
             constraints: {
@@ -1341,6 +1351,45 @@ function makeWorkspaceFixture({
             },
           },
         };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        const appId = options?.params?.path?.application_id;
+        const found = applications?.find((item) => item.id === appId);
+        if (found) return { response: { ok: true, status: 200 }, data: found };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/history") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_revision: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        const appId = options?.params?.path?.application_id;
+        const context = assessmentContexts?.get(appId);
+        if (context)
+          return { response: { ok: true, status: 200 }, data: context };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      if (apiPath === "/staff/v1/erasure/due") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { files_pending: 0, items: [] },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
+        const candidateId = options?.params?.path?.candidate_id;
+        if (onErase) return onErase(candidateId);
       }
       return { response: { ok: false, status: 404 }, error: {} };
     },
@@ -1355,14 +1404,15 @@ function makeWorkspaceFixture({
       constraints: metadata.constraints,
     }),
     get: async (id) => {
+      onGet?.(id);
       const found = records.get(id);
       if (!found) throw new Error(`Missing test candidate ${id}`);
       return found;
     },
     history: async () => ({ items: [], next_after_revision: null, limit: 25 }),
-    duplicates: async () => ({
+    duplicates: async (id) => ({
       automatic_merge: false,
-      items: [],
+      items: duplicatesByCandidate?.get(id) ?? [],
       limit: 10,
     }),
     create: async (body, key, signal) => {
@@ -1972,6 +2022,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     editing: true,
     syntheticAttestation: true,
     busy: false,
+    pending: false,
     failure: null,
     onSubmit: noop,
     onClose: noop,
@@ -2120,4 +2171,685 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
   } finally {
     dialogView.unmount();
   }
+});
+
+test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guarded navigation and clears only after leaving or erasure", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const {
+    UnsavedDraftProvider: HarnessUnsavedDraftProvider,
+    useUnsavedDraft: useHarnessUnsavedDraft,
+  } = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
+
+  function findIn(node, pred) {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const found = findIn(child, pred);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function makeScenario({
+    permissions = ["candidate.read", "candidate.write"],
+    onErase = null,
+    onGet = null,
+  } = {}) {
+    const cand1 = sampleCandidate({
+      id: "cand-1",
+      display_name: "Ứng viên 1 (giả định)",
+      email: "a@example.com",
+    });
+    const cand2 = sampleCandidate({
+      id: "cand-2",
+      display_name: "Ứng viên 2 (giả định)",
+      email: "b@example.com",
+    });
+    const records = new Map([
+      ["cand-1", cand1],
+      ["cand-2", cand2],
+    ]);
+    const app1 = {
+      id: "app-1",
+      candidate_id: "cand-1",
+      company_id: "comp-1",
+      company_name: "Công ty Mẫu",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      stage: "received",
+      stage_label: "Đã nhận",
+      revision: 1,
+      jd_version: 1,
+      rubric_version: 1,
+      score: null,
+      archived_at: null,
+      created_at: "2026-12-20T09:00:00Z",
+      updated_at: "2026-12-20T09:00:00Z",
+    };
+    const assessmentContexts = new Map([
+      [
+        "app-1",
+        {
+          application_id: "app-1",
+          archived: false,
+          ai: "idle",
+          ai_reason: null,
+          criteria: [
+            {
+              key: "python",
+              title: "Python",
+              description: "Python",
+              weight: "100",
+              mandatory: null,
+              levels: [1, 2, 3, 4, 5].map((level) => ({
+                level,
+                description: `Mức ${String(level)}`,
+              })),
+            },
+          ],
+          current_revision: 0,
+          evidence_policy: {
+            levels_by_citations: [3, 4, 5],
+            experience_kinds: ["work_period"],
+            skill_only_max_level: 2,
+          },
+          facts: [],
+          history: [],
+          job: null,
+          proposal: null,
+          reason_characters: 500,
+          reviewable_facts: 0,
+          rubric_id: "rub-1",
+          rubric_version: 1,
+          unavailable_reason: null,
+        },
+      ],
+    ]);
+    const duplicatesByCandidate = new Map([
+      [
+        "cand-1",
+        [
+          {
+            id: "cand-2",
+            display_name: "Ứng viên 2 (giả định)",
+            matched_fields: ["email"],
+          },
+        ],
+      ],
+    ]);
+    const selectedHistory = [];
+    const fixture = makeWorkspaceFixture({
+      records,
+      permissions,
+      onGet,
+      applications: [app1],
+      assessmentContexts,
+      duplicatesByCandidate,
+      onErase: onErase ? (candidateId) => onErase(candidateId, records) : null,
+    });
+
+    function GuardedCandidate() {
+      const [selectedId, setSelectedId] = HarnessReact.useState("cand-1");
+      const guard = useHarnessUnsavedDraft();
+      return HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId,
+        onSelect: (nextId) => {
+          if (nextId === selectedId) return;
+          guard.confirmLeave(() => {
+            selectedHistory.push(nextId);
+            setSelectedId(nextId);
+          });
+        },
+        blocked: false,
+      });
+    }
+
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(
+          HarnessUnsavedDraftProvider,
+          null,
+          HarnessReact.createElement(GuardedCandidate, null),
+        ),
+      );
+    }
+
+    return { Wrapper, selectedHistory };
+  }
+
+  async function openDirtyAssessment(view) {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
+        ) !== null,
+    );
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
+      )
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "label" &&
+            n.text().includes("Có trong CV (tự xác nhận)"),
+        ) !== null,
+    );
+    const evidenceLabel = view.find(
+      (n) =>
+        n.type === "label" && n.text().includes("Có trong CV (tự xác nhận)"),
+    );
+    const evidenceBox = findIn(
+      evidenceLabel,
+      (n) => n.type === "button" && n.props.role === "checkbox",
+    );
+    assert.ok(evidenceBox);
+    evidenceBox.props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("· chưa lưu"));
+  }
+
+  const detailArticle = (view) =>
+    view.find(
+      (n) =>
+        n.type === "article" && n.props["aria-label"] === "Chi tiết ứng viên",
+    );
+
+  // 1. Staying keeps detail and unsaved draft across Danh sách ứng viên, list Xem, and duplicate link;
+  //    confirming Rời màn hình switches to cand-2 and clears cand-1 detail.
+  {
+    const { Wrapper, selectedHistory } = makeScenario();
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await openDirtyAssessment(view);
+
+      // Attempt Danh sách ứng viên -> dialog stays open, cand-1 detail stays visible.
+      view
+        .find(
+          (n) => n.type === "button" && n.text().includes("Danh sách ứng viên"),
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(
+        view
+          .find((n) => n.props.role === "dialog")
+          ?.text()
+          .includes("Bản nháp đánh giá chưa lưu"),
+      );
+      assert.ok(detailArticle(view)?.text().includes("Ứng viên 1 (giả định)"));
+      assert.deepEqual(selectedHistory, []);
+
+      // Stay -> dialog closes and unsaved draft remains intact.
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().trim() === "Ở lại tiếp tục chấm",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.ok(detailArticle(view)?.text().includes("Ứng viên 1 (giả định)"));
+      assert.ok(view.text().includes("· chưa lưu"));
+
+      // Attempt list Xem cand-2 -> dialog stays open, cand-1 detail stays visible.
+      view
+        .find(
+          (n) =>
+            n.type === "button" &&
+            n.props["aria-label"] === "Xem Ứng viên 2 (giả định)",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(
+        view
+          .find((n) => n.props.role === "dialog")
+          ?.text()
+          .includes("Bản nháp đánh giá chưa lưu"),
+      );
+      assert.ok(detailArticle(view)?.text().includes("Ứng viên 1 (giả định)"));
+
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().trim() === "Ở lại tiếp tục chấm",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.ok(view.text().includes("· chưa lưu"));
+
+      // Attempt duplicate review link -> confirm Rời màn hình -> loads cand-2 and drops cand-1 draft.
+      view
+        .find(
+          (n) =>
+            n.type === "button" &&
+            n.props["aria-label"] ===
+              "Xem hồ sơ để rà soát: Ứng viên 2 (giả định)",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(
+        view
+          .find((n) => n.props.role === "dialog")
+          ?.text()
+          .includes("Bản nháp đánh giá chưa lưu"),
+      );
+      assert.ok(detailArticle(view)?.text().includes("Ứng viên 1 (giả định)"));
+
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Rời màn hình")
+        .props.onClick();
+      // cand-1 names cand-2 among its possible duplicates: wait for the one without cand-1.
+      await view.waitFor(
+        () =>
+          detailArticle(view)?.text().includes("Ứng viên 1 (giả định)") ===
+          false,
+      );
+      assert.ok(detailArticle(view).text().includes("Ứng viên 2 (giả định)"));
+      assert.deepEqual(selectedHistory, ["cand-2"]);
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(view.text().includes("· chưa lưu"), false);
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 2. Confirming Rời màn hình on Danh sách ứng viên leaves to null and clears detail.
+  {
+    const { Wrapper, selectedHistory } = makeScenario();
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await openDirtyAssessment(view);
+
+      view
+        .find(
+          (n) => n.type === "button" && n.text().includes("Danh sách ứng viên"),
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(
+        view
+          .find((n) => n.props.role === "dialog")
+          ?.text()
+          .includes("Bản nháp đánh giá chưa lưu"),
+      );
+
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Rời màn hình")
+        .props.onClick();
+      await view.waitFor(
+        () =>
+          selectedHistory.includes(null) &&
+          detailArticle(view) === null &&
+          view.text().includes("Ứng viên 2 (giả định)"),
+      );
+      assert.deepEqual(selectedHistory, [null]);
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(view.text().includes("· chưa lưu"), false);
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 3. Erasing the opened candidate with a dirty assessment leaves cleanly without re-fetching it.
+  {
+    const getCalls = [];
+    const { Wrapper, selectedHistory } = makeScenario({
+      permissions: ["candidate.read", "candidate.write", "staff.manage"],
+      onGet: (id) => {
+        getCalls.push(id);
+      },
+      onErase: (candidateId, records) => {
+        records.delete(candidateId);
+        return {
+          response: { ok: true, status: 200 },
+          data: { candidate_id: candidateId, requests: [], complete: true },
+        };
+      },
+    });
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await openDirtyAssessment(view);
+
+      const eraseBtn = view.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+      );
+      assert.ok(eraseBtn);
+      eraseBtn.props.onClick({ currentTarget: eraseBtn });
+      await view.flush();
+
+      const eraseDialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(eraseDialog);
+      const confirmInput = findIn(eraseDialog, (n) => n.type === "input");
+      assert.ok(confirmInput);
+      confirmInput.props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+
+      const eraseForm = findIn(
+        view.find((n) => n.props.role === "dialog"),
+        (n) => n.type === "form",
+      );
+      assert.ok(eraseForm);
+      eraseForm.props.onSubmit({ preventDefault() {} });
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn dữ liệu của ứng viên"),
+      );
+
+      const cand1GetsBeforeClose = getCalls.filter(
+        (id) => id === "cand-1",
+      ).length;
+      const doneCloseBtn = findIn(
+        view.find((n) => n.props.role === "dialog"),
+        (n) => n.type === "button" && n.text().trim() === "Đóng",
+      );
+      assert.ok(doneCloseBtn);
+      doneCloseBtn.props.onClick();
+
+      await view.waitFor(
+        () =>
+          selectedHistory.includes(null) &&
+          detailArticle(view) === null &&
+          view.text().includes("Ứng viên 2 (giả định)"),
+      );
+      assert.deepEqual(selectedHistory, [null]);
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(
+        getCalls.filter((id) => id === "cand-1").length,
+        cand1GetsBeforeClose,
+        "Erased candidate must not be fetched again after erasure",
+      );
+      assert.equal(
+        view.find((n) => n.props.role === "alert"),
+        null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+});
+
+test("CandidateEditorDialog create/edit form disables Đóng and ignores close while pending", async () => {
+  const { CandidateEditorDialog: HarnessEditorDialog } = loadTsxModule(
+    "apps/desktop/src/candidates/editor-dialog.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const baseCandidate = sampleCandidate();
+  const baseDraft = candidateDraft(baseCandidate, metadata);
+  let closed = 0;
+  const pressEscape = () => {
+    globalThis.window.dispatchEvent(
+      Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "Escape",
+      }),
+    );
+  };
+  const baseProps = {
+    editor: { kind: "create", base: null },
+    metadata,
+    blocked: false,
+    stale: false,
+    conflict: false,
+    draft: baseDraft,
+    onDraftChange: noop,
+    reason: "",
+    onReasonChange: noop,
+    syntheticAttestation: false,
+    formBusy: true,
+    pending: true,
+    formFailure: null,
+    policiesPending: false,
+    onSubmit: noop,
+    onPoliciesMore: noop,
+    onReloadConflict: noop,
+    onClose: () => {
+      closed += 1;
+    },
+  };
+  const dialogView = mount(HarnessEditorDialog, baseProps);
+  try {
+    const createCloseBtn = dialogView.find(
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(createCloseBtn);
+    assert.equal(createCloseBtn.props.disabled, true);
+    pressEscape();
+    await dialogView.flush();
+    assert.equal(closed, 0);
+
+    dialogView.rerender({
+      ...baseProps,
+      editor: { kind: "edit", base: baseCandidate },
+    });
+    await dialogView.flush();
+    const editCloseBtn = dialogView.find(
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(editCloseBtn);
+    assert.equal(editCloseBtn.props.disabled, true);
+    pressEscape();
+    await dialogView.flush();
+    assert.equal(closed, 0);
+
+    dialogView.rerender({
+      ...baseProps,
+      editor: { kind: "edit", base: baseCandidate },
+      pending: false,
+      formBusy: true,
+    });
+    await dialogView.flush();
+    const unlockedBtn = dialogView.find(
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.equal(unlockedBtn?.props.disabled, false);
+    pressEscape();
+    await dialogView.flush();
+    assert.equal(closed, 1);
+  } finally {
+    dialogView.unmount();
+  }
+
+  // Integrated with CandidateWorkspace: while create is pending, Đóng is disabled and
+  // CandidateWorkspace onClose ignores dismissal; once settled, Đóng closes the dialog.
+  await withInteractiveSelect(async () => {
+    const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+      "apps/desktop/src/candidates/workspace.tsx",
+    );
+    const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+      "apps/desktop/src/documents/uploads.tsx",
+    );
+    const { CandidateRequestError: HarnessCandidateRequestError } =
+      loadTsxModule("apps/desktop/src/candidates/client.ts");
+
+    let resolveArrived;
+    const createArrived = new Promise((res) => {
+      resolveArrived = res;
+    });
+    let rejectCreate;
+    const createPromise = new Promise((_res, rej) => {
+      rejectCreate = rej;
+    });
+    const records = new Map([["cand-1", baseCandidate]]);
+    const fixture = makeWorkspaceFixture({
+      records,
+      onCreate: () => {
+        resolveArrived();
+        return createPromise;
+      },
+    });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: null,
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().includes("Thêm ứng viên") &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().includes("Thêm ứng viên"))
+        .props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+        )
+        .props.onChange({ target: { value: "Nguyễn Pending (giả định)" } });
+      await view.flush();
+
+      view
+        .find((n) => n.type === "input" && n.props["aria-label"] === "Email")
+        .props.onChange({ target: { value: "pending@example.com" } });
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.props.role === "option" &&
+            n.props["data-select-value"] === "candidate_provided",
+        )
+        .props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.type === "textarea" &&
+            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        )
+        .props.onChange({ target: { value: "Ghi nhận thử pending" } });
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            String(n.props.id ?? "").endsWith("-consent_confirmed"),
+        )
+        .props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            String(n.props.id ?? "").endsWith("-synthetic"),
+        )
+        .props.onClick();
+      await view.flush();
+
+      view
+        .find(
+          (n) =>
+            n.type === "form" && n.props["aria-label"] === "Thông tin ứng viên",
+        )
+        .props.onSubmit({ preventDefault() {} });
+
+      await createArrived;
+      await view.flush();
+
+      const closeBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Đóng",
+      );
+      assert.ok(closeBtn);
+      assert.equal(closeBtn.props.disabled, true);
+
+      pressEscape();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      closeBtn.props.onClick();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      rejectCreate(
+        new HarnessCandidateRequestError(422, {
+          code: "CANDIDATE_INPUT_INVALID",
+          message: "Dữ liệu chưa hợp lệ.",
+          field: null,
+          action: null,
+          errors: [],
+        }),
+      );
+      await view.waitFor(() => {
+        const btn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Đóng",
+        );
+        return btn !== null && btn.props.disabled === false;
+      });
+
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Đóng")
+        .props.onClick();
+      await view.flush();
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  });
 });

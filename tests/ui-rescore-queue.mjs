@@ -13,6 +13,9 @@ const hadWindow = "window" in globalThis;
 if (!hadWindow) {
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
 }
+const { MemorySessionState } = loadTsxModule(
+  "packages/api-client/src/session.ts",
+);
 const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
 );
@@ -48,15 +51,8 @@ function makeBoard(applicationIds) {
   };
 }
 
-function fakeSession(postHandler) {
-  return {
-    client: () => ({
-      POST: (apiPath, options) => postHandler(apiPath, options),
-    }),
-  };
-}
-
 function fakeBoardSession({ getHandler, postHandler }) {
+  const listeners = new Set();
   const identity = {
     instance_id: "inst-1",
     tenant_id: "tenant-1",
@@ -77,7 +73,15 @@ function fakeBoardSession({ getHandler, postHandler }) {
     identity: () => identity,
     ticket: () => ticket,
     isCurrent: (value) => value === ticket,
-    clear() {},
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    clear() {
+      for (const listener of listeners) listener();
+    },
     client: () => ({
       GET: (apiPath, options) => getHandler(apiPath, options, identity),
       POST: (apiPath, options) => postHandler(apiPath, options),
@@ -85,8 +89,18 @@ function fakeBoardSession({ getHandler, postHandler }) {
   };
 }
 
-function QueueHarness({ session, board, active, onQueued }) {
-  useRunAiQueue({ session, board, active, onQueued });
+function fakeSession(postHandler) {
+  return fakeBoardSession({
+    getHandler: async () => ({
+      response: { ok: false, status: 404 },
+      error: {},
+    }),
+    postHandler,
+  });
+}
+
+function QueueHarness({ session, board, active, working = null, onQueued }) {
+  useRunAiQueue({ session, board, active, working, onQueued });
   return HarnessReact.createElement("div", null, "queue");
 }
 
@@ -1016,4 +1030,338 @@ test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV
     if (prevDocument === undefined) delete globalThis.document;
     else globalThis.document = prevDocument;
   }
+});
+
+test("useRunAiQueue remembers AI-queued rows until the board shows ai_job across working and park-timer reruns", async () => {
+  const realDateNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
+
+  let fakeNow = 3_000_000;
+  const scheduled = [];
+  Date.now = () => fakeNow;
+  globalThis.setTimeout = (fn, delay) => {
+    const entry = { fn, delay, cleared: false };
+    scheduled.push(entry);
+    return entry;
+  };
+  globalThis.clearTimeout = (entry) => {
+    if (entry && typeof entry === "object") entry.cleared = true;
+  };
+
+  let view;
+  try {
+    const sent = [];
+    let queuedCount = 0;
+    let app2BusyOnce = true;
+    const session = fakeSession(async (_apiPath, options) => {
+      const runId = options.params.path.run_id;
+      const appId = options.params.path.application_id;
+      sent.push({
+        runId,
+        appId,
+        key: options.params.header["Idempotency-Key"],
+      });
+      if (appId === "app-2" && app2BusyOnce) {
+        app2BusyOnce = false;
+        return {
+          response: { ok: false, status: 409 },
+          error: { code: "AI_BUSY", message: "Hồ sơ đang chạy lượt AI khác." },
+        };
+      }
+      return { response: { ok: true, status: 200 }, data: {} };
+    });
+
+    const staleBoard = makeBoard(["app-1", "app-2"]);
+    const onQueued = () => {
+      queuedCount += 1;
+    };
+    view = mount(QueueHarness, {
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1"],
+    );
+    assert.equal(queuedCount, 1);
+
+    // Before the reloaded board arrives (app-1.ai_job is still null), staff act on
+    // another row: app-1 must NOT be sent a second time; the queue moves on to app-2.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: "app-3",
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2"],
+      "remembered AI-queued row must not be re-sent while board is stale",
+    );
+    assert.equal(queuedCount, 1);
+
+    // Finishing the manual action on app-3 (working -> null) still keeps app-1 suppressed.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2"],
+    );
+    const activeTimers = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(activeTimers.length, 1);
+    assert.equal(activeTimers[0].delay, RUN_AI_BUSY_RETRY_MS);
+
+    // Park timer wakes up on the same stale board: must retry app-2, never re-send app-1.
+    fakeNow += RUN_AI_BUSY_RETRY_MS;
+    activeTimers[0].fn();
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2", "app-2"],
+    );
+    assert.equal(queuedCount, 2);
+
+    // Both rows are now remembered: further working changes on the stale board send nothing.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: "app-3",
+      onQueued,
+    });
+    await drain();
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 3);
+
+    // Reloaded board reflects ai_job for both rows -> memory is pruned.
+    const reloadedBoard = {
+      ...staleBoard,
+      items: [
+        {
+          ...boardRow("app-1"),
+          ai_job: { id: "job-1", state: "queued" },
+        },
+        {
+          ...boardRow("app-2"),
+          ai_job: { id: "job-2", state: "queued" },
+        },
+      ],
+    };
+    view.rerender({
+      session,
+      board: reloadedBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 3);
+
+    // Because reloadedBoard pruned app-1 from memory, a later board where app-1 needs AI
+    // again is not permanently stuck.
+    const reopenedBoard = {
+      ...staleBoard,
+      items: [
+        boardRow("app-1"),
+        {
+          ...boardRow("app-2"),
+          ai_job: { id: "job-2", state: "queued" },
+        },
+      ],
+    };
+    view.rerender({
+      session,
+      board: reopenedBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2", "app-2", "app-1"],
+    );
+
+    // Switching to another run resets memory even when the previous run's board never updated.
+    const nextRunBoard = {
+      run: { id: "run-rescore-2", title: "Lượt chấm lại 2" },
+      items: [boardRow("app-1")],
+    };
+    view.rerender({
+      session,
+      board: nextRunBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 5);
+    assert.equal(sent[4].runId, "run-rescore-2");
+    assert.equal(sent[4].appId, "app-1");
+  } finally {
+    view?.unmount();
+    Date.now = realDateNow;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+});
+
+test("runBoardAi scopes retry keys by staffAuthorityKey on a reused MemorySessionState and drops settled entries", async () => {
+  const instanceId = "00000000-0000-4000-8000-000000000001";
+  const session = new MemorySessionState({
+    instanceId,
+    realmKey: "synthetic-rescore-authority",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  const sent = [];
+  const outcomes = [
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    () => Promise.reject(new Error("connection lost")),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+  ];
+  session.client = () => ({
+    POST: async (_apiPath, options) => {
+      sent.push({
+        userId: session.identity()?.user_id ?? null,
+        sessionId: session.identity()?.session_id ?? null,
+        key: options.params.header["Idempotency-Key"],
+      });
+      return outcomes.shift()();
+    },
+  });
+
+  const signIn = (userId, sessionId) => {
+    const accepted = session.accept(session.ticket(), {
+      token: `tok-${sessionId}`,
+      identity: {
+        instance_id: instanceId,
+        tenant_id: "tenant-1",
+        user_id: userId,
+        session_id: sessionId,
+        role: "recruiter",
+        login_name: userId,
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+    });
+    assert.equal(accepted, true);
+  };
+
+  const row = { application_id: "app-1", ai_job: null };
+  const unknownError = { name: "IntakeError", refused: false };
+
+  // Account A gets transient 503s -> reuses its retry key within the same authority.
+  signIn("user-a", "sess-a1");
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.equal(sent[1].key, sent[0].key);
+
+  // Account A signs out and Account B signs in on the SAME MemorySessionState instance:
+  // Account B must NEVER reuse Account A's unsettled Idempotency-Key.
+  session.clear();
+  signIn("user-b", "sess-b1");
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.notEqual(
+    sent[2].key,
+    sent[0].key,
+    "different staffAuthorityKey on the same session must not reuse the prior account's key",
+  );
+
+  // Account B retries its own 503 with the same key, then 200 OK settles and drops the entry.
+  await runBoardAi(session, "run-1", row);
+  assert.equal(sent[3].key, sent[2].key);
+
+  // A subsequent request on the same ai_job gets a fresh key because settled entries are dropped.
+  await runBoardAi(session, "run-1", row);
+  assert.notEqual(sent[4].key, sent[3].key);
+
+  // Even for the same user, a renewed session (new session_id / generation) rotates the key.
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  session.clear();
+  signIn("user-b", "sess-b2");
+  await runBoardAi(session, "run-1", row);
+  assert.notEqual(
+    sent[6].key,
+    sent[5].key,
+    "renewed session authority must not reuse the previous session's unsettled key",
+  );
+
+  // A signed-out session clears prior keys and never caches retry keys.
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  session.clear();
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.notEqual(sent[8].key, sent[7].key);
+  assert.notEqual(sent[9].key, sent[8].key);
+
+  // Even without a subscribe notification, a changed authority never reuses a prior key.
+  let activeUser = "user-c";
+  const silentKeys = [];
+  const silentSession = {
+    context: {
+      realmKey: "synthetic-rescore-authority",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+      instanceId,
+    },
+    identity: () => ({
+      instance_id: instanceId,
+      tenant_id: "tenant-1",
+      user_id: activeUser,
+      session_id: "sess-silent",
+      role: "recruiter",
+      login_name: activeUser,
+      expires_at: "2099-01-01T00:00:00Z",
+    }),
+    ticket: () => ({ generation: 1, instanceId }),
+    subscribe: () => () => {},
+    client: () => ({
+      POST: async (_apiPath, options) => {
+        silentKeys.push(options.params.header["Idempotency-Key"]);
+        return silentKeys.length === 1
+          ? { response: { ok: false, status: 503 }, error: {} }
+          : { response: { ok: true, status: 200 }, data: {} };
+      },
+    }),
+  };
+  await assert.rejects(
+    () => runBoardAi(silentSession, "run-1", row),
+    unknownError,
+  );
+  activeUser = "user-d";
+  await runBoardAi(silentSession, "run-1", row);
+  assert.notEqual(silentKeys[1], silentKeys[0]);
 });

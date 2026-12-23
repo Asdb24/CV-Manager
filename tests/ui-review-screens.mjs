@@ -3325,3 +3325,433 @@ test("StageDialog normalizes single-paragraph reason, counts normalized characte
     selectMod.SelectItem = origSelectItem;
   }
 });
+
+test("AssessmentPanel keeps its unsaved draft registered when canWrite turns false mid-edit (R19)", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const {
+    UnsavedDraftProvider: HarnessUnsavedDraftProvider,
+    useUnsavedDraft: useHarnessUnsavedDraft,
+  } = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
+
+  const makePanelSession = (archived = false) =>
+    makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              archived,
+              current_revision: 0,
+              history: [],
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, proposal: null, busy: null },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+  let guard = null;
+  function GuardProbe() {
+    guard = useHarnessUnsavedDraft();
+    return null;
+  }
+
+  const session = makePanelSession(false);
+  function Wrapper({ canWrite }) {
+    return HarnessReact.createElement(
+      HarnessUnsavedDraftProvider,
+      null,
+      HarnessReact.createElement(GuardProbe, null),
+      HarnessReact.createElement(HarnessAssessmentPanel, {
+        session,
+        applicationId: APP_1,
+        canWrite,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, { canWrite: true });
+  try {
+    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
+    assert.equal(guard.isDirty(), false);
+
+    // Edit scoring draft so review.dirty becomes true.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.waitFor(() => view.text().includes("Bản đang sửa"));
+    assert.equal(guard.isDirty(), true);
+
+    // Simulate a transient disconnect (blocked = true -> canWrite = false -> editable = false).
+    view.rerender({ canWrite: false });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "checkbox")?.props.disabled,
+      true,
+    );
+    assert.equal(
+      guard.isDirty(),
+      true,
+      "unsaved draft must stay registered while editable temporarily drops to false",
+    );
+
+    let left = 0;
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    assert.equal(left, 0);
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Bản nháp đánh giá chưa lưu"));
+
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Ở lại tiếp tục chấm"),
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(left, 0);
+    assert.equal(guard.isDirty(), true);
+
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Rời màn hình"))
+      .props.onClick();
+    await view.flush();
+    assert.equal(left, 1);
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
+
+  // Read-only / archived from the start never marks the draft dirty.
+  let archivedGuard = null;
+  function ArchivedProbe() {
+    archivedGuard = useHarnessUnsavedDraft();
+    return null;
+  }
+  const archivedSession = makePanelSession(true);
+  const archivedView = mount(
+    () =>
+      HarnessReact.createElement(
+        HarnessUnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(ArchivedProbe, null),
+        HarnessReact.createElement(HarnessAssessmentPanel, {
+          session: archivedSession,
+          applicationId: APP_1,
+          canWrite: false,
+        }),
+      ),
+    {},
+  );
+  try {
+    await archivedView.waitFor(() =>
+      archivedView.text().includes("Hồ sơ ứng tuyển đã lưu trữ."),
+    );
+    assert.equal(archivedGuard.isDirty(), false);
+    let archivedLeft = 0;
+    archivedGuard.confirmLeave(() => {
+      archivedLeft += 1;
+    });
+    await archivedView.flush();
+    assert.equal(archivedLeft, 1);
+    assert.equal(
+      archivedView.find((n) => n.props.role === "dialog"),
+      null,
+    );
+  } finally {
+    archivedView.unmount();
+  }
+});
+
+test("FactsTab allows correcting NFD facts when blind scoring is OFF and still locks candidate-naming facts when ON", async () => {
+  const { FactsTab: HarnessFactsTab } = loadTsxModule(
+    "apps/desktop/src/applications/review/facts-tab.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const nfdNoName = "Kỹ năng thiết kế hệ thống".normalize("NFD");
+  const nfdWithName = "Nguyễn Minh Anh thiết kế hệ thống".normalize("NFD");
+  assert.notEqual(nfdNoName, nfdNoName.normalize("NFC"));
+  assert.notEqual(nfdWithName, nfdWithName.normalize("NFC"));
+
+  const session = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              document_id: "doc-nfd-1",
+              version_number: 1,
+              facts: [
+                {
+                  item: 1,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 0,
+                      end: 25,
+                      quote_digest: "q1",
+                    },
+                    quote: nfdNoName,
+                    alias: "Python",
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+                {
+                  item: 2,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 30,
+                      end: 65,
+                      quote_digest: "q2",
+                    },
+                    quote: nfdWithName,
+                    alias: "Backend",
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+              ],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  function Wrapper({ candidateName }) {
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: candidateName },
+      HarnessReact.createElement(HarnessFactsTab, {
+        session,
+        target: { candidate_id: "cand-1", revision: 1 },
+        documentId: "doc-nfd-1",
+        canWrite: true,
+        goTo: () => {},
+        onChanged: () => {},
+        headingLevel: 3,
+      }),
+    );
+  }
+
+  const findEdit = (mounted, alias) =>
+    mounted.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Sửa:") &&
+        String(n.props["aria-label"] ?? "").includes(alias),
+    );
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, { candidateName: REAL_NAME });
+  try {
+    await view.waitFor(() => findEdit(view, "Python") !== null);
+
+    // Blind scoring OFF: NFD strings must NOT lock Sửa or show the blind-mode tooltip.
+    const offEditNoName = findEdit(view, "Python");
+    const offEditWithName = findEdit(view, "Backend");
+    assert.ok(offEditNoName);
+    assert.ok(offEditWithName);
+    assert.equal(offEditNoName.props["aria-disabled"], undefined);
+    assert.equal(offEditWithName.props["aria-disabled"], undefined);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      false,
+    );
+
+    offEditNoName.props.onClick();
+    await view.flush();
+    assert.equal(view.find((n) => n.type === "input")?.props.value, nfdNoName);
+    view.find((n) => n.type === "button" && n.text() === "Hủy").props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+
+    // Blind scoring ON: NFD fact naming the candidate is locked; NFD fact without the name stays editable.
+    setHarnessBlind(true);
+    await view.flush();
+    const onEditNoName = findEdit(view, "Python");
+    const onEditWithName = findEdit(view, "Backend");
+    assert.equal(onEditNoName?.props["aria-disabled"], undefined);
+    assert.equal(onEditWithName?.props["aria-disabled"], true);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      true,
+    );
+
+    onEditWithName.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+
+    onEditNoName.props.onClick();
+    await view.flush();
+    assert.equal(view.find((n) => n.type === "input")?.props.value, nfdNoName);
+    view.find((n) => n.type === "button" && n.text() === "Hủy").props.onClick();
+    await view.flush();
+
+    // Blind scoring ON without a candidate name in context: NFD facts are not falsely locked.
+    view.rerender({ candidateName: null });
+    await view.flush();
+    assert.equal(findEdit(view, "Python")?.props["aria-disabled"], undefined);
+    assert.equal(findEdit(view, "Backend")?.props["aria-disabled"], undefined);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      false,
+    );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("PdfViewer prioritizes connected returnFocusTo over #pdf-preview-<id> and falls back when absent or detached", () => {
+  const { PdfViewer: HarnessPdfViewer } = loadTsxModule(
+    "apps/desktop/src/documents/viewer.tsx",
+  );
+  const makeTarget = (isConnected = true) => ({
+    isConnected,
+    focused: false,
+    focus() {
+      this.focused = true;
+      globalThis.document.activeElement = this;
+    },
+  });
+  const pendingPdfSession = {
+    ticket: () => 1,
+    isCurrent: () => true,
+    client: () => ({
+      GET: () => new Promise(() => {}),
+    }),
+  };
+  const record = {
+    id: "doc-inline-1",
+    file_name: "cv-mau.pdf",
+    version_number: 1,
+    page_count: 2,
+    revision: 1,
+    removed_at: null,
+    invalidated_at: null,
+    security_state: "not_required",
+  };
+  const baseProps = {
+    session: pendingPdfSession,
+    target: { candidate_id: "cand-1", revision: 1 },
+    record,
+    close: () => {},
+    onPreview: () => {},
+  };
+
+  const quoteBtn = makeTarget(true);
+  const previewBtn = makeTarget(true);
+  const view = mount(HarnessPdfViewer, {
+    ...baseProps,
+    returnFocusTo: quoteBtn,
+  });
+  const prevGetElementById = window.document.getElementById;
+  try {
+    window.document.getElementById = (id) =>
+      id === `pdf-preview-${record.id}` ? previewBtn : null;
+
+    const triggerCloseAutoFocus = () => {
+      const dialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(dialog);
+      let prevented = false;
+      dialog.props.onCloseAutoFocus({
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return prevented;
+    };
+
+    // 1. Both returnFocusTo (connected) and #pdf-preview-<id> exist -> focus goes to returnFocusTo.
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(quoteBtn.focused, true);
+    assert.equal(previewBtn.focused, false);
+    assert.equal(globalThis.document.activeElement, quoteBtn);
+
+    // 2. returnFocusTo is detached (isConnected = false) -> falls back to #pdf-preview-<id>.
+    const detachedQuoteBtn = makeTarget(false);
+    previewBtn.focused = false;
+    globalThis.document.activeElement = null;
+    view.rerender({ ...baseProps, returnFocusTo: detachedQuoteBtn });
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(detachedQuoteBtn.focused, false);
+    assert.equal(previewBtn.focused, true);
+    assert.equal(globalThis.document.activeElement, previewBtn);
+
+    // 3. returnFocusTo omitted -> falls back to #pdf-preview-<id>.
+    previewBtn.focused = false;
+    globalThis.document.activeElement = null;
+    view.rerender({ ...baseProps, returnFocusTo: undefined });
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(previewBtn.focused, true);
+    assert.equal(globalThis.document.activeElement, previewBtn);
+
+    // 4. Both detached / missing -> does not prevent default focus handling.
+    window.document.getElementById = () => null;
+    view.rerender({ ...baseProps, returnFocusTo: detachedQuoteBtn });
+    assert.equal(triggerCloseAutoFocus(), false);
+    assert.equal(detachedQuoteBtn.focused, false);
+  } finally {
+    window.document.getElementById = prevGetElementById;
+    view.unmount();
+  }
+});

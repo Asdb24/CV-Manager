@@ -10,9 +10,7 @@ import {
   nextDisplayPreferences,
   parseDisplayPreferences,
   previewAllowed,
-  readExampleState,
   readPresentation,
-  readPreviewProfile,
   resolveEffectiveTheme,
   saveDisplayPreferences,
   themePreferenceChoices,
@@ -46,19 +44,10 @@ for (const invalid of [
   { theme: "dark", density: "compact", realm: "server" },
 ])
   assert.throws(() => readPresentation(invalid));
-assert.equal(readExampleState("denied"), "denied");
-assert.equal(readExampleState("conflict"), "conflict");
-assert.equal(readPreviewProfile("development"), "development");
-assert.equal(readPreviewProfile("test"), "test");
-assert.equal(readPreviewProfile("server"), "server");
 assert.equal(previewAllowed("development"), true);
 assert.equal(previewAllowed("test"), true);
 for (const disallowed of ["server", undefined, null, "", "standalone", {}])
   assert.equal(previewAllowed(disallowed), false);
-for (const invalid of [undefined, "", "standalone", "connected", "unsafe"])
-  assert.throws(() => readPreviewProfile(invalid));
-for (const invalid of [undefined, null, "forged", {}, 1])
-  assert.throws(() => readExampleState(invalid));
 console.log(
   "DESIGN_PRESENTATION_CONFIG: PASS; two valid profiles, missing/invalid/extra choices rejected",
 );

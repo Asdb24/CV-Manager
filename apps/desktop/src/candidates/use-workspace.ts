@@ -58,6 +58,8 @@ export function useCandidateWorkspace({
   // Erasure is an admin power (staff.manage), checked again by the server.
   const canErase = canRead && roleAccess.permissions.includes("staff.manage");
   const [erasures, setErasures] = useState(0);
+  const [erasedId, setErasedId] = useState<string | null>(null);
+  const leavingErased = selectedId !== null && selectedId === erasedId;
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
   const [page, setPage] = useState<CandidatePage | null>(null);
   const [detail, setDetail] = useState<Candidate | null>(null);
@@ -109,6 +111,8 @@ export function useCandidateWorkspace({
   const view = useRef(0);
   const current = useRef({ authority, selectedId, blocked, canWrite });
   current.current = { authority, selectedId, blocked, canWrite };
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const watched = useRef<CandidateCommand | null>(null);
@@ -141,7 +145,7 @@ export function useCandidateWorkspace({
 
   const load = useCallback(async () => {
     clearVisible();
-    if (!canRead) return;
+    if (!canRead || leavingErased) return;
     const operation = {};
     foregroundRead.current = operation;
     setLoading(true);
@@ -180,6 +184,7 @@ export function useCandidateWorkspace({
   }, [
     clearVisible,
     canRead,
+    leavingErased,
     authority,
     blocked,
     reads,
@@ -244,7 +249,10 @@ export function useCandidateWorkspace({
     setDraft(candidateDraft(null));
     setReason("");
     setFormFailure(null);
-    if (selectedId !== successTarget.current) setSuccess("");
+    if (selectedId === null || selectedId !== successTarget.current) {
+      successTarget.current = null;
+      setSuccess("");
+    }
     setConflict(false);
     setPending(false);
     watched.current = null;
@@ -253,7 +261,20 @@ export function useCandidateWorkspace({
   }, [authority, selectedId, session]);
 
   useEffect(() => {
-    if (!canRead) {
+    setErasedId(null);
+  }, [authority, session]);
+
+  useEffect(() => {
+    if (erasedId === null) return;
+    if (selectedId === erasedId) {
+      onSelectRef.current(null);
+      return;
+    }
+    setErasedId(null);
+  }, [erasedId, selectedId]);
+
+  useEffect(() => {
+    if (!canRead || leavingErased) {
       clearVisible();
       if (blocked) {
         // An unconfirmed session check is not a lost session. Keep the editor
@@ -370,6 +391,7 @@ export function useCandidateWorkspace({
     };
   }, [
     canRead,
+    leavingErased,
     authority,
     blocked,
     selectedId,
@@ -463,13 +485,25 @@ export function useCandidateWorkspace({
   }
 
   function select(id: string | null) {
-    view.current += 1;
-    current.current.selectedId = id;
-    clearVisible();
-    setEditor(null);
-    setDraft(candidateDraft(null));
-    setSuccess("");
     onSelect(id);
+  }
+
+  function erased(candidateId: string) {
+    setErasures((value) => value + 1);
+    if (selectedId === candidateId) {
+      view.current += 1;
+      clearVisible();
+      setEditor(null);
+      setDraft(candidateDraft(null));
+      setSuccess("");
+      successTarget.current = null;
+      setErasedId(candidateId);
+      setQuery((previous) =>
+        previous.after === null ? previous : { ...previous, after: null },
+      );
+      return;
+    }
+    setQuery((previous) => ({ ...previous, after: null }));
   }
 
   function open(kind: CandidateCommand["kind"]) {
@@ -578,7 +612,6 @@ export function useCandidateWorkspace({
     canWrite,
     canErase,
     erasures,
-    setErasures,
     metadata,
     page,
     detail,
@@ -611,6 +644,7 @@ export function useCandidateWorkspace({
     load,
     loadAccess,
     select,
+    erased,
     open,
     submit,
     resume,

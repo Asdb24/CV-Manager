@@ -498,7 +498,7 @@ export function PdfViewer({
   onPreview: (available: boolean) => void;
   /** Shown beside the pages; `goTo` opens a cited page. */
   aside?: (goTo: (page: number, quote?: string) => void) => ReactNode;
-  /** Gets focus back on closing when the list with this file's preview button is not shown. */
+  /** Preferred control to focus on closing; falls back to this file's preview button if omitted or detached. */
   returnFocusTo?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(1);
@@ -514,9 +514,9 @@ export function PdfViewer({
         data-cv-screen=""
         className={aside ? "pdf-viewer-dialog with-aside" : "pdf-viewer-dialog"}
         onCloseAutoFocus={(event) => {
-          const trigger =
-            window.document.getElementById(`pdf-preview-${record.id}`) ??
-            returnFocusTo;
+          const trigger = returnFocusTo?.isConnected
+            ? returnFocusTo
+            : window.document.getElementById(`pdf-preview-${record.id}`);
           if (trigger?.isConnected) {
             event.preventDefault();
             trigger.focus();

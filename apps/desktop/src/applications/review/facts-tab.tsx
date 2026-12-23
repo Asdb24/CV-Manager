@@ -26,7 +26,7 @@ import { DECISION, months, usePdfFacts } from "../../documents/facts";
 import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
-import { useRedact } from "./blind-pane";
+import { useBlindScoring, useRedact } from "./blind-pane";
 import { FACT_VALUE_MAX_CHARS, factActionLabel, kindLabel } from "./draft";
 
 type Decision = "confirmed" | "corrected" | "rejected";
@@ -69,6 +69,7 @@ export function FactsTab({
   onChanged: () => void;
   headingLevel: HeadingLevel;
 }) {
+  const blindOn = useBlindScoring();
   const redact = useRedact();
   const facts = usePdfFacts({ session, target, documentId, onChanged });
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -262,7 +263,9 @@ export function FactsTab({
           // A correction starts from the fact's own words, and saving it with the hidden name
           // replaced would lose them: such a fact is corrected with blind scoring off.
           const current = latest?.value ?? a.quote;
-          const namesCandidate = redact(current) !== current.normalize("NFC");
+          const namesCandidate =
+            blindOn &&
+            redact(current).normalize("NFC") !== current.normalize("NFC");
           const editing = draft?.item === fact.item && !namesCandidate;
           const state = redact(stateText(fact));
           const kindText = kindLabel(a.kind);

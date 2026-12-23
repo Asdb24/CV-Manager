@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
+import { staffLabel } from "../accounts/view";
 import type { LoadStatus } from "./controller";
 import {
   senderDisplayName,
@@ -92,18 +93,14 @@ export function SupportDeleteDialog({
 }
 
 function pickerDisplayLabel(
-  loginName: string,
-  displayName: string | null | undefined,
+  user: Pick<StaffRecord, "login_name" | "display_name">,
 ): { primary: string; secondary: string | null } {
-  const trimmedLogin = loginName.trim();
-  const name = displayName?.trim();
-  if (name) {
-    return {
-      primary: name,
-      secondary: trimmedLogin && trimmedLogin !== name ? trimmedLogin : null,
-    };
-  }
-  return { primary: senderDisplayName(loginName), secondary: null };
+  const primary = senderDisplayName(staffLabel(user));
+  const trimmedLogin = user.login_name.trim();
+  return {
+    primary,
+    secondary: trimmedLogin && trimmedLogin !== primary ? trimmedLogin : null,
+  };
 }
 
 export function SupportPickerDialog({
@@ -137,7 +134,7 @@ export function SupportPickerDialog({
       rows: withoutThread.map((u) => ({
         userId: u.user_id,
         loginName: u.login_name,
-        label: pickerDisplayLabel(u.login_name, u.display_name),
+        label: pickerDisplayLabel(u),
         isNew: true,
       })),
     },
@@ -149,7 +146,7 @@ export function SupportPickerDialog({
       rows: withThread.map(({ user, thread }) => ({
         userId: thread.staff_user_id,
         loginName: user.login_name,
-        label: pickerDisplayLabel(user.login_name, user.display_name),
+        label: pickerDisplayLabel(user),
         isNew: false,
       })),
     },

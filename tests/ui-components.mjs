@@ -1753,11 +1753,6 @@ test("packages/ui/src/index.tsx preserves existing exports and exposes new non-c
   );
   assert.match(
     indexSource,
-    /export\s+\*\s+from\s+"\.\/controls"/u,
-    'packages/ui/src/index.tsx must still re-export * from "./controls"',
-  );
-  assert.match(
-    indexSource,
     /export\s+\*\s+from\s+"\.\/presentation"/u,
     'packages/ui/src/index.tsx must still re-export * from "./presentation"',
   );

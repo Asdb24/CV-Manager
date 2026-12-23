@@ -22,8 +22,7 @@ export type ReviewHeaderTarget = {
 
 /**
  * Top bar of the application review screen: title, stage, blind toggle, CV check badge,
- * fairness check, print report and the back link (with a confirmation when unsaved scoring
- * changes exist).
+ * fairness check, print report and the back link.
  */
 export function ReviewHeader({
   session,

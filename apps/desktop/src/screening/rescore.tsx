@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
@@ -201,6 +202,18 @@ function RescoreDialog({
   );
 }
 
+type QueueStep = "ai" | "read";
+
+function stepOpen(
+  item: BoardRow,
+  step: QueueStep,
+  rereading: ReadonlySet<string>,
+): boolean {
+  return step === "ai"
+    ? needsRunAi(item)
+    : readableNow(item, rereading.has(item.application_id));
+}
+
 /**
  * A rescore run asks the AI for each of its applications on the run's rubric, one
  * request at a time, while the board is open. A CV the current parser has not read
@@ -239,21 +252,45 @@ export function useRunAiQueue({
   // Counts up to look for the next row when nothing else changed.
   const [turn, setTurn] = useState(0);
   const parked = useRef(new Map<string, number>());
-  const read = useRef(new Set<string>());
+  // Remembers each application whose last queued step ("read" or "ai") succeeded,
+  // until a reloaded board reflects that result (or the run/session changes).
+  const sent = useRef(new Map<string, QueueStep>());
   const rereading = useRef(new Set<string>());
   const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
   const queued = useRef(onQueued);
   queued.current = onQueued;
+  const authority = staffAuthorityKey(session);
+  const boardRunId = board?.run.id ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    parked.current.clear();
+    sent.current.clear();
+    rereading.current.clear();
+    unknown.current = 0;
+    sending.current = false;
+    setPaused(null);
+    setFailures((previous) => (previous.size === 0 ? previous : new Map()));
     return () => {
       controller.abort();
+      sending.current = false;
     };
-  }, []);
+  }, [session, authority, boardRunId]);
+
+  useEffect(() => {
+    if (!board || sent.current.size === 0) return;
+    const byId = new Map<string, BoardRow>();
+    for (const item of board.items) byId.set(item.application_id, item);
+    for (const [applicationId, step] of sent.current) {
+      const item = byId.get(applicationId);
+      if (!item || !stepOpen(item, step, rereading.current)) {
+        sent.current.delete(applicationId);
+      }
+    }
+  }, [board]);
 
   useEffect(() => {
     const signal = lifetime.current?.signal;
@@ -263,16 +300,17 @@ export function useRunAiQueue({
     const now = Date.now();
     const parkedUntil = (item: BoardRow) =>
       parked.current.get(item.application_id) ?? 0;
+    const pendingStep = (item: BoardRow, step: QueueStep) =>
+      sent.current.get(item.application_id) !== step &&
+      stepOpen(item, step, rereading.current);
     const open = board.items.filter(
       (item) =>
         item.application_id !== working &&
         !failures.has(item.application_id) &&
-        (needsRunAi(item) ||
-          (readableNow(item, rereading.current.has(item.application_id)) &&
-            !read.current.has(item.application_id))),
+        (pendingStep(item, "ai") || pendingStep(item, "read")),
     );
     const ready = open.filter((item) => parkedUntil(item) <= now);
-    const ask = ready.find(needsRunAi);
+    const ask = ready.find((item) => pendingStep(item, "ai"));
     const row = ask ?? ready[0];
     if (!row) {
       if (open.length === 0) return;
@@ -290,46 +328,48 @@ export function useRunAiQueue({
     }
     const runId = board.run.id;
     const applicationId = row.application_id;
+    const step: QueueStep = ask ? "ai" : "read";
     sending.current = true;
     const settle = (error: unknown) => {
-      sending.current = false;
       if (signal.aborted) return;
-      const outcome = ask
-        ? runAiOutcome(error, unknown.current)
-        : readCvOutcome(error, unknown.current);
+      sending.current = false;
+      const outcome =
+        step === "ai"
+          ? runAiOutcome(error, unknown.current)
+          : readCvOutcome(error, unknown.current);
       const busy =
         outcome.kind === "park" &&
         error instanceof IntakeError &&
         (error.code === "AI_BUSY" ||
-          (!ask && error.refused) ||
+          (step === "read" && error.refused) ||
           error.code.endsWith("_BUSY"));
       unknown.current =
         outcome.kind === "park" && !busy ? unknown.current + 1 : 0;
       switch (outcome.kind) {
         case "queued":
-          if (!ask) {
-            read.current.add(applicationId);
-            rereading.current.delete(applicationId);
-          }
+          parked.current.delete(applicationId);
+          sent.current.set(applicationId, step);
+          if (step === "read") rereading.current.delete(applicationId);
           queued.current();
           break;
         case "park":
           parked.current.set(applicationId, Date.now() + outcome.ms);
-          if (!ask) rereading.current.add(applicationId);
+          if (step === "read") rereading.current.add(applicationId);
           setTurn((value) => value + 1);
           break;
         case "pause":
           setPaused(outcome.message);
           break;
         case "fail":
-          if (!ask) rereading.current.delete(applicationId);
+          parked.current.delete(applicationId);
+          if (step === "read") rereading.current.delete(applicationId);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
           break;
       }
     };
-    if (ask) {
+    if (step === "ai") {
       void runBoardAi(session, runId, row, signal).then(() => {
         settle(null);
       }, settle);
@@ -343,7 +383,7 @@ export function useRunAiQueue({
         settle(null);
       }, settle);
     }
-  }, [session, board, active, working, paused, failures, turn]);
+  }, [session, authority, board, active, working, paused, failures, turn]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board
@@ -361,7 +401,7 @@ export function useRunAiQueue({
     failures,
     resume: () => {
       parked.current.clear();
-      read.current.clear();
+      sent.current.clear();
       rereading.current.clear();
       unknown.current = 0;
       setFailures(new Map());
@@ -369,7 +409,7 @@ export function useRunAiQueue({
     },
     noteRead: (applicationId) => {
       parked.current.delete(applicationId);
-      read.current.add(applicationId);
+      sent.current.set(applicationId, "read");
       rereading.current.delete(applicationId);
       setFailures((previous) => {
         if (!previous.has(applicationId)) return previous;

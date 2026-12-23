@@ -190,39 +190,51 @@ export function ModelsPanel({
     autoScanned.current = false;
     opened.current = false;
     void Promise.all([
-      modelsClient.listen(setProgress, (done) => {
-        ended.current += 1;
-        opened.current = true;
-        busyRef.current = false;
-        setBusy(false);
-        setProgress(null);
-        const next = done.result ? withKnownDamage(done.result, false) : null;
-        // A found file that cannot be used is dropped: "Tải về" is the way on again.
-        const outcome = doneOutcome(done, next, wasFoundImport());
-        if (outcome.dropFound) setFound([]);
-        setMessage(outcome.message);
-        if (next) applyStatus(next);
-        else void refresh();
-      }),
-      modelsClient.listenScan(setScanProgress, (done) => {
-        const cancelledByUser = userCancelledScan.current;
-        userCancelledScan.current = false;
-        scanningRef.current = false;
-        setScanning(false);
-        setScanProgress(null);
-        if (done.ok) {
-          const items = done.result?.found ?? [];
-          setFound(items);
-          if (!busyRef.current) {
-            setMessage(scanMessage(items.length, lackingRef.current));
+      modelsClient.listen(
+        (nextProgress) => {
+          if (!gone) setProgress(nextProgress);
+        },
+        (done) => {
+          if (gone) return;
+          ended.current += 1;
+          opened.current = true;
+          busyRef.current = false;
+          setBusy(false);
+          setProgress(null);
+          const next = done.result ? withKnownDamage(done.result, false) : null;
+          // A found file that cannot be used is dropped: "Tải về" is the way on again.
+          const outcome = doneOutcome(done, next, wasFoundImport());
+          if (outcome.dropFound) setFound([]);
+          setMessage(outcome.message);
+          if (next) applyStatus(next);
+          else void refresh();
+        },
+      ),
+      modelsClient.listenScan(
+        (nextProgress) => {
+          if (!gone) setScanProgress(nextProgress);
+        },
+        (done) => {
+          if (gone) return;
+          const cancelledByUser = userCancelledScan.current;
+          userCancelledScan.current = false;
+          scanningRef.current = false;
+          setScanning(false);
+          setScanProgress(null);
+          if (done.ok) {
+            const items = done.result?.found ?? [];
+            setFound(items);
+            if (!busyRef.current) {
+              setMessage(scanMessage(items.length, lackingRef.current));
+            }
+          } else if (done.code === "MODELS_SCAN_CANCELLED") {
+            if (!busyRef.current)
+              setMessage(cancelledByUser ? modelMessage(done.code) : "");
+          } else if (!busyRef.current) {
+            setMessage(modelMessage(done.code));
           }
-        } else if (done.code === "MODELS_SCAN_CANCELLED") {
-          if (!busyRef.current)
-            setMessage(cancelledByUser ? modelMessage(done.code) : "");
-        } else if (!busyRef.current) {
-          setMessage(modelMessage(done.code));
-        }
-      }),
+        },
+      ),
     ]).then(([stopModels, stopScan]) => {
       if (gone) {
         stopModels();

@@ -90,10 +90,19 @@ export function UnsavedDraftProvider({ children }: { children: ReactNode }) {
         <DialogContent
           data-cv-screen=""
           onCloseAutoFocus={(event) => {
-            const target = returnTo.current;
-            if (!(target instanceof HTMLElement) || !target.isConnected) return;
             event.preventDefault();
-            target.focus();
+            const target = returnTo.current;
+            returnTo.current = null;
+            if (
+              target instanceof HTMLElement &&
+              target.isConnected &&
+              target !== document.body &&
+              target.closest('[data-state="closed"]') === null
+            ) {
+              target.focus();
+              return;
+            }
+            document.querySelector<HTMLElement>("main h1")?.focus();
           }}
         >
           <DialogHeader>
@@ -137,9 +146,17 @@ function asHash(route: string): string {
   return name ? `#${name}` : "";
 }
 
-function replaceAddress(hash: string): void {
+function addressUrl(hash: string): string {
   const { pathname, search } = window.location;
-  window.history.replaceState(null, "", hash || pathname + search);
+  return hash || pathname + search;
+}
+
+function replaceAddress(hash: string): void {
+  window.history.replaceState(null, "", addressUrl(hash));
+}
+
+function pushAddress(hash: string): void {
+  window.history.pushState(null, "", addressUrl(hash));
 }
 
 /**
@@ -191,7 +208,7 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
     const onHashChange = () => {
       const { hash } = window.location;
       if (hash === shown.current) return;
-      if (guard.isDirty()) replaceAddress(shown.current);
+      if (guard.isDirty()) pushAddress(shown.current);
       open(hash);
     };
     window.addEventListener("hashchange", onHashChange);
