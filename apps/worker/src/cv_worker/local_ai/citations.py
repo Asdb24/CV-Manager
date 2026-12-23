@@ -23,7 +23,7 @@ from cv_foundation.settings import ClosedModel
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from cv_worker.pdf_normalization import MAX_ASSERTION_LINE, Assertion
-from cv_worker.person_names import name_spans, opening_name
+from cv_worker.person_names import name_spans, opening_names
 
 REDACTED = "[đã ẩn]"
 # Extraction assertion kinds whose text AI 1 must never see.
@@ -174,22 +174,24 @@ def redacted_span(span: Locator, hidden: Sequence[Locator]) -> Span | None:
     return Span(page=span.page, start=start, end=end)
 
 
-def headline_name(pages: Sequence[str]) -> str | None:
-    """The candidate's name as a CV opens with it (person_names.opening_name).
+def headline_names(pages: Sequence[str]) -> list[str]:
+    """The candidate's name as a CV opens with it (person_names.opening_names).
 
     The parser hides a labelled name ("Họ tên: …") as private text; a bare name heading is
     no assertion of its own and reaches AI 1 (r3: the name in seven summaries, and a name
     that hints at gender is an attribute AI 1 must not use: AI_CV_Intelligence_PRD_Chi_Tiet.md,
     bản 1.0, 21/11/2026, 19.3 PII minimization, 20.2)."""
-    return opening_name(pages[0]) if pages else None
+    return opening_names(pages[0]) if pages else []
 
 
 def without_name(pages: Sequence[str]) -> list[str]:
-    """The pages with every occurrence of the headline name (headline_name, any case) replaced
+    """The pages with every occurrence of the headline name (headline_names, any case) replaced
     by the marker, as AI 1 reads them. Quotes are still located in the pages as given, never
     over a hidden part (unread_spans)."""
-    name = headline_name(pages)
-    return list(pages) if name is None else [hide_name(page, name) for page in pages]
+    out = list(pages)
+    for name in headline_names(pages):
+        out = [hide_name(page, name) for page in out]
+    return out
 
 
 def hide_name(text: str, name: str) -> str:
@@ -270,10 +272,10 @@ def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
     that holds it is a guess ("Giới tính: Nam" where AI 1 read "Giới tính: [đã ẩn]"), and a
     protected attribute must never become evidence (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0,
     21/11/2026, 9.3, 20.2)."""
-    name = headline_name(pages)
+    names = headline_names(pages)
     out: list[list[tuple[int, int]]] = []
     for page in pages:
-        spans = [] if name is None else name_spans(page, name)
+        spans = [span for name in names for span in name_spans(page, name)]
         spans += [(match.end(1), match.end()) for match in _ATTRIBUTE_LINE.finditer(page)]
         out.append(sorted(spans))
     return out

@@ -9,7 +9,7 @@ from cv_worker.local_ai.citations import (
     REDACTED,
     Span,
     as_ai1_reads,
-    headline_name,
+    headline_names,
     hidden_spans,
     locate,
     normalize,
@@ -487,7 +487,8 @@ def test_unchecked_lines_keep_every_line_the_parser_checked() -> None:
 def test_the_name_heading_of_a_cv_is_found(first_lines: str, name: str | None) -> None:
     """The bare name a CV opens with, which no assertion hides (r3: the name in seven AI 1
     summaries; AI_CV_Intelligence_PRD_Chi_Tiet.md, 19.3, 20.2)."""
-    assert headline_name([first_lines + "\nKinh nghiệm\n3 năm Python"]) == name
+    names = headline_names([first_lines + "\nKinh nghiệm\n3 năm Python"])
+    assert names == ([] if name is None else [name])
 
 
 def test_ai1_reads_the_pages_without_the_name() -> None:

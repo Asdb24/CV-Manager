@@ -62,6 +62,7 @@ from cv_worker.local_ai.backends import gpu_backends, manifest_provenance
 from cv_worker.local_ai.citations import (
     HIDDEN_KINDS,
     Locator,
+    Span,
     hidden_spans,
     redact_pages,
     redacted_span,
@@ -84,6 +85,7 @@ from cv_worker.local_ai.supervisor import (
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
+from cv_worker.person_names import labelled_name, name_spans
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
@@ -250,9 +252,16 @@ def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator]
     texts = page_texts(extraction)
     if not any(text.strip() for text in texts):
         return CV_TEXT_MISSING
+    # The parser hides a labelled name on its own line; the CV may repeat it anywhere.
+    name = labelled_name(texts[0])
     hidden: list[Locator] = [
         *hidden_spans(extraction.assertions),
         *withheld_spans(extraction, texts),
+        *(
+            Span(page=page, start=start, end=end)
+            for page, text in enumerate(texts, start=1)
+            for start, end in (name_spans(text, name) if name else ())
+        ),
     ]
     try:
         return extraction, hidden, redact_pages(texts, hidden)

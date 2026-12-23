@@ -24,7 +24,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from cv_worker.local_ai.citations import headline_name
+from cv_worker.local_ai.citations import headline_names
 from cv_worker.person_names import NAME_WORDS, name_spans
 
 VERSION = "fc-v1"
@@ -153,7 +153,7 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     # The headline name and the recorded one, unless that is the same name (with a note). A
     # recorded name of one word ("Nam", "An") is also an ordinary word: it is not swapped.
     names: list[str] = []
-    for given in (headline_name(pages), known_name):
+    for given in (*headline_names(pages), known_name):
         name = " ".join((given or "").split())
         low, high = NAME_WORDS
         if low <= len(name.split()) <= high and not any(name_spans(name, seen) for seen in names):

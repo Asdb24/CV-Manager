@@ -135,6 +135,14 @@ def test_the_name_staff_know_is_hidden_where_the_ai_input_keeps_it() -> None:
     assert name in shown
 
 
+def test_a_part_of_the_name_the_cv_opens_with_does_not_keep_the_rest() -> None:
+    name = "Hoàng Bảo Ngọc Diệp"
+    cv = f"Hoàng Bảo\nNgọc Diệp\nKế toán\nKinh nghiệm\n{name} lập báo cáo thuế\n"
+    shown = read(source(extracted(cv)), name).pages[0].text
+    assert "Diệp" not in shown
+    assert f"{REDACTED} lập báo cáo thuế" in shown
+
+
 def test_the_blind_pages_are_the_text_the_ai_reads() -> None:
     row = source(extracted(CV, SECOND))
     redacted = redacted_pages(row)
@@ -189,3 +197,23 @@ def test_a_name_is_hidden_where_it_is_written_without_its_marks() -> None:
     assert out == [f"{REDACTED} | {REDACTED} | Lê Thị Hồng Nhungg | Le Thi Hong"]
     # A name of one word is also an ordinary word without its marks.
     assert without_known_name(["Đó là Lê, le lói"], "Lê") == [f"Đó là {REDACTED}, le lói"]
+
+
+@pytest.mark.parametrize(
+    ("recorded", "line", "shown"),
+    [
+        ("Trương Phong", "Trưởng phòng kinh doanh", "Trưởng phòng kinh doanh"),
+        ("Lê Tân", "Lễ tân khách sạn", "Lễ tân khách sạn"),
+        ("Lê Thị Thuý Hoà", "LÊ THỊ THÚY HÒA ký", f"{REDACTED} ký"),
+        ("Lê Thị Thuý Hoà", "Le Thi Thuy Hoa ký", f"{REDACTED} ký"),
+        ("Le Thi Thuy Hoa", "Lê Thị Thuý Hoà ký", f"{REDACTED} ký"),
+        ("Nguyễn Văn An", "CV_Nguyễn Văn An_Kế toán", f"CV_{REDACTED}_Kế toán"),
+    ],
+)
+def test_the_name_is_told_by_its_marks_as_in_the_client(
+    recorded: str, line: str, shown: str
+) -> None:
+    """The same cases as tests/blind-view.mjs: the desktop client hides the name in quotes."""
+    from cv_api.blind import without_known_name
+
+    assert without_known_name([line], recorded) == [shown]

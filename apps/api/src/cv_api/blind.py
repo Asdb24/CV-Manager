@@ -2,10 +2,10 @@
 
 It reads the same source as the integrity signals and the timeline (`cv.integrity_source_v1`),
 under the same authority and consent rules, and redacts it with the code that builds the AI
-proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). On top of
+proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). Before
 that, the candidate's name as staff know it is hidden wherever it appears: the AI input hides
-only a name the CV opens with in a form it recognizes, and staff scoring blind must not see
-the name at all. Nothing is stored or cached.
+only a name the CV opens with or labels in a form it recognizes, sometimes a part of it, and
+staff scoring blind must not see the name at all. Nothing is stored or cached.
 """
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ class BlindPages:
                     pages=[
                         BlindPage(page=number, text=text)
                         for number, text in enumerate(
-                            without_known_name(as_ai1_reads(redacted[2]), name), start=1
+                            as_ai1_reads(without_known_name(redacted[2], name)), start=1
                         )
                     ],
                 )

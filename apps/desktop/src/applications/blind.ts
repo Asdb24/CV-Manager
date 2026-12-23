@@ -74,41 +74,70 @@ export function candidateName(
 /** The marker the blind text and redacted quotes use for a hidden part. */
 export const HIDDEN = "[đã ẩn]";
 
-/** A word without its Vietnamese marks: "Đỗ" -> "Do". */
-function unmarked(word: string): string {
-  return word
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/gu, "d")
-    .replace(/Đ/gu, "D");
+/** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
+function unmarked(text: string): string {
+  return text.replace(/\p{L}/gu, (letter) => {
+    const base = letter
+      .toLowerCase()
+      .replace("đ", "d")
+      .normalize("NFD")
+      .charAt(0);
+    return base.length === letter.length ? base : letter;
+  });
+}
+
+/** Whether a text is written without marks at all. */
+function isPlain(text: string): boolean {
+  return unmarked(text) === text.toLowerCase();
+}
+
+/**
+ * Whether a word of the text carries the marks of the name's, wherever the tone stands
+ * ("Thuý", "Thúy"), or none at all: "Trưởng phòng" is not the name "Trương Phong".
+ */
+function sameMarks(found: string, word: string): boolean {
+  const letters = (text: string) =>
+    Array.from(text.toLowerCase().normalize("NFD")).sort().join("");
+  return isPlain(found) || letters(found) === letters(word);
 }
 
 /**
  * The text with every occurrence of the candidate's name (any case, any spacing between its
- * words, whole words only; a name of several words also without its marks) replaced by the
- * marker, as the server does (person_names.name_spans). Quotes and facts are the CV's own
- * words: while blind scoring is on, they must not bring back the name the alias stands for.
+ * words, whole words only) replaced by the marker, as the server does
+ * (person_names.name_spans). A name of several words is also hidden where it is written
+ * without its marks, and one recorded without marks where it is written with them. Quotes and
+ * facts are the CV's own words: while blind scoring is on, they must not bring back the name
+ * the alias stands for.
  */
 export function withoutName(
   text: string,
   name: string | null | undefined,
 ): string {
-  const forms = nameForms(name);
-  if (forms.length === 0) return text;
   let out = text.normalize("NFC");
-  for (const form of forms) {
-    const words = form.split(/\s+/u);
-    const written = words.map((word) => {
-      const ways = words.length > 1 ? [word, unmarked(word)] : [word];
-      return `(?:${ways.map((way) => way.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("|")})`;
-    });
-    out = out.replace(
-      new RegExp(
-        `(?<![\\p{L}\\p{N}\\p{M}])${written.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
-        "giu",
-      ),
-      HIDDEN,
+  for (const form of nameForms(name)) {
+    const words = form.split(" ");
+    const fold = words.length > 1 ? unmarked : (part: string) => part;
+    const written = words.map((word) =>
+      fold(word).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
     );
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}\\p{M}])${written.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
+      "giu",
+    );
+    let shown = "";
+    let last = 0;
+    for (const match of fold(out).matchAll(pattern)) {
+      const end = match.index + match[0].length;
+      const found = out.slice(match.index, end).split(/\s+/u);
+      if (
+        isPlain(form) ||
+        found.every((part, at) => sameMarks(part, words[at] ?? ""))
+      ) {
+        shown += out.slice(last, match.index) + HIDDEN;
+        last = end;
+      }
+    }
+    out = shown + out.slice(last);
   }
   return out;
 }

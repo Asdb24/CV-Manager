@@ -12,10 +12,6 @@ SECTIONS = {
         "references",
         "reference",
         "referees",
-        "người tham chiếu",
-        "người liên hệ",
-        "thông tin tham chiếu",
-        "người giới thiệu",
     ),
     "skills": ("kỹ năng", "chuyên môn", "skills", "technical skills", "competencies"),
     "work": ("kinh nghiệm", "kinh nghiệm làm việc", "experience", "work experience", "employment"),
@@ -38,6 +34,10 @@ STANDALONE_HEADINGS = {
         "tham khảo",
         "thông tin tham khảo",
         "tham chiếu",
+        "người tham chiếu",
+        "thông tin tham chiếu",
+        "người giới thiệu",
+        "người liên hệ",
         "người xác nhận",
         "người bảo lãnh",
         "người bảo chứng",
@@ -66,11 +66,23 @@ STANDALONE_HEADINGS = {
         "personal data",
         "personal particulars",
     ),
-    "skills": ("kỹ năng chuyên môn", "kỹ năng nghề nghiệp"),
+    "skills": (
+        "kỹ năng chuyên môn",
+        "kỹ năng nghề nghiệp",
+        "key skills",
+        "top skills",
+        "core skills",
+        "expertise",
+    ),
     "work": (
         "quá trình công tác",
         "quá trình làm việc",
         "quá trình hành nghề",
+        "quá trình hoạt động",
+        "quá trình thực tập",
+        "tóm tắt kinh nghiệm làm việc",
+        "relevant work experience",
+        "professional work experience",
         "công việc đã làm",
         "lịch sử làm việc",
         "kinh nghiệm chuyên môn",
@@ -120,6 +132,14 @@ STANDALONE_HEADINGS = {
 LABEL_HEADINGS = {
     "contact": ("gia đình", "family", "thông tin chung"),
     "skills": ("kỹ năng mềm", "soft skills"),
+    # Their lines name a certificate or a level: "IELTS 7.0", "MOS Excel", "Tiếng Anh B1".
+    "certifications": (
+        "ngoại ngữ",
+        "trình độ ngoại ngữ",
+        "languages",
+        "tin học",
+        "trình độ tin học",
+    ),
     "work": ("internship", "internships"),
     "education": (
         "trình độ",
@@ -129,8 +149,8 @@ LABEL_HEADINGS = {
         "bằng cấp",
         "academic",
     ),
-    # The evidence contract has no section of its own for activities. Like projects they are
-    # things done beside a job, so their dates are neither work nor schooling.
+    # The evidence contract has no section of its own for activities and awards. Like projects
+    # they stand beside a job, so their dates are neither work nor schooling.
     "projects": (
         "dự án cá nhân",
         "personal projects",
@@ -141,6 +161,14 @@ LABEL_HEADINGS = {
         "hoạt động xã hội",
         "activities",
         "extracurricular activities",
+        "tình nguyện",
+        "hoạt động tình nguyện",
+        "volunteering",
+        "volunteer experience",
+        "giải thưởng",
+        "học bổng",
+        "awards",
+        "thành viên hiệp hội",
     ),
     # Personal interests end the section before them and open none.
     "": ("sở thích", "interests", "hobbies", "thông tin thêm", "additional information"),

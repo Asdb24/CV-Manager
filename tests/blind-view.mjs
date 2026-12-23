@@ -115,6 +115,17 @@ test("CV text hides the candidate's name in any case or spacing, whole words onl
     `${HIDDEN}, Nguyen Van Anh 🙂 ${HIDDEN}`,
   );
   assert.equal(withoutName("Đỗ, do đó", "Đỗ"), `${HIDDEN}, do đó`);
+  // Words that only look like the name without their marks are not the name; the place of the
+  // tone is no difference, nor are the marks when the name is recorded without them.
+  for (const [recorded, line, shown] of [
+    ["Trương Phong", "Trưởng phòng kinh doanh", "Trưởng phòng kinh doanh"],
+    ["Lê Tân", "Lễ tân khách sạn", "Lễ tân khách sạn"],
+    ["Lê Thị Thuý Hoà", "LÊ THỊ THÚY HÒA ký", `${HIDDEN} ký`],
+    ["Lê Thị Thuý Hoà", "Le Thi Thuy Hoa ký", `${HIDDEN} ký`],
+    ["Le Thi Thuy Hoa", "Lê Thị Thuý Hoà ký", `${HIDDEN} ký`],
+    [name, "CV_Nguyễn Văn An_Kế toán", `CV_${HIDDEN}_Kế toán`],
+  ])
+    assert.equal(withoutName(line, recorded), shown);
   // A redacted quote still marks its place in the blind text.
   const page = `${HIDDEN} dẫn dắt dự án`;
   assert.ok(

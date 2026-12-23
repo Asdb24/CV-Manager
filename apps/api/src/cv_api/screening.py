@@ -49,7 +49,7 @@ from cv_worker.pdf_ontology import (
     SECTIONS,
     STANDALONE_HEADINGS,
 )
-from cv_worker.person_names import OPENING_LINES, beside_removed, family_name
+from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
@@ -120,11 +120,6 @@ _HEADINGS = frozenset(
 # The motto above a Vietnamese application letter.
 _NATIONAL_LINES = ("cộng hòa xã hội chủ nghĩa việt nam", "độc lập")
 _HEADING_NUMBER = re.compile(r"^(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*")
-_NAME_LABEL = re.compile(
-    r"^\W*(?:(?:tôi )?(?:họ (?:(?:và|&) )?tên|tên)(?: (?:là|ứng viên|khai sinh|đầy đủ))?|"
-    r"(?:full |candidate )?name)\s*(?:\([^()]*\)\s*)?(?:[:：]\s*|(?<=\s\s)|$)",
-    re.IGNORECASE,
-)
 _NAME_WORDS = (2, 6)
 _NAME_CHARACTERS = 60
 
@@ -147,20 +142,13 @@ def _as_name(line: str) -> str | None:
 
 
 def guess_display_name(first_page: str) -> str | None:
-    """The name of the opening lines: the labelled one ("Họ và tên: …", or its value on the next
-    line), then one with a family name (person_names.family_name), then the first line that
-    merely reads like a name."""
-    lines = [line.strip() for line in first_page.splitlines() if line.strip()]
-    opening = lines[:OPENING_LINES]
-    for index, line in enumerate(opening):
-        if label := _NAME_LABEL.match(line):
-            value = line[label.end() :] or next(iter(lines[index + 1 :]), "")
-            if name := _as_name(value):
-                return name
-    unlabelled = [line for line in opening if not _NAME_LABEL.match(line)]
-    if name := next((name for line in unlabelled if (name := family_name(line))), None):
-        return name.title()
-    return next((name for line in unlabelled if (name := _as_name(line))), None)
+    """The name of the opening lines: the labelled one ("Họ và tên: …"), then the one the CV
+    opens with (person_names.opening_names), then the first line that merely reads like a name."""
+    if name := labelled_name(first_page):
+        return name.title() if name.isupper() or name.islower() else name
+    if names := opening_names(first_page):
+        return names[0].title()
+    return next((name for line in opening_lines(first_page) if (name := _as_name(line))), None)
 
 
 def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[IntakeContact]:
