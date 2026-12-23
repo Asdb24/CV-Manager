@@ -1163,3 +1163,522 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("V19: STAFF_LIMIT refusal explains deactivated accounts count toward the limit and guides reusing one", () => {
+  const { saveRefusalMessage } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const message = saveRefusalMessage(
+    { kind: "create", login: "new.staff", role: "recruiter", displayName: "" },
+    409,
+    "STAFF_LIMIT",
+  );
+  assert.match(message, /tính cả tài khoản đã ngừng/u);
+  assert.match(message, /không xóa tài khoản/u);
+  assert.match(message, /dùng lại/u);
+  assert.match(message, /đổi tên hiển thị/u);
+  assert.match(message, /đặt lại mật khẩu/u);
+  assert.match(message, /kích hoạt lại/u);
+  assert.doesNotMatch(
+    message,
+    /Ngừng kích hoạt tài khoản không dùng trước khi thêm mới/u,
+  );
+});
+
+test("L14: AccountEditorDialog display-name help accurately names where display_name appears", () => {
+  const { AccountEditorDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const noop = () => {};
+  const view = mount(AccountEditorDialog, {
+    editor: {
+      kind: "create",
+      login: "",
+      role: "recruiter",
+      displayName: "",
+    },
+    access: {
+      identity: {
+        instance_id: randomUUID(),
+        tenant_id: randomUUID(),
+        user_id: randomUUID(),
+        session_id: randomUUID(),
+        login_name: "synthetic-admin",
+        role: "admin",
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+      permissions: ["staff.manage"],
+      assignable_roles: [
+        { value: "admin", label: "Quản trị viên" },
+        { value: "recruiter", label: "Tuyển dụng" },
+      ],
+      constraints: {
+        password_min_characters: 15,
+        password_max_characters: 128,
+        login_min_characters: 3,
+        login_max_characters: 64,
+        login_pattern: "^[a-z0-9._-]+$",
+        page_size: 50,
+        staff_limit: 200,
+      },
+    },
+    own: false,
+    locked: false,
+    password: "",
+    visible: false,
+    nameProblem: "",
+    formError: "",
+    conflict: false,
+    confirmedDisable: false,
+    command: null,
+    reading: false,
+    error: "",
+    more: false,
+    latest: undefined,
+    onEditorChange: noop,
+    onPasswordChange: noop,
+    onToggleVisible: noop,
+    onNameProblemChange: noop,
+    onConfirmedDisableChange: noop,
+    onSubmit: noop,
+    onRetryCommand: noop,
+    onReloadList: noop,
+    onLoadMore: noop,
+    onUseLatest: noop,
+    onClose: noop,
+  });
+  try {
+    const text = view.text();
+    assert.equal(
+      text.includes("Tên mọi người thấy trên màn hình"),
+      false,
+      "help text must not falsely claim display_name appears everywhere",
+    );
+    assert.match(text, /nút tài khoản/u);
+    assert.match(text, /Cài đặt/u);
+    assert.match(text, /quản lý tài khoản/u);
+    assert.match(text, /Nhắn cho nhân viên/u);
+    assert.match(text, /tên đăng nhập/u);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and blocked toggles, locks buttons when blocked, and clears on 401/403/permission loss", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const { staleRefreshNotice } = loadTsxModule("apps/desktop/src/refresh.ts");
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiterId = randomUUID();
+  let recruiterRevision = 3;
+  let recruiterDisplayName = "Nguyễn Lan";
+  let accessMode = "ok";
+  let accessCalls = 0;
+  const editPosts = [];
+
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      const url = new URL(request.url, "http://127.0.0.1");
+      if (request.method === "GET" && url.pathname === "/auth/v1/session") {
+        response.end(JSON.stringify(identity));
+        return;
+      }
+      if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+        accessCalls += 1;
+        if (accessMode === "503") {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ code: "SERVICE_UNAVAILABLE" }));
+          return;
+        }
+        if (accessMode === "401") {
+          response.statusCode = 401;
+          response.end(JSON.stringify({ code: "AUTH_DENIED" }));
+          return;
+        }
+        if (accessMode === "403") {
+          response.statusCode = 403;
+          response.end(JSON.stringify({ code: "ACCESS_DENIED" }));
+          return;
+        }
+        response.end(
+          JSON.stringify({
+            identity,
+            permissions:
+              accessMode === "no-manage" ? ["company.read"] : ["staff.manage"],
+            assignable_roles: [
+              { value: "admin", label: "Quản trị viên" },
+              { value: "recruiter", label: "Tuyển dụng" },
+            ],
+            constraints: {
+              password_min_characters: 15,
+              password_max_characters: 128,
+              login_min_characters: 3,
+              login_max_characters: 64,
+              login_pattern: "^[a-z0-9._-]+$",
+              page_size: 50,
+              staff_limit: 200,
+            },
+          }),
+        );
+        return;
+      }
+      if (request.method === "GET" && url.pathname === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiterId,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: recruiterRevision,
+              display_name: recruiterDisplayName,
+            },
+          ]),
+        );
+        return;
+      }
+      if (
+        request.method === "POST" &&
+        url.pathname === `/staff/v1/users/${recruiterId}`
+      ) {
+        const body = text ? JSON.parse(text) : null;
+        editPosts.push(body);
+        recruiterRevision += 1;
+        recruiterDisplayName = body?.display_name ?? null;
+        response.end(
+          JSON.stringify({
+            user_id: recruiterId,
+            login_name: "lan.nguyen",
+            role: body?.role ?? "recruiter",
+            active: body?.active ?? true,
+            revision: recruiterRevision,
+            display_name: recruiterDisplayName,
+          }),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace-v20",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-v20-token",
+      identity,
+    }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+
+    // Scenario A: Transient 503 on background /staff/v1/access keeps Create dialog and all typed drafts intact.
+    view
+      .find((n) => n.type === "button" && n.text() === "Thêm tài khoản")
+      .props.onClick();
+    await view.flush();
+    const typed = ["hoa.le", "Lê Hoa Nháp", "SYNTHETIC mật khẩu tạo mới 20"];
+    assert.equal(view.findAll((n) => n.type === "input").length, typed.length);
+    for (const [index, value] of typed.entries()) {
+      view
+        .findAll((n) => n.type === "input")
+        [index].props.onChange({ target: { value } });
+      await view.flush();
+    }
+
+    accessMode = "503";
+    const callsBefore503 = accessCalls;
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() => view.text().includes(staleRefreshNotice));
+    assert.ok(accessCalls > callsBefore503);
+    assert.ok(
+      view.find((n) => n.props.role === "dialog"),
+      "Create dialog must stay open after transient 503",
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "transient 503 must not replace screen with error alert",
+    );
+    const keptCreateInputs = view.findAll((n) => n.type === "input");
+    assert.equal(keptCreateInputs[0].props.value, "hoa.le");
+    assert.equal(keptCreateInputs[1].props.value, "Lê Hoa Nháp");
+    assert.equal(
+      keptCreateInputs[2].props.value,
+      "SYNTHETIC mật khẩu tạo mới 20",
+    );
+    assert.ok(view.text().includes("lan.nguyen"));
+
+    accessMode = "ok";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() => !view.text().includes(staleRefreshNotice));
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Scenario B1: blocked false -> true -> false keeps open Edit dialog and draft, locks buttons while blocked, then unlocks for submit.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nguyễn Lan Nháp V20" } });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      false,
+    );
+
+    view.rerender({ session, blocked: true, recheckMs: 60_000 });
+    await view.flush();
+    assert.ok(
+      view.find((n) => n.props.role === "dialog"),
+      "Edit dialog must stay open when blocked becomes true",
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "blocked after load must not wipe screen to error alert",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Nguyễn Lan Nháp V20",
+    );
+    assert.ok(view.text().includes("Chưa xác nhận được phiên"));
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Thêm tài khoản")
+        .props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      ).props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Tải lại danh sách")
+        .props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Đóng").props
+        .disabled,
+      false,
+    );
+    // Attempting to submit while blocked must not send any request.
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.flush();
+    assert.equal(editPosts.length, 0);
+
+    const callsBeforeUnblock = accessCalls;
+    view.rerender({ session, blocked: false, recheckMs: 60_000 });
+    await view.waitFor(
+      () =>
+        accessCalls > callsBeforeUnblock &&
+        view.find((n) => n.type === "button" && n.props.type === "submit")
+          ?.props.disabled === false,
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Nguyễn Lan Nháp V20",
+    );
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "dialog") === null &&
+        view.text().includes("Đã cập nhật tài khoản."),
+    );
+    assert.equal(editPosts.length, 1);
+    assert.equal(editPosts[0].display_name, "Nguyễn Lan Nháp V20");
+
+    // Scenario B2 + C1: ResetDialog keeps typed passwords across blocked toggle, then 403 closes dialog and clears screen.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          typeof n.props["aria-label"] === "string" &&
+          n.props["aria-label"].startsWith("Đặt lại mật khẩu cho "),
+      )
+      .props.onClick();
+    await view.flush();
+    const resetInputs = view.findAll((n) => n.type === "input");
+    resetInputs[0].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu giữ V20" },
+    });
+    resetInputs[1].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu giữ V20" },
+    });
+    await view.flush();
+
+    view.rerender({ session, blocked: true, recheckMs: 60_000 });
+    await view.flush();
+    assert.ok(view.find((n) => n.props.role === "dialog"));
+    assert.equal(
+      view.findAll((n) => n.type === "input")[0].props.value,
+      "SYNTHETIC mật khẩu giữ V20",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "SYNTHETIC mật khẩu giữ V20",
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      true,
+    );
+
+    const callsBeforeUnblock2 = accessCalls;
+    view.rerender({ session, blocked: false, recheckMs: 60_000 });
+    await view.waitFor(
+      () =>
+        accessCalls > callsBeforeUnblock2 &&
+        view.find((n) => n.type === "button" && n.props.type === "submit")
+          ?.props.disabled === false,
+    );
+
+    accessMode = "403";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+      "403 authority loss must close open ResetDialog",
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+      "403 authority loss must clear account table",
+    );
+
+    // Scenario C2: 401 authority loss closes open Edit dialog and clears screen.
+    accessMode = "ok";
+    view
+      .find((n) => n.type === "button" && n.text() === "Kiểm tra lại quyền")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nháp trước 401" } });
+    await view.flush();
+
+    accessMode = "401";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+
+    // Scenario C3: 200 without staff.manage closes open Edit dialog and switches to denied view.
+    // 401 cleared MemorySessionState, so re-accept the session before testing permission loss.
+    accessMode = "ok";
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-v20-token-2",
+        identity,
+      }),
+      true,
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Kiểm tra lại quyền")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nháp trước thu quyền" } });
+    await view.flush();
+
+    accessMode = "no-manage";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() =>
+      view.text().includes("Bạn chưa có quyền quản lý tài khoản nhân viên"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

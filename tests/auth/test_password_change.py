@@ -327,9 +327,9 @@ def test_case3_wrong_current_password_keeps_session_counts_attempts_and_throttle
         initial = db.execute(
             "SELECT attempts FROM cv.auth_attempt WHERE login_digest=%s", (login_digest,)
         ).fetchone()
-    assert initial == (1,)  # sign_in already consumed 1 attempt in the shared window.
+    assert initial is None  # A successful sign_in clears the per-account attempt row.
 
-    for expected_attempts in range(2, 6):
+    for expected_attempts in range(1, 6):
         refusal(
             change_password(w, who, new_password(f"wrong-{expected_attempts}"), next_pw),
             403,
@@ -961,6 +961,11 @@ def test_super_hard_state_snapshot_detects_attempt_counter_increments(
     create_staff(w, admin, "synthetic-snap-check")
     who = sign_in(w, "synthetic-snap-check")
     login_digest = digest("synthetic-snap-check")
+    assert _attempt_count(w, "synthetic-snap-check") == 0
+
+    # Seed one failed login so cv.auth_attempt holds a row to increment in place.
+    refusal(_login_raw(w, "synthetic-snap-check", new_password("seed-snap")), 401, "AUTH_DENIED")
+    assert _attempt_count(w, "synthetic-snap-check") == 1
 
     with w.connect() as db:
         attempt_rows_before = db.execute("SELECT count(*) FROM cv.auth_attempt").fetchone()
@@ -1051,7 +1056,14 @@ def test_super_hard_voluntary_change_double_reset_and_disabled_account(
     s3 = sign_in(w, "synthetic-voluntary")
     assert stored_user_state(w, rec1["user_id"])[1] is False
     rev0 = _membership_revision(w, rec1["user_id"])
-    assert _attempt_count(w, "synthetic-voluntary") == 3
+    assert _attempt_count(w, "synthetic-voluntary") == 0
+    for i in range(2):
+        refusal(
+            _login_raw(w, "synthetic-voluntary", new_password(f"vol-bad-{i}")),
+            401,
+            "AUTH_DENIED",
+        )
+    assert _attempt_count(w, "synthetic-voluntary") == 2
 
     pw1 = new_password("vol-1")
     changed = checked(change_password(w, s1, w.password, pw1))

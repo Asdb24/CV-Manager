@@ -6,6 +6,7 @@ import {
   formatDate,
   formatTimestamp,
   localDateOf,
+  normalizeParagraph,
   policyOwnerRoleLabel,
   staffRoleLabel,
 } from "../apps/desktop/src/format.ts";
@@ -150,4 +151,24 @@ test("other creation reasons remain verbatim rather than being guessed or normal
     "Lý do tạo hồ sơ do nhân viên ghi rõ.",
   ])
     assert.equal(candidateHistoryReason("create", reason), reason);
+});
+
+test("normalizeParagraph collapses runs of whitespace and line breaks into one trimmed space", () => {
+  assert.equal(normalizeParagraph(""), "");
+  assert.equal(
+    normalizeParagraph("   \n\r\n\t\f\v\u00a0\u2028\u2029\u3000  "),
+    "",
+  );
+  assert.equal(
+    normalizeParagraph("  Dòng 1\r\n\n\t  Dòng 2\u00a0\u00a0Dòng 3  "),
+    "Dòng 1 Dòng 2 Dòng 3",
+  );
+  assert.equal(
+    normalizeParagraph("Ứng viên gửi qua email tuyển dụng."),
+    "Ứng viên gửi qua email tuyển dụng.",
+  );
+  const withEmoji = normalizeParagraph("  Ứng viên 😀\n\n  đạt  ");
+  assert.equal(withEmoji, "Ứng viên 😀 đạt");
+  assert.equal(Array.from(withEmoji).length, 14);
+  assert.equal(withEmoji.length, 15);
 });

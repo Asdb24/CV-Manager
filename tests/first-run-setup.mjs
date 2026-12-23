@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   DesktopAccess,
+  LOGIN_NAME_MAX_LENGTH,
+  LOGIN_NAME_PATTERN,
   SETUP_MESSAGES,
+  validSetupLoginName,
 } from "../apps/desktop/src/companies/access.ts";
 
 const realm = "local-workspace";
@@ -22,17 +25,24 @@ function fakeApi() {
     bootstrapCode: null,
     commitThenFail: false,
     defaults: 0,
+    defaultsStatus: 200,
+    onDefaultsRequest: null,
+    sessionId: randomUUID(),
     bodies: [],
   };
-  const identity = {
+  const tenantId = randomUUID();
+  const userId = randomUUID();
+  const expiresAt = new Date(Date.now() + 120_000).toISOString();
+  const kinds = ["source", "consent", "retention", "erasure", "resource"];
+  const currentIdentity = () => ({
     instance_id: instance,
-    tenant_id: randomUUID(),
-    user_id: randomUUID(),
-    session_id: randomUUID(),
+    tenant_id: tenantId,
+    user_id: userId,
+    session_id: state.sessionId,
     login_name: "quantri",
     role: "admin",
-    expires_at: new Date(Date.now() + 120_000).toISOString(),
-  };
+    expires_at: expiresAt,
+  });
   const server = createServer((request, response) => {
     let raw = "";
     request.on("data", (chunk) => (raw += chunk));
@@ -64,17 +74,29 @@ function fakeApi() {
         return reply(200, { committed: true });
       }
       if (request.url === "/auth/v1/login")
-        return reply(200, { token: "synthetic-token", identity });
-      if (request.url === "/auth/v1/session") return reply(200, identity);
+        return reply(200, {
+          token: "synthetic-token",
+          identity: currentIdentity(),
+        });
+      if (request.url === "/auth/v1/session")
+        return reply(200, currentIdentity());
       if (request.url === "/staff/v1/policies/defaults") {
         state.defaults += 1;
-        const ids = Object.fromEntries(
-          ["source", "consent", "retention", "erasure", "resource"].map((k) => [
-            k,
-            randomUUID(),
-          ]),
-        );
-        return reply(200, { ...ids, created: Object.keys(ids) });
+        const finish = () => {
+          if (response.writableEnded || response.destroyed) return;
+          if (state.defaultsStatus !== 200) {
+            reply(state.defaultsStatus, { code: "DATABASE_UNAVAILABLE" });
+            return;
+          }
+          const ids = Object.fromEntries(kinds.map((k) => [k, randomUUID()]));
+          reply(200, { ...ids, created: Object.keys(ids) });
+        };
+        if (state.onDefaultsRequest) {
+          state.onDefaultsRequest(finish);
+          return;
+        }
+        finish();
+        return;
       }
       if (request.url === "/auth/v1/logout")
         return reply(200, { committed: true });
@@ -99,6 +121,7 @@ async function withApi(run) {
   try {
     await run(api.state, configuration);
   } finally {
+    api.server.closeAllConnections();
     api.server.close();
   }
 }
@@ -256,5 +279,135 @@ test("an administrator signing in later also gets the default policies", async (
       await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(state.defaults, 1);
     access.dispose();
+  });
+});
+
+test("setup login validation and INPUT_INVALID enforce rules", () => {
+  assert.equal(LOGIN_NAME_MAX_LENGTH, 64);
+  assert.equal(LOGIN_NAME_PATTERN.test("quantri"), true);
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1 đến 64 ký tự/u);
+  assert.match(
+    SETUP_MESSAGES.INPUT_INVALID,
+    /bắt đầu bằng chữ thường không dấu hoặc số/u,
+  );
+  for (const bad of [
+    "",
+    "_quantri",
+    ".admin",
+    "-admin",
+    "Admin",
+    "quản",
+    "a b",
+    "a".repeat(65),
+  ]) {
+    assert.equal(validSetupLoginName(bad), false, `reject ${bad}`);
+  }
+  for (const good of [
+    "a",
+    "0",
+    "quantri",
+    "0admin",
+    "a.b_c-1",
+    "a".repeat(64),
+  ]) {
+    assert.equal(validSetupLoginName(good), true, `accept ${good}`);
+  }
+});
+
+test("policiesPending resets on logout and session switch", async () => {
+  await withApi(async (state, configuration) => {
+    state.installation = "initialized";
+    state.defaultsStatus = 503;
+    const access = new DesktopAccess(configuration, async () => "proof");
+    try {
+      await access.initialize();
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      for (let i = 0; i < 50 && !access.policiesPending; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(state.defaults, 1);
+      assert.equal(access.policiesPending, true);
+
+      await access.logout();
+      assert.equal(access.snapshot().state, "login");
+      assert.equal(access.policiesPending, false);
+
+      // Session 2 succeeds and keeps policiesPending false.
+      state.defaultsStatus = 200;
+      state.sessionId = randomUUID();
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      for (let i = 0; i < 50 && state.defaults < 2; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(state.defaults, 2);
+      assert.equal(access.policiesPending, false);
+
+      // dispose() also clears policiesPending.
+      state.defaultsStatus = 503;
+      assert.equal(await access.ensureDefaultPolicies(), false);
+      assert.equal(access.policiesPending, true);
+      access.dispose();
+      assert.equal(access.policiesPending, false);
+    } finally {
+      access.dispose();
+    }
+  });
+});
+
+test("stale default policies never leak across sessions", async () => {
+  await withApi(async (state, configuration) => {
+    state.installation = "initialized";
+    state.defaultsStatus = 503;
+    let releaseFirst = () => {};
+    let releaseSecond = () => {};
+    let markFirstReached = () => {};
+    const firstReached = new Promise((resolve) => {
+      markFirstReached = resolve;
+    });
+    state.onDefaultsRequest = (finish) => {
+      state.onDefaultsRequest = null;
+      releaseFirst = finish;
+      markFirstReached();
+    };
+    const access = new DesktopAccess(configuration, async () => "proof");
+    try {
+      await access.initialize();
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      await firstReached;
+      assert.equal(state.defaults, 1);
+
+      let markSecondReached = () => {};
+      const secondReached = new Promise((resolve) => {
+        markSecondReached = resolve;
+      });
+      state.onDefaultsRequest = (finish) => {
+        state.onDefaultsRequest = null;
+        releaseSecond = finish;
+        markSecondReached();
+      };
+      const staleCall = access.ensureDefaultPolicies();
+      await secondReached;
+
+      await access.logout();
+      releaseFirst();
+      releaseSecond();
+      assert.equal(await staleCall, false);
+      assert.equal(access.policiesPending, false);
+
+      state.defaultsStatus = 200;
+      state.sessionId = randomUUID();
+      await access.login("quantri", "mật-khẩu-đủ-dài-123");
+      for (let i = 0; i < 50 && state.defaults < 3; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(state.defaults, 3);
+      assert.equal(access.policiesPending, false);
+    } finally {
+      releaseFirst();
+      releaseSecond();
+      access.dispose();
+    }
   });
 });

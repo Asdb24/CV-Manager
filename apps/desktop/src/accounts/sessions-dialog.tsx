@@ -14,6 +14,7 @@ import {
 } from "@cv/ui/components/ui/table";
 import { neighbourAfterRemoval } from "../focus";
 import { formatTimestamp } from "../format";
+import { AccessNotice } from "./access-notice";
 import {
   type PendingAccount,
   type StaffRecord,
@@ -36,6 +37,8 @@ export function SessionsDialog({
   base,
   own,
   command,
+  blocked,
+  stale,
   reloadToken,
   notice,
   onRevokeAll,
@@ -46,6 +49,8 @@ export function SessionsDialog({
   base: StaffRecord;
   own: boolean;
   command: PendingAccount | null;
+  blocked: boolean;
+  stale: boolean;
   reloadToken: number;
   notice: { text: string; alert: boolean } | null;
   onRevokeAll: () => void;
@@ -62,6 +67,8 @@ export function SessionsDialog({
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const alive = useRef(true);
+  const blockedRef = useRef(blocked);
+  blockedRef.current = blocked;
   const generation = useRef(0);
   const abort = useRef<AbortController | null>(null);
   const reloadRef = useRef<HTMLButtonElement>(null);
@@ -72,6 +79,7 @@ export function SessionsDialog({
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
 
   const load = useCallback(async () => {
+    if (blockedRef.current) return;
     const scope = staffAuthorityKey(session);
     if (!scope) return;
     const ticket = session.ticket();
@@ -168,11 +176,11 @@ export function SessionsDialog({
 
   const live = items.filter(revocable);
   const pending = command?.active === true;
-  const locked = !!command || busy !== null;
+  const locked = !!command || busy !== null || blocked;
 
   async function revokeOne(item: StaffSessionRecord) {
     const scope = staffAuthorityKey(session);
-    if (!scope || locked) return;
+    if (!scope || locked || blockedRef.current) return;
     const ticket = session.ticket();
     const ids = live.map((entry) => entry.session_id);
     setBusy(item.session_id);
@@ -226,6 +234,8 @@ export function SessionsDialog({
           </p>
         </div>
 
+        <AccessNotice blocked={blocked} stale={stale} />
+
         {state === "loading" && (
           <p role="status" className="m-0 text-sm text-muted-foreground">
             Đang tải phiên…
@@ -275,9 +285,10 @@ export function SessionsDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  aria-disabled={pending}
+                  disabled={blocked}
+                  aria-disabled={pending || blocked}
                   onClick={() => {
-                    if (!pending) onRetry();
+                    if (!pending && !blocked) onRetry();
                   }}
                 >
                   {pending ? "Đang thu hồi…" : "Thử lại thao tác"}
@@ -350,6 +361,7 @@ export function SessionsDialog({
                         variant="ghost"
                         size="sm"
                         aria-label={`Thu hồi phiên bắt đầu lúc ${formatTimestamp(item.created_at)}`}
+                        disabled={blocked}
                         aria-disabled={locked}
                         onClick={() => {
                           if (!locked) void revokeOne(item);
@@ -407,9 +419,10 @@ export function SessionsDialog({
             ref={reloadRef}
             type="button"
             variant="outline"
-            aria-disabled={busy !== null}
+            disabled={blocked}
+            aria-disabled={busy !== null || blocked}
             onClick={() => {
-              if (busy !== null) return;
+              if (busy !== null || blocked) return;
               setStatus(null);
               void load();
             }}

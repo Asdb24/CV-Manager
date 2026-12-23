@@ -131,6 +131,8 @@ const TEST_CONFIG = {
 
 const { SettingsSection } =
   await import("../apps/desktop/src/settings/shell-settings.tsx");
+const { DefaultPoliciesPanel } =
+  await import("../apps/desktop/src/companies/default-policies.tsx");
 const { ModelsPanel } =
   await import("../apps/desktop/src/settings/models-panel.tsx");
 const { BackupPanel } =
@@ -188,7 +190,11 @@ function makeSession(overrides = {}) {
   return { session, identity };
 }
 
-function makeAccess({ identityOverrides = {}, message = "" } = {}) {
+function makeAccess({
+  identityOverrides = {},
+  message = "",
+  policiesPending = false,
+} = {}) {
   const { session, identity } = makeSession(identityOverrides);
   const snapshot = Object.freeze({
     state: "active",
@@ -199,7 +205,7 @@ function makeAccess({ identityOverrides = {}, message = "" } = {}) {
   return {
     configuration: TEST_CONFIG,
     session,
-    policiesPending: false,
+    policiesPending,
     passwordLimits: null,
     snapshot: () => snapshot,
     subscribe: () => noop,
@@ -652,7 +658,7 @@ test("Support and Announcements views and dialogs preserve data-cv-screen, respo
         viewerUserId: "u-staff",
         activeThreadId: null,
         activePartnerLoginName: null,
-        activeThreadIsActive: true,
+        activeThreadStatus: "active",
         blocked: false,
         threads: { status: "idle", items: [] },
         messages: {
@@ -680,7 +686,7 @@ test("Support and Announcements views and dialogs preserve data-cv-screen, respo
       viewerUserId: "u-admin",
       activeThreadId: "u-staff",
       activePartnerLoginName: "recruiter.one",
-      activeThreadIsActive: true,
+      activeThreadStatus: "active",
       blocked: false,
       mobileShowList: false,
       threads: { status: "ready", items: [sampleThread] },
@@ -1015,4 +1021,166 @@ test("Wave 4b AST invariants: <= 700 lines, portals, focus return, no legacy CSS
     false,
     "first-run-models.tsx must not wrap migrated ModelsPanel in data-cv-legacy",
   );
+});
+
+test("FirstRunSetup enforces login format and 64-char limit", async () => {
+  const { FirstRunSetup } = loadTsxModule(
+    "apps/desktop/src/companies/setup.tsx",
+  );
+  const { SETUP_MESSAGES } = loadTsxModule(
+    "apps/desktop/src/companies/access.ts",
+  );
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1 đến 64 ký tự/u);
+  assert.match(
+    SETUP_MESSAGES.INPUT_INVALID,
+    /bắt đầu bằng chữ thường không dấu hoặc số/u,
+  );
+
+  const view = mount(FirstRunSetup, {
+    access: { setup: async () => true },
+    snapshot: { state: "setup", message: "", pending: false },
+  });
+  try {
+    const initialInputs = view.findAll((n) => n.type === "input");
+    assert.equal(initialInputs.length, 4);
+    assert.equal(initialInputs[1].props.maxLength, 64);
+    assert.match(
+      view.text(),
+      /Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số/u,
+    );
+
+    initialInputs[0].props.onChange({ target: { value: "Cơ quan thử" } });
+    initialInputs[2].props.onChange({
+      target: { value: "mật-khẩu-đủ-dài-15-ký-tự" },
+    });
+    initialInputs[3].props.onChange({
+      target: { value: "mật-khẩu-đủ-dài-15-ký-tự" },
+    });
+    await view.flush();
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.flush();
+
+    for (const bad of ["_quantri", ".admin", "-admin", "a".repeat(65)]) {
+      const loginInput = view.findAll((n) => n.type === "input")[1];
+      loginInput.props.onChange({ target: { value: bad } });
+      await view.flush();
+      const submit = view.find(
+        (n) => n.type === "button" && n.props.type === "submit",
+      );
+      assert.equal(submit.props.disabled, true, `submit disabled for ${bad}`);
+      assert.match(view.text(), /tên đăng nhập hợp lệ/u);
+      view.findAll((n) => n.type === "input")[1].props.onBlur();
+      await view.flush();
+      assert.equal(
+        view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
+        true,
+        `aria-invalid true after blur for ${bad}`,
+      );
+    }
+
+    for (const good of ["quantri", "0admin", "a.b_c-1", "a".repeat(64)]) {
+      const loginInput = view.findAll((n) => n.type === "input")[1];
+      loginInput.props.onChange({ target: { value: good } });
+      await view.flush();
+      const submit = view.find(
+        (n) => n.type === "button" && n.props.type === "submit",
+      );
+      assert.equal(submit.props.disabled, false, `submit enabled for ${good}`);
+      assert.equal(
+        view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
+        false,
+        `aria-invalid false for ${good}`,
+      );
+    }
+  } finally {
+    view.unmount();
+  }
+});
+
+test("DefaultPoliciesPanel syncs live with policiesPending", async () => {
+  // SSR preserves pending vs idle alert behavior.
+  const pendingAccess = makeAccess({ policiesPending: true });
+  const pendingHtml = render(
+    h(DefaultPoliciesPanel, { access: pendingAccess }),
+  );
+  assert.ok(pendingHtml.includes("Chưa tạo được chính sách mặc định"));
+  const idleAccess = makeAccess({ policiesPending: false });
+  const idleHtml = render(h(DefaultPoliciesPanel, { access: idleAccess }));
+  assert.equal(idleHtml.includes("Chưa tạo được chính sách mặc định"), false);
+
+  const { DefaultPoliciesPanel: MountedDefaultPoliciesPanel } = loadTsxModule(
+    "apps/desktop/src/companies/default-policies.tsx",
+  );
+  const listeners = new Set();
+  let ensureResult = true;
+  const { session } = makeSession();
+  const liveAccess = {
+    policiesPending: false,
+    session,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    notify() {
+      for (const listener of [...listeners]) listener();
+    },
+    async ensureDefaultPolicies() {
+      return ensureResult;
+    },
+  };
+
+  const readyText = "Chính sách mặc định đã sẵn sàng.";
+  const view = mount(MountedDefaultPoliciesPanel, { access: liveAccess });
+  try {
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // Background failure while Settings is open shows the alert immediately.
+    liveAccess.policiesPending = true;
+    liveAccess.notify();
+    await view.flush();
+    const alertAfterFail = view.find((n) => n.props.role === "alert");
+    assert.ok(alertAfterFail);
+    assert.match(alertAfterFail.text(), /Chưa tạo được chính sách mặc định/u);
+
+    // Clearing policiesPending removes the alert immediately.
+    liveAccess.policiesPending = false;
+    liveAccess.notify();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // A later background failure clears stale "done" status and shows the alert.
+    const actionBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tạo hoặc gia hạn chính sách",
+    );
+    assert.ok(actionBtn);
+    actionBtn.props.onClick();
+    await view.waitFor(() => view.text().includes(readyText));
+    liveAccess.policiesPending = true;
+    liveAccess.notify();
+    await view.flush();
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(view.text().includes(readyText), false);
+
+    // A retry that fails keeps the alert and never says the policies are ready.
+    ensureResult = false;
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tạo hoặc gia hạn chính sách",
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(view.text().includes(readyText), false);
+  } finally {
+    view.unmount();
+  }
 });

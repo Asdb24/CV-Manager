@@ -6,6 +6,7 @@ import {
   isQuickCreateStaleFailure,
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
+  QuickCreateApiError,
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
   runQuickCreateFlow,
@@ -334,9 +335,9 @@ export function useQuickPositionDialog({
             body: { title: body.title },
           });
         if (!result.response.ok || !result.data) {
-          throw new Error(
+          throw new QuickCreateApiError(
             readQuickCreateErrorMessage(
-              result.error,
+              { record: result.error },
               QUICK_CREATE_POSITION_ERROR,
             ),
           );
@@ -361,12 +362,12 @@ export function useQuickPositionDialog({
           );
         if (!result.response.ok || !result.data) {
           const message = readQuickCreateErrorMessage(
-            result.error,
+            { record: result.error },
             QUICK_CREATE_JD_ERROR,
           );
           throw isQuickCreateStaleFailure(result.response.status, result.error)
             ? new QuickCreateStaleError(message)
-            : new Error(message);
+            : new QuickCreateApiError(message);
         }
         return result.data;
       },

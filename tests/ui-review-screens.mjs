@@ -1732,3 +1732,204 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     globalThis.cancelAnimationFrame = prevCancelRaf;
   }
 });
+
+test("StageDialog normalizes single-paragraph reason, counts normalized characters, and sends null for optional blank text", async () => {
+  const selectMod = loadTsxModule("packages/ui/src/components/ui/select.tsx");
+  const origSelect = selectMod.Select;
+  const origSelectTrigger = selectMod.SelectTrigger;
+  const origSelectItem = selectMod.SelectItem;
+  const SelectCtx = HarnessReact.createContext({
+    value: "",
+    disabled: false,
+    onValueChange: undefined,
+  });
+  selectMod.Select = function MockSelect({
+    value,
+    disabled,
+    onValueChange,
+    children,
+  }) {
+    return HarnessReact.createElement(
+      SelectCtx.Provider,
+      { value: { value, disabled: Boolean(disabled), onValueChange } },
+      children,
+    );
+  };
+  selectMod.SelectTrigger = function MockSelectTrigger({ children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      { type: "button", role: "combobox", disabled: ctx.disabled, ...rest },
+      children,
+    );
+  };
+  selectMod.SelectItem = function MockSelectItem({ value, children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        role: "option",
+        "data-select-value": value,
+        "aria-selected": ctx.value === value,
+        disabled: ctx.disabled,
+        ...rest,
+        onClick: () => {
+          if (!ctx.disabled) ctx.onValueChange?.(value);
+        },
+      },
+      children,
+    );
+  };
+
+  const { StageDialog: HarnessStageDialog } = loadTsxModule(
+    "apps/desktop/src/applications/stage-dialog.tsx",
+  );
+  const submitted = [];
+  const view = mount(HarnessStageDialog, {
+    record: {
+      id: APP_1,
+      candidate_id: "cand-1",
+      company_id: "comp-1",
+      company_name: "Công ty Mẫu Phương Đông",
+      position_id: POS_1,
+      position_title: "Kỹ sư Backend",
+      revision: 4,
+      scope_id: "scope-1",
+      score: null,
+      stage: "evaluating",
+      stage_label: "Đang đánh giá",
+      jd_id: "jd-1",
+      jd_version: 1,
+      rubric_definition_id: RUBRIC_1,
+      rubric_version: 2,
+    },
+    constraints: {
+      max_page_size: 100,
+      page_size: 25,
+      reason_characters: 20,
+    },
+    role: "recruiter",
+    pending: false,
+    locked: false,
+    error: null,
+    onClose: () => {},
+    onReload: () => {},
+    onRetry: () => {},
+    onSubmit: (body) => {
+      submitted.push(body);
+    },
+    onRestoreFocus: () => {},
+  });
+
+  const selectStage = async (stage) => {
+    const option = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-select-value"] === stage,
+    );
+    assert.ok(option, `Missing stage option ${stage}`);
+    option.props.onClick();
+    await view.flush();
+  };
+  const setReason = async (value) => {
+    const area = view.find((n) => n.type === "textarea");
+    assert.ok(area);
+    area.props.onChange({ target: { value } });
+    await view.flush();
+  };
+  const counterText = () => {
+    const area = view.find((n) => n.type === "textarea");
+    const limit = view.find(
+      (n) => n.props.id === area.props["aria-describedby"],
+    );
+    return limit?.text() ?? "";
+  };
+  const submitBtn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xác nhận chuyển giai đoạn"),
+    );
+  const submitForm = async () => {
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+    await view.flush();
+  };
+
+  try {
+    // Optional stage move ("evaluating" -> "interview").
+    await selectStage("interview");
+
+    await setReason("   \n\t  ");
+    assert.ok(counterText().startsWith("0/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: null,
+    });
+
+    await setReason("  Dòng 1\r\n\n   Dòng 2  ");
+    assert.ok(counterText().startsWith("13/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: "Dòng 1 Dòng 2",
+    });
+
+    // Raw text > 20 chars because of extra newlines/spaces, normalized ("a b") is 3 <= 20.
+    await setReason("   a\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n   b   ");
+    assert.ok(counterText().startsWith("3/20 ký tự."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      undefined,
+    );
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: "a b",
+    });
+
+    // Normalized text > 20 chars disables submit and refuses submission.
+    await setReason("123456789012345678901");
+    assert.ok(counterText().startsWith("21/20 ký tự."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      true,
+    );
+    assert.equal(submitBtn()?.props.disabled, true);
+    const beforeOverLimit = submitted.length;
+    await submitForm();
+    assert.equal(submitted.length, beforeOverLimit);
+
+    // Required stage move ("evaluating" -> "received").
+    await selectStage("received");
+
+    await setReason("   \n  ");
+    assert.ok(counterText().startsWith("0/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, true);
+    const beforeBlankRequired = submitted.length;
+    await submitForm();
+    assert.equal(submitted.length, beforeBlankRequired);
+
+    await setReason("  Quay lại\n  xem xét  ");
+    assert.ok(counterText().startsWith("16/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "received",
+      reason: "Quay lại xem xét",
+    });
+  } finally {
+    view.unmount();
+    selectMod.Select = origSelect;
+    selectMod.SelectTrigger = origSelectTrigger;
+    selectMod.SelectItem = origSelectItem;
+  }
+});

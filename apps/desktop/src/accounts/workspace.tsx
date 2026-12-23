@@ -6,8 +6,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { staffAccessMatches, staffAuthorityKey } from "@cv/api-client/company";
+import {
+  StaffAccessUnavailable,
+  staffAccessMatches,
+  staffAuthorityKey,
+} from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { authorityLost } from "../refresh";
 import {
   accountCommands,
   subscribeAuthorityScope,
@@ -19,6 +24,7 @@ import {
   generalRefusal,
   saveRefusalMessage,
   validAccess,
+  validateAccountForm,
   type FormEditor,
 } from "./editor-dialog";
 import { ResetDialog } from "./reset-dialog";
@@ -29,7 +35,6 @@ import {
   StaffAccountsStatusCard,
 } from "./table-view";
 import {
-  displayNameDraft,
   resetDoneText,
   revokedText,
   staffLabel,
@@ -59,6 +64,7 @@ export function StaffAccounts({
   const rowsRef = useRef<StaffRecord[]>([]);
   const [more, setMore] = useState(false);
   const [reading, setReading] = useState(false);
+  const [stale, setStale] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [editor, setEditor] = useState<FormEditor | null>(null);
@@ -95,25 +101,36 @@ export function StaffAccounts({
     recheckMs > 0 &&
     recheckMs <= 2_147_483_647;
 
+  const resetDialogs = useCallback(() => {
+    setEditor(null);
+    setPassword("");
+    setVisible(false);
+    setFormError("");
+    setNameProblem("");
+    setConflict(false);
+    setConfirmedDisable(false);
+    setResetFor(null);
+    setResetPassword("");
+    setResetRepeat("");
+    setResetError("");
+    setSessionsFor(null);
+    setSessionsNotice(null);
+  }, []);
+
   const clearView = useCallback(() => {
     accessRef.current = null;
     setAccess(null);
+    setStale(false);
     setRows([]);
     rowsRef.current = [];
     setMore(false);
     setReading(false);
-    setEditor(null);
-    setPassword("");
-    setVisible(false);
-    setResetFor(null);
-    setResetPassword("");
-    setResetRepeat("");
-    setSessionsFor(null);
+    resetDialogs();
     accessGeneration.current += 1;
     listGeneration.current += 1;
     accessAbort.current?.abort();
     listAbort.current?.abort();
-  }, []);
+  }, [resetDialogs]);
 
   const loadUsers = useCallback(
     async (metadata: StaffAccess, after: string | null = null) => {
@@ -203,56 +220,92 @@ export function StaffAccounts({
           .client()
           .GET("/staff/v1/access", { signal: controller.signal });
         if (!current()) return;
-        if (!result.response.ok || !result.data || !validAccess(result.data))
-          throw new Error("STAFF_ACCESS_UNAVAILABLE");
+        if (!result.response.ok) {
+          throw new StaffAccessUnavailable(result.response.status);
+        }
+        if (!result.data || !validAccess(result.data)) {
+          throw new Error("STAFF_ACCESS_INVALID");
+        }
         const metadata = result.data;
         if (!staffAccessMatches(session, metadata)) {
           session.clear();
           return;
         }
+        const hadManage =
+          accessRef.current?.permissions.includes("staff.manage") === true;
         accessRef.current = metadata;
         setAccess(metadata);
+        setStale(false);
         setError("");
         if (!metadata.permissions.includes("staff.manage")) {
           commands.purge();
           rowsRef.current = [];
           setRows([]);
           setMore(false);
-          setEditor(null);
-          setPassword("");
-          setResetFor(null);
-          setResetPassword("");
-          setResetRepeat("");
-          setSessionsFor(null);
+          resetDialogs();
           setState("denied");
           return;
         }
         setState("ready");
-        if (loadList) await loadUsers(metadata);
-      } catch {
-        if (current()) {
+        if (loadList || !hadManage) await loadUsers(metadata);
+      } catch (err) {
+        if (!current()) return;
+        if (authorityLost(err) || !accessRef.current) {
           clearView();
           setState("error");
           setError(
             "Chưa xác nhận được quyền quản lý tài khoản. Kiểm tra kết nối rồi chọn “Kiểm tra lại quyền”. Nếu vẫn lỗi, đăng nhập lại.",
           );
+          return;
         }
+        setStale(true);
       }
     },
-    [session, intervalValid, clearView, commands, loadUsers],
+    [session, intervalValid, clearView, resetDialogs, commands, loadUsers],
   );
 
   useEffect(() => {
     alive.current = true;
     clearView();
-    setState("loading");
-    if (blocked || !intervalValid) {
+    if (!intervalValid) {
       setState("error");
       return () => {
         alive.current = false;
       };
     }
-    void refreshAccess(true);
+    setState(blockedRef.current ? "error" : "loading");
+    const unsubscribe = subscribeAuthorityScope(session, {
+      onSameScope: () => {
+        if (!blockedRef.current) void refreshAccess(true);
+      },
+      onScopeLost: () => {
+        clearView();
+        setState("error");
+      },
+    });
+    return () => {
+      alive.current = false;
+      accessGeneration.current += 1;
+      listGeneration.current += 1;
+      accessAbort.current?.abort();
+      listAbort.current?.abort();
+      unsubscribe();
+    };
+  }, [session, intervalValid, clearView, refreshAccess]);
+
+  useEffect(() => {
+    if (!intervalValid) return;
+    if (blocked) {
+      accessGeneration.current += 1;
+      listGeneration.current += 1;
+      accessAbort.current?.abort();
+      listAbort.current?.abort();
+      setReading(false);
+      if (!accessRef.current) setState("error");
+      return;
+    }
+    if (!accessRef.current) setState("loading");
+    void refreshAccess(accessRef.current === null);
     const refresh = () => {
       void refreshAccess();
     };
@@ -266,17 +319,7 @@ export function StaffAccounts({
         )
       : undefined;
     window.addEventListener("focus", refresh);
-    const unsubscribe = subscribeAuthorityScope(session, {
-      onSameScope: () => {
-        void refreshAccess(true);
-      },
-      onScopeLost: () => {
-        clearView();
-        setState("error");
-      },
-    });
     return () => {
-      alive.current = false;
       accessGeneration.current += 1;
       listGeneration.current += 1;
       accessAbort.current?.abort();
@@ -284,9 +327,8 @@ export function StaffAccounts({
       clearInterval(timer);
       if (expiry !== undefined) clearTimeout(expiry);
       window.removeEventListener("focus", refresh);
-      unsubscribe();
     };
-  }, [session, blocked, intervalValid, recheckMs, refreshAccess, clearView]);
+  }, [session, blocked, intervalValid, recheckMs, refreshAccess]);
 
   useEffect(() => {
     const command = commands.command;
@@ -362,10 +404,8 @@ export function StaffAccounts({
   }, [commandVersion, commands, session, access, blocked, state, loadUsers]);
 
   const command = commands.command;
-  const allowed =
-    !blocked &&
-    state === "ready" &&
-    access?.permissions.includes("staff.manage") === true;
+  const canManage =
+    state === "ready" && access?.permissions.includes("staff.manage") === true;
   const locked = !!command;
   const ownId = access?.identity.user_id ?? null;
 
@@ -385,7 +425,14 @@ export function StaffAccounts({
   }
 
   function submitReset() {
-    if (!allowed || !resetFor || locked || resetFor.user_id === ownId) return;
+    if (
+      blocked ||
+      !canManage ||
+      !resetFor ||
+      locked ||
+      resetFor.user_id === ownId
+    )
+      return;
     const pending = commands.begin(
       { kind: "reset", base: resetFor },
       resetPassword,
@@ -400,7 +447,13 @@ export function StaffAccounts({
   }
 
   function revokeAll() {
-    if (!allowed || !sessionsFor || locked || sessionsFor.user_id === ownId)
+    if (
+      blocked ||
+      !canManage ||
+      !sessionsFor ||
+      locked ||
+      sessionsFor.user_id === ownId
+    )
       return;
     const pending = commands.begin(
       { kind: "revoke-all", base: sessionsFor },
@@ -414,54 +467,19 @@ export function StaffAccounts({
   }
 
   function submit() {
-    if (!allowed || !editor || locked || conflict) return;
-    if (
-      !editor.role ||
-      !access.assignable_roles.some((choice) => choice.value === editor.role)
-    ) {
-      setFormError("Chọn một vai trò trong danh sách.");
+    if (blocked || !access || !canManage || !editor || locked || conflict)
       return;
-    }
-    const name = displayNameDraft(editor.displayName);
-    if (name.problem) {
-      setNameProblem(name.problem);
-      setFormError(name.problem);
-      return;
-    }
-    if (editor.kind === "create") {
-      const c = access.constraints;
-      let loginMatches = false;
-      try {
-        loginMatches = new RegExp(c.login_pattern, "u").test(editor.login);
-      } catch {
-        setFormError(
-          "Chưa kiểm tra được tên đăng nhập. Đóng biểu mẫu, tải lại danh sách rồi thử lại. Nếu vẫn lỗi, liên hệ quản trị viên.",
-        );
-        return;
+    const problem = validateAccountForm(
+      editor,
+      access,
+      password,
+      confirmedDisable,
+    );
+    if (problem) {
+      if (problem.nameProblem !== undefined) {
+        setNameProblem(problem.nameProblem);
       }
-      if (
-        editor.login.length < c.login_min_characters ||
-        editor.login.length > c.login_max_characters ||
-        !loginMatches
-      ) {
-        setFormError(
-          `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
-        );
-        return;
-      }
-      const count = Array.from(password).length;
-      if (
-        !password.isWellFormed() ||
-        count < c.password_min_characters ||
-        count > c.password_max_characters
-      ) {
-        setFormError(
-          `Mật khẩu cần từ ${String(c.password_min_characters)} đến ${String(c.password_max_characters)} ký tự hợp lệ.`,
-        );
-        return;
-      }
-    } else if (!editor.active && editor.base.active && !confirmedDisable) {
-      setFormError("Xác nhận vô hiệu hóa tài khoản trước khi lưu.");
+      setFormError(problem.formError);
       return;
     }
     const pending = commands.begin(editor, password);
@@ -479,7 +497,7 @@ export function StaffAccounts({
       : undefined;
   const own = editor?.kind === "edit" && editor.base.user_id === ownId;
 
-  if (blocked || !intervalValid || state === "error") {
+  if (!intervalValid || state === "error" || (blocked && !access)) {
     return (
       <StaffAccountsErrorCard
         intervalValid={intervalValid}
@@ -492,7 +510,7 @@ export function StaffAccounts({
     );
   }
   if (state === "loading") return <StaffAccountsStatusCard loading />;
-  if (!allowed) return <StaffAccountsStatusCard loading={false} />;
+  if (!access || !canManage) return <StaffAccountsStatusCard loading={false} />;
 
   return (
     <section data-cv-screen="" aria-label="Tài khoản nhân viên">
@@ -503,12 +521,15 @@ export function StaffAccounts({
         more={more}
         reading={reading}
         locked={locked}
+        blocked={blocked}
+        stale={stale}
         success={success}
         error={error}
         pendingCommand={
           command && !editor && !resetFor && !sessionsFor ? command : null
         }
         onCreate={() => {
+          if (blocked) return;
           setEditor({ kind: "create", login: "", role: "", displayName: "" });
           setNameProblem("");
           setPassword("");
@@ -517,6 +538,7 @@ export function StaffAccounts({
           setConfirmedDisable(false);
         }}
         onEdit={(row) => {
+          if (blocked) return;
           setEditor({
             kind: "edit",
             base: row,
@@ -535,22 +557,26 @@ export function StaffAccounts({
           setConfirmedDisable(false);
         }}
         onOpenSessions={(row) => {
+          if (blocked) return;
           setSessionsNotice(null);
           setSessionsFor(row);
         }}
         onOpenReset={(row) => {
+          if (blocked) return;
           setResetPassword("");
           setResetRepeat("");
           setResetError("");
           setResetFor(row);
         }}
         onRetryCommand={() => {
-          if (command && !command.active) void commands.send(command);
+          if (command && !command.active && !blocked)
+            void commands.send(command);
         }}
         onReload={() => {
-          void refreshAccess(true);
+          if (!blocked) void refreshAccess(true);
         }}
         onLoadMore={() => {
+          if (blocked) return;
           const last = rows.at(-1);
           if (last) void loadUsers(access, last.user_id);
         }}
@@ -562,6 +588,8 @@ export function StaffAccounts({
           access={access}
           own={own}
           locked={locked}
+          blocked={blocked}
+          stale={stale}
           password={password}
           visible={visible}
           nameProblem={nameProblem}
@@ -582,12 +610,14 @@ export function StaffAccounts({
           onConfirmedDisableChange={setConfirmedDisable}
           onSubmit={submit}
           onRetryCommand={() => {
-            if (command && !command.active) void commands.send(command);
+            if (command && !command.active && !blocked)
+              void commands.send(command);
           }}
           onReloadList={() => {
-            void loadUsers(access);
+            if (!blocked) void loadUsers(access);
           }}
           onLoadMore={() => {
+            if (blocked) return;
             const last = rowsRef.current.at(-1);
             if (last) void loadUsers(access, last.user_id);
           }}
@@ -612,9 +642,11 @@ export function StaffAccounts({
           error={resetError}
           command={command?.editor.kind === "reset" ? command : null}
           locked={locked}
+          blocked={blocked}
+          stale={stale}
           onSubmit={submitReset}
           onRetry={() => {
-            if (command) void commands.send(command);
+            if (command && !blocked) void commands.send(command);
           }}
           onClose={closeReset}
         />
@@ -625,11 +657,13 @@ export function StaffAccounts({
           base={sessionsFor}
           own={sessionsFor.user_id === ownId}
           command={command?.editor.kind === "revoke-all" ? command : null}
+          blocked={blocked}
+          stale={stale}
           reloadToken={sessionsReload}
           notice={sessionsNotice}
           onRevokeAll={revokeAll}
           onRetry={() => {
-            if (command) void commands.send(command);
+            if (command && !blocked) void commands.send(command);
           }}
           onClose={() => {
             setSessionsFor(null);

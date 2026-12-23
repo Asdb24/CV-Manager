@@ -138,3 +138,16 @@ export function candidateHistoryReason(action: string, reason: string): string {
     ? "Nhân viên tạo hồ sơ."
     : reason;
 }
+
+/**
+ * Single-paragraph staff text (reasons, source notes): collapses any run of
+ * whitespace (including line breaks and tabs) into one space and trims both ends.
+ */
+export function normalizeParagraph(value: string): string {
+  return value.replace(/\s+/gu, " ").trim();
+}
+
+/** Characters the server will count: those of the normalized text. */
+export function paragraphLength(value: string): number {
+  return Array.from(normalizeParagraph(value)).length;
+}

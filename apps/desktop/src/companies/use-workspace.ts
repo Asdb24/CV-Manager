@@ -535,8 +535,12 @@ export function useCompanyWorkspace({
             (signal) => repository.get(companyId, signal),
           );
           if (current && isCurrent()) {
-            setConflict(current);
             setCompany(current);
+            if (
+              operation.revision !== null &&
+              current.revision !== operation.revision
+            )
+              setConflict(current);
           }
         } catch (refreshError) {
           if (isCurrent()) setFormError(companyFailure(refreshError).record);
@@ -605,7 +609,7 @@ export function useCompanyWorkspace({
     }
   }
 
-  function reloadRestoreConflict() {
+  function reloadConflict() {
     if (!editor || !conflict) return;
     setEditor({ ...editor, base: conflict });
     setCompany(conflict);
@@ -617,11 +621,8 @@ export function useCompanyWorkspace({
 
   function reloadEditConflict() {
     if (!editor || !conflict) return;
-    setEditor({ ...editor, base: conflict });
+    reloadConflict();
     setDraft(draftOf(conflict));
-    setConflict(null);
-    setFormError(null);
-    command.current = null;
   }
 
   const resumeWaiting =
@@ -669,7 +670,7 @@ export function useCompanyWorkspace({
     open,
     submit,
     moreOwners,
-    reloadRestoreConflict,
+    reloadConflict,
     reloadEditConflict,
   };
 }

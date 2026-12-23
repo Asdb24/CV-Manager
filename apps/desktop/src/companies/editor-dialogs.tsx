@@ -16,6 +16,29 @@ export type CompanyEditor = {
   base: Company | null;
 };
 
+/** Archive and restore act on the version shown: a newer one is read before confirming. */
+function NewVersionNotice({
+  pending,
+  onReload,
+}: {
+  pending: boolean;
+  onReload: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="space-y-2.5 rounded-[var(--radius)] border border-warning/40 bg-warning-soft/60 p-3.5 text-sm"
+    >
+      <p className="m-0 text-foreground">
+        Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác nhận.
+      </p>
+      <Button variant="outline" disabled={pending} onClick={onReload}>
+        Đọc bản mới
+      </Button>
+    </div>
+  );
+}
+
 export function CompanyEditorDialogs({
   editor,
   page,
@@ -31,7 +54,7 @@ export function CompanyEditorDialogs({
   onReapply,
   onClose,
   onReloadCompany,
-  onReloadRestoreConflict,
+  onReloadConflict,
   onReloadEditConflict,
   onMoreOwners,
 }: {
@@ -49,7 +72,7 @@ export function CompanyEditorDialogs({
   onReapply: () => void;
   onClose: () => void;
   onReloadCompany: () => void;
-  onReloadRestoreConflict: () => void;
+  onReloadConflict: () => void;
   onReloadEditConflict: () => void;
   onMoreOwners: () => void;
 }) {
@@ -92,22 +115,7 @@ export function CompanyEditorDialogs({
           </div>
         )}
         {conflict && (
-          <div
-            role="status"
-            className="space-y-2.5 rounded-[var(--radius)] border border-warning/40 bg-warning-soft/60 p-3.5 text-sm"
-          >
-            <p className="m-0 text-foreground">
-              Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác
-              nhận.
-            </p>
-            <Button
-              variant="outline"
-              disabled={pending}
-              onClick={onReloadRestoreConflict}
-            >
-              Đọc bản mới
-            </Button>
-          </div>
+          <NewVersionNotice pending={pending} onReload={onReloadConflict} />
         )}
         {editor.base?.archived_at === null && (
           <p className="text-sm text-foreground">
@@ -158,11 +166,23 @@ export function CompanyEditorDialogs({
           {formError && (
             <UiStateNotice kind="error" title={formError.message} />
           )}
+          {conflict && (
+            <NewVersionNotice pending={pending} onReload={onReloadConflict} />
+          )}
+          {editor.base?.archived_at && (
+            <p className="m-0 text-sm text-foreground">
+              Công ty này đã được lưu trữ.
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
             <Button variant="outline" disabled={pending} onClick={onClose}>
               Đóng
             </Button>
-            <Button disabled={pending} variant="default" onClick={onSubmit}>
+            <Button
+              disabled={pending || !!conflict || !!editor.base?.archived_at}
+              variant="default"
+              onClick={onSubmit}
+            >
               {pending
                 ? "Đang lưu trữ…"
                 : uncertain

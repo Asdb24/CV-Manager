@@ -81,6 +81,8 @@ registerHooks({
 
 const {
   DEFAULT_JD_SOURCE,
+  QUICK_CREATE_JD_ERROR,
+  QUICK_CREATE_POSITION_ERROR,
   QUICK_POSITION_HANDOFF_TTL_MS,
   canCreateCompanyInQuickPosition,
   canOpenQuickPosition,
@@ -89,6 +91,7 @@ const {
   createQuickCreateCheckpoint,
   isQuickCreateStaleFailure,
   prepareStepIdempotencyKey,
+  QuickCreateApiError,
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
   runQuickCreateFlow,
@@ -129,7 +132,8 @@ const {
   quickPositionFailure,
   trackQuickPositionRun,
 } = await import("../apps/desktop/src/positions/workspace.tsx");
-const { staffAuthorityKey } = await import("@cv/api-client/company");
+const { CompanyRequestError, staffAuthorityKey } =
+  await import("@cv/api-client/company");
 
 const { UIProvider } = await import("@cv/ui");
 const { MemorySessionState } = await import("@cv/api-client/session");
@@ -1008,15 +1012,166 @@ test("client validation rejects missing inputs and invalid dates before transpor
     ),
     "Lỗi chi tiết",
   );
-  assert.equal(
-    readQuickCreateErrorMessage(new Error("Lỗi mạng"), "x"),
-    "Lỗi mạng",
-  );
-  assert.equal(
-    readQuickCreateErrorMessage({ message: "Thông báo" }, "x"),
-    "Thông báo",
-  );
+  assert.equal(readQuickCreateErrorMessage(new Error("Lỗi mạng"), "x"), "x");
+  assert.equal(readQuickCreateErrorMessage({ message: "Thông báo" }, "x"), "x");
   assert.equal(readQuickCreateErrorMessage(null, "Mặc định"), "Mặc định");
+});
+
+test("V11: readQuickCreateErrorMessage and runQuickCreateFlow show only structured record messages and fall back for raw transport errors", async () => {
+  const fallback = "Thao tác chưa hoàn tất. Thử lại sau.";
+
+  // Structured server/API errors (carrying `record.message`) are surfaced trimmed.
+  assert.equal(
+    readQuickCreateErrorMessage(
+      { record: { message: "  Lỗi từ máy chủ  " } },
+      fallback,
+    ),
+    "Lỗi từ máy chủ",
+  );
+  assert.equal(
+    readQuickCreateErrorMessage(
+      new CompanyRequestError(422, {
+        code: "COMPANY_INPUT_INVALID",
+        message: "  Tên công ty đã tồn tại.  ",
+        field: "name",
+        action: "fix_input",
+      }),
+      fallback,
+    ),
+    "Tên công ty đã tồn tại.",
+  );
+  assert.equal(
+    readQuickCreateErrorMessage(
+      new QuickCreateApiError("  Tên vị trí không hợp lệ.  "),
+      fallback,
+    ),
+    "Tên vị trí không hợp lệ.",
+  );
+  assert.equal(
+    readQuickCreateErrorMessage(
+      new QuickCreateStaleError("  Vị trí đã thay đổi.  "),
+      fallback,
+    ),
+    "Vị trí đã thay đổi.",
+  );
+
+  // Raw JS/DOM/network/stale-session errors and bare objects without `record` ALWAYS use fallback.
+  for (const [label, rawError] of [
+    ["TypeError Failed to fetch", new TypeError("Failed to fetch")],
+    [
+      "DOMException timeout",
+      new DOMException("signal timed out", "TimeoutError"),
+    ],
+    ["STALE_SESSION_REPLY", new Error("STALE_SESSION_REPLY")],
+    ["plain object with message only", { message: "Raw message" }],
+    ["blank record.message", { record: { message: "   " } }],
+    ["null record", { record: null }],
+    ["null error", null],
+  ]) {
+    assert.equal(
+      readQuickCreateErrorMessage(rawError, fallback),
+      fallback,
+      `${label} must fall back to Vietnamese copy`,
+    );
+  }
+
+  // runQuickCreateFlow across all 3 steps must never leak raw English transport errors.
+  const rawErrors = [
+    new TypeError("Failed to fetch"),
+    new DOMException("signal timed out", "TimeoutError"),
+    new Error("STALE_SESSION_REPLY"),
+  ];
+  const companyFallback =
+    "Chưa tạo được công ty. Kiểm tra thông tin và thử lại.";
+
+  for (const rawError of rawErrors) {
+    const companyOutcome = await runQuickCreateFlow(
+      baseInput({
+        companyMode: "new",
+        existingCompanyId: "",
+        newCompanyName: "Công ty Lỗi Mạng",
+      }),
+      createQuickCreateCheckpoint(makeKeyGenerator("v11-co")),
+      {
+        async createCompany() {
+          throw rawError;
+        },
+        async createPosition() {
+          throw new Error("unexpected");
+        },
+        async createJd() {
+          throw new Error("unexpected");
+        },
+      },
+      ["position.write", "company.write"],
+    );
+    assert.equal(companyOutcome.ok, false);
+    assert.equal(companyOutcome.step, "company");
+    assert.equal(companyOutcome.message, companyFallback);
+
+    const positionOutcome = await runQuickCreateFlow(
+      baseInput(),
+      createQuickCreateCheckpoint(makeKeyGenerator("v11-pos")),
+      {
+        async createCompany() {
+          throw new Error("unexpected");
+        },
+        async createPosition() {
+          throw rawError;
+        },
+        async createJd() {
+          throw new Error("unexpected");
+        },
+      },
+      ["position.write"],
+    );
+    assert.equal(positionOutcome.ok, false);
+    assert.equal(positionOutcome.step, "position");
+    assert.equal(positionOutcome.message, QUICK_CREATE_POSITION_ERROR);
+
+    const jdOutcome = await runQuickCreateFlow(
+      baseInput(),
+      createQuickCreateCheckpoint(makeKeyGenerator("v11-jd")),
+      {
+        async createCompany() {
+          throw new Error("unexpected");
+        },
+        async createPosition() {
+          return { id: "pos-v11", revision: 1 };
+        },
+        async createJd() {
+          throw rawError;
+        },
+      },
+      ["position.write"],
+    );
+    assert.equal(jdOutcome.ok, false);
+    assert.equal(jdOutcome.step, "jd");
+    assert.equal(jdOutcome.stale, undefined);
+    assert.equal(jdOutcome.message, QUICK_CREATE_JD_ERROR);
+  }
+
+  // Structured QuickCreateStaleError preserves both `stale: true` and its server message.
+  const staleOutcome = await runQuickCreateFlow(
+    baseInput(),
+    createQuickCreateCheckpoint(makeKeyGenerator("v11-stale")),
+    {
+      async createCompany() {
+        throw new Error("unexpected");
+      },
+      async createPosition() {
+        return { id: "pos-v11-stale", revision: 1 };
+      },
+      async createJd() {
+        throw new QuickCreateStaleError("Vị trí đã thay đổi.");
+      },
+    },
+    ["position.write"],
+  );
+  assert.equal(staleOutcome.ok, false);
+  assert.equal(staleOutcome.step, "jd");
+  assert.equal(staleOutcome.stale, true);
+  assert.equal(staleOutcome.message, "Vị trí đã thay đổi.");
 });
 
 test("New #9: structured error.field covers all 8 fields and server JD errors mentioning 'Nguồn'/'tối đa' never misbind to fields", async () => {
@@ -1149,7 +1304,7 @@ test("New #9: structured error.field covers all 8 fields and server JD errors me
         return { id: "pos-srv", revision: 1 };
       },
       async createJd() {
-        throw new Error(serverJdMessage);
+        throw new QuickCreateApiError(serverJdMessage);
       },
     },
     ["position.write"],

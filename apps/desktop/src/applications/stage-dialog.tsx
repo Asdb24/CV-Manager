@@ -23,6 +23,8 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { normalizeParagraph, paragraphLength } from "../format";
+import { ParagraphCount } from "../paragraph-count";
 import { stageChoices, stageLabels, stageReasonRequired } from "./commands";
 
 export function StageDialog({
@@ -60,11 +62,9 @@ export function StageDialog({
   );
   const [reason, setReason] = useState("");
   const required = target ? stageReasonRequired(record.stage, target) : false;
-  const characters = Array.from(reason).length;
-  const valid =
-    !!target &&
-    characters <= constraints.reason_characters &&
-    (!required || reason.trim().length > 0);
+  const length = paragraphLength(reason);
+  const overLimit = length > constraints.reason_characters;
+  const valid = !!target && !overLimit && (!required || length > 0);
   return (
     <Dialog
       open
@@ -114,7 +114,7 @@ export function StageDialog({
               onSubmit({
                 expected_revision: record.revision,
                 target_stage: target,
-                reason: reason.length ? reason : null,
+                reason: normalizeParagraph(reason) || null,
               });
           }}
         >
@@ -154,18 +154,19 @@ export function StageDialog({
               value={reason}
               required={required}
               disabled={locked || pending}
+              aria-invalid={overLimit ? true : undefined}
               aria-describedby={id + "-reason-limit"}
               onChange={(event) => {
                 setReason(event.target.value);
               }}
             />
-            <p
+            <ParagraphCount
               id={id + "-reason-limit"}
-              className="m-0 text-[0.8125rem] text-muted-foreground"
+              text={reason}
+              limit={constraints.reason_characters}
             >
-              {characters}/{constraints.reason_characters} ký tự.
-              {required ? " Nhập lý do để quay lại hoặc mở lại hồ sơ." : ""}
-            </p>
+              {required && "Nhập lý do để quay lại hoặc mở lại hồ sơ."}
+            </ParagraphCount>
           </div>
           {error && (
             <p

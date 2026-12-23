@@ -6,6 +6,7 @@ import {
   mergeOlderMessages,
   newIdempotencyKey as defaultNewIdempotencyKey,
   resolveSendOperation,
+  resolveSupportThreadActivityStatus,
   sortAndDedupeMessages,
   validateChatBody,
   type PendingSendOperation,
@@ -86,6 +87,7 @@ export interface SupportControllerContext {
   readonly canRead: boolean;
   readonly canWrite: boolean;
   readonly selectedThreadId: string | null;
+  readonly confirmedActiveThreadId?: string | null | undefined;
   readonly blocked: boolean;
 }
 
@@ -256,10 +258,16 @@ export class SupportController {
   }
 
   private isThreadActive(staffUserId: string): boolean {
-    const summary = this.threads.items.find(
-      (t) => t.staff_user_id === staffUserId,
+    const summary =
+      this.threads.items.find((t) => t.staff_user_id === staffUserId) ?? null;
+    return (
+      resolveSupportThreadActivityStatus({
+        canManage: this.ctx.canManage,
+        activeThreadId: staffUserId,
+        activeSummary: summary,
+        confirmedActiveThreadId: this.ctx.confirmedActiveThreadId ?? null,
+      }) === "active"
     );
-    return summary ? summary.active : true;
   }
 
   private getVisibilityState(): string {

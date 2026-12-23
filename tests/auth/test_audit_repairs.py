@@ -3,6 +3,7 @@ reads that race an erasure or an edit, and the longest report cursor."""
 
 from __future__ import annotations
 
+import hashlib
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -182,11 +183,11 @@ def test_a_repeated_save_returns_its_result_after_its_fact_changed(
     refusal(stale, 409, "ASSESSMENT_EVIDENCE_INVALID")
 
 
-def sign_in(w: AuthWorkspace) -> int:
+def sign_in(w: AuthWorkspace, password: str | None = None) -> int:
     body = {
         "instance_id": w.instance_id,
         "login_name": "synthetic-admin",
-        "password": w.password,
+        "password": w.password if password is None else password,
         "replace_oldest_session": True,
     }
     return w.client.post("/auth/v1/login", json=body).status_code
@@ -196,23 +197,113 @@ def test_a_sign_in_window_from_the_future_has_expired(workspace: AuthWorkspace) 
     w = workspace
     w.bootstrap()
     policy = Authentication(None, w.settings).policy
-    assert sign_in(w) == 200
+    wrong = "SYNTHETIC wrong password " + uuid4().hex
+    assert sign_in(w, wrong) == 401
     # The PC clock was a year ahead when the account used up its attempts, then corrected.
     with w.connect() as db:
-        db.execute(
+        updated = db.execute(
             "UPDATE cv.auth_attempt SET window_started=window_started+interval '1 year',"
             "attempts=%s",
             (policy.account_attempt_limit,),
-        )
+        ).rowcount
+        assert updated == 1
         db.execute(
             "UPDATE cv.auth_installation SET window_started=window_started+interval '1 year',"
             "attempts=%s",
             (policy.global_attempt_limit,),
         )
     assert sign_in(w) == 200
-    # The window that replaced it still closes at the limit.
-    answers = [sign_in(w) for _ in range(policy.account_attempt_limit)]
-    assert answers == [200] * (policy.account_attempt_limit - 1) + [401]
+    # The window that replaced it still closes at the limit on failed attempts.
+    failed = [sign_in(w, wrong) for _ in range(policy.account_attempt_limit)]
+    assert failed == [401] * policy.account_attempt_limit
+    assert sign_in(w) == 401
+
+
+def test_successful_sign_in_clears_account_throttle_for_mandatory_password_change(
+    workspace: AuthWorkspace,
+) -> None:
+    w = workspace
+    w.bootstrap()
+    policy = Authentication(None, w.settings).policy
+    admin = w.login()
+    login_name = "synthetic-v21-" + uuid4().hex
+    created = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={"login_name": login_name, "password": w.password, "role": "recruiter"},
+        )
+    )
+    temporary = "SYNTHETIC temp password " + uuid4().hex
+    checked(
+        w.client.post(
+            f"/staff/v1/users/{created['user_id']}/password",
+            headers=headers(admin),
+            json={"password": temporary, "expected_revision": created["revision"]},
+        )
+    )
+
+    wrong = "SYNTHETIC wrong password " + uuid4().hex
+    for _ in range(policy.account_attempt_limit - 1):
+        refusal(
+            w.client.post(
+                "/auth/v1/login",
+                json={
+                    "instance_id": w.instance_id,
+                    "login_name": login_name,
+                    "password": wrong,
+                },
+            ),
+            401,
+            "AUTH_DENIED",
+        )
+    login_digest = hashlib.sha256(login_name.encode("utf-8")).hexdigest()
+    with w.connect() as db:
+        before_row = db.execute(
+            "SELECT attempts FROM cv.auth_attempt WHERE login_digest=%s", (login_digest,)
+        ).fetchone()
+        inst_before = db.execute(
+            "SELECT attempts FROM cv.auth_installation WHERE singleton"
+        ).fetchone()
+    assert before_row == (policy.account_attempt_limit - 1,)
+    assert inst_before is not None
+
+    # The final admitted attempt signs in with the temporary password.
+    signed = checked(
+        w.client.post(
+            "/auth/v1/login",
+            json={
+                "instance_id": w.instance_id,
+                "login_name": login_name,
+                "password": temporary,
+            },
+        )
+    )
+    assert signed["password_change_required"] is True
+    assert signed["identity"]["password_change_required"] is True
+
+    with w.connect() as db:
+        after_row = db.execute(
+            "SELECT attempts FROM cv.auth_attempt WHERE login_digest=%s", (login_digest,)
+        ).fetchone()
+        inst_after = db.execute(
+            "SELECT attempts FROM cv.auth_installation WHERE singleton"
+        ).fetchone()
+    # The account throttle row is cleared; the installation-wide counter stays incremented.
+    assert after_row is None
+    assert inst_after == (int(inst_before[0]) + 1,)
+
+    # Mandatory password change succeeds immediately instead of hitting PASSWORD_CHANGE_THROTTLED.
+    chosen = "SYNTHETIC chosen password " + uuid4().hex
+    changed = checked(
+        w.client.post(
+            "/auth/v1/password",
+            headers=headers(signed),
+            json={"current_password": temporary, "new_password": chosen},
+        )
+    )
+    assert changed["password_change_required"] is False
+    checked(w.client.get("/staff/v1/access", headers=headers(signed)))
 
 
 def set_clock_back_a_year(w: AuthWorkspace) -> None:
@@ -432,3 +523,124 @@ def test_a_report_page_follows_the_longest_exact_total(scenario: Scenario) -> No
         headers=headers(case.business.recruiter),
     )
     assert checked(answer)["items"] == []
+
+
+def test_existing_support_thread_blocks_new_messages_after_staff_deactivation(
+    workspace: AuthWorkspace,
+) -> None:
+    w = workspace
+    w.bootstrap()
+    admin = w.login()
+    login_name = "synthetic-v22-" + uuid4().hex
+    rec = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={"login_name": login_name, "password": w.password, "role": "recruiter"},
+        )
+    )
+    recruiter = w.login(login_name)
+    staff_id = str(rec["user_id"])
+    thread_url = f"/staff/v1/support/threads/{staff_id}/messages"
+
+    # Both sides write so the thread exists and the admin holds a prior idempotency key.
+    from_staff = checked(
+        w.client.post(
+            thread_url,
+            headers=headers(recruiter),
+            json={"body": "Câu hỏi trước khi khóa (hư cấu)"},
+        ),
+        201,
+    )["message"]
+    admin_key = str(uuid4())
+    from_admin = checked(
+        w.client.post(
+            thread_url,
+            headers=headers(admin, admin_key),
+            json={"body": "Phản hồi trước khi khóa (hư cấu)"},
+        ),
+        201,
+    )["message"]
+
+    # Admin deactivates the recruiter.
+    checked(
+        w.client.post(
+            f"/staff/v1/users/{staff_id}",
+            headers=headers(admin),
+            json={"expected_revision": rec["revision"], "role": "recruiter", "active": False},
+        )
+    )
+
+    # Reading the existing thread and marking it read still succeed.
+    listed = checked(w.client.get(thread_url, headers=headers(admin)))
+    assert [item["id"] for item in listed["items"]] == [from_staff["id"], from_admin["id"]]
+    marked = checked(
+        w.client.post(
+            f"/staff/v1/support/threads/{staff_id}/read",
+            headers=headers(admin),
+            json={"through_seq": from_admin["seq"]},
+        )
+    )
+    assert marked["read_seq"] == from_admin["seq"]
+
+    # Replaying the admin's already-sent message still replays cleanly.
+    replayed = checked(
+        w.client.post(
+            thread_url,
+            headers=headers(admin, admin_key),
+            json={"body": "Phản hồi trước khi khóa (hư cấu)"},
+        ),
+        201,
+    )
+    assert replayed["replayed"] is True and replayed["message"]["id"] == from_admin["id"]
+
+    # Sending a new message to the deactivated staff member's thread is refused.
+    refusal(
+        w.client.post(
+            thread_url,
+            headers=headers(admin),
+            json={"body": "Nhắn thêm sau khi khóa (hư cấu)"},
+        ),
+        404,
+        "SUPPORT_THREAD_NOT_FOUND",
+    )
+    after = checked(w.client.get(thread_url, headers=headers(admin)))
+    assert [item["id"] for item in after["items"]] == [from_staff["id"], from_admin["id"]]
+
+    # Promoting a recruiter with an existing thread to admin also blocks new messages.
+    promoted_login = "synthetic-v22-role-" + uuid4().hex
+    promoted = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={"login_name": promoted_login, "password": w.password, "role": "recruiter"},
+        )
+    )
+    promoted_id = str(promoted["user_id"])
+    promoted_url = f"/staff/v1/support/threads/{promoted_id}/messages"
+    first = checked(
+        w.client.post(
+            promoted_url,
+            headers=headers(admin),
+            json={"body": "Tin trước khi đổi vai trò (hư cấu)"},
+        ),
+        201,
+    )["message"]
+    checked(
+        w.client.post(
+            f"/staff/v1/users/{promoted_id}",
+            headers=headers(admin),
+            json={"expected_revision": promoted["revision"], "role": "admin", "active": True},
+        )
+    )
+    promoted_listed = checked(w.client.get(promoted_url, headers=headers(admin)))
+    assert [item["id"] for item in promoted_listed["items"]] == [first["id"]]
+    refusal(
+        w.client.post(
+            promoted_url,
+            headers=headers(admin),
+            json={"body": "Tin sau khi thành quản trị viên (hư cấu)"},
+        ),
+        404,
+        "SUPPORT_THREAD_NOT_FOUND",
+    )

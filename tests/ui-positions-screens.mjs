@@ -167,7 +167,7 @@ const { PositionWorkspace } =
   await import("../apps/desktop/src/positions/workspace.tsx");
 const { LivePositionDetails } =
   await import("../apps/desktop/src/positions/reference-details.tsx");
-const { RubricForm } =
+const { RubricForm, weightTotal } =
   await import("../apps/desktop/src/positions/rubric-form.tsx");
 const { RubricAssistant } =
   await import("../apps/desktop/src/positions/rubric-assistant.tsx");
@@ -1299,5 +1299,172 @@ test("RubricForm gives each criterion action a distinct accessible name and rest
     assert.equal(globalThis.document.activeElement?.type, "input");
   } finally {
     view.unmount();
+  }
+});
+
+test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_characters ceiling, and exact BigInt sums", () => {
+  const makeCriteria = (weights) =>
+    weights.map((weight, index) => ({
+      ...SAMPLE_DEFINITION.criteria[0],
+      key: `crit_${String(index)}`,
+      weight,
+    }));
+
+  const extractWeightBadge = (html) => {
+    const match =
+      /<span\b[^>]*data-slot="cv-badge"[^>]*data-variant="([^"]+)"[^>]*>Tổng trọng số:\s*<span\b[^>]*>([^<]+)<\/span><\/span>/u.exec(
+        html,
+      );
+    assert.ok(match, `missing weight badge in RubricForm HTML: ${html}`);
+    return { variant: match[1], text: match[2] };
+  };
+
+  // Invalid ExactDecimal strings must NEVER render green 100/100; they render warning "—/100".
+  const invalidCases = [
+    { label: "leading zero", weights: ["050", "50"], bounds: SAMPLE_BOUNDS },
+    { label: "trailing space", weights: ["50 ", "50"], bounds: SAMPLE_BOUNDS },
+    { label: "leading space", weights: [" 50", "50"], bounds: SAMPLE_BOUNDS },
+    { label: "trailing dot", weights: ["50.", "50"], bounds: SAMPLE_BOUNDS },
+    { label: "leading dot", weights: [".5", "99.5"], bounds: SAMPLE_BOUNDS },
+    { label: "scientific notation", weights: ["1e2"], bounds: SAMPLE_BOUNDS },
+    { label: "leading plus", weights: ["+50", "50"], bounds: SAMPLE_BOUNDS },
+    { label: "negative zero", weights: ["-0", "100"], bounds: SAMPLE_BOUNDS },
+    { label: "double zero", weights: ["00", "100"], bounds: SAMPLE_BOUNDS },
+    {
+      label: "exceeds bounds.decimal_characters (13 > 12)",
+      weights: ["100.000000000"],
+      bounds: SAMPLE_BOUNDS,
+    },
+  ];
+
+  for (const item of invalidCases) {
+    const criteria = makeCriteria(item.weights);
+    assert.deepEqual(
+      weightTotal(criteria, item.bounds.decimal_characters),
+      null,
+      `${item.label}: weightTotal must have no total`,
+    );
+
+    const html = render(
+      h(RubricForm, {
+        value: { ...SAMPLE_DEFINITION, criteria },
+        change: noop,
+        jds: [SAMPLE_JD],
+        sources: [SAMPLE_SOURCE],
+        bounds: item.bounds,
+        disabled: false,
+      }),
+    );
+    const badge = extractWeightBadge(html);
+    assert.equal(
+      badge.variant,
+      "warning",
+      `${item.label}: must render warning badge, not success`,
+    );
+    assert.equal(
+      badge.text,
+      "—/100",
+      `${item.label}: must render —/100, not 100/100`,
+    );
+    assert.equal(
+      html.includes("100/100"),
+      false,
+      `${item.label}: must never render 100/100`,
+    );
+    assert.ok(
+      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      `${item.label}: must render exact-decimal guidance`,
+    );
+  }
+
+  // Valid ExactDecimal strings summing to exactly 100 render success "100/100".
+  const exactHundredCases = [
+    { label: "integers 60 + 40", weights: ["60", "40"] },
+    { label: "decimals 0.5 + 99.5", weights: ["0.5", "99.5"] },
+    { label: "zero + 100", weights: ["0", "100"] },
+    { label: "float-prone 0.1 + 0.2 + 99.7", weights: ["0.1", "0.2", "99.7"] },
+    { label: "trailing zeros 0.00 + 100.00", weights: ["0.00", "100.00"] },
+  ];
+
+  for (const item of exactHundredCases) {
+    const criteria = makeCriteria(item.weights);
+    assert.deepEqual(
+      weightTotal(criteria, SAMPLE_BOUNDS.decimal_characters),
+      "100",
+      `${item.label}: weightTotal must be exact 100`,
+    );
+    const html = render(
+      h(RubricForm, {
+        value: { ...SAMPLE_DEFINITION, criteria },
+        change: noop,
+        jds: [SAMPLE_JD],
+        sources: [SAMPLE_SOURCE],
+        bounds: SAMPLE_BOUNDS,
+        disabled: false,
+      }),
+    );
+    const badge = extractWeightBadge(html);
+    assert.equal(badge.variant, "success", item.label);
+    assert.equal(badge.text, "100/100", item.label);
+    assert.equal(
+      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      false,
+      `${item.label}: valid weights must not show invalid format note`,
+    );
+  }
+
+  // Valid ExactDecimal strings NOT equal to 100 render warning with exact total (no float rounding!).
+  const nonHundredCases = [
+    {
+      label: "33.333 x 3",
+      weights: ["33.333", "33.333", "33.333"],
+      bounds: SAMPLE_BOUNDS,
+      expectedTotal: "99.999",
+    },
+    {
+      label: "0.1 + 0.2 without float noise",
+      weights: ["0.1", "0.2"],
+      bounds: SAMPLE_BOUNDS,
+      expectedTotal: "0.3",
+    },
+    {
+      label: "99.99999999999999 is strictly not 100",
+      weights: ["99.99999999999999", "0"],
+      bounds: { ...SAMPLE_BOUNDS, decimal_characters: 20 },
+      expectedTotal: "99.99999999999999",
+    },
+    {
+      label: "empty criteria",
+      weights: [],
+      bounds: SAMPLE_BOUNDS,
+      expectedTotal: "0",
+    },
+  ];
+
+  for (const item of nonHundredCases) {
+    const criteria = makeCriteria(item.weights);
+    assert.deepEqual(
+      weightTotal(criteria, item.bounds.decimal_characters),
+      item.expectedTotal,
+      item.label,
+    );
+    const html = render(
+      h(RubricForm, {
+        value: { ...SAMPLE_DEFINITION, criteria },
+        change: noop,
+        jds: [SAMPLE_JD],
+        sources: [SAMPLE_SOURCE],
+        bounds: item.bounds,
+        disabled: false,
+      }),
+    );
+    const badge = extractWeightBadge(html);
+    assert.equal(badge.variant, "warning", item.label);
+    assert.equal(badge.text, `${item.expectedTotal}/100`, item.label);
+    assert.equal(
+      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      false,
+      item.label,
+    );
   }
 });

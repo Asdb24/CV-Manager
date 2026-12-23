@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import {
   CompanyRequestScope,
@@ -8,6 +9,11 @@ import {
   readStaffAccess,
 } from "../packages/api-client/src/company.ts";
 import { MemorySessionState } from "../packages/api-client/src/session.ts";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 const scope = new CompanyRequestScope();
 let oldReply;
@@ -214,6 +220,434 @@ try {
 } finally {
   await new Promise((resolve) => server.close(resolve));
 }
+
+const h = HarnessReact.createElement;
+const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+  "packages/api-client/src/session.ts",
+);
+const { useCompanyWorkspace } = loadTsxModule(
+  "apps/desktop/src/companies/use-workspace.ts",
+);
+const { CompanyEditorDialogs } = loadTsxModule(
+  "apps/desktop/src/companies/editor-dialogs.tsx",
+);
+
+const COMPANY_CONSTRAINTS = {
+  name_characters: 200,
+  location_characters: 200,
+  email_characters: 160,
+  phone_characters: 40,
+  search_characters: 120,
+  max_page_size: 50,
+};
+
+function readJson(request) {
+  return new Promise((resolve) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      resolve(text ? JSON.parse(text) : null);
+    });
+  });
+}
+
+function makeCompanyRecord(overrides = {}) {
+  return {
+    id: "comp-1",
+    name: "Công ty Mẫu A",
+    office_location: "TP. Hồ Chí Minh",
+    contact_email: "hr@mau.example",
+    contact_phone: "0281234567",
+    recruiter_owner_id: null,
+    revision: 1,
+    archived_at: null,
+    ...overrides,
+  };
+}
+
+function findButton(view, label) {
+  return view.find((n) => n.type === "button" && n.text().trim() === label);
+}
+
+async function withArchiveWorkspace(initialCompany, options, run) {
+  let currentCompany = makeCompanyRecord(initialCompany);
+  let hasActivePositions = Boolean(options.hasActivePositions);
+  const archivePosts = [];
+  let detailGets = 0;
+  let activeIdentity = null;
+
+  const apiServer = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions: ["company.read", "company.write"],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      response.end(
+        JSON.stringify({
+          items: [currentCompany],
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${currentCompany.id}`
+    ) {
+      detailGets += 1;
+      response.end(JSON.stringify(currentCompany));
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === `/staff/v1/companies/${currentCompany.id}/archive`
+    ) {
+      const body = await readJson(request);
+      archivePosts.push({
+        key: request.headers["idempotency-key"] ?? null,
+        body,
+      });
+      if (body?.expected_revision !== currentCompany.revision) {
+        response.statusCode = 409;
+        response.end(
+          JSON.stringify({
+            code: "REVISION_CONFLICT",
+            message: "Công ty vừa được cập nhật ở nơi khác.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      if (currentCompany.archived_at !== null) {
+        response.statusCode = 409;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_ALREADY_ARCHIVED",
+            message: "Công ty đã được lưu trữ.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      if (hasActivePositions) {
+        response.statusCode = 409;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_ACTIVE_POSITIONS",
+            message: "Không thể lưu trữ khi còn vị trí đang hoạt động.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      currentCompany = {
+        ...currentCompany,
+        revision: currentCompany.revision + 1,
+        archived_at: "2026-12-23T11:00:00Z",
+      };
+      response.end(
+        JSON.stringify({
+          company: currentCompany,
+          duplicate_suggestions: [],
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-recruiter",
+    role: "recruiter",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  activeIdentity = identity;
+  const workspaceSession = new HarnessSessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-archive-conflict",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  assert.equal(
+    workspaceSession.accept(workspaceSession.ticket(), {
+      token: "synthetic-archive-token",
+      identity,
+    }),
+    true,
+  );
+  const stableAccess = {};
+  let latestWorkspace = null;
+
+  function CompanyArchiveProbe() {
+    const ws = useCompanyWorkspace({
+      session: workspaceSession,
+      access: stableAccess,
+      selectedId: currentCompany.id,
+      onSelect() {},
+      blocked: false,
+    });
+    latestWorkspace = ws;
+    if (!ws.editor || !ws.page || !ws.canWrite) return null;
+    return h(CompanyEditorDialogs, {
+      editor: ws.editor,
+      page: ws.page,
+      owners: ws.owners,
+      ownerAfter: ws.ownerAfter,
+      draft: ws.draft,
+      setDraft: ws.setDraft,
+      pending: ws.pending,
+      uncertain: ws.uncertain,
+      formError: ws.formError,
+      conflict: ws.conflict,
+      onSubmit: () => {
+        void ws.submit();
+      },
+      onReapply: () => {
+        void ws.submit(true);
+      },
+      onClose: ws.closeEditor,
+      onReloadCompany: () => {
+        ws.closeEditor();
+        void ws.load();
+      },
+      onReloadConflict: ws.reloadConflict,
+      onReloadEditConflict: ws.reloadEditConflict,
+      onMoreOwners: () => {
+        void ws.moreOwners();
+      },
+    });
+  }
+
+  const view = mount(CompanyArchiveProbe, {});
+  try {
+    await view.waitFor(
+      () =>
+        latestWorkspace?.canWrite === true &&
+        latestWorkspace.page !== null &&
+        !latestWorkspace.loading &&
+        latestWorkspace.company?.id === currentCompany.id,
+    );
+    await run({
+      view,
+      workspace: () => latestWorkspace,
+      archivePosts,
+      detailGets: () => detailGets,
+      setCompanyRecord: (next) => {
+        currentCompany = makeCompanyRecord(next);
+      },
+      setHasActivePositions: (next) => {
+        hasActivePositions = next;
+      },
+    });
+  } finally {
+    view.unmount();
+    workspaceSession.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
+// (a1) Archive dialog handles 409 revision conflict (rev 2 active) and archives rev 2 once it was read.
+await withArchiveWorkspace(
+  { id: "comp-1", name: "Công ty Mẫu A", revision: 1, archived_at: null },
+  {},
+  async ({ view, workspace, archivePosts, setCompanyRecord }) => {
+    workspace().open("archive");
+    await view.flush();
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, false);
+
+    setCompanyRecord({
+      id: "comp-1",
+      name: "Công ty Mẫu A (bản 2)",
+      office_location: "Hà Nội",
+      revision: 2,
+      archived_at: null,
+    });
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () => !workspace().pending && workspace().conflict?.revision === 2,
+    );
+
+    assert.ok(view.text().includes("Công ty đã có phiên bản mới."));
+    assert.ok(view.text().includes("Công ty vừa được cập nhật ở nơi khác."));
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
+
+    findButton(view, "Đọc bản mới").props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Lưu trữ Công ty Mẫu A (bản 2)"));
+    assert.equal(workspace().formError, null);
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () =>
+        workspace().editor === null &&
+        !workspace().loading &&
+        workspace().company?.archived_at !== null,
+    );
+    assert.equal(archivePosts.length, 2);
+    assert.ok(archivePosts[0].key);
+    assert.ok(archivePosts[1].key);
+    assert.deepEqual(archivePosts[0].body, { expected_revision: 1 });
+    assert.deepEqual(archivePosts[1].body, { expected_revision: 2 });
+    assert.notEqual(archivePosts[1].key, archivePosts[0].key);
+    assert.equal(workspace().successMessage, "Đã lưu trữ công ty.");
+  },
+);
+
+// (a2) Background refresh bringing rev 2 active shows conflict, disables footer archive, and reload updates base to rev 2.
+await withArchiveWorkspace(
+  { id: "comp-1", name: "Công ty Mẫu B", revision: 1, archived_at: null },
+  {},
+  async ({ view, workspace, archivePosts, setCompanyRecord }) => {
+    workspace().open("archive");
+    await view.flush();
+
+    setCompanyRecord({
+      id: "comp-1",
+      name: "Công ty Mẫu B (đã đổi tên)",
+      revision: 2,
+      archived_at: null,
+    });
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() => workspace().conflict?.revision === 2);
+
+    assert.ok(view.text().includes("Công ty đã có phiên bản mới."));
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
+    const reloadBtn = findButton(view, "Đọc bản mới");
+    assert.ok(reloadBtn);
+
+    reloadBtn.props.onClick();
+    await view.flush();
+    assert.equal(workspace().conflict, null);
+    assert.equal(workspace().editor?.base?.revision, 2);
+    assert.equal(view.text().includes("Công ty đã có phiên bản mới."), false);
+    assert.ok(view.text().includes("Lưu trữ Công ty Mẫu B (đã đổi tên)"));
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, false);
+
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () =>
+        workspace().editor === null &&
+        !workspace().loading &&
+        workspace().company?.archived_at !== null,
+    );
+    assert.equal(archivePosts.length, 1);
+    assert.deepEqual(archivePosts[0].body, { expected_revision: 2 });
+  },
+);
+
+// (b) 409 COMPANY_ACTIVE_POSITIONS with unchanged rev 1 does not set conflict and keeps archive retryable.
+await withArchiveWorkspace(
+  { id: "comp-1", name: "Công ty Còn Vị Trí", revision: 1, archived_at: null },
+  { hasActivePositions: true },
+  async ({
+    view,
+    workspace,
+    archivePosts,
+    detailGets,
+    setHasActivePositions,
+  }) => {
+    workspace().open("archive");
+    await view.flush();
+    const getsBefore = detailGets();
+
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () =>
+        !workspace().pending &&
+        workspace().formError?.code === "COMPANY_ACTIVE_POSITIONS",
+    );
+
+    assert.equal(detailGets(), getsBefore + 1);
+    assert.equal(workspace().conflict, null);
+    assert.equal(view.text().includes("Công ty đã có phiên bản mới."), false);
+    assert.ok(
+      view.text().includes("Không thể lưu trữ khi còn vị trí đang hoạt động."),
+    );
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, false);
+
+    setHasActivePositions(false);
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () =>
+        workspace().editor === null &&
+        !workspace().loading &&
+        workspace().company?.archived_at !== null,
+    );
+    assert.equal(archivePosts.length, 2);
+    assert.ok(archivePosts[0].key);
+    assert.ok(archivePosts[1].key);
+    assert.deepEqual(archivePosts[0].body, { expected_revision: 1 });
+    assert.deepEqual(archivePosts[1].body, { expected_revision: 1 });
+    assert.notEqual(archivePosts[1].key, archivePosts[0].key);
+    assert.equal(workspace().successMessage, "Đã lưu trữ công ty.");
+  },
+);
+
+// (c) Conflict where rev 2 is already archived informs the user and blocks archiving again.
+await withArchiveWorkspace(
+  { id: "comp-1", name: "Công ty Đã Lưu Trữ", revision: 1, archived_at: null },
+  {},
+  async ({ view, workspace, archivePosts, setCompanyRecord }) => {
+    workspace().open("archive");
+    await view.flush();
+
+    setCompanyRecord({
+      id: "comp-1",
+      name: "Công ty Đã Lưu Trữ",
+      revision: 2,
+      archived_at: "2026-12-23T10:30:00Z",
+    });
+    findButton(view, "Lưu trữ").props.onClick();
+    await view.waitFor(
+      () => !workspace().pending && workspace().conflict?.revision === 2,
+    );
+
+    assert.ok(view.text().includes("Công ty đã có phiên bản mới."));
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
+
+    const reloadBtn = findButton(view, "Đọc bản mới");
+    assert.ok(reloadBtn);
+    reloadBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(workspace().conflict, null);
+    assert.equal(workspace().editor?.base?.revision, 2);
+    assert.notEqual(workspace().editor?.base?.archived_at, null);
+    assert.ok(view.text().includes("Công ty này đã được lưu trữ."));
+    assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
+    assert.equal(archivePosts.length, 1);
+  },
+);
+
 console.log(
   "COMPANY_SCOPE_REALM_CANCEL_AND_HTTP_LOGOUT: PASS (unit supplement, not DB/native proof)",
 );
