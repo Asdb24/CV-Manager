@@ -106,19 +106,6 @@ class ApprovedInputManifest(ClosedModel):
     manifest_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
-class VerificationFinding(ClosedModel):
-    rule_key: str
-    message_vi: str
-    evidence: list[EvidenceReference]
-    status: Literal["to_verify"]
-
-
-class InterviewQuestion(ClosedModel):
-    template_key: str
-    question_vi: str
-    evidence: list[EvidenceReference]
-
-
 def unavailable_capabilities(local_ai: Capability | None = None) -> dict[str, Capability]:
     """Capabilities before runtime checks. `local_ai` is the API's manifest verification."""
     if local_ai is None:

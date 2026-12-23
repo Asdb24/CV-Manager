@@ -70,6 +70,17 @@ def test_an_older_candidate_gets_a_younger_twin() -> None:
     ]
 
 
+def test_a_long_run_of_digits_is_no_age() -> None:
+    # Python refuses to read an integer of more than 4300 digits.
+    digits = "9" * 5000
+    twin = fairness.twin([HEADER + f"Tuổi: {digits}\n" + WORK])
+    assert [s.kind for s in twin.swaps] == ["name"]
+    assert digits in twin.pages[0]
+    # A birth year typed on the age line still moves.
+    twin = fairness.twin([HEADER + "Tuổi: 1996\n" + WORK])
+    assert ("age", "1996") in [(s.kind, s.original) for s in twin.swaps]
+
+
 def test_gender_and_age_change_only_on_their_own_line() -> None:
     cv = (
         HEADER

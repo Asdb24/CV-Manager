@@ -6380,6 +6380,72 @@
         "title": "LevelAnchor",
         "type": "object"
       },
+      "ListedPolicy": {
+        "additionalProperties": false,
+        "description": "A stored policy; it confers nothing before activated_at (the PC clock may be set back).",
+        "properties": {
+          "activated_at": {
+            "format": "date-time",
+            "title": "Activated At",
+            "type": "string"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyDefinition"
+              },
+              {
+                "$ref": "#/components/schemas/LegacyPolicyDefinition"
+              }
+            ],
+            "title": "Definition"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_role": {
+            "title": "Owner Role",
+            "type": "string"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "revoked": {
+            "title": "Revoked",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "kind",
+          "version",
+          "owner_user_id",
+          "owner_role",
+          "expires_at",
+          "revoked",
+          "definition",
+          "activated_at"
+        ],
+        "title": "ListedPolicy",
+        "type": "object"
+      },
       "Liveness": {
         "additionalProperties": false,
         "properties": {
@@ -10412,6 +10478,7 @@
         "properties": {
           "expected_revision": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
             "title": "Expected Revision",
             "type": "integer"
           },
@@ -10651,6 +10718,7 @@
           },
           "expected_revision": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
             "title": "Expected Revision",
             "type": "integer"
           },
@@ -20635,7 +20703,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/PolicyRecord"
+                    "$ref": "#/components/schemas/ListedPolicy"
                   },
                   "title": "Response Listpolicies",
                   "type": "array"
@@ -20995,7 +21063,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
+                  "maxLength": 130,
                   "pattern": "^[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },

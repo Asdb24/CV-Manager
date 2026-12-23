@@ -55,8 +55,8 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from cv_foundation.ai_proposal_contracts import AiEvidenceKind, AiProposalDraft, AiStatus
-from cv_foundation.rubric_contracts import LevelNumber, RubricDefinition
-from cv_foundation.scoring import Outcome, score
+from cv_foundation.rubric_contracts import LevelNumber, Outcome, RubricDefinition
+from cv_foundation.scoring import score
 from cv_foundation.settings import ClosedModel, LocalAISettings
 from cv_worker.local_ai.citations import normalize
 from cv_worker.local_ai.devices import GPU_ORDER

@@ -104,6 +104,39 @@ test("the cap follows the number of citations and needs experience above the ski
   assert.equal(capText(c, ["w1", "w2", "s1"]), null);
 });
 
+test("the same line cited from two uploads of a CV is one piece of evidence", () => {
+  const line = { quote: "Kế toán  kho tại Công ty Minh An" };
+  const c = context({
+    facts: [
+      { ...fact("w1", "work_period"), ...line },
+      // Another upload of the CV: other ids, other spacing, case and Unicode form.
+      {
+        ...fact("w2", "work_period"),
+        document_id: "again",
+        quote: "kế toán kho tại Công ty Minh An ".normalize("NFD"),
+      },
+      { ...fact("s1", "skill"), ...line },
+      { ...fact("s2", "skill"), ...line, alias: "excel" },
+    ],
+  });
+  assert.equal(levelCap(c, ["w1", "w2"]), 3);
+  assert.match(
+    capText(c, ["w1", "w2"]),
+    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+  );
+  // Two skills read from one line, and a line read as a skill too, are different facts.
+  assert.equal(levelCap(c, ["w1", "w2", "s1"]), 4);
+  assert.equal(levelCap(c, ["w1", "s1", "s2"]), 5);
+  // A corrected value is what the fact says now.
+  const corrected = context({
+    facts: [
+      { ...fact("w1", "work_period"), ...line, value: "3 năm" },
+      { ...fact("w2", "work_period"), ...line },
+    ],
+  });
+  assert.equal(levelCap(corrected, ["w1", "w2"]), 4);
+});
+
 test("the saved revision keeps only usable citations and returns a level without basis to Unknown", () => {
   const c = context({
     current_revision: 1,

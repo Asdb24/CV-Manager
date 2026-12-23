@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ import pytest
 from cv_api.ai_assessments import redacted_pages
 from cv_api.app import create_app
 from cv_api.blind import BlindPages
-from cv_api.integrity import IntegritySignals
+from cv_api.integrity import ERRORS, IntegritySignals
 from cv_foundation.settings import Component, Profile, Resources, load_settings
 from cv_worker.local_ai.ai1 import EvaluationInput, ai1_cv_message
 from cv_worker.local_ai.citations import REDACTED
@@ -74,7 +74,9 @@ class FakeSignals(IntegritySignals):
         self.tx = tx
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Any]:
+    def transaction(
+        self, proof: str, errors: Mapping[str, tuple[int, str]] = ERRORS
+    ) -> Iterator[Any]:
         assert proof == "proof"
         yield self.tx
 

@@ -16,10 +16,15 @@ from pydantic import (
     model_validator,
 )
 
+from cv_foundation.application_contracts import Revision
+from cv_foundation.instants import utc_instant
 from cv_foundation.settings import ClosedModel
 
 
 def valid_unicode(value: str) -> str:
+    # PostgreSQL text cannot hold a NUL character.
+    if "\x00" in value:
+        raise ValueError("TEXT_INVALID")
     try:
         value.encode("utf-8")
     except UnicodeEncodeError:
@@ -32,6 +37,23 @@ UTF8Text = Annotated[str, AfterValidator(valid_unicode)]
 # "v" mode: a hyphen inside a class must be escaped there, or the whole rule is ignored.
 LoginName = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9._\-]*$")]
 StaffRole = Literal["admin", "recruiter"]
+
+# Absolute parser ceiling; the active policy applies the narrower password range.
+PASSWORD_PARSER_CHARACTERS = 1024
+
+
+def bounded_secret(value: SecretStr) -> SecretStr:
+    secret = value.get_secret_value()
+    if not 1 <= len(secret) <= PASSWORD_PARSER_CHARACTERS:
+        raise ValueError("PASSWORD_INVALID")
+    try:
+        secret.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("PASSWORD_INVALID") from None
+    return value
+
+
+BoundedSecret = Annotated[SecretStr, AfterValidator(bounded_secret)]
 
 DISPLAY_NAME_MAX = 80
 # Control, format, surrogate, private-use, unassigned, line and paragraph separator
@@ -91,7 +113,7 @@ class AuthenticationPolicy(ClosedModel):
     staff_limit: int = Field(gt=0, le=1000, strict=True)
     page_size: int = Field(gt=0, le=100, strict=True)
     password_min_characters: int = Field(ge=15, le=64, strict=True)
-    password_max_characters: int = Field(ge=64, le=1024, strict=True)
+    password_max_characters: int = Field(ge=64, le=PASSWORD_PARSER_CHARACTERS, strict=True)
     argon_memory_kib: int = Field(ge=19456, le=262144, strict=True)
     argon_time_cost: int = Field(ge=2, le=10, strict=True)
     argon_parallelism: int = Field(ge=1, le=8, strict=True)
@@ -109,20 +131,7 @@ class AuthenticationPolicy(ClosedModel):
 
 
 class PasswordInput(ClosedModel):
-    password: SecretStr
-
-    @field_validator("password")
-    @classmethod
-    def bounded_secret(cls, value: SecretStr) -> SecretStr:
-        # Absolute parser ceiling; active policy applies the narrower password range.
-        secret = value.get_secret_value()
-        if not 1 <= len(secret) <= 1024:
-            raise ValueError("PASSWORD_INVALID")
-        try:
-            secret.encode("utf-8")
-        except UnicodeEncodeError:
-            raise ValueError("PASSWORD_INVALID") from None
-        return value
+    password: BoundedSecret
 
 
 class Credentials(PasswordInput):
@@ -194,7 +203,7 @@ class StaffCreate(PasswordInput):
 
 
 class StaffUpdate(ClosedModel):
-    expected_revision: int = Field(gt=0, strict=True)
+    expected_revision: Revision
     role: StaffRole
     active: bool = Field(strict=True)
     # Three states: absent keeps the stored name, null clears it, a value sets it.
@@ -204,27 +213,14 @@ class StaffUpdate(ClosedModel):
 class StaffPasswordReset(PasswordInput):
     """An administrator's new password for another account; never logged or shown back."""
 
-    expected_revision: int = Field(gt=0, strict=True)
+    expected_revision: Revision
 
 
 class StaffPasswordChange(ClosedModel):
     """A staff member's current and replacement passwords; never logged or shown back."""
 
-    current_password: SecretStr
-    new_password: SecretStr
-
-    @field_validator("current_password", "new_password")
-    @classmethod
-    def bounded_secret(cls, value: SecretStr) -> SecretStr:
-        # Absolute parser ceiling; active policy applies the narrower password range.
-        secret = value.get_secret_value()
-        if not 1 <= len(secret) <= 1024:
-            raise ValueError("PASSWORD_INVALID")
-        try:
-            secret.encode("utf-8")
-        except UnicodeEncodeError:
-            raise ValueError("PASSWORD_INVALID") from None
-        return value
+    current_password: BoundedSecret
+    new_password: BoundedSecret
 
 
 class StaffSessionRecord(ClosedModel):
@@ -302,13 +298,11 @@ class PolicyDefinition(PrivacyPolicyDefinition):
 class PolicyActivate(ClosedModel):
     kind: Literal["source", "consent", "retention", "erasure", "resource"]
     version: UTF8Text = Field(min_length=1, max_length=100)
-    expires_at: datetime
+    expires_at: Annotated[datetime, AfterValidator(utc_instant)]
     definition: PolicyDefinition
 
     @model_validator(mode="after")
     def complete_definition(self) -> "PolicyActivate":
-        if self.expires_at.tzinfo is None:
-            raise ValueError("POLICY_TIMEZONE_REQUIRED")
         if self.kind == "retention" and self.definition.retention_seconds is None:
             raise ValueError("RETENTION_REQUIRED")
         if self.kind == "resource" and any(
@@ -382,8 +376,7 @@ class PolicyRecord(ClosedModel):
     definition: PolicyDefinition | LegacyPolicyDefinition
 
 
-class GrantRecord(ClosedModel):
-    user_id: UUID
-    purpose_id: UUID
-    active: bool
-    revision: int
+class ListedPolicy(PolicyRecord):
+    """A stored policy; it confers nothing before activated_at (the PC clock may be set back)."""
+
+    activated_at: datetime

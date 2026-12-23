@@ -516,6 +516,11 @@ def test_complete_refuses_an_invalid_proposal(recruitment: Recruitment) -> None:
     assert proposal_count(r) == 1
 
 
+def reviewed_document(r: Recruitment, application: dict[str, Any]) -> UUID:
+    """An uploaded CV staff can open: only its facts count as evidence."""
+    return UUID(document_of(r, store_upload(r, application, "a" * 64)))
+
+
 def insert_review(
     r: Recruitment,
     application: dict[str, Any],
@@ -535,7 +540,7 @@ def insert_review(
             "FROM cv.application WHERE id=%s",
             (
                 review,
-                document or uuid4(),
+                document or reviewed_document(r, application),
                 "a" * 64,
                 "b" * 64,
                 item,
@@ -554,7 +559,7 @@ def test_suggested_reviews_must_be_facts_of_the_candidate(recruitment: Recruitme
     r = recruitment
     application = r.create()
     review = insert_review(r, application, 1)
-    document = uuid4()
+    document = reviewed_document(r, application)
     revised = insert_review(r, application, 2, document=document)
     rejected = insert_review(r, application, 3, decision="rejected")
     job = create_job(r, application)["job"]

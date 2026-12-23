@@ -9,6 +9,7 @@ import re
 from collections.abc import Sequence
 from typing import Final, Literal, Protocol
 
+from cv_worker.local_ai.citations import HIDDEN_KINDS, REDACTED
 from cv_worker.local_ai.prompts import TEMPLATE_MARKERS
 from cv_worker.pdf_normalization import Assertion
 from cv_worker.pdf_normalization import Contract as Contract
@@ -23,12 +24,10 @@ LIST_ITEMS_MIN = 25
 # real duties on one page; a profession's own name recurs, so the bar sits above that.
 SKILL_REPEAT_MIN = 12
 EXCERPT_MAX_CHARS = 160
-REDACTED = "[đã ẩn]"
 
 SignalCode = Literal["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE", "KEYWORD_STUFFING"]
 
 _HIDDEN_REASON = "TEXT_VISIBILITY_UNCERTAIN"
-_PRIVATE_KINDS = frozenset({"contact", "private"})
 _LIST_SPLIT = re.compile(r"[,;|•/]")
 
 # Anchored at the start of a run, so a long run without "@" is scanned once, not once per
@@ -311,7 +310,7 @@ def signals(
     """
     hidden_by_page: dict[int, list[tuple[int, int]]] = {}
     for assertion in assertions:
-        if assertion.kind in _PRIVATE_KINDS:
+        if assertion.kind in HIDDEN_KINDS:
             span = assertion.locator
             if span.start < span.end:
                 hidden_by_page.setdefault(span.page, []).append((span.start, span.end))

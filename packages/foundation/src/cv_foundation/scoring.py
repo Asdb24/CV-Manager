@@ -26,17 +26,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
-from typing import Literal
 
 from cv_foundation.rubric_contracts import (
     CALCULATION,
     CriterionDefinition,
+    MandatoryState,
+    Outcome,
     PolicyInterval,
     RubricDefinition,
 )
 
-MandatoryState = Literal["pass", "fail", "unknown", "not_required"]
-Outcome = Literal["tot", "xem_xet", "loai", "pending"]
 PRECEDENCE = "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval"
 
 

@@ -17,10 +17,10 @@ from cv_api.integrity import (
     IntegritySignals,
     SummaryCache,
     entry,
-    page_texts,
     review_signals,
     summary,
 )
+from cv_api.page_texts import page_texts
 from cv_foundation.database import Transaction
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import CSV_COLUMNS, ReportRow

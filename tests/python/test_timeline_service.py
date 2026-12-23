@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pytest
 from cv_api.app import create_app
-from cv_api.integrity import IntegritySignals
+from cv_api.integrity import ERRORS, IntegritySignals
 from cv_api.timeline import CvTimeline, current_month
 from cv_foundation.settings import Component, Profile, Resources, load_settings
 from cv_foundation.timeline_contracts import (
@@ -66,7 +66,9 @@ class FakeSignals(IntegritySignals):
         self.tx = tx
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Any]:
+    def transaction(
+        self, proof: str, errors: Mapping[str, tuple[int, str]] = ERRORS
+    ) -> Iterator[Any]:
         assert proof == "proof"
         yield self.tx
 

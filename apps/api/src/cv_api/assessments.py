@@ -268,15 +268,19 @@ class Assessments:
             if any(r.level is not None and not r.evidence_confirmed for r in body.ratings):
                 raise fail("ASSESSMENT_EVIDENCE_REQUIRED")
             # Few or skill-only citations cannot carry a high level.
-            kinds = {
-                str(f["review_id"]): f.get("kind")
-                for f in self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,))
+            facts = {
+                fact.review_id: fact
+                for fact in map(
+                    EvidenceFact.model_validate,
+                    self.value(tx, "SELECT cv.assessment_facts_v1(%s)", (application,)),
+                )
             }
             for r in body.ratings:
-                # A citation that is not a current, usable review is reported as such first.
-                if any(str(review) not in kinds for review in r.evidence):
-                    raise fail("ASSESSMENT_EVIDENCE_INVALID")
-                cited = [kinds[str(review)] for review in r.evidence]
+                cited = [facts[review] for review in r.evidence if review in facts]
+                if len(cited) < len(r.evidence):
+                    # A citation that is not usable now. The database decides: it returns the
+                    # stored result of a repeated save, and refuses a new one.
+                    continue
                 if r.level is not None and r.level > level_cap(cited, self.evidence_policy):
                     raise fail("ASSESSMENT_LEVEL_ABOVE_EVIDENCE")
             try:

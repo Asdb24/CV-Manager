@@ -1,0 +1,195 @@
+-- Back to 0064: restore the eight replaced functions verbatim (0021 auth_login_begin; 0040
+-- auth_policy_list_v2, candidate_profile_guard_v2, candidate_page_v2, candidate_duplicates_v2;
+-- 0051 fact_review_usable_v1, assessment_reviewable_v1; 0056 report_rows_v2), then drop the two
+-- 0065 functions they no longer call.
+GRANT CREATE ON SCHEMA cv TO cv_guard;
+SET ROLE cv_guard;
+
+CREATE OR REPLACE FUNCTION cv.fact_review_usable_v1(r cv.fact_review) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT r.decision<>'rejected' AND NOT EXISTS (SELECT 1 FROM cv.fact_review n
+  WHERE (n.tenant_id,n.scope_id,n.document_id,n.content_digest,n.definition_digest,n.item)=
+  (r.tenant_id,r.scope_id,r.document_id,r.content_digest,r.definition_digest,r.item)
+  AND n.revision>r.revision)
+$$;
+
+CREATE OR REPLACE FUNCTION cv.assessment_reviewable_v1(t uuid,scope uuid) RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT count(*)::integer FROM cv.staff_pdf_extraction e
+ CROSS JOIN LATERAL jsonb_array_elements(e.result->'assertions') a
+ WHERE (e.tenant_id,e.scope_id)=(t,scope) AND a->>'kind' NOT IN ('contact','private')
+$$;
+
+CREATE OR REPLACE FUNCTION cv.auth_login_begin(i uuid,login text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE w cv.auth_installation; a cv.auth_attempt; h cv.digest; u cv.staff_user;
+ instant timestamptz; window_seconds integer; BEGIN
+ SELECT * INTO w FROM cv.auth_installation WHERE singleton FOR UPDATE;
+ IF NOT FOUND OR w.instance_id IS DISTINCT FROM i OR w.state<>'initialized' THEN
+  RETURN jsonb_build_object('admitted',false); END IF;
+ instant:=clock_timestamp(); window_seconds:=(w.policy->>'attempt_window_seconds')::integer;
+ IF w.window_started+make_interval(secs=>window_seconds)<=instant THEN
+  UPDATE cv.auth_installation SET window_started=instant,attempts=0 WHERE singleton;
+  w.attempts:=0;
+  DELETE FROM cv.auth_attempt WHERE window_started+make_interval(secs=>window_seconds)<=instant;
+ END IF;
+ IF w.attempts>=(w.policy->>'global_attempt_limit')::integer THEN
+  RETURN jsonb_build_object('admitted',false); END IF;
+ UPDATE cv.auth_installation SET attempts=attempts+1 WHERE singleton;
+ h:=encode(sha256(convert_to(login,'UTF8')),'hex');
+ SELECT * INTO a FROM cv.auth_attempt WHERE login_digest=h;
+ IF FOUND AND a.window_started+make_interval(secs=>window_seconds)>instant THEN
+  IF a.attempts>=(w.policy->>'account_attempt_limit')::integer THEN
+   RETURN jsonb_build_object('admitted',false); END IF;
+  UPDATE cv.auth_attempt SET attempts=attempts+1 WHERE login_digest=h;
+ ELSE
+  INSERT INTO cv.auth_attempt VALUES(h,instant,1) ON CONFLICT(login_digest)
+  DO UPDATE SET window_started=excluded.window_started,attempts=1;
+ END IF;
+ SELECT s.* INTO u FROM cv.staff_user s JOIN cv.membership m ON (m.tenant_id,m.user_id)=(s.tenant_id,s.id)
+ WHERE s.tenant_id=w.tenant_id AND s.login_name=login AND s.active AND m.active FOR SHARE OF s,m;
+ IF NOT FOUND THEN RETURN jsonb_build_object('admitted',true,'credential',NULL); END IF;
+ RETURN jsonb_build_object('admitted',true,'credential',
+  jsonb_build_object('user_id',u.id,'credential_hash',u.credential_hash));
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.auth_policy_list_v2(after_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;cap integer;result jsonb;BEGIN
+ a:=cv.staff_require_v2('staff.manage');SELECT (policy->>'page_size')::integer INTO cap FROM cv.auth_installation WHERE singleton;
+ SELECT coalesce(jsonb_agg(value ORDER BY id),'[]') INTO result FROM (
+  SELECT p.id,jsonb_build_object('policy_id',p.id,'kind',p.kind,'version',p.version,'owner_user_id',p.owner_user_id,
+  'owner_role',p.owner_role,'expires_at',p.expires_at,'revoked',EXISTS(SELECT 1 FROM cv.policy_revocation r
+   WHERE (r.tenant_id,r.policy_id)=(p.tenant_id,p.id)),'definition',p.definition) value
+  FROM cv.policy_version p WHERE p.tenant_id=(a->>'tenant_id')::uuid AND p.kind<>'purpose'
+  AND (after_id IS NULL OR p.id>after_id) ORDER BY p.id LIMIT cap
+ ) page;RETURN result;
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.candidate_profile_guard_v2(t uuid,target uuid,active_required boolean)
+RETURNS cv.candidate_profile_v2 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;c cv.candidate_profile_v2;s cv.privacy_scope;BEGIN
+ a:=cv.staff_require_v2('candidate.read');
+ IF t IS DISTINCT FROM (a->>'tenant_id')::uuid THEN RAISE EXCEPTION 'CANDIDATE_NOT_FOUND' USING ERRCODE='P1108';END IF;
+ SELECT * INTO c FROM cv.candidate_profile_v2 WHERE (tenant_id,candidate_id)=(t,target);
+ IF NOT FOUND THEN RAISE EXCEPTION 'CANDIDATE_NOT_FOUND' USING ERRCODE='P1108';END IF;
+ SELECT * INTO s FROM cv.privacy_scope WHERE (tenant_id,id)=(t,c.current_scope_id);
+ IF NOT FOUND OR s.candidate_id IS DISTINCT FROM target OR NOT cv.authority_policies_live(t,to_jsonb(s),clock_timestamp())
+ OR (active_required AND (s.revoked_at IS NOT NULL OR s.consent_expires_at<=clock_timestamp())) THEN
+  RAISE EXCEPTION 'CANDIDATE_ACCESS_DENIED' USING ERRCODE='P1102';END IF;
+ PERFORM cv.candidate_obligation(t,s.id,active_required,NOT active_required);RETURN c;
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.candidate_page_v2(after_id uuid,term text,archived boolean,cap integer,bounds jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;t uuid;c cv.candidate_profile_v2;items jsonb:='[]';next_id uuid;count_rows integer:=0;
+ literal text;phone_term text;phone_literal text;BEGIN
+ a:=cv.staff_require_v2('candidate.read');t:=(a->>'tenant_id')::uuid;
+ IF bounds IS DISTINCT FROM (cv.candidate_installed_limits()->'definition') THEN
+  RAISE EXCEPTION 'CANDIDATE_CONFIGURATION_INVALID' USING ERRCODE='P1107';END IF;
+ PERFORM cv.candidate_read_cap_v2(t,cap,'candidate_max_page_size');
+ IF term IS NOT NULL AND term<>'' THEN PERFORM cv.candidate_read_cap_v2(t,char_length(term),'candidate_search_characters');END IF;
+ IF archived IS NULL OR (term IS NOT NULL AND term ~ '[[:cntrl:]]') THEN
+  RAISE EXCEPTION 'CANDIDATE_INPUT_INVALID' USING ERRCODE='P1101';END IF;
+ literal:=replace(replace(replace(cv.company_comparison_v1(term),E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ phone_term:=regexp_replace(normalize(term,NFKC),'[[:space:]().-]','','g');
+ phone_literal:=replace(replace(replace(phone_term,E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ FOR c IN SELECT x.* FROM cv.candidate_profile_v2 x JOIN cv.privacy_scope s
+ ON (s.tenant_id,s.id)=(x.tenant_id,x.current_scope_id)
+ LEFT JOIN cv.candidate_normalization n ON (n.tenant_id,n.scope_id)=(x.tenant_id,x.current_scope_id)
+ WHERE x.tenant_id=t AND (after_id IS NULL OR x.candidate_id>after_id) AND (archived OR x.archived_at IS NULL)
+ AND cv.authority_policies_live(t,to_jsonb(s),clock_timestamp())
+ AND (term IS NULL OR term='' OR (s.revoked_at IS NULL AND s.consent_expires_at>clock_timestamp()
+ AND (n.name_key LIKE '%'||literal||'%' OR n.email_key LIKE '%'||literal||'%'
+ OR (phone_term<>'' AND n.phone_key LIKE '%'||phone_literal||'%'))))
+ ORDER BY x.candidate_id LIMIT cap+1 LOOP
+  count_rows:=count_rows+1;IF count_rows>cap THEN EXIT;END IF;
+  items:=items||jsonb_build_array(cv.candidate_read_record_v2(c));next_id:=c.candidate_id;
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'next_after',CASE WHEN count_rows>cap THEN next_id ELSE NULL END,'limit',cap,'constraints',bounds);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.candidate_duplicates_v2(target uuid,cap integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;t uuid;base cv.candidate_profile_v2;n cv.candidate_normalization;c record;
+ items jsonb:='[]';fields jsonb;label text;BEGIN
+ a:=cv.staff_require_v2('candidate.read');t:=(a->>'tenant_id')::uuid;
+ base:=cv.candidate_profile_guard_v2(t,target,true);PERFORM cv.candidate_read_cap_v2(t,cap,'candidate_duplicate_limit');
+ SELECT * INTO n FROM cv.candidate_normalization WHERE (tenant_id,scope_id)=(t,base.current_scope_id);
+ FOR c IN SELECT x.*,other.email_key,other.phone_key FROM cv.candidate_profile_v2 x
+ JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(x.tenant_id,x.current_scope_id)
+ JOIN cv.candidate_normalization other ON (other.tenant_id,other.scope_id)=(x.tenant_id,x.current_scope_id)
+ WHERE x.tenant_id=t AND x.candidate_id<>target AND x.archived_at IS NULL AND s.revoked_at IS NULL
+ AND s.consent_expires_at>clock_timestamp() AND cv.authority_policies_live(t,to_jsonb(s),clock_timestamp())
+ AND ((n.email_key IS NOT NULL AND other.email_key=n.email_key) OR (n.phone_key IS NOT NULL AND other.phone_key=n.phone_key))
+ ORDER BY x.candidate_id LIMIT cap LOOP
+  PERFORM cv.candidate_obligation(t,c.current_scope_id,true,false);fields:='[]';
+  IF n.email_key IS NOT NULL AND n.email_key=c.email_key THEN fields:=fields||'"email"'::jsonb;END IF;
+  IF n.phone_key IS NOT NULL AND n.phone_key=c.phone_key THEN fields:=fields||'"phone"'::jsonb;END IF;
+  SELECT r.display_name INTO label FROM cv.candidate_assertion z JOIN cv.contact_revision r
+   ON (r.tenant_id,r.scope_id,r.id)=(z.tenant_id,z.scope_id,z.contact_id) WHERE (z.tenant_id,z.scope_id)=(t,c.current_scope_id);
+  items:=items||jsonb_build_array(jsonb_build_object('id',c.candidate_id,'display_name',label,'matched_fields',fields));
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'limit',cap,'automatic_merge',false);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.report_rows_v2(filter_company uuid,filter_position uuid,sort text,after_total text,
+ after_id uuid,cap integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; item record; items jsonb:='[]'; direction numeric; after_key numeric;
+ last_total numeric; last_id uuid; has_more boolean:=false; label text; instant timestamptz;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ -- The API supplies the page size; 5000 is the export ceiling.
+ IF cap IS NULL OR cap NOT BETWEEN 1 AND 5000 OR sort IS NULL OR sort NOT IN ('total_desc','total_asc')
+ OR (after_total IS NOT NULL AND (after_id IS NULL OR after_total !~ '^[0-9]+(\.[0-9]+)?$'
+     OR char_length(after_total)>64)) THEN
+  RAISE EXCEPTION 'REPORT_INPUT_INVALID' USING ERRCODE='P1801';
+ END IF;
+ PERFORM cv.report_filter_v1(t,filter_company,filter_position);
+ instant:=clock_timestamp();
+ direction:=CASE sort WHEN 'total_desc' THEN -1 ELSE 1 END;
+ after_key:=direction*after_total::numeric;
+ FOR item IN SELECT b.*,direction*b.sort_total AS sort_key
+  FROM cv.report_base_v2(t,filter_company,filter_position) b
+  WHERE after_id IS NULL
+  OR (b.sort_total IS NULL AND (after_key IS NOT NULL OR b.application_id>after_id))
+  OR (b.sort_total IS NOT NULL AND after_key IS NOT NULL
+      AND (direction*b.sort_total,b.application_id)>(after_key,after_id))
+  ORDER BY (b.sort_total IS NULL),direction*b.sort_total,b.application_id LIMIT cap+1
+ LOOP
+  IF jsonb_array_length(items)=cap THEN has_more:=true;EXIT;END IF;
+  -- The name is private contact data: its consent must still be live at commit.
+  PERFORM cv.candidate_obligation(t,item.name_scope,true,false);
+  SELECT r.display_name INTO label FROM cv.candidate_assertion z JOIN cv.contact_revision r
+   ON (r.tenant_id,r.scope_id,r.id)=(z.tenant_id,z.scope_id,z.contact_id)
+  WHERE (z.tenant_id,z.scope_id)=(t,item.name_scope);
+  items:=items||jsonb_build_array(jsonb_build_object(
+   'application_id',item.application_id,'application_revision',item.application_revision,
+   'candidate_id',item.candidate_id,'candidate_name',label,
+   'company_id',item.company_id,'company_name',item.company_name,
+   'position_id',item.position_id,'position_title',item.position_title,
+   'stage',item.stage,
+   'stage_label',CASE item.stage WHEN 'received' THEN 'Đã nhận' WHEN 'evaluating' THEN 'Đang đánh giá'
+    WHEN 'interview' THEN 'Phỏng vấn' WHEN 'hired' THEN 'Đã tuyển'
+    WHEN 'not_continuing' THEN 'Không tiếp tục' END,
+   'rubric_version',item.rubric_version,
+   'score_group',CASE WHEN item.total IS NULL THEN 'insufficient' ELSE 'scored' END,
+   'assessment',CASE WHEN item.assessment_revision IS NULL THEN NULL ELSE jsonb_build_object(
+    'revision',item.assessment_revision,
+    'total',CASE WHEN item.total IS NULL THEN NULL ELSE to_char(item.total,'FM0.00') END,
+    'exact_total',item.exact_total,'recommendation',item.recommendation,
+    'mandatory',cv.report_mandatory_v1(item.mandatory),
+    'rubric_version',item.assessment_rubric_version,'assessed_at',item.assessed_at,
+    'ai_assisted',item.ai_assisted) END,
+   'ai_job_state',item.ai_job_state));
+  last_total:=item.sort_total;last_id:=item.application_id;
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'limit',cap,'sort',sort,'as_of',instant,
+  'next_after',CASE WHEN has_more THEN jsonb_build_object(
+   'total',CASE WHEN last_total IS NULL THEN NULL ELSE last_total::text END,'id',last_id) END);
+END $$;
+
+DROP FUNCTION cv.candidate_profile_current_v1(uuid,uuid),cv.upload_openable_v1(uuid,uuid,uuid);
+RESET ROLE;
+REVOKE CREATE ON SCHEMA cv FROM cv_guard;

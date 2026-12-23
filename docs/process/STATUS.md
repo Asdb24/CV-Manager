@@ -200,7 +200,8 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 ### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80; 14/12–21/12/2026)
 
-PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0064_password_change`.
+PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0065_audit_repairs`
+(sửa lỗi tìm thấy khi thử khắc nghiệt ngày 22/12/2026, không thêm bảng).
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -381,8 +382,8 @@ thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) đ
 nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0064`,
-   `0064_password_change`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0065`,
+   `0065_audit_repairs`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua

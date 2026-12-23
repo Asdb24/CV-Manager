@@ -7,6 +7,7 @@ from cv_foundation.auth_contracts import (
     BootstrapCreate,
     Confirmed,
     InstanceStatus,
+    ListedPolicy,
     LoginRequest,
     LoginResult,
     PolicyActivate,
@@ -145,9 +146,9 @@ def router(authentication: Authentication) -> APIRouter:
         return authentication.reset_password(token, key, user_id, body)
 
     @routes.get(
-        "/staff/v1/policies", operation_id="listPolicies", response_model=list[PolicyRecord]
+        "/staff/v1/policies", operation_id="listPolicies", response_model=list[ListedPolicy]
     )
-    def policies(token: StaffProof, after: UUID | None = None) -> list[PolicyRecord]:
+    def policies(token: StaffProof, after: UUID | None = None) -> list[ListedPolicy]:
         return authentication.list_policies(token, after)
 
     @routes.post("/staff/v1/policies", operation_id="activatePolicy", response_model=PolicyRecord)

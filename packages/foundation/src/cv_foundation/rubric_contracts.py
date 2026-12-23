@@ -18,13 +18,18 @@ from cv_foundation.settings import ClosedModel
 
 CALCULATION = "ordinal-1-5-unknown-v1"
 
+# The absolute representation safety ceiling of a decimal. The selected resource policy may
+# admit fewer, without rounding or changing the number.
+EXACT_DECIMAL_CHARACTERS = 128
+# An exact total is the sum of weight x level over weights that sum to 100: at most two
+# decimals more than a weight.
+EXACT_TOTAL_CHARACTERS = EXACT_DECIMAL_CHARACTERS + 2
+
 
 def exact_decimal(value: object) -> str:
-    # 128 characters is the absolute representation safety ceiling. The selected
-    # resource policy may admit fewer, without rounding or changing the number.
     if (
         not isinstance(value, str)
-        or len(value) > 128
+        or len(value) > EXACT_DECIMAL_CHARACTERS
         or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value)
     ):
         raise PydanticCustomError("exact_decimal_required", "EXACT_DECIMAL_REQUIRED")
@@ -33,7 +38,11 @@ def exact_decimal(value: object) -> str:
 
 ExactDecimal = Annotated[
     str,
-    Field(max_length=128, pattern=r"^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$", strict=True),
+    Field(
+        max_length=EXACT_DECIMAL_CHARACTERS,
+        pattern=r"^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$",
+        strict=True,
+    ),
     BeforeValidator(exact_decimal),
 ]
 
@@ -48,6 +57,9 @@ DefinitionText = Annotated[str, AfterValidator(definition_text)]
 Key = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,63}$", strict=True)]
 LevelNumber = Annotated[StrictInt, Field(ge=1, le=5)]
 Recommendation = Literal["loai", "xem_xet", "tot"]
+# What scoring says: a recommendation, or "pending" while a needed criterion is Unknown.
+Outcome = Literal["tot", "xem_xet", "loai", "pending"]
+MandatoryState = Literal["pass", "fail", "unknown", "not_required"]
 QualityField = Literal["criteria", "policy", "definition", "source_ids", "declared_engine"]
 
 

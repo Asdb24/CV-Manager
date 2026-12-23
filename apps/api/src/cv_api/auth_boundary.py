@@ -16,10 +16,34 @@ INTAKE_PREVIEW_PATH = "/staff/v1/intake/preview"
 PDF_EXTRACTION_PATH = re.compile(
     r"/staff/v1/candidates/[^/]+/pdfs/[^/]+/extraction(?:/(?:pages|assertions)/[^/]+)?\Z"
 )
+RUBRIC_DEFINITIONS_PATH = re.compile(
+    r"/staff/v1/companies/[^/]+/positions/[^/]+/rubric-definitions\Z"
+)
+UTF8_CHARACTER_BYTES = 4
+# The free texts of a rubric (title, engine profile) and of one criterion (title, description,
+# evidence requirement, five level descriptions); each is bounded by rubric_text_characters.
+RUBRIC_TEXTS = 2
+CRITERION_TEXTS = 8
+# A source id in a JSON list, with its quotes, comma and spacing.
+SOURCE_ID_BYTES = 40
+# What else one criterion or one policy interval holds: field names, keys, exact decimals.
+RUBRIC_ENTRY_BYTES = 4096
 
 
 def pdf_byte_limit(resources: Resources) -> int:
     return min(resources.max_pdf_bytes, resources.temp_capacity_bytes, MAX_PDF_INPUT_BYTES)
+
+
+def rubric_byte_limit(resources: Resources) -> int:
+    """Bytes the largest rubric the settings allow adds to an ordinary request. The rubric's own
+    limits refuse a larger one with a message about the field; this only bounds what is read."""
+    criteria = resources.rubric_criteria_limit
+    texts = RUBRIC_TEXTS + criteria * CRITERION_TEXTS
+    return (
+        texts * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
+        + criteria * resources.rubric_source_limit * SOURCE_ID_BYTES
+        + (criteria + resources.rubric_interval_limit) * RUBRIC_ENTRY_BYTES
+    )
 
 
 def pdf_slots(resources: Resources) -> asyncio.Semaphore:
@@ -37,6 +61,7 @@ class AuthenticationBoundary:
         self.app = app
         self.settings = settings
         self.max_bytes = max_bytes
+        self.rubric_max_bytes = max_bytes + rubric_byte_limit(settings.resources)
         self.pdf_requests = pdf_requests
         self.waiting_pdf_reads = 0
         self.pdf_queue_size = settings.resources.worker_queue_size
@@ -126,6 +151,9 @@ class AuthenticationBoundary:
             headers={"Cache-Control": "no-store"},
         )(scope, receive, send)
 
+    def _body_limit(self, path: str) -> int:
+        return self.rubric_max_bytes if RUBRIC_DEFINITIONS_PATH.fullmatch(path) else self.max_bytes
+
     async def _dispatch(
         self,
         scope: Scope,
@@ -138,6 +166,7 @@ class AuthenticationBoundary:
     ) -> None:
         replay = receive
         if buffer_body and private and scope["method"] in {"POST", "PUT", "PATCH"}:
+            limit = self._body_limit(scope["path"])
             data = bytearray()
             deadline = (
                 asyncio.get_running_loop().time() + self.settings.network.request_timeout_ms / 1000
@@ -157,7 +186,7 @@ class AuthenticationBoundary:
                 if message["type"] == "http.disconnect":
                     return
                 chunk = message.get("body", b"")
-                if len(data) + len(chunk) > self.max_bytes:
+                if len(data) + len(chunk) > limit:
                     await JSONResponse(
                         {"code": "REQUEST_LIMIT", "message": "Yêu cầu vượt giới hạn kích thước."},
                         status_code=413,
