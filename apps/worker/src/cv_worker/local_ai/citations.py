@@ -22,8 +22,8 @@ from cv_foundation.ai_proposal_contracts import AiQuote
 from cv_foundation.settings import ClosedModel
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
-from cv_worker.pdf_normalization import Assertion
-from cv_worker.pdf_ontology import DOCUMENT_TITLES
+from cv_worker.pdf_normalization import MAX_ASSERTION_LINE, Assertion
+from cv_worker.person_names import name_spans, opening_name
 
 REDACTED = "[đã ẩn]"
 # Extraction assertion kinds whose text AI 1 must never see.
@@ -91,22 +91,19 @@ def hidden_spans(assertions: Iterable[Assertion]) -> list[Locator]:
     return [assertion.locator for assertion in assertions if assertion.kind in HIDDEN_KINDS]
 
 
-def unclassified_lines(
+def unchecked_lines(
     pages: Sequence[str], assertions: Iterable[Assertion], *, limit_reached: bool
 ) -> list[Span]:
-    """Every non-blank line that holds no whole assertion, as a span without its outer space.
+    """The lines the parser never checked for contact or private text, each as a span without
+    its outer space: a line longer than it classifies and, once the assertion limit is reached
+    (limit_reached), every line from the one it stopped at. The contact and private parts of any
+    other line are assertions of their own.
 
-    When the parser withheld lines from classification (mixed or uncertain columns, an
-    over-long or wrapped line, the assertion limit), it never decided whether they hold
-    contact or private text, and they produce no assertion. A line holding an assertion was
-    classified, so its contact and private parts are assertions of their own.
-
-    One exception: with the assertion limit reached (limit_reached), the parser keeps the
-    assertions of the line it stopped at that still fit and drops the rest, so that line may
-    keep "Python" and lose the contact assertion after it ("Python | Email: …"). The line
-    holding the last assertion (by page and offset) is that line, so it is returned too.
-    When the limit fell exactly between two lines, it is a fully classified line hidden for
-    nothing: one line of evidence lost in a CV with thousands of assertions."""
+    The parser keeps the assertions of the line it stopped at that still fit and drops the rest,
+    so that line may keep "Python" and lose the contact assertion after it ("Python | Email: …").
+    It is the line holding the last assertion (by page and offset). When the limit fell exactly
+    between two lines, it is a checked line hidden for nothing: one line of evidence lost in a CV
+    with thousands of assertions."""
     classified: dict[int, list[tuple[int, int]]] = {}
     last: tuple[int, int] | None = None
     for assertion in assertions:
@@ -123,10 +120,11 @@ def unclassified_lines(
             line_end = line_start + len(raw)
             start = line_start + len(raw) - len(raw.lstrip())
             end = line_start + len(raw.rstrip())
-            holds_cut = cut is not None and cut[0] == index + 1 and line_start <= cut[1] < line_end
-            if start < end and (
-                holds_cut or not any(line_start <= a and b <= line_end for a, b in inside)
-            ):
+            past_limit = cut is not None and (index + 1, line_end) > cut
+            too_long = end - start > MAX_ASSERTION_LINE and not any(
+                line_start <= a and b <= line_end for a, b in inside
+            )
+            if start < end and (past_limit or too_long):
                 out.append(Span(page=index + 1, start=start, end=end))
             line_start = line_end
     return out
@@ -176,136 +174,29 @@ def redacted_span(span: Locator, hidden: Sequence[Locator]) -> Span | None:
     return Span(page=span.page, start=start, end=end)
 
 
-# Lines that open a CV as the document's title, not as the candidate's name.
-_DOCUMENT_TITLES = frozenset({*DOCUMENT_TITLES, "thông tin cá nhân"})
-
-
-# A Vietnamese syllable written without its marks: an initial consonant, one to three vowels
-# and a final. Every word of a name heading is one ("NGUYEN VAN AN" as much as "Nguyễn Văn An");
-# an English job title is not ("SENIOR BACKEND ENGINEER").
-SYLLABLE = re.compile(
-    r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?"
-)
-# Vietnamese words of a section heading or a job title that a CV may open with ("KINH NGHIỆM",
-# "KỸ NĂNG CHUYÊN MÔN", "KỸ SƯ PHẦN MỀM"), never part of a personal name.
-_HEADING_WORDS = (
-    "kinh nghiệm",
-    "kỹ năng",
-    "kĩ năng",
-    "chuyên môn",
-    "mục tiêu",
-    "nghề nghiệp",
-    "học vấn",
-    "trình độ",
-    "bằng cấp",
-    "chứng chỉ",
-    "dự án",
-    "thông tin",
-    "giới thiệu",
-    "tóm tắt",
-    "hoạt động",
-    "sở thích",
-    "tham chiếu",
-    "giải thưởng",
-    "thành tích",
-    "ngoại ngữ",
-    "tiếng anh",
-    "khóa học",
-    "khoá học",
-    "đào tạo",
-    "công việc",
-    "liên hệ",
-    "hồ sơ",
-    "lý lịch",
-    "năng lực",
-    "ứng viên",
-    "ứng tuyển",
-    "vị trí",
-    "lập trình",
-    "kỹ sư",
-    "kĩ sư",
-    "chuyên viên",
-    "nhân viên",
-    "thực tập",
-    "trưởng nhóm",
-    "trưởng phòng",
-    "giám đốc",
-    "quản lý",
-    "quản trị",
-    "phát triển",
-    "phần mềm",
-    "kiểm thử",
-    "phân tích",
-    "thiết kế",
-    "dữ liệu",
-    "hệ thống",
-    "kế toán",
-)
-_HEADING = re.compile(
-    r"(?<!\w)(?:" + "|".join(re.escape(words) for words in _HEADING_WORDS) + r")(?!\w)"
-)
-
-
-def _unmarked(word: str) -> str:
-    """The word in lower case without its marks ("Nguyễn" -> "nguyen", "Đức" -> "duc")."""
-    decomposed = unicodedata.normalize("NFD", word.casefold().replace("đ", "d"))
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
-
-
 def headline_name(pages: Sequence[str]) -> str | None:
-    """The candidate's name as a CV opens with it, when its first line (after a document title
-    such as "CURRICULUM VITAE") looks like a Vietnamese personal name: two to five words of
-    letters only, either all capitals or each word capitalized with a letter outside ASCII,
-    every word a Vietnamese syllable (SYLLABLE, marks set aside), and no words of a section
-    heading or a job title (_HEADING_WORDS). "TRẦN QUỐC BẢO", "NGUYEN VAN AN" and "Nguyễn Văn
-    An" are names; "SENIOR BACKEND ENGINEER", "KINH NGHIỆM" and "KỸ SƯ PHẦN MỀM" are not, and
-    nothing of them is hidden, since a title or heading hidden from AI 1 is evidence lost. None
-    otherwise.
+    """The candidate's name as a CV opens with it (person_names.opening_name).
 
     The parser hides a labelled name ("Họ tên: …") as private text; a bare name heading is
     no assertion of its own and reaches AI 1 (r3: the name in seven summaries, and a name
     that hints at gender is an attribute AI 1 must not use: AI_CV_Intelligence_PRD_Chi_Tiet.md,
     bản 1.0, 21/11/2026, 19.3 PII minimization, 20.2)."""
-    lines = [line.strip() for line in (pages[0] if pages else "").splitlines() if line.strip()]
-    for line in lines:
-        words = line.split()
-        joined = " ".join(words)
-        if joined.casefold() in _DOCUMENT_TITLES:
-            continue
-        titled = not line.isascii() and all(
-            word[0].isupper() and word[1:] == word[1:].lower() for word in words
-        )
-        if (
-            2 <= len(words) <= 5
-            and all(word.isalpha() for word in words)
-            and (line.isupper() or titled)
-            and all(SYLLABLE.fullmatch(_unmarked(word)) for word in words)
-            and not _HEADING.search(unicodedata.normalize("NFC", joined.casefold()))
-        ):
-            return joined
-        return None
-    return None
-
-
-def _name_pattern(pages: Sequence[str]) -> re.Pattern[str] | None:
-    """Every occurrence of the headline name (headline_name), in any case; None without one."""
-    name = headline_name(pages)
-    if name is None:
-        return None
-    return re.compile(
-        r"(?<!\w)" + r"\s+".join(re.escape(word) for word in name.split()) + r"(?!\w)",
-        re.IGNORECASE,
-    )
+    return opening_name(pages[0]) if pages else None
 
 
 def without_name(pages: Sequence[str]) -> list[str]:
     """The pages with every occurrence of the headline name (headline_name, any case) replaced
     by the marker, as AI 1 reads them. Quotes are still located in the pages as given, never
     over a hidden part (unread_spans)."""
-    pattern = _name_pattern(pages)
-    if pattern is None:
-        return list(pages)
-    return [pattern.sub(REDACTED, page) for page in pages]
+    name = headline_name(pages)
+    return list(pages) if name is None else [hide_name(page, name) for page in pages]
+
+
+def hide_name(text: str, name: str) -> str:
+    """The text with every occurrence of the name (name_spans) replaced by the marker."""
+    for start, end in reversed(name_spans(text, name)):
+        text = text[:start] + REDACTED + text[end:]
+    return text
 
 
 # Labels of a line that states a personal attribute AI 1 must neither use nor mention: photo,
@@ -315,9 +206,6 @@ _ATTRIBUTE_LABELS = (
     "ảnh chân dung",
     "ảnh thẻ",
     "ảnh đại diện",
-    "ảnh",
-    "photo",
-    "picture",
     "ngày tháng năm sinh",
     "ngày sinh",
     "năm sinh",
@@ -350,15 +238,17 @@ _ATTRIBUTE_LABELS = (
     "height",
     "weight",
     "tình trạng sức khỏe",
-    "sức khỏe",
-    "sức khoẻ",
-    "health",
 )
+# Labels that behind a bullet name a duty instead ("- Ảnh: chụp ảnh sản phẩm", "- Sức khỏe: tư
+# vấn cho bệnh nhân").
+_UNBULLETED_LABELS = ("ảnh", "photo", "picture", "sức khỏe", "sức khoẻ", "health")
 # Such a line: at its start (after a bullet), a label, an optional note in brackets, a colon,
 # then the value, which is hidden up to the end of the line.
 _ATTRIBUTE_LINE = re.compile(
-    r"^([^\S\n]*(?:[-•*·][^\S\n]*)?(?:"
+    r"^([^\S\n]*(?:(?:[-•*·][^\S\n]*)?(?:"
     + "|".join(re.escape(label) for label in sorted(_ATTRIBUTE_LABELS, key=len, reverse=True))
+    + ")|"
+    + "|".join(_UNBULLETED_LABELS)
     + r")[^\S\n]*(?:\([^)\n]*\)[^\S\n]*)?:[^\S\n]*)\S[^\n]*",
     re.IGNORECASE | re.MULTILINE,
 )
@@ -380,10 +270,10 @@ def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
     that holds it is a guess ("Giới tính: Nam" where AI 1 read "Giới tính: [đã ẩn]"), and a
     protected attribute must never become evidence (AI_CV_Intelligence_PRD_Chi_Tiet.md, bản 1.0,
     21/11/2026, 9.3, 20.2)."""
-    pattern = _name_pattern(pages)
+    name = headline_name(pages)
     out: list[list[tuple[int, int]]] = []
     for page in pages:
-        spans = [match.span() for match in pattern.finditer(page)] if pattern else []
+        spans = [] if name is None else name_spans(page, name)
         spans += [(match.end(1), match.end()) for match in _ATTRIBUTE_LINE.finditer(page)]
         out.append(sorted(spans))
     return out

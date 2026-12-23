@@ -123,14 +123,16 @@ def test_the_blind_pages_hide_the_person_and_keep_the_work() -> None:
 
 
 def test_the_name_staff_know_is_hidden_where_the_ai_input_keeps_it() -> None:
-    # Not a bare name heading, so the AI input keeps it; the blind view must not.
-    cv = f"{NAME} (hư cấu) – Kế toán\nKinh nghiệm\nTrưởng nhóm: {NAME.upper()}\n"
-    text = "\n".join(page.text for page in read(source(extracted(cv))).pages)
-    assert "Hồng Nhung" not in text and "HỒNG NHUNG" not in text
+    # No common family name and not alone on its line, so the AI input keeps it; the blind view
+    # must not.
+    name = "Y Moan Niê"
+    cv = f"{name} (hư cấu) – Kế toán\nKinh nghiệm\nTrưởng nhóm: {name.upper()}\n"
+    text = "\n".join(page.text for page in read(source(extracted(cv)), name).pages)
+    assert "Moan" not in text and "MOAN" not in text
     assert f"{REDACTED} (hư cấu) – Kế toán" in text
     # Without a name on record, the AI input is shown as it is.
     shown = read(source(extracted(cv)), name=None).pages[0].text
-    assert NAME in shown
+    assert name in shown
 
 
 def test_the_blind_pages_are_the_text_the_ai_reads() -> None:
@@ -177,3 +179,13 @@ def test_a_name_recorded_with_a_note_is_hidden_without_it_too() -> None:
     pages = ["Trưởng nhóm: LÊ THỊ HỒNG NHUNG\nNgười viết: Lê Thị Hồng Nhung (hư cấu)"]
     out = without_known_name(pages, "Lê Thị Hồng Nhung (hư cấu)")
     assert out == [f"Trưởng nhóm: {REDACTED}\nNgười viết: {REDACTED}"]
+
+
+def test_a_name_is_hidden_where_it_is_written_without_its_marks() -> None:
+    from cv_api.blind import without_known_name
+
+    pages = ["Le Thi Hong Nhung | LE THI HONG NHUNG | Lê Thị Hồng Nhungg | Le Thi Hong"]
+    out = without_known_name(pages, "Lê Thị Hồng Nhung")
+    assert out == [f"{REDACTED} | {REDACTED} | Lê Thị Hồng Nhungg | Le Thi Hong"]
+    # A name of one word is also an ordinary word without its marks.
+    assert without_known_name(["Đó là Lê, le lói"], "Lê") == [f"Đó là {REDACTED}, le lói"]

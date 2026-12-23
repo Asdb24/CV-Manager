@@ -15,25 +15,21 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from cv_foundation.blind_contracts import BlindPage, BlindPagesReport
-from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
+from cv_worker.local_ai.citations import REDACTED, as_ai1_reads, hide_name
 
 from cv_api.ai_assessments import redacted_pages
 from cv_api.integrity import IntegritySignals
 
 
 def without_known_name(pages: Sequence[str], name: str | None) -> list[str]:
-    """The pages with every occurrence of the candidate's name (any case, any spacing between
-    its words) replaced by the marker: the name as recorded and, if it ends with a note in
-    brackets ("(giả định)"), without it, since a CV names the person without the note."""
+    """The pages with every occurrence of the candidate's name (person_names.name_spans)
+    replaced by the marker: the name as recorded and, if it ends with a note in brackets ("(giả
+    định)"), without it, since a CV names the person without the note."""
     full = " ".join((name or "").split())
     bare = re.sub(r"\s*\([^()]*\)$", "", full).strip()
     out = list(pages)
     for form in dict.fromkeys(form for form in (full, bare) if form):
-        pattern = re.compile(
-            r"(?<!\w)" + r"\s+".join(re.escape(word) for word in form.split()) + r"(?!\w)",
-            re.IGNORECASE,
-        )
-        out = [pattern.sub(REDACTED, page) for page in out]
+        out = [hide_name(page, form) for page in out]
     return out
 
 

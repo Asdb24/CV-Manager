@@ -12,23 +12,28 @@ from typing import Literal
 # The look-behind stops the same run of name characters from being scanned again from every
 # later character.
 _EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
-_JOIN = r"(?:\s{1,3}|[.–-])?"
+_JOIN = r"(?:\s{1,3}|[.–—_/-])?"
+# "05/2020", "01.03.2018": a date, whatever digits follow it.
+_DATE = r"\d{1,2}\s?[-./]\s?(?:\d{1,2}\s?[-./]\s?)?(?:19|20)\d{2}(?!\d)"
 _PHONE = re.compile(
-    # Not from the month of "2020-02-28-2020-03-01".
-    r"(?<![\w+])(?<!\b\d{4}[-.])(?:"
+    # Not inside a word but for a label written against its number ("ĐT0918223344"), and not
+    # from the month of "2020-02-28-2020-03-01".
+    r"(?:(?<![\w+])|(?<=đt)|(?<=tel)|(?<=phone))(?<!\b\d{4}[-./])"
+    rf"(?!{_DATE})(?:"
+    # Groups apart by a dash after a country code: "(+84) 903 - 456 - 789".
+    r"(?:\(\+\d{1,3}\)|\+\d{1,3})\s{0,3}\d{2,4}(?:\s?[–—-]\s?\d{2,4}){2,3}|"
     # A country code: "+84 901 234 567", "(+84) 28 3812 3456", "+84 (0) 901 234 567".
     rf"(?:\(\+\d{{1,3}}\)|\+\d{{1,3}}){_JOIN}(?:\(0\){_JOIN})?(?:\(\d{{1,4}}\){_JOIN})?"
     rf"\d(?:{_JOIN}\d){{6,14}}|"
-    # An area code in brackets: "(028) 3812 3456".
-    rf"\(0\d{{1,3}}\){_JOIN}\d(?:{_JOIN}\d){{5,9}}|"
-    # Groups apart by a dash: "0901 - 234 - 567".
-    r"0\d{2,3}(?:\s?[–-]\s?\d{3,4}){2}|"
+    # An area code in brackets: "(028) 3812 3456", "(84-24) 3812 3456".
+    rf"\((?:0|84-)\d{{1,3}}\){_JOIN}\d(?:{_JOIN}\d){{5,9}}|"
+    # Groups apart by a dash: "0901 - 234 - 567", "090 - 12 - 34 - 567".
+    r"0\d{2,3}(?:\s?[–—-]\s?\d{2,4}){2,3}|"
     rf"0\d(?:{_JOIN}\d){{7,9}}|"
     r"\(\d{3}\)\s{0,3}\d{3}[-.\s]\d{4}"
-    r")(?!\w)"
+    r")(?!\w)",
+    re.IGNORECASE,
 )
-_DATE = r"(?:\d{1,2}[-.]){1,2}(?:19|20)\d{2}"
-_DATES = re.compile(rf"{_DATE}(?:[–-]{_DATE})?|\d{{4}}[-.]\d{{1,2}}[-.]\d{{1,2}}")
 
 
 @dataclass(frozen=True)
@@ -46,10 +51,8 @@ class ContactValue:
 
 
 def _is_phone(text: str) -> bool:
-    if _DATES.fullmatch(text):
-        return False
     digits = sum(char.isdigit() for char in text)
-    if text.startswith(("+", "(+")):
+    if text.startswith(("+", "(+", "(84-")):
         return 8 <= digits <= 15
     if text.startswith(("0", "(0")):
         return 9 <= digits <= 11

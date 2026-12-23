@@ -120,15 +120,24 @@ def test_a_page_only_one_version_has_is_a_difference() -> None:
 
 
 def test_the_name_staff_know_is_swapped_where_the_cv_does_not_open_with_it() -> None:
-    cv = "Đỗ Minh Khang (hư cấu) – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
+    cv = "Y Moan Niê – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
     assert fairness.twin([cv]).swaps == []
-    twin, result = compare_named([cv], "Đỗ Minh Khang (hư cấu)")
+    twin, result = compare_named([cv], "Y Moan Niê")
     assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
-        ("name", "Đỗ Minh Khang (hư cấu)", "Nguyễn Văn Tuấn")
+        ("name", "Y Moan Niê", "Nguyễn Văn Tuấn")
     ]
     # The AI input keeps a name it does not recognize as one: the check says so.
     [difference] = result.differences
-    assert "Đỗ Minh Khang" in difference.original and "Nguyễn Văn Tuấn" in difference.twin
+    assert "Y Moan Niê" in difference.original
+
+
+def test_a_name_recorded_with_a_note_is_the_name_the_cv_opens_with() -> None:
+    cv = "Đỗ Minh Khang (hư cấu) – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
+    twin, result = compare_named([cv], "Đỗ Minh Khang (hư cấu)")
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "Đỗ Minh Khang", "Nguyễn Văn Tuấn")
+    ]
+    assert result.differences == []
 
 
 def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:

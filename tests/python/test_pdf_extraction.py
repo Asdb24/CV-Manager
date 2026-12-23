@@ -686,7 +686,12 @@ def test_dates_cannot_turn_into_phone_or_partial_endpoints() -> None:
         )
     )
     assert not any(item.kind == "contact" for item in extraction.assertions)
-    assert [item.period.elapsed_days for item in extraction.assertions if item.period] == [2, 2]
+    assert [item.period.elapsed_days for item in extraction.assertions if item.period] == [
+        2,
+        2,
+        None,
+        None,
+    ]
     (quantity,) = [item.quantity for item in extraction.assertions if item.quantity]
     assert quantity.months_numerator == "999999999999999999999999"
     assert quantity.months_denominator == "1000000000000"

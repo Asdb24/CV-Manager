@@ -39,16 +39,39 @@ STANDALONE_HEADINGS = {
         "thông tin tham khảo",
         "tham chiếu",
         "người xác nhận",
+        "người bảo lãnh",
+        "người bảo chứng",
+        "thông tin người tham khảo",
+        "thông tin người tham chiếu",
+        "liên hệ tham khảo",
         "professional references",
         "character references",
+        "academic references",
+        "academic referee",
+        "academic referees",
+        "referee",
+        "người liên hệ khẩn cấp",
+        "liên hệ khẩn cấp",
+        "emergency contact",
         "thông tin gia đình",
+        "thông tin về gia đình",
+        "thành phần gia đình",
         "quan hệ gia đình",
+        "quan hệ nhân thân",
         "hoàn cảnh gia đình",
+        "thân nhân",
+        "family background",
+        "thông tin bản thân",
+        "lý lịch cá nhân",
+        "personal data",
+        "personal particulars",
     ),
     "skills": ("kỹ năng chuyên môn", "kỹ năng nghề nghiệp"),
     "work": (
         "quá trình công tác",
         "quá trình làm việc",
+        "quá trình hành nghề",
+        "công việc đã làm",
         "lịch sử làm việc",
         "kinh nghiệm chuyên môn",
         "kinh nghiệm công tác",
@@ -81,7 +104,13 @@ STANDALONE_HEADINGS = {
         "academic background",
         "educational background",
     ),
-    "projects": ("dự án học tập", "academic projects"),
+    "projects": (
+        "dự án học tập",
+        "dự án tốt nghiệp",
+        "đồ án tốt nghiệp",
+        "academic projects",
+        "graduation project",
+    ),
     "certifications": ("certificates",),
 }
 
@@ -89,9 +118,17 @@ STANDALONE_HEADINGS = {
 # part of a job ("Mục tiêu:", "Hoạt động:"). They are a heading in capitals, or in sentence case
 # without a colon when the CV writes its other headings that way.
 LABEL_HEADINGS = {
+    "contact": ("gia đình", "family", "thông tin chung"),
     "skills": ("kỹ năng mềm", "soft skills"),
     "work": ("internship", "internships"),
-    "education": ("trình độ", "trình độ học vấn", "trình độ chuyên môn", "bằng cấp", "academic"),
+    "education": (
+        "trình độ",
+        "trình độ học vấn",
+        "trình độ chuyên môn",
+        "trình độ đào tạo",
+        "bằng cấp",
+        "academic",
+    ),
     # The evidence contract has no section of its own for activities. Like projects they are
     # things done beside a job, so their dates are neither work nor schooling.
     "projects": (
@@ -118,12 +155,33 @@ INTRODUCTIONS = (
     "tóm tắt",
     "giới thiệu",
     "giới thiệu bản thân",
+    "sơ lược bản thân",
     "summary",
     "professional summary",
     "profile",
+    "personal profile",
     "about me",
     "objective",
     "career objective",
+)
+
+# Section headings that also title a part of a job ("Dự án:" over the projects of one employer).
+# Once the jobs have begun they are a heading only when they look like the ones before them.
+JOB_PART_HEADINGS = frozenset(
+    {
+        "liên hệ",
+        "contact",
+        "người liên hệ",
+        "tham khảo",
+        "reference",
+        "kỹ năng",
+        "chuyên môn",
+        "skills",
+        "đào tạo",
+        "dự án",
+        "projects",
+        "chứng chỉ",
+    }
 )
 
 # What a CV calls itself on its first lines.

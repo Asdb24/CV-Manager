@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from cv_worker.local_ai.citations import Span, unclassified_lines
+from cv_worker.local_ai.citations import Span, unchecked_lines
 from cv_worker.pdf_normalization import Extraction
 
 
@@ -20,14 +20,7 @@ def page_texts(extraction: Extraction) -> list[str]:
 
 
 def withheld_spans(extraction: Extraction, texts: Sequence[str]) -> list[Span]:
-    """The lines of `texts` (page_texts) to hide because the parser never checked them.
-
-    Lines the parser withheld were never checked for contact or private text and hold no
-    assertion. With any withheld, every line without an assertion is hidden, headings too, and
-    so is the line the assertion limit cut, whose later assertions were dropped."""
-    coverage = extraction.coverage
-    if not (coverage.omitted_assertion_lines or coverage.assertion_limit_reached):
-        return []
-    return unclassified_lines(
-        texts, extraction.assertions, limit_reached=coverage.assertion_limit_reached
+    """The lines of `texts` (page_texts) to hide because the parser never checked them."""
+    return unchecked_lines(
+        texts, extraction.assertions, limit_reached=extraction.coverage.assertion_limit_reached
     )

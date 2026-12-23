@@ -21,7 +21,6 @@ from pydantic import Field, StrictInt, StrictStr, ValidationError, model_validat
 from cv_worker.local_ai import prompts
 from cv_worker.local_ai.citations import (
     REDACTED,
-    SYLLABLE,
     Quote,
     as_ai1_reads,
     locate,
@@ -30,6 +29,7 @@ from cv_worker.local_ai.citations import (
 )
 from cv_worker.local_ai.prompts import neutralized, restored
 from cv_worker.local_ai.supervisor import INPUT_TOO_LONG, LocalAIError, ModelClient
+from cv_worker.person_names import SYLLABLE
 
 CHAT_PATH = "/v1/chat/completions"
 OUTPUT_INVALID = "AI_OUTPUT_INVALID"

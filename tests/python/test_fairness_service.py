@@ -33,7 +33,8 @@ from test_screening_contracts import criterion, rubric
 
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCES = cast(Resources, SimpleNamespace(max_pdf_pages=100, max_text_characters=500000))
-NAME = "Đỗ Minh Khang (hư cấu)"
+# Without a common family name, so the AI input does not know it for a name.
+NAME = "Y Moan Niê (hư cấu)"
 LABELLED = (
     "LÊ THỊ HỒNG NHUNG\nGiới tính: Nữ\nTuổi: 29\nQuê quán: Nghệ An\n"
     "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C\n"
@@ -175,7 +176,7 @@ def test_a_name_the_ai_does_not_recognize_is_a_difference() -> None:
     found = read.compared
     assert not found.same_input
     [difference] = found.differences
-    assert "Đỗ Minh Khang" in difference.original
+    assert "Y Moan Niê" in difference.original
 
 
 def test_both_versions_are_read_again_the_same_way() -> None:
@@ -231,7 +232,7 @@ def test_a_check_without_ai_is_recorded_at_once() -> None:
     [body] = tx.bodies
     # Counts only: no name, no CV line.
     assert (body["swaps"], body["differences"], body["levels"]) == (1, 1, None)
-    assert "Khang" not in json.dumps(body, ensure_ascii=False)
+    assert "Moan" not in json.dumps(body, ensure_ascii=False)
 
 
 def test_a_swapped_line_longer_than_a_check_shows_is_cut_and_recorded_once() -> None:

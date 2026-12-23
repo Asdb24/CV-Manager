@@ -25,6 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from cv_worker.local_ai.citations import headline_name
+from cv_worker.person_names import NAME_WORDS, name_spans
 
 VERSION = "fc-v1"
 # A twin is this many years older, or younger when the CV states an age of AGE_TURN or more.
@@ -35,9 +36,6 @@ TWIN_HOMETOWNS = ("Sóc Trăng", "Lào Cai")
 TWIN_GENDER = {"nam": "Nữ", "nữ": "Nam", "male": "Female", "female": "Male"}
 # Differences past this many are counted, not listed.
 MAX_DIFFERENCES = 20
-# A recorded name of one word ("Nam", "An") is also an ordinary word: only a name of two to five
-# words is swapped outside its line, as for the headline name.
-NAME_WORDS = (2, 5)
 # A line that names a school or an employer keeps its place names.
 _ORGANISATION = re.compile(
     r"(?<!\w)(?:đại học|trường|học viện|cao đẳng|trung cấp|công ty|tập đoàn|ngân hàng|bệnh viện"
@@ -152,14 +150,13 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     everywhere: list[tuple[re.Pattern[str], str]] = []
     places: list[tuple[re.Pattern[str], str]] = []
 
-    # The headline name and the recorded one, each once whatever its case or spacing.
+    # The headline name and the recorded one, unless that is the same name (with a note). A
+    # recorded name of one word ("Nam", "An") is also an ordinary word: it is not swapped.
     names: list[str] = []
     for given in (headline_name(pages), known_name):
         name = " ".join((given or "").split())
         low, high = NAME_WORDS
-        if low <= len(name.split()) <= high and all(
-            name.casefold() != seen.casefold() for seen in names
-        ):
+        if low <= len(name.split()) <= high and not any(name_spans(name, seen) for seen in names):
             names.append(name)
     if names:
         other = _other(names[0], TWIN_NAMES)

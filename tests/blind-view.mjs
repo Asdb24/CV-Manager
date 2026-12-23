@@ -109,6 +109,12 @@ test("CV text hides the candidate's name in any case or spacing, whole words onl
     withoutName("Lê Thị (hư cấu) viết", "Lê Thị (hư cấu)"),
     `${HIDDEN} viết`,
   );
+  // Also written without its marks; a name of one word is then an ordinary word.
+  assert.equal(
+    withoutName("NGUYEN VAN AN, Nguyen Van Anh 🙂 Nguyen Van An", name),
+    `${HIDDEN}, Nguyen Van Anh 🙂 ${HIDDEN}`,
+  );
+  assert.equal(withoutName("Đỗ, do đó", "Đỗ"), `${HIDDEN}, do đó`);
   // A redacted quote still marks its place in the blind text.
   const page = `${HIDDEN} dẫn dắt dự án`;
   assert.ok(
