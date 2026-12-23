@@ -270,6 +270,11 @@ _HOUSE_NUMBER = (
     r"(?![23]d\s|(?:[abc][12]|n[1-5])\s+(?:tiếng|english|japanese|chinese|korean|french|german)\b)"
     r"(?:(?:số(?:\s+nhà)?|nhà(?:\s+số)?)\s+)?[a-z]?[0-9]{1,4}[a-z]?(?:/[0-9]{1,4}[a-z]?)*"
 )
+# A number of things or of a time, no house: "500 khách hàng", "5 new features".
+_COUNTED = (
+    rf"[0-9]+\s+(?:{_TIME_UNIT}|khách hàng|dự án|đối tác|nhân viên|nhân sự|kỹ sư|sản phẩm|bài|"
+    r"khóa học|khoá học|hợp đồng|đơn hàng|chứng chỉ|giải thưởng|tính năng|new|more)\b"
+)
 # What names a personal detail only as a label with its colon, or in front of its value.
 _PRIVATE_SHORT_LABEL = (
     r"(?:(?:đ\s?/\s?c|đc|hktt|(?:nơi\s+)?đkhktt|quê|tôn giáo|người giới thiệu|d\.?o\.?b\.?)"
@@ -277,17 +282,17 @@ _PRIVATE_SHORT_LABEL = (
     # The homes a builder worked on are none: "Nhà riêng: 12 căn biệt thự".
     r"nhà riêng\s*[:：](?!\s*[0-9]+\s+(?:căn|biệt thự|ngôi|công trình|dự án)\b)|"
     r"gia đình\s*[:：]\s*(?=[^\W\d])|"
-    rf"(?:ns|sinh)\s*[:：]\s*(?=(?:[0-9]{{1,2}}{_DATE_JOIN}){{0,2}}(?:{_YEAR}|[0-9]{{2}}(?!\w|\s*\w))|"
-    rf"{_DAY}\s(?:(?:tháng|thg)\.?\s?[0-9]|{_MONTH_NAME}\b))|"
-    # "Add: 12 ngo 45 Lang Ha"; what somebody added is told in words alone: "Add: 5 new features".
-    rf"add\s*[:：]\s*(?=[0-9])(?!(?-i:[0-9]+\s[^0-9{UPPER}]*$))|"
+    # A date of birth in any form, but no staff ("NS: 50 nhân sự") and no mark ("Sinh: 8.5").
+    rf"(?:ns|sinh)\s*[:：]\s*(?=[0-9])(?![0-9][.,][0-9]{{1,2}}(?![0-9.])|"
+    rf"[0-9]+\s+(?!(?:th|năm|tuổi|{_MONTH_NAME}))(?-i:(?=[^\W\d_])[^{UPPER}]))|"
+    rf"add\s*[:：]\s*(?=[0-9])(?!{_COUNTED})|"
     r"(?:gt|giới)\s*[:：]\s*(?=(?:nam|nữ|male|female)\b)|"
     # The candidate's family: "Vợ: Lê Thị Mai, giáo viên", "Em gái: Thu Hà". See _RELATIVE for
     # words that also mean something else.
     r"(?:(?:cha|bố|ba)\s+(?:mẹ|má)|cha|bố|mẹ|vợ|chồng)\s*[:：]|"
     r"(?:con|anh|chị|em)\s+(?:trai|gái|ruột)\s*[:：]\s*(?=[^\W\d])|"
     rf"(?:parents|father|mother|wife|husband|spouse)\s*[:：]\s*(?=(?-i:[{UPPER}])|$)|"
-    rf"(?:má|con|son|daughter|brother|sister)\s*[:：]\s*(?=(?-i:[{UPPER}])\w*\s+(?-i:[{UPPER}])))"
+    rf"(?:má(?:\s+ruột)?|con|son|daughter|brother|sister)\s*[:：]\s*(?=(?-i:[{UPPER}])\w*\s+(?-i:[{UPPER}])))"
 )
 # A citizen's identity number, whatever its label: twelve digits after the province code.
 _IDENTITY_NUMBER = r"(?<![\w.,/-])0[0-9]{2}(?:[ .]?[0-9]{3}){3}(?![\w/-]|[.,][0-9])"
@@ -327,7 +332,9 @@ _LABEL_DETAIL = (
 )
 # A relative only when somebody is named: "Anh: Lê Văn Tám", not "Anh: TOEIC Speaking" or "BA:
 # Business Analyst".
-_RELATIVE = re.compile(rf"{_FIELD_START}(?:ba|anh|chị|em)\s*[:：](?P<name>[^,;|(]*)", re.IGNORECASE)
+_RELATIVE = re.compile(
+    rf"{_FIELD_START}(?:ba(?:\s+ruột)?|anh|chị|em)\s*[:：](?P<name>[^,;|(]*)", re.IGNORECASE
+)
 # A personal detail stated as a field. The same words inside a duty or an employer's name ("báo
 # Tuổi Trẻ", "trường Dân tộc nội trú", "theo độ tuổi") are none.
 _PRIVATE_FIELD = re.compile(
@@ -391,8 +398,7 @@ _SIDE_DETAIL = re.compile(
 # What a number counts or a level names where the street of an address would stand: "500 Khách hàng
 # CRM, phát triển …", "24/7 Vận hành …", "C1 Cambridge, …".
 _NO_ADDRESS = (
-    rf"(?:24/7\b|[0-9]+\s+(?:{_TIME_UNIT}|khách hàng|dự án|đối tác|nhân viên|nhân sự|kỹ sư|"
-    r"sản phẩm|bài|khóa học|khoá học|hợp đồng|đơn hàng|chứng chỉ|giải)\b|"
+    rf"(?:{_COUNTED}|24/7\s+(?-i:[{UPPER}])\w*\s+(?-i:(?=[^\W\d_])[^{UPPER}])|"
     r"[abc][12]\s+(?:cambridge|ielts|toeic|toefl|vstep|cefr)\b)"
 )
 # On the opening lines a lone year is one of birth, and a number before a name that of a house.
@@ -458,7 +464,7 @@ class _Denial(NamedTuple):
 
 
 # Dates that open a statement of their own: "2018 - 2020: học nghề".
-_OWN_CONTENT = re.compile(r"\s*[:：]\s*\w")
+_OWN_CONTENT = re.compile(r"[\s:：]+\w")
 _ONESELF = r"(?:(?:i|we|tôi|mình|em|chúng tôi|ứng viên|bản thân)\s+)?"
 
 
@@ -646,9 +652,11 @@ _REFEREE_LABEL = re.compile(
     r"tham (?:khảo|chiếu)\s*[:：]\s*$)",
     re.IGNORECASE,
 )
+# The role of a referee beside the name: "Người liên hệ: Ông Trần Hữu Tài, Giám đốc".
+_REFEREE_ROLE = re.compile(r"[:：].*\w\s*[,–-]\s*\w")
 # A line about a job under somebody's contact details: its duties, or a duty with a bullet, whose
 # second word is no capitalized name ("- Lập báo cáo", not "- Lê Văn Nam"). A title or an employer
-# there is that of the job, but of the referee when a label opened the details.
+# there is that of the job, but of the referee when a label opened the details with a name alone.
 _DUTY = (
     r"(?:công việc|nhiệm vụ|mô tả|trách nhiệm|thành tích|lý do|duties|responsibilities|"
     r"achievements|reason)\b[^:]{0,24}:|"
@@ -1529,9 +1537,11 @@ def _line_assertions(
                     and stripped.endswith(":")
                 )
             )
+            contacts = list(contact_values(stripped))
             if _REFEREE_LABEL.match(stripped):
-                block = _JOB_DUTY
-            elif _opens_contact_block(stripped, list(contact_values(stripped)), section):
+                told = contacts or _REFEREE_ROLE.search(stripped)
+                block = _JOB_DETAIL if told else _JOB_DUTY
+            elif _opens_contact_block(stripped, contacts, section):
                 block = block or _JOB_DETAIL
         last = next_start
     if section in _CAREER_SECTIONS and _PERIOD.search(line):
@@ -1722,7 +1732,7 @@ def _opens_job(lines: list[str]) -> bool:
     if not _JOB_OPENING.match(lines[0]):
         return False
     for line in lines[: _LINES_ABOVE_DATES + 1]:
-        if _DATED.search(line):
+        if _PERIOD.search(line) or _DATED.search(line):
             return _NAMES_EMPLOYER.search(line) is None
         if names_somebody(line):
             return False

@@ -165,7 +165,7 @@ OPENING_LINES = 8
 _CAREER_HEADINGS = frozenset(
     title
     for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
-    for section in ("work", "education", "projects", "certifications")
+    for section in ("work", "projects")
     for title in headings[section]
 )
 _HEADING_MARKER = re.compile(r"^(?:(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)/]|[^\w\s])\s*")
@@ -295,13 +295,14 @@ def opening_lines(text: str) -> list[str]:
 
 
 def _name_lines(text: str) -> list[str]:
-    """The opening lines where the name may stand: those above the first heading over what the
-    candidate did, then what stands alone on a line below it, as beside a column on the left. A
-    name with something beside it there ("Bạch Mai - Khoa Nội"), or below a labelled name, is that
-    of an employer or a school."""
+    """The opening lines where the name may stand: those above the first heading over jobs, then
+    what stands alone on a line below it, as beside a column on the left. A name with something
+    beside it there ("Bạch Mai - Khoa Nội"), or below a labelled name, is that of an employer."""
     lines = opening_lines(text)
     above = list(takewhile(lambda line: not _is_career_heading(line), lines))
-    if any(map(_NAME_LABEL.match, _first_lines(text))):
+    if any(
+        (label := _NAME_LABEL.match(line)) and line[label.end() :] for line in _first_lines(text)
+    ):
         return above
     return above + [line for line in lines[len(above) :] if not _BESIDE_NAME.search(line)]
 
@@ -377,11 +378,13 @@ def _name_upside_down(line: str, following: str) -> str | None:
 
 def _as_written(name: str, line: str, following: str) -> list[str]:
     """A name set over two lines, then the words of the heading that the name does not cover as
-    they stand there: both lines in their own order, or each alone when something parts them."""
+    they stand there: both lines in their own order, or each alone when something parts them. A
+    first line that is a whole name may be all of it: "Nguyễn Văn An" over "Vinh"."""
     parts = [beside_removed(line), beside_removed(following)]
     heading, together = f"{line}\n{following}", " ".join(parts)
     if name_spans(heading, name):
-        return [name]
+        whole = family_name(line) if len(parts[0].split()) > NAME_WORDS[0] else None
+        return [name, whole] if whole else [name]
     if name_spans(heading, together):
         return [name, together]
     return [name, *(part for part in parts if len(part.split()) >= NAME_WORDS[0])]

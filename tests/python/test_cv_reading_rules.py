@@ -1736,6 +1736,8 @@ def test_the_job_after_a_referee_is_read_when_its_dates_come_last(details: tuple
         "24 Tòa nhà CT1, Mỹ Đình, Hà Nội",
         "45 Lê lợi, Quận 1, TP.HCM",
         "12 Nguyễn Trãi, thanh xuân, hà nội",
+        "338 Giải Phóng, Thanh Xuân, Hà Nội",
+        "24/7 Nguyễn Trãi, Quận 5, TP.HCM",
         "15 Võ Văn Tần, tầng 3, Quận 3",
     ],
 )
@@ -1775,6 +1777,11 @@ def test_a_name_below_a_side_column_is_hidden_and_proposed(column: tuple[str, ..
         "Add: 12/3A đường số 7, Bình Tân",
         "Add: 12-14 Láng Hạ, Ba Đình, Hà Nội",
         "Add: 45 le loi, quan 1",
+        "Add: 25 nguyễn trãi, hải châu, đà nẵng",
+        "Sinh: 12 03 1995 tại Hà Nội",
+        "NS: 12031995",
+        "Ba ruột: Nguyễn Văn Hùng",
+        "Má ruột: Trần Thị Sáu",
         "Add: 12 ngo 45 Lang Ha, Ha Noi",
         "Sinh: 12 Mar 1995",
         "NS: 12 March 1995",
@@ -1809,6 +1816,7 @@ def test_a_duty_that_ends_in_a_denied_verb_leaves_the_next_job(duty: str) -> Non
         ("Không có bằng đại học (2018 - 2022)", "negated"),
         ("Không tham gia khóa học 2018 - 2020", "negated"),
         ("Không học đại học, 2018 - 2020: học nghề", "asserted"),
+        ("Không học đại học, 2018 - 2020 học nghề điện", "asserted"),
     ],
 )
 def test_a_denied_degree_or_course_denies_its_dates(line: str, polarity: str) -> None:
@@ -1820,6 +1828,38 @@ def test_a_job_with_its_start_and_a_phone_is_read_after_a_referee() -> None:
     job = ("Công ty TNHH Minh Phát", "Điện thoại: 028 3812 3456", "Vị trí: Kế toán", "Từ 01/2018")
     got = read("Kinh nghiệm làm việc", BEFORE, referee, *job)
     assert [withheld(line) for line in got.shown[2:]] == [True, False, True, False, False]
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Người tham chiếu: Chị Đỗ Hồng Vân (PM) - 0977 333 888", "Vị trí: Lập trình viên PHP"),
+        ("Người liên hệ: Mr. Dũng, 0908 222 333", "Position: Sales Executive"),
+        ("Người tham khảo: Lê Minh Đức", "Công ty CP Tân Á", "Vị trí: Tổ trưởng", "2012-2015"),
+    ],
+)
+def test_the_title_of_a_job_is_read_around_its_referee(lines: tuple[str, ...]) -> None:
+    got = read("Kinh nghiệm làm việc", "Từ 06/2017 đến 02/2020", "Công ty Số Việt", *lines)
+    assert withheld(got.shown[3])
+    assert got.shown[4:] == list(lines[1:])
+
+
+@pytest.mark.parametrize("heading", ["HỌC VẤN", "CHỨNG CHỈ", "NGOẠI NGỮ"])
+def test_a_name_with_a_title_below_a_side_column_is_the_candidate(heading: str) -> None:
+    lines = (heading, "TOEIC 750", "Trần Thị Mai - Kế toán trưởng", "0912 345 678")
+    got = read(*lines, "KINH NGHIỆM LÀM VIỆC", BEFORE, "Trần Thị Mai chịu trách nhiệm báo cáo thuế")
+    assert guess_display_name("\n".join(lines)) == "Trần Thị Mai"
+    assert "Trần" not in "".join(got.shown)
+
+
+def test_a_form_that_gives_its_labels_first_proposes_the_name() -> None:
+    labels = ("SƠ YẾU LÝ LỊCH", "Họ và tên", "Ngày sinh", "Giới tính", "Trình độ")
+    assert guess_display_name("\n".join([*labels, "Nguyễn Hoàng Long"])) == "Nguyễn Hoàng Long"
+
+
+def test_a_whole_name_above_one_more_syllable_is_hidden_alone_too() -> None:
+    got = read("Nguyễn Văn An", "Vinh - Nghệ An", "Cam kết", "Nguyễn Văn An")
+    assert withheld(got.shown[-1])
 
 
 def test_the_general_information_of_a_project_is_read() -> None:
