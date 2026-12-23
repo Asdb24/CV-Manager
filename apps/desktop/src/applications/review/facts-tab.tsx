@@ -259,7 +259,11 @@ export function FactsTab({
         {shown.map((fact) => {
           const latest = fact.history[0];
           const a = fact.assertion;
-          const editing = draft?.item === fact.item;
+          // A correction starts from the fact's own words, and saving it with the hidden name
+          // replaced would lose them: such a fact is corrected with blind scoring off.
+          const current = latest?.value ?? a.quote;
+          const namesCandidate = redact(current) !== current.normalize("NFC");
+          const editing = draft?.item === fact.item && !namesCandidate;
           const state = redact(stateText(fact));
           const kindText = KIND[a.kind] ?? a.kind;
           // The line that takes focus if this one leaves the filtered list.
@@ -308,7 +312,8 @@ export function FactsTab({
                       // correction whose value can still be edited, is done. Unavailable
                       // is aria-disabled, not disabled: the button pressed keeps focus.
                       const unavailable =
-                        busy || (chosen && decision !== "corrected");
+                        busy ||
+                        (decision === "corrected" ? namesCandidate : chosen);
                       return (
                         <Tooltip key={decision}>
                           <TooltipTrigger asChild>
@@ -358,7 +363,11 @@ export function FactsTab({
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent data-cv-screen="">
-                            {chosen ? (DECISION[decision] ?? label) : label}
+                            {decision === "corrected" && namesCandidate
+                              ? "Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"
+                              : chosen
+                                ? (DECISION[decision] ?? label)
+                                : label}
                           </TooltipContent>
                         </Tooltip>
                       );

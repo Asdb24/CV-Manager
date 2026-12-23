@@ -7,6 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const h = React.createElement;
@@ -156,6 +161,8 @@ globalThis.window ??= new EventTarget();
 
 const { UIProvider } = await import("@cv/ui");
 const { MemorySessionState } = await import("@cv/api-client/session");
+const { blindAlias, setBlindScoring } =
+  await import("../apps/desktop/src/applications/blind.ts");
 const { PositionWorkspace } =
   await import("../apps/desktop/src/positions/workspace.tsx");
 const { LivePositionDetails } =
@@ -1145,4 +1152,152 @@ test("Part 4a AST & source invariants: portals, focus return, no legacy primitiv
   );
   assert.equal(/\.position-/u.test(liveCss), false);
   assert.equal(liveCss.includes(".cv-table-caption"), false);
+});
+
+test("IntakeProgress hides candidate names, filenames, contacts and PersonFix while blind scoring is ON", () => {
+  const { session } = makeSessionAndAccess([
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ]);
+  const file1 = new File(["%PDF-1.4"], "Nguyen_Minh_Anh_CV.pdf", {
+    type: "application/pdf",
+  });
+  const file2 = new File(["%PDF-1.4"], "Tran_Quoc_Bao_CV.pdf", {
+    type: "application/pdf",
+  });
+  const failedRow = {
+    ...intakeRow(
+      "int-blind-1",
+      file1,
+      {
+        display_name: "Nguyễn Minh Anh",
+        email: "minhanh@example.com",
+        phone: "0901234567",
+      },
+      null,
+      () => "key-b1",
+    ),
+    failure: {
+      code: "CANDIDATE_INPUT_INVALID",
+      message: "Email không hợp lệ.",
+      refused: true,
+    },
+  };
+  const createdRow = {
+    ...intakeRow(
+      "int-blind-2",
+      file2,
+      {
+        display_name: "Trần Quốc Bảo",
+        email: "quocbao@example.com",
+        phone: "0909888777",
+      },
+      null,
+      () => "key-b2",
+    ),
+    step: "extract",
+    applicationId: "app-blind-intake-2",
+  };
+  try {
+    setBlindScoring(true);
+    const html = render(
+      h(IntakeProgress, {
+        session,
+        runId: "run-blind-1",
+        snapshot: { active: false, rows: [failedRow, createdRow] },
+        note: null,
+      }),
+    );
+    assert.ok(html.includes("Tệp CV #1 (đã ẩn tên tệp)"));
+    assert.ok(html.includes("Hồ sơ đang nạp #1"));
+    assert.ok(html.includes(blindAlias("app-blind-intake-2")));
+    assert.ok(html.includes("Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ"));
+    assert.equal(html.includes("Nguyễn Minh Anh"), false);
+    assert.equal(html.includes("Trần Quốc Bảo"), false);
+    assert.equal(html.includes("Nguyen_Minh_Anh_CV.pdf"), false);
+    assert.equal(html.includes("Tran_Quoc_Bao_CV.pdf"), false);
+    assert.equal(html.includes("minhanh@example.com"), false);
+    assert.equal(html.includes("0901234567"), false);
+    assert.equal(html.includes("Sửa và thử lại"), false);
+  } finally {
+    setBlindScoring(false);
+  }
+});
+
+test("RubricForm gives each criterion action a distinct accessible name and restores focus after deleting criteria or intervals", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  function HarnessWrapper() {
+    const [def, setDef] = HarnessReact.useState(SAMPLE_DEFINITION);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: setDef,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    });
+  }
+  const view = mount(HarnessWrapper, {});
+  try {
+    const upButtons = view.findAll(
+      (n) => n.type === "button" && n.text().includes("Đưa lên"),
+    );
+    const delButtons = view.findAll(
+      (n) => n.type === "button" && n.text().includes("Bỏ tiêu chí"),
+    );
+    assert.deepEqual(
+      upButtons.map((b) => b.props["aria-label"]),
+      ["Đưa lên — Kinh nghiệm Python", "Đưa lên — Kỹ năng PostgreSQL"],
+    );
+    assert.deepEqual(
+      delButtons.map((b) => b.props["aria-label"]),
+      ["Bỏ tiêu chí — Kinh nghiệm Python", "Bỏ tiêu chí — Kỹ năng PostgreSQL"],
+    );
+
+    // Delete first criterion -> focus moves to the next remaining criterion's remove button.
+    delButtons[0].props.onClick();
+    await view.flush();
+    assert.equal(
+      globalThis.document.activeElement?.props["aria-label"],
+      "Bỏ tiêu chí — Kỹ năng PostgreSQL",
+    );
+
+    // Delete last criterion -> focus moves to "Thêm tiêu chí".
+    const lastDel = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Bỏ tiêu chí — Kỹ năng PostgreSQL",
+    );
+    assert.ok(lastDel);
+    lastDel.props.onClick();
+    await view.flush();
+    assert.ok(
+      globalThis.document.activeElement?.text().includes("Thêm tiêu chí"),
+    );
+
+    // Delete first policy interval -> focus stays on the remaining interval's remove button.
+    const removeInterval1 = view.find(
+      (n) => n.type === "button" && n.text().includes("Bỏ khoảng 1"),
+    );
+    assert.ok(removeInterval1);
+    removeInterval1.props.onClick();
+    await view.flush();
+    assert.ok(
+      globalThis.document.activeElement?.text().includes("Bỏ khoảng 1"),
+    );
+
+    // Delete last policy interval -> focus moves to the enabled lower-bound input.
+    const removeLastInterval = view.find(
+      (n) => n.type === "button" && n.text().includes("Bỏ khoảng 1"),
+    );
+    assert.ok(removeLastInterval);
+    removeLastInterval.props.onClick();
+    await view.flush();
+    assert.equal(globalThis.document.activeElement?.type, "input");
+  } finally {
+    view.unmount();
+  }
 });

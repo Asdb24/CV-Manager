@@ -221,7 +221,8 @@ function QuoteBlock({
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const redact = useRedact();
-  const long = quote.text.length > LONG_QUOTE;
+  const text = redact(quote.text);
+  const long = text.length > LONG_QUOTE;
   return (
     <figure className="m-0">
       <blockquote
@@ -232,7 +233,7 @@ function QuoteBlock({
             : "m-0 border-l-[3px] border-border pl-2.5 text-[0.8125rem] leading-normal text-foreground"
         }
       >
-        {redact(quote.text)}
+        {text}
       </blockquote>
       <figcaption className="mt-0.5 flex flex-wrap gap-1">
         {long && (

@@ -133,6 +133,8 @@ const { SupportWorkspaceView } =
   await import("../apps/desktop/src/support/workspace.tsx");
 const { createSupportController } =
   await import("../apps/desktop/src/support/controller.ts");
+const { blindAlias, setBlindScoring } =
+  await import("../apps/desktop/src/applications/blind.ts");
 const { UIProvider } = await import("@cv/ui");
 
 function makeMsg(overrides = {}) {
@@ -259,16 +261,19 @@ test("senderDisplayName and formatReferenceDisplay render safe fallbacks without
     text: "Hồ sơ không còn trong phạm vi của bạn",
   });
   assert.deepEqual(
-    formatReferenceDisplay({
-      state: "visible",
-      application_id: "app/1",
-      candidate_id: "cand-1",
-      candidate_name: null,
-      position_title: "Kỹ sư QA",
-    }),
+    formatReferenceDisplay(
+      {
+        state: "visible",
+        application_id: "app/1",
+        candidate_id: "cand-1",
+        candidate_name: null,
+        position_title: "Kỹ sư QA",
+      },
+      (reference) => `Tên trên màn hình: ${String(reference.candidate_name)}`,
+    ),
     {
       state: "visible",
-      candidateName: "Ứng viên (không hiện tên)",
+      candidateName: "Tên trên màn hình: null",
       positionTitle: "Kỹ sư QA",
       href: "#review/app%2F1",
     },
@@ -2132,4 +2137,52 @@ test("gap detection measures the history read without a break, not a sent messag
     true,
   );
   assert.equal(hasNonContiguousLatestGap([], emptyPage.items, true), true);
+});
+
+test("SupportWorkspaceView masks candidate names on application reference links while blind scoring is ON", () => {
+  const props = {
+    accessState: "ready",
+    canManage: false,
+    canWrite: true,
+    canPickNewStaff: false,
+    viewerUserId: "u-staff",
+    activeThreadId: "u-staff",
+    activePartnerLoginName: "Hỗ trợ quản trị viên",
+    activeThreadIsActive: true,
+    blocked: false,
+    threads: { status: "idle", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [
+        makeMsg({
+          reference: {
+            state: "visible",
+            application_id: "app-blind-ref-1",
+            candidate_id: "cand-1",
+            candidate_name: "Nguyễn Minh Anh (giả định)",
+            position_title: "Kỹ sư QA",
+          },
+        }),
+      ],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  };
+  try {
+    setBlindScoring(true);
+    const blindHtml = renderView(props);
+    assert.ok(blindHtml.includes(blindAlias("app-blind-ref-1")));
+    assert.ok(blindHtml.includes("Kỹ sư QA"));
+    assert.equal(blindHtml.includes("Nguyễn Minh Anh"), false);
+
+    setBlindScoring(false);
+    const openHtml = renderView(props);
+    assert.ok(openHtml.includes("Nguyễn Minh Anh (giả định)"));
+  } finally {
+    setBlindScoring(false);
+  }
 });

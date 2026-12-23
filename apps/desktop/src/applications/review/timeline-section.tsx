@@ -296,7 +296,7 @@ export function TimelineSection({
                 className="grid gap-0.5 border-s-2 border-border ps-2.5"
               >
                 <strong>{NOTE_LABELS[item.code]}</strong>
-                <span>{item.text}</span>
+                <span>{redact(item.text)}</span>
               </li>
             ))}
           </ol>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Application } from "@cv/api-client/application";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconArrowLeft } from "@tabler/icons-react";
@@ -54,6 +54,8 @@ export function ReviewHeader({
   onOpenIntegrity: () => void;
 }) {
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const backLinkRef = useRef<HTMLAnchorElement>(null);
+  const leavingRef = useRef(false);
   const backHref = candidateId
     ? `#candidates/${encodeURIComponent(candidateId)}`
     : "#review";
@@ -127,10 +129,12 @@ export function ReviewHeader({
           )}
           <Button variant="outline" size="sm" asChild>
             <a
+              ref={backLinkRef}
               href={backHref}
               onClick={(event) => {
                 if (!dirty) return;
                 event.preventDefault();
+                leavingRef.current = false;
                 setConfirmLeave(true);
               }}
             >
@@ -141,7 +145,15 @@ export function ReviewHeader({
         </div>
       </header>
       <Dialog open={confirmLeave} onOpenChange={setConfirmLeave}>
-        <DialogContent data-cv-screen="">
+        <DialogContent
+          data-cv-screen=""
+          onCloseAutoFocus={(event) => {
+            if (!leavingRef.current && backLinkRef.current?.isConnected) {
+              event.preventDefault();
+              backLinkRef.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Bản nháp đánh giá chưa lưu</DialogTitle>
             <DialogDescription>
@@ -163,6 +175,7 @@ export function ReviewHeader({
               type="button"
               variant="destructive"
               onClick={() => {
+                leavingRef.current = true;
                 setConfirmLeave(false);
                 window.location.hash = backHref;
               }}

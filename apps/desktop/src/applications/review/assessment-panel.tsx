@@ -248,11 +248,17 @@ export function AssessmentPanel({
     context,
     editable,
   });
-  const [tab, setTab] = useState<Tab>("score");
+  const [chosenTab, setTab] = useState<Tab>("score");
   const factsPanel = useRef<HTMLDivElement>(null);
   const integrityPanel = useRef<HTMLDivElement>(null);
   const inner = deeper(headingLevel);
   const hasIntegrity = !!integrity;
+  // The host takes the CV's tabs away with the CV; the scoring tab is always there.
+  const tab =
+    (chosenTab === "facts" && !facts) ||
+    (chosenTab === "integrity" && !integrity)
+      ? "score"
+      : chosenTab;
 
   useEffect(() => {
     onDirtyChange?.(review.dirty);

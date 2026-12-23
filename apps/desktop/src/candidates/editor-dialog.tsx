@@ -61,6 +61,7 @@ export function CandidateEditorDialog({
             ? "Hiệu chỉnh ứng viên"
             : actionLabels[editor.kind]
       }
+      pending={pending}
       onClose={onClose}
     >
       {blocked ? (
@@ -144,7 +145,12 @@ export function CandidateEditorDialog({
             <UiStateNotice kind="error" title={formFailure.message} />
           )}
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={onClose}
+            >
               Đóng
             </Button>
             {editor.kind === "withdraw" ? (

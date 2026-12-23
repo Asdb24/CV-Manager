@@ -12,6 +12,8 @@ export type QuoteViewer = {
   target: PdfTarget;
   record: PdfRecord;
   page: number;
+  /** The control that opened it, which gets focus back when it closes. */
+  opener: HTMLElement | null;
 };
 
 export function missingSourceText(source: AiProposalSource): string {

@@ -1,4 +1,4 @@
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { IconPlus, IconX } from "@tabler/icons-react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import { Button } from "@cv/ui/components/ui/button";
@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { CvPageTarget } from "../../documents/page-target";
+import { neighbourAfterRemoval } from "../../focus";
 import { factText, kindLabel, type Fact } from "./draft";
 import { useRedact } from "./blind-pane";
 
@@ -63,9 +64,22 @@ export function FactChips({
   const [kind, setKind] = useState(ALL_KINDS);
   const showCvPage = useContext(CvPageTarget);
   const searchId = useId();
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const pickerButton = useRef<HTMLButtonElement>(null);
+  // Set by a removal: the fact whose button gets focus next, null for the picker.
+  const focusAfter = useRef<{ fact: string | null } | null>(null);
   const chosen = cited
     .map((id) => pool.find((fact) => fact.review_id === id))
     .filter((fact): fact is Fact => fact !== undefined);
+
+  useEffect(() => {
+    const next = focusAfter.current;
+    if (next === null) return;
+    focusAfter.current = null;
+    const button =
+      next.fact === null ? undefined : removeButtons.current.get(next.fact);
+    (button ?? pickerButton.current)?.focus();
+  }, [cited]);
   const kinds = Array.from(
     new Set(context.facts.map((fact) => fact.kind ?? "")),
   ).filter((value) => value !== "");
@@ -119,12 +133,22 @@ export function FactChips({
                 )}
                 {onChange && (
                   <Button
+                    ref={(node) => {
+                      if (node) removeButtons.current.set(fact.review_id, node);
+                      else removeButtons.current.delete(fact.review_id);
+                    }}
                     type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={`Bỏ căn cứ: ${text}`}
                     disabled={disabled}
                     onClick={() => {
+                      focusAfter.current = {
+                        fact: neighbourAfterRemoval(
+                          chosen.map((item) => item.review_id),
+                          fact.review_id,
+                        ),
+                      };
                       toggle(fact.review_id, false);
                     }}
                   >
@@ -147,6 +171,7 @@ export function FactChips({
         >
           <PopoverTrigger asChild>
             <Button
+              ref={pickerButton}
               type="button"
               variant="outline"
               size="sm"

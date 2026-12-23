@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const h = React.createElement;
@@ -1090,5 +1091,91 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
     ".models-found-path",
   ]) {
     assert.equal(companyCss.includes(removed), false);
+  }
+});
+
+test("CandidateEditorDialog blocks Escape and disables Đóng while pending is true", async () => {
+  const { CandidateEditorDialog: HarnessEditorDialog } = loadTsxModule(
+    "apps/desktop/src/candidates/editor-dialog.tsx",
+  );
+  let closed = 0;
+  const baseProps = {
+    editor: {
+      kind: "archive",
+      base: {
+        id: "cand-1",
+        revision: 1,
+        display_name: "Nguyễn Văn Mẫu",
+      },
+    },
+    metadata: {
+      constraints: {
+        display_name_characters: 120,
+        email_characters: 120,
+        phone_characters: 32,
+        source_description_characters: 200,
+        reason_characters: 500,
+      },
+      policies: [],
+    },
+    blocked: false,
+    stale: false,
+    conflict: false,
+    draft: {
+      display_name: "Nguyễn Văn Mẫu",
+      email: "",
+      phone: "",
+      source_kind: "direct_application",
+      source_description: "",
+      consent_expires_at: "",
+      consent_confirmed: false,
+      synthetic: false,
+      policies: {},
+    },
+    onDraftChange: noop,
+    reason: "Hết nhu cầu tuyển",
+    onReasonChange: noop,
+    syntheticAttestation: false,
+    formBusy: true,
+    pending: true,
+    formFailure: null,
+    policiesPending: false,
+    onSubmit: noop,
+    onPoliciesMore: noop,
+    onReloadConflict: noop,
+    onClose: () => {
+      closed += 1;
+    },
+  };
+  const pressEscape = () => {
+    globalThis.window.dispatchEvent(
+      Object.assign(new Event("keydown", { cancelable: true }), {
+        key: "Escape",
+      }),
+    );
+  };
+  const view = mount(HarnessEditorDialog, baseProps);
+  try {
+    const closeBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(closeBtn);
+    assert.equal(closeBtn.props.disabled, true);
+
+    pressEscape();
+    await view.flush();
+    assert.equal(closed, 0, "Escape must not close while pending is true");
+
+    view.rerender({ ...baseProps, pending: false, formBusy: false });
+    await view.flush();
+    const unlockedCloseBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.equal(unlockedCloseBtn?.props.disabled, false);
+    pressEscape();
+    await view.flush();
+    assert.equal(closed, 1, "Escape closes once pending is false");
+  } finally {
+    view.unmount();
   }
 });

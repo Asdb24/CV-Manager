@@ -11,6 +11,8 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { cn } from "@cv/ui/lib/utils";
+import { candidateName } from "../applications/blind";
+import { useBlindScoring } from "../applications/review/blind-pane";
 import { formatTimestamp } from "../format";
 import type {
   SupportComposerViewState,
@@ -73,6 +75,7 @@ export type SupportViewProps = Readonly<{
 }>;
 
 export function SupportWorkspaceView(props: SupportViewProps) {
+  const blindOn = useBlindScoring();
   const composerId = useId();
   const hintId = useId();
   const blockedNoteId = useId();
@@ -312,6 +315,12 @@ export function SupportWorkspaceView(props: SupportViewProps) {
                         const own = msg.author_id === props.viewerUserId;
                         const refDisplay = formatReferenceDisplay(
                           msg.reference,
+                          (reference) =>
+                            candidateName(
+                              reference,
+                              blindOn,
+                              "Ứng viên (không hiện tên)",
+                            ),
                         );
                         return (
                           <article

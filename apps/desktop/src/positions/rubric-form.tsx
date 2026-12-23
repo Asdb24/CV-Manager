@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { IconArrowUp, IconPlus, IconTrash } from "@tabler/icons-react";
 import type {
   Bounds,
@@ -59,9 +59,40 @@ export function RubricForm({
   initialDefinition?: Definition | null;
 }) {
   const idPrefix = useId();
+  const criterionRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const addCriterionButton = useRef<HTMLButtonElement>(null);
+  const focusCriterionIndex = useRef<number | null>(null);
+  const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const intervalLowerInput = useRef<HTMLInputElement>(null);
+  const focusIntervalIndex = useRef<number | null>(null);
   const update = (patch: Partial<Definition>) => {
     change({ ...value, ...patch });
   };
+
+  useEffect(() => {
+    const target = focusCriterionIndex.current;
+    if (target === null) return;
+    focusCriterionIndex.current = null;
+    const node =
+      target >= 0
+        ? (criterionRemoveButtons.current.get(target) ??
+          addCriterionButton.current)
+        : addCriterionButton.current;
+    node?.focus();
+  }, [value.criteria.length]);
+
+  const intervalCount = value.policy?.intervals.length ?? 0;
+  useEffect(() => {
+    const target = focusIntervalIndex.current;
+    if (target === null) return;
+    focusIntervalIndex.current = null;
+    const node =
+      target >= 0
+        ? (intervalRemoveButtons.current.get(target) ??
+          intervalLowerInput.current)
+        : intervalLowerInput.current;
+    node?.focus();
+  }, [intervalCount]);
 
   const weightSummary = sumWeights(value.criteria);
   const weightExact =
@@ -171,60 +202,74 @@ export function RubricForm({
       </div>
 
       <div className="grid min-w-0 gap-4">
-        {value.criteria.map((criterion, index) => (
-          <section key={index} className="grid min-w-0 gap-2">
-            <CriterionAuthor
-              value={criterion}
-              change={(next) => {
-                update({
-                  criteria: value.criteria.map((item, at) =>
-                    at === index ? next : item,
-                  ),
-                });
-              }}
-              sources={sources}
-              bounds={bounds}
-              disabled={disabled}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled || index === 0}
-                onClick={() => {
-                  const next = [...value.criteria];
-                  const previous = next[index - 1];
-                  const current = next[index];
-                  if (!previous || !current) return;
-                  [next[index - 1], next[index]] = [current, previous];
-                  update({ criteria: next });
-                }}
-              >
-                <IconArrowUp className="size-4" aria-hidden="true" />
-                Đưa lên
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => {
+        {value.criteria.map((criterion, index) => {
+          const criterionName =
+            criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
+          return (
+            <section key={index} className="grid min-w-0 gap-2">
+              <CriterionAuthor
+                value={criterion}
+                change={(next) => {
                   update({
-                    criteria: value.criteria.filter((_, at) => at !== index),
+                    criteria: value.criteria.map((item, at) =>
+                      at === index ? next : item,
+                    ),
                   });
                 }}
-              >
-                <IconTrash className="size-4" aria-hidden="true" />
-                Bỏ tiêu chí
-              </Button>
-            </div>
-          </section>
-        ))}
+                sources={sources}
+                bounds={bounds}
+                disabled={disabled}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Đưa lên — ${criterionName}`}
+                  disabled={disabled || index === 0}
+                  onClick={() => {
+                    const next = [...value.criteria];
+                    const previous = next[index - 1];
+                    const current = next[index];
+                    if (!previous || !current) return;
+                    [next[index - 1], next[index]] = [current, previous];
+                    update({ criteria: next });
+                  }}
+                >
+                  <IconArrowUp className="size-4" aria-hidden="true" />
+                  Đưa lên
+                </Button>
+                <Button
+                  ref={(node) => {
+                    if (node) criterionRemoveButtons.current.set(index, node);
+                    else criterionRemoveButtons.current.delete(index);
+                  }}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Bỏ tiêu chí — ${criterionName}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    const nextCount = value.criteria.length - 1;
+                    focusCriterionIndex.current =
+                      nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
+                    update({
+                      criteria: value.criteria.filter((_, at) => at !== index),
+                    });
+                  }}
+                >
+                  <IconTrash className="size-4" aria-hidden="true" />
+                  Bỏ tiêu chí
+                </Button>
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       <div>
         <Button
+          ref={addCriterionButton}
           type="button"
           variant="outline"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
@@ -310,8 +355,15 @@ export function RubricForm({
                     interval={interval}
                     index={index}
                     disabled={disabled}
+                    removeRef={(node) => {
+                      if (node) intervalRemoveButtons.current.set(index, node);
+                      else intervalRemoveButtons.current.delete(index);
+                    }}
                     onRemove={() => {
                       if (value.policy) {
+                        const nextCount = value.policy.intervals.length - 1;
+                        focusIntervalIndex.current =
+                          nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
                         update({
                           policy: {
                             ...value.policy,
@@ -328,6 +380,7 @@ export function RubricForm({
             )}
             <IntervalAuthor
               decimalCharacters={bounds.decimal_characters}
+              lowerInputRef={intervalLowerInput}
               disabled={
                 disabled ||
                 value.policy.intervals.length >= bounds.interval_limit

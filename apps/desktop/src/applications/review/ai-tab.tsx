@@ -549,6 +549,7 @@ export function QuotePdfDialog({
       record={viewer.record}
       close={close}
       onPreview={noopPreview}
+      returnFocusTo={viewer.opener}
       aside={(goTo) => (
         <QuotePdfAside
           initialPage={viewer.page}

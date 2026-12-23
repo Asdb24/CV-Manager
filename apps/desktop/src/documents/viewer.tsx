@@ -489,6 +489,7 @@ export function PdfViewer({
   close,
   onPreview,
   aside,
+  returnFocusTo,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
@@ -497,6 +498,8 @@ export function PdfViewer({
   onPreview: (available: boolean) => void;
   /** Shown beside the pages; `goTo` opens a cited page. */
   aside?: (goTo: (page: number, quote?: string) => void) => ReactNode;
+  /** Gets focus back on closing when the list with this file's preview button is not shown. */
+  returnFocusTo?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(1);
   const view = usePdfCanvas(session, target, record, page, onPreview);
@@ -511,10 +514,10 @@ export function PdfViewer({
         data-cv-screen=""
         className={aside ? "pdf-viewer-dialog with-aside" : "pdf-viewer-dialog"}
         onCloseAutoFocus={(event) => {
-          const trigger = window.document.getElementById(
-            `pdf-preview-${record.id}`,
-          );
-          if (trigger) {
+          const trigger =
+            window.document.getElementById(`pdf-preview-${record.id}`) ??
+            returnFocusTo;
+          if (trigger?.isConnected) {
             event.preventDefault();
             trigger.focus();
           }

@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconPrinter } from "@tabler/icons-react";
-import { AssessmentRepository } from "@cv/api-client/assessment";
+import {
+  AssessmentRepository,
+  type AssessmentContext,
+} from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../../format";
@@ -17,7 +20,7 @@ import "../print.css";
 type State =
   | { kind: "idle" }
   | { kind: "loading" }
-  | { kind: "ready"; report: AssessmentReport }
+  | { kind: "ready"; context: AssessmentContext; printedAt: string }
   | { kind: "failed" };
 
 /**
@@ -50,7 +53,30 @@ export function ReportPrintButton({
     },
     [],
   );
-  const report = state.kind === "ready" ? state.report : null;
+  // Built from what the screen shows now: blind scoring may be turned on while the
+  // assessment is read.
+  const report = useMemo(
+    () =>
+      state.kind === "ready"
+        ? buildReport(
+            {
+              candidateName,
+              positionTitle,
+              companyName,
+              stageLabel,
+              context: state.context,
+              printedAt: state.printedAt,
+            },
+            {
+              factText,
+              recommendation: recommendationLabel,
+              time: formatTimestamp,
+              redact,
+            },
+          )
+        : null,
+    [state, candidateName, positionTitle, companyName, stageLabel, redact],
+  );
   // Print once the report is in the page; the browser restores the title afterwards.
   useEffect(() => {
     if (!report) return;
@@ -80,22 +106,8 @@ export function ReportPrintButton({
           if (controller.signal.aborted) return;
           setState({
             kind: "ready",
-            report: buildReport(
-              {
-                candidateName,
-                positionTitle,
-                companyName,
-                stageLabel,
-                context,
-                printedAt: new Date().toISOString(),
-              },
-              {
-                factText,
-                recommendation: recommendationLabel,
-                time: formatTimestamp,
-                redact,
-              },
-            ),
+            context,
+            printedAt: new Date().toISOString(),
           });
         },
         () => {

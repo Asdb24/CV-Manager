@@ -17,6 +17,7 @@ import {
 import { cn } from "@cv/ui/lib/utils";
 import { candidateName } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { candidateInitials } from "../candidates/detail";
 
 const AI_STATE_LABELS: Record<
   NonNullable<ReportRow["ai_job_state"]>,
@@ -32,18 +33,6 @@ const scoreFormat = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/u).filter(Boolean);
-  if (parts.length === 0) return "UV";
-  return (
-    parts
-      .slice(-2)
-      .map((part) => part.slice(0, 1))
-      .join("")
-      .toLocaleUpperCase("vi") || "UV"
-  );
-}
 
 export function isPendingRow(row: ReportRow): boolean {
   return !row.assessment || row.assessment.total === null;
@@ -258,16 +247,16 @@ export function PendingQueueCard({
 
                 return (
                   <TableRow key={row.application_id}>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="min-w-[12rem] max-w-[18rem] whitespace-normal [overflow-wrap:anywhere]">
                       <div className="flex items-center gap-2.5">
                         <span
                           aria-hidden="true"
                           className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] border border-border bg-muted font-mono text-xs font-bold text-foreground"
                         >
-                          {getInitials(displayName)}
+                          {blindOn ? "UV" : candidateInitials(displayName)}
                         </span>
                         <div className="min-w-0">
-                          <p className="m-0 whitespace-nowrap font-semibold text-foreground">
+                          <p className="m-0 font-semibold text-foreground [overflow-wrap:anywhere]">
                             {displayName}
                           </p>
                           {row.rubric_version !== null && (
@@ -278,7 +267,7 @@ export function PendingQueueCard({
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="min-w-[200px]">
+                    <TableCell className="min-w-[200px] whitespace-normal [overflow-wrap:anywhere]">
                       <p className="m-0 font-medium text-foreground">
                         {row.position_title}
                       </p>
@@ -342,6 +331,7 @@ export function PendingQueueCard({
                       <Button asChild size="sm" variant="outline">
                         <a
                           href={reviewHref}
+                          aria-label={`Chấm điểm — Mở màn hình đánh giá hồ sơ của ${displayName}`}
                           onClick={(event) => {
                             if (
                               event.metaKey ||

@@ -86,6 +86,12 @@ function toggleGlobals(install) {
       window: globalThis.window,
       document: globalThis.document,
       HTMLElement: globalThis.HTMLElement,
+      ResizeObserver: globalThis.ResizeObserver,
+    };
+    // Nothing is laid out here, so no size ever changes.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      disconnect() {}
     };
     globalThis.HTMLElement ??= HostNode;
     globalThis.document ??= {
@@ -99,6 +105,7 @@ function toggleGlobals(install) {
       getElementById: () => null,
     };
     globalThis.window ??= {
+      document: globalThis.document,
       addEventListener: (t, fn) =>
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
@@ -276,6 +283,10 @@ const AlertDialogContext = createContext({
   open: false,
   onOpenChange: undefined,
 });
+const TabsContext = createContext({
+  value: undefined,
+  onValueChange: undefined,
+});
 
 function createRadixMock() {
   return {
@@ -337,6 +348,42 @@ function createRadixMock() {
           : jsx("button", { type: "button", ...rest, children }),
       Portal: ({ children }) => jsx(Fragment, { children }),
       Content: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+    },
+    Tabs: {
+      Root: ({ children, value, onValueChange, ...rest }) =>
+        jsx(TabsContext.Provider, {
+          value: { value, onValueChange },
+          children: jsx("div", { ...rest, children }),
+        }),
+      List: ({ children, ...rest }) =>
+        jsx("div", { role: "tablist", ...rest, children }),
+      Trigger: function TabsTrigger({ children, value, ...rest }) {
+        const ctx = useContext(TabsContext);
+        const active = ctx.value === value;
+        return jsx("button", {
+          type: "button",
+          role: "tab",
+          "aria-selected": active,
+          "data-state": active ? "active" : "inactive",
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            ctx.onValueChange?.(value);
+          },
+          children,
+        });
+      },
+      Content: function TabsContent({ children, value, forceMount, ...rest }) {
+        const ctx = useContext(TabsContext);
+        const active = ctx.value === value;
+        if (!active && !forceMount) return null;
+        return jsx("div", {
+          role: "tabpanel",
+          "data-state": active ? "active" : "inactive",
+          ...rest,
+          children,
+        });
+      },
     },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {
@@ -488,6 +535,7 @@ export function loadTsxModule(relOrAbsPath) {
   const req = createRequire(pathToFileURL(abs));
   const customReq = (spec) => {
     if (spec === "react") return ReactShim;
+    if (spec === "react-dom") return { createPortal: (children) => children };
     if (spec === "react/jsx-runtime" || spec === "react/jsx-dev-runtime")
       return JsxRuntime;
     if (spec === "radix-ui") return radixMock;
@@ -560,8 +608,15 @@ export function mount(Component, initialProps = {}) {
   function renderNode(node, loc, seenInst, seenHost, effects) {
     if (node == null || typeof node === "boolean") return [];
     if (Array.isArray(node))
+      // As in React, a keyed child keeps its identity when its position changes.
       return node.flatMap((c, i) =>
-        renderNode(c, `${loc}.${i}`, seenInst, seenHost, effects),
+        renderNode(
+          c,
+          c?.key == null ? `${loc}.${i}` : loc,
+          seenInst,
+          seenHost,
+          effects,
+        ),
       );
     if (typeof node === "string" || typeof node === "number")
       return [String(node)];

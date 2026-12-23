@@ -275,6 +275,13 @@ export type FormattedReference =
 
 export function formatReferenceDisplay(
   reference: SupportMessageReference,
+  /** The name the screen shows for the candidate: an alias while blind scoring is on. */
+  shownName: (
+    reference: Extract<
+      NonNullable<SupportMessageReference>,
+      { state: "visible" }
+    >,
+  ) => string,
 ): FormattedReference | null {
   if (!reference) return null;
   if (reference.state === "unavailable") {
@@ -285,7 +292,7 @@ export function formatReferenceDisplay(
   }
   return {
     state: "visible",
-    candidateName: reference.candidate_name ?? "Ứng viên (không hiện tên)",
+    candidateName: shownName(reference),
     positionTitle: reference.position_title,
     href: `#review/${encodeURIComponent(reference.application_id)}`,
   };
