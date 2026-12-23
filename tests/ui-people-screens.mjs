@@ -603,6 +603,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   );
   assert.ok(emptyHtml.includes("Không có hồ sơ nào hết hạn đồng ý."));
 
+  const closedDueId = "7325df39-9bcb-4924-97cb-6fc286451e59";
   const readyHtml = render(
     h(ErasureDueView, {
       ...dueBase,
@@ -618,6 +619,16 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
               applications: 1,
               positions: ["Kỹ sư Backend"],
               erasure_allowed: true,
+              openable: true,
+            },
+            {
+              candidate_id: closedDueId,
+              consent_status: "expired",
+              consent_ended_at: "2026-12-01T00:00:00+07:00",
+              applications: 0,
+              positions: [],
+              erasure_allowed: true,
+              openable: false,
             },
           ],
         },
@@ -625,9 +636,10 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
     }),
   );
   assert.ok(readyHtml.includes(shortCandidateId(dueId)));
+  assert.ok(readyHtml.includes(shortCandidateId(closedDueId)));
   assert.ok(readyHtml.includes("Còn 2 lần xóa đang chờ xóa tệp CV"));
-  assert.ok(readyHtml.includes("Mở hồ sơ"));
-  assert.ok(readyHtml.includes("Xóa vĩnh viễn"));
+  assert.equal((readyHtml.match(/Mở hồ sơ/gu) ?? []).length, 1);
+  assert.equal((readyHtml.match(/Xóa vĩnh viễn/gu) ?? []).length, 2);
   assertNoVietnameseInFontMono(readyHtml, "ErasureDueView");
 });
 

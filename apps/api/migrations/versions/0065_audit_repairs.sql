@@ -349,8 +349,9 @@ BEGIN
  RETURN jsonb_build_object('announcement',cv.announcement_record_v1(ann,u,true),'replayed',false);
 END $$;
 
--- 0058's list, with a reason of its own for a record whose policies have not started: the PC clock
--- is behind, nothing has ended, and the record opens again once the clock is right.
+-- 0058's list, with a reason of its own for a record whose policies have not started (the PC clock
+-- is behind, nothing has ended, and the record opens again once the clock is right), and `openable`
+-- telling whether staff can still open the record (candidate_profile_guard_v2's exact condition).
 CREATE OR REPLACE FUNCTION cv.erasure_due_v1(cap integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE a jsonb; t uuid; instant timestamptz:=clock_timestamp();
@@ -359,8 +360,8 @@ BEGIN
  IF cap IS NULL OR cap NOT BETWEEN 1 AND 500 THEN
   RAISE EXCEPTION 'ERASURE_INPUT_INVALID' USING ERRCODE='P1961';
  END IF;
- -- Due: consent withdrawn or expired, or a pinned policy no longer live. In each case staff
- -- can no longer open the record (candidate_profile_guard_v2), so only erasure is left.
+ -- Due: consent withdrawn or expired, or a pinned policy no longer live. `openable` tells
+ -- whether staff can still open the record (candidate_profile_guard_v2: authority_policies_live).
  RETURN jsonb_build_object(
   'items',coalesce((SELECT jsonb_agg(d.item ORDER BY d.n) FROM (
    SELECT row_number() OVER (ORDER BY d0.ended NULLS LAST,d0.candidate_id) n,
@@ -373,7 +374,8 @@ BEGIN
        ON (y.tenant_id,y.id)=(x.tenant_id,x.position_id)
        WHERE (x.tenant_id,x.candidate_id)=(t,d0.candidate_id)) q),'[]'::jsonb),
      'erasure_allowed',coalesce((SELECT v.definition->'candidate_erasure_allowed'='true'::jsonb
-      FROM cv.policy_version v WHERE (v.tenant_id,v.id)=(t,d0.erasure_policy_id)),false)) item
+      FROM cv.policy_version v WHERE (v.tenant_id,v.id)=(t,d0.erasure_policy_id)),false),
+     'openable',d0.openable) item
    FROM (SELECT p.candidate_id,s.erasure_policy_id,
      CASE WHEN s.revoked_at IS NOT NULL THEN 'withdrawn'
       WHEN s.consent_expires_at<=instant THEN 'expired'
@@ -382,7 +384,8 @@ BEGIN
         s.erasure_policy_id,s.resource_policy_id)) THEN 'policy_not_started'
       ELSE 'policy_ended' END state,
      CASE WHEN s.revoked_at IS NOT NULL THEN s.revoked_at
-      WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended
+      WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended,
+     cv.authority_policies_live(t,to_jsonb(s),instant) openable
     FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s
      ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id)
     WHERE p.tenant_id=t AND (s.revoked_at IS NOT NULL OR s.consent_expires_at<=instant

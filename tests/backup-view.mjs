@@ -142,13 +142,20 @@ test("what a restore does again is counted in words", () => {
 
 test("backups older than 30 days are named for deletion, oldest first", () => {
   const now = new Date("2026-12-11T09:00:00+07:00");
+  const backup = (folder, created) => ({
+    folder,
+    created,
+    present: true,
+    reachable: true,
+    root: "E:\\",
+  });
   const known = [
-    { folder: "E:\\B\\cv-backup-3", created: "2026-11-30T08:00:00+00:00" },
-    { folder: "E:\\B\\cv-backup-1", created: "2026-09-01T08:00:00+00:00" },
-    { folder: "E:\\B\\cv-backup-2", created: "2026-11-10T08:00:00+00:00" },
+    backup("E:\\B\\cv-backup-3", "2026-11-30T08:00:00+00:00"),
+    backup("E:\\B\\cv-backup-1", "2026-09-01T08:00:00+00:00"),
+    backup("E:\\B\\cv-backup-2", "2026-11-10T08:00:00+00:00"),
     // Exactly 30 days is not older than 30 days.
-    { folder: "E:\\B\\cv-backup-30", created: "2026-11-11T02:00:00+00:00" },
-    { folder: "E:\\B\\cv-backup-x", created: "not a date" },
+    backup("E:\\B\\cv-backup-30", "2026-11-11T02:00:00+00:00"),
+    backup("E:\\B\\cv-backup-x", "not a date"),
   ];
   const stale = staleBackups(known, now);
   assert.deepEqual(
@@ -274,23 +281,33 @@ test("a screen opened after a backup or a check ended shows how it ended", () =>
   );
 });
 
-test("an old backup on a drive that is not plugged in is still named, with what to do", () => {
+test("an old backup note distinguishes found, missing on a present drive, and an unreachable drive", () => {
   const item = {
     folder: "E:\\B\\cv-backup-1",
     created: "2026-09-01T08:00:00+00:00",
+    present: true,
     reachable: true,
     root: "E:\\",
   };
   assert.equal(staleNote(item, "01/09/2026 15:00"), "Tạo lúc 01/09/2026 15:00");
-  const away = staleNote({ ...item, reachable: false }, "01/09/2026 15:00");
-  assert.match(away, /^Tạo lúc 01\/09\/2026 15:00\. Chưa truy cập được E:\\/u);
-  assert.match(away, /cắm ổ/u);
-  assert.match(away, /kiểm tra hoặc xóa/u);
-  // Unplugged backups count for the 30-day reminder like the others.
+  const missingOnPresent = { ...item, present: true, reachable: false };
   assert.equal(
-    staleBackups([{ ...item, reachable: false }], new Date("2026-12-11"))
-      .length,
-    1,
+    staleNote(missingOnPresent, "01/09/2026 15:00"),
+    "Tạo lúc 01/09/2026 15:00. Không thấy bản này trên ổ đang dùng tên E:\\. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.",
+  );
+  assert.equal(
+    staleNote({ ...missingOnPresent, root: "C:\\" }, "01/09/2026 15:00"),
+    "Tạo lúc 01/09/2026 15:00. Không thấy bản này trên ổ đang dùng tên C:\\. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.",
+  );
+  const away = { ...item, present: false, reachable: false };
+  assert.equal(
+    staleNote(away, "01/09/2026 15:00"),
+    "Tạo lúc 01/09/2026 15:00. Chưa truy cập được E:\\: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.",
+  );
+  // Both missing-on-present and unplugged backups count for the 30-day reminder.
+  assert.equal(
+    staleBackups([missingOnPresent, away], new Date("2026-12-11")).length,
+    2,
   );
 });
 

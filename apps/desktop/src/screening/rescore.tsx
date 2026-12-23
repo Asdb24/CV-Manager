@@ -326,7 +326,7 @@ export function useRunAiQueue({
       }
     };
     if (ask) {
-      void runBoardAi(session, runId, applicationId, signal).then(() => {
+      void runBoardAi(session, runId, row, signal).then(() => {
         settle(null);
       }, settle);
     } else {

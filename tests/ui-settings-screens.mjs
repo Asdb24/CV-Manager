@@ -318,6 +318,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
               {
                 folder: "E:\\Sao lưu cũ\\cv-backup-20250101-080000",
                 created: "2025-01-01T08:00:00Z",
+                present: false,
                 reachable: false,
                 root: "E:\\",
               },

@@ -236,10 +236,44 @@ def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario)
     set_clock_back_a_year(case.workspace)
     [item] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
     assert (item["candidate_id"], item["erasure_allowed"]) == (target, True)
+    assert item["openable"] is False
     # Nothing has ended: the list says to check the clock first.
     assert (item["consent_status"], item["consent_ended_at"]) == ("policy_not_started", None)
     checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
     assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
+
+
+def test_an_expired_person_whose_pinned_policy_ended_is_not_openable(scenario: Scenario) -> None:
+    case = scenario
+    api, admin = case.workspace.client, headers(case.business.admin)
+    target = case.candidate["id"]
+    with case.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+            "consent_expires_at=clock_timestamp()-interval '1 day' WHERE candidate_id=%s",
+            (target,),
+        )
+    [before] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
+    assert before["candidate_id"] == target
+    assert before["consent_status"] == "expired"
+    assert before["consent_ended_at"] is not None
+    assert before["openable"] is True
+    checked(api.get(f"{CANDIDATES}/{target}", headers=admin))
+
+    with case.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.policy_version SET activated_at=clock_timestamp()-interval '2 days',"
+            "expires_at=clock_timestamp()-interval '1 day' WHERE id=%s",
+            (case.business.body["consent_policy_id"],),
+        )
+    [after] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
+    assert after["candidate_id"] == target
+    assert after["consent_status"] == "expired"
+    assert after["consent_ended_at"] is not None
+    assert after["openable"] is False
+    refusal(api.get(f"{CANDIDATES}/{target}", headers=admin), 403, "CANDIDATE_ACCESS_DENIED")
 
 
 def test_a_cv_read_again_after_the_clock_is_set_back_is_read(
