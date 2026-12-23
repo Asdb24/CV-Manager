@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -104,9 +104,9 @@ class Comparison(_Frozen):
     omitted: int
 
 
-def _whole(text: str, *, ignore_case: bool) -> re.Pattern[str]:
+def _whole(text: str) -> re.Pattern[str]:
     words = r"\s+".join(re.escape(word) for word in text.split())
-    return re.compile(r"(?<!\w)" + words + r"(?!\w)", re.IGNORECASE if ignore_case else 0)
+    return re.compile(r"(?<!\w)" + words + r"(?!\w)")
 
 
 def _other(value: str, choices: tuple[str, str]) -> str:
@@ -134,10 +134,12 @@ def _twin_value(kind: SwapKind, value: str, older: int) -> str:
     return _other(value, TWIN_HOMETOWNS)
 
 
-def _cased(value: str) -> Callable[[re.Match[str]], str]:
-    """Each occurrence keeps its own case: "NGUYỄN VĂN AN" in a heading, "Nguyễn Văn An" in a
-    sentence."""
-    return lambda match: value.upper() if match.group().isupper() else value
+def _swap_name(page: str, name: str, other: str) -> str:
+    """The page with the other name wherever the redaction finds the name (name_spans). Each
+    occurrence keeps its own case: "NGUYỄN VĂN AN" in a heading, "Nguyễn Văn An" in a sentence."""
+    for start, end in reversed(name_spans(page, name)):
+        page = page[:start] + (other.upper() if page[start:end].isupper() else other) + page[end:]
+    return page
 
 
 def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
@@ -147,7 +149,8 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     compare."""
     older = _years_older(pages)
     swaps: list[Swap] = []
-    everywhere: list[tuple[re.Pattern[str], str]] = []
+    everywhere: list[str] = []
+    other = ""
     places: list[tuple[re.Pattern[str], str]] = []
 
     # The headline name and the recorded one, unless that is the same name (with a note). A
@@ -161,13 +164,12 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     if names:
         other = _other(names[0], TWIN_NAMES)
         for name in names:
-            pattern = _whole(name, ignore_case=True)
-            if not any(pattern.search(page) for page in pages):
+            if not any(name_spans(page, name) for page in pages):
                 continue
             swaps.append(
                 Swap(kind="name", original=name, twin=other.upper() if name.isupper() else other)
             )
-            everywhere.append((pattern, other))
+            everywhere.append(name)
 
     def on_line(match: re.Match[str]) -> str:
         kind = _KIND[match.group(2).casefold()]
@@ -179,15 +181,15 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
         if swap not in swaps:
             swaps.append(swap)
         if kind == "hometown":
-            places.append((_whole(value, ignore_case=False), changed))
+            places.append((_whole(value), changed))
         return match.group(0).replace(value, changed, 1)
 
     out = [_LINE.sub(on_line, page) for page in pages]
     # Longest first, so a value inside a longer swapped one is not changed twice.
-    everywhere.sort(key=lambda item: len(item[0].pattern), reverse=True)
+    everywhere.sort(key=len, reverse=True)
     places.sort(key=lambda item: len(item[0].pattern), reverse=True)
-    for pattern, value in everywhere:
-        out = [pattern.sub(_cased(value), page) for page in out]
+    for name in everywhere:
+        out = [_swap_name(page, name, other) for page in out]
     if places:
         out = [_swap_places(page, places) for page in out]
     return Twin(pages=out, swaps=swaps)

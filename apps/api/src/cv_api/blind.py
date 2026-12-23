@@ -2,8 +2,8 @@
 
 It reads the same source as the integrity signals and the timeline (`cv.integrity_source_v1`),
 under the same authority and consent rules, and redacts it with the code that builds the AI
-proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). Before
-that, the candidate's name as staff know it is hidden wherever it appears: the AI input hides
+proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). The
+candidate's name as staff know it is hidden with it wherever it appears: the AI input hides
 only a name the CV opens with or labels in a form it recognizes, sometimes a part of it, and
 staff scoring blind must not see the name at all. Nothing is stored or cached.
 """
@@ -11,26 +11,21 @@ staff scoring blind must not see the name at all. Nothing is stored or cached.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
 from uuid import UUID
 
 from cv_foundation.blind_contracts import BlindPage, BlindPagesReport
-from cv_worker.local_ai.citations import REDACTED, as_ai1_reads, hide_name
+from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
 
 from cv_api.ai_assessments import redacted_pages
 from cv_api.integrity import IntegritySignals
 
 
-def without_known_name(pages: Sequence[str], name: str | None) -> list[str]:
-    """The pages with every occurrence of the candidate's name (person_names.name_spans)
-    replaced by the marker: the name as recorded and, if it ends with a note in brackets ("(giả
-    định)"), without it, since a CV names the person without the note."""
+def known_names(name: str | None) -> list[str]:
+    """The candidate's name as recorded and, if it ends with a note in brackets ("(giả định)"),
+    without it, since a CV names the person without the note."""
     full = " ".join((name or "").split())
     bare = re.sub(r"\s*\([^()]*\)$", "", full).strip()
-    out = list(pages)
-    for form in dict.fromkeys(form for form in (full, bare) if form):
-        out = [hide_name(page, form) for page in out]
-    return out
+    return list(dict.fromkeys(form for form in (full, bare) if form))
 
 
 class BlindPages:
@@ -74,7 +69,7 @@ class BlindPages:
                     pages=[
                         BlindPage(page=number, text=text)
                         for number, text in enumerate(
-                            as_ai1_reads(without_known_name(redacted[2], name)), start=1
+                            as_ai1_reads(redacted[2], known_names(name)), start=1
                         )
                     ],
                 )

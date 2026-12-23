@@ -1305,6 +1305,222 @@ def test_the_name_of_a_company_or_a_project_is_no_person() -> None:
     assert "Trần Văn Ba" not in "\n".join(result.shown)
 
 
+@pytest.mark.parametrize(
+    "duty",
+    [
+        "- Kho không có hàng tồn quá hạn",
+        "- Không làm hư hỏng hàng hóa",
+        "- Hướng dẫn nhân viên chưa có kinh nghiệm trong nghề",
+        "- Trained staff with no experience of the trade",
+        "Không có tai nạn lao động",
+        "- Never had a safety incident",
+    ],
+)
+def test_a_duty_that_denies_having_something_leaves_the_next_job(duty: str) -> None:
+    got = read(
+        "Kinh nghiệm làm việc",
+        "01/2021 – 12/2024: Thủ kho, Công ty Bình Minh",
+        duty,
+        "01/2016 – 12/2020: Nhân viên kho, Công ty Ánh Dương",
+    )
+    assert got.timeline.work_months == 108
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- Giám đốc Trần Văn Bình",
+        "- Giám đốc: Trần Văn Bình",
+        "- Kế toán trưởng Lê Thị Hoa",
+        "- Sếp cũ: anh Trần Bình",
+        "Chức vụ: Trưởng phòng - Trần Bình",
+    ],
+)
+def test_a_referee_with_a_title_below_a_contact_is_hidden(line: str) -> None:
+    got = read(
+        "Kinh nghiệm",
+        "01/2020 – 12/2023: Kế toán, Công ty Mộc",
+        "Người tham chiếu: 0909 111 222",
+        line,
+        "- Lập báo cáo thuế tại Hồ Chí Minh",
+    )
+    assert withheld(got.shown[3])
+    assert got.shown[4] == "- Lập báo cáo thuế tại Hồ Chí Minh"
+
+
+@pytest.mark.parametrize(
+    ("name", "below"),
+    [
+        ("PHẠM THU HÀ", "CEO"),
+        ("NGUYỄN MINH KHÔI", "QA"),
+        ("Trần Minh Anh", "Huế"),
+        ("LÊ HOÀNG", "LỄ TÂN"),
+        ("TRẦN VŨ", "BẢO VỆ"),
+        ("TRẦN MAI", "NHÂN SỰ"),
+    ],
+)
+def test_a_short_title_or_a_city_below_a_name_is_no_part_of_it(name: str, below: str) -> None:
+    got = read(name, below, "an@example.com", "Kinh nghiệm làm việc", BEFORE)
+    assert withheld(got.shown[0])
+    assert got.shown[1] == below
+    assert guess_display_name("\n".join([name, below, "an@example.com"])) == name.title()
+
+
+@pytest.mark.parametrize(
+    "name", ["Lê Công Nhân", "Nguyễn Việt Nam", "PHẠM VIỆT NAM", "CAO DANG KHOA", "LAM SANG"]
+)
+def test_a_name_that_holds_the_words_of_a_job_or_a_place_is_hidden(name: str) -> None:
+    got = read(name, "Kế toán", "an@example.com", "Kinh nghiệm làm việc", BEFORE)
+    assert withheld(got.shown[0])
+    assert got.shown[1] == "Kế toán"
+
+
+def test_a_given_name_set_above_the_family_name_is_hidden() -> None:
+    lines = ("THANH NHÀN", "TRẦN THỊ", "KẾ TOÁN", "nhan@example.com")
+    got = read(*lines, "Kinh nghiệm", BEFORE, "Trần Thị Thanh Nhàn ký tên")
+    assert [withheld(line) for line in got.shown[:3]] == [True, True, False]
+    assert "Nhàn" not in "\n".join(got.shown)
+    assert guess_display_name("\n".join(lines)) == "Trần Thị Thanh Nhàn"
+
+
+def test_the_period_in_the_note_of_a_heading_is_no_job() -> None:
+    got = read(
+        "KINH NGHIỆM LÀM VIỆC (2012 – 2025)",
+        "01/2012 – 12/2012: Thợ điện, Công ty A",
+        "01/2023 – 12/2024: Tổ trưởng điện, Công ty B",
+    )
+    assert got.timeline.work_months == 36
+
+
+@pytest.mark.parametrize(
+    ("heading", "line"),
+    [
+        ("CERTIFICATIONS", "F5 Certified BIG-IP Administrator, 2021"),
+        ("CERTIFICATIONS", "TEFL for young learners (3-12 years old)"),
+        ("CERTIFICATIONS", "Facebook: Meta Blueprint Certified, 2022"),
+        ("CHỨNG CHỈ", "15/08/2021"),
+        ("NGOẠI NGỮ", "Tiếng Nga cơ bản, từng sống tại Nga 2 năm"),
+    ],
+)
+def test_a_certificate_or_a_language_is_no_personal_detail(heading: str, line: str) -> None:
+    assert read("Kinh nghiệm", BEFORE, heading, line).shown[3] == line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N2 Tiếng Nhật, B1 tiếng Anh",
+        "C1 English, native Vietnamese",
+        "District Sales Manager",
+        "Ward Nurse",
+        "3D Artist, Motion Designer",
+        "Tổ Trưởng Sản Xuất",
+    ],
+)
+def test_a_title_or_a_level_above_the_first_heading_is_no_address(line: str) -> None:
+    assert read("NGUYỄN HỮU PHƯỚC", line, "phuoc@example.com").shown[1] == line
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Hiện ở 45/6 Âu Cơ, Tân Bình",
+        "Tổ 12, Phường Yên Nghĩa, Hà Đông",
+        "Xóm 4, Hải Hậu, Nam Định",
+        "Khóm 2, Phường 1, Cà Mau",
+        "Lô B2, KDC Trung Sơn, Bình Chánh",
+        "Chung cư Sky Garden, Quận 7",
+        "Flat 4, 22 King Street, London SW1A 1AA",
+        "Ngày 12 tháng 3 năm 1994",
+        "March 12, 1994",
+        "12 March 1994",
+        "SN: 1994",
+    ],
+)
+def test_an_address_or_a_birth_date_above_the_first_heading_is_hidden(line: str) -> None:
+    got = read("TRẦN MINH ANH", "Kế toán viên", line, "Kinh nghiệm làm việc", BEFORE)
+    assert got.shown[1] == "Kế toán viên"
+    assert withheld(got.shown[2])
+
+
+def test_a_referee_given_on_one_line_does_not_hide_the_next_employer() -> None:
+    lines = (
+        "Kinh nghiệm làm việc",
+        "Công ty TNHH Bình Minh",
+        "01/2020 – 12/2023",
+        "Người liên hệ: Ông Trần Hữu Tài, Giám đốc",
+        "Công ty CP Ánh Dương",
+        "01/2016 – 12/2019",
+        "Nhân viên kho",
+    )
+    got = read(*lines)
+    assert withheld(got.shown[3])
+    assert got.shown[4:] == list(lines[4:])
+
+
+@pytest.mark.parametrize(
+    ("lines", "months"),
+    [
+        (("1/19 – 1/21: Nhân viên kho, Công ty A", "1/22 – 1/24: Thủ kho, Công ty B"), 50),
+        (("- 1/19 – 1/21: Nhân viên kho, Công ty A",), 25),
+        (("Nhân viên kho (1/19 – 1/21)",), 25),
+        (("Accountant, Acme", "15 Mar 2016 – 20 Aug 2018"), 30),
+        (("Accountant, Acme", "March 15, 2016 – August 20, 2018"), 30),
+        (("Accountant, Acme", "1st Mar 2016 - present"), 130),
+    ],
+)
+def test_a_month_of_two_digits_or_an_english_day_is_read(
+    lines: tuple[str, ...], months: int
+) -> None:
+    assert read("Kinh nghiệm", *lines).timeline.work_months == months
+
+
+def test_paid_work_listed_by_project_or_beside_study_is_work() -> None:
+    projects = read(
+        "KINH NGHIỆM DỰ ÁN",
+        "01/2020 – 12/2021: Kỹ sư giám sát, chung cư Sky",
+        "01/2022 – 12/2023: Chỉ huy phó, cầu Vàm Cống",
+    )
+    assert projects.timeline.work_months == 48
+    student = read(
+        "Kinh nghiệm làm việc",
+        "09/2016 – 08/2018: Sinh viên làm thêm tại quán cà phê Mộc, pha chế",
+        "01/2020 – 12/2022: Quản lý ca, quán Mộc",
+    )
+    assert student.timeline.work_months == 60
+
+
+@pytest.mark.parametrize(
+    ("heading", "content"),
+    [
+        ("KỸ NĂNG TIN HỌC", "Word, Excel, AutoCAD"),
+        ("KỸ NĂNG VI TÍNH", "Word, Excel, AutoCAD"),
+        ("COMPUTER SKILLS", "Word, Excel, AutoCAD"),
+        ("PROFESSIONAL PROFILE", "Accountant with 4 years of experience in tax and payroll."),
+        ("Career Summary", "Accountant with 4 years of experience in tax and payroll."),
+        ("Executive Summary", "Accountant with 4 years of experience in tax and payroll."),
+        ("TÓM TẮT BẢN THÂN", "Kế toán 4 năm kinh nghiệm về thuế."),
+        ("GIỚI THIỆU CHUNG", "Kế toán 4 năm kinh nghiệm về thuế."),
+        ("LỊCH SỬ CÔNG VIỆC", BEFORE),
+    ],
+)
+def test_more_wordings_of_a_heading_end_the_contact_block(heading: str, content: str) -> None:
+    got = read("TRẦN MINH ANH", "0909 111 333", heading, content)
+    assert got.shown[2:] == [heading, content]
+
+
+@pytest.mark.parametrize(
+    "duty",
+    [
+        "Người giới thiệu sản phẩm tại siêu thị Co.opmart",
+        "- Nhà riêng: 12 căn biệt thự tại Vinhomes Riverside",
+        "Parents: weekly progress reports",
+    ],
+)
+def test_a_duty_that_opens_like_a_personal_label_is_read(duty: str) -> None:
+    assert between_jobs(duty).shown[2] == duty
+
+
 # --- Definition ---------------------------------------------------------------------------
 
 

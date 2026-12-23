@@ -21,6 +21,7 @@ from cv_worker.pdf_ontology import (
     STANDALONE_HEADINGS,
 )
 from cv_worker.pdf_text import Page
+from cv_worker.person_names import names_somebody
 
 NORMALIZATION_VERSION = "pdf-normalization-v3"
 MAX_ASSERTIONS = 4096
@@ -197,14 +198,15 @@ _MONTH_NAME = (
     r"aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 )
 _YEAR = r"(?:19|20)[0-9]{2}(?![0-9])"
+_DAY = r"[0-9]{1,2}(?:st|nd|rd|th)?"
 # "09/18" is 2018, "09/98" is 1998.
 _CENTURY, _LAST_CENTURY_FROM = 2000, 70
 _DATE_JOIN = r"(?:\s?/\s?|[.-])"
 _DATE = (
     # "2018-03-01", "2018.03".
     r"(?:[0-9]{4}(?:[.-][0-9]{2}){1,2}(?![0-9])|"
-    # "Sep 2021", "September, 2021".
-    rf"{_MONTH_NAME}(?:[.,]?\s|[./-]){_YEAR}|"
+    # "Sep 2021", "September, 2021", "15 Mar 2016", "March 15, 2016".
+    rf"(?:{_DAY}\s)?{_MONTH_NAME}(?:[.,]?\s|[./-]){_YEAR}|{_MONTH_NAME}\.?\s{_DAY},?\s{_YEAR}|"
     # "09/2018", "09.2018", "01/09/2018", "T9/2018", "Tháng 09/2018".
     rf"(?:(?:tháng|t)\s?)?[0-9]{{1,2}}{_DATE_JOIN}(?:[0-9]{{1,2}}{_DATE_JOIN})?{_YEAR}|"
     # "Tháng 9 năm 2018".
@@ -217,10 +219,12 @@ _DATE_RANGE = (
     r"(?:\s*(?:[-–—]{1,2}>?|[→~])\s*(?:(?:đến|tới|to)\s)?|"
     r"\s+(?:to|until|till|đến|tới)\s+(?:hết\s)?)(?:ngày\s)?"
 )
-# "1/15 - 1/20" is a range of ratios ("Tỷ lệ cô/trẻ"), not of Januaries.
+# "Tỷ lệ cô/trẻ: 1/15 - 1/20" is a range of ratios. Of Januaries it is one at the start of a line
+# or in brackets of its own: "1/19 - 1/21: Nhân viên kho".
+_JANUARIES = r"(?:^|(?<=^[-–•*·+]\s)|(?<=\())"
 _RATIOS = r"1/[0-9]{2}\s*[-–—]\s*1/[0-9]{2}(?![0-9])"
 _PERIOD = re.compile(
-    rf"(?<![\w/.-])(?!{_RATIOS})(?P<start>{_DATE}){_DATE_RANGE}(?P<end>{_DATE})(?![\w/-]|\.[0-9])",
+    rf"(?<![\w/.-])(?:{_JANUARIES}|(?!{_RATIOS}))(?P<start>{_DATE}){_DATE_RANGE}(?P<end>{_DATE})(?![\w/-]|\.[0-9])",
     re.IGNORECASE,
 )
 _UPPER = "".join(char for char in map(chr, range(0x1EFA)) if char.isupper())
@@ -229,7 +233,7 @@ _PRIVATE_LABELS = (
     r"dân tộc|ethnicity|tôn giáo|quốc tịch|nationality|citizenship|nơi sinh|place of birth|"
     r"địa chỉ|họ và tên|họ tên|tên đầy đủ|full name|candidate name|date of birth|d\.o\.b\.|dob|"
     r"ngày sinh|năm sinh|giới tính|hôn nhân|marital|căn cước|cccd|pronouns?|đại từ nhân xưng|"
-    r"người tham chiếu|người tham khảo|người giới thiệu|người liên hệ|người bảo lãnh|"
+    r"người tham chiếu|người tham khảo|người liên hệ|người bảo lãnh|"
     r"người xác nhận|người thân|khi cần báo tin|mã số thuế cá nhân|"
     r"reference contact|referee|emergency contact|quê quán|nguyên quán|"
     r"nơi cấp|cmnd|chứng minh nhân dân|số định danh|(?:giấy tờ )?tùy thân|sinh nhật|birthday|"
@@ -255,18 +259,22 @@ _PRIVATE_TERM = (
 )
 # What names a personal detail only as a label with its colon, or in front of its value.
 _PRIVATE_SHORT_LABEL = (
-    r"(?:(?:đ\s?/\s?c|đc|hktt|(?:nơi\s+)?đkhktt|nhà riêng|quê|tôn giáo|d\.?o\.?b\.?)"
+    r"(?:(?:đ\s?/\s?c|đc|hktt|(?:nơi\s+)?đkhktt|quê|tôn giáo|người giới thiệu|d\.?o\.?b\.?)"
     r"(?:\s+liên hệ)?\s*[:：]|"
+    # The homes a builder worked on are none: "Nhà riêng: 12 căn biệt thự".
+    r"nhà riêng\s*[:：](?!\s*[0-9]+\s+(?:căn|biệt thự|ngôi|công trình|dự án)\b)|"
     r"gia đình\s*[:：]\s*(?=[^\W\d])|(?:ns|sinh|add)\s*[:：]\s*(?=[0-9])|"
     r"(?:gt|giới)\s*[:：]\s*(?=(?:nam|nữ|male|female)\b)|"
     # The candidate's family: "Vợ: Lê Thị Mai, giáo viên". A language is no relative ("Anh: B1").
-    r"(?:(?:cha|bố|ba)\s+(?:mẹ|má)|cha|bố|mẹ|vợ|chồng|parents|father|mother|wife|husband|spouse)"
-    r"\s*[:：]|"
+    r"(?:(?:cha|bố|ba)\s+(?:mẹ|má)|cha|bố|mẹ|vợ|chồng)\s*[:：]|"
+    rf"(?:parents|father|mother|wife|husband|spouse)\s*[:：]\s*(?=(?-i:[{_UPPER}])|$)|"
     r"(?:ba|má|con|anh|chị|em|son|daughter|brother|sister)(?:\s+(?:trai|gái|ruột))?\s*[:：]\s*"
     rf"(?=(?-i:[{_UPPER}])\w*\s+(?-i:[{_UPPER}])))"
 )
 # A citizen's identity number, whatever its label: twelve digits after the province code.
 _IDENTITY_NUMBER = r"(?<![\w.,/-])0[0-9]{2}(?:[ .]?[0-9]{3}){3}(?![\w/-]|[.,][0-9])"
+# "3-12 years old" are the ages of the people served.
+_YEARS_OLD = r"(?<![-–—][0-9]\s)(?<![-–—][0-9]{2}\s)years?[\s-]old"
 # What a sentence about oneself says instead of a label: "sinh năm 1995, quê ở Nam Định, đã kết
 # hôn", "a 31-year-old married accountant".
 _PRIVATE_STATEMENT = (
@@ -274,12 +282,16 @@ _PRIVATE_STATEMENT = (
     r"(?:tôi|em|mình)\s+tên|đã\s+(?:kết hôn|lập gia đình|có\s+(?:gia đình|vợ|chồng|con))|"
     r"chưa\s+kết hôn|độc thân|(?:(?:cư\s+)?trú|ngụ)\s+(?:ở|tại)|cao\s+1m[0-9]{2}|"
     r"ly hôn|(?:theo\s+)?đạo\s+(?:phật|thiên chúa|tin lành|công giáo)|phật giáo|sống\s+(?:ở|tại)|"
-    r"born|years?[\s-]old|married|divorced|status\s*[:：]\s*single|living\s+in|my\s+name|"
-    # An account in the candidate's name; in a career section it may be a channel they run.
-    r"(?:facebook|fb|zalo|skype|linkedin|telegram|viber)\s*[:：]|(?:facebook|fb|linkedin)\.com/)"
+    rf"born|{_YEARS_OLD}|married|divorced|status\s*[:：]\s*single|living\s+in|my\s+name)"
+    r"(?:(?<=\W)|(?!\w))"
 )
-_ABOUT_ONESELF = rf"{_PRIVATE_STATEMENT}(?:(?<=\W)|(?!\w))"
-_PRIVATE = re.compile(rf"\b(?:{_PRIVATE_TERM}(?!\w)|{_ABOUT_ONESELF})", re.IGNORECASE)
+# An account in the candidate's name; in a career section it may be a channel they run.
+_OWN_ACCOUNT = (
+    r"(?:(?:facebook|fb|zalo|skype|linkedin|telegram|viber)\s*[:：]|(?:facebook|fb|linkedin)\.com/)"
+)
+_PRIVATE = re.compile(
+    rf"\b(?:{_PRIVATE_TERM}(?!\w)|{_PRIVATE_STATEMENT}|{_OWN_ACCOUNT})", re.IGNORECASE
+)
 _LABEL_PREFIX = (
     r"(?:(?:số|thẻ|độ|nơi|hiện|hiện đang|tình trạng|trạng thái|ngày tháng|current|home|permanent|"
     r"mailing|present|contact|correspondence|full|my)\s+)?"
@@ -333,26 +345,45 @@ _PRIVATE_FIELD = re.compile(
 )
 # What the lines above the first heading give about the candidate without any label: "Nữ",
 # "Nam, 12/03/1995", "Số 45 Ngõ 102 Trường Chinh, Đống Đa".
-_PLACE_WORD = (
-    r"(?:phường|quận|huyện|xã|thị trấn|thị xã|thôn|ấp|khu phố|tổ dân phố|ngõ|ngách|hẻm|đường|phố|"
-    r"district|ward|street)"
+_NAMED_PLACE = (
+    r"(?:(?:phường|quận|huyện|xã|thị trấn|thị xã|thôn|ấp|xóm|khu phố|tổ dân phố|ngõ|ngách|hẻm|"
+    r"đường|phố|chung cư|căn hộ|khu dân cư|kdc|khu đô thị)"
+    rf"\s+(?:[0-9]|(?-i:[{_UPPER}])).*|"
+    # What also opens a job title names a place by its number only: "Tổ 12", "Lô B2", "Ward 5"
+    # but "Tổ Trưởng Sản Xuất", "Ward Nurse".
+    r"(?:tổ|lô|khóm|block|flat|district|ward|street)\s+[a-z]{0,2}[0-9].*)"
 )
-_NAMED_PLACE = rf"{_PLACE_WORD}\s+(?:[0-9]|(?-i:[{_UPPER}])).*"
 _HOUSE_NUMBER = (
+    # A level of a language and "3D" are no house: "N2 Tiếng Nhật", "3D Artist".
+    r"(?![23]d\s|(?:[abc][12]|n[1-5])\s+(?:tiếng|english|japanese|chinese|korean|french|german)\b)"
     r"(?:(?:số(?:\s+nhà)?|nhà(?:\s+số)?)\s+)?[a-z]?[0-9]{1,4}[a-z]?(?:/[0-9]{1,4}[a-z]?)*"
+)
+# The day and the month of a full date, and what stands between them and its year.
+_DAY_AND_MONTH = (
+    rf"(?:(?:[0-9]{{1,2}}{_DATE_JOIN}){{2}}|ngày\s?[0-9]{{1,2}}\stháng\s?[0-9]{{1,2}}\snăm\s|"
+    rf"{_MONTH_NAME}\.?\s{_DAY},?\s|{_DAY}\s{_MONTH_NAME}[.,]?\s)"
 )
 _PERSONAL_DETAIL = (
     rf"(?:(?:nam|nữ|male|female)\b\W*(?:(?:[0-9]{{1,2}}{_DATE_JOIN}){{0,2}}{_YEAR}\W*)?|"
-    rf"(?:[0-9]{{1,2}}{_DATE_JOIN}){{2}}{_YEAR}\W*|{_NAMED_PLACE}|"
+    rf"{_NAMED_PLACE}|"
     # "P.302 CT1, …", "KP. 3, …"; "số nhà" names an address by itself.
-    r"(?:P|KP|Q|F)\.?\s?[0-9][^,]*,.*|số\s+nhà\s+[0-9].*|"
+    r"(?:P|KP|Q|F)\.?\s?[0-9]+[a-z]?\s*(?:,|(?:CT[0-9]|block|tòa|toà|nhà|chung cư)).*|"
+    r"số\s+nhà\s+[0-9].*|"
     rf"{_HOUSE_NUMBER}(?:\s*,\s*|\s+){_NAMED_PLACE})"
 )
-# A side column may put them under its languages too.
-_SIDE_DETAIL = re.compile(rf"\W*{_PERSONAL_DETAIL}|(?:.*\W)?{_ABOUT_ONESELF}.*", re.IGNORECASE)
+# A side column may put them under its languages, which share their section with certificates: a
+# date of 2010 or later is that of one, and a statement about oneself opens its line.
+_SIDE_DETAIL = re.compile(
+    rf"\W*(?:{_PERSONAL_DETAIL}|{_DAY_AND_MONTH}(?:19[0-9]{{2}}|200[0-9])\W*|"
+    r"(?:(?:tôi|em|mình|i|am|hiện|hiện tại|hiện nay|đang|nam|nữ|tình trạng|tín ngưỡng|[0-9]{1,2})"
+    rf"\W+){{0,4}}{_PRIVATE_STATEMENT}.*|"
+    rf"(?:https?://)?(?:www\.)?{_OWN_ACCOUNT}(?!.*\b(?:certifi|chứng chỉ|khóa học|course)).*)",
+    re.IGNORECASE,
+)
 # On the opening lines a lone year is one of birth, and a number before a name that of a house.
 _OPENING_DETAIL = re.compile(
-    rf"\W*(?:{_PERSONAL_DETAIL}|(?:[0-9]{{1,2}}{_DATE_JOIN})?{_YEAR}\W*|"
+    rf"\W*(?:(?:hiện\s+)?(?:đang\s+)?ở\s+)?(?:{_PERSONAL_DETAIL}|{_DAY_AND_MONTH}{_YEAR}\W*|"
+    rf"(?:[ns]n\s*[:：]?\s*)?(?:[0-9]{{1,2}}{_DATE_JOIN})?{_YEAR}\W*|"
     rf"{_HOUSE_NUMBER}(?:\s*,\s*|\s+)(?!{_TIME_UNIT}\b)(?-i:[{_UPPER}])[^,]*,.*)",
     re.IGNORECASE,
 )
@@ -403,6 +434,9 @@ _OPENING_DENIAL = re.compile(
     re.I,
 )
 _CLOSING_DENIAL = re.compile(_WORK_DENIED, re.I)
+# A denial of the work that ends its line says nothing yet of what was not done: "Chưa có kinh
+# nghiệm" over "- Python". "Kho không có hàng tồn" is complete.
+_OPEN_DENIAL = re.compile(rf"{_WORK_DENIED}(?:\s+(?:kinh nghiệm|làm việc|experience))*\W*$", re.I)
 # A clause whose object stands on the next line: "Chưa có kinh nghiệm với" over "- Python".
 _OPEN_END = re.compile(r"\b(?:với|về|trong|bằng|with|in|of|on|for)\W*$", re.I)
 _UNCONFIRMED_PREDICATE = (
@@ -569,11 +603,13 @@ _REFEREE_LABEL = re.compile(
     r"tham (?:khảo|chiếu)\s*[:：]\s*$)",
     re.IGNORECASE,
 )
-# A line about a job under somebody's contact details: its title, its duties, or a duty with a
-# bullet, whose second word is no capitalized name ("- Lập báo cáo", not "- Lê Văn Nam").
+# A line about a job under somebody's contact details: its employer, its title, its duties, or a
+# duty with a bullet, whose second word is no capitalized name ("- Lập báo cáo", not "- Lê Văn
+# Nam").
 _JOB_DETAIL = re.compile(
     r"\W*(?:chức vụ|chức danh|vị trí|công việc|nhiệm vụ|mô tả|trách nhiệm|thành tích|lý do|"
     r"position|job title|duties|responsibilities|achievements|reason)\b[^:]{0,24}:|"
+    rf"(?:công ty|cty|tập đoàn|ngân hàng|bệnh viện|nhà máy|trường)\s+(?-i:[{_UPPER}])|"
     rf"[-–•*·+]\s*[^\W\d]+\s+(?-i:(?=[^\W\d_])[^{_UPPER}])",
     re.IGNORECASE,
 )
@@ -651,9 +687,12 @@ _BULLETS = "-–—−+*•·‣▪▫◦●○■□✓✔➢➤►»>\uf0b7\uf
 _LIST_ITEM_PREFIX = re.compile(
     rf"(?:(?:[0-9]{{1,2}}|[a-z])[.)]\s+|[{re.escape(_BULLETS)}]\s*(?=[^\W\d]))", re.IGNORECASE
 )
-# Years at school in the table of one's life of an official form; an intern has a job.
+# Years at school in the table of one's life of an official form; an intern has a job, and so has
+# a student who works beside the studies.
 _PUPIL = re.compile(
-    r"\W*(?:học sinh|sinh viên(?!\s+thực tập)|học (?:tại|ở|trường|lớp|phổ thông))\b", re.IGNORECASE
+    r"\W*(?:học sinh|sinh viên(?!\s+(?:thực tập|làm|bán thời gian|part))|"
+    r"học (?:tại|ở|trường|lớp|phổ thông))\b",
+    re.IGNORECASE,
 )
 # The bracket of "a) Lập báo cáo" closes nothing.
 _ENUMERATION = re.compile(r"(?:[0-9]{1,2}|[a-z]|[ivx]{1,4})\)\s", re.IGNORECASE)
@@ -838,8 +877,9 @@ def _heading_title(text: str, capitals: bool, content: bool) -> tuple[str, bool]
         return None
     if title in _LABEL:
         return _LABEL[title], True
-    # "KINH NGHIỆM TÌNH NGUYỆN": experience of something done beside a job.
-    if (_STANDALONE | _LABEL).get(title.removeprefix("kinh nghiệm ")) == "projects":
+    # "KINH NGHIỆM TÌNH NGUYỆN": experience of something done beside a job. Projects are the work
+    # of an engineer: "KINH NGHIỆM DỰ ÁN".
+    if _LABEL.get(title.removeprefix("kinh nghiệm ")) == "projects":
         return "projects", True
     if _TRADE_EXPERIENCE.fullmatch(title):
         return "work", True
@@ -873,8 +913,11 @@ def _heading(line: str) -> _Heading | None:
         parts = [matched["title"]]
         first = _heading_title(parts[0], capitals, content)
     if first is None and not content and (note := _HEADING_NOTE.search(matched["title"])):
-        # The note is read as the first content of the section: it may hold a phone number.
+        # The note is read as the first content of the section: it may hold a phone number. The
+        # years of the whole section ("(2012 – 2025)") are no job.
         titled = _heading(line[: matched.start("title") + note.start()])
+        if titled and _PERIOD.search(note.group()):
+            titled = titled._replace(offset=len(line))
         return titled and titled._replace(colon=matched["colon"] is not None, label=True)
     if first is None:
         return None
@@ -1017,8 +1060,13 @@ def _date_part(source: str, day_first: bool | None) -> DatePart:
     if lowered in OPEN_DATES:
         return DatePart(source=source, precision="open")
     numbers = [int(number) for number in re.findall(r"[0-9]+", source)]
-    if lowered[:3] in _MONTHS:
-        numbers.append(_MONTHS.index(lowered[:3]) + 1)
+    if named := re.search(_MONTH_NAME, source, re.IGNORECASE):
+        *day_of_month, year_number = numbers
+        numbers = [
+            year_number,
+            _MONTHS.index(named.group()[:3].casefold()) + 1,
+            *day_of_month,
+        ]
     elif len(numbers) > 1 and not re.match(r"[0-9]{4}", source):
         numbers.reverse()
         if len(numbers) == 3:
@@ -1732,7 +1780,7 @@ def _wrapped_context_lines(
             previous_open = (
                 dangling_list
                 or _OPEN_END.search(last) is not None
-                or _CLOSING_DENIAL.search(last) is not None
+                or _OPEN_DENIAL.search(last) is not None
             )
             previous_ends_in_choice = ends_in_choice
             carries_inherited_scope = inherits_qualifier and last_start == 0
@@ -1808,7 +1856,11 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                         )
                     ]
                 else:
-                    job_detail = section in _CAREER_SECTIONS and _JOB_DETAIL.match(line)
+                    job_detail = (
+                        section in _CAREER_SECTIONS
+                        and _JOB_DETAIL.match(line)
+                        and not names_somebody(line)
+                    )
                     found, private_field, contact_field = _line_assertions(
                         line,
                         "contact"

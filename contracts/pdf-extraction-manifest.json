@@ -23,13 +23,14 @@
     "source": {
       "cv_api.pdf_validation": "be10adfb3b52750f8056ec1abe92f29de30551ef86c72c949c13651f96024a18",
       "cv_worker.contact_values": "a02a5deb2794ebffec47cc42738473c39a6f4c328e412f1897af3bd967a45e9c",
-      "cv_worker.pdf_extract": "4bf5c17810a8b7b453414c43511ee59337bbe158260cf2678b2d128a07ba5cca",
-      "cv_worker.pdf_normalization": "3e29058d4f21eb65717f7c178e030aa4b83962f61617d419b620c1e096edf8fd",
-      "cv_worker.pdf_ontology": "215d19c5c8549d270fe0a35841a1dc04219c096746750f369bd9c403d9820b4d",
-      "cv_worker.pdf_text": "cf5c589e1dac05e03c5b3197254a7cb23ed3593859f6c97a7f637c1e368ea000"
+      "cv_worker.pdf_extract": "66de492e9f4419de2789499b980e075c2e41a85bd61a9cf4fd232d8b8295b9e5",
+      "cv_worker.pdf_normalization": "f90dd1df50a57a54bddead5a06ab766c24c36e8a3cf4ec4690a7efefb1eeca96",
+      "cv_worker.pdf_ontology": "fa52b237c4c9509cbf3598f00b73d5ffb899dd4831fdeb3ec605c37cb5eef3a9",
+      "cv_worker.pdf_text": "cf5c589e1dac05e03c5b3197254a7cb23ed3593859f6c97a7f637c1e368ea000",
+      "cv_worker.person_names": "be17f6ada584c1ad16e55ad68417dcd4ca52ad5c67e7b94800fee8996951758f"
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "d2e6720bc6d11b9abe622cd8fa225e70eeff242059c507af092eca8e0859a131",
+  "test_profile_definition_sha256": "e7054d70b5ec07e0536176ae19170bde0d12231134ef3b2c600ed6dc35334841",
   "verification_profile": "test"
 }

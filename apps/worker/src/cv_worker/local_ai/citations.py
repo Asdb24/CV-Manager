@@ -184,21 +184,25 @@ def headline_names(pages: Sequence[str]) -> list[str]:
     return opening_names(pages[0]) if pages else []
 
 
-def without_name(pages: Sequence[str]) -> list[str]:
-    """The pages with every occurrence of the headline name (headline_names, any case) replaced
-    by the marker, as AI 1 reads them. Quotes are still located in the pages as given, never
-    over a hidden part (unread_spans)."""
-    out = list(pages)
-    for name in headline_names(pages):
-        out = [hide_name(page, name) for page in out]
-    return out
+def without_name(pages: Sequence[str], known: Sequence[str] = ()) -> list[str]:
+    """The pages with every occurrence of the headline name (headline_names, any case), and of
+    the names known otherwise, replaced by the marker, as AI 1 reads them. Quotes are still
+    located in the pages as given, never over a hidden part (unread_spans)."""
+    names = [*headline_names(pages), *known]
+    return [hide_names(page, names) for page in pages]
 
 
-def hide_name(text: str, name: str) -> str:
-    """The text with every occurrence of the name (name_spans) replaced by the marker."""
-    for start, end in reversed(name_spans(text, name)):
-        text = text[:start] + REDACTED + text[end:]
-    return text
+def hide_names(text: str, names: Sequence[str]) -> str:
+    """The text with every occurrence of the names (name_spans) replaced by the marker. All are
+    looked for in the text as given: a name may be a part of another one."""
+    found = sorted({span for name in names for span in name_spans(text, name)})
+    parts: list[str] = []
+    last = 0
+    for start, end in found:
+        if start >= last:
+            parts += [text[last:start], REDACTED]
+        last = max(last, end)
+    return "".join([*parts, text[last:]])
 
 
 # Labels of a line that states a personal attribute AI 1 must neither use nor mention: photo,
@@ -281,10 +285,11 @@ def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
     return out
 
 
-def as_ai1_reads(pages: Sequence[str]) -> list[str]:
+def as_ai1_reads(pages: Sequence[str], known_names: Sequence[str] = ()) -> list[str]:
     """The redacted pages as AI 1 reads them: without the name heading (without_name) and
-    without the values of personal attribute lines (without_attributes)."""
-    return without_attributes(without_name(pages))
+    without the values of personal attribute lines (without_attributes). The blind view also
+    hides the names staff know (known_names)."""
+    return without_attributes(without_name(pages, known_names))
 
 
 def normalize(text: str) -> str:

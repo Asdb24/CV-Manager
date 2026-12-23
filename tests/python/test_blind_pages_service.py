@@ -17,7 +17,7 @@ from cv_api.blind import BlindPages
 from cv_api.integrity import ERRORS, IntegritySignals
 from cv_foundation.settings import Component, Profile, Resources, load_settings
 from cv_worker.local_ai.ai1 import EvaluationInput, ai1_cv_message
-from cv_worker.local_ai.citations import REDACTED
+from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
 from cv_worker.local_ai.prompts import neutralized
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
 from cv_worker.pdf_text import Page
@@ -182,21 +182,21 @@ def test_the_api_serves_one_read_of_the_blind_pages() -> None:
 
 
 def test_a_name_recorded_with_a_note_is_hidden_without_it_too() -> None:
-    from cv_api.blind import without_known_name
+    from cv_api.blind import known_names
 
     pages = ["Trưởng nhóm: LÊ THỊ HỒNG NHUNG\nNgười viết: Lê Thị Hồng Nhung (hư cấu)"]
-    out = without_known_name(pages, "Lê Thị Hồng Nhung (hư cấu)")
+    out = as_ai1_reads(pages, known_names("Lê Thị Hồng Nhung (hư cấu)"))
     assert out == [f"Trưởng nhóm: {REDACTED}\nNgười viết: {REDACTED}"]
 
 
 def test_a_name_is_hidden_where_it_is_written_without_its_marks() -> None:
-    from cv_api.blind import without_known_name
+    from cv_api.blind import known_names
 
     pages = ["Le Thi Hong Nhung | LE THI HONG NHUNG | Lê Thị Hồng Nhungg | Le Thi Hong"]
-    out = without_known_name(pages, "Lê Thị Hồng Nhung")
+    out = as_ai1_reads(pages, known_names("Lê Thị Hồng Nhung"))
     assert out == [f"{REDACTED} | {REDACTED} | Lê Thị Hồng Nhungg | Le Thi Hong"]
     # A name of one word is also an ordinary word without its marks.
-    assert without_known_name(["Đó là Lê, le lói"], "Lê") == [f"Đó là {REDACTED}, le lói"]
+    assert as_ai1_reads(["Đó là Lê, le lói"], known_names("Lê")) == [f"Đó là {REDACTED}, le lói"]
 
 
 @pytest.mark.parametrize(
@@ -214,6 +214,22 @@ def test_the_name_is_told_by_its_marks_as_in_the_client(
     recorded: str, line: str, shown: str
 ) -> None:
     """The same cases as tests/blind-view.mjs: the desktop client hides the name in quotes."""
-    from cv_api.blind import without_known_name
+    from cv_api.blind import known_names
 
-    assert without_known_name([line], recorded) == [shown]
+    assert as_ai1_reads([line], known_names(recorded)) == [shown]
+
+
+@pytest.mark.parametrize(
+    ("opening", "recorded"),
+    [
+        ("NGUYỄN HOÀNG BẢO TRÂN", "Bảo Trân"),
+        ("NGUYỄN VĂN AN", "An"),
+        ("NGUYỄN THỊ", "Nguyễn Thị Mỹ Hạnh"),
+    ],
+)
+def test_the_whole_name_is_hidden_when_the_recorded_one_is_only_a_part(
+    opening: str, recorded: str
+) -> None:
+    from cv_api.blind import known_names
+
+    assert as_ai1_reads([f"{opening}\nKế toán"], known_names(recorded)) == [f"{REDACTED}\nKế toán"]
