@@ -1730,6 +1730,13 @@ def test_the_job_after_a_referee_is_read_when_its_dates_come_last(details: tuple
         "12 Trần Phú, đường số 5",
         "12 Lạc Long Quân, hà nội",
         "12 Main st., Boston",
+        "45 Đại lộ Bình Dương, Thủ Dầu Một",
+        "Số 7 Khu tập thể Thanh Xuân Bắc, Thanh Xuân, Hà Nội",
+        "20 Cách mạng tháng 8, Quận 3",
+        "24 Tòa nhà CT1, Mỹ Đình, Hà Nội",
+        "45 Lê lợi, Quận 1, TP.HCM",
+        "12 Nguyễn Trãi, thanh xuân, hà nội",
+        "15 Võ Văn Tần, tầng 3, Quận 3",
     ],
 )
 def test_an_opening_address_in_other_wordings_is_hidden(line: str) -> None:
@@ -1741,6 +1748,8 @@ def test_an_opening_address_in_other_wordings_is_hidden(line: str) -> None:
     [
         ("Mục tiêu nghề nghiệp", "Trở thành kế toán trưởng", "Học vấn", "ĐH Kinh tế"),
         ("Kỹ năng", "Excel", "Chứng chỉ", "MOS Excel"),
+        ("0901 234 567", "an@example.com", "HỌC VẤN", "Đại học Thương mại", "2014 - 2018"),
+        ("KẾ TOÁN TRƯỞNG", "HỌC VẤN", "Đại học Thương mại"),
     ],
 )
 def test_a_name_below_a_side_column_is_hidden_and_proposed(column: tuple[str, ...]) -> None:
@@ -1761,6 +1770,12 @@ def test_a_name_below_a_side_column_is_hidden_and_proposed(column: tuple[str, ..
         "Con: Bé Na, 5 tuổi",
         "Má: Út Lan",
         "Ba: Thạch Sô Phia; Má: Danh Thị Út",
+        "Anh: Nông Văn Dũng, công nhân",
+        "Em: Thu Hà, sinh viên",
+        "Add: 12/3A đường số 7, Bình Tân",
+        "Add: 12-14 Láng Hạ, Ba Đình, Hà Nội",
+        "Add: 45 le loi, quan 1",
+        "Add: 12 ngo 45 Lang Ha, Ha Noi",
         "Sinh: 12 Mar 1995",
         "NS: 12 March 1995",
         "NS: 12 tháng 3 1995",
@@ -1798,6 +1813,48 @@ def test_a_duty_that_ends_in_a_denied_verb_leaves_the_next_job(duty: str) -> Non
 )
 def test_a_denied_degree_or_course_denies_its_dates(line: str, polarity: str) -> None:
     assert read("Học vấn", line).polarities("education")[0] == polarity
+
+
+def test_a_job_with_its_start_and_a_phone_is_read_after_a_referee() -> None:
+    referee = "Người liên hệ: Chị Lan - 0901 234 567"
+    job = ("Công ty TNHH Minh Phát", "Điện thoại: 028 3812 3456", "Vị trí: Kế toán", "Từ 01/2018")
+    got = read("Kinh nghiệm làm việc", BEFORE, referee, *job)
+    assert [withheld(line) for line in got.shown[2:]] == [True, False, True, False, False]
+
+
+def test_the_general_information_of_a_project_is_read() -> None:
+    lines = (
+        "Thông tin chung:",
+        "Hệ thống bán hàng cho 200 cửa hàng, dùng Python",
+        "Vai trò: backend",
+    )
+    assert read("Kinh nghiệm làm việc", BEFORE, *lines).shown[2:] == list(lines)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Không có việc làm, 01/2018 – 12/2022: do dịch bệnh",
+        "Chưa từng đi làm, 01/2018 – 12/2022: học đại học",
+        "Did not work, 01/2018 – 12/2022: full-time parent",
+    ],
+)
+def test_the_reason_for_not_working_is_no_work(line: str) -> None:
+    got = between_jobs(line)
+    assert got.timeline.work_months == 84
+    assert [note.code for note in got.timeline.notes] == ["GAP"]
+
+
+def test_a_denial_of_the_label_before_it_is_complete() -> None:
+    got = read("Kinh nghiệm làm việc", BEFORE, "Phần mềm MISA: chưa sử dụng", AFTER)
+    assert got.shown[3] == AFTER and got.timeline.work_months == 84
+    skills = read("Kỹ năng", "- Tiếng Trung: chưa biết", "- Python: 3 năm", "- SQL")
+    assert skills.polarities("skill") == ["asserted", "asserted"]
+
+
+@pytest.mark.parametrize("name", ["PHẠM NGỌC\nLUẬT", "NGUYEN MINH\nDIEN"])
+def test_a_given_name_that_is_also_a_trade_is_part_of_the_name(name: str) -> None:
+    assert guess_display_name(f"{name}\nKế toán") == name.replace("\n", " ").title()
 
 
 @pytest.mark.parametrize("value", ["đang cập nhật", "see above"])

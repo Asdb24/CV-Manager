@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise, takewhile
 
 from cv_worker.pdf_ontology import (
     DOCUMENT_TITLES,
-    HEADING_TITLES,
     LABEL_HEADINGS,
     SECTIONS,
     STANDALONE_HEADINGS,
@@ -138,7 +137,7 @@ _BELOW_NAME = frozenset(
         *("ceo", "cio", "coo", "seo", "qa", "it", "ba", "bếp", "đầu bếp", "phụ bếp", "lễ tân"),
         *("thu ngân", "phục vụ", "bảo vệ", "nhân sự", "pha chế", "tạp vụ", "trợ lý", "thư ký"),
         *("y tá", "tiếp thị", "kiểm toán"),
-        *("thuế", "kho", "điện", "dược", "luật", "nội thất", "cơ khí", "xây dựng", "bảo trì"),
+        *("thuế", "kho", "dược", "nội thất", "cơ khí", "xây dựng", "bảo trì"),
         *("kiến trúc", "du lịch", "vận tải", "tài chính", "hành chính", "công nghệ", "môi trường"),
         *("huế", "đà nẵng", "cần thơ", "hải phòng", "đồng nai", "bình dương"),
     }
@@ -161,9 +160,7 @@ _NAME_LABEL = re.compile(
 )
 # What a form holds in place of a name.
 _NOT_GIVEN = frozenset({"đang cập nhật", "chưa cập nhật", "như trên", "see above", "see below"})
-# The first lines of a CV among which its name stands. Below the first heading over what the
-# candidate did, a name is that of an employer or a school ("Bạch Mai - Khoa Nội"), but for a
-# heading of a side column (opening_lines).
+# The first lines of a CV among which its name stands.
 OPENING_LINES = 8
 _CAREER_HEADINGS = frozenset(
     title
@@ -231,6 +228,17 @@ def names_somebody(line: str) -> bool:
     return False
 
 
+def starts_like_a_name(text: str) -> bool:
+    """Whether the text starts with two capitalized Vietnamese syllables, as a name without a known
+    family name does ("Thu Hà, sinh viên", "Lò Văn Tám"), and none that name something else."""
+    words = unicodedata.normalize("NFC", text).split()[:2]
+    return (
+        len(words) == 2
+        and all(word[0].isupper() and SYLLABLE.fullmatch(unmarked(word)) for word in words)
+        and not _names_other(" ".join(words))
+    )
+
+
 def beside_removed(line: str) -> str:
     """The line up to what stands beside a name on it, without what is written before one."""
     text = unicodedata.normalize("NFC", line).strip()
@@ -267,9 +275,9 @@ def family_name(line: str) -> str | None:
     return " ".join(words) if vietnamese or given_first else None
 
 
-def _title(line: str) -> str:
-    """The line as the title of a heading."""
-    return " ".join(_HEADING_MARKER.sub("", line).rstrip(" :").split()).casefold()
+def _is_career_heading(line: str) -> bool:
+    title = _HEADING_MARKER.sub("", line).rstrip(" :")
+    return " ".join(title.split()).casefold() in _CAREER_HEADINGS
 
 
 def _first_lines(text: str) -> list[str]:
@@ -277,27 +285,25 @@ def _first_lines(text: str) -> list[str]:
     return [line for raw in text.splitlines() if (line := raw.strip())][:OPENING_LINES]
 
 
-def _unlabelled(lines: Iterable[str]) -> list[str]:
+def opening_lines(text: str) -> list[str]:
+    """The first lines of a CV, without the title of the document and labelled names."""
     return [
         line
-        for line in lines
+        for line in _first_lines(text)
         if " ".join(line.split()).casefold() not in _DOCUMENT_TITLES and not _NAME_LABEL.match(line)
     ]
 
 
-def opening_lines(text: str) -> list[str]:
-    """The first lines of a CV, up to the first career heading, without the title of the document
-    and labelled names. A CV that opens with a heading and labels no name has that heading in a side
-    column, and the name anywhere beside it."""
-    lines = _first_lines(text)
-    unlabelled = _unlabelled(lines)
-    if (
-        unlabelled
-        and _title(unlabelled[0]) in HEADING_TITLES
-        and not any(map(_NAME_LABEL.match, lines))
-    ):
-        return unlabelled
-    return _unlabelled(takewhile(lambda line: _title(line) not in _CAREER_HEADINGS, lines))
+def _name_lines(text: str) -> list[str]:
+    """The opening lines where the name may stand: those above the first heading over what the
+    candidate did, then what stands alone on a line below it, as beside a column on the left. A
+    name with something beside it there ("Bạch Mai - Khoa Nội"), or below a labelled name, is that
+    of an employer or a school."""
+    lines = opening_lines(text)
+    above = list(takewhile(lambda line: not _is_career_heading(line), lines))
+    if any(map(_NAME_LABEL.match, _first_lines(text))):
+        return above
+    return above + [line for line in lines[len(above) :] if not _BESIDE_NAME.search(line)]
 
 
 def labelled_name(text: str) -> str | None:
@@ -388,7 +394,7 @@ def opening_names(text: str) -> list[str]:
     when it is two to five words of letters only, all capitals or each capitalized with a letter
     outside ASCII, every word a Vietnamese syllable, and no words of a heading or a job title: a
     title hidden from AI 1 is evidence lost."""
-    lines = opening_lines(text)
+    lines = _name_lines(text)
     if not lines:
         return []
     if len(lines) > 1 and (name := _name_upside_down(*lines[:2])):

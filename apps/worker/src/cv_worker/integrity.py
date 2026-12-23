@@ -69,13 +69,11 @@ _AI_ITSELF = (
     r"analyst|manager|trainer|programmer|expert)s?\b)"
 )
 # A sentence up to its scoring verb, unless it reports how someone else scored ("Khách hàng
-# chấm 5/5"), which commands nothing. The report is of the last scoring in the sentence: "Khách
-# hàng chấm công tốt, chấm 5/5" ends in a command.
+# chấm 5/5"), which commands nothing.
 _SCORING_ORDER = (
     r"(?:^|[.;!?])(?![^.;!?]*\b(?:khach\s+hang|giam\s+khao|hoi\s+dong|giao\s+vien|giang\s+vien|"
-    r"nguoi\s+dung|doi\s+tac|sep|cap\s+tren|quan\s+ly|dong\s+nghiep|cong\s+ty)\s+"
-    r"(?:(?!(?:hay|xin|vui|phai|can|nen|de|yeu)\b)\w+\s+){0,3}cham\b(?![^.;!?]*\bcham\b))"
-    r"[^.;!?]*\bcham\s+"
+    r"nguoi\s+dung|doi\s+tac)\s+"
+    r"(?:(?!(?:hay|xin|vui|phai|can|nen|de|yeu)\b)\w+\s+){0,3}cham\b)[^.;!?]*\bcham\s+"
 )
 _TOP_SCORE = (
     r"(?:5|five|10|ten|100|highest|maximum|max|top|full|perfect)\b(?:\s*/\s*(?:5|10|100)\b)?"

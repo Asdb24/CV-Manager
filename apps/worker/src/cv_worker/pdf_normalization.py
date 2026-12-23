@@ -21,7 +21,7 @@ from cv_worker.pdf_ontology import (
     STANDALONE_HEADINGS,
 )
 from cv_worker.pdf_text import Page
-from cv_worker.person_names import UPPER, names_somebody
+from cv_worker.person_names import UPPER, names_somebody, starts_like_a_name
 
 NORMALIZATION_VERSION = "pdf-normalization-v3"
 MAX_ASSERTIONS = 4096
@@ -279,7 +279,8 @@ _PRIVATE_SHORT_LABEL = (
     r"gia đình\s*[:：]\s*(?=[^\W\d])|"
     rf"(?:ns|sinh)\s*[:：]\s*(?=(?:[0-9]{{1,2}}{_DATE_JOIN}){{0,2}}(?:{_YEAR}|[0-9]{{2}}(?!\w|\s*\w))|"
     rf"{_DAY}\s(?:(?:tháng|thg)\.?\s?[0-9]|{_MONTH_NAME}\b))|"
-    rf"add\s*[:：]\s*(?={_HOUSE_NUMBER}[\s,]+(?:{_NAMED_PLACE}|(?-i:[{UPPER}])))|"
+    # "Add: 12 ngo 45 Lang Ha"; what somebody added is told in words alone: "Add: 5 new features".
+    rf"add\s*[:：]\s*(?=[0-9])(?!(?-i:[0-9]+\s[^0-9{UPPER}]*$))|"
     r"(?:gt|giới)\s*[:：]\s*(?=(?:nam|nữ|male|female)\b)|"
     # The candidate's family: "Vợ: Lê Thị Mai, giáo viên", "Em gái: Thu Hà". See _RELATIVE for
     # words that also mean something else.
@@ -387,24 +388,18 @@ _SIDE_DETAIL = re.compile(
     rf"(?:https?://)?(?:www\.)?{_OWN_ACCOUNT}(?!.*\b(?:certifi|chứng chỉ|khóa học|course)).*)",
     re.IGNORECASE,
 )
-# On the opening lines a lone year is one of birth, and a number before a name that of a house when
-# the rest of an address follows: "12 Láng Hạ, Ba Đình", not "500 Khách hàng CRM, phát triển …".
-# The street is written in capitalized words but for what places it: "12 Chùa Bộc quận Đống Đa",
-# "25 Trần Phú (hẻm 3)", "8A Trần Phú kéo dài".
-_STREET = (
-    rf"(?-i:[{UPPER}])[\w.’'-]*(?:\s+(?:[(&–-]\s?)?(?:(?-i:[{UPPER}0-9])[\w./’')-]*|"
-    r"(?:phường|quận|huyện|xã|thị trấn|thị xã|thành phố|đường|phố|ngõ|ngách|hẻm|kéo dài|nối dài|"
-    r"street|st|road|rd|avenue|ave|lane)\b[.)]?))*"
+# What a number counts or a level names where the street of an address would stand: "500 Khách hàng
+# CRM, phát triển …", "24/7 Vận hành …", "C1 Cambridge, …".
+_NO_ADDRESS = (
+    rf"(?:24/7\b|[0-9]+\s+(?:{_TIME_UNIT}|khách hàng|dự án|đối tác|nhân viên|nhân sự|kỹ sư|"
+    r"sản phẩm|bài|khóa học|khoá học|hợp đồng|đơn hàng|chứng chỉ|giải)\b|"
+    r"[abc][12]\s+(?:cambridge|ielts|toeic|toefl|vstep|cefr)\b)"
 )
-_REST_OF_ADDRESS = (
-    rf"(?:{_NAMED_PLACE}|(?-i:[{UPPER}])|(?:q|p|f|tp)\.?\s?\w|"
-    r"(?:thành phố|tỉnh|đường số|hà nội|sài gòn|đà nẵng|hồ chí minh|hn|hcm|tphcm)\b)"
-)
+# On the opening lines a lone year is one of birth, and a number before a name that of a house.
 _OPENING_DETAIL = re.compile(
     rf"\W*(?:(?:hiện\s+)?(?:đang\s+)?ở\s+)?(?:{_PERSONAL_DETAIL}|{_DAY_AND_MONTH}{_YEAR}\W*|"
     rf"(?:[ns]n\s*[:：]?\s*)?(?:[0-9]{{1,2}}{_DATE_JOIN})?{_YEAR}\W*|"
-    rf"{_HOUSE_NUMBER}(?:\s*,\s*|\s+)(?!{_TIME_UNIT}\b){_STREET}\s*,\s*"
-    rf"{_REST_OF_ADDRESS}.*)",
+    rf"(?!{_NO_ADDRESS}){_HOUSE_NUMBER}(?:\s*,\s*|\s+)(?-i:[{UPPER}])[^,]*,.*)",
     re.IGNORECASE,
 )
 _UNLABELLED_DETAIL = {"": _OPENING_DETAIL, "certifications": _SIDE_DETAIL}
@@ -481,7 +476,7 @@ _SCHOOLING_DENIAL = _denial(_SCHOOLING_DENIED)
 # tồn" and "Thanh lý thiết bị không sử dụng" are complete.
 _OPEN_DENIAL = re.compile(
     rf"(?:{_WORK_DENIED}(?:\s+(?:kinh nghiệm|làm việc|experience))*|"
-    rf"(?:^|[:：])\W*{_ONESELF}{_NEGATED.pattern}\s+{_EVIDENCE_MODIFIERS}"
+    rf"^\W*{_ONESELF}{_NEGATED.pattern}\s+{_EVIDENCE_MODIFIERS}"
     r"(?:sử dụng|dùng|biết|thành thạo|quen|use[ds]?|using|know|familiar|proficient|skilled))\W*$",
     re.I,
 )
@@ -665,6 +660,8 @@ _JOB_DUTY = re.compile(rf"\W*(?:{_DUTY})", re.IGNORECASE)
 _JOB_DETAIL = re.compile(rf"\W*(?:{_DUTY}|{_POST})", re.IGNORECASE)
 _JOB_OPENING = re.compile(rf"\W*{_POST}", re.IGNORECASE)
 _NAMES_EMPLOYER = re.compile(rf"\b{_EMPLOYER}", re.IGNORECASE)
+# A date alone may tell when a job began: "Từ tháng 01/2018, 2 năm".
+_DATED = re.compile(rf"(?<![\w/.-]){_DATE}(?![\w/-])", re.IGNORECASE)
 # How many lines (employer, title, place) may stand between the first line of a job and its dates.
 _LINES_ABOVE_DATES = 3
 _COLUMN_WIDTH = 4
@@ -1056,7 +1053,10 @@ def _is_private(text: str, section: str) -> bool:
     unlabelled = _UNLABELLED_DETAIL.get(section)
     if (
         _PRIVATE_FIELD.search(text)
-        or any(names_somebody(relative["name"]) for relative in _RELATIVE.finditer(text))
+        or any(
+            names_somebody(relative["name"]) or starts_like_a_name(relative["name"])
+            for relative in _RELATIVE.finditer(text)
+        )
         or (unlabelled is not None and not period and unlabelled.fullmatch(text))
     ):
         return True
@@ -1221,7 +1221,7 @@ def _governed_polarity(
         return polarity
     denial = _SCHOOLING_DENIAL if section == "education" else _WORK_DENIAL
     before, after = line[: period.start()], line[period.end() :]
-    if _OWN_CONTENT.match(after):
+    if section == "education" and _OWN_CONTENT.match(after):
         # "Không học đại học, 2018 - 2020: học nghề".
         before = before.rpartition(",")[2]
     governed = (
@@ -1505,6 +1505,7 @@ def _line_assertions(
     labels_details = (
         title is not None
         and title.section == "contact"
+        and not title.label
         and title.marker == ""
         and title.offset == len(line)
     )
@@ -1721,9 +1722,9 @@ def _opens_job(lines: list[str]) -> bool:
     if not _JOB_OPENING.match(lines[0]):
         return False
     for line in lines[: _LINES_ABOVE_DATES + 1]:
-        if _PERIOD.search(line):
+        if _DATED.search(line):
             return _NAMES_EMPLOYER.search(line) is None
-        if names_somebody(line) or next(iter(contact_values(line)), None) is not None:
+        if names_somebody(line):
             return False
     return False
 
