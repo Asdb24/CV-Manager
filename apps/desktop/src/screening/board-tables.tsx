@@ -250,11 +250,12 @@ export function PendingTable({
   rows,
   runVersion,
   partialRule,
-  rerunning,
+  working,
   onRerun,
-  onReread,
+  onRead,
   canWrite,
   autoQueue,
+  intakeActive,
   failures,
   changes,
   sourceTitle,
@@ -263,12 +264,15 @@ export function PendingTable({
   rows: BoardRow[];
   runVersion: number;
   partialRule: PartialRule;
-  rerunning: string | null;
+  /** The application whose CV or AI run is being asked for. */
+  working: string | null;
   onRerun: (row: BoardRow) => void;
-  /** The rescore queue reads this row's CV again (it set the row aside). */
-  onReread: (row: BoardRow) => void;
+  onRead: (row: BoardRow) => void;
   canWrite: boolean;
+  /** The rescore queue reads the CVs and asks the AI, except for the rows it set aside. */
   autoQueue: boolean;
+  /** CVs being added to this run are read and sent to the AI one after another. */
+  intakeActive: boolean;
   failures: ReadonlyMap<string, string>;
   changes: Map<string, RankChange> | null;
   /** When the board was last read: a running step's elapsed time counts to it. */
@@ -329,16 +333,22 @@ export function PendingTable({
           </TableRow>
           {group.map((row) => {
             const failure = failures.get(row.application_id);
-            const failed = canWrite && row.ai_job?.state === "failed";
-            const ask =
+            // Nothing else will take this row on: its next step is the staff's.
+            const byHand =
               canWrite &&
-              needsRunAi(row) &&
-              (failure !== undefined ||
-                (!autoQueue && !row.rubric_matches_run));
-            const reread =
-              canWrite &&
-              failure !== undefined &&
-              (awaitsReading(row) || row.document.extraction === "failed");
+              (failure !== undefined || (!autoQueue && !intakeActive));
+            const unread =
+              awaitsReading(row) || row.document.extraction === "failed";
+            const failed =
+              canWrite && !unread && row.ai_job?.state === "failed";
+            const ask = byHand && needsRunAi(row);
+            // The queue reads a CV once; after a failed reading it waits for staff too.
+            const read =
+              unread &&
+              (byHand ||
+                (canWrite &&
+                  !intakeActive &&
+                  row.document.extraction === "failed"));
             const name = candidateName(row, blindOn, "ứng viên");
             const change = changes?.get(row.application_id);
             return (
@@ -388,7 +398,7 @@ export function PendingTable({
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={rerunning !== null}
+                        disabled={working !== null}
                         aria-label={
                           failed
                             ? `Chạy lại AI cho hồ sơ của ${name}`
@@ -398,24 +408,27 @@ export function PendingTable({
                           onRerun(row);
                         }}
                       >
-                        {rerunning === row.application_id
+                        {working === row.application_id
                           ? "Đang gửi…"
                           : failed
                             ? "Chạy lại AI"
                             : "Chạy AI theo bộ tiêu chí này"}
                       </Button>
                     )}
-                    {reread && (
+                    {read && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={working !== null}
                         aria-label={`Đọc lại CV của ${name}`}
                         onClick={() => {
-                          onReread(row);
+                          onRead(row);
                         }}
                       >
-                        Đọc lại CV
+                        {working === row.application_id
+                          ? "Đang đọc…"
+                          : "Đọc lại CV"}
                       </Button>
                     )}
                     <OpenReview row={row} />

@@ -330,3 +330,46 @@ test("the notice before scoring is numbered only by the CV the screen shows", ()
   for (const count of [null, 0])
     assert.equal(unreviewedText(count), "CV có dữ kiện chưa được duyệt.");
 });
+
+test("the level cap compares facts without their case as the server does, PDF ligatures too", () => {
+  const c = context({
+    facts: [
+      {
+        ...fact("w-lig", "job_text"),
+        quote: "Xây dựng Work\uFB02ow và Pro\uFB01le",
+      },
+      {
+        ...fact("w-ascii", "job_text"),
+        document_id: "doc-2",
+        quote: "xây dựng workflow và profile",
+      },
+      {
+        ...fact("w-sharp", "work_period"),
+        quote: "Gro\u00DFprojekt 2024",
+      },
+      {
+        ...fact("w-ss", "work_period"),
+        document_id: "doc-2",
+        quote: "GROSSPROJEKT 2024",
+      },
+      {
+        ...fact("w-sigma", "work_period"),
+        quote: "\u03C3\u03C2",
+      },
+      {
+        ...fact("w-sigma-eq", "work_period"),
+        document_id: "doc-2",
+        quote: "\u03A3\u03A3",
+      },
+    ],
+  });
+  assert.equal(levelCap(c, ["w-lig", "w-ascii"]), 3);
+  assert.match(
+    capText(c, ["w-lig", "w-ascii"]),
+    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+  );
+  assert.equal(levelCap(c, ["w-sharp", "w-ss"]), 3);
+  assert.equal(levelCap(c, ["w-sigma", "w-sigma-eq"]), 3);
+  // Two genuinely distinct experience statements still unlock level 4.
+  assert.equal(levelCap(c, ["w-lig", "w-sharp"]), 4);
+});

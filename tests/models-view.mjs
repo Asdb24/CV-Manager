@@ -325,3 +325,14 @@ test("the calls and events go through the shell", async () => {
     delete globalThis.__TAURI__;
   }
 });
+
+test("every failure of the shell's calls and of the model commands has a sentence", () => {
+  for (const code of [
+    "MODELS_FORBIDDEN",
+    "MODELS_UNAVAILABLE",
+    "MODELS_FAILED",
+    "PAYLOAD_INCOMPLETE",
+    "INTERNAL_ERROR",
+  ])
+    assert.doesNotMatch(modelMessage(code), /[A-Z_]{4,}/u, code);
+});

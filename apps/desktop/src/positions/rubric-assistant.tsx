@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   Definition,
@@ -159,7 +160,9 @@ export function RubricAssistant({
   onApply: (definition: Definition, result: RubricDraftResult) => void;
 }) {
   const idPrefix = useId();
-  const [jdId, setJdId] = useState(defaultJdId);
+  // Until staff pick one, the position's current description, also one written after this opened.
+  const [pickedJdId, setPickedJdId] = useState("");
+  const jdId = pickedJdId || defaultJdId;
   const [sourceIds, setSourceIds] = useState<string[]>(() =>
     sources
       .filter((source) => source.status === "approved")
@@ -225,7 +228,7 @@ export function RubricAssistant({
             ),
           );
           if (state.state !== "queued" && state.state !== "running") return;
-        } else if (result.response.status < 500) {
+        } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
           const error = failure(result.error);
           setTurns((old) =>
@@ -330,7 +333,7 @@ export function RubricAssistant({
             <Select
               value={jdId}
               disabled={disabled || turns.length > 0}
-              onValueChange={setJdId}
+              onValueChange={setPickedJdId}
             >
               <SelectTrigger id={`${idPrefix}-jd`}>
                 <SelectValue placeholder="Chọn một bản JD" />

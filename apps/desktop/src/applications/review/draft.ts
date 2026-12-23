@@ -77,6 +77,11 @@ export function unreviewedText(shownFacts: number | null): string {
     : "CV có dữ kiện chưa được duyệt.";
 }
 
+/** A text without its case, as Python's `casefold` leaves it: a PDF's "ﬂ" is "fl", "ß" is "ss". */
+function caseless(text: string): string {
+  return text.toUpperCase().toLowerCase();
+}
+
 /** What a fact says, whichever upload or line it was read from; mirrors the server's
  * `EvidenceFact.statement`. */
 function statement(fact: Fact): string {
@@ -86,7 +91,7 @@ function statement(fact: Fact): string {
     fact.alias,
     text === null
       ? fact.review_id
-      : text.normalize("NFC").toLowerCase().trim().replace(/\s+/gu, " "),
+      : caseless(text.normalize("NFC")).trim().replace(/\s+/gu, " "),
   ]);
 }
 

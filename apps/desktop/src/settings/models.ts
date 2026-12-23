@@ -260,6 +260,13 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
   MODELS_SCAN_BUSY: "Đang quét máy rồi.",
   MODELS_SCAN_CANCELLED: "Đã dừng quét.",
+  MODELS_FORBIDDEN: "Chỉ cửa sổ chính của ứng dụng quản lý được gói AI.",
+  MODELS_UNAVAILABLE:
+    "Chưa quản lý được gói AI lúc này. Hãy đóng và mở lại ứng dụng.",
+  MODELS_FAILED: "Không hoàn tất được. Chi tiết trong nhật ký.",
+  PAYLOAD_INCOMPLETE: "Bản cài thiếu tệp. Hãy cài lại ứng dụng.",
+  INTERNAL_ERROR:
+    "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu.",
 };
 
 /** Why files found on this machine could not be taken; null when the general message fits. */

@@ -353,6 +353,29 @@ test("an uncertain reset is retried with the same key and body", () =>
     assert.equal(commands.command, null);
   }));
 
+test("a 408 timeout on account commands stays uncertain and retries with the same key and body", () =>
+  staffServer(async ({ commands, seen, answers }) => {
+    const password = "SYNTHETIC mật khẩu quá hạn";
+    const command = commands.begin({ kind: "reset", base }, password);
+    assert(command);
+    answers.push([408, { code: "REQUEST_TIMEOUT" }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, { kind: "uncertain" });
+    assert.notEqual(command.request, null);
+    answers.push([200, { ...base, revision: 4 }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, {
+      kind: "committed",
+      record: { ...base, revision: 4 },
+      revoked: null,
+    });
+    assert.equal(seen.length, 2);
+    assert.equal(seen[1].key, seen[0].key);
+    assert.deepEqual(seen[1].body, seen[0].body);
+    assert.equal(command.request, null);
+    commands.acknowledge(command);
+  }));
+
 test("revoke-all sends no body and reads the count back", () =>
   staffServer(async ({ commands, seen, answers }) => {
     const command = commands.begin({ kind: "revoke-all", base }, "");

@@ -1,5 +1,6 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { staffAuthorityKey } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import { displayNameDraft } from "./view";
 
@@ -201,7 +202,7 @@ export class AccountCommands {
         command.request = null;
       } else if (
         result.response.status >= 400 &&
-        result.response.status < 500
+        !outcomeUnknown(result.response.status)
       ) {
         command.outcome = {
           kind: "rejected",

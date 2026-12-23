@@ -104,10 +104,10 @@ export function BackupPanel() {
   const refresh = useCallback(async () => {
     const before = ended.current;
     const first = !opened.current;
-    opened.current = true;
     try {
       const next = await backupClient.status();
       if (ended.current !== before) return;
+      opened.current = true;
       apply(next, first);
     } catch (error) {
       setMessage(backupMessage((error as Error).message));

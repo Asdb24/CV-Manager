@@ -64,6 +64,12 @@ const { staffAuthorityKey } = loadTsxModule(
   "packages/api-client/src/company.ts",
 );
 const { draftOf } = loadTsxModule("apps/desktop/src/companies/form.tsx");
+const { RubricAssistant } = loadTsxModule(
+  "apps/desktop/src/positions/rubric-assistant.tsx",
+);
+const { BackupPanel } = loadTsxModule(
+  "apps/desktop/src/settings/backup-panel.tsx",
+);
 if (!hadWindow) {
   delete globalThis.window;
 }
@@ -1249,4 +1255,506 @@ test("position and company commands keep their key after a timeout or throttle",
       }
     },
   );
+});
+
+test("a citation gone since the panel opened is dropped, and the assessment can be saved again", async () => {
+  let removed = false;
+  const posts = [];
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (
+        req.method === "GET" &&
+        req.url === "/staff/v1/applications/app-ev/assessments"
+      ) {
+        res.end(
+          JSON.stringify({
+            application_id: "app-ev",
+            archived: false,
+            ai: "idle",
+            ai_reason: null,
+            criteria: [
+              {
+                key: "python",
+                title: "Python",
+                description: "Python",
+                weight: "100",
+                mandatory: null,
+                levels: [1, 2, 3, 4, 5].map((level) => ({
+                  level,
+                  description: `Mức ${String(level)}`,
+                })),
+              },
+            ],
+            current_revision: 0,
+            evidence_policy: {
+              levels_by_citations: [3, 4, 5],
+              experience_kinds: ["work_period", "job_text"],
+              skill_only_max_level: 2,
+            },
+            facts: removed
+              ? [
+                  {
+                    review_id: "f-kept",
+                    document_id: "doc-2",
+                    kind: "work_period",
+                    alias: null,
+                    value: null,
+                    quote: "3 năm Python",
+                    page: 1,
+                  },
+                ]
+              : [
+                  {
+                    review_id: "f-removed",
+                    document_id: "doc-1",
+                    kind: "job_text",
+                    alias: null,
+                    value: null,
+                    quote: "Xây dựng API",
+                    page: 1,
+                  },
+                  {
+                    review_id: "f-kept",
+                    document_id: "doc-2",
+                    kind: "work_period",
+                    alias: null,
+                    value: null,
+                    quote: "3 năm Python",
+                    page: 1,
+                  },
+                ],
+            history: [],
+            job: null,
+            proposal: null,
+            reason_characters: 500,
+            reviewable_facts: 0,
+            rubric_id: "rub-1",
+            rubric_version: 1,
+            unavailable_reason: null,
+          }),
+        );
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url === "/staff/v1/applications/app-ev/assessments"
+      ) {
+        const body = await readJson(req);
+        posts.push({ key: req.headers["idempotency-key"], body });
+        if (posts.length === 1) {
+          removed = true;
+          res.statusCode = 409;
+          res.end(
+            JSON.stringify({
+              code: "ASSESSMENT_EVIDENCE_INVALID",
+              message: "Dữ kiện không còn dùng được.",
+            }),
+          );
+          return;
+        }
+        res.end(JSON.stringify({ assessment: { id: "rev-1" } }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      let latest = null;
+      function Probe() {
+        latest = useAssessmentDraft(session, "app-ev", 0);
+        return null;
+      }
+      const view = mount(Probe, {});
+      try {
+        await view.waitFor(() => latest?.context?.facts.length === 2);
+        latest.setFacts("python", ["f-removed", "f-kept"]);
+        latest.setLevel("python", 4);
+        await view.flush();
+
+        await latest.save();
+        await view.flush();
+
+        assert.deepEqual(latest.draft.python.facts, ["f-kept"]);
+        assert.equal(latest.draft.python.level, 3);
+        assert.equal(latest.message, "Dữ kiện không còn dùng được.");
+
+        await latest.save();
+        await view.flush();
+        assert.equal(posts.length, 2);
+        assert.notEqual(posts[1].key, posts[0].key);
+        assert.deepEqual(posts[1].body.ratings[0].evidence, ["f-kept"]);
+        assert.equal(posts[1].body.ratings[0].level, 3);
+        assert.equal(latest.message, "Đã lưu đánh giá.");
+      } finally {
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("staff have a CV that nothing has read yet read from an ordinary board, then ask the AI", async () => {
+  let extracted = false;
+  let signedIn = null;
+  let extractCalls = 0;
+  let asked = 0;
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.url === "/staff/v1/access") {
+        res.end(
+          JSON.stringify({
+            identity: signedIn,
+            permissions: ["candidate.read", "candidate.write"],
+          }),
+        );
+        return;
+      }
+      if (req.url === "/staff/v1/screening-runs/run-old/board") {
+        res.end(
+          JSON.stringify({
+            run: {
+              id: "run-old",
+              company_id: "comp-1",
+              position_id: "pos-1",
+              position_title: "Kỹ sư Backend",
+              title: "Lô bộ đọc cũ",
+              rubric_version: 1,
+              created_at: "2026-12-10T08:00:00Z",
+              source: null,
+            },
+            items: [
+              {
+                application_id: "app-old",
+                candidate_id: "cand-old",
+                candidate_name: "Trần Minh Cũ",
+                stage: "received",
+                integrity: { count: 0, codes: [] },
+                rubric_version: 1,
+                rubric_matches_run: true,
+                document: {
+                  upload: "ready",
+                  document_id: "doc-old",
+                  extraction: extracted ? "complete" : "pending",
+                },
+                confirmed: null,
+                confirmed_elsewhere: null,
+                ai_job: extracted
+                  ? null
+                  : {
+                      id: "job-old",
+                      state: "failed",
+                      created_at: "2026-12-10T08:00:00Z",
+                      started_at: "2026-12-10T08:00:00Z",
+                      finished_at: "2026-12-10T08:01:00Z",
+                      step: null,
+                      step_started_at: null,
+                      error_code: "AI_CV_TEXT_MISSING",
+                      error_message: "Chưa đọc được CV.",
+                    },
+                pinned_job: null,
+                ai_proposal: null,
+                ai_estimate: null,
+                ai_partial_estimate: null,
+                ai_coverage: null,
+              },
+            ],
+            partial_rule: { min_weight_percent: 60, min_known: 2 },
+            ai_median_ms: null,
+            newer_rubric: null,
+          }),
+        );
+        return;
+      }
+      if (req.method === "GET" && req.url === "/staff/v1/candidates/cand-old") {
+        res.end(
+          JSON.stringify({
+            id: "cand-old",
+            revision: 2,
+            scope_id: "scope-old",
+          }),
+        );
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url ===
+          "/staff/v1/candidates/cand-old/pdfs/doc-old/extraction?revision=2"
+      ) {
+        extractCalls += 1;
+        extracted = true;
+        res.end(JSON.stringify({ state: "complete" }));
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url ===
+          "/staff/v1/screening-runs/run-old/items/app-old/ai-assessments"
+      ) {
+        asked += 1;
+        res.end(JSON.stringify({ job: null }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity } = makeSession(origin);
+      signedIn = identity;
+      const prevDocument = globalThis.document;
+      globalThis.document = {
+        hidden: false,
+        activeElement: null,
+        querySelector: () => null,
+        getElementById: () => null,
+        addEventListener() {},
+        removeEventListener() {},
+        documentElement: {
+          dataset: {},
+          style: { colorScheme: "" },
+          classList: {
+            add() {},
+            remove() {},
+            contains: () => false,
+            toggle: () => false,
+          },
+        },
+      };
+      const view = mount(ScreeningBoardPage, {
+        session,
+        runId: "run-old",
+        blocked: false,
+        pollMs: 60_000,
+        aiQueueOrder: "arrival",
+      });
+      const findBtn = (label) =>
+        view.find((n) => n.type === "button" && n.text() === label);
+      try {
+        await view.waitFor(() => findBtn("Đọc lại CV") !== null);
+        assert.equal(
+          findBtn("Chạy lại AI"),
+          null,
+          "the AI has no text to read",
+        );
+        findBtn("Đọc lại CV").props.onClick();
+        await view.waitFor(() => findBtn("Chạy AI theo bộ tiêu chí này"));
+        assert.equal(extractCalls, 1);
+        assert.equal(findBtn("Đọc lại CV"), null);
+        findBtn("Chạy AI theo bộ tiêu chí này").props.onClick();
+        await view.waitFor(() => asked === 1);
+      } finally {
+        view.unmount();
+        globalThis.document = prevDocument;
+        session.clear();
+      }
+    },
+  );
+});
+
+test("the rubric assistant takes a job description written after it opened and polls past a timeout", async () => {
+  let postCount = 0;
+  let pollCount = 0;
+  const basePath = "/staff/v1/companies/comp-1/positions/pos-1/rubric-drafts";
+
+  await withHttpServer(
+    (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.method === "POST" && req.url === basePath) {
+        postCount += 1;
+        res.end(JSON.stringify({ draft_id: "draft-1" }));
+        return;
+      }
+      if (req.method === "GET" && req.url === `${basePath}/draft-1`) {
+        pollCount += 1;
+        if (pollCount === 1) {
+          res.statusCode = 408;
+          res.end(
+            JSON.stringify({
+              code: "REQUEST_TIMEOUT",
+              message: "Hết thời gian chờ.",
+            }),
+          );
+          return;
+        }
+        res.end(
+          JSON.stringify({
+            draft_id: "draft-1",
+            state: "completed",
+            queue_ahead: 0,
+            message: null,
+            result: {
+              turn: 1,
+              notes_vi: "Bản nháp thử",
+              definition: {
+                title: "Bộ tiêu chí thử",
+                jd_id: "jd-1",
+                criteria: [
+                  {
+                    key: "python",
+                    title: "Python",
+                    weight: "100",
+                    mandatory: true,
+                  },
+                ],
+              },
+              quality: { weight_total: "100", issues: [] },
+            },
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      const jd1 = { id: "jd-1", version: 1, status: "draft" };
+      const baseProps = {
+        session,
+        companyId: "comp-1",
+        positionId: "pos-1",
+        jds: [],
+        sources: [],
+        defaultJdId: "",
+        disabled: false,
+        onApply() {},
+      };
+      const view = mount(RubricAssistant, baseProps);
+      const origSetTimeout = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) =>
+        origSetTimeout(fn, ms === 3000 ? 10 : ms, ...args);
+      const sendBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"),
+        );
+      try {
+        const box = view.find((n) => n.type === "textarea");
+        assert.ok(box);
+        box.props.onChange({ target: { value: "Cần 3 năm Python" } });
+        await view.flush();
+        assert.equal(sendBtn().props.disabled, true);
+
+        view.rerender({ ...baseProps, jds: [jd1], defaultJdId: "jd-1" });
+        await view.flush();
+        assert.equal(sendBtn().props.disabled, false);
+
+        sendBtn().props.onClick();
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+            ) !== null,
+        );
+        assert.equal(pollCount, 2);
+        assert.equal(postCount, 1);
+      } finally {
+        window.setTimeout = origSetTimeout;
+        view.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("the check made on an earlier visit is shown although a backup ends while the screen opens", async () => {
+  const statusOneArrived = createDeferred();
+  const statusOneRelease = createDeferred();
+  let statusCalls = 0;
+  let onBackupDone = null;
+  const inspectionRecord = {
+    folder: "E:\\Sao lưu",
+    result: {
+      backups: [
+        {
+          folder: "E:\\Sao lưu\\cv-backup-20261210-080000",
+          created: "2026-12-10T08:00:00Z",
+          documents: 2,
+          bytes: 1_000_000,
+          compatible: "same",
+          changes_after: {
+            erasure: 0,
+            withdrawal: 0,
+            policy_revocation: 0,
+            message_deletion: 0,
+            announcement_deletion: 0,
+          },
+        },
+      ],
+    },
+  };
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          statusCalls += 1;
+          if (statusCalls === 1) {
+            statusOneArrived.resolve();
+            await statusOneRelease.promise;
+            return {
+              backups: [],
+              busy: true,
+              progress: null,
+              last: null,
+              checking: null,
+              inspection: null,
+            };
+          }
+          return {
+            backups: [],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: inspectionRecord,
+          };
+        }
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        if (name === "backup-done") onBackupDone = handler;
+        return () => {};
+      },
+    },
+  };
+
+  const view = mount(BackupPanel, {});
+  const findBtn = (label) =>
+    view.find((n) => n.type === "button" && n.text() === label);
+  try {
+    await statusOneArrived.promise;
+    assert.ok(onBackupDone);
+    // backup-done fires before the first backup_status resolves.
+    onBackupDone({
+      payload: {
+        ok: true,
+        code: null,
+        result: {
+          backup: {
+            folder: "E:\\Sao lưu\\cv-backup-20261210-080000",
+            created: "2026-12-10T08:00:00Z",
+            schema: "0065",
+            documents: 2,
+            bytes: 1_000_000,
+            protected: true,
+            encrypted: false,
+            notice: "",
+          },
+        },
+      },
+    });
+    statusOneRelease.resolve();
+
+    await view.waitFor(() => findBtn("Khôi phục…") !== null);
+    assert.ok(view.text().includes("Khôi phục được"));
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
 });

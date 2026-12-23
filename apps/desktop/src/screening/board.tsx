@@ -20,6 +20,7 @@ import {
 import { ConfirmedTable, ESTIMATE_LABEL, PendingTable } from "./board-tables";
 import {
   getBoard,
+  readCv,
   runBoardAi,
   type BoardRow,
   type ScreeningBoard,
@@ -116,7 +117,7 @@ export function ScreeningBoardPage({
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
   const [accessAttempt, setAccessAttempt] = useState(0);
-  const [rerunning, setRerunning] = useState<string | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const noticeLine = useRef<HTMLParagraphElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -247,28 +248,57 @@ export function ScreeningBoardPage({
     if (intakeActive || queueBusy) wake.current();
   }, [intakeActive, queueBusy]);
 
-  async function rerun(row: BoardRow) {
-    if (rerunning !== null) return;
-    setRerunning(row.application_id);
-    setNotice(
-      `Đang gửi yêu cầu AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}…`,
-    );
+  /** One step the staff ask for on a row; the notice line tells how it goes. */
+  async function work(
+    row: BoardRow,
+    step: () => Promise<string>,
+    said: { started: string; failed: string },
+  ) {
+    setWorking(row.application_id);
+    setNotice(said.started);
     noticeLine.current?.focus();
     try {
-      await runBoardAi(session, runId, row.application_id);
-      setNotice(
-        `Đã xếp hàng AI cho hồ sơ của ${candidateName(row, blindOn, "ứng viên")}.`,
-      );
+      setNotice(await step());
       setAttempt((value) => value + 1);
     } catch (error) {
-      setNotice(
-        error instanceof IntakeError
-          ? error.message
-          : "Chưa gửi được yêu cầu AI. Thử lại sau.",
-      );
+      setNotice(error instanceof IntakeError ? error.message : said.failed);
     } finally {
-      setRerunning(null);
+      setWorking(null);
     }
+  }
+
+  function rerun(row: BoardRow) {
+    const name = candidateName(row, blindOn, "ứng viên");
+    void work(
+      row,
+      async () => {
+        await runBoardAi(session, runId, row.application_id);
+        return `Đã xếp hàng AI cho hồ sơ của ${name}.`;
+      },
+      {
+        started: `Đang gửi yêu cầu AI cho hồ sơ của ${name}…`,
+        failed: "Chưa gửi được yêu cầu AI. Thử lại sau.",
+      },
+    );
+  }
+
+  function read(row: BoardRow) {
+    const documentId = row.document.document_id;
+    if (documentId === null) return;
+    const name = candidateName(row, blindOn, "ứng viên");
+    void work(
+      row,
+      async () => {
+        const state = await readCv(session, row.candidate_id, documentId);
+        return state === "complete" || state === "partial"
+          ? `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`
+          : `Không đọc được chữ trong CV của ${name}. Mở chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+      },
+      {
+        started: `Đang đọc CV của ${name}…`,
+        failed: "Chưa đọc được CV. Thử lại sau.",
+      },
+    );
   }
 
   const confirmed = board ? confirmedRows(board.items) : [];
@@ -484,15 +514,12 @@ export function ScreeningBoardPage({
                 rows={pending}
                 runVersion={board.run.rubric_version}
                 partialRule={board.partial_rule}
-                rerunning={rerunning}
-                onRerun={(row) => {
-                  void rerun(row);
-                }}
-                onReread={(row) => {
-                  aiQueue.retry(row);
-                }}
+                working={working}
+                onRerun={rerun}
+                onRead={autoQueue ? aiQueue.retry : read}
                 canWrite={writer}
                 autoQueue={autoQueue}
+                intakeActive={intakeActive}
                 failures={aiQueue.failures}
                 changes={changes}
                 now={now}

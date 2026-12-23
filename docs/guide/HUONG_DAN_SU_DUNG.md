@@ -734,6 +734,9 @@ Cách làm việc với bảng:
    bản {n} lúc …" và vẫn xếp theo ước tính AI.
 3. Với dòng AI lỗi hoặc cần chạy lại, dùng **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI theo
    bộ tiêu chí này**.
+4. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
+   được sửa. Bấm **Đọc lại CV** ở dòng đó, duyệt lại dữ kiện rồi mới chạy AI. Đánh giá đã lưu
+   không đổi.
 
 Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%)", tính cho đợt việc AI
 hiện tại của lượt. Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ
