@@ -47,6 +47,7 @@ from cv_api.ai_assessments import (
     TASK_BUSY,
     AiAssessments,
     EvaluationTask,
+    candidate_name,
     evaluation_input,
     redacted_pages,
 )
@@ -91,12 +92,23 @@ class _Compared:
 
 
 @dataclass(frozen=True)
+class _Version:
+    """One of the two CVs the AI would be given, and the name of its candidate."""
+
+    extraction: Extraction
+    name: str | None
+
+    def source(self) -> dict[str, Any]:
+        return {"extraction": self.extraction.model_dump(mode="json"), "reviews": []}
+
+
+@dataclass(frozen=True)
 class _Read:
-    """A comparison with the two extractions the AI would be given."""
+    """A comparison with the two versions the AI would be given."""
 
     compared: _Compared
-    original: Extraction
-    twin: Extraction
+    original: _Version
+    twin: _Version
 
 
 @dataclass(frozen=True)
@@ -123,8 +135,8 @@ def _reparsed(extraction: Extraction, texts: list[str]) -> Extraction:
     return normalize_pdf_pages(pages, content_digest="0" * 64)
 
 
-def _ai_reads(extraction: Extraction) -> list[str] | None:
-    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+def _ai_reads(version: _Version) -> list[str] | None:
+    redacted = redacted_pages(version.source(), version.name)
     return None if isinstance(redacted, str) else as_ai1_reads(redacted[2])
 
 
@@ -151,8 +163,8 @@ def compare(source: Mapping[str, Any], known_name: str | None) -> _Read | None:
         FairnessSwap(kind=swap.kind, original=_shown(swap.original), twin=_shown(swap.twin))
         for swap in twin.swaps
     )
-    original = _reparsed(stored, texts)
-    twinned = _reparsed(stored, twin.pages)
+    original = _Version(_reparsed(stored, texts), known_name)
+    twinned = _Version(_reparsed(stored, twin.pages), twin.name)
     original_reads, twin_reads = _ai_reads(original), _ai_reads(twinned)
     if original_reads is None or twin_reads is None:
         return None
@@ -291,9 +303,7 @@ class FairnessChecks:
             source = self._source(tx, application)
             name: str | None = None
             if source.get("extraction") is not None:
-                row = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
-                candidate = self.value(tx, "SELECT cv.candidate_get_v2(%s)", (row["candidate_id"],))
-                name = candidate.get("display_name")
+                name = candidate_name(self.value, tx, application)
         # Reading both versions takes seconds for a long CV: no transaction is open meanwhile.
         read = compare(source, name)
         if read is None:
@@ -308,10 +318,8 @@ class FairnessChecks:
         if reason is not None or runner is None:
             raise IntegrityError("FAIRNESS_AI_UNAVAILABLE", *AI_UNAVAILABLE)
         inputs = []
-        for extraction in (read.original, read.twin):
-            built = evaluation_input(
-                {**source, "extraction": extraction.model_dump(mode="json"), "reviews": []}
-            )
+        for version in (read.original, read.twin):
+            built = evaluation_input({**source, **version.source()}, version.name)
             if isinstance(built, str):
                 record = self._record(proof, application, uuid4(), compared, None, built)
                 return self._view(

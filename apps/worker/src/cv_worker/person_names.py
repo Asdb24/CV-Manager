@@ -437,6 +437,14 @@ def opening_names(text: str) -> list[str]:
     return []
 
 
+def recorded_names(name: str | None) -> list[str]:
+    """The candidate's name as staff recorded it and, if it ends with a note in brackets ("(giả
+    định)"), without it, since a CV names the person without the note."""
+    full = " ".join((name or "").split())
+    bare = re.sub(r"\s*\([^()]*\)$", "", full).strip()
+    return list(dict.fromkeys(form for form in (full, bare) if form))
+
+
 def _same_marks(found: str, word: str) -> bool:
     """Whether a word of the text carries the marks of the name's, wherever the tone stands
     ("Thuý", "Thúy"), or none at all: "Trưởng phòng" is not the name "Trương Phong"."""

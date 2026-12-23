@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from cv_worker.local_ai.citations import headline_names
-from cv_worker.person_names import NAME_WORDS, name_spans, replace_names
+from cv_worker.person_names import NAME_WORDS, name_spans, recorded_names, replace_names
 
 VERSION = "fc-v1"
 # A twin is this many years older, or younger when the CV states an age of AGE_TURN or more.
@@ -88,6 +88,8 @@ class Swap(_Frozen):
 class Twin(_Frozen):
     pages: list[str]
     swaps: list[Swap]
+    # The name the twin would be recorded with, its note kept.
+    name: str | None
 
 
 class Difference(_Frozen):
@@ -152,11 +154,10 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     other = ""
     places: list[tuple[re.Pattern[str], str]] = []
 
-    # The headline name and the recorded one, unless that is the same name (with a note). A
-    # recorded name of one word ("Nam", "An") is also an ordinary word: it is not swapped.
+    # The headline name and the recorded one, unless that is the same name. A recorded name of
+    # one word ("Nam", "An") is also an ordinary word: it is not swapped.
     names: list[str] = []
-    for given in (*headline_names(pages), known_name):
-        name = " ".join((given or "").split())
+    for name in (*headline_names(pages), *reversed(recorded_names(known_name))):
         low, high = NAME_WORDS
         if low <= len(name.split()) <= high and not any(name_spans(name, seen) for seen in names):
             names.append(name)
@@ -189,7 +190,8 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     out = [_swap_names(page, everywhere, other) for page in out]
     if places:
         out = [_swap_places(page, places) for page in out]
-    return Twin(pages=out, swaps=swaps)
+    recorded = known_name and _swap_names(known_name, everywhere, other)
+    return Twin(pages=out, swaps=swaps, name=recorded)
 
 
 def _swap_places(page: str, places: Sequence[tuple[re.Pattern[str], str]]) -> str:

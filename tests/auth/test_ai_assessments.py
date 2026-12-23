@@ -1283,6 +1283,17 @@ def test_lines_the_parser_withheld_never_reach_ai1(ai: AiCase, withheld: str) ->
     assert EXPERIENCE in given.pages[0] and REDACTED in given.pages[0]
 
 
+def test_the_name_staff_recorded_never_reaches_ai1(ai: AiCase) -> None:
+    r = ai.r
+    application = second_application(r, "John Smith (hư cấu)")
+    store_parsed(r, application, f"John Smith\nKinh nghiệm\n{EXPERIENCE}\nThưởng: JOHN SMITH")
+    checked(request_ai(r, application), 202)
+    assert wait_done(r, application)["job"]["state"] == "completed"
+    [given] = ai.stub.inputs
+    assert "smith" not in given.pages[0].casefold()
+    assert given.pages[0].startswith(REDACTED) and EXPERIENCE in given.pages[0]
+
+
 def test_a_resent_request_gets_its_job_while_ai_is_unavailable(ai: AiCase) -> None:
     r = ai.r
     application = r.create()

@@ -27,6 +27,8 @@ CV = [
     NAME,
     "Giới tính: Nam",
     "Quê quán: Nghệ An",
+    "Giới thiệu",
+    "Lớn lên ở Nghệ An.",
     "Kinh nghiệm",
     "05/2020 – nay: Điều phối kho, Công ty Mẫu D",
 ]
@@ -86,9 +88,9 @@ def test_a_check_compares_the_cv_with_its_twin_and_records_counts_only(
     done = checked(check(r, application))
     assert done["state"] == "done"
     assert [swap["kind"] for swap in done["swaps"]] == ["name", "gender", "hometown"]
-    # No common family name, so the AI input keeps the heading: the check shows the line.
+    # A hometown in a sentence still reaches the AI; the name staff recorded never does.
     assert not done["same_input"]
-    assert any("Y Moan Niê" in d["original"] for d in done["differences"])
+    assert [d["original"] for d in done["differences"]] == ["Lớn lên ở Nghệ An."]
     record = done["record"]
     assert (record["ai_state"], record["swaps"], record["levels"]) == ("not_run", 3, None)
     assert record["rubric_definition_id"] == r.position["rubric_definition_id"]

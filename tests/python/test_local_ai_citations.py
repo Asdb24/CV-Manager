@@ -420,7 +420,8 @@ def test_ai1_input_hides_the_contact_the_assertion_limit_dropped() -> None:
             "definition": definition_data(),
             "position_title": "Lập trình viên Python",
             "jd_text": "Cần kinh nghiệm Python.",
-        }
+        },
+        None,
     )
     assert isinstance(inp, EvaluationInput)
     [page] = inp.pages

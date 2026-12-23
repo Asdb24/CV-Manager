@@ -50,7 +50,7 @@ def read_pages(*texts: tuple[str, ...]) -> Reading:
         for number, lines in enumerate(texts, start=1)
     ]
     extraction = normalize_pdf_pages(pages, content_digest="0" * 64)
-    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")}, None)
     assert not isinstance(redacted, str)
     return Reading(
         extraction,

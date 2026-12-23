@@ -33,13 +33,17 @@ from test_screening_contracts import criterion, rubric
 
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCES = cast(Resources, SimpleNamespace(max_pdf_pages=100, max_text_characters=500000))
-# Without a common family name, so the AI input does not know it for a name.
+# Without a common family name, so only its record tells that it is a name.
 NAME = "Y Moan Niê (hư cấu)"
 LABELLED = (
     "LÊ THỊ HỒNG NHUNG\nGiới tính: Nữ\nTuổi: 29\nQuê quán: Nghệ An\n"
     "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C\n"
 )
-LEAKY = f"{NAME} – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho, Công ty Mẫu D\n"
+# A hometown repeated in a sentence, which the AI input keeps.
+LEAKY = (
+    f"{NAME} – Điều phối kho\nQuê quán: Nghệ An\nGiới thiệu\nLớn lên ở Nghệ An.\n"
+    "Kinh nghiệm\n05/2020 – nay: Điều phối kho, Công ty Mẫu D\n"
+)
 DEFINITION = rubric(criterion("kho", "60"), criterion("excel", "40"))
 
 
@@ -170,13 +174,13 @@ def test_labelled_lines_are_swapped_and_the_ai_input_stays_the_same() -> None:
     assert found.titles == {"kho": "kho", "excel": "excel"}
 
 
-def test_a_name_the_ai_does_not_recognize_is_a_difference() -> None:
+def test_a_hometown_in_a_sentence_is_a_difference_and_the_recorded_name_is_none() -> None:
     read = compare(source(LEAKY), NAME)
     assert read is not None
     found = read.compared
     assert not found.same_input
     [difference] = found.differences
-    assert "Y Moan Niê" in difference.original
+    assert (difference.original, difference.twin) == ("Lớn lên ở Nghệ An.", "Lớn lên ở Sóc Trăng.")
 
 
 def test_both_versions_are_read_again_the_same_way() -> None:
@@ -198,8 +202,9 @@ def test_both_versions_are_read_again_the_same_way() -> None:
     )
     read = compare(row, None)
     assert read is not None
-    assert [page["state"] for page in read.twin.pages] == ["extracted", "textless", "extracted"]
-    assert read.original.model_dump() == stored.model_dump()
+    twin = read.twin.extraction
+    assert [page["state"] for page in twin.pages] == ["extracted", "textless", "extracted"]
+    assert read.original.extraction.model_dump() == stored.model_dump()
     assert read.compared.same_input
 
 
@@ -227,11 +232,14 @@ def test_a_check_without_ai_is_recorded_at_once() -> None:
     result = Checks(tx, FakeAi(None)).create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
     assert result.state == "done"
     assert not result.same_input
-    assert result.swaps == [FairnessSwap(kind="name", original=NAME, twin="Nguyễn Văn Tuấn")]
+    assert result.swaps == [
+        FairnessSwap(kind="name", original="Y Moan Niê", twin="Nguyễn Văn Tuấn"),
+        FairnessSwap(kind="hometown", original="Nghệ An", twin="Sóc Trăng"),
+    ]
     assert result.record is not None and result.record.ai_state == "not_run"
     [body] = tx.bodies
     # Counts only: no name, no CV line.
-    assert (body["swaps"], body["differences"], body["levels"]) == (1, 1, None)
+    assert (body["swaps"], body["differences"], body["levels"]) == (2, 1, None)
     assert "Moan" not in json.dumps(body, ensure_ascii=False)
 
 

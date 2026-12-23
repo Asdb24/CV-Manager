@@ -280,7 +280,7 @@ def unread_spans(pages: Sequence[str]) -> list[list[tuple[int, int]]]:
 def as_ai1_reads(pages: Sequence[str], known_names: Sequence[str] = ()) -> list[str]:
     """The redacted pages as AI 1 reads them: without the name heading (without_name) and
     without the values of personal attribute lines (without_attributes). The blind view also
-    hides the names staff know (known_names)."""
+    hides a one-word name that staff recorded (known_names)."""
     return without_attributes(without_name(pages, known_names))
 
 

@@ -21,6 +21,7 @@ from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
 from cv_worker.local_ai.prompts import neutralized
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
 from cv_worker.pdf_text import Page
+from cv_worker.person_names import recorded_names
 
 ROOT = Path(__file__).resolve().parents[2]
 PATH = "/staff/v1/applications/{application_id}/blind-pages"
@@ -102,8 +103,8 @@ def source(extraction: Extraction | None) -> dict[str, Any]:
 def read(row: dict[str, Any], name: str | None = NAME) -> Any:
     tx = FakeTx(row, name)
     report = BlindPages(FakeSignals(tx)).report("proof", uuid4())
-    # The name is read only for a CV there is text of.
-    assert len(tx.statements) == (3 if report.state == "ready" else 1)
+    # The name is read only for a CV that has been read.
+    assert len(tx.statements) == (1 if row["result_digest"] is None else 3)
     return report
 
 
@@ -122,17 +123,27 @@ def test_the_blind_pages_hide_the_person_and_keep_the_work() -> None:
     assert "Đại học Kinh tế Mẫu" in report.pages[1].text
 
 
-def test_the_name_staff_know_is_hidden_where_the_ai_input_keeps_it() -> None:
-    # No common family name and not alone on its line, so the AI input keeps it; the blind view
-    # must not.
-    name = "Y Moan Niê"
-    cv = f"{name} (hư cấu) – Kế toán\nKinh nghiệm\nTrưởng nhóm: {name.upper()}\n"
-    text = "\n".join(page.text for page in read(source(extracted(cv)), name).pages)
-    assert "Moan" not in text and "MOAN" not in text
-    assert f"{REDACTED} (hư cấu) – Kế toán" in text
-    # Without a name on record, the AI input is shown as it is.
-    shown = read(source(extracted(cv)), name=None).pages[0].text
-    assert name in shown
+@pytest.mark.parametrize("name", ["Y Moan Niê", "John Smith", "H'Hen Niê", "Jean-Pierre Dupont"])
+def test_the_ai_never_reads_the_name_staff_recorded(name: str) -> None:
+    # Nothing about the line tells that it is a name.
+    cv = f"{name} – Kế toán\nKinh nghiệm\nTrưởng nhóm: {name.upper()}\n"
+    redacted = redacted_pages(source(extracted(cv)), f"{name} (hư cấu)")
+    assert not isinstance(redacted, str)
+    [page] = redacted[2]
+    assert page.splitlines() == [
+        f"{REDACTED} – Kế toán",
+        "Kinh nghiệm",
+        f"Trưởng nhóm: {REDACTED}",
+    ]
+
+
+def test_only_the_blind_view_hides_a_name_of_one_word() -> None:
+    # The AI would lose "an toàn" with it.
+    cv = "Kinh nghiệm\nBạn An phụ trách an toàn kho\n"
+    redacted = redacted_pages(source(extracted(cv)), "An")
+    assert not isinstance(redacted, str)
+    assert "Bạn An phụ trách an toàn kho" in redacted[2][0]
+    assert "An" not in read(source(extracted(cv)), "An").pages[0].text
 
 
 def test_a_part_of_the_name_the_cv_opens_with_does_not_keep_the_rest() -> None:
@@ -145,12 +156,11 @@ def test_a_part_of_the_name_the_cv_opens_with_does_not_keep_the_rest() -> None:
 
 def test_the_blind_pages_are_the_text_the_ai_reads() -> None:
     row = source(extracted(CV, SECOND))
-    redacted = redacted_pages(row)
+    redacted = redacted_pages(row, NAME)
     assert not isinstance(redacted, str)
     # The CV turn reads only the pages; the rest of the input does not reach it.
     message = ai1_cv_message(EvaluationInput.model_construct(pages=redacted[2]))
-    # Without a name on record the view is exactly what the AI reads.
-    for page in read(row, name=None).pages:
+    for page in read(row).pages:
         assert neutralized(page.text) in message
 
 
@@ -182,21 +192,17 @@ def test_the_api_serves_one_read_of_the_blind_pages() -> None:
 
 
 def test_a_name_recorded_with_a_note_is_hidden_without_it_too() -> None:
-    from cv_api.blind import known_names
-
     pages = ["Trưởng nhóm: LÊ THỊ HỒNG NHUNG\nNgười viết: Lê Thị Hồng Nhung (hư cấu)"]
-    out = as_ai1_reads(pages, known_names("Lê Thị Hồng Nhung (hư cấu)"))
+    out = as_ai1_reads(pages, recorded_names("Lê Thị Hồng Nhung (hư cấu)"))
     assert out == [f"Trưởng nhóm: {REDACTED}\nNgười viết: {REDACTED}"]
 
 
 def test_a_name_is_hidden_where_it_is_written_without_its_marks() -> None:
-    from cv_api.blind import known_names
-
     pages = ["Le Thi Hong Nhung | LE THI HONG NHUNG | Lê Thị Hồng Nhungg | Le Thi Hong"]
-    out = as_ai1_reads(pages, known_names("Lê Thị Hồng Nhung"))
+    out = as_ai1_reads(pages, recorded_names("Lê Thị Hồng Nhung"))
     assert out == [f"{REDACTED} | {REDACTED} | Lê Thị Hồng Nhungg | Le Thi Hong"]
     # A name of one word is also an ordinary word without its marks.
-    assert as_ai1_reads(["Đó là Lê, le lói"], known_names("Lê")) == [f"Đó là {REDACTED}, le lói"]
+    assert as_ai1_reads(["Đó là Lê, le lói"], recorded_names("Lê")) == [f"Đó là {REDACTED}, le lói"]
 
 
 @pytest.mark.parametrize(
@@ -214,9 +220,7 @@ def test_the_name_is_told_by_its_marks_as_in_the_client(
     recorded: str, line: str, shown: str
 ) -> None:
     """The same cases as tests/blind-view.mjs: the desktop client hides the name in quotes."""
-    from cv_api.blind import known_names
-
-    assert as_ai1_reads([line], known_names(recorded)) == [shown]
+    assert as_ai1_reads([line], recorded_names(recorded)) == [shown]
 
 
 @pytest.mark.parametrize(
@@ -230,6 +234,6 @@ def test_the_name_is_told_by_its_marks_as_in_the_client(
 def test_the_whole_name_is_hidden_when_the_recorded_one_is_only_a_part(
     opening: str, recorded: str
 ) -> None:
-    from cv_api.blind import known_names
-
-    assert as_ai1_reads([f"{opening}\nKế toán"], known_names(recorded)) == [f"{REDACTED}\nKế toán"]
+    assert as_ai1_reads([f"{opening}\nKế toán"], recorded_names(recorded)) == [
+        f"{REDACTED}\nKế toán"
+    ]

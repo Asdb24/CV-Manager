@@ -13,13 +13,13 @@ HEADER = "LÊ THỊ HỒNG NHUNG\nEmail: nhung.hu.cau@example.invalid\n"
 WORK = "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C, Hà Nội\n"
 
 
-def ai_reads(texts: list[str]) -> list[str]:
+def ai_reads(texts: list[str], recorded: str | None = None) -> list[str]:
     pages = [
         Page(page=n, state="extracted", text=text, reason=None)
         for n, text in enumerate(texts, start=1)
     ]
     extraction = normalize_pdf_pages(pages, content_digest="0" * 64)
-    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")}, recorded)
     assert not isinstance(redacted, str), redacted
     return as_ai1_reads(redacted[2])
 
@@ -137,9 +137,8 @@ def test_the_name_staff_know_is_swapped_where_the_cv_does_not_open_with_it() -> 
     assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
         ("name", "Y Moan Niê", "Nguyễn Văn Tuấn")
     ]
-    # The AI input keeps a name it does not recognize as one: the check says so.
-    [difference] = result.differences
-    assert "Y Moan Niê" in difference.original
+    # The AI reads neither name.
+    assert result.differences == []
 
 
 def test_a_name_recorded_with_a_note_is_the_name_the_cv_opens_with() -> None:
@@ -163,7 +162,7 @@ def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
 
 def compare_named(texts: list[str], name: str) -> tuple[fairness.Twin, fairness.Comparison]:
     twin = fairness.twin(texts, name)
-    return twin, fairness.differences(ai_reads(texts), ai_reads(twin.pages))
+    return twin, fairness.differences(ai_reads(texts, name), ai_reads(twin.pages, twin.name))
 
 
 def test_a_known_name_in_the_headline_is_one_swap() -> None:

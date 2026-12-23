@@ -3,29 +3,21 @@
 It reads the same source as the integrity signals and the timeline (`cv.integrity_source_v1`),
 under the same authority and consent rules, and redacts it with the code that builds the AI
 proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). The
-candidate's name as staff know it is hidden with it wherever it appears: the AI input hides
-only a name the CV opens with or labels in a form it recognizes, sometimes a part of it, and
-staff scoring blind must not see the name at all. Nothing is stored or cached.
+candidate's name as staff know it is hidden also when it is one word ("Mai"), which the AI
+input keeps as an ordinary word: staff scoring blind must not see the name at all. Nothing is
+stored or cached.
 """
 
 from __future__ import annotations
 
-import re
 from uuid import UUID
 
 from cv_foundation.blind_contracts import BlindPage, BlindPagesReport
 from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
+from cv_worker.person_names import recorded_names
 
-from cv_api.ai_assessments import redacted_pages
+from cv_api.ai_assessments import candidate_name, redacted_pages
 from cv_api.integrity import IntegritySignals
-
-
-def known_names(name: str | None) -> list[str]:
-    """The candidate's name as recorded and, if it ends with a note in brackets ("(giả định)"),
-    without it, since a CV names the person without the note."""
-    full = " ".join((name or "").split())
-    bare = re.sub(r"\s*\([^()]*\)$", "", full).strip()
-    return list(dict.fromkeys(form for form in (full, bare) if form))
 
 
 class BlindPages:
@@ -39,16 +31,11 @@ class BlindPages:
                 "SELECT cv.integrity_source_v1(%s,%s::cv.digest)",
                 (application, self.signals.definition),
             )
-            redacted = None if source.get("result_digest") is None else redacted_pages(source)
+            redacted = None
             name: str | None = None
-            if redacted is not None and not isinstance(redacted, str):
-                application_row = self.signals.value(
-                    tx, "SELECT cv.application_get_v1(%s)", (application,)
-                )
-                candidate = self.signals.value(
-                    tx, "SELECT cv.candidate_get_v2(%s)", (application_row["candidate_id"],)
-                )
-                name = candidate.get("display_name")
+            if source.get("result_digest") is not None:
+                name = candidate_name(self.signals.value, tx, application)
+                redacted = redacted_pages(source, name)
             # Built inside the transaction, returned only after the final authority check.
             if redacted is None or isinstance(redacted, str):
                 result = BlindPagesReport(
@@ -69,7 +56,7 @@ class BlindPages:
                     pages=[
                         BlindPage(page=number, text=text)
                         for number, text in enumerate(
-                            as_ai1_reads(redacted[2], known_names(name)), start=1
+                            as_ai1_reads(redacted[2], recorded_names(name)), start=1
                         )
                     ],
                 )
