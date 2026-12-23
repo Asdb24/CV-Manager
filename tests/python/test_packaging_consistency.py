@@ -3,6 +3,7 @@ workflows (YAML), the pinned ledger and the runtime. Each test fails when one co
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from pathlib import Path
@@ -13,6 +14,47 @@ from scripts import release_licenses, release_payload, standalone_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github/workflows"
+STANDALONE = ROOT / "apps/api/src/cv_api/standalone"
+CODE = re.compile(r"^[A-Z][A-Z0-9_]+$")
+STARTUP_MODULES = (
+    "layout",
+    "ansi",
+    "secrets",
+    "ports",
+    "cluster",
+    "startup",
+    "installation",
+    "upgrade",
+    "runtime",
+    "journal",
+    "supervisor",
+    "restore",
+    "cli",
+)
+# Raised only by commands or endpoints outside startup / `run` / `restore --pending`.
+NOT_FROM_STARTUP = frozenset(
+    {
+        "INSTALLATION_INITIALIZED",
+        "MODEL_SOURCE_NOT_FOUND",
+        "OWNED_PORT_UNAVAILABLE",
+    }
+)
+SHELL_AND_RUNTIME_CODES = frozenset(
+    {
+        "START_TIMEOUT",
+        "RUNTIME_START_FAILED",
+        "RUNTIME_STOPPED",
+        "STILL_CLOSING",
+        "WEBVIEW2_MISSING",
+        "JOB_OBJECT_UNAVAILABLE",
+        "WINDOW_UNAVAILABLE",
+        "INTERNAL_ERROR",
+        "DATABASE_UNAVAILABLE",
+        "BACKUP_NEWER_THAN_APPLICATION",
+        "BACKUP_UNSUPPORTED_FORMAT",
+        "BACKUP_SOURCE_UNREADABLE",
+    }
+)
 
 
 def text(path: Path) -> str:
@@ -57,3 +99,54 @@ def test_every_file_of_the_payload_starts_an_installer_check() -> None:
     copied = [f"contracts/{name}" for name in standalone_payload.CONTRACTS]
     copied += [f"infra/config/{name}" for name in standalone_payload.CONFIGURATION]
     assert [name for name in copied if name not in paths] == []
+
+
+def _call_name(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    return None
+
+
+def _python_error_codes(source: str) -> set[str]:
+    codes: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _call_name(node)
+        target: ast.AST | None = None
+        if name == "StandaloneError" and node.args:
+            target = node.args[0]
+        elif name == "_run" and len(node.args) >= 4:
+            target = node.args[3]
+        elif name == "exclusive" and len(node.args) >= 3:
+            target = node.args[2]
+        if target is None:
+            continue
+        for child in ast.walk(target):
+            if (
+                isinstance(child, ast.Constant)
+                and isinstance(child.value, str)
+                and CODE.fullmatch(child.value)
+            ):
+                codes.add(child.value)
+    return codes
+
+
+def test_every_startup_and_runtime_error_code_has_a_shell_explanation() -> None:
+    python_codes: set[str] = set()
+    for module in STARTUP_MODULES:
+        python_codes |= _python_error_codes(text(STANDALONE / f"{module}.py"))
+    main_rs = text(ROOT / "apps/desktop/src-tauri/src/main.rs").split("#[cfg(test)]", 1)[0]
+    shell_codes = set(
+        re.findall(r'\b(?:failure_text|fail|fail_stopped)\([^)]*"([A-Z][A-Z0-9_]+)"', main_rs)
+    )
+    assert NOT_FROM_STARTUP <= python_codes
+    required = (python_codes | shell_codes | SHELL_AND_RUNTIME_CODES) - NOT_FROM_STARTUP
+    runtime_rs = text(ROOT / "apps/desktop/src-tauri/src/runtime.rs")
+    after_header = runtime_rs.split("pub fn failure_reason(code: &str)", 1)[1]
+    body = after_header.split("_ => return None,", 1)[0]
+    handled = set(re.findall(r'"([A-Z][A-Z0-9_]+)"(?=\s*(?:\||=>))', body))
+    assert len(required) >= 40
+    assert sorted(required - handled) == []

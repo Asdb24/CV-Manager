@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use runtime::{failure_reason, failure_reference, failure_text, Paths, Runtime, Startup};
+use runtime::{failure_message, failure_text, stopped_text, Paths, Restored, Runtime, Startup};
 use tauri::http::header::{HeaderValue, CONTENT_SECURITY_POLICY};
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -234,6 +234,11 @@ fn fail(app: &tauri::AppHandle, paths_logs: &std::path::Path, code: &str) {
     app.exit(1);
 }
 
+fn fail_stopped(app: &tauri::AppHandle, paths_logs: &std::path::Path, code: &str) {
+    native::error_box(TITLE, &stopped_text(code, paths_logs));
+    app.exit(1);
+}
+
 /// An installed copy: start the runtime, show the splash, then the application.
 fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::Error>> {
     match native::single_instance("Local\\org.coursework.agencycv", TITLE) {
@@ -276,7 +281,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
         return Ok(());
     }
     open_splash(app.handle(), SPLASH_WINDOW, "splash.html")?;
-    start_runtime(app.handle(), paths);
+    start_runtime(app.handle(), paths, false);
     Ok(())
 }
 
@@ -306,7 +311,8 @@ fn after_restore(
     if let Some(window) = app.get_webview_window(RESTORE_WINDOW) {
         let _ = window.close();
     }
-    start_runtime(app, paths);
+    let restore_reported = matches!(outcome, Ok(result) if !result["restored"].is_null());
+    start_runtime(app, paths, restore_reported);
     match outcome {
         // Nothing was asked after all (the request went before this open read it).
         Ok(result) if result["restored"].is_null() => {}
@@ -318,14 +324,24 @@ fn after_restore(
 /// A restore at this open that did not complete: what state it left, then why when the code
 /// says so. The application still opens, so nothing here may say that it could not start.
 fn restore_failure_text(code: &str, logs: &std::path::Path) -> String {
-    let mut parts = vec![backups::restore_failure_lead(code).to_string()];
-    parts.extend(failure_reason(code).map(str::to_string));
-    parts.push(failure_reference(code, logs));
-    parts.join("\n\n")
+    failure_message(backups::restore_failure_lead(code), code, logs)
+}
+
+/// Notice shown once the application window opens, when `prepare` completed or undid an
+/// interrupted restore that this open has not already reported.
+fn startup_restore_notice(
+    restore: Option<Restored>,
+    restore_reported: bool,
+) -> Option<&'static str> {
+    match restore {
+        Some(Restored::Completed) if !restore_reported => Some(backups::restored_text()),
+        Some(Restored::RolledBack) => Some(backups::restore_rolled_back_text()),
+        _ => None,
+    }
 }
 
 /// Starts the runtime, then shows the application when it is ready.
-fn start_runtime(app: &tauri::AppHandle, paths: Paths) {
+fn start_runtime(app: &tauri::AppHandle, paths: Paths, restore_reported: bool) {
     let logs = paths.logs();
     let (runtime, outcome) = match Runtime::start(&paths) {
         Ok(started) => started,
@@ -339,18 +355,31 @@ fn start_runtime(app: &tauri::AppHandle, paths: Paths) {
     let _ = shell.paths.set(paths.clone());
     let handle = app.clone();
     std::thread::spawn(move || match outcome.recv_timeout(START_WAIT) {
-        Ok(Startup::Ready { client, origin }) => {
+        Ok(Startup::Ready {
+            client,
+            origin,
+            restore,
+        }) => {
             let opened = handle.clone();
             let window_logs = logs.clone();
+            let notice = startup_restore_notice(restore, restore_reported);
             let _ = handle.run_on_main_thread(move || {
                 if open_application(&opened, &client, &origin).is_err() {
                     fail(&opened, &window_logs, "WINDOW_UNAVAILABLE");
+                    return;
+                }
+                if let Some(text) = notice {
+                    let owner = opened
+                        .get_webview_window(APP_WINDOW)
+                        .and_then(|window| window.hwnd().ok())
+                        .map_or(0, |hwnd| hwnd.0 as isize);
+                    native::info_box(owner, TITLE, text);
                 }
             });
             // Later, an unexpected end of the runtime closes the application with its reason.
             if let Ok(Startup::Failed(code)) = outcome.recv() {
                 let ended = handle.clone();
-                let _ = handle.run_on_main_thread(move || fail(&ended, &logs, &code));
+                let _ = handle.run_on_main_thread(move || fail_stopped(&ended, &logs, &code));
             }
         }
         Ok(Startup::Failed(code)) => {
@@ -431,8 +460,11 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::runtime::plain;
-    use super::{configuration_script, exact_connect_source, restore_failure_text};
+    use super::backups;
+    use super::runtime::{plain, Restored};
+    use super::{
+        configuration_script, exact_connect_source, restore_failure_text, startup_restore_notice,
+    };
     use std::path::PathBuf;
 
     #[test]
@@ -524,5 +556,21 @@ mod tests {
             "if (window.location.origin === \"http://tauri.localhost\" && window.top === window)"
         ));
         assert!(script.contains("Object.freeze({\"api_origin\":\"http://127.0.0.1:2\"})"));
+    }
+
+    #[test]
+    fn startup_restore_notice_reports_recovery_once() {
+        let completed = startup_restore_notice(Some(Restored::Completed), false);
+        assert_eq!(completed, Some(backups::restored_text()));
+        let already = startup_restore_notice(Some(Restored::Completed), true);
+        assert_eq!(already, None);
+        let rolled_back = startup_restore_notice(Some(Restored::RolledBack), false);
+        assert_eq!(rolled_back, Some(backups::restore_rolled_back_text()));
+        let text = rolled_back.unwrap();
+        assert!(text.contains("đưa dữ liệu cũ về"));
+        assert!(text.contains("chưa khôi phục"));
+        let after_other = startup_restore_notice(Some(Restored::RolledBack), true);
+        assert_eq!(after_other, Some(backups::restore_rolled_back_text()));
+        assert_eq!(startup_restore_notice(None, false), None);
     }
 }

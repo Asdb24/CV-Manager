@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
+import queue
 import socket
 import subprocess
 from pathlib import Path
 
 import pytest
-from cv_api.standalone import ansi, cli, cluster, ports, runtime, secrets
+from cv_api.standalone import ansi, cli, cluster, ports, recovery, runtime, secrets, supervisor
 from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
@@ -236,3 +238,183 @@ def test_one_api_per_data_folder(layout: Layout) -> None:
                 pass
     with serving(layout):
         pass
+
+
+def test_run_configuration_write_errors_are_separated_from_invalid_template(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail_replace(src: object, dst: object) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_replace)
+        with pytest.raises(StandaloneError, match="^DATA_DIRECTORY_UNAVAILABLE$"):
+            runtime.write(layout, 21127)
+    assert not layout.api_configuration.with_name("api.json.new").exists()
+
+    pending = layout.api_configuration.with_name("api.json.new")
+    pending.mkdir()
+    try:
+        with pytest.raises(StandaloneError, match="^DATA_DIRECTORY_UNAVAILABLE$"):
+            runtime.write(layout, 21127)
+    finally:
+        pending.rmdir()
+
+    layout.base_configuration.write_text("{", encoding="utf-8")
+    with pytest.raises(StandaloneError, match="^CONFIGURATION_INVALID$"):
+        runtime.write(layout, 21127)
+
+
+def test_failing_to_save_port_preference_keeps_the_previous_one(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_ports(layout, Ports(21001, 21002))
+
+    def fail_replace(src: object, dst: object) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_replace)
+        write_ports(layout, Ports(21003, 21004))
+    assert read_ports(layout) == Ports(21001, 21002)
+    assert not layout.state.with_name("state.json.new").exists()
+
+    pending = layout.state.with_name("state.json.new")
+    pending.mkdir()
+    try:
+        write_ports(layout, Ports(21005, 21006))
+    finally:
+        pending.rmdir()
+    assert read_ports(layout) == Ports(21001, 21002)
+
+
+def test_cluster_run_reports_unwritable_log_as_data_directory_unavailable(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout.postgres_bin.mkdir(parents=True, exist_ok=True)
+    (layout.postgres_bin / "pg_ctl.exe").write_bytes(b"")
+    log_path = layout.logs / "pg_ctl.log"
+    log_path.mkdir()
+    try:
+        with pytest.raises(StandaloneError, match="^DATA_DIRECTORY_UNAVAILABLE$"):
+            cluster._run(layout, "pg_ctl", ["status"], "CLUSTER_START_FAILED")
+    finally:
+        log_path.rmdir()
+
+    def fail_spawn(*args: object, **kwargs: object) -> object:
+        raise PermissionError("blocked")
+
+    monkeypatch.setattr(subprocess, "run", fail_spawn)
+    with pytest.raises(StandaloneError, match="^CLUSTER_START_FAILED$"):
+        cluster._run(layout, "pg_ctl", ["status"], "CLUSTER_START_FAILED")
+
+
+def test_api_supervisor_reports_unwritable_log(layout: Layout) -> None:
+    log_path = layout.logs / "api.log"
+    log_path.mkdir()
+    try:
+        events: queue.Queue[tuple[str, str]] = queue.Queue()
+        with pytest.raises(StandaloneError, match="^DATA_DIRECTORY_UNAVAILABLE$"):
+            supervisor._Api(layout, events, "api1")
+    finally:
+        log_path.rmdir()
+
+
+def _prepare_recovery_cluster(layout: Layout) -> None:
+    layout.cluster.mkdir(parents=True, exist_ok=True)
+    (layout.cluster / "PG_VERSION").write_text(f"{cluster.MAJOR}\n", encoding="ascii")
+    secrets.establish(layout.secrets, cluster_exists=False)
+
+
+def test_recover_stops_cluster_it_started_when_secrets_are_readable(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare_recovery_cluster(layout)
+    events: list[str] = []
+
+    def fake_running_port(_layout: Layout) -> int | None:
+        return None
+
+    def fail_impatient_start(_layout: Layout, _port: int) -> None:
+        raise AssertionError("recover must use start_patiently, not start")
+
+    def fake_start_patiently(_layout: Layout, _port: int) -> None:
+        events.append("start_patiently")
+
+    def fake_verify_logins(_port: int, _credentials: dict[str, str]) -> None:
+        events.append("verify_logins")
+
+    def fake_stop(_layout: Layout) -> bool:
+        events.append("stop")
+        return True
+
+    monkeypatch.setattr(cluster, "running_port", fake_running_port)
+    monkeypatch.setattr(cluster, "start", fail_impatient_start)
+    monkeypatch.setattr(cluster, "start_patiently", fake_start_patiently)
+    monkeypatch.setattr(cluster, "verify_logins", fake_verify_logins)
+    monkeypatch.setattr(cluster, "stop", fake_stop)
+
+    with pytest.raises(StandaloneError, match="^SECRETS_READABLE$"):
+        recovery.recover(layout)
+    assert events == ["start_patiently", "verify_logins", "stop"]
+
+
+def test_recover_leaves_already_running_cluster_up_when_secrets_are_readable(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare_recovery_cluster(layout)
+    events: list[str] = []
+
+    def fake_running_port(_layout: Layout) -> int | None:
+        return 21432
+
+    def fail_start(_layout: Layout, _port: int) -> None:
+        raise AssertionError("recover must not start an already running cluster")
+
+    def fake_verify_logins(port: int, _credentials: dict[str, str]) -> None:
+        assert port == 21432
+        events.append("verify_logins")
+
+    def fake_stop(_layout: Layout) -> bool:
+        events.append("stop")
+        return True
+
+    monkeypatch.setattr(cluster, "running_port", fake_running_port)
+    monkeypatch.setattr(cluster, "start", fail_start)
+    monkeypatch.setattr(cluster, "start_patiently", fail_start)
+    monkeypatch.setattr(cluster, "verify_logins", fake_verify_logins)
+    monkeypatch.setattr(cluster, "stop", fake_stop)
+
+    with pytest.raises(StandaloneError, match="^SECRETS_READABLE$"):
+        recovery.recover(layout)
+    assert events == ["verify_logins"]
+
+
+def test_recover_stops_cluster_it_started_when_login_verification_fails(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare_recovery_cluster(layout)
+    events: list[str] = []
+
+    def fake_running_port(_layout: Layout) -> int | None:
+        return None
+
+    def fake_start_patiently(_layout: Layout, _port: int) -> None:
+        events.append("start_patiently")
+
+    def fail_verify_logins(_port: int, _credentials: dict[str, str]) -> None:
+        events.append("verify_logins")
+        raise StandaloneError("CLUSTER_CONNECTION_FAILED")
+
+    def fake_stop(_layout: Layout) -> bool:
+        events.append("stop")
+        return True
+
+    monkeypatch.setattr(cluster, "running_port", fake_running_port)
+    monkeypatch.setattr(cluster, "start_patiently", fake_start_patiently)
+    monkeypatch.setattr(cluster, "verify_logins", fail_verify_logins)
+    monkeypatch.setattr(cluster, "stop", fake_stop)
+
+    with pytest.raises(StandaloneError, match="^CLUSTER_CONNECTION_FAILED$"):
+        recovery.recover(layout)
+    assert events == ["start_patiently", "verify_logins", "stop"]

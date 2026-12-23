@@ -146,6 +146,14 @@ def union(*groups: Iterable[Record]) -> tuple[Record, ...]:
     return tuple(seen.values())
 
 
+def missing(records: Iterable[Record], known: Iterable[Record]) -> list[Record]:
+    """Records in `records` whose key `known` lacks, deduplicated and in replay order."""
+    have = {record.key for record in known}
+    needed = [record for record in union(records) if record.key not in have]
+    needed.sort(key=lambda record: (REPLAY_ORDER[record.kind], record.at))
+    return needed
+
+
 def for_tenants(records: Iterable[Record], tenants: Iterable[UUID]) -> tuple[Record, ...]:
     """Only the records of these tenants: a backup's copy is merged into this installation
     only for the agencies it holds."""
@@ -385,13 +393,11 @@ def reconcile(
             try:
                 rows = stored(connection, layout)
                 if full:
-                    known = {row.key for row in rows}
-                    missing = [record for record in journal.records if record.key not in known]
-                    missing.sort(key=lambda record: (REPLAY_ORDER[record.kind], record.at))
-                    for record in missing:
+                    needed = missing(journal.records, rows)
+                    for record in needed:
                         outcome.removed.extend(replay(layout, connection, record))
                         outcome.replayed[record.kind] += 1
-                    if missing:
+                    if needed:
                         rows = stored(connection, layout)
             except psycopg.Error as error:
                 raise _failed(layout, "read-fence", error) from None

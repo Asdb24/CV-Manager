@@ -98,6 +98,7 @@ test("only a backup of this installation, not newer, can be restored", () => {
     assert.ok(compatibilityLabel(compatible).length > 0);
   }
   assert.match(compatibilityLabel("other_installation"), /đúng máy/u);
+  assert.match(compatibilityLabel("unsupported"), /cơ sở dữ liệu/u);
 });
 
 test("what a restore does again is counted in words", () => {
@@ -241,6 +242,11 @@ test("every code a backup, a check or a restore request can report has a Vietnam
     assert.match(backupMessage(code), /^\p{Lu}/u, code);
     assert.doesNotMatch(backupMessage(code), /!/u, code);
   }
+  assert.ok(raised.has("BACKUP_SOURCE_UNREADABLE"));
+  assert.match(
+    backupMessage("BACKUP_SOURCE_UNREADABLE"),
+    /không bị coi là hỏng/u,
+  );
   assert.match(backupMessage("BACKUP_SOURCE_INVALID"), /đủ đường dẫn/u);
   assert.match(backupMessage("INTERNAL_ERROR"), /standalone-error\.log/u);
   assert.match(backupMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
@@ -278,6 +284,10 @@ test("a screen opened after a backup or a check ended shows how it ended", () =>
   assert.deepEqual(
     inspectionOutcome({ folder: "E:\\B", code: "BACKUP_DAMAGED" }),
     { found: null, message: BACKUP_MESSAGES.BACKUP_DAMAGED },
+  );
+  assert.deepEqual(
+    inspectionOutcome({ folder: "E:\\B", code: "BACKUP_SOURCE_UNREADABLE" }),
+    { found: null, message: BACKUP_MESSAGES.BACKUP_SOURCE_UNREADABLE },
   );
 });
 

@@ -376,6 +376,18 @@ def test_lost_journal_after_an_older_restore_keeps_the_erasure(installation: Ins
         changes = {item["folder"]: item["changes_after"] for item in listed["backups"]}
         assert changes[str(older)]["erasure"] == changes[str(newer)]["erasure"] == 1
         assert {item["compatible"] for item in listed["backups"]} == {"same"}
+        # Clock skew: even if the backup's created timestamp is in the future, inspect counts
+        # erasures absent from the backup's journal copy.
+        skewed = Path(shutil.copytree(newer, backup_root(installation) / "bản lệch giờ"))
+        skewed_manifest = skewed / backup.MANIFEST
+        skewed_data = json.loads(skewed_manifest.read_text(encoding="utf-8"))
+        skewed_data["created"] = "2099-01-01T00:00:00+00:00"
+        skewed_manifest.write_text(json.dumps(skewed_data), encoding="utf-8")
+        for extra in ((), ("--verify",)):
+            found = installation.done("backup-inspect", "--from", str(skewed), *extra)
+            [checked] = found["backups"]
+            assert checked["changes_after"]["erasure"] == 1
+        shutil.rmtree(skewed)
         stop(run)
     finally:
         if run.process.poll() is None:
@@ -546,6 +558,17 @@ def test_interrupted_backups_and_restores_leave_the_old_data_or_the_new(
         named = {row[0].hex for row in db.execute("SELECT object_key FROM cv.file_intent")}
     assert erased_file.hex not in stored_keys(installation)
     assert stored_keys(installation) <= named
+
+    # An unexpected error after confirmation reports RESTORE_UNFINISHED (never claims the old
+    # data stayed intact), logs the cause, and the next start completes the restore.
+    restore_log = layout.logs / "restore.log"
+    before_log = restore_log.read_text("utf-8") if restore_log.exists() else ""
+    unfinished = installation.run("restore", "--from", str(folder), "--fail-at", "raise:confirmed")
+    assert (unfinished.code, unfinished.error) == (3, "RESTORE_UNFINISHED")
+    assert layout.restore_state.exists()
+    assert "InjectedFailure" in restore_log.read_text("utf-8").removeprefix(before_log)
+    assert installation.done("prepare")["restore"] == "completed"
+    assert not layout.restore_state.exists() and not layout.restore_work.exists()
 
     # The swap is one transaction: when its second rename fails, the first did not happen.
     with superuser(installation, "postgres") as db:
@@ -799,6 +822,33 @@ def test_damaged_busy_and_foreign_backups_are_refused(installation: Installation
         "message_deletion": 0,
         "announcement_deletion": 0,
     }
+
+    # Another PostgreSQL major version is unsupported in both inspect and restore --request.
+    old_pg = Path(shutil.copytree(folder, root / "bản pg cũ"))
+    old_pg_manifest = old_pg / backup.MANIFEST
+    old_pg_data = json.loads(old_pg_manifest.read_text(encoding="utf-8"))
+    old_pg_data["postgresql_major"] = "17"
+    old_pg_manifest.write_text(json.dumps(old_pg_data), encoding="utf-8")
+    [listed] = installation.done("backup-inspect", "--from", str(old_pg))["backups"]
+    assert listed["compatible"] == "unsupported"
+    refused = installation.run("restore", "--request", "--from", str(old_pg))
+    assert (refused.code, refused.error) == (3, "CLUSTER_VERSION_UNSUPPORTED")
+    assert not layout.restore_request.exists()
+    shutil.rmtree(old_pg)
+
+    # Same instance_id but another document store binding (moved data folder): refused before
+    # writing restore-request.json.
+    moved = Path(shutil.copytree(folder, root / "bản đổi thư mục"))
+    moved_manifest = moved / backup.MANIFEST
+    moved_data = json.loads(moved_manifest.read_text(encoding="utf-8"))
+    moved_data["installation"]["storage_binding"] = "0" * 64
+    moved_manifest.write_text(json.dumps(moved_data), encoding="utf-8")
+    [listed] = installation.done("backup-inspect", "--from", str(moved))["backups"]
+    assert listed["compatible"] == "other_installation"
+    refused = installation.run("restore", "--request", "--from", str(moved))
+    assert (refused.code, refused.error) == (3, "BACKUP_FROM_OTHER_INSTALLATION")
+    assert not layout.restore_request.exists()
+    shutil.rmtree(moved)
 
     # A document the backup left out because it went missing after the snapshot, as the
     # manifest says. Cleaned or erased, yet still needed by the restored data: refused...

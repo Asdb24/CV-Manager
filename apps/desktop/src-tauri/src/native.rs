@@ -4,10 +4,11 @@ use std::ffi::OsStr;
 use std::iter::once;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
+use std::time::{Duration, Instant};
 
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
-    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0,
+    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 use windows_sys::Win32::System::JobObjects::{
@@ -34,6 +35,7 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 /// What a new copy of the shell does about the copy that may already run.
+#[derive(Debug, PartialEq, Eq)]
 pub enum Instance {
     /// This copy owns the installation for this Windows session: go on.
     Alone,
@@ -45,11 +47,51 @@ pub enum Instance {
 
 /// How long a new copy waits for a closing one: the time its runtime has to stop, and some
 /// more for the windows and the process itself.
-const CLOSING_WAIT_MS: u32 = STOP_WAIT.as_millis() as u32 + 30_000;
+const CLOSING_WAIT: Duration = Duration::from_secs(STOP_WAIT.as_secs() + 30);
+/// How often a waiting copy checks for the other copy's window while the mutex stays held.
+const POLL_WAIT: Duration = Duration::from_millis(100);
+
+enum WaitOutcome {
+    Acquired,
+    TimedOut,
+    Failed,
+}
+
+fn wait_for_other<W>(
+    total: Duration,
+    step: Duration,
+    mut find_window: impl FnMut() -> Option<W>,
+    mut show_window: impl FnMut(W),
+    mut wait_mutex: impl FnMut(Duration) -> WaitOutcome,
+) -> Instance {
+    if let Some(window) = find_window() {
+        show_window(window);
+        return Instance::Shown;
+    }
+    let deadline = Instant::now() + total;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Instance::StillClosing;
+        }
+        let slice = remaining.min(step);
+        match wait_mutex(slice) {
+            WaitOutcome::Acquired => return Instance::Alone,
+            WaitOutcome::Failed => return Instance::StillClosing,
+            WaitOutcome::TimedOut => {
+                if let Some(window) = find_window() {
+                    show_window(window);
+                    return Instance::Shown;
+                }
+            }
+        }
+    }
+}
 
 /// The mutex is owned by the first copy until that process ends, which is after it has
 /// stopped its database. A later copy brings the running window forward, or, when the first
-/// copy has no window left because it is closing, waits for it and then starts normally.
+/// copy has no window yet (still starting) or none left (closing), waits for it in short
+/// steps while checking for its window and then starts normally.
 pub fn single_instance(name: &str, title: &str) -> Instance {
     let name = wide(name);
     // SAFETY: a valid NUL-terminated name; the handle is deliberately kept until exit.
@@ -61,19 +103,28 @@ pub fn single_instance(name: &str, title: &str) -> Instance {
     if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
         return Instance::Alone;
     }
-    if let Some(window) = window_of_another_process(title) {
-        // SAFETY: a window handle just returned by EnumWindows.
-        unsafe {
-            ShowWindow(window, SW_RESTORE);
-            SetForegroundWindow(window);
-        }
-        return Instance::Shown;
-    }
-    // SAFETY: a valid mutex handle; an abandoned mutex (the other copy ended) is owned too.
-    match unsafe { WaitForSingleObject(mutex, CLOSING_WAIT_MS) } {
-        WAIT_OBJECT_0 | WAIT_ABANDONED => Instance::Alone,
-        _ => Instance::StillClosing,
-    }
+    wait_for_other(
+        CLOSING_WAIT,
+        POLL_WAIT,
+        || window_of_another_process(title),
+        |window| {
+            // SAFETY: a window handle just returned by EnumWindows.
+            unsafe {
+                ShowWindow(window, SW_RESTORE);
+                SetForegroundWindow(window);
+            }
+        },
+        |slice| {
+            let ms = u32::try_from(slice.as_millis()).unwrap_or(u32::MAX).max(1);
+            // SAFETY: a valid mutex handle; an abandoned mutex (the other copy ended) is owned
+            // too.
+            match unsafe { WaitForSingleObject(mutex, ms) } {
+                WAIT_OBJECT_0 | WAIT_ABANDONED => WaitOutcome::Acquired,
+                WAIT_TIMEOUT => WaitOutcome::TimedOut,
+                _ => WaitOutcome::Failed,
+            }
+        },
+    )
 }
 
 struct Search {
@@ -252,4 +303,86 @@ pub fn webview2_installed() -> bool {
         let version = text.trim_end_matches('\0');
         !version.is_empty() && version != "0.0.0.0"
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{wait_for_other, Instance, WaitOutcome};
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn shows_another_copy_whose_window_appears_while_waiting() {
+        let started = Instant::now();
+        let ticks = Cell::new(0u32);
+        let mut waits = Vec::new();
+        let mut shown = None;
+        let result = wait_for_other(
+            Duration::from_secs(60),
+            Duration::from_millis(10),
+            || (ticks.get() >= 3).then_some(42usize),
+            |window| shown = Some(window),
+            |slice| {
+                ticks.set(ticks.get() + 1);
+                waits.push(slice);
+                WaitOutcome::TimedOut
+            },
+        );
+        assert_eq!(result, Instance::Shown);
+        assert_eq!(shown, Some(42));
+        assert_eq!(waits, [Duration::from_millis(10); 3]);
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn starts_alone_when_the_other_copy_releases_the_mutex() {
+        let mut ticks = 0u32;
+        let mut shown: Option<usize> = None;
+        let result = wait_for_other(
+            Duration::from_secs(60),
+            Duration::from_millis(10),
+            || None,
+            |window| shown = Some(window),
+            |_| {
+                ticks += 1;
+                if ticks >= 3 {
+                    WaitOutcome::Acquired
+                } else {
+                    WaitOutcome::TimedOut
+                }
+            },
+        );
+        assert_eq!(result, Instance::Alone);
+        assert!(shown.is_none());
+        assert_eq!(ticks, 3);
+    }
+
+    #[test]
+    fn reports_still_closing_when_deadline_expires_or_wait_fails() {
+        let mut ticks = 0u32;
+        let mut shown: Option<usize> = None;
+        let timed_out = wait_for_other(
+            Duration::from_millis(30),
+            Duration::from_millis(10),
+            || None,
+            |window| shown = Some(window),
+            |slice| {
+                ticks += 1;
+                std::thread::sleep(slice);
+                WaitOutcome::TimedOut
+            },
+        );
+        assert_eq!(timed_out, Instance::StillClosing);
+        assert!(shown.is_none());
+        assert!(ticks >= 1);
+
+        let failed = wait_for_other(
+            Duration::from_secs(60),
+            Duration::from_millis(10),
+            || None::<usize>,
+            |_| {},
+            |_| WaitOutcome::Failed,
+        );
+        assert_eq!(failed, Instance::StillClosing);
+    }
 }
