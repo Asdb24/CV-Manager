@@ -1,6 +1,7 @@
 // The AI model pack of an installed copy, as the settings screen shows it. The work is done by
 // the desktop shell (src-tauri/src/models.rs) and the standalone runtime; this file only calls
-// the shell and words what it answers. Type-only imports, so Node runs it in tests.
+// the shell and words what it answers.
+import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
 
 export type ModelState = "ready" | "missing" | "damaged";
 
@@ -53,64 +54,15 @@ export type ScanDone = {
   result: { found: ModelsFound[]; folders: number } | null;
 };
 
-type TauriCore = {
-  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-};
-type TauriEvent = {
-  listen: (
-    name: string,
-    handler: (event: { payload: unknown }) => void,
-  ) => Promise<() => void>;
-};
-type TauriGlobal = { core?: TauriCore; event?: TauriEvent };
-
-function tauri(): Required<TauriGlobal> | null {
-  const global = (globalThis as { __TAURI__?: TauriGlobal }).__TAURI__;
-  return global?.core && global.event
-    ? { core: global.core, event: global.event }
-    : null;
-}
-
 /** The model pack is managed only by an installed copy's own shell. */
 export function modelsAvailable(): boolean {
-  return tauri() !== null;
+  return shellAvailable();
 }
 
-async function call<T>(
-  command: string,
-  args?: Record<string, unknown>,
-): Promise<T> {
-  const shell = tauri();
-  if (!shell) throw new Error("MODELS_UNAVAILABLE");
-  try {
-    return (await shell.core.invoke(command, args)) as T;
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : "MODELS_FAILED");
-  }
-}
-
-async function listenPair(
-  progressEvent: string,
-  doneEvent: string,
-  onProgress: (payload: unknown) => void,
-  onDone: (payload: unknown) => void,
-): Promise<() => void> {
-  const shell = tauri();
-  if (!shell) return () => undefined;
-  const stops = await Promise.all([
-    shell.event.listen(progressEvent, (event) => {
-      onProgress(event.payload);
-    }),
-    shell.event.listen(doneEvent, (event) => {
-      onDone(event.payload);
-    }),
-  ]);
-  return () => {
-    stops.forEach((stop) => {
-      stop();
-    });
-  };
-}
+const call = shellCaller({
+  unavailable: "MODELS_UNAVAILABLE",
+  failed: "MODELS_FAILED",
+});
 
 export const modelsClient = {
   status: (verify = false) => call<ModelsStatus>("models_status", { verify }),
@@ -128,9 +80,8 @@ export const modelsClient = {
     onProgress: (progress: ModelsProgress) => void,
     onDone: (done: ModelsDone) => void,
   ): Promise<() => void> =>
-    listenPair(
-      "models-progress",
-      "models-done",
+    listenJob(
+      "models",
       (payload) => {
         onProgress(payload as ModelsProgress);
       },
@@ -142,9 +93,8 @@ export const modelsClient = {
     onProgress: (progress: ScanProgress) => void,
     onDone: (done: ScanDone) => void,
   ): Promise<() => void> =>
-    listenPair(
-      "models-scan-progress",
-      "models-scan-done",
+    listenJob(
+      "models-scan",
       (payload) => {
         onProgress(payload as ScanProgress);
       },
@@ -288,6 +238,8 @@ export function remainingBytes(status: ModelsStatus): number {
 export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_DISK_FULL:
     "Ổ đĩa không đủ chỗ cho mô hình. Hãy giải phóng thêm dung lượng rồi thử lại.",
+  MODEL_WRITE_FAILED:
+    "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại.",
   MODEL_NOT_AVAILABLE:
     "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác.",
   MODEL_DOWNLOAD_FAILED:
@@ -300,6 +252,8 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
   MODEL_SOURCE_WRONG_SIZE:
     "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong.",
+  MODEL_SOURCE_UNREADABLE:
+    "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ tệp. Hãy kiểm tra rồi thử lại.",
   MODEL_FILE_IN_USE:
     "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",

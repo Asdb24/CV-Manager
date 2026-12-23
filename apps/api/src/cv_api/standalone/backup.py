@@ -41,16 +41,25 @@ from uuid import UUID
 import psycopg
 from alembic.script import ScriptDirectory
 from cv_foundation.document_storage import LocalFileStorage, StorageError
-from cv_foundation.settings import Component, Profile, Settings, load_settings
+from cv_foundation.settings import Settings
 from cv_foundation.windows_privacy import private, protect_directory
 
-from cv_api.standalone import cluster, installation, journal, ports, secrets, startup, upgrade
+from cv_api.standalone import (
+    cluster,
+    installation,
+    journal,
+    ports,
+    runtime,
+    secrets,
+    startup,
+    upgrade,
+)
 from cv_api.standalone.ansi import ansi_safe
-from cv_api.standalone.errors import StandaloneError
+from cv_api.standalone.errors import StandaloneError, no_room
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import ENGLISH, tool_log
+from cv_api.standalone.tool_log import tool_environment, tool_log
 
 FORMAT = "cv-manager-backup/1"
 PREFIX = "cv-backup-"
@@ -183,13 +192,6 @@ def stored_revision(connection: Connection) -> str | None:
         return None
     row = connection.execute("SELECT version_num FROM alembic_version").fetchone()
     return str(row[0]) if row and row[0] is not None else None
-
-
-def settings_of(layout: Layout) -> Settings:
-    try:
-        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
-    except (OSError, ValueError):
-        raise StandaloneError("NOT_PREPARED") from None
 
 
 def open_store(settings: Settings, seconds: float = STORE_WAIT_SECONDS) -> LocalFileStorage:
@@ -408,8 +410,8 @@ def _destination(layout: Layout, destination: Path | None) -> Path:
     try:
         probe.write_bytes(b"")
         probe.unlink()
-    except OSError:
-        raise StandaloneError("BACKUP_DESTINATION_INVALID") from None
+    except OSError as error:
+        raise _write_failed(error) from None
     return target
 
 
@@ -506,23 +508,8 @@ def _one(connection: Connection, query: str) -> object:
     return row[0]
 
 
-def _environment(password: str) -> dict[str, str]:
-    # Never on the command line, where other programs of this user could read it.
-    return {
-        **os.environ,
-        **ENGLISH,
-        "PGPASSWORD": password,
-        "PGREQUIREAUTH": "scram-sha-256",
-        "PGCONNECT_TIMEOUT": "10",
-    }
-
-
 def _write_failed(error: OSError) -> StandaloneError:
-    return StandaloneError(
-        "BACKUP_NO_ROOM"
-        if getattr(error, "winerror", None) in (39, 112)
-        else "BACKUP_DESTINATION_INVALID"
-    )
+    return StandaloneError("BACKUP_NO_ROOM" if no_room(error) else "BACKUP_DESTINATION_INVALID")
 
 
 def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path) -> tuple[int, str]:
@@ -548,7 +535,7 @@ def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path)
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=log,
-            env=_environment(password),
+            env=tool_environment(password),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         stream = process.stdout
@@ -582,6 +569,7 @@ def listable(layout: Layout, archive: Path) -> bool:
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=log,
+            env=tool_environment(),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         sink = process.stdin
@@ -707,7 +695,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
         _sweep(target)
         report("journal")
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
-        store = open_store(settings_of(layout))
+        store = open_store(runtime.settings_of(layout))
         created = datetime.now(UTC)
         final = _final_name(target, created)
         partial = final.with_name(final.name + PARTIAL)
@@ -722,8 +710,8 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
             try:
                 partial.mkdir()
                 (partial / MARKER).write_bytes(b"")
-            except OSError:
-                raise StandaloneError("BACKUP_DESTINATION_INVALID") from None
+            except OSError as error:
+                raise _write_failed(error) from None
             try:
                 return _fill(
                     layout,

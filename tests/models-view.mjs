@@ -1,8 +1,11 @@
 // The model pack as the settings screen words it, and the calls it makes to the desktop shell
 // (a fake window.__TAURI__ stands in for it).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
+import { loadTsxModule } from "./helpers/react-harness.mjs";
+
+const {
   forgetDamage,
   gigabytes,
   modelMessage,
@@ -19,7 +22,7 @@ import {
   verifiedMessage,
   withKnownDamage,
   MODEL_MESSAGES,
-} from "../apps/desktop/src/settings/models.ts";
+} = loadTsxModule("apps/desktop/src/settings/models.ts");
 
 const item = (overrides) => ({
   role: "ai1",
@@ -172,22 +175,31 @@ test("a file a check found damaged stays damaged until a repair succeeds", () =>
   );
 });
 
+// Codes of the desktop shell (src-tauri/src/models.rs).
+const SHELL = [
+  "MODELS_BUSY",
+  "MODELS_CANCELLED",
+  "MODELS_SCAN_BUSY",
+  "MODELS_SCAN_CANCELLED",
+];
+
 test("every code the runtime can report has a Vietnamese explanation", () => {
-  for (const code of [
-    "MODEL_DISK_FULL",
-    "MODEL_NOT_AVAILABLE",
-    "MODEL_DOWNLOAD_FAILED",
-    "MODEL_DIGEST_MISMATCH",
-    "MODEL_REDIRECT_REFUSED",
-    "MODEL_SOURCE_NOT_FOUND",
-    "MODEL_SOURCE_WRONG_SIZE",
-    "MODEL_FILE_IN_USE",
-    "MODELS_BUSY",
-    "MODELS_CANCELLED",
-    "MODELS_SCAN_BUSY",
-    "MODELS_SCAN_CANCELLED",
-  ])
+  const source = readFileSync(
+    new URL("../apps/api/src/cv_api/standalone/models.py", import.meta.url),
+    "utf8",
+  );
+  const raised = new Set(
+    [...source.matchAll(/"(MODEL_[A-Z_]+)"/gu)].map((match) => match[1]),
+  );
+  for (const code of ["MODEL_DISK_FULL", "MODEL_SOURCE_UNREADABLE"])
+    assert.ok(raised.has(code), code);
+  for (const code of [...raised, ...SHELL]) {
+    assert.ok(Object.hasOwn(MODEL_MESSAGES, code), `${code} has no text`);
     assert.equal(modelMessage(code), MODEL_MESSAGES[code]);
+  }
+  // The stick pulled out is not told as a lost connection, nor a full drive as either.
+  assert.match(modelMessage("MODEL_SOURCE_UNREADABLE"), /USB/u);
+  assert.match(modelMessage("MODEL_DISK_FULL"), /không đủ chỗ/u);
   assert.equal(modelMessage("MODELS_SCAN_BUSY"), "Đang quét máy rồi.");
   assert.equal(modelMessage("MODELS_SCAN_CANCELLED"), "Đã dừng quét.");
   assert.match(modelMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);

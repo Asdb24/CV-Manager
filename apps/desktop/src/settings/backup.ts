@@ -1,6 +1,7 @@
 // Backup and restore of an installed copy, as the settings screen shows them. The work is done
 // by the desktop shell (src-tauri/src/backups.rs) and the standalone runtime; this file only
-// calls the shell and words what it answers. Type-only imports, so Node runs it in tests.
+// calls the shell and words what it answers.
+import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
 
 /** A backup just made (the `backup` result line). */
 export type BackupResult = {
@@ -85,41 +86,15 @@ export type FoundBackup = {
 
 export type Inspection = { backups: FoundBackup[] };
 
-type TauriCore = {
-  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-};
-type TauriEvent = {
-  listen: (
-    name: string,
-    handler: (event: { payload: unknown }) => void,
-  ) => Promise<() => void>;
-};
-type TauriGlobal = { core?: TauriCore; event?: TauriEvent };
-
-function tauri(): Required<TauriGlobal> | null {
-  const global = (globalThis as { __TAURI__?: TauriGlobal }).__TAURI__;
-  return global?.core && global.event
-    ? { core: global.core, event: global.event }
-    : null;
-}
-
 /** Backups are made and restored only by an installed copy's own shell. */
 export function backupAvailable(): boolean {
-  return tauri() !== null;
+  return shellAvailable();
 }
 
-async function call<T>(
-  command: string,
-  args?: Record<string, unknown>,
-): Promise<T> {
-  const shell = tauri();
-  if (!shell) throw new Error("BACKUP_UNAVAILABLE");
-  try {
-    return (await shell.core.invoke(command, args)) as T;
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : "BACKUP_FAILED");
-  }
-}
+const call = shellCaller({
+  unavailable: "BACKUP_UNAVAILABLE",
+  failed: "BACKUP_FAILED",
+});
 
 export const backupClient = {
   status: () => call<BackupStatus>("backup_status"),
@@ -129,26 +104,19 @@ export const backupClient = {
   cancel: () => call<null>("backup_cancel"),
   /** Asks the shell to confirm, record the request and close the application. */
   restore: (folder: string) => call<unknown>("backup_restore", { folder }),
-  async listen(
+  listen: (
     onProgress: (progress: BackupProgress) => void,
     onDone: (done: BackupDone) => void,
-  ): Promise<() => void> {
-    const shell = tauri();
-    if (!shell) return () => undefined;
-    const stops = await Promise.all([
-      shell.event.listen("backup-progress", (event) => {
-        onProgress(event.payload as BackupProgress);
-      }),
-      shell.event.listen("backup-done", (event) => {
-        onDone(event.payload as BackupDone);
-      }),
-    ]);
-    return () => {
-      stops.forEach((stop) => {
-        stop();
-      });
-    };
-  },
+  ): Promise<() => void> =>
+    listenJob(
+      "backup",
+      (payload) => {
+        onProgress(payload as BackupProgress);
+      },
+      (payload) => {
+        onDone(payload as BackupDone);
+      },
+    ),
 };
 
 const count = new Intl.NumberFormat("vi-VN");

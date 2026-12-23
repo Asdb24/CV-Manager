@@ -35,7 +35,7 @@ from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import ENGLISH, tool_log
+from cv_api.standalone.tool_log import tool_environment, tool_log
 
 ARCHIVE, RECORD = "before-upgrade.dump", "before-upgrade.json"
 KEEP = timedelta(days=7)
@@ -64,12 +64,6 @@ def pending(layout: Layout, port: int, migrator_password: str) -> tuple[str, str
 
 
 def _tool(layout: Layout, name: str, arguments: list[str], password: str | None = None) -> bool:
-    environment = {**os.environ, **ENGLISH}
-    if password is not None:
-        # Never on the command line, where other programs of this user could read it.
-        environment.update(
-            PGPASSWORD=password, PGREQUIREAUTH="scram-sha-256", PGCONNECT_TIMEOUT="10"
-        )
     # Only the exit code is used: pg_dump writes to --file and pg_restore's listing is not
     # needed. stderr reaches logs/<name>.log without the server's DETAIL lines (tool_log).
     with tool_log(layout, name) as log:
@@ -79,7 +73,7 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str | None 
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=log,
-            env=environment,
+            env=tool_environment(password),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     return result.returncode == 0

@@ -9,6 +9,7 @@ use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
     GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0,
 };
+use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
     SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -26,6 +27,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     MB_YESNO, SW_RESTORE,
 };
 
+use crate::runtime::STOP_WAIT;
+
 fn wide(text: &str) -> Vec<u16> {
     OsStr::new(text).encode_wide().chain(once(0)).collect()
 }
@@ -40,8 +43,9 @@ pub enum Instance {
     StillClosing,
 }
 
-/// How long a new copy waits for a closing one: its API and database stop first.
-const CLOSING_WAIT_MS: u32 = 120_000;
+/// How long a new copy waits for a closing one: the time its runtime has to stop, and some
+/// more for the windows and the process itself.
+const CLOSING_WAIT_MS: u32 = STOP_WAIT.as_millis() as u32 + 30_000;
 
 /// The mutex is owned by the first copy until that process ends, which is after it has
 /// stopped its database. A later copy brings the running window forward, or, when the first
@@ -181,6 +185,28 @@ pub fn info_box(owner: isize, caption: &str, text: &str) {
             MB_OK | MB_ICONINFORMATION,
         );
     }
+}
+
+/// The serial number of the volume at a drive or share root (`E:\`, `\\server\share\`),
+/// given when it was formatted: it tells two USB sticks that take the same letter apart.
+pub fn volume_serial(root: &str) -> Option<u32> {
+    let root = wide(root);
+    let mut serial = 0u32;
+    // SAFETY: a NUL-terminated root; `serial` is a valid out pointer and every other one is
+    // null, which the call takes as not asked for.
+    let told = unsafe {
+        GetVolumeInformationW(
+            root.as_ptr(),
+            null_mut(),
+            0,
+            &raw mut serial,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            0,
+        )
+    };
+    (told != 0).then_some(serial)
 }
 
 /// Whether the WebView2 runtime is installed, for the machine or for this user, as

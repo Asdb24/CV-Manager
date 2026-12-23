@@ -38,6 +38,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import wintypes
@@ -68,7 +69,7 @@ from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import ENGLISH, tool_log
+from cv_api.standalone.tool_log import tool_environment, tool_log
 
 RESTORING, PREVIOUS, FAILED = "cv_manager_restore", "cv_manager_previous", "cv_manager_failed"
 PHASES = ("staging", "swapped", "confirmed", "reinitializing")
@@ -920,7 +921,7 @@ def _restore_damaged(
 def _check_damaged_installation(layout: Layout, source: Source) -> None:
     """Without the old database only the document store tells installations apart: the
     backup must name this store. A store that is not there is not made here."""
-    settings = backup.settings_of(layout)
+    settings = runtime.settings_of(layout)
     root, realm = settings.dependencies.document_root, settings.realm_key
     if root is None:
         raise StandaloneError("CONFIGURATION_INVALID")
@@ -1036,15 +1037,6 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str
     """Run a PostgreSQL program as the cluster administrator; its output, or RESTORE_FAILED.
     Its stderr reaches logs/<name>.log without the server's DETAIL and CONTEXT lines, which
     hold the values of a row that failed to load (tool_log)."""
-    import subprocess
-
-    environment = {
-        **os.environ,
-        **ENGLISH,
-        "PGPASSWORD": password,
-        "PGREQUIREAUTH": "scram-sha-256",
-        "PGCONNECT_TIMEOUT": "10",
-    }
     with tool_log(layout, name) as log:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             [ansi_safe(layout.tool(name)), *arguments],
@@ -1052,7 +1044,7 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str) -> str
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=log,
-            env=environment,
+            env=tool_environment(password),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     if result.returncode != 0:

@@ -30,7 +30,7 @@ from backup_workspace import (
     stored_keys,
     superuser,
 )
-from cv_api.standalone import backup, cluster, journal, restore, startup, upgrade
+from cv_api.standalone import backup, cluster, journal, restore, runtime, startup, upgrade
 from cv_api.standalone import secrets as sealed
 from cv_api.standalone.ansi import ansi_safe
 from standalone_fixture import Installation, call, installed
@@ -114,7 +114,7 @@ def test_backup_then_erasure_then_restore_keeps_the_erased_person_erased(
         add_document(installation, kept, b"cleaned", cleaned=True, on_disk=False)
         add_document(installation, withdrawn, b"quarantined", invalidated=True, on_disk=False)
         # The store is bound to this installation, as the API binds it at its first document.
-        store = backup.open_store(backup.settings_of(layout))
+        store = backup.open_store(runtime.settings_of(layout))
         with superuser(installation) as db:
             db.execute(
                 "INSERT INTO cv.storage_root_binding(instance_id,tenant_id,realm,root_identity) "

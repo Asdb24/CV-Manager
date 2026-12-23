@@ -105,7 +105,6 @@ PREVIEW_BUSY_WAIT_S = 1.5
 # screening/client.ts: pages of a candidate's PDFs read before the upload gives up.
 PDF_PAGES = 20
 SLOT_BUSY = ("PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY")
-TERMINAL = ("completed", "failed")
 # The retention of the default policies, less the margin demo_seed keeps.
 CONSENT_FOR = timedelta(days=7) - timedelta(hours=1)
 # documents/timeouts.ts: 2 minutes plus 1 s per 32 KiB, never below the control timeout.

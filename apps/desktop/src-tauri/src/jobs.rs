@@ -20,7 +20,7 @@ use crate::runtime::Paths;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The arguments of one runtime command, the installation's paths included.
-pub fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
+fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
     let mut list: Vec<OsString> = vec!["-I".into(), "-m".into(), "cv_api.standalone".into()];
     list.extend(command.iter().map(OsString::from));
     list.push("--payload".into());
@@ -34,6 +34,7 @@ pub fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
     list
 }
 
+/// A runtime command ready to start: no console window, its output read, nothing on its input.
 pub fn command(paths: &Paths, arguments_of_command: &[String]) -> Command {
     let mut command = Command::new(&paths.python);
     command

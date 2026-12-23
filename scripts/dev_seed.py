@@ -19,6 +19,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from cv_api import default_policies
 from cv_foundation.settings import Settings
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
@@ -61,28 +62,6 @@ class Api:
         )
         self.token = str(session["token"])
         return session
-
-
-def policies(settings: Settings) -> dict[str, dict[str, Any]]:
-    resources = settings.resources
-    return {
-        "source": {"candidate_source_kinds": ["staff_entry", "candidate_provided", "referral"]},
-        "consent": {"candidate_consent_required": True},
-        "retention": {
-            "retention_seconds": 7 * 24 * 3600,  # the contract maximum
-            "candidate_restore_allowed": True,
-            "candidate_data_classes": ["contact", "source_assertion", "consent", "history"],
-        },
-        "erasure": {"candidate_erasure_allowed": True},
-        "resource": {
-            "contact_max_characters": 2000,
-            "public_submission_quota": resources.public_submission_quota,
-            "max_pdf_bytes": resources.max_pdf_bytes,
-            "candidate_max_page_size": resources.candidate_max_page_size,
-            "candidate_duplicate_limit": resources.candidate_duplicate_limit,
-            "candidate_search_characters": resources.candidate_search_characters,
-        },
-    }
 
 
 # Synthetic CVs. Headings are the ones the Phase 15 parser recognizes.
@@ -268,7 +247,7 @@ def seed(api: Api, settings: Settings, marker: Path) -> None:
     until = (now + timedelta(days=30)).isoformat()
     consent = (now + timedelta(days=6)).isoformat()
     pins: dict[str, str] = {}
-    for kind, extra in policies(settings).items():
+    for kind, extra in default_policies.definitions(settings.resources).items():
         body = {
             "kind": kind,
             "version": f"{MARK.lower()}-dev-{uuid4().hex[:8]}",

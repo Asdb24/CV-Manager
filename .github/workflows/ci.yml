@@ -79,6 +79,13 @@ jobs:
           }
           uv run --frozen python -m mypy
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Generated API client
+        # A contract changed without `npm run client:generate` leaves the client behind the API.
+        run: |
+          node scripts/clients.mjs generate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code -- contracts/generated packages/api-client/src/generated
+          if ($LASTEXITCODE -ne 0) { throw 'GENERATED_CLIENT_STALE' }
       - name: Migration ledger
         run: uv run --frozen python scripts/migration_check.py
       - name: Python unit tests

@@ -53,6 +53,14 @@ def write(layout: Layout, api_port: int) -> Settings:
         raise StandaloneError("CONFIGURATION_INVALID") from None
 
 
+def settings_of(layout: Layout) -> Settings:
+    """The configuration the last `prepare` wrote."""
+    try:
+        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
+    except (OSError, ValueError):
+        raise StandaloneError("NOT_PREPARED") from None
+
+
 def check_documents(settings: Settings) -> LocalFileStorage:
     """Open the document store the way the API will. A data folder it cannot accept (not a
     fixed NTFS drive, reached through a junction, writable by another account) is reported

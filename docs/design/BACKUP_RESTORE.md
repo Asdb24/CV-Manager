@@ -1640,12 +1640,14 @@ PR C (`claude/backup-settings`) built sections 1.8 and 1.9. Where it differs:
 3. **No native offers for `recover-secrets` or the pre-upgrade copy** on a start failure. Both
    stay command-line procedures of the operator guide, section 8, as the damaged cluster does.
 4. **The 30-day reminder** reads `data\backup-history.json`, to which the shell appends each
-   backup made from the panel (folder and time only), with no look at any drive, so the end of a
-   backup is never held up. When Settings asks, each drive or share is asked once, all at once,
-   for at most 2 s. An entry is forgotten only when its drive answers and its `manifest.json` is
-   gone (the admin deleted it); one whose drive does not answer (an unplugged USB drive, a share
-   that is down) is listed with `reachable: false` and still reminded of, with a line asking to
-   plug the drive in. Backups made with the command line are not reminded of.
+   backup made from the panel: folder, time and the serial number of the volume it is on, which
+   the drive is given at most 2 s to tell. When Settings asks, each drive or share is asked once,
+   all at once, for at most 2 s. An entry is forgotten only when the volume that held it answers
+   and its `manifest.json` is gone (the admin deleted it); one whose drive does not answer (an
+   unplugged USB drive, a share that is down), or whose letter another stick has now, is listed
+   with `reachable: false` and still reminded of, with a line asking to plug the drive in. An
+   entry without a volume (an earlier version did not record it) is never forgotten until its
+   backup is seen once, which records it. Backups made with the command line are not reminded of.
 5. **Restore at the next open:** the splash `splash-restore.html` is its own window (`restore`);
    when `restore --pending` ends, the ordinary splash opens, the restore window closes, the
    runtime starts, and a native box says what happened. A failed restore's box starts with the

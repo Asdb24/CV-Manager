@@ -64,7 +64,6 @@ PDFS = ROOT / ".local/demo/pdfs"
 FIXTURE = ROOT / "tests/fixtures/ai/backend_python.json"
 MARK = "SYNTHETIC"
 VERSION = "demo-seed-v1"
-LIVE = "cv03_junior"
 POSITION_TITLE = "Lập trình viên Backend Python (giả định)"
 COMPANY = {"name": "Công ty Phần mềm Sao Mai (giả định)", "office_location": "Hà Nội"}
 WEIGHTS = {"python_backend": "30", "database_sql": "25", "api_design": "25", "testing_devops": "20"}

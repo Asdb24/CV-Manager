@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 from pathlib import Path
 
 import pytest
-from cv_api.standalone import ports, runtime, secrets
+from cv_api.standalone import cli, ports, runtime, secrets
 from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.startup import Ports, read_ports, serving, write_ports
+from cv_api.standalone.tool_log import tool_environment
 from cv_foundation.settings import Profile, client_projection
 
 from scripts.standalone_payload import write_app
@@ -169,6 +171,37 @@ def test_the_run_configuration_is_absolute_valid_and_holds_no_secret(layout: Lay
     assert client.release_kind == "installed" and client.api_origin == settings.network.api_origin
     secret = json.loads(runtime.database_secret(settings, 21432, "p"))
     assert (secret["user"], secret["host"], secret["port"]) == ("cv_runtime", "127.0.0.1", 21432)
+
+
+def test_the_postgresql_settings_of_the_windows_account_reach_no_command(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Set for another PostgreSQL on this computer; libpq would apply them to this one.
+    account = {
+        "PGSSLMODE": "require",
+        "PGSERVICE": "mydb",
+        "PGOPTIONS": "-c search_path=other",
+        "PGCLIENTENCODING": "WIN1258",
+        "PGPASSWORD": "of the other server",
+    }
+    for name, value in account.items():
+        monkeypatch.setenv(name, value)
+
+    def stop(_: Layout) -> dict[str, object]:
+        return {
+            "own": [name for name in os.environ if name.startswith("PG")],
+            "list": [name for name in tool_environment() if name.startswith("PG")],
+            "dump": {k: v for k, v in tool_environment("s").items() if k.startswith("PG")},
+        }
+
+    monkeypatch.setitem(cli.COMMANDS, "stop", stop)
+    payload = str(layout.contracts.parent.parent)
+    assert cli.main(["stop", "--payload", payload, "--data", str(layout.data)]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "own": [],
+        "list": [],
+        "dump": {"PGPASSWORD": "s", "PGREQUIREAUTH": "scram-sha-256", "PGCONNECT_TIMEOUT": "10"},
+    }
 
 
 def test_one_api_per_data_folder(layout: Layout) -> None:
