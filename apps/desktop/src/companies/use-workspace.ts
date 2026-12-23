@@ -17,7 +17,6 @@ import {
 } from "@cv/api-client/company";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import type { DesktopAccess } from "./access";
 import { describeRestore } from "../restore-summary";
 import { draftOf, type CompanyDraft } from "./form";
 import { authorityLost, DATA_REFRESH_MS } from "../refresh";
@@ -33,13 +32,11 @@ import type { CompanyListQuery } from "./list-view";
 
 export function useCompanyWorkspace({
   session,
-  access,
   selectedId,
   onSelect,
   blocked,
 }: {
   session: MemorySessionState;
-  access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   blocked: boolean;
@@ -337,7 +334,6 @@ export function useCompanyWorkspace({
     blocked,
     selectedId,
     query,
-    access,
     session,
     repository,
     scope,

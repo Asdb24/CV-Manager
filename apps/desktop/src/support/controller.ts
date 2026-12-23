@@ -9,6 +9,7 @@ import {
   resolveSupportThreadActivityStatus,
   sortAndDedupeMessages,
   validateChatBody,
+  type LoadStatus,
   type PendingSendOperation,
   type SupportDeletion,
   type SupportMessagePage,
@@ -19,7 +20,7 @@ import {
   type SupportThreadSummary,
 } from "./model";
 
-export type LoadStatus = "idle" | "loading" | "ready" | "error";
+export type { LoadStatus };
 
 export interface SupportThreadsViewState {
   readonly status: LoadStatus;
@@ -87,7 +88,6 @@ export interface SupportControllerContext {
   readonly canRead: boolean;
   readonly canWrite: boolean;
   readonly selectedThreadId: string | null;
-  readonly confirmedActiveThreadId?: string | null | undefined;
   readonly blocked: boolean;
 }
 
@@ -265,7 +265,8 @@ export class SupportController {
         canManage: this.ctx.canManage,
         activeThreadId: staffUserId,
         activeSummary: summary,
-        confirmedActiveThreadId: this.ctx.confirmedActiveThreadId ?? null,
+        threadsStatus: this.threads.status,
+        messagesStatus: this.messages.status,
       }) === "active"
     );
   }

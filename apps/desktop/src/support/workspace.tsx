@@ -203,8 +203,6 @@ export function SupportWorkspace({
     [session],
   );
 
-  const confirmedActiveThreadId = draftPartner?.userId ?? null;
-
   const context = useMemo<SupportControllerContext>(
     () => ({
       authority,
@@ -214,7 +212,6 @@ export function SupportWorkspace({
       canRead,
       canWrite,
       selectedThreadId,
-      confirmedActiveThreadId,
       blocked,
     }),
     [
@@ -225,7 +222,6 @@ export function SupportWorkspace({
       canRead,
       canWrite,
       selectedThreadId,
-      confirmedActiveThreadId,
       blocked,
     ],
   );
@@ -397,7 +393,8 @@ export function SupportWorkspace({
     canManage,
     activeThreadId,
     activeSummary,
-    confirmedActiveThreadId,
+    threadsStatus: ctrlState.threads.status,
+    messagesStatus: ctrlState.messages.status,
   });
 
   const handleConfirmDelete = async () => {

@@ -33,7 +33,6 @@ export function CandidateWorkspace({
     canWrite,
     canErase,
     erasures,
-    setErasures,
     metadata,
     page,
     detail,
@@ -66,6 +65,7 @@ export function CandidateWorkspace({
     load,
     loadAccess,
     select,
+    erased,
     open,
     submit,
     resume,
@@ -80,8 +80,9 @@ export function CandidateWorkspace({
     blocked,
   });
 
-  const applicationKey = detail
-    ? `${detail.id}:${detail.scope_id}:${detail.privacy_epoch}`
+  const visibleDetail = detail && detail.id === selectedId ? detail : null;
+  const applicationKey = visibleDetail
+    ? `${visibleDetail.id}:${visibleDetail.scope_id}:${visibleDetail.privacy_epoch}`
     : "";
 
   return (
@@ -123,9 +124,9 @@ export function CandidateWorkspace({
       />
       {canRead && roleAccess && (
         <>
-          {detail && (
+          {visibleDetail && (
             <CandidateDetail
-              record={detail}
+              record={visibleDetail}
               history={history}
               duplicates={duplicates}
               disabled={busy}
@@ -139,34 +140,32 @@ export function CandidateWorkspace({
                 void moreHistory();
               }}
             >
-              {canErase && detail.eligibility.can_request_erasure && (
+              {canErase && visibleDetail.eligibility.can_request_erasure && (
                 <EraseCandidate
                   session={session}
-                  candidateId={detail.id}
+                  candidateId={visibleDetail.id}
                   disabled={busy || blocked}
                   onErased={() => {
-                    select(null);
-                    setErasures((value) => value + 1);
-                    setQuery({ ...query, after: null });
+                    erased(visibleDetail.id);
                   }}
                 />
               )}
               <CandidatePdfs
                 key={[
                   authority ?? "",
-                  detail.id,
-                  String(detail.revision),
-                  detail.privacy_epoch,
+                  visibleDetail.id,
+                  String(visibleDetail.revision),
+                  visibleDetail.privacy_epoch,
                 ].join(":")}
                 session={session}
-                candidate={detail}
+                candidate={visibleDetail}
                 canWrite={canWrite}
                 onHasPdf={onHasPdf}
               />
               <ApplicationsWorkspace
                 key={applicationKey}
                 session={session}
-                candidate={detail}
+                candidate={visibleDetail}
                 access={roleAccess}
                 blocked={blocked}
                 onOpenCandidate={select}
@@ -178,16 +177,12 @@ export function CandidateWorkspace({
               session={session}
               refreshKey={[
                 String(erasures),
-                detail?.id ?? "",
-                detail?.consent_status ?? "",
+                visibleDetail?.id ?? "",
+                visibleDetail?.consent_status ?? "",
               ].join(":")}
               disabled={busy || blocked}
               onOpen={select}
-              onErased={(candidateId) => {
-                if (detail?.id === candidateId) select(null);
-                setErasures((value) => value + 1);
-                setQuery({ ...query, after: null });
-              }}
+              onErased={erased}
             />
           )}
           <CandidateListView
@@ -229,7 +224,7 @@ export function CandidateWorkspace({
             void load();
           }}
           onClose={() => {
-            setEditor(null);
+            if (!pending) setEditor(null);
           }}
         />
       )}

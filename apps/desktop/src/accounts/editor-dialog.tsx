@@ -29,9 +29,7 @@ export function generalRefusal(status: number): string {
     ? "Phiên đăng nhập không còn hiệu lực. Đăng nhập lại để tiếp tục."
     : status === 403
       ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
-      : status === 429
-        ? "Tạm thời chưa thể lưu. Chờ một lúc rồi thử lại."
-        : "Chưa lưu được thay đổi. Tải lại danh sách rồi thử lại.";
+      : "Chưa lưu được thay đổi. Tải lại danh sách rồi thử lại.";
 }
 
 export function validAccess(value: StaffAccess): boolean {
@@ -75,9 +73,7 @@ export function saveRefusalMessage(
               ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
               : status === 409
                 ? "Chưa lưu được tài khoản. Tải lại danh sách rồi kiểm tra vai trò và trạng thái trước khi thử lại."
-                : status === 429
-                  ? "Tạm thời chưa thể lưu tài khoản. Chờ một lúc rồi thử lại."
-                  : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.")
+                : "Chưa lưu được tài khoản. Kiểm tra các trường trong biểu mẫu rồi thử lại.")
   );
 }
 

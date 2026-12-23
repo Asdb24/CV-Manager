@@ -89,6 +89,7 @@ export function SessionsDialog({
     abort.current = controller;
     const current = () =>
       alive.current &&
+      !blockedRef.current &&
       !controller.signal.aborted &&
       mine === generation.current &&
       session.isCurrent(ticket) &&
@@ -142,13 +143,25 @@ export function SessionsDialog({
 
   useEffect(() => {
     alive.current = true;
-    void load();
     return () => {
       alive.current = false;
       generation.current += 1;
       abort.current?.abort();
     };
-  }, [load, reloadToken]);
+  }, []);
+
+  useEffect(() => {
+    if (blocked) {
+      generation.current += 1;
+      abort.current?.abort();
+      return;
+    }
+    void load();
+    return () => {
+      generation.current += 1;
+      abort.current?.abort();
+    };
+  }, [load, reloadToken, blocked]);
 
   // Once the list is back (or could not be read), focus goes to the row the last action
   // named, else to "Tải lại".

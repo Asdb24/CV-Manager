@@ -15,6 +15,7 @@ import { staffLabels } from "../reference/StaffFrame";
 import { skipToContent } from "../reference/skip-to-content";
 import { BrandLogo } from "./BrandLogo";
 import { QuickSearchDialog } from "./app-shell/quick-search";
+import { OPEN_MODAL } from "./open-modal";
 import { SidebarNavContent } from "./app-shell/sidebar";
 import type {
   AppQuickRoute,
@@ -61,10 +62,6 @@ export type {
 } from "./app-shell/types";
 
 export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
-
-/** Any open modal surface: the native dialogs and the Radix ones, not a popover. */
-const OPEN_MODAL =
-  'dialog[open], [data-slot="cv-dialog-content"][data-state="open"], [data-slot="cv-alert-dialog-content"][data-state="open"], [data-slot="cv-sheet-content"][data-state="open"]';
 
 export function AppShell({
   route,

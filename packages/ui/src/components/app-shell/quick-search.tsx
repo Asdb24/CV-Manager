@@ -20,6 +20,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import type { AppQuickRoute, AppSearchHit, StaffRoute } from "./types";
+import { OPEN_MODAL } from "../open-modal";
 
 const QUICK_SEARCH_ROUTES = [
   "overview",
@@ -77,7 +78,9 @@ export function QuickSearchDialog({
   }
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      openedScreenRef.current = false;
+    } else {
       setSearchTerm("");
       setActiveIndex(-1);
     }
@@ -173,8 +176,12 @@ export function QuickSearchDialog({
           event.preventDefault();
           const before = previousFocusRef.current;
           previousFocusRef.current = null;
+          const openedScreen = openedScreenRef.current;
+          openedScreenRef.current = false;
+          // Another dialog took over (such as the unsaved-draft prompt): leave its focus alone.
+          if (document.querySelector(OPEN_MODAL)) return;
           // Dismissed: back to where the person was. A chosen result: the new screen's title.
-          if (!openedScreenRef.current) {
+          if (!openedScreen) {
             if (
               before instanceof HTMLElement &&
               before.isConnected &&
@@ -184,9 +191,8 @@ export function QuickSearchDialog({
             else openerRef?.current?.focus();
             return;
           }
-          openedScreenRef.current = false;
           document
-            .querySelector<HTMLElement>("#workspace-main h1")
+            .querySelector<HTMLElement>("main h1")
             ?.focus({ preventScroll: true });
         }}
       >

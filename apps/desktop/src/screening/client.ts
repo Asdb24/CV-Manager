@@ -214,11 +214,39 @@ export async function runAi(
   );
 }
 
+type BoardRunScope = {
+  authority: string;
+  keys: Map<string, RetryKey>;
+};
+
 /**
- * Retry keys of AI requests from the board, by session, run and application.
+ * Retry keys of AI requests from the board, by session authority, run and application.
  * Each key belongs to the job shown on the board when the request was sent.
  */
-const boardRunKeys = new WeakMap<MemorySessionState, Map<string, RetryKey>>();
+const boardRunKeys = new WeakMap<MemorySessionState, BoardRunScope>();
+const boardKeySubscribers = new WeakSet<MemorySessionState>();
+
+function boardKeyScope(session: MemorySessionState): BoardRunScope | null {
+  const authority = staffAuthorityKey(session);
+  if (!authority) {
+    boardRunKeys.delete(session);
+    return null;
+  }
+  const existing = boardRunKeys.get(session);
+  if (existing?.authority === authority) return existing;
+  const scope: BoardRunScope = { authority, keys: new Map() };
+  boardRunKeys.set(session, scope);
+  if (!boardKeySubscribers.has(session)) {
+    boardKeySubscribers.add(session);
+    session.subscribe(() => {
+      const current = boardRunKeys.get(session);
+      if (current && current.authority !== staffAuthorityKey(session)) {
+        boardRunKeys.delete(session);
+      }
+    });
+  }
+  return scope;
+}
 
 /**
  * Ask the AI for one row of the board. The board's button and its queue both send this
@@ -232,17 +260,25 @@ export async function runBoardAi(
   row: Pick<BoardRow, "application_id" | "ai_job">,
   signal?: AbortSignal,
 ): Promise<void> {
-  const keys = boardRunKeys.get(session) ?? new Map<string, RetryKey>();
-  boardRunKeys.set(session, keys);
-  const id = `${runId}:${row.application_id}`;
-  const retry = keys.get(id) ?? new RetryKey();
-  keys.set(id, retry);
+  const scope = boardKeyScope(session);
+  const id = JSON.stringify([runId, row.application_id]);
+  const retry = scope?.keys.get(id) ?? new RetryKey();
+  scope?.keys.set(id, retry);
   const key = retry.for(row.ai_job?.id ?? null);
+  const settle = () => {
+    retry.settle();
+    if (scope && scope.keys.get(id) === retry) {
+      scope.keys.delete(id);
+      if (scope.keys.size === 0 && boardRunKeys.get(session) === scope) {
+        boardRunKeys.delete(session);
+      }
+    }
+  };
   try {
     await runAi(session, runId, row.application_id, key, signal);
-    retry.settle();
+    settle();
   } catch (error) {
-    if (error instanceof IntakeError && error.refused) retry.settle();
+    if (error instanceof IntakeError && error.refused) settle();
     throw error;
   }
 }

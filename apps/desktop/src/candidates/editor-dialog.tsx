@@ -98,6 +98,7 @@ export function CandidateEditorDialog({
           editing={editor.kind === "edit"}
           syntheticAttestation={syntheticAttestation}
           busy={formBusy}
+          pending={pending}
           failure={formFailure}
           onSubmit={onSubmit}
           onPoliciesMore={onPoliciesMore}
