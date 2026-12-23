@@ -5,7 +5,7 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { recommendationLabel } from "../../format";
+import { RECOMMENDATION_VARIANT, recommendationLabel } from "../../format";
 import { totalLabel, totalPreview } from "./draft";
 import type { AssessmentDraft } from "./use-assessment-draft";
 
@@ -61,17 +61,7 @@ export function ScoreBar({
             </dt>
             <dd className="m-0 font-bold leading-[1.3] text-foreground tabular-nums">
               {latest ? (
-                <Badge
-                  variant={
-                    latest.recommendation === "tot"
-                      ? "success"
-                      : latest.recommendation === "loai"
-                        ? "destructive"
-                        : latest.recommendation === "pending"
-                          ? "warning"
-                          : "accent"
-                  }
-                >
+                <Badge variant={RECOMMENDATION_VARIANT[latest.recommendation]}>
                   {recommendationLabel(latest.recommendation)}
                 </Badge>
               ) : (

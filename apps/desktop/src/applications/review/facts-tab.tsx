@@ -22,12 +22,12 @@ import {
   TooltipTrigger,
 } from "@cv/ui/components/ui/tooltip";
 import type { FactView, PdfTarget } from "../../documents/client";
-import { DECISION, KIND, months, usePdfFacts } from "../../documents/facts";
+import { DECISION, months, usePdfFacts } from "../../documents/facts";
 import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRedact } from "./blind-pane";
-import { factActionLabel } from "./draft";
+import { FACT_VALUE_MAX_CHARS, factActionLabel, kindLabel } from "./draft";
 
 type Decision = "confirmed" | "corrected" | "rejected";
 
@@ -210,7 +210,7 @@ export function FactsTab({
                 <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
                 {kinds.map((value) => (
                   <SelectItem key={value} value={value}>
-                    {KIND[value] ?? value}
+                    {kindLabel(value)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -265,7 +265,7 @@ export function FactsTab({
           const namesCandidate = redact(current) !== current.normalize("NFC");
           const editing = draft?.item === fact.item && !namesCandidate;
           const state = redact(stateText(fact));
-          const kindText = KIND[a.kind] ?? a.kind;
+          const kindText = kindLabel(a.kind);
           // The line that takes focus if this one leaves the filtered list.
           const next = () =>
             neighbourAfterRemoval(
@@ -399,7 +399,7 @@ export function FactsTab({
                       // The form replaces the buttons that opened it: its field takes focus.
                       autoFocus
                       value={facts.value}
-                      maxLength={2000}
+                      maxLength={FACT_VALUE_MAX_CHARS}
                       onChange={(event) => {
                         facts.setValue(event.target.value);
                       }}

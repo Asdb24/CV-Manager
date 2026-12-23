@@ -8,8 +8,11 @@ import { formatTimestamp, recommendationLabel } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRedact } from "./blind-pane";
 import { totalLabel } from "./draft";
+import type { MandatoryState } from "./report-model";
 
-const MANDATORY_STATE: Record<string, string> = {
+type RequiredMandatoryState = Exclude<MandatoryState, "not_required">;
+
+const MANDATORY_STATE: Record<RequiredMandatoryState, string> = {
   pass: "Đạt yêu cầu bắt buộc",
   fail: "Chưa đạt yêu cầu bắt buộc",
   unknown: "Yêu cầu bắt buộc: chưa rõ",
@@ -148,9 +151,10 @@ function ScoreBreakdown({
           const maximum = share * 5;
           const contribution = rated === null ? null : share * rated;
           const mandatory = record.mandatory[criterion.key];
-          const mandatoryLabel = mandatory
-            ? MANDATORY_STATE[mandatory]
-            : undefined;
+          const mandatoryLabel =
+            mandatory && mandatory !== "not_required"
+              ? MANDATORY_STATE[mandatory]
+              : undefined;
           // The track is the criterion's largest possible contribution, scaled to the
           // heaviest criterion; the fill is the part this level earns.
           const track = largestShare > 0 ? (share / largestShare) * 100 : 0;

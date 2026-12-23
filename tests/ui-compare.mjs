@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
-import {
+
+// The model imports a sibling the way the bundler resolves it, without the extension.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(
+      /^\.{1,2}\/.*\/[\w-]+$/u.test(specifier) ? `${specifier}.ts` : specifier,
+      context,
+    ),
+});
+const {
   aiItem,
   compareHash,
   confirmedFacts,
@@ -14,7 +24,7 @@ import {
   selectionBlock,
   topQuote,
   widestCriteria,
-} from "../apps/desktop/src/compare/model.ts";
+} = await import("../apps/desktop/src/compare/model.ts");
 
 const RUBRIC = "rubric-1";
 

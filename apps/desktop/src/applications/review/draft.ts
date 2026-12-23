@@ -5,6 +5,7 @@ import type {
   AssessmentContext,
   RatingInput,
 } from "@cv/api-client/assessment";
+import type { FactView } from "../../documents/client";
 
 /**
  * One criterion of the unsaved assessment. `facts` are cited fact review ids; `evidence`
@@ -29,7 +30,15 @@ export const EMPTY_ENTRY: DraftEntry = {
 /** Recorded for a level that differs from the AI proposal when no reason was typed. */
 export const DEFAULT_OVERRIDE_REASON = "Nhân viên chọn mức khác đề xuất AI.";
 
-export const FACT_KIND: Record<string, string> = {
+export type FactKind = Exclude<
+  FactView["assertion"]["kind"],
+  "contact" | "private"
+>;
+
+/** Maximum characters accepted for a staff-corrected fact value. */
+export const FACT_VALUE_MAX_CHARS = 2000;
+
+export const FACT_KIND: Record<FactKind, string> = {
   skill: "Kỹ năng",
   quantity: "Số lượng",
   work_period: "Thời gian làm việc",
@@ -37,8 +46,13 @@ export const FACT_KIND: Record<string, string> = {
   job_text: "Mô tả công việc",
 };
 
+function isFactKind(kind: string): kind is FactKind {
+  return Object.hasOwn(FACT_KIND, kind);
+}
+
 export function kindLabel(kind: string | null): string {
-  return kind ? (FACT_KIND[kind] ?? kind) : "Dữ kiện";
+  if (!kind) return "Dữ kiện";
+  return isFactKind(kind) ? FACT_KIND[kind] : kind;
 }
 
 export function factText(fact: Fact): string {

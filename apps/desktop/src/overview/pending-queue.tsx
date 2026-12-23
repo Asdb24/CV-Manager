@@ -18,16 +18,7 @@ import { cn } from "@cv/ui/lib/utils";
 import { candidateName } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { candidateInitials } from "../candidates/detail";
-
-const AI_STATE_LABELS: Record<
-  NonNullable<ReportRow["ai_job_state"]>,
-  string
-> = {
-  queued: "AI đang chờ",
-  running: "AI đang chạy",
-  completed: "Đã có đề xuất AI",
-  failed: "AI lỗi",
-};
+import { AI_JOB_STATE_LABELS } from "../format";
 
 const scoreFormat = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
@@ -321,7 +312,7 @@ export function PendingQueueCard({
                                 : "warning"
                           }
                         >
-                          {AI_STATE_LABELS[row.ai_job_state]}
+                          {AI_JOB_STATE_LABELS[row.ai_job_state]}
                         </Badge>
                       ) : (
                         <Badge variant="secondary">Chưa chạy AI</Badge>
