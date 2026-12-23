@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
-Cập nhật 22/12/2026 (đối chiếu với `main` tại commit `c1ad91a6`, sau PR #80; head schema
-`0064_password_change`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 23/12/2026 (đối chiếu với `main` tại commit `d0952452`, sau PR #84; head schema của đợt
+sửa lỗi đang chờ merge: `0065_audit_repairs`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -44,7 +44,20 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 22/12/2026 (`main` tại commit `b018dbe9`, sau PR #83).
+đâu. Cập nhật lần cuối: 23/12/2026 (`main` tại commit `d0952452`, sau PR #84).
+
+- **Vòng thử khắc nghiệt (22–23/12/2026), nhánh `claude/hard-test-1`:** Gemini và Claude dò lỗi toàn
+  phần mềm qua bảy vòng; mỗi lỗi được xác nhận trong mã, sửa tận gốc và có bài thử. Không thêm tính
+  năng. Các nhóm đã sửa:
+  - đọc CV: tiêu đề mục, ngày tháng, công việc, và che tên, địa chỉ, số điện thoại;
+  - migration 0065: đếm căn cứ khác nhau, đồng hồ máy bị chỉnh lùi, hạn mức đăng nhập, tin nhắn tới
+    tài khoản đã ngừng;
+  - sao lưu, khôi phục và nâng cấp: báo đúng việc đã xảy ra, mở lại được bản cài ở ổ đĩa khác;
+  - giao diện: hỏi trước khi rời bản nháp chưa lưu, giữ biểu mẫu khi mất kết nối tạm thời, mỗi thông
+    báo lỗi nói việc làm được.
+
+  Sau khi nâng cấp, CV đã đọc bằng bộ đọc cũ cần đọc lại; bảng sàng lọc có nút "Đọc lại CV" ở từng
+  dòng. Bước tiếp theo: CI và Codex trên PR, merge, chạy `release.yml` và đăng GitHub Release.
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
