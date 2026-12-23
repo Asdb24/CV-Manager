@@ -954,12 +954,11 @@ def _current_instance(layout: Layout) -> UUID | None:
 
 
 def _current_storage_binding(layout: Layout) -> str | None:
-    """This installation's document store identity, read only; None when the store does not
+    """This installation's document store identity; None when the store does not
     exist yet or cannot be read."""
     try:
         settings = runtime.settings_of(layout)
-        namespace = "standalone-" + hashlib.sha256(settings.realm_key.encode("utf-8")).hexdigest()
-        if not (layout.documents / namespace / ".root-binding").is_file():
+        if not LocalFileStorage.made_at(layout.documents, settings.realm_key):
             return None
         return open_store(settings, root=layout.documents).root_binding()
     except (StandaloneError, OSError):

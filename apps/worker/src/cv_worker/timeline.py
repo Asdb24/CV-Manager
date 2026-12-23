@@ -18,7 +18,7 @@ MAX_SPANS: Final[int] = 200
 # `notes_omitted`, the latest first to go.
 MAX_NOTES: Final[int] = 30
 # Sections whose dated lines tell what the candidate did.
-_CAREER_SECTIONS: Final = frozenset({"work", "education", "projects", "certifications"})
+_DATED_SECTIONS: Final = frozenset({"work", "education", "projects", "certifications"})
 # A range of years whatever its months look like ("Tháng 1/2018 – Tháng 12/2022", "Jan 2018 –
 # Dec 2022", "01.2018 → nay", "2018.03-2020.05").
 _YEAR_RANGE: Final = re.compile(
@@ -240,27 +240,26 @@ def _undrawn(
     """The time covered by dated career lines the timeline does not draw, and a note for each
     job or schooling line among them that has none yet. The CV does record something for that
     time, so it is no gap. A negated line records none ("chưa từng làm ...")."""
-    drawn: dict[int, list[tuple[int, int]]] = {}
+    # The parts of each page that are told already.
+    told: dict[int, list[tuple[int, int]]] = {}
     rest = []
     for item, outcome in outcomes:
-        if isinstance(outcome, _ResolvedSpan) or item.polarity == "negated":
-            drawn.setdefault(item.locator.page, []).append((item.locator.start, item.locator.end))
-        elif item.section in _CAREER_SECTIONS:
+        denied = item.polarity == "negated"
+        # A skill that is denied says nothing of the job beside it.
+        if isinstance(outcome, _ResolvedSpan) or (denied and item.kind != "skill"):
+            told.setdefault(item.locator.page, []).append((item.locator.start, item.locator.end))
+        elif item.section in _DATED_SECTIONS and not denied:
             rest.append((item, outcome))
     covered: list[_ResolvedSpan] = []
     notes: list[Note] = []
-    seen: set[tuple[int, int]] = set()
     for item, outcome in rest:
-        place = (item.locator.page, item.locator.start)
-        if place in seen:
-            continue
+        places = told.setdefault(item.locator.page, [])
         span = _covered(item, today)
         if span is None or any(
-            start < item.locator.end and item.locator.start < end
-            for start, end in drawn.get(item.locator.page, ())
+            start < item.locator.end and item.locator.start < end for start, end in places
         ):
             continue
-        seen.add(place)
+        places.append((item.locator.start, item.locator.end))
         covered.append(span)
         if (
             outcome is None

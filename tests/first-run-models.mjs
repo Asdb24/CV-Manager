@@ -14,6 +14,10 @@ const { markFoundImport, withKnownDamage } = loadTsxModule(
   "apps/desktop/src/settings/models.ts",
 );
 
+// The shell numbers the jobs it runs: every end told here is that of a later one.
+let runs = 0;
+const nextRun = () => (runs += 1);
+
 function resetModelState() {
   withKnownDamage({ folder: "", models: [] }, true);
   markFoundImport(false);
@@ -211,6 +215,7 @@ test("receiving models-done with both models ready switches the leave button to 
       () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
     );
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: true,
       code: null,
       result: twoModels("ready", "ready"),
@@ -241,6 +246,7 @@ test("MODEL_DOWNLOAD_FAILED shows Vietnamese error text and leaves the exit butt
       () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
     );
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: false,
       code: "MODEL_DOWNLOAD_FAILED",
       result: null,
@@ -365,6 +371,7 @@ test("scan finding one model shows its path and Dùng bản có trên máy calls
 
     // Completing the import removes ready models from scan results.
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: true,
       code: null,
       result: twoModels("ready", "missing"),
@@ -465,6 +472,7 @@ test("MODEL_DIGEST_MISMATCH on a found file drops scan results and restores Tả
       () => findButton(view, "Vào phần mềm, tiếp tục chạy nền") !== null,
     );
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: false,
       code: "MODEL_DIGEST_MISMATCH",
       result: null,
@@ -501,6 +509,7 @@ test("one model taken from the machine still says the other is missing", async (
     findButton(view, "Dùng bản có trên máy").props.onClick();
     await settle(view);
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: true,
       code: null,
       result: twoModels("ready", "missing"),
@@ -543,6 +552,7 @@ test("a damaged model stays damaged when the panel is reopened during an import 
     view = mount(ModelsPanel, {});
     await view.waitFor(() => findButton(view, "Dừng") !== null);
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: true,
       code: null,
       result: twoModels("ready", "ready"),
@@ -569,7 +579,12 @@ test("reopening ModelsPanel after a background failure shows the error without o
     tauri.setStatus({
       ...twoModels("missing", "missing", false),
       progress: null,
-      last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+      last: {
+        run: nextRun(),
+        ok: false,
+        code: "MODEL_DOWNLOAD_FAILED",
+        result: null,
+      },
     });
     view = mount(ModelsPanel, {});
     await view.waitFor(() => view.text().includes("Mất kết nối khi tải"));
@@ -580,12 +595,24 @@ test("reopening ModelsPanel after a background failure shows the error without o
     );
     view.unmount();
 
+    // The next visit does not tell it again.
+    view = mount(ModelsPanel, {});
+    await view.waitFor(() => findButtonContaining(view, "Tải về") !== null);
+    await settle(view);
+    assert.doesNotMatch(view.text(), /Mất kết nối khi tải/u);
+    view.unmount();
+
     // A found-file import that failed while closed keeps the found-file error wording.
     markFoundImport(true);
     tauri.setStatus({
       ...twoModels("missing", "missing", false),
       progress: null,
-      last: { ok: false, code: "MODEL_DIGEST_MISMATCH", result: null },
+      last: {
+        run: nextRun(),
+        ok: false,
+        code: "MODEL_DIGEST_MISMATCH",
+        result: null,
+      },
     });
     view = mount(ModelsPanel, {});
     await view.waitFor(() =>
@@ -620,7 +647,12 @@ test("reopening ModelsPanel after a background failure shows the error without o
     resolveStatus({
       ...twoModels("missing", "missing", false),
       progress: null,
-      last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+      last: {
+        run: nextRun(),
+        ok: false,
+        code: "MODEL_DOWNLOAD_FAILED",
+        result: null,
+      },
     });
     await raceView.waitFor(
       () => raceView.find((n) => n.type === "ul") !== null,
@@ -687,7 +719,7 @@ test("reopening ModelsPanel after background repair clears known damage and stop
     );
     tauri.setStatus({
       ...repaired,
-      last: { ok: true, code: null, result: repaired },
+      last: { run: nextRun(), ok: true, code: null, result: repaired },
     });
     view = mount(ModelsPanel, {});
     await view.waitFor(() => view.text().includes("AI sẵn sàng"));
@@ -775,10 +807,18 @@ test("a damaged model replaced before a later model fails becomes Đã cài and 
       statusOf(
         { state: "ready", modified_ns: "1700000005000000200" },
         { state: "missing", modified_ns: null },
-        { last: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null } },
+        {
+          last: {
+            run: nextRun(),
+            ok: false,
+            code: "MODEL_DOWNLOAD_FAILED",
+            result: null,
+          },
+        },
       ),
     );
     tauri.emit("models-done", {
+      run: nextRun(),
       ok: false,
       code: "MODEL_DOWNLOAD_FAILED",
       result: null,

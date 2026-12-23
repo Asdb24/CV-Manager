@@ -585,6 +585,22 @@ def test_the_size_of_text_is_measured_in_points_under_user_unit(
     assert [page["reason"] for page in parse(source).pages] == [None, reason]
 
 
+def test_paint_over_text_is_measured_in_points_under_user_unit() -> None:
+    """A page of thousandths: letters of 10 points are a hundredth of a unit high."""
+    visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
+    text = b"BT /F1 0.01 Tf 0.1 0.2 Td (SQL) Tj ET"
+    small = ArrayObject([FloatObject(value) for value in (0, 0, 0.6, 0.8)])
+    for run, reason in (
+        (text, None),
+        (text + b" 1 g 0.09 0.19 0.1 0.03 re f", "TEXT_VISIBILITY_UNCERTAIN"),
+        (b"q 0 0.2 0.6 0 re W n " + text + b" Q", "TEXT_VISIBILITY_UNCERTAIN"),
+    ):
+        source = with_last_page(
+            synthetic_pdf(visible, run), UserUnit=NumberObject(1000), MediaBox=small, CropBox=small
+        )
+        assert [page["reason"] for page in parse(source).pages] == [None, reason]
+
+
 PRODUCER_TEXT = {
     "word": (
         "Nguyễn Văn An\n"

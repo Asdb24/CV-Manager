@@ -23,7 +23,7 @@ from cv_foundation.settings import ClosedModel
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from cv_worker.pdf_normalization import MAX_ASSERTION_LINE, Assertion
-from cv_worker.person_names import name_spans, opening_names
+from cv_worker.person_names import name_spans, opening_names, replace_names
 
 REDACTED = "[đã ẩn]"
 # Extraction assertion kinds whose text AI 1 must never see.
@@ -193,16 +193,8 @@ def without_name(pages: Sequence[str], known: Sequence[str] = ()) -> list[str]:
 
 
 def hide_names(text: str, names: Sequence[str]) -> str:
-    """The text with every occurrence of the names (name_spans) replaced by the marker. All are
-    looked for in the text as given: a name may be a part of another one."""
-    found = sorted({span for name in names for span in name_spans(text, name)})
-    parts: list[str] = []
-    last = 0
-    for start, end in found:
-        if start >= last:
-            parts += [text[last:start], REDACTED]
-        last = max(last, end)
-    return "".join([*parts, text[last:]])
+    """The text with every occurrence of the names replaced by the marker."""
+    return replace_names(text, names, lambda _found: REDACTED)
 
 
 # Labels of a line that states a personal attribute AI 1 must neither use nor mention: photo,

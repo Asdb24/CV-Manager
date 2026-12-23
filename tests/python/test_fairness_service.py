@@ -259,6 +259,27 @@ def test_the_two_versions_are_compared_with_no_transaction_open(
     assert len(tx.bodies) == 1
 
 
+def test_nothing_goes_to_the_ai_when_consent_ends_while_the_versions_are_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tx, runner = FakeTx(source(LEAKY)), FakeRunner()
+    execute = tx.execute
+
+    def withdrawn(statement: str, parameters: tuple[Any, ...]) -> Any:
+        if "fairness_source_v1" in statement:
+            raise PermissionError(statement)
+        return execute(statement, parameters)
+
+    def reads(row: Mapping[str, Any], name: str | None) -> Any:
+        monkeypatch.setattr(tx, "execute", withdrawn)
+        return compare(row, name)
+
+    monkeypatch.setattr("cv_api.fairness.compare", reads)
+    with pytest.raises(PermissionError):
+        Checks(tx, FakeAi(runner)).create("proof", uuid4(), FairnessCheckRequest(run_ai=True))
+    assert runner.tasks == {}
+
+
 def test_an_unread_cv_is_unavailable_and_records_nothing() -> None:
     tx = FakeTx(source(None))
     result = Checks(tx, FakeAi(None)).create("proof", uuid4(), FairnessCheckRequest(run_ai=True))

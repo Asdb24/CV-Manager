@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from cv_worker.local_ai.citations import headline_names
-from cv_worker.person_names import NAME_WORDS, name_spans
+from cv_worker.person_names import NAME_WORDS, name_spans, replace_names
 
 VERSION = "fc-v1"
 # A twin is this many years older, or younger when the CV states an age of AGE_TURN or more.
@@ -134,12 +134,11 @@ def _twin_value(kind: SwapKind, value: str, older: int) -> str:
     return _other(value, TWIN_HOMETOWNS)
 
 
-def _swap_name(page: str, name: str, other: str) -> str:
-    """The page with the other name wherever the redaction finds the name (name_spans). Each
-    occurrence keeps its own case: "NGUYỄN VĂN AN" in a heading, "Nguyễn Văn An" in a sentence."""
-    for start, end in reversed(name_spans(page, name)):
-        page = page[:start] + (other.upper() if page[start:end].isupper() else other) + page[end:]
-    return page
+def _swap_names(page: str, names: Sequence[str], other: str) -> str:
+    """The page with the other name wherever the redaction hides one of the names (hide_names).
+    Each occurrence keeps its own case: "NGUYỄN VĂN AN" in a heading, "Nguyễn Văn An" in a
+    sentence."""
+    return replace_names(page, names, lambda found: other.upper() if found.isupper() else other)
 
 
 def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
@@ -186,10 +185,8 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
 
     out = [_LINE.sub(on_line, page) for page in pages]
     # Longest first, so a value inside a longer swapped one is not changed twice.
-    everywhere.sort(key=len, reverse=True)
     places.sort(key=lambda item: len(item[0].pattern), reverse=True)
-    for name in everywhere:
-        out = [_swap_name(page, name, other) for page in out]
+    out = [_swap_names(page, everywhere, other) for page in out]
     if places:
         out = [_swap_places(page, places) for page in out]
     return Twin(pages=out, swaps=swaps)

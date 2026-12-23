@@ -31,7 +31,9 @@ def _short(path: str) -> str:
 
 
 def _held(path: str) -> bool:
-    """Whether the ANSI code page holds every letter of the path, without a look-alike."""
+    """Whether the ANSI code page holds every letter of the path, without a look-alike. UTF-8,
+    which Windows can be set to use as that code page, holds all: there the call refuses the
+    question and leaves the answer at "nothing replaced"."""
     kernel = ctypes.WinDLL("kernel32")
     replaced = wintypes.BOOL()
     kernel.WideCharToMultiByte(

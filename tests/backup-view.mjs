@@ -26,6 +26,10 @@ const {
   BACKUP_MESSAGES,
 } = loadTsxModule("apps/desktop/src/settings/backup.ts");
 
+// The shell numbers the jobs it runs: every end told here is that of a later one.
+let runs = 0;
+const nextRun = () => (runs += 1);
+
 test("each stage of a backup reads as what it is doing", () => {
   assert.equal(
     progressLabel({ stage: "journal" }),
@@ -550,6 +554,7 @@ test("delayed initial backup_status does not overwrite a fresh backup error with
       busy: false,
       progress: null,
       last: {
+        run: nextRun(),
         ok: true,
         code: null,
         result: {

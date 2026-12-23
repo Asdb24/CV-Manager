@@ -25,6 +25,7 @@ REPLACED_FUNCTIONS = (
     "announcement_archive_v1(uuid,uuid)",
     "assessment_reviewable_v1(uuid,uuid)",
     "auth_login_begin(uuid,text)",
+    "auth_login_finish_v2(uuid,uuid,text,cv.digest,boolean)",
     "auth_policy_list_v2(uuid)",
     "candidate_duplicates_v2(uuid,integer)",
     "candidate_page_v2(uuid,text,boolean,integer,jsonb)",
@@ -34,6 +35,7 @@ REPLACED_FUNCTIONS = (
     "fact_review_usable_v1(cv.fact_review)",
     "report_rows_v2(uuid,uuid,text,text,uuid,integer)",
     "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
+    "support_thread_v1(uuid,uuid,boolean,uuid,boolean)",
 )
 
 

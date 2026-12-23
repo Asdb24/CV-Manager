@@ -12,13 +12,17 @@ from typing import Literal
 # The look-behind stops the same run of name characters from being scanned again from every
 # later character.
 _EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
-_JOIN = r"(?:\s{1,3}|[.–—_/-])?"
-# "05/2020", "01.03.2018": a date, whatever digits follow it.
-_DATE = r"\d{1,2}\s?[-./]\s?(?:\d{1,2}\s?[-./]\s?)?(?:19|20)\d{2}(?!\d)"
+# A slash before a whole number of its own parts two numbers: "0901 234 567/0912 345 678".
+_JOIN = r"(?:\s{1,3}|[.–—_-]|/(?!\+|0\d(?:[\s.–—_-]?\d){8}))?"
+# "05/2020", "01.03.2018", "01/19-05/2022": a date, whatever digits follow it.
+_DATE = (
+    r"(?:\d{1,2}/\d{2}\s?[–—-]\s?)?"
+    r"\d{1,2}\s?[-./]\s?(?:\d{1,2}\s?[-./]\s?)?(?:19|20)\d{2}(?!\d)"
+)
 _PHONE = re.compile(
     # Not inside a word but for a label written against its number ("ĐT0918223344"), and not
     # from the month of "2020-02-28-2020-03-01".
-    r"(?:(?<![\w+])|(?<=đt)|(?<=tel)|(?<=phone))(?<!\b\d{4}[-./])"
+    r"(?:(?<![\w+])|(?<=đt)|(?<=tel)|(?<=phone))(?<!\b(?:19|20)\d{2}[-./])"
     rf"(?!{_DATE})(?:"
     # Groups apart by a dash after a country code: "(+84) 903 - 456 - 789".
     r"(?:\(\+\d{1,3}\)|\+\d{1,3})\s{0,3}\d{2,4}(?:\s?[–—-]\s?\d{2,4}){2,3}|"

@@ -19,10 +19,14 @@
 ; the directory page appends the product name, whose letters most code pages lack.
 !define CV_ANSI_FOLDER "CV Manager"
 
-; $2 is not 0 when neither name of $INSTDIR, which must exist, reaches PostgreSQL whole.
+; $2 is not 0 when $INSTDIR is no folder (it could not be made), or when neither of its names
+; reaches PostgreSQL whole.
 !macro CV_CHECK_FOLDER
   GetFullPathName /SHORT $1 "$INSTDIR"
   System::Call 'kernel32::WideCharToMultiByte(i 0, i 0x400, w r1, i -1, p 0, i 0, p 0, *i 0 r2)'
+  ${IfNot} ${FileExists} "$INSTDIR\*.*"
+    StrCpy $2 1
+  ${EndIf}
 !macroend
 
 !macro CV_CHOOSE_FOLDER
@@ -38,7 +42,7 @@
     ${If} $2 <> 0
       SetOutPath $TEMP
       RMDir $INSTDIR
-      MessageBox MB_OK|MB_ICONSTOP "Cơ sở dữ liệu không đọc được thư mục cài đã chọn vì tên có dấu. Hãy chạy lại bộ cài và chọn thư mục tên không dấu, ví dụ D:\${CV_ANSI_FOLDER}." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "Không dùng được thư mục cài đã chọn: không tạo được thư mục ở đó, hoặc tên có dấu nên cơ sở dữ liệu không đọc được. Hãy chạy lại bộ cài và chọn một thư mục bạn có quyền ghi, tên không dấu, ví dụ D:\${CV_ANSI_FOLDER}." /SD IDOK
       Abort
     ${EndIf}
   ${EndIf}

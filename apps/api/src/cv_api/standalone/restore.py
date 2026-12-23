@@ -540,19 +540,20 @@ class Source:
         return self.label == PRE_UPGRADE
 
 
+def _is_folder(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
 def from_folder(folder: Path | None, *, full: bool) -> Source:
     """A backup folder, checked whole (`full`) or by its manifest and sizes only."""
     if folder is None:
         raise StandaloneError("BACKUP_NOT_FOUND")
+    manifest = None
     try:
         manifest = backup.read_manifest(folder.resolve())
-    except StandaloneError as error:
-        if error.code == "BACKUP_SOURCE_UNREADABLE":
-            raise StandaloneError("RESTORE_COPY_FAILED") from None
-        raise
-    except OSError:
-        raise StandaloneError("RESTORE_COPY_FAILED") from None
-    try:
         if full:
             records = backup.verify(manifest, progress=True)
         else:
@@ -562,14 +563,12 @@ def from_folder(folder: Path | None, *, full: bool) -> Source:
     except StandaloneError as error:
         if error.code == "BACKUP_SOURCE_UNREADABLE":
             raise StandaloneError("RESTORE_COPY_FAILED") from None
-        if error.code == "BACKUP_NOT_FOUND":
-            try:
-                present = manifest.folder.is_dir()
-            except OSError:
-                present = False
-            if not present:
-                raise StandaloneError("RESTORE_COPY_FAILED") from None
+        # Its manifest was read, then the drive went.
+        if error.code == "BACKUP_NOT_FOUND" and manifest and not _is_folder(manifest.folder):
+            raise StandaloneError("RESTORE_COPY_FAILED") from None
         raise
+    except OSError:
+        raise StandaloneError("RESTORE_COPY_FAILED") from None
     return Source(
         label=str(manifest.folder),
         created=manifest.created.isoformat(),
@@ -956,10 +955,9 @@ def _check_damaged_installation(layout: Layout, source: Source) -> None:
     root, realm = settings.dependencies.document_root, settings.realm_key
     if root is None:
         raise StandaloneError("CONFIGURATION_INVALID")
-    namespace = "standalone-" + hashlib.sha256(realm.encode("utf-8")).hexdigest()
     if (
         source.storage_binding is None
-        or not (Path(root) / namespace / ".root-binding").is_file()
+        or not LocalFileStorage.made_at(Path(root), realm)
         or runtime.check_documents(settings).root_binding() != source.storage_binding
     ):
         raise StandaloneError("BACKUP_FROM_OTHER_INSTALLATION")
