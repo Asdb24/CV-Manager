@@ -237,8 +237,13 @@ def test_image_form_and_rotated_page_omissions_are_distinct() -> None:
         # A clip without area paints nothing, even for an origin on its edge.
         b"q 10 10 0 0 re W n BT /F1 12 Tf 10 10 Td (SQL) Tj ET Q",
         b"q 25 0 0 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
-        # A clip short of the page by more than the producer tolerance.
-        b"q 0 0 300 298 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip through the letters, on each side of them.
+        b"q 0 0 300 236 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 233 300 67 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 27 0 273 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 0 0 45 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # A clip that hides a glyph narrower than the room left for diacritics.
+        b"q 25 0 0.1 300 re W n BT /F1 12 Tf 25 230 Td (i) Tj ET Q",
         # An outer transform moves the text origin off the page.
         b"q 1 0 0 1 400 0 cm BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
         # A graphics state the page does not define cannot be shown to be neutral.
@@ -306,6 +311,12 @@ def test_nonvisible_text_yields_an_explicit_omission(run: bytes) -> None:
         b"q 2 0 0 2 0 0 cm 0 0 150 150 re W n BT /F1 6 Tf 12 115 Td (SQL) Tj ET Q",
         # Chromium's page clip extends a fraction of a point past the page.
         b"q 0 -0.12 300 300.24 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        # Chromium clips a page printed with margins to them; the first line of a page starts
+        # at the font's ascent there, a little below the room kept for stacked diacritics, and
+        # the text starts on the edge of the clip.
+        b"q 20 20 260 260 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 25 20 255 220.5 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
+        b"q 25 228 255 52 re W* n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
         # A clip built under a scale that is undone after `W n` keeps the page-sized region.
         b"q 0.1 0 0 0.1 0 0 cm 0 0 3000 3000 re W n 10 0 0 10 0 0 cm "
         b"BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q",
@@ -553,29 +564,23 @@ def test_text_outside_the_media_box_is_withheld_although_inside_the_crop_box(
 
 
 @pytest.mark.parametrize(
-    ("user_unit", "height", "reason"),
+    ("user_unit", "reason"),
     [
-        # 0.5 units short of a 10-point unit leaves a 5-point strip outside the clip.
-        (NumberObject(10), "299.5", "TEXT_VISIBILITY_UNCERTAIN"),
-        (NumberObject(10), "299.95", None),
-        (NumberObject(2), "299.6", None),
-        (NumberObject(2), "299.4", "TEXT_VISIBILITY_UNCERTAIN"),
-        # Below one point per unit the tolerance stays one unit, so 1.5 units are too
-        # many although they are 0.75 points, and a 300 by 1 clip never covers the page.
-        (FloatObject(0.5), "299.5", None),
-        (FloatObject(0.5), "298.5", "TEXT_VISIBILITY_UNCERTAIN"),
-        (FloatObject(0.001), "1", "TEXT_VISIBILITY_UNCERTAIN"),
-        (NumberObject(1), "300", None),
-        (NumberObject(0), "300", "TEXT_VISIBILITY_UNCERTAIN"),
-        (NumberObject(-1), "300", "TEXT_VISIBILITY_UNCERTAIN"),
-        (NameObject("/Ten"), "300", "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(1), None),
+        (NumberObject(10), None),
+        (FloatObject(0.5), None),
+        # 12 units of a twentieth of a point: letters 0.6 points high.
+        (FloatObject(0.05), "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(0), "TEXT_VISIBILITY_UNCERTAIN"),
+        (NumberObject(-1), "TEXT_VISIBILITY_UNCERTAIN"),
+        (NameObject("/Ten"), "TEXT_VISIBILITY_UNCERTAIN"),
     ],
 )
-def test_clip_tolerance_is_measured_in_points_under_user_unit(
-    user_unit: PdfObject, height: str, reason: str | None
+def test_the_size_of_text_is_measured_in_points_under_user_unit(
+    user_unit: PdfObject, reason: str | None
 ) -> None:
     visible = b"BT /F1 12 Tf 25 200 Td (Python) Tj ET"
-    run = f"q 0 0 300 {height} re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q".encode()
+    run = b"q 0 0 300 300 re W n BT /F1 12 Tf 25 230 Td (SQL) Tj ET Q"
     source = with_last_page(synthetic_pdf(visible, run), UserUnit=user_unit)
     assert [page["reason"] for page in parse(source).pages] == [None, reason]
 

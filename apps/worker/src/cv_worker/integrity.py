@@ -9,6 +9,7 @@ import re
 from collections.abc import Sequence
 from typing import Final, Literal, Protocol
 
+from cv_worker.contact_values import contact_values
 from cv_worker.local_ai.citations import HIDDEN_KINDS, REDACTED
 from cv_worker.local_ai.prompts import TEMPLATE_MARKERS
 from cv_worker.pdf_normalization import Assertion
@@ -29,21 +30,6 @@ SignalCode = Literal["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE", "KEYWORD_STUFFING"]
 
 _HIDDEN_REASON = "TEXT_VISIBILITY_UNCERTAIN"
 _LIST_SPLIT = re.compile(r"[,;|•/]")
-
-# Anchored at the start of a run, so a long run without "@" is scanned once, not once per
-# character.
-_EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
-# Matches candidate phone spans; `_redact_phone` filters out dates and year ranges.
-_PHONE_CANDIDATE_RE = re.compile(
-    r"(?<![\w+])(?:"
-    r"(?:\(\+\d{1,3}\)|\+\d{1,3})(?:\s+|[.-])?(?:\(0\)(?:\s+|[.-])?)?"
-    r"(?:\(\d{1,4}\)(?:\s+|[.-])?)?\d(?:(?:\s+|[.-])?\d){6,14}|"
-    r"\(0\d{1,3}\)(?:\s+|[.-])?\d(?:(?:\s+|[.-])?\d){5,10}|"
-    r"0\d(?:(?:\s+|[.-])?\d){7,10}|"
-    r"\(\d{3}\)\s*\d{3}[-.\s]\d{4}"
-    r")(?!\w)"
-)
-_DATE_LIKE_RE = re.compile(r"^(?:\d{1,2}[-.]\d{1,2}[-.]\d{4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})$")
 
 # The shared folder (cv_worker.text_fold); it keeps punctuation for `^system\s*:`.
 _fold = fold
@@ -267,22 +253,13 @@ _SKILL_PATTERN = re.compile(
 _SKILL_LABELS: dict[str, str] = {key: aliases[0] for key, aliases in SKILLS.items() if aliases}
 
 
-def _redact_phone(match: re.Match[str]) -> str:
-    candidate = match.group(0)
-    if _DATE_LIKE_RE.fullmatch(candidate):
-        return candidate
-    digits = sum(char.isdigit() for char in candidate)
-    if candidate.startswith(("+", "(+")):
-        return REDACTED if 8 <= digits <= 15 else candidate
-    if candidate.startswith(("0", "(0")):
-        return REDACTED if 9 <= digits <= 11 else candidate
-    return REDACTED if digits == 10 else candidate
-
-
 def _redact_pii(text: str) -> str:
     # Redact before truncating so partial email/phone prefixes can never survive a cut.
-    without_emails = _EMAIL_RE.sub(REDACTED, text)
-    return _PHONE_CANDIDATE_RE.sub(_redact_phone, without_emails)
+    parts, last = [], 0
+    for contact in contact_values(text):
+        parts += [text[last : contact.start], REDACTED]
+        last = contact.end
+    return "".join(parts) + text[last:]
 
 
 def _truncate_excerpt(text: str) -> str:

@@ -12,7 +12,7 @@ from pathlib import Path
 from cv_api import pdf_validation
 from pydantic import ValidationError
 
-from cv_worker import pdf_normalization, pdf_ontology, pdf_text
+from cv_worker import contact_values, pdf_normalization, pdf_ontology, pdf_text
 from cv_worker.pdf_normalization import Extraction, text_digest
 
 PARSER_VERSION = "pypdf-7.0.1"
@@ -34,7 +34,7 @@ def parser_definition(max_pages: int, max_characters: int) -> dict[str, object]:
     installed = version("pypdf")
     if PARSER_VERSION != f"pypdf-{installed}":
         raise ExtractionError("EXTRACTION_WORKER_FAILURE")
-    modules = (pdf_validation, pdf_text, pdf_normalization, pdf_ontology)
+    modules = (pdf_validation, pdf_text, pdf_normalization, pdf_ontology, contact_values)
     return {
         "parser": PARSER_VERSION,
         "layout": LAYOUT_VERSION,

@@ -13,10 +13,11 @@ from pathlib import Path
 import pytest
 from cv_api.ai_assessments import redacted_pages
 from cv_api.screening import guess_display_name
+from cv_worker.contact_values import contact_values
 from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
-from cv_worker.pdf_ontology import STANDALONE_HEADINGS, TITLE_HEADINGS
+from cv_worker.pdf_ontology import INTRODUCTIONS, LABEL_HEADINGS, STANDALONE_HEADINGS
 from cv_worker.pdf_text import Page
 from cv_worker.timeline import Month, Timeline, build
 
@@ -147,8 +148,106 @@ def test_a_field_among_personal_details_opens_no_section(line: str) -> None:
     assert result.shown == ["Thông tin cá nhân", REDACTED, REDACTED]
 
 
+@pytest.mark.parametrize("marker", ["+ ", "- ", "• ", "✓ ", "-", "A. ", "1. "])
+@pytest.mark.parametrize("duty", ["Đào tạo", "Liên hệ", "Dự án", "Kỹ năng", "Bằng cấp"])
+def test_a_bulleted_duty_opens_no_section(marker: str, duty: str) -> None:
+    result = read(
+        "KINH NGHIỆM LÀM VIỆC",
+        "01/2018 – 12/2022: Chuyên viên nhân sự, Công ty ABC",
+        marker + duty,
+        "01/2015 – 12/2017: Nhân viên nhân sự, Công ty XYZ",
+    )
+    assert result.shown[3] == "01/2015 – 12/2017: Nhân viên nhân sự, Công ty XYZ"
+    assert result.timeline.work_months == 96
+
+
+def test_bulleted_headings_are_known_by_their_common_look() -> None:
+    result = read(
+        "• Kinh nghiệm làm việc",
+        "01/2020 – 12/2022: Kế toán, Công ty ABC",
+        "• Học vấn",
+        "09/2010 – 06/2014: Đại học Mẫu",
+    )
+    assert result.timeline.work_months == 36
+
+
+def test_a_numbered_heading_ends_a_personal_section() -> None:
+    result = read("Kỹ năng", "Excel", "Thông tin cá nhân", "Nam", "1. Học vấn", "2015 – 2019: ABC")
+    assert result.shown[3:] == [REDACTED, "1. Học vấn", "2015 – 2019: ABC"]
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["Summary", "Activities", "Mục tiêu", "Hoạt động", "Dự án cá nhân", "Bằng cấp", "SUMMARY:"],
+)
+def test_a_part_of_a_job_does_not_end_the_jobs(label: str) -> None:
+    result = read(
+        "WORK EXPERIENCE",
+        "01/2018 – 12/2022: Accountant, Sample Ltd",
+        label,
+        "01/2015 – 12/2017: Cashier, Demo JSC",
+    )
+    assert result.timeline.work_months == 96
+
+
+@pytest.mark.parametrize(
+    ("heading", "kind"),
+    [
+        ("WORKING EXPERIENCE", "work"),
+        ("KINH NGHIỆM LÀM VIỆC (WORK EXPERIENCE)", "work"),
+        ("KINH NGHIỆM LÀM VIỆC - WORK EXPERIENCE", "work"),
+        ("INTERNSHIP", "work"),
+        ("EDUCATION BACKGROUND", "education"),
+        ("HỌC VẤN VÀ BẰNG CẤP", "education"),
+        ("TRÌNH ĐỘ", "education"),
+    ],
+)
+def test_other_wordings_of_a_heading(heading: str, kind: str) -> None:
+    before = "WORK EXPERIENCE" if kind == "education" else "EDUCATION"
+    result = read(before, "01/2015 – 12/2017: ABC", heading, "01/2018 – 12/2019: XYZ")
+    assert [span.kind for span in result.timeline.spans][-1] == kind
+
+
+FORM = [
+    ("Trình độ học vấn", "Cử nhân Kế toán"),
+    ("Tình trạng hôn nhân", "Đã kết hôn, 2 con"),
+    ("Dân tộc", "Kinh"),
+    ("Quê quán", "Nam Định"),
+    ("Chỗ ở hiện nay", "Thanh Xuân, Hà Nội"),
+]
+
+
+@pytest.mark.parametrize("heading", ["THÔNG TIN CÁ NHÂN", "Thông tin cá nhân"])
+def test_the_values_of_a_form_with_the_labels_above_stay_hidden(heading: str) -> None:
+    lines = [part for field in FORM for part in field]
+    result = read(heading, *lines, "KINH NGHIỆM LÀM VIỆC", "01/2020 – nay: Kế toán")
+    for _, value in FORM[1:]:
+        assert value not in result.shown
+    assert result.shown[-1] == "01/2020 – nay: Kế toán"
+
+
+@pytest.mark.parametrize("item", ["a) Lập báo cáo tháng", "1) Lập báo cáo tháng"])
+def test_a_lettered_list_is_read(item: str) -> None:
+    assert read("Kinh nghiệm làm việc", BEFORE, item).shown[-1] == item
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "SƠ YẾU LÝ LỊCH\nI. THÔNG TIN CÁ NHÂN\nHọ và tên: Nguyễn Văn An",
+        "KẾ TOÁN TỔNG HỢP\nHọ và tên\nNguyễn Văn An",
+        "Họ và tên        Nguyễn Văn An        Giới tính: Nam",
+        "ĐƠN XIN VIỆC\nNGUYỄN VĂN AN",
+        "HỒ SƠ NĂNG LỰC\nNguyễn Văn An - Kế toán trưởng",
+        "LIÊN HỆ        KINH NGHIỆM\nNGUYỄN VĂN AN | KẾ TOÁN",
+    ],
+)
+def test_the_name_an_opening_gives(opening: str) -> None:
+    assert guess_display_name(opening) == "Nguyễn Văn An"
+
+
 def test_no_heading_is_taken_for_the_candidate_name() -> None:
-    for headings in (STANDALONE_HEADINGS, TITLE_HEADINGS):
+    for headings in (STANDALONE_HEADINGS, LABEL_HEADINGS, {"": INTRODUCTIONS}):
         for alias in (alias for aliases in headings.values() for alias in aliases):
             assert guess_display_name(f"{alias.upper()}\nNguyễn Văn An") == "Nguyễn Văn An"
 
@@ -242,6 +341,96 @@ def test_a_personal_block_stays_hidden_until_a_heading(lines: tuple[str, ...]) -
     assert result.shown[-1] == "01/2020 – nay: Kế toán"
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Thanh Xuân, Hà Nội",
+        "Sinh năm 1995, đã kết hôn",
+        "Theo đạo Phật",
+        "Bà Lê Thị Cúc – Trưởng phòng, Công ty Thử",
+        "in/an-nguyen-95",
+    ],
+)
+@pytest.mark.parametrize(
+    "contact", ["0901 234 567", "Email: an.nguyen@example.com", "ĐT 0901234567"]
+)
+@pytest.mark.parametrize("heading", ["HỌC VẤN", "KỸ NĂNG", "KINH NGHIỆM"])
+def test_details_after_a_bare_contact_stay_hidden_in_a_career_section(
+    heading: str, contact: str, line: str
+) -> None:
+    result = read(heading, "Một dòng", contact, line, "01/2020 – nay: Kế toán")
+    assert result.shown[2:4] == [REDACTED, REDACTED]
+    assert result.shown[4] == "01/2020 – nay: Kế toán"
+
+
+@pytest.mark.parametrize("heading", ["NGƯỜI THAM KHẢO", "Thông tin tham khảo", "THÔNG TIN LIÊN HỆ"])
+def test_the_people_of_a_reference_section_are_hidden(heading: str) -> None:
+    lines = ("Ông Trần Văn Bình – Giám đốc", "0912 345 678", "Bà Lê Thị Cúc – Trưởng phòng")
+    result = read("HỌC VẤN", "2010 – 2014: Đại học Mẫu", heading, *lines)
+    assert result.shown[-3:] == [REDACTED] * 3
+
+
+# --- Phone numbers ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "0901234567",
+        "0901 234 567",
+        "0901\u00a0234\u00a0567",
+        "0901–234–567",
+        "0901 - 234 - 567",
+        "+84 901 234 567",
+        "+84.901.234.567",
+        "(+84) 901 234 567",
+        "+84 (0) 901 234 567",
+        "(090) 123 4567",
+        "(028) 3812 3456",
+        "028 3812 3456",
+    ],
+)
+@pytest.mark.parametrize("label", ["", "SĐT: ", "Mobile: "])
+def test_a_phone_number_is_hidden_and_prefilled(label: str, phone: str) -> None:
+    result = read("KỸ NĂNG", label + phone)
+    assert result.shown[-1] == REDACTED
+    [value] = [contact.normalized for contact in contact_values(label + phone)]
+    assert value == "".join(char for char in phone if char.isdigit() or char == "+")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "01.2018 - 12.2022: Kế toán",
+        "01-2018 - 12-2022: Kế toán",
+        "03.2018-05.2020: Kế toán",
+        "09.2018-5.2019: Kế toán",
+        "01.03.2018 - 05.12.2022: Kế toán",
+        "2018.03-2020.05: Kế toán",
+    ],
+)
+def test_dates_are_no_phone_number(line: str) -> None:
+    result = read("Kinh nghiệm làm việc", line)
+    assert result.shown[-1] == line
+    assert not list(contact_values(line))
+    assert [note.code for note in result.timeline.notes] == ["UNDATED"]
+
+
+def test_a_range_of_full_dates_is_a_period_not_a_number() -> None:
+    line = "2020-02-28-2020-03-01"
+    assert not list(contact_values(line))
+    assert read("Kinh nghiệm", line).shown[-1] == line
+
+
+def test_two_numbers_and_an_address_are_read_apart() -> None:
+    text = "0901 234 567 - 0902 345 678, 0903456789@example.com"
+    assert [contact.normalized for contact in contact_values(text)] == [
+        "0901234567",
+        "0902345678",
+        "0903456789@example.com",
+    ]
+
+
 # --- Personal details ---------------------------------------------------------------------
 
 PERSONAL = [
@@ -310,6 +499,21 @@ PERSONAL = [
     "Email: an.nguyen@example.com",
     "Điện thoại: 0901 234 567",
     "Phone: +84 901 234 567",
+    "Present address: 12 Lang Ha, Hanoi",
+    "Contact address: 12 Lang Ha",
+    "Nhà tại địa chỉ: 12 Láng Hạ",
+    "Chỗ ở hiện tại (địa chỉ): 12 Láng Hạ",
+    "Hiện ở địa chỉ 12 Láng Hạ",
+    "Hộ khẩu, địa chỉ thường trú tại Nam Định",
+    "Nơi cấp CCCD: Hà Nội",
+    "Có hộ chiếu B1234567",
+    "Trạng thái hôn nhân: độc thân",
+    "Người dân tộc Tày, nói tiếng Tày",
+    "Gender identity: female",
+    "Hiện tôi đã 30 tuổi",
+    "Bị khuyết tật nhẹ",
+    "Vợ 30 tuổi, giáo viên",
+    "Mẹ 58 tuổi",
 ]
 
 
@@ -350,7 +554,16 @@ def test_a_duty_that_names_a_personal_word_is_read(duty: str) -> None:
     assert result.timeline.notes == ()
 
 
-@pytest.mark.parametrize("line", ["Sinh viên 22 tuổi thích du lịch", "Người dân tộc Tày"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Sinh viên 22 tuổi thích du lịch",
+        "Người dân tộc Tày",
+        "Tôi tên là An, sinh năm 1995, quê ở Nam Định",
+        "A 31-year-old married accountant",
+        "Hiện đang sống tại Thanh Xuân, Hà Nội",
+    ],
+)
 def test_outside_a_career_section_a_personal_word_hides_the_line(line: str) -> None:
     assert read("Nguyễn Văn An", line).shown[-1] == REDACTED
 
@@ -372,11 +585,29 @@ def test_outside_a_career_section_a_personal_word_hides_the_line(line: str) -> N
         "Developer, no experience with SAP",
         "Trưởng nhóm, không ngừng cải tiến quy trình",
         "Không chỉ bán hàng mà còn đào tạo nhân viên",
+        "Kỹ sư mạng không dây",
+        "Not-for-profit organisation, accountant",
     ],
 )
 def test_a_negation_of_something_else_keeps_the_job(job: str) -> None:
     result = between_jobs(f"01/2018 – 12/2022: {job}")
     assert result.polarities("work_period") == ["asserted"] * 3
+    assert result.timeline.work_months == ALL_MONTHS
+    assert result.timeline.notes == ()
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        "Kỹ sư mạng không dây",
+        "Kỹ sư thép không gỉ",
+        "Thực tập sinh không lương",
+        "Accountant at Doctors Without Borders",
+        "Kế toán (không kiêm nhiệm)",
+    ],
+)
+def test_a_negation_in_the_name_of_a_job_keeps_its_dates(job: str) -> None:
+    result = between_jobs(f"{job} (01/2018 – 12/2022)")
     assert result.timeline.work_months == ALL_MONTHS
     assert result.timeline.notes == ()
 

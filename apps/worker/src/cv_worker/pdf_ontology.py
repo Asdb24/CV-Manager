@@ -27,10 +27,25 @@ SECTIONS = {
 }
 
 # Headings read only when they are the whole line. With content after a colon the same words
-# are a field among personal details ("Trình độ học vấn: Cử nhân"), and opening a section there
-# would show the unlabelled personal lines after it.
+# are a field ("Kinh nghiệm chuyên môn: 5 năm kế toán thuế").
 STANDALONE_HEADINGS = {
-    "skills": ("kỹ năng chuyên môn", "kỹ năng nghề nghiệp", "kỹ năng mềm", "soft skills"),
+    "contact": (
+        "thông tin liên hệ",
+        "thông tin liên lạc",
+        "contact details",
+        "personal details",
+        "người tham khảo",
+        "tham khảo",
+        "thông tin tham khảo",
+        "tham chiếu",
+        "người xác nhận",
+        "professional references",
+        "character references",
+        "thông tin gia đình",
+        "quan hệ gia đình",
+        "hoàn cảnh gia đình",
+    ),
+    "skills": ("kỹ năng chuyên môn", "kỹ năng nghề nghiệp"),
     "work": (
         "quá trình công tác",
         "quá trình làm việc",
@@ -38,30 +53,50 @@ STANDALONE_HEADINGS = {
         "kinh nghiệm chuyên môn",
         "kinh nghiệm công tác",
         "kinh nghiệm nghề nghiệp",
+        "kinh nghiệm thực tế",
+        "kinh nghiệm thực tập",
+        "kinh nghiệm việc làm",
+        "experiences",
         "professional experience",
+        "professional experiences",
+        "working experience",
+        "working experiences",
+        "work experiences",
+        "relevant experience",
+        "internship experience",
         "work history",
+        "working history",
         "employment history",
         "career history",
     ),
     "education": (
-        "trình độ học vấn",
-        "trình độ chuyên môn",
+        "học tập",
         "quá trình học tập",
+        "quá trình học vấn",
         "quá trình đào tạo",
-        "bằng cấp",
+        "học vấn và bằng cấp",
+        "education background",
+        "education and training",
+        "education & training",
         "academic background",
         "educational background",
     ),
-    "projects": ("dự án cá nhân", "dự án học tập", "personal projects", "academic projects"),
+    "projects": ("dự án học tập", "academic projects"),
     "certifications": ("certificates",),
 }
 
-# Headings read only without a colon or in capitals: in sentence case with a colon the same words
-# label a part of a job ("Mục tiêu:", "Hoạt động:").
-TITLE_HEADINGS = {
+# The same words also label a field of a personal form ("Trình độ học vấn" over "Cử nhân") or a
+# part of a job ("Mục tiêu:", "Hoạt động:"). They are a heading in capitals, or in sentence case
+# without a colon when the CV writes its other headings that way.
+LABEL_HEADINGS = {
+    "skills": ("kỹ năng mềm", "soft skills"),
+    "work": ("internship", "internships"),
+    "education": ("trình độ", "trình độ học vấn", "trình độ chuyên môn", "bằng cấp", "academic"),
     # The evidence contract has no section of its own for activities. Like projects they are
     # things done beside a job, so their dates are neither work nor schooling.
     "projects": (
+        "dự án cá nhân",
+        "personal projects",
         "hoạt động",
         "hoạt động khác",
         "hoạt động ngoại khóa",
@@ -70,27 +105,39 @@ TITLE_HEADINGS = {
         "activities",
         "extracurricular activities",
     ),
-    # Statements about the candidate and personal interests: they end the section before them
-    # and open none.
-    "": (
-        "mục tiêu",
-        "mục tiêu nghề nghiệp",
-        "tóm tắt",
-        "giới thiệu",
-        "giới thiệu bản thân",
-        "summary",
-        "professional summary",
-        "profile",
-        "about me",
-        "objective",
-        "career objective",
-        "sở thích",
-        "interests",
-        "hobbies",
-        "thông tin thêm",
-        "additional information",
-    ),
+    # Personal interests end the section before them and open none.
+    "": ("sở thích", "interests", "hobbies", "thông tin thêm", "additional information"),
 }
+
+# A CV opens with these statements about the candidate, which end the block before them and open
+# no section. Once a career section has started, the words label a part of a job unless they
+# stand in capitals without a colon.
+INTRODUCTIONS = (
+    "mục tiêu",
+    "mục tiêu nghề nghiệp",
+    "tóm tắt",
+    "giới thiệu",
+    "giới thiệu bản thân",
+    "summary",
+    "professional summary",
+    "profile",
+    "about me",
+    "objective",
+    "career objective",
+)
+
+# What a CV calls itself on its first lines.
+DOCUMENT_TITLES = (
+    "curriculum vitae",
+    "resume",
+    "résumé",
+    "sơ yếu lý lịch",
+    "hồ sơ ứng viên",
+    "hồ sơ năng lực",
+    "hồ sơ xin việc",
+    "đơn xin việc",
+    "thông tin ứng viên",
+)
 
 SKILLS = {
     "python": ("Python",),

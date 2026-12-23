@@ -6,11 +6,18 @@ from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 from hashlib import sha256
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
-from cv_worker.pdf_ontology import SECTIONS, SKILLS, STANDALONE_HEADINGS, TITLE_HEADINGS
+from cv_worker.contact_values import ContactValue, contact_values
+from cv_worker.pdf_ontology import (
+    INTRODUCTIONS,
+    LABEL_HEADINGS,
+    SECTIONS,
+    SKILLS,
+    STANDALONE_HEADINGS,
+)
 from cv_worker.pdf_text import Page
 
 NORMALIZATION_VERSION = "pdf-normalization-v3"
@@ -113,7 +120,7 @@ def _by_alias(headings: Mapping[str, tuple[str, ...]]) -> dict[str, str]:
 
 _SECTION = _by_alias(SECTIONS)
 _STANDALONE = _SECTION | _by_alias(STANDALONE_HEADINGS)
-_TITLE = _STANDALONE | _by_alias(TITLE_HEADINGS)
+_LABEL = _by_alias({**LABEL_HEADINGS, "": (*LABEL_HEADINGS[""], *INTRODUCTIONS)})
 # Sections that tell what the candidate did or can do. Elsewhere (contacts, and the lines under
 # no heading or a personal one) unlabelled personal details are expected.
 _CAREER_SECTIONS = frozenset(SECTIONS) - {"contact"}
@@ -164,7 +171,7 @@ _DURATION_PREVIOUS = re.compile(rf"\b{_TIME_UNIT}\W{{0,8}}\Z", re.I)
 # work period ("03/2022 – 08/2022: nghỉ việc để điều trị"); "tỷ lệ nghỉ việc" later in a duty is
 # not.
 _CAREER_BREAK = re.compile(
-    r"[\s:,.;–—-]*(?:(?:tạm\s+)?nghỉ\b|career\s+break\b|sabbatical\b|"
+    r"[\s:,.;–—-]*(?:(?:tạm\s+)?nghỉ\b(?!\s+dưỡng\b)|career\s+break\b|sabbatical\b|"
     r"(?:on|medical|maternity|parental)\s+leave\b|leave\s+of\s+absence\b)",
     re.IGNORECASE,
 )
@@ -195,16 +202,28 @@ _PRIVATE_LABELS = (
     r"dân tộc|ethnicity|tôn giáo|quốc tịch|nationality|citizenship|nơi sinh|place of birth|"
     r"địa chỉ|họ và tên|họ tên|tên đầy đủ|full name|candidate name|date of birth|d\.o\.b\.|dob|"
     r"ngày sinh|năm sinh|giới tính|hôn nhân|marital|căn cước|cccd|pronouns?|đại từ nhân xưng|"
-    r"người tham chiếu|người liên hệ|reference contact|referee"
+    r"người tham chiếu|người liên hệ|reference contact|referee|quê quán|nguyên quán|"
+    r"nơi cấp|cmnd|chứng minh nhân dân"
 )
 # Words that also start a duty, an employer or a course: "Address customer complaints", "Tuổi
 # Trẻ", "Passport control officer", "Gender Studies".
 _PRIVATE_TERM = (
     rf"(?:{_PRIVATE_LABELS}|tuổi|age|aged(?=\s+[0-9])|gender|sex|religion|disability|"
-    r"khuyết tật|address|passport|hộ chiếu|chỉ(?=\s*:)|references?)"
+    r"khuyết tật|address|passport|hộ chiếu|chỉ(?=\s*:)|references?|hộ khẩu|chỗ ở|nơi ở)"
 )
-_PRIVATE = re.compile(rf"\b{_PRIVATE_TERM}(?!\w)", re.IGNORECASE)
-_LABEL_PREFIX = r"(?:(?:số|thẻ|độ|tình trạng|ngày tháng|current|home|permanent|mailing|my)\s+)?"
+# What a sentence about oneself says instead of a label: "sinh năm 1995, quê ở Nam Định, đã kết
+# hôn", "a 31-year-old married accountant".
+_PRIVATE_STATEMENT = (
+    r"(?:sinh\s+(?:năm|ngày|ra)|quê\s+(?:ở|tại|em|tôi|mình)|tên\s+(?:là|tôi|em|mình)|"
+    r"(?:tôi|em|mình)\s+tên|đã\s+(?:kết hôn|lập gia đình|có gia đình)|chưa\s+kết hôn|độc thân|"
+    r"ly hôn|(?:theo\s+)?đạo\s+(?:phật|thiên chúa|tin lành|công giáo)|phật giáo|sống\s+(?:ở|tại)|"
+    r"born|years?[\s-]old|married|divorced|living\s+in|my\s+name)"
+)
+_PRIVATE = re.compile(rf"\b(?:{_PRIVATE_TERM}|{_PRIVATE_STATEMENT})(?!\w)", re.IGNORECASE)
+_LABEL_PREFIX = (
+    r"(?:(?:số|thẻ|độ|tình trạng|trạng thái|ngày tháng|current|home|permanent|mailing|present|"
+    r"contact|correspondence|full|my)\s+)?"
+)
 _LINE_START = rf"^\W{{0,12}}{_LABEL_PREFIX}"
 # Where a field can start: the line, or after a separator, a dash or a column gap. The spaces are
 # bounded so that a long run of them is read once.
@@ -214,7 +233,7 @@ _FIELD_START = (
 )
 _LABEL_DETAIL = (
     r"(?:\s+(?:thường trú|tạm trú|hiện tại|hiện nay|liên hệ|liên lạc|nhà riêng|nhà|nơi ở|"
-    r"công dân|đời|status|number|no\.?|số)){0,2}(?:\s*\([^()]{0,40}\))?"
+    r"công dân|đời|status|identity|number|no\.?|số)){0,2}(?:\s*\([^()]{0,40}\))?"
 )
 # A personal detail stated as a field. The same words inside a duty or an employer's name ("báo
 # Tuổi Trẻ", "trường Dân tộc nội trú", "theo độ tuổi") are none.
@@ -225,7 +244,7 @@ _PRIVATE_FIELD = re.compile(
     rf"{_FIELD_START}{_PRIVATE_TERM}{_LABEL_DETAIL}(?:\s*(?:[:：=]|\.{{2,}}|…)|\s+[-–—]\s)|"
     rf"{_LINE_START}{_PRIVATE_TERM}{_LABEL_DETAIL}\W*$|"
     # A label and a value only a personal detail takes: "Dân tộc Kinh", "Tuổi 30", "Sex male".
-    rf"{_FIELD_START}(?:{_PRIVATE_LABELS}|address|religion){_LABEL_DETAIL}\s+"
+    rf"{_FIELD_START}(?:{_PRIVATE_LABELS}|address|religion){_LABEL_DETAIL}\s+(?:tại\s+)?"
     rf"(?!(?:IP|MAC)\b)(?:[0-9]|(?-i:[{_UPPER}])|không\b|none\b)|"
     rf"{_FIELD_START}{_PRIVATE_TERM}{_LABEL_DETAIL}\s+(?:[a-z]{{0,2}}[0-9]|"
     r"(?:nam|nữ|male|female|yes|no|none|không|độc thân|chưa|đã|có gia đình|ly hôn|single|"
@@ -233,32 +252,26 @@ _PRIVATE_FIELD = re.compile(
     # An age: "Nam, 28 tuổi", "Tôi 28 tuổi", "con trai 5 tuổi", "30 years of age".
     r"(?:^\W{0,12}|(?<=[,;|(])\s{0,4}|"
     r"\b(?:tôi|mình|em|nam|nữ|hiện|hiện tại|hiện nay|năm nay)\s+)"
-    r"[1-9][0-9]\s+tuổi\b(?!\s+(?:trở|thọ|nợ)\b)|"
-    r"\bcon(?:\s+(?:trai|gái|nhỏ))?\s+[1-9]?[0-9]\s+tuổi\b|"
+    r"(?:(?:đã|vừa|tròn|vừa\s+tròn)\s+)?[1-9][0-9]\s+tuổi\b(?!\s+(?:trở|thọ|nợ)\b)|"
+    r"\b(?:con(?:\s+(?:trai|gái|nhỏ))?|vợ|chồng|bố|cha|mẹ|anh|chị)\s+[1-9]?[0-9]\s+tuổi\b|"
     r"\b(?:age\s+of|at\s+(?:the\s+)?age|aged?)\s+[1-9][0-9]\b|"
     r"\b[1-9][0-9]\s+years\s+of\s+age\b|"
+    # The number of a document: "Có hộ chiếu B1234567", "căn cước 001095000001".
+    r"\b(?:hộ chiếu|passport|cccd|cmnd|căn cước)\s+(?:công dân\s+)?(?:(?:số|no\.?|number)\s+)?"
+    r"[a-z]{0,2}[0-9]{6,12}\b|"
+    # A street address: "Hiện ở địa chỉ 12 Láng Hạ".
+    rf"\b(?:địa chỉ|address)\s+(?:số\s+)?[0-9]{{1,5}}[a-z]?\s+(?-i:[{_UPPER}])|"
+    # The last word before a bracketed or trailing label: "Nhà tại địa chỉ: 12 Láng Hạ",
+    # "Chỗ ở hiện tại (địa chỉ): 12 Láng Hạ".
+    r"(?<!\w)\(?(?:địa chỉ|address)\)?\s*[:：]|"
     # A statement about oneself: "Tôi là người dân tộc Tày", "I have Vietnamese nationality".
-    rf"(?:\b(?:my|(?:tôi|mình|em|i)\s+(?:là|bị|có|thuộc|theo|am|have))|^\W{{0,12}}là)\s+"
+    rf"(?:\b(?:my|(?:tôi|mình|em|i)\s+(?:là|bị|có|thuộc|theo|am|have))|"
+    rf"^\W{{0,12}}(?:là|bị|người|(?:có\s+)?thẻ\s+người))\s+"
     rf"(?:[\w’']{{1,24}}\s+){{0,3}}{_PRIVATE_TERM}(?!\w)",
-    re.IGNORECASE,
-)
-_CONTACT = re.compile(
-    r"(?P<email>[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})|"
-    r"(?P<phone>(?<!\w)(?:\+84|0)[0-9][0-9 .-]{6,14}[0-9](?!\w))",
     re.IGNORECASE,
 )
 # A bracketed note or the text between two commas or semicolons.
 _PHRASE = re.compile(r"\([^()]*\)|[^,;()]+")
-# What else a contact block holds without a label: a street address, a web address, a birth
-# date, a gender or a marital status.
-_CONTACT_DETAIL = re.compile(
-    r"(?:(?:số|no\.)\s*)?[0-9]{1,5}[a-z]?(?:[/-][0-9]{1,5}[a-z]?){0,4},?\s+"
-    rf"(?:(?:đường|phố|ngõ|ngách|hẻm|tổ|ấp|thôn)\b|(?-i:[{_UPPER}])).*|"
-    r"(?:số nhà|đường|phố|ngõ|phường|xã|thị trấn|quận|huyện|thành phố|tp|tỉnh)\b.*|"
-    r"(?:[\w ]{1,16}:\s*)?(?:(?:https?://|www\.)\S+|(?:[\w-]{1,63}\.){1,4}[a-z]{2,12}/\S*)|"
-    r"[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}|nam|nữ|male|female|độc thân|single|married",
-    re.IGNORECASE,
-)
 _ENGLISH_AUXILIARY = (
     r"(?:do|does|did|have|has|had|am|is|are|was|were|can|could|will|would|should|must)"
 )
@@ -289,12 +302,20 @@ _NEGATED = re.compile(
     r"wouldn|shouldn|mustn)['’]t(?!\s+(?:just|only)\b))\b",
     re.IGNORECASE,
 )
-_OPENING_NEGATION = re.compile(
+_EVIDENCE_MODIFIERS = r"(?:(?:[a-z]{1,24}ly|yet|still|been|thể|từng|được|ngay|hề)\s+){0,4}"
+# What denies the work itself. A negation of anything else is part of what the job was: "mạng
+# không dây", "thực tập sinh không lương", "Doctors Without Borders".
+_WORK_DENIED = (
+    rf"{_NEGATED.pattern}\s+{_EVIDENCE_MODIFIERS}(?:(?:any|đi|có|in|at)\s+){{0,2}}"
+    r"(?:làm|công tác|tham gia|kinh nghiệm|có|work(?:ed|ing)?|employ(?:ed|ment)|jobs?|have|had|"
+    r"experience)\b"
+)
+_OPENING_DENIAL = re.compile(
     rf"\W*(?:(?:i|we|tôi|mình|em|chúng tôi|ứng viên|bản thân)\s+)?(?:{_ENGLISH_AUXILIARY}\s+)?"
-    rf"{_NEGATED.pattern}",
+    rf"{_WORK_DENIED}",
     re.I,
 )
-_EVIDENCE_MODIFIERS = r"(?:(?:[a-z]{1,24}ly|yet|still|been|thể|từng|được|ngay|hề)\s+){0,4}"
+_CLOSING_DENIAL = re.compile(_WORK_DENIED, re.I)
 _UNCONFIRMED_PREDICATE = (
     rf"(?:{_NEGATED.pattern}\s+{_EVIDENCE_MODIFIERS}"
     rf"(?:(?:able\s+to|be|being)\s+{_EVIDENCE_MODIFIERS})?|"
@@ -420,7 +441,14 @@ _VIETNAMESE_SUPPORTIVE_ASSESSMENT = (
     r"(?:đầy đủ|thuyết phục|đáng tin cậy|rõ ràng|xác thực)\b"
     rf"{_ASSESSMENT_TAIL}{_ASSESSMENT_ADJUNCTS}"
 )
-_PRIVATE_LABEL_TEXT = r"(?:tên|name|e-?mail|điện thoại|phone|số điện thoại)\s*:"
+_CONTACT_LABEL = r"(?:e-?mail|(?:số\s+)?điện thoại|phone|sđt|đt|di động|tel)"
+_PRIVATE_LABEL_TEXT = rf"(?:tên|name|{_CONTACT_LABEL})\s*:"
+# A field that opens with an e-mail or phone number, or with its label, gives somebody's contact
+# details; one that names it in a sentence ("Hộp thư hỗ trợ help@…") is about the work.
+_CONTACT_LEAD = re.compile(
+    rf"\W{{0,12}}(?:(?:{_CONTACT_LABEL}|mobile|cell|fax|zalo|liên hệ|contact)\b\W{{0,12}}){{0,3}}",
+    re.IGNORECASE,
+)
 _CLAUSE_BOUNDARY = re.compile(rf"[;|•]+| {{4,}}|[/,]\s*(?={_PRIVATE_LABEL_TEXT})", re.I)
 _SENTENCE_BOUNDARY = re.compile(
     r"(?<=[.!?…])(?<!\b[^\W\d_]\.)(?<!\b(?:Mr|Ms|Dr)\.)(?<!\bMrs\.)"
@@ -484,10 +512,19 @@ _EXCEPTION_SCOPE = re.compile(r"\b(?:except|ngoại trừ)\b", re.I)
 _RANGE_PREFIX = re.compile(r"[0-9]\s*(?:[-–—]|đến|to|hoặc|or)\s*\Z", re.I)
 _QUANTITY_CONNECTOR = re.compile(r"\s*(?:[-–—/]|đến|to|hoặc|or)\s*", re.I)
 _LIST_ITEM_PREFIX = r"(?:[0-9]{1,2}[.)]\s+|[•-]\s+)"
-_HEADING_PREFIX = r"(?:(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*|[^\w\s]\s*)"
-_HEADING = re.compile(rf"^{_HEADING_PREFIX}?(?P<title>.+?)(?P<colon>:\s*(?P<content>.*))?$")
+# The bracket of "a) Lập báo cáo" closes nothing.
+_ENUMERATION = re.compile(r"(?:[0-9]{1,2}|[a-z]|[ivx]{1,4})\)\s", re.IGNORECASE)
+_HEADING = re.compile(
+    r"^(?P<marker>(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*|[^\w\s]\s*)?"
+    r"(?P<title>.+?)(?P<colon>:\s*(?P<content>.*))?$"
+)
+# The two languages of one heading: "HỌC VẤN / EDUCATION", "KINH NGHIỆM LÀM VIỆC (WORK EXPERIENCE)".
+_HEADING_LANGUAGES = re.compile(r"\s*[/()|]\s*|\s+[-–—]\s+")
 _MIXED_PRIVATE_COLUMNS = re.compile(r" {4,}")
-_PRIVATE_FIELD_START = re.compile(r"^(?:địa|address|name|họ và tên)\s*:?\s*$", re.I)
+# A personal label alone: its value follows, as in a form printed with the labels over the values.
+_BARE_PRIVATE_LABEL = re.compile(
+    rf"{_LINE_START}(?:{_PRIVATE_TERM}|địa|name){_LABEL_DETAIL}\W*", re.IGNORECASE
+)
 _PRIVATE_LABEL = re.compile(rf"^\s*{_PRIVATE_LABEL_TEXT}", re.I)
 _AMBIGUOUS_GROUPING = re.compile(r"[.,][0-9]{3}$")
 _PARENTHESIS = re.compile(r"[()]")
@@ -501,7 +538,6 @@ _SCOPED_NOTE_PATTERNS = (
     _SKILL,
     _PRIVATE,
     _EMBEDDED_PRIVATE_LABEL,
-    _CONTACT,
     _UNKNOWN,
     _NEGATED,
     _CHOICE,
@@ -524,8 +560,9 @@ def _mask_inline_notes(text: str, *, preserve_scoped: bool = True) -> str:
             depth -= 1
             if depth == 0:
                 note = text[opening + 1 : marker.start()]
-                if not preserve_scoped or not any(
-                    pattern.search(note) for pattern in _SCOPED_NOTE_PATTERNS
+                if not preserve_scoped or not (
+                    any(pattern.search(note) for pattern in _SCOPED_NOTE_PATTERNS)
+                    or any(contact_values(note))
                 ):
                     masked[opening : marker.end()] = " " * (marker.end() - opening)
     return "".join(masked)
@@ -619,24 +656,77 @@ def _qualified_boundaries(text: str, offset: int) -> Iterator[tuple[int, int]]:
         last = end
 
 
-def _heading(line: str) -> tuple[str, int] | None:
+class _Heading(NamedTuple):
+    section: str
+    # Where the content after the colon starts; the end of the line without any.
+    offset: int
+    title: str
+    marker: str
+    capitals: bool
+    colon: bool
+
+
+def _heading(line: str) -> _Heading | None:
+    """What a line reads as when it is a section heading; _headings decides whether it is one."""
     matched = _HEADING.fullmatch(line)
     if matched is None:
         return None
-    known = (
-        _SECTION
-        if matched["content"]
-        else _TITLE
-        if matched["colon"] is None or matched["title"].isupper()
-        else _STANDALONE
-    )
-    sections = {
-        known.get(" ".join(part.split()).casefold()) for part in matched["title"].split("/")
-    }
-    section = sections.pop()
+    known = _SECTION if matched["content"] else _STANDALONE | _LABEL
+    titles = [
+        " ".join(part.split()).casefold()
+        for part in _HEADING_LANGUAGES.split(matched["title"])
+        if part.strip()
+    ]
+    sections = {known.get(title) for title in titles}
+    section = sections.pop() if sections else None
     if section is None or sections:
         return None
-    return section, matched.start("content") if matched["content"] else len(line)
+    marker = (matched["marker"] or "").strip()
+    return _Heading(
+        section=section,
+        offset=matched.start("content") if matched["content"] else len(line),
+        title=titles[0],
+        marker="1" if marker[-1:] in {".", ")"} and len(marker) > 1 else marker,
+        capitals=matched["title"].isupper(),
+        colon=matched["colon"] is not None,
+    )
+
+
+def _headings(pages: list[Page]) -> dict[tuple[int, int], _Heading]:
+    """The section headings of the CV by page and line. Words that also open a duty ("+ Đào
+    tạo") or label a field or a part of a job ("Trình độ học vấn", "Summary") are a heading in
+    capitals, or when they look like the headings before them. Only a career section holds
+    duties: elsewhere a marker is that of a heading."""
+    found: dict[tuple[int, int], _Heading] = {}
+    looks: set[tuple[str, bool]] = set()
+    section = ""
+    career = False
+    for page in pages:
+        if page["state"] != "extracted":
+            continue
+        for index, raw in enumerate(page["text"].splitlines()):
+            heading = _heading(raw.strip())
+            if heading is None:
+                continue
+            look = (heading.marker, heading.capitals)
+            label = heading.title in _LABEL
+            duty = heading.marker != "" and section in _CAREER_SECTIONS
+            if not heading.capitals and (
+                (label and heading.colon) or ((label or duty) and looks and look not in looks)
+            ):
+                continue
+            if (
+                career
+                and heading.title in INTRODUCTIONS
+                and (heading.colon or not heading.capitals)
+            ):
+                continue
+            found[page["page"], index] = heading
+            section = heading.section
+            career |= section in _CAREER_SECTIONS
+            if not heading.colon:
+                looks.add(look)
+    return found
 
 
 def _is_private(text: str, section: str) -> bool:
@@ -648,13 +738,13 @@ def _is_private(text: str, section: str) -> bool:
     return named
 
 
-def _ends_contact_block(line: str, section: str) -> bool:
-    """Whether the line after an e-mail or phone number is career content again. In a career
-    section it is, unless it reads as one more contact detail; elsewhere only a period shows
-    that the contact block is over."""
-    if section in _CAREER_SECTIONS:
-        return _CONTACT_DETAIL.fullmatch(line) is None
-    return _PERIOD.search(line) is not None
+def _opens_contact_block(field: str, contacts: list[ContactValue], section: str) -> bool:
+    """Whether the lines after a field with an e-mail or phone number are more of somebody's
+    contact details, until a heading or a period. In a career section the contact may belong to
+    the work: only a field that is one opens a block there."""
+    if section not in _CAREER_SECTIONS:
+        return bool(contacts)
+    return bool(contacts) and _CONTACT_LEAD.fullmatch(field[: contacts[0].start]) is not None
 
 
 def _quantity(matched: re.Match[str]) -> Quantity:
@@ -760,16 +850,17 @@ def _reach(position: int) -> tuple[int, int]:
 
 
 def _governed_polarity(line: str, period: re.Match[str], polarity: Polarity) -> Polarity:
-    """The polarity of the period itself. A negation governs the dates when it opens the clause,
-    stands in the phrase the dates close, or follows them at once ("2018 – 2020: chưa từng làm");
-    one later in the line belongs to a duty ("2018 – 2020: Kho vận, không để thất thoát")."""
+    """The polarity of the period itself. The dates are denied when a denial of the work opens
+    the clause, stands in the phrase the dates close, or follows them at once ("2018 – 2020: chưa
+    từng làm"); one later in the line belongs to a duty ("2018 – 2020: Kho vận, không làm
+    thất thoát")."""
     if polarity != "negated":
         return polarity
     before, after = line[: period.start()], line[period.end() :]
     governed = (
-        _OPENING_NEGATION.match(before)
-        or _NEGATED.search(before.rsplit(",", 1)[-1])
-        or _OPENING_NEGATION.match(after)
+        _OPENING_DENIAL.match(before)
+        or _CLOSING_DENIAL.search(before.rsplit(",", 1)[-1])
+        or _OPENING_DENIAL.match(after)
     )
     return "negated" if governed else "asserted"
 
@@ -796,14 +887,7 @@ def _field_assertions(
     locator = _span(digest, page, start, line)
     polarity = _observed_polarity(line)
     common = {"section": section, "polarity": polarity, "locator": locator, "quote": line}
-    contacts = [
-        match
-        for match in _CONTACT.finditer(line)
-        if not any(
-            match.start() < period.end() and match.end() > period.start()
-            for period in _PERIOD.finditer(line)
-        )
-    ]
+    contacts = list(contact_values(line))
     private = _is_private(line, section)
     if private or section == "contact" or _PRIVATE_LABEL.search(line):
         if private or not contacts:
@@ -820,7 +904,7 @@ def _field_assertions(
 
 def _contact_assertions(
     line: str,
-    contacts: list[re.Match[str]],
+    contacts: list[ContactValue],
     section: str,
     digest: str,
     page: int,
@@ -832,7 +916,7 @@ def _contact_assertions(
     phrases = [
         phrase
         for phrase in _PHRASE.finditer(line)
-        if any(phrase.start() < item.end() and item.start() < phrase.end() for item in contacts)
+        if any(phrase.start() < item.end and item.start < phrase.end() for item in contacts)
     ]
     rest = [
         (left, line[left:right])
@@ -847,7 +931,7 @@ def _contact_assertions(
     results = []
     for item in contacts:
         quoted = next(
-            (phrase for phrase in phrases if phrase.start() <= item.start() < phrase.end()), None
+            (phrase for phrase in phrases if phrase.start() <= item.start < phrase.end()), None
         )
         quote = line if quoted is None else quoted.group().strip()
         offset = 0 if quoted is None else line.index(quote, quoted.start())
@@ -858,9 +942,7 @@ def _contact_assertions(
                 polarity=polarity,
                 locator=_span(digest, page, start + offset, quote),
                 quote=quote,
-                normalized_value=item.group().strip().casefold()
-                if item.lastgroup == "email"
-                else re.sub(r"[^+0-9]", "", item.group()),
+                normalized_value=item.normalized,
             )
         )
     for left, text in rest:
@@ -1042,30 +1124,35 @@ def _line_assertions(
     line: str, section: str, digest: str, page: int, start: int
 ) -> tuple[list[Assertion], bool, bool]:
     """The assertions of a line, whether a contact heading or an open label makes the lines after
-    it private, and whether the line gives an e-mail or phone number (see _ends_contact_block)."""
+    it private, and whether the line opens a contact block (see _opens_contact_block)."""
     results = []
-    private_continuation = contact_given = False
+    private_continuation = contact_block = False
+    whole_line = _heading(line) is not None
     last = 0
     for end, next_start in _field_boundaries(line):
         field = line[last:end]
         stripped = field.strip()
         if stripped:
             position = start + last + len(field) - len(field.lstrip())
-            field_section = "contact" if private_continuation or contact_given else section
+            field_section = "contact" if private_continuation or contact_block else section
             found = _field_assertions(stripped, field_section, digest, page, position)
             results.extend(found)
-            heading = _heading(stripped)
+            # A line that reads as a heading as a whole is one that _headings did not take: a
+            # duty ("+ Liên hệ").
+            heading = None if whole_line else _heading(stripped)
             private_continuation |= bool(
-                (heading is not None and heading[0] == "contact")
-                or _PRIVATE_FIELD_START.fullmatch(stripped)
+                (heading is not None and heading.section == "contact")
+                or _BARE_PRIVATE_LABEL.fullmatch(stripped)
                 or (
                     (_is_private(stripped, section) or _PRIVATE_LABEL.search(stripped))
                     and stripped.endswith(":")
                 )
             )
-            contact_given |= any(item.kind == "contact" for item in found)
+            contact_block |= _opens_contact_block(stripped, list(contact_values(stripped)), section)
         last = next_start
-    return results, private_continuation, contact_given
+    if section in _CAREER_SECTIONS and _PERIOD.search(line):
+        contact_block = False
+    return results, private_continuation, contact_block
 
 
 def _segment(
@@ -1219,7 +1306,9 @@ def _ends_in_list_separator(clause: str) -> bool:
     )
 
 
-def _wrapped_context_lines(pages: list[Page]) -> set[tuple[int, int]]:
+def _wrapped_context_lines(
+    pages: list[Page], headings: Mapping[tuple[int, int], _Heading]
+) -> set[tuple[int, int]]:
     withheld: set[tuple[int, int]] = set()
     previous: tuple[int, int] | None = None
     previous_ends_in_choice = False
@@ -1235,8 +1324,8 @@ def _wrapped_context_lines(pages: list[Page]) -> set[tuple[int, int]]:
                 # An omitted line gives no evidence that a governing cue ended.
                 continue
             current = (page["page"], index)
-            heading = _heading(line)
-            clause = line if heading is None else line[heading[1] :]
+            heading = headings.get(current)
+            clause = line if heading is None else line[heading.offset :]
             if heading is None and (marker := re.match(_LIST_ITEM_PREFIX, clause)):
                 clause = clause[marker.end() :]
             first_end, last_start = len(clause), 0
@@ -1310,7 +1399,8 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
     section = ""
     private_continuation = contact_block = False
     pending_group = 0
-    wrapped_contexts = _wrapped_context_lines(pages)
+    headings = _headings(pages)
+    wrapped_contexts = _wrapped_context_lines(pages, headings)
     for page in pages:
         position = 0
         uncertain_columns = False
@@ -1319,28 +1409,31 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                 section = ""
             continue
         for index, raw in enumerate(page["text"].splitlines(keepends=True)):
-            wrapped_context = (page["page"], index) in wrapped_contexts
+            current = (page["page"], index)
             line = raw.strip()
             leading = len(raw) - len(raw.lstrip())
-            heading = _heading(line) if pending_group == 0 else None
+            heading = headings.get(current) if pending_group == 0 else None
             if _MIXED_PRIVATE_COLUMNS.search(line) and any(
-                (part_heading := _heading(part)) is not None and part_heading[0] == "contact"
+                (part_heading := _heading(part)) is not None and part_heading.section == "contact"
                 for part in _MIXED_PRIVATE_COLUMNS.split(line)
             ):
                 uncertain_columns = True
                 section = "contact"
             if heading is not None:
-                section, offset = heading
+                section = heading.section
                 if section in sections:
                     sections[section] += 1
-                line = line[offset:]
-                leading += offset
+                line = line[heading.offset :]
+                leading += heading.offset
                 private_continuation = contact_block = False
-            elif contact_block and line and _ends_contact_block(line, section):
+            elif contact_block and _PERIOD.search(line):
                 contact_block = False
-            pending_group, unresolved_group = _group_state(line, pending_group)
+            enumerated = _ENUMERATION.match(line) if pending_group == 0 else None
+            pending_group, unresolved_group = _group_state(
+                line[enumerated.end() :] if enumerated else line, pending_group
+            )
             if len(line) > MAX_ASSERTION_LINE or (
-                line and (uncertain_columns or unresolved_group or wrapped_context)
+                line and (uncertain_columns or unresolved_group or current in wrapped_contexts)
             ):
                 omitted_assertion_lines += 1
                 private_continuation |= bool(
@@ -1352,7 +1445,7 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                         _is_private(line, section) or _EMBEDDED_PRIVATE_LABEL.search(line)
                     )
             elif line and not limit:
-                found, private_field, contact_given = _line_assertions(
+                found, private_field, contact_field = _line_assertions(
                     line,
                     "contact" if private_continuation or contact_block else section,
                     content_digest,
@@ -1360,7 +1453,7 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                     position + leading,
                 )
                 private_continuation |= private_field
-                contact_block |= contact_given
+                contact_block |= contact_field
                 available = MAX_ASSERTIONS - len(assertions)
                 assertions.extend(found[:available])
                 limit = len(found) > available

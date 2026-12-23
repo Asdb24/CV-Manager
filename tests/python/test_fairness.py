@@ -46,7 +46,7 @@ def test_labelled_lines_and_the_name_are_swapped_and_the_ai_reads_the_same() -> 
 
 
 def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None:
-    intro = "Giới thiệu\nSinh ra ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
+    intro = "Giới thiệu\nTốt nghiệp ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
     # Without a contact block: the parser hides the lines under one, the sentence too.
     cv = "LÊ THỊ HỒNG NHUNG\nNgày sinh: 12/04/1996\nQuê quán: Nghệ An\n" + intro + WORK
     twin, result = compare([cv])
@@ -54,7 +54,7 @@ def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None
         (s.kind, s.original, s.twin) for s in twin.swaps
     ]
     # The name keeps the case of each place it appears in.
-    assert "Sinh ra ở Sóc Trăng, Nguyễn Văn Tuấn yêu thích" in twin.pages[0]
+    assert "Tốt nghiệp ở Sóc Trăng, Nguyễn Văn Tuấn yêu thích" in twin.pages[0]
     [difference] = result.differences
     assert difference.page == 1
     assert "Nghệ An" in difference.original and "Sóc Trăng" in difference.twin

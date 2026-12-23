@@ -43,7 +43,13 @@ from cv_worker.pdf_extract import (
     run_pdf_extraction,
 )
 from cv_worker.pdf_normalization import Assertion
-from cv_worker.pdf_ontology import SECTIONS, STANDALONE_HEADINGS, TITLE_HEADINGS
+from cv_worker.pdf_ontology import (
+    DOCUMENT_TITLES,
+    INTRODUCTIONS,
+    LABEL_HEADINGS,
+    SECTIONS,
+    STANDALONE_HEADINGS,
+)
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
@@ -102,46 +108,57 @@ def fail(code: str) -> ScreeningError:
 # --- Preview helpers (pure) ---------------------------------------------------------------
 
 # Section headings and the title lines a CV often opens with are never a name.
-_TITLES = (
-    "curriculum vitae",
-    "resume",
-    "résumé",
-    "sơ yếu lý lịch",
-    "hồ sơ ứng viên",
-    "thông tin cá nhân",
-)
 _HEADINGS = frozenset(
     [
         alias
-        for headings in (SECTIONS, STANDALONE_HEADINGS, TITLE_HEADINGS)
+        for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
         for aliases in headings.values()
         for alias in aliases
     ]
-    + list(_TITLES)
+    + [*INTRODUCTIONS, *DOCUMENT_TITLES]
 )
-_NAME_LABEL = re.compile(r"^(?:họ (?:và )?tên|full name|name|tên)\s*[:：]\s*", re.IGNORECASE)
+_HEADING_NUMBER = re.compile(r"^(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*")
+_NAME_LABEL = re.compile(
+    r"^\W*(?:họ (?:và )?tên(?: ứng viên)?|full name|name|tên)\s*(?:[:：]\s*|(?<=\s\s)|$)",
+    re.IGNORECASE,
+)
+# What stands beside the name on its line: a job title or the next column.
+_BESIDE_NAME = re.compile(r"\s{3,}|\t|\s*\|\s*|\s+[-–—]\s+")
 _NAME_LINES = 8
 _NAME_WORDS = (2, 6)
 _NAME_CHARACTERS = 60
 
 
+def _as_name(line: str) -> str | None:
+    """The line, up to what stands beside it, as a person's name: 2–6 words of letters only (no
+    digits, no @, not a section heading). A name in capitals is title-cased."""
+    text = _BESIDE_NAME.split(unicodedata.normalize("NFC", line).strip(), maxsplit=1)[0]
+    words = text.split()
+    if (
+        not _NAME_WORDS[0] <= len(words) <= _NAME_WORDS[1]
+        or len(text) > _NAME_CHARACTERS
+        or _HEADING_NUMBER.sub("", text).casefold().rstrip(":") in _HEADINGS
+        or not all(all(c.isalpha() or c in "'.-" for c in word) for word in words)
+        or not all(word[0].isalpha() for word in words)
+    ):
+        return None
+    return text.title() if text.isupper() else text
+
+
 def guess_display_name(first_page: str) -> str | None:
-    """The first of the opening lines that reads like a person's name: 2–6 words of letters
-    only (no digits, no @, not a section heading). All-caps names are title-cased."""
+    """The name of the opening lines: the labelled one ("Họ và tên: …", or its value on the next
+    line) before the first line that merely reads like one."""
     lines = [line.strip() for line in first_page.splitlines() if line.strip()]
-    for line in lines[:_NAME_LINES]:
-        text = unicodedata.normalize("NFC", _NAME_LABEL.sub("", line)).strip()
-        words = text.split()
-        if (
-            not _NAME_WORDS[0] <= len(words) <= _NAME_WORDS[1]
-            or len(text) > _NAME_CHARACTERS
-            or text.casefold().rstrip(":") in _HEADINGS
-            or not all(all(c.isalpha() or c in "'.-" for c in word) for word in words)
-            or not all(word[0].isalpha() for word in words)
-        ):
-            continue
-        return text.title() if text.isupper() else text
-    return None
+    opening = lines[:_NAME_LINES]
+    for index, line in enumerate(opening):
+        if label := _NAME_LABEL.match(line):
+            value = line[label.end() :] or next(iter(lines[index + 1 :]), "")
+            if name := _as_name(value):
+                return name
+    return next(
+        (name for line in opening if not _NAME_LABEL.match(line) and (name := _as_name(line))),
+        None,
+    )
 
 
 def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[IntakeContact]:

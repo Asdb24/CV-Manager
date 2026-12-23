@@ -20,9 +20,9 @@ MAX_NOTES: Final[int] = 30
 # Sections whose dated lines tell what the candidate did.
 _CAREER_SECTIONS: Final = frozenset({"work", "education", "projects", "certifications"})
 # A range of years whatever its months look like ("Tháng 1/2018 – Tháng 12/2022", "Jan 2018 –
-# Dec 2022", "01.2018 → nay").
+# Dec 2022", "01.2018 → nay", "2018.03-2020.05").
 _YEAR_RANGE: Final = re.compile(
-    r"(?<!\d)(?P<start>(?:19|20)\d{2})\s{0,4}(?:[-–—~→]{1,2}|đến|to|until)\s{0,4}"
+    r"(?<!\d)(?P<start>(?:19|20)\d{2})(?:[./-]\d{1,2}(?!\d))?\s{0,4}(?:[-–—~→]{1,2}|đến|to|until)\s{0,4}"
     r"(?:[^\W\d]{1,9}\.?\s{0,4})?(?:\d{1,2}[/.\s-]\s{0,2}){0,2}"
     r"(?:(?P<end>(?:19|20)\d{2})(?!\d)|(?P<open>"
     + "|".join(re.escape(word) for word in sorted(OPEN_DATES, key=len, reverse=True))

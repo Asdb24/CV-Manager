@@ -4,7 +4,7 @@ import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
 from math import floor, isfinite, sqrt
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from cv_api.pdf_validation import (
     _CONFIGURATION,
@@ -64,22 +64,21 @@ _IDENTITY: Matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 # An empty clip region; used when the clip shape is not modelled.
 _UNMODELLED_CLIP: Rectangle = (0.0, 0.0, -1.0, -1.0)
 _UNIT_SQUARE = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0))
-# Word writes its page clip from 0.00000912 and Chromium's extends about 0.12 pt past the page.
-# The tolerance is at most one point and at most one user-space unit: a page's /UserUnit
-# makes one unit that many points, and producers round coordinates in user-space units.
-_CLIP_TOLERANCE_POINTS = 1.0
-# Vertical extents of a glyph in em, measured from the baseline after text rise. Visibility
-# needs the whole ink extent inside the page and clip: from below descenders to above the
-# diacritics stacked on Vietnamese capitals. Concealment needs paint over the letter bodies
-# between the baseline and cap height: underlines lie below that band and table rules and
-# borders above or beside it, and paint that leaves it untouched leaves the letters readable.
+# Vertical extents of a glyph in em, measured from the baseline after text rise. The whole ink
+# extent must lie on the page: from below descenders to above the diacritics stacked on
+# Vietnamese capitals. A clip may trim its edges: a browser clips a page to its margins, and
+# there the first line starts at the font's ascent and the last ends at its descent. Concealment
+# needs paint over the letter bodies between the baseline and cap height: underlines lie below
+# that band and table rules and borders above or beside it, and paint that leaves it untouched
+# leaves the letters readable.
 _INK_BAND = (-0.25, 1.0)
+_CLIP_BAND = (-0.1, 0.85)
 _BODY_BAND = (0.0, 0.7)
-# Overlap with a letter body smaller than this, in default user-space units, comes from
-# rounding of a shared edge and cannot conceal a glyph.
-_COVER_EPSILON = 0.01
-# A glyph whose em square is narrower than this in any direction, in default user-space
-# units, cannot be read: a singular or near-singular transform collapses it to a line.
+# An overlap or an overrun smaller than this, in default user-space units, comes from rounding
+# of a shared edge and cannot conceal a glyph.
+_EDGE_EPSILON = 0.01
+# A glyph whose em square is narrower than this in any direction, in points, cannot be read:
+# a singular or near-singular transform collapses it to a line.
 _MIN_EM_POINTS = 1.0
 # A later text run conceals earlier text, for instance drawn in the background colour over
 # it, when it covers more than this share of an em of an earlier letter body both across and
@@ -263,17 +262,17 @@ def _intersect(current: Rectangle | None, new: Rectangle) -> Rectangle:
 
 def _inside(inner: Rectangle, outer: Rectangle) -> bool:
     return (
-        outer[0] <= inner[0]
-        and outer[1] <= inner[1]
-        and inner[2] <= outer[2]
-        and inner[3] <= outer[3]
+        outer[0] <= inner[0] + _EDGE_EPSILON
+        and outer[1] <= inner[1] + _EDGE_EPSILON
+        and inner[2] <= outer[2] + _EDGE_EPSILON
+        and inner[3] <= outer[3] + _EDGE_EPSILON
     )
 
 
 def _overlaps(first: Rectangle, second: Rectangle) -> bool:
     return (
-        min(first[2], second[2]) - max(first[0], second[0]) > _COVER_EPSILON
-        and min(first[3], second[3]) - max(first[1], second[1]) > _COVER_EPSILON
+        min(first[2], second[2]) - max(first[0], second[0]) > _EDGE_EPSILON
+        and min(first[3], second[3]) - max(first[1], second[1]) > _EDGE_EPSILON
     )
 
 
@@ -330,7 +329,7 @@ class _ShownText:
     def concealed(self, body: Rectangle, em: float) -> bool:
         """Whether a text run's letter bodies cover enough of earlier text to hide it."""
         for earlier, earlier_em in self._near(body):
-            margin = max(_COVER_EPSILON, _TEXT_COVER_EM * min(em, earlier_em))
+            margin = max(_EDGE_EPSILON, _TEXT_COVER_EM * min(em, earlier_em))
             if (
                 min(body[2], earlier[2]) - max(body[0], earlier[0]) > margin
                 and min(body[3], earlier[3]) - max(body[1], earlier[1]) > margin
@@ -344,24 +343,6 @@ class _ShownText:
             for row in rows:
                 self._cells.setdefault((column, row), []).append((body, em))
         self.extent = _union(self.extent, body)
-
-
-def _covers(clip: Rectangle, crop: Rectangle, tolerance: float) -> bool:
-    """Whether a clip leaves the whole crop box paintable, up to rounding by producers.
-
-    Glyph extents are estimated from font widths, which need not bound a glyph's
-    outline, so text is accepted only under a clip as large as the page.
-    `tolerance` is in user-space units.
-    """
-    left, bottom, right, top = clip
-    return (
-        left < right
-        and bottom < top
-        and left <= crop[0] + tolerance
-        and bottom <= crop[1] + tolerance
-        and right >= crop[2] - tolerance
-        and top >= crop[3] - tolerance
-    )
 
 
 def _named(value: Any, names: frozenset[str]) -> bool:
@@ -501,16 +482,23 @@ def _missing_width(fonts: Any, name: Any) -> float | None:
     return None if "/DW" in descendant else _CID_DEFAULT_WIDTH
 
 
+class _Run(NamedTuple):
+    """The non-blank glyphs of one show operation in default user space. Horizontally a glyph
+    spans its advance width."""
+
+    ink: Rectangle
+    # What a clip must leave of the ink.
+    unclipped: Rectangle
+    body: Rectangle
+    # The smallest extent of the em square.
+    em: float
+
+
 def _show(
     state: _GraphicsState, text_matrix: Matrix, parts: list[Any]
-) -> tuple[Matrix, Rectangle | None, Rectangle | None, float]:
-    """Place one show operation's glyphs in default user space.
-
-    Returns the text matrix after the glyph displacements, a box around the ink
-    of its non-blank glyphs, a box around their letter bodies and the smallest
-    extent of their em square. Horizontally a glyph spans its advance width.
-    Glyphs too thin to read, as under a singular transform, are uncertain.
-    """
+) -> tuple[Matrix, _Run | None]:
+    """Place one show operation: the text matrix after its glyphs, and the glyphs if any is
+    not blank."""
     font = state.font
     if font is None or font.sub_type == "Type3":
         # A Type 3 glyph is a content stream that can paint anything anywhere.
@@ -535,19 +523,16 @@ def _show(
             x = end + spacing * scale
     advanced = _multiply(_translate(x, 0), text_matrix)
     if left is None or right is None:
-        return advanced, None, None, 0.0
+        return advanced, None
     placement = _multiply(text_matrix, state.ctm)
-    em = _em_size(placement, size, scale)
-    if em < _MIN_EM_POINTS:
-        raise _UncertainVisibility
-    ink, body = (
+    ink, unclipped, body = (
         _bounds(
             placement,
             _corners(left, state.rise + low * size, right, state.rise + high * size),
         )
-        for low, high in (_INK_BAND, _BODY_BAND)
+        for low, high in (_INK_BAND, _CLIP_BAND, _BODY_BAND)
     )
-    return advanced, ink, body, em
+    return advanced, _Run(ink, unclipped, body, _em_size(placement, size, scale))
 
 
 def _path_area(
@@ -586,11 +571,11 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     Word and Chromium wrap content in page-sized rectangular clips, flip or
     scale the coordinate system and reference neutral ExtGState resources, so
     those constructs are modelled instead of rejected. A page is uncertain when
-    the ink extent of a show operation's glyphs leaves the crop box or the clip,
-    when text is painted under a clip that is not one axis-aligned rectangle
-    covering the crop box, with a zero or negative font size or horizontal
-    scale, a non-fill rendering mode, a Type 3 font, a font that may write
-    vertically or one whose widths only its font program gives, after an ExtGState that
+    the ink extent of a show operation's glyphs leaves the crop box, or the clip
+    cuts into it, when text is painted under a clip that is not one axis-aligned
+    rectangle, with a zero or negative font size or horizontal scale, a non-fill
+    rendering mode, a Type 3 font, a font that may write vertically or one whose
+    widths only its font program gives, after an ExtGState that
     changes fill opacity, masking, blending, transfer, halftone or colour
     conversion or that enables overprint, when any other operator runs while a
     path is open, or when a later fill, stroke, shading or XObject can paint
@@ -618,8 +603,7 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
     text_matrix = line_matrix = _IDENTITY
     shown = _ShownText()
     try:
-        # Below one point per unit, a point would span much of a small page.
-        tolerance = _CLIP_TOLERANCE_POINTS / max(1.0, _user_unit(page))
+        points_per_unit = _user_unit(page)
         for operands, operator in operations:
             # Renderers differ on operators inside a path object, which PDF syntax does not
             # allow: a `cm` can apply when the path is built or when it is painted, and text
@@ -742,20 +726,23 @@ def _hidden_text(operations: list[tuple[list[Any], bytes]], page: PageObject) ->
                 or state.rendering_mode != _FILL_RENDERING_MODE
             ):
                 return True
-            if state.clip is not None and not _covers(state.clip, crop, tolerance):
-                return True
             argument = operands[-1]
             if operator == b"TJ" and not isinstance(argument, ArrayObject):
                 return True
             parts = list(argument) if operator == b"TJ" else [argument]
             if operator != b"TJ" and not isinstance(argument, bytes):
                 return True
-            text_matrix, ink, body, em = _show(state, text_matrix, parts)
-            if ink is None or body is None:
+            text_matrix, run = _show(state, text_matrix, parts)
+            if run is None:
                 continue
-            if not _inside(ink, _intersect(state.clip, crop)) or shown.concealed(body, em):
+            if (
+                run.em * points_per_unit < _MIN_EM_POINTS
+                or not _inside(run.ink, crop)
+                or not _inside(run.unclipped, _intersect(state.clip, crop))
+                or shown.concealed(run.body, run.em)
+            ):
                 return True
-            shown.add(body, em)
+            shown.add(run.body, run.em)
     except _UncertainVisibility:
         return True
     return False

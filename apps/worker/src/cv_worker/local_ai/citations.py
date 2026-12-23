@@ -23,6 +23,7 @@ from cv_foundation.settings import ClosedModel
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 from cv_worker.pdf_normalization import Assertion
+from cv_worker.pdf_ontology import DOCUMENT_TITLES
 
 REDACTED = "[đã ẩn]"
 # Extraction assertion kinds whose text AI 1 must never see.
@@ -176,18 +177,7 @@ def redacted_span(span: Locator, hidden: Sequence[Locator]) -> Span | None:
 
 
 # Lines that open a CV as the document's title, not as the candidate's name.
-_DOCUMENT_TITLES = frozenset(
-    {
-        "curriculum vitae",
-        "resume",
-        "résumé",
-        "sơ yếu lý lịch",
-        "hồ sơ ứng viên",
-        "hồ sơ năng lực",
-        "hồ sơ xin việc",
-        "thông tin cá nhân",
-    }
-)
+_DOCUMENT_TITLES = frozenset({*DOCUMENT_TITLES, "thông tin cá nhân"})
 
 
 # A Vietnamese syllable written without its marks: an initial consonant, one to three vowels

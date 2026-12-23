@@ -22,13 +22,14 @@
     "reference_date": null,
     "source": {
       "cv_api.pdf_validation": "be10adfb3b52750f8056ec1abe92f29de30551ef86c72c949c13651f96024a18",
-      "cv_worker.pdf_extract": "b7f12fc83d08f4c385860ccff15da56ebda474c592ecf7be9a949e3521274489",
-      "cv_worker.pdf_normalization": "6dca88614e21d2e255de90a72684478a199fcfdb568210a56c95be53eaf4e5e3",
-      "cv_worker.pdf_ontology": "783e995923dd428be8f8e5ccddd592b3c23c359a16d96edc7d2ac29277e678de",
-      "cv_worker.pdf_text": "4d918706c8fd5128d66808d8bcca1672b4caa48b178dd82b4f526920e3fa6136"
+      "cv_worker.contact_values": "d8d640fba63e8dff608d4bf137e5780a6db32ffc1d7ba377eaefca96e960dcff",
+      "cv_worker.pdf_extract": "4bf5c17810a8b7b453414c43511ee59337bbe158260cf2678b2d128a07ba5cca",
+      "cv_worker.pdf_normalization": "0467fed28d1fcd3606eee62641ce2fb8f7d59bfa74bf3a2405bfcd84e5496655",
+      "cv_worker.pdf_ontology": "1d990555d8edbb5e2b5c5500981734ac2e26f5aae7ce21147032eb43f73b5cd7",
+      "cv_worker.pdf_text": "cf5c589e1dac05e03c5b3197254a7cb23ed3593859f6c97a7f637c1e368ea000"
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "95d6a956e0dcfdff610b66cb6a6aa1b2e5f57ca9a123abd5f586ee3dd3988184",
+  "test_profile_definition_sha256": "201c9e15c6b282f0758a0245a5832710e829e640f5b468960715993979689ca0",
   "verification_profile": "test"
 }
