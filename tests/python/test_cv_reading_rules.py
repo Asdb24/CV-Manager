@@ -1556,18 +1556,24 @@ def test_dates_with_a_short_year_are_a_job_not_a_phone_number() -> None:
 
 
 @pytest.mark.parametrize(
-    "details",
+    ("label", "person"),
     [
         ("Liên hệ:", "Trần Văn Bình - Giám đốc kỹ thuật"),
-        ("Contact:", "John Smith - Engineering Manager", "123 Main Street, Boston"),
-        ("Người tham chiếu: Ông Trần Văn B", "Chức vụ: Giám đốc", "Công ty Cổ phần ABC"),
-        ("Người tham chiếu: Ông Trần Văn B", "SĐT: 0901 234 567", "Chức vụ: Giám đốc"),
+        ("Liên hệ:", "Anh Long 0903 226 118"),
+        ("Contact:", "John Smith - Engineering Manager"),
+        ("Contact:", "Ms. Hoang Anh, 0903 118 447"),
     ],
 )
-def test_the_details_of_a_referee_among_the_jobs_are_hidden(details: tuple[str, ...]) -> None:
-    got = read("Kinh nghiệm làm việc", BEFORE, *details, AFTER)
-    assert all(withheld(line) for line in got.shown[2:-1])
-    assert got.shown[-1] == AFTER
+def test_the_person_below_a_contact_label_among_the_jobs_is_hidden(label: str, person: str) -> None:
+    job = ("Siêu thị Lotte Mart", "Thu ngân", "2018 - 2021")
+    got = read("Kinh nghiệm làm việc", BEFORE, "Đón khách", label, person, *job)
+    assert withheld(got.shown[4])
+    assert got.shown[5:] == list(job)
+
+
+def test_duties_below_a_contact_label_are_read() -> None:
+    duties = ("Liên hệ:", "Đặt phòng họp, đón khách", "Làm việc với nhà cung cấp")
+    assert read("Kinh nghiệm làm việc", BEFORE, *duties).shown[2:] == list(duties)
 
 
 @pytest.mark.parametrize(
@@ -1705,7 +1711,6 @@ def test_a_dated_line_without_an_exact_period_is_noted_once() -> None:
         ("Người tham chiếu: Ông Trần Văn Bình, SĐT: 0901 234 567",),
         ("Người tham chiếu: Ông Trần Văn Bình, Giám đốc",),
         ("Người tham chiếu: Ông Trần Văn Bình", "SĐT: 0901 234 567"),
-        ("Liên hệ:", "0901 234 567"),
     ],
 )
 def test_the_job_after_a_referee_is_read_when_its_dates_come_last(details: tuple[str, ...]) -> None:
@@ -1779,6 +1784,8 @@ def test_a_name_below_a_side_column_is_hidden_and_proposed(column: tuple[str, ..
         "Add: 45 le loi, quan 1",
         "Add: 25 nguyễn trãi, hải châu, đà nẵng",
         "Sinh: 12 03 1995 tại Hà Nội",
+        "Sinh: 1995 tại Huế",
+        "NS: 1990 nữ",
         "NS: 12031995",
         "Ba ruột: Nguyễn Văn Hùng",
         "Má ruột: Trần Thị Sáu",
@@ -1823,9 +1830,14 @@ def test_a_denied_degree_or_course_denies_its_dates(line: str, polarity: str) ->
     assert read("Học vấn", line).polarities("education")[0] == polarity
 
 
-def test_a_job_with_its_start_and_a_phone_is_read_after_a_referee() -> None:
+def test_a_job_with_a_phone_is_read_after_a_referee() -> None:
     referee = "Người liên hệ: Chị Lan - 0901 234 567"
-    job = ("Công ty TNHH Minh Phát", "Điện thoại: 028 3812 3456", "Vị trí: Kế toán", "Từ 01/2018")
+    job = (
+        "Công ty TNHH Minh Phát",
+        "Điện thoại: 028 3812 3456",
+        "Vị trí: Kế toán",
+        "01/2018 - nay",
+    )
     got = read("Kinh nghiệm làm việc", BEFORE, referee, *job)
     assert [withheld(line) for line in got.shown[2:]] == [True, False, True, False, False]
 
@@ -1836,6 +1848,8 @@ def test_a_job_with_its_start_and_a_phone_is_read_after_a_referee() -> None:
         ("Người tham chiếu: Chị Đỗ Hồng Vân (PM) - 0977 333 888", "Vị trí: Lập trình viên PHP"),
         ("Người liên hệ: Mr. Dũng, 0908 222 333", "Position: Sales Executive"),
         ("Người tham khảo: Lê Minh Đức", "Công ty CP Tân Á", "Vị trí: Tổ trưởng", "2012-2015"),
+        ("Người liên hệ: Anh Hùng", "Vị trí: Thủ kho", "Công ty CP Thế Giới Số (2018 - nay)"),
+        ("Người liên hệ: Anh Thắng", "Công ty CP ATAD", "Vị trí: Thợ hàn", "Công việc: hàn dầm"),
     ],
 )
 def test_the_title_of_a_job_is_read_around_its_referee(lines: tuple[str, ...]) -> None:
@@ -1850,6 +1864,16 @@ def test_a_name_with_a_title_below_a_side_column_is_the_candidate(heading: str) 
     got = read(*lines, "KINH NGHIỆM LÀM VIỆC", BEFORE, "Trần Thị Mai chịu trách nhiệm báo cáo thuế")
     assert guess_display_name("\n".join(lines)) == "Trần Thị Mai"
     assert "Trần" not in "".join(got.shown)
+
+
+def test_the_given_words_above_the_family_name_are_hidden_alone_too() -> None:
+    got = read("THẢO VY", "NGUYỄN THỊ", "Giới thiệu", "Mình là Thảo Vy, làm PR")
+    assert "Vy" not in got.shown[-1]
+
+
+def test_a_whole_name_with_a_title_below_a_job_heading_is_the_candidate() -> None:
+    got = read("KINH NGHIỆM LÀM VIỆC", "Võ Hoài Nam | Nhân viên QC", BEFORE, "Võ Hoài Nam ký")
+    assert "Nam" not in "".join(got.shown)
 
 
 def test_a_form_that_gives_its_labels_first_proposes_the_name() -> None:

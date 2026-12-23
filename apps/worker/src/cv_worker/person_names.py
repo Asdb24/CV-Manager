@@ -126,6 +126,7 @@ _PLACES = frozenset(
 # Words that each start with a capital letter, one after another.
 UPPER = "".join(char for char in map(chr, range(0x1EFA)) if char.isupper())
 _CAPITALIZED = re.compile(rf"(?<!\w)[{UPPER}][^\W\d_]*(?: +[{UPPER}][^\W\d_]*)+(?!\w)")
+STARTS_CAPITALIZED = re.compile(rf"(?:[^\W\d_]+\. +)?{_CAPITALIZED.pattern}")
 _DOCUMENT_TITLES = frozenset({*DOCUMENT_TITLES, "thông tin cá nhân"})
 # The words between the family name and the given name that some write in lower case.
 _MIDDLE_NAMES = frozenset({"van", "thi"})
@@ -296,15 +297,19 @@ def opening_lines(text: str) -> list[str]:
 
 def _name_lines(text: str) -> list[str]:
     """The opening lines where the name may stand: those above the first heading over jobs, then
-    what stands alone on a line below it, as beside a column on the left. A name with something
-    beside it there ("Bạch Mai - Khoa Nội"), or below a labelled name, is that of an employer."""
+    those below it, as beside a column on the left. Two words with something beside them there
+    ("Bạch Mai - Khoa Nội"), or a name below a labelled one, are those of an employer."""
     lines = opening_lines(text)
     above = list(takewhile(lambda line: not _is_career_heading(line), lines))
     if any(
         (label := _NAME_LABEL.match(line)) and line[label.end() :] for line in _first_lines(text)
     ):
         return above
-    return above + [line for line in lines[len(above) :] if not _BESIDE_NAME.search(line)]
+    return above + [
+        line
+        for line in lines[len(above) :]
+        if not _BESIDE_NAME.search(line) or len(beside_removed(line).split()) > NAME_WORDS[0]
+    ]
 
 
 def labelled_name(text: str) -> str | None:
@@ -401,7 +406,8 @@ def opening_names(text: str) -> list[str]:
     if not lines:
         return []
     if len(lines) > 1 and (name := _name_upside_down(*lines[:2])):
-        return _as_written(name, *lines[:2])
+        # The given words alone are the name in use: "Mình là Thảo Vy".
+        return [*_as_written(name, *lines[:2]), beside_removed(lines[0])]
     # On the first line a degree may follow a comma ("Nguyễn Văn An, ACCA"); on a later one the
     # comma may be that of an address ("Lê Lợi, Quận 1").
     for line, following in pairwise([lines[0].partition(",")[0], *lines[1:], ""]):

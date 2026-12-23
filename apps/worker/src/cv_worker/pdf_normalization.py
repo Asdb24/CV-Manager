@@ -21,7 +21,7 @@ from cv_worker.pdf_ontology import (
     STANDALONE_HEADINGS,
 )
 from cv_worker.pdf_text import Page
-from cv_worker.person_names import UPPER, names_somebody, starts_like_a_name
+from cv_worker.person_names import STARTS_CAPITALIZED, UPPER, names_somebody, starts_like_a_name
 
 NORMALIZATION_VERSION = "pdf-normalization-v3"
 MAX_ASSERTIONS = 4096
@@ -284,7 +284,7 @@ _PRIVATE_SHORT_LABEL = (
     r"gia đình\s*[:：]\s*(?=[^\W\d])|"
     # A date of birth in any form, but no staff ("NS: 50 nhân sự") and no mark ("Sinh: 8.5").
     rf"(?:ns|sinh)\s*[:：]\s*(?=[0-9])(?![0-9][.,][0-9]{{1,2}}(?![0-9.])|"
-    rf"[0-9]+\s+(?!(?:th|năm|tuổi|{_MONTH_NAME}))(?-i:(?=[^\W\d_])[^{UPPER}]))|"
+    rf"(?!{_YEAR})[0-9]+\s+(?!(?:th|năm|tuổi|{_MONTH_NAME}))(?-i:(?=[^\W\d_])[^{UPPER}]))|"
     rf"add\s*[:：]\s*(?=[0-9])(?!{_COUNTED})|"
     r"(?:gt|giới)\s*[:：]\s*(?=(?:nam|nữ|male|female)\b)|"
     # The candidate's family: "Vợ: Lê Thị Mai, giáo viên", "Em gái: Thu Hà". See _RELATIVE for
@@ -652,26 +652,16 @@ _REFEREE_LABEL = re.compile(
     r"tham (?:khảo|chiếu)\s*[:：]\s*$)",
     re.IGNORECASE,
 )
-# The role of a referee beside the name: "Người liên hệ: Ông Trần Hữu Tài, Giám đốc".
-_REFEREE_ROLE = re.compile(r"[:：].*\w\s*[,–-]\s*\w")
-# A line about a job under somebody's contact details: its duties, or a duty with a bullet, whose
-# second word is no capitalized name ("- Lập báo cáo", not "- Lê Văn Nam"). A title or an employer
-# there is that of the job, but of the referee when a label opened the details with a name alone.
-_DUTY = (
-    r"(?:công việc|nhiệm vụ|mô tả|trách nhiệm|thành tích|lý do|duties|responsibilities|"
-    r"achievements|reason)\b[^:]{0,24}:|"
-    rf"[-–•*·+]\s*[^\W\d]+\s+(?-i:(?=[^\W\d_])[^{UPPER}])"
+# A line about a job under somebody's contact details: its employer, its title, its duties, or a
+# duty with a bullet, whose second word is no capitalized name ("- Lập báo cáo", not "- Lê Văn
+# Nam").
+_JOB_DETAIL = re.compile(
+    r"\W*(?:chức vụ|chức danh|vị trí|công việc|nhiệm vụ|mô tả|trách nhiệm|thành tích|lý do|"
+    r"position|job title|duties|responsibilities|achievements|reason)\b[^:]{0,24}:|"
+    rf"(?:công ty|cty|tập đoàn|ngân hàng|bệnh viện|nhà máy|trường)\s+(?-i:[{UPPER}])|"
+    rf"[-–•*·+]\s*[^\W\d]+\s+(?-i:(?=[^\W\d_])[^{UPPER}])",
+    re.IGNORECASE,
 )
-_EMPLOYER = rf"(?:công ty|cty|tập đoàn|ngân hàng|bệnh viện|nhà máy|trường)\s+(?-i:[{UPPER}])"
-_POST = rf"(?:(?:chức vụ|chức danh|vị trí|position|job title)\b[^:]{{0,24}}:|{_EMPLOYER})"
-_JOB_DUTY = re.compile(rf"\W*(?:{_DUTY})", re.IGNORECASE)
-_JOB_DETAIL = re.compile(rf"\W*(?:{_DUTY}|{_POST})", re.IGNORECASE)
-_JOB_OPENING = re.compile(rf"\W*{_POST}", re.IGNORECASE)
-_NAMES_EMPLOYER = re.compile(rf"\b{_EMPLOYER}", re.IGNORECASE)
-# A date alone may tell when a job began: "Từ tháng 01/2018, 2 năm".
-_DATED = re.compile(rf"(?<![\w/.-]){_DATE}(?![\w/-])", re.IGNORECASE)
-# How many lines (employer, title, place) may stand between the first line of a job and its dates.
-_LINES_ABOVE_DATES = 3
 _COLUMN_WIDTH = 4
 _COLUMN_GAP = rf"(?: {{{_COLUMN_WIDTH},}}|\t+)"
 _CLAUSE_BOUNDARY = re.compile(rf"[;|•]+|{_COLUMN_GAP}|[/,]\s*(?={_PRIVATE_LABEL_TEXT})", re.I)
@@ -1501,34 +1491,24 @@ def _field_boundaries(
 
 def _line_assertions(
     line: str, section: str, digest: str, page: int, start: int
-) -> tuple[list[Assertion], bool, re.Pattern[str] | None]:
+) -> tuple[list[Assertion], bool, bool]:
     """The assertions of a line, whether a contact heading or an open label makes the lines after
-    it private, and, when the line opens a block of somebody's details, which lines of the block
-    are about the job all the same (see _opens_contact_block)."""
+    it private, and whether the line opens a contact block (see _opens_contact_block)."""
     results = []
-    private_continuation = False
-    # A line that reads as a heading as a whole is one that _headings did not take: a duty ("+
-    # Liên hệ"), or the label of somebody's details in a job ("Liên hệ:").
-    title = _heading(line)
-    labels_details = (
-        title is not None
-        and title.section == "contact"
-        and not title.label
-        and title.marker == ""
-        and title.offset == len(line)
-    )
-    block = _JOB_DUTY if labels_details else None
+    private_continuation = contact_block = False
+    whole_line = _heading(line) is not None
     last = 0
     for end, next_start in _field_boundaries(line):
         field = line[last:end]
         stripped = field.strip()
         if stripped:
             position = start + last + len(field) - len(field.lstrip())
-            hidden = private_continuation or block is not None
-            field_section = "contact" if hidden else section
+            field_section = "contact" if private_continuation or contact_block else section
             found = _field_assertions(stripped, field_section, digest, page, position)
             results.extend(found)
-            heading = _heading(stripped) if title is None else None
+            # A line that reads as a heading as a whole is one that _headings did not take: a
+            # duty ("+ Liên hệ").
+            heading = None if whole_line else _heading(stripped)
             private_continuation |= bool(
                 (heading is not None and heading.section == "contact" and not heading.label)
                 or _BARE_PRIVATE_LABEL.fullmatch(stripped)
@@ -1537,16 +1517,12 @@ def _line_assertions(
                     and stripped.endswith(":")
                 )
             )
-            contacts = list(contact_values(stripped))
-            if _REFEREE_LABEL.match(stripped):
-                told = contacts or _REFEREE_ROLE.search(stripped)
-                block = _JOB_DETAIL if told else _JOB_DUTY
-            elif _opens_contact_block(stripped, contacts, section):
-                block = block or _JOB_DETAIL
+            contact_block |= _REFEREE_LABEL.match(stripped) is not None
+            contact_block |= _opens_contact_block(stripped, list(contact_values(stripped)), section)
         last = next_start
     if section in _CAREER_SECTIONS and _PERIOD.search(line):
-        block = None
-    return results, private_continuation, block
+        contact_block = False
+    return results, private_continuation, contact_block
 
 
 def _segment(
@@ -1725,18 +1701,18 @@ def _grouped_lines(
     return grouped
 
 
-def _opens_job(lines: list[str]) -> bool:
-    """Whether the first of the lines is the employer or the title of a job whose dates stand a
-    little below. Dates that name an employer of their own ("01/2023 – nay: Công ty XYZ") are not
-    those of the lines above."""
-    if not _JOB_OPENING.match(lines[0]):
-        return False
-    for line in lines[: _LINES_ABOVE_DATES + 1]:
-        if _PERIOD.search(line) or _DATED.search(line):
-            return _NAMES_EMPLOYER.search(line) is None
-        if names_somebody(line):
-            return False
-    return False
+def _labels_somebody(line: str, following: str) -> bool:
+    """Whether a line among the jobs is a contact label alone ("Liên hệ:") over somebody's name:
+    capitalized words one after another ("John Smith - Engineering Manager")."""
+    title = _heading(line)
+    return (
+        title is not None
+        and title.section == "contact"
+        and not title.label
+        and title.marker == ""
+        and title.offset == len(line)
+        and STARTS_CAPITALIZED.match(following) is not None
+    )
 
 
 def _running_contact_lines(pages: list[Page]) -> set[tuple[int, int]]:
@@ -1897,9 +1873,7 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
     limit = False
     omitted_assertion_lines = 0
     section = ""
-    private_continuation = False
-    # Inside a block of somebody's details, the lines that are about the job all the same.
-    block: re.Pattern[str] | None = None
+    private_continuation = contact_block = False
     headings = _headings(pages)
     # Lines whose meaning hangs on another line: they give contact and private assertions only.
     dependent = _wrapped_context_lines(pages, headings) | _grouped_lines(pages, headings)
@@ -1915,8 +1889,8 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
             if section != "contact":
                 section = ""
             continue
-        lines = page["text"].splitlines(keepends=True)
-        for index, raw in enumerate(lines):
+        above = ""
+        for index, raw in enumerate(page["text"].splitlines(keepends=True)):
             current = (page["page"], index)
             line = raw.strip()
             leading = len(raw) - len(raw.lstrip())
@@ -1937,9 +1911,9 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                     sections[section] += 1
                 line = line[heading.offset :]
                 leading += heading.offset
-                private_continuation, block = False, None
-            elif _PERIOD.search(line) or (block is not None and _opens_job(lines[index:])):
-                block = None
+                private_continuation = contact_block = False
+            elif contact_block and _PERIOD.search(line):
+                contact_block = False
             if len(line) > MAX_ASSERTION_LINE:
                 # Too long to classify: unchecked_lines hides it.
                 omitted_assertion_lines += 1
@@ -1961,24 +1935,24 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
                         )
                     ]
                 else:
-                    in_block = block is not None and not (
+                    labelled = _labels_somebody(above, line)
+                    job_detail = (
                         section in _CAREER_SECTIONS
-                        and block.match(line)
+                        and _JOB_DETAIL.match(line)
                         and not names_somebody(line)
                     )
-                    found, private_field, opened = _line_assertions(
+                    found, private_field, contact_field = _line_assertions(
                         line,
                         "contact"
-                        if private_continuation or in_block
+                        if private_continuation or (contact_block and not job_detail) or labelled
                         else _field_section(line, section),
                         content_digest,
                         page["page"],
                         position + leading,
                     )
                     private_continuation |= private_field
-                    # The details of a referee stay such when their phone number follows.
-                    if opened is not None and current not in running and block is not _JOB_DUTY:
-                        block = opened
+                    # The label is over one person: the next job may follow at once.
+                    contact_block |= contact_field and not labelled and current not in running
                 if uncertain_columns or current in dependent:
                     omitted_assertion_lines += 1
                     found = [item for item in found if item.kind in {"contact", "private"}]
@@ -1990,6 +1964,7 @@ def normalize_pdf_pages(pages: list[Page], *, content_digest: str) -> Extraction
             elif line:
                 omitted_assertion_lines += 1
             position += len(raw)
+            above = line or above
     processed = sum(page["state"] == "extracted" for page in pages)
     textless = sum(page["state"] == "textless" for page in pages)
     omitted = len(pages) - processed - textless
