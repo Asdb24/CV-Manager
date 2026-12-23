@@ -1033,6 +1033,28 @@ test.describe.serial("Review split screen", () => {
         .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
         .getByRole("radio", { name: "Mức 1" }),
     ).toBeEnabled();
+
+    // The citation is a draft now: leaving asks first, and staying keeps it.
+    const leave = page.getByRole("dialog", {
+      name: "Bản nháp đánh giá chưa lưu",
+    });
+    const openOverview = () =>
+      page.evaluate(() => {
+        location.hash = "overview";
+      });
+    await openOverview();
+    await leave.getByRole("button", { name: "Ở lại tiếp tục chấm" }).click();
+    await expect(leave).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`#review/${APPLICATION_ID}$`, "u"));
+    await expect(
+      panel
+        .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
+        .getByRole("radio", { name: "Mức 1" }),
+    ).toBeEnabled();
+    await openOverview();
+    await leave.getByRole("button", { name: "Rời màn hình" }).click();
+    await expect(page).toHaveURL(/#overview$/u);
+    await expect(panel).toBeHidden();
   });
 
   test("12. A refused CV list leaves the assessment usable and says why", async () => {

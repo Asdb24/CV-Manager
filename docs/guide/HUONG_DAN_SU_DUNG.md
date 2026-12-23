@@ -28,8 +28,9 @@ con số hoặc tên cụ thể.
 16. [Báo cáo, CSV, in và lưu PDF](#16-báo-cáo-csv-in-và-lưu-pdf)
 17. [Xóa dữ liệu theo yêu cầu và hồ sơ hết hạn đồng ý](#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý)
 18. [Cài đặt](#18-cài-đặt)
-19. [Khi gặp sự cố](#19-khi-gặp-sự-cố)
-20. [Giới hạn của phiên bản này](#20-giới-hạn-của-phiên-bản-này)
+19. [Tin nhắn và thông báo chung](#19-tin-nhắn-và-thông-báo-chung)
+20. [Khi gặp sự cố](#20-khi-gặp-sự-cố)
+21. [Giới hạn của phiên bản này](#21-giới-hạn-của-phiên-bản-này)
 
 ---
 
@@ -38,7 +39,7 @@ con số hoặc tên cụ thể.
 CV Manager giúp đơn vị tuyển dụng quản lý công ty khách hàng, vị trí tuyển dụng, mô tả công việc
 (JD), ứng viên và CV PDF. Bạn chấm từng hồ sơ ứng tuyển theo một bộ tiêu chí có trọng số. AI chạy
 ngay trên máy và đề xuất mức cho từng tiêu chí, kèm trích dẫn từ CV. Trên màn hình, ứng dụng có
-tên **Hồ sơ** với dòng phụ "Quản lý tuyển dụng". Tiêu đề cửa sổ là "Quản lý hồ sơ tuyển dụng".
+tên **CV Manager** với dòng phụ "Quản lý tuyển dụng". Tiêu đề cửa sổ là "Quản lý hồ sơ tuyển dụng".
 
 Các quy tắc sau áp dụng ở mọi màn hình:
 
@@ -56,8 +57,8 @@ Các quy tắc sau áp dụng ở mọi màn hình:
   lọc, kết quả kiểm tra công bằng, gợi ý kiểm tra CV và dòng thời gian đều chỉ để tham khảo. Chúng
   không đổi điểm, thứ tự đã chấm hay kết quả của hồ sơ.
 - **Chỉ dùng dữ liệu tổng hợp.** Phiên bản này chỉ dùng cho dữ liệu tổng hợp (giả định), không
-  dùng cho hồ sơ ứng viên thật. Dải trên cùng luôn ghi "Chỉ dùng dữ liệu tổng hợp". Khi thêm ứng
-  viên, bạn phải đánh dấu ô xác nhận điều này.
+  dùng cho hồ sơ ứng viên thật. Dải trên cùng ghi "Chỉ dùng dữ liệu tổng hợp" khi cửa sổ đủ rộng.
+  Khi thêm ứng viên, bạn phải đánh dấu ô xác nhận điều này.
 
 ---
 
@@ -138,8 +139,11 @@ Lưu ý:
 - Nút tài khoản ghi chữ cái đầu, tên hiển thị (hoặc tên đăng nhập nếu chưa đặt tên hiển thị) và
   vai trò. Bấm vào sẽ mở **Cài đặt**. Tên hiển thị mới của chính bạn hiện ở nút này từ lần đăng
   nhập sau.
+- Nút **Thu gọn thanh điều hướng** đổi thanh bên thành cột biểu tượng. Nút hình mặt trời hoặc mặt
+  trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
 - **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
-  mở thẳng một màn. Khi đang bật chấm ẩn danh, ô này không tìm theo tên thật của ứng viên.
+  mở thẳng một màn. Ứng viên và công ty được tìm trong toàn bộ dữ liệu; vị trí và hồ sơ ứng tuyển
+  chỉ được tìm trong số gần đây. Khi đang bật chấm ẩn danh, ô này không tìm theo tên thật của ứng viên.
 - Trang **Tổng quan** là trang đầu sau khi đăng nhập. Trang có "Các bước làm việc chính", số liệu
   của cả đơn vị ("Tổng hồ sơ ứng tuyển", "Chờ chấm điểm", "Đang phỏng vấn", "Đã tuyển"), hai biểu
   đồ và danh sách "Hồ sơ đang chờ chấm".
@@ -190,6 +194,9 @@ vụ. Quản trị viên có thêm quyền quản lý tài khoản, chính sách
 | Quản lý tài khoản nhân viên                                          | Không                | Có            |
 | Tạo hoặc gia hạn chính sách riêng tư mặc định                        | Không                | Có            |
 | Xem danh sách "Hồ sơ hết hạn đồng ý", xóa vĩnh viễn dữ liệu ứng viên | Không                | Có            |
+| Nhắn tin hỗ trợ, đọc thông báo chung                                 | Có                   | Có            |
+| Đăng, lưu trữ, xóa thông báo chung; xóa tin nhắn                     | Không                | Có            |
+| Tải, nhập, kiểm tra mô hình AI; sao lưu và khôi phục                 | Không                | Có            |
 
 Không có bước duyệt riêng theo vai trò. Người bấm duyệt bộ tiêu chí được ghi lại là người duyệt.
 
@@ -209,8 +216,9 @@ nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; b�
 1. Bấm **Thêm tài khoản**.
 2. Nhập **Tên đăng nhập** (1–64 ký tự, cùng quy tắc như tên quản trị viên). Ô này không tự đổi
    sang chữ thường; hãy gõ chữ thường.
-3. Nếu muốn, nhập **Tên hiển thị (không bắt buộc)**: tên mọi người thấy trên màn hình, tối đa 80
-   ký tự, một dòng. Để trống thì ứng dụng hiện tên đăng nhập.
+3. Nếu muốn, nhập **Tên hiển thị (không bắt buộc)**: tối đa 80 ký tự, một dòng. Tên này hiện ở nút
+   tài khoản, Cài đặt, bảng tài khoản và hộp thoại **Nhắn cho nhân viên**; các mục khác vẫn hiện
+   tên đăng nhập. Để trống thì ứng dụng hiện tên đăng nhập.
 4. Chọn **Vai trò**: **Quản trị viên** hoặc **Nhân viên tuyển dụng**.
 5. Nhập **Mật khẩu ban đầu** (15–128 ký tự).
 6. Bấm **Lưu tài khoản**. Thành công hiện "Đã tạo tài khoản."
@@ -282,7 +290,8 @@ dùng không có nút thu hồi; hãy dùng **Đăng xuất**.
 - Xóa tài khoản.
 - Tự đổi vai trò hoặc vô hiệu hóa tài khoản của chính mình.
 - Vượt 100 tài khoản. Tài khoản đã vô hiệu hóa vẫn được tính vào con số này. Vì vậy vô hiệu hóa
-  một tài khoản không giải phóng chỗ, dù thông báo khi đầy gợi ý ngừng kích hoạt tài khoản.
+  một tài khoản không giải phóng chỗ. Khi đã đầy, dùng lại một tài khoản đã vô hiệu hóa: đổi tên
+  hiển thị, đặt lại mật khẩu rồi kích hoạt lại.
 
 ---
 
@@ -342,6 +351,21 @@ phục vị trí và soạn JD, nguồn, bộ tiêu chí. Bốn tab và danh sá
 - Đánh dấu **Gồm vị trí đã lưu trữ** để thấy cả vị trí đã lưu trữ. Cần làm vậy trước khi khôi
   phục một vị trí.
 - Mỗi trang 20 vị trí; dùng **Trang tiếp** và **Trang đầu**.
+
+### Tạo vị trí nhanh
+
+Bấm **Tạo vị trí nhanh** để tạo vị trí kèm JD trong một hộp thoại:
+
+1. Chọn công ty ở **Công ty khách hàng**, hoặc bấm **Tạo công ty mới** và nhập **Tên công ty**.
+2. Nhập **Tên vị trí tuyển dụng**.
+3. Dán JD vào **Nội dung mô tả công việc (JD)**, hoặc để trống và thêm sau.
+4. Chọn **Duyệt JD ngay** (chọn sẵn) hoặc **Lưu nháp JD**. Mở **Tùy chọn nâng cao (Nguồn JD, ngày
+   tham chiếu)** nếu cần.
+5. Bấm **Tạo vị trí**.
+
+Ứng dụng lưu lần lượt công ty, vị trí rồi JD. Mất kết nối giữa chừng thì phần đã lưu được giữ; ứng
+dụng làm tiếp từ bước còn thiếu và không tạo trùng. Nếu đã đóng hộp thoại, bấm **Tiếp tục tạo vị trí
+nhanh** ở màn vị trí.
 
 ### Tạo, sửa tên, lưu trữ vị trí
 
@@ -460,8 +484,9 @@ Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đ�
   rồi đối chiếu bản sửa." Bấm **Đọc bản mới**, hoặc **Áp dụng lại**.
 - Khi còn nội dung chưa lưu mà bạn chọn vị trí khác (hoặc bấm **Tạo vị
   trí mới**), ứng dụng hỏi "Nội dung chưa lưu. Bạn muốn rời phần đang sửa?" Chuyển sang mục khác ở
-  thanh bên hoặc bấm **Đổi công ty** thì không có câu hỏi này, và nội dung chưa lưu bị mất. Hãy
-  lưu nháp trước.
+  thanh bên hoặc bấm **Đổi công ty** thì không có câu hỏi này: ứng dụng giữ nội dung đang soạn và
+  hiện lại khi bạn quay về công ty đó. Đăng xuất, tải lại trang hoặc đóng ứng dụng thì nội dung chưa
+  lưu bị mất, nên hãy lưu nháp trước. Cuộc trao đổi với trợ lý AI cũng mất khi rời màn.
 
 ### Trợ lý AI soạn bộ tiêu chí
 
@@ -635,14 +660,14 @@ riêng.
    tiêu chí ở màn **Vị trí tuyển dụng** trước.
 3. Bấm **Tạo hồ sơ**. Hồ sơ bắt đầu ở giai đoạn "Đã nhận".
 
-Ứng dụng ghim JD và bộ tiêu chí đã duyệt hiện hành vào hồ sơ. Bấm **Xem chi tiết** để thấy **Mô
+Ứng dụng ghim JD và bộ tiêu chí đã duyệt hiện hành vào hồ sơ. Bấm **Xem ứng tuyển** để thấy **Mô
 tả công việc đã ghim** và **Bộ tiêu chí đã ghim**.
 
 ### Chuyển giai đoạn
 
 Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự chuyển giai đoạn.
 
-1. Trong khung **Ứng tuyển**, bấm **Xem chi tiết** ở hồ sơ cần chuyển, rồi bấm **Chuyển giai
+1. Trong khung **Ứng tuyển**, bấm **Xem ứng tuyển** ở hồ sơ cần chuyển, rồi bấm **Chuyển giai
    đoạn**.
 2. Chọn giai đoạn mới. Nhập lý do khi được yêu cầu (tối đa 1000 ký tự).
 3. Bấm **Xác nhận chuyển giai đoạn**.
@@ -781,6 +806,7 @@ Mở bằng một trong các cách:
 - Trên bảng sàng lọc, bấm **Mở chấm điểm**.
 - Trong **Báo cáo** hoặc tab **Hồ sơ** của vị trí, bấm **Mở đánh giá**.
 - Mục **Đánh giá hồ sơ** ở thanh bên, rồi chọn một hồ sơ và bấm **Mở đánh giá**.
+- Trang **Tổng quan**, danh sách "Hồ sơ đang chờ chấm", bấm **Chấm điểm**.
 
 Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có tên ứng viên, vị trí, công ty, giai đoạn và
 các nút **Chấm ẩn danh**, **Kiểm tra công bằng**, **In hoặc lưu PDF**, **Về hồ sơ ứng viên**.
@@ -790,8 +816,9 @@ mới nhất. Ghi chú dưới CV cho biết bạn đang xem bản nào. Bấm m
 đó.
 
 Cột phải có các tab **Chấm điểm**, **AI**, **Dữ kiện (n)**, **Kiểm tra CV (n)**, **Lịch sử
-(n)**. Chuyển tab không mất phần đang chấm dở. Phần chưa lưu chỉ nằm trên màn hình đang mở; hãy
-lưu trước khi rời màn hình đánh giá.
+(n)**. Chuyển tab không mất phần đang chấm dở. Phần chưa lưu chỉ nằm trên màn hình đang mở. Khi rời
+màn lúc còn thay đổi chưa lưu, ứng dụng hỏi "Bản nháp đánh giá chưa lưu": bấm **Ở lại tiếp tục chấm**
+để quay lại lưu, hoặc **Rời màn hình** để bỏ các thay đổi đó.
 
 ### Tab Chấm điểm
 
@@ -1004,11 +1031,11 @@ Các lần trước nằm ở **Các lần kiểm tra**.
 
 Trang **Đối chiếu** đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí.
 
-1. Mở **Đối chiếu** ở thanh bên. Hoặc vào **Vị trí tuyển dụng**, chọn vị trí, mở tab **Hồ sơ**,
-   phần **Hồ sơ gắn với vị trí**.
+1. Mở **Đối chiếu** hoặc **Đánh giá hồ sơ** ở thanh bên. Hoặc vào **Vị trí tuyển dụng**, chọn vị
+   trí, mở tab **Hồ sơ**, phần **Hồ sơ gắn với vị trí**.
 2. Đánh dấu 2–4 hồ sơ ở cột **So sánh**. Các hồ sơ phải cùng vị trí và cùng phiên bản bộ tiêu
-   chí. Ô đánh dấu của hồ sơ không chọn được bị khóa; di chuột lên ô đó để xem lý do, ví dụ "Chỉ
-   so sánh được hồ sơ cùng phiên bản bộ tiêu chí".
+   chí. Ô của hồ sơ không chọn được bị mờ; bấm hoặc di chuột lên ô đó để xem lý do, ví dụ "Chỉ so
+   sánh được hồ sơ cùng phiên bản bộ tiêu chí".
 3. Bấm **So sánh N hồ sơ**. Bấm **Bỏ chọn** để chọn lại từ đầu.
 
 Bảng so sánh:
@@ -1042,7 +1069,8 @@ tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
 
 ### Sức khỏe bộ tiêu chí
 
-1. Trong **Báo cáo**, chọn **Công ty** rồi **Vị trí** để xem khối **Sức khỏe bộ tiêu chí**.
+1. Trong **Báo cáo**, chọn **Công ty** rồi **Vị trí** để khối **Sức khỏe bộ tiêu chí** hiện số
+   liệu. Khi chưa chọn, khối này chỉ có lời nhắc.
 2. Chọn một phiên bản đã duyệt ở ô **Phiên bản bộ tiêu chí** (mặc định là bản đã duyệt hiện hành).
 3. Đọc bảng số đếm thô kèm tổng số hồ sơ đã chấm N: phân bố mức 1–5, điều kiện bắt buộc và đối
    chiếu AI (số hồ sơ có AI, xác nhận, sửa). Mức "Chưa rõ" tách riêng khỏi mức 1–5 và không bao
@@ -1127,7 +1155,8 @@ Mở **Cài đặt** ở cuối thanh bên, hoặc bấm nút tài khoản ngay 
   và giới hạn tài nguyên. Mỗi chính sách có hiệu lực một năm. Ứng dụng tự tạo hoặc gia hạn chúng
   mỗi khi quản trị viên bắt đầu phiên, khi còn dưới 30 ngày. Bạn cũng có thể bấm **Tạo hoặc gia
   hạn chính sách**. Hồ sơ cũ giữ phiên bản chính sách đã gắn.
-- **Tài khoản nhân viên** (chỉ quản trị viên): xem [mục 5](#5-tài-khoản-nhân-viên-quản-trị-viên).
+- **Tài khoản nhân viên** (chỉ quản trị viên, ở cuối trang): xem
+  [mục 5](#5-tài-khoản-nhân-viên-quản-trị-viên).
 
 ### Mô hình AI (chỉ quản trị viên, bản đã cài)
 
@@ -1218,7 +1247,8 @@ liệu, nên tin nhắn và thông báo đã xóa không quay lại. Chỉ khôi
    phút.
 2. Mỗi bản sao lưu tìm thấy hiện thời điểm sao lưu, số tệp CV, dung lượng và một trong: **Khôi phục
    được**; **Khôi phục được; dữ liệu được nâng lên phiên bản này khi khôi phục**; **Do phiên bản mới
-   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
+   hơn tạo…**; **Của một bản cài khác…**; **Hỏng hoặc thiếu tệp…**; **Định dạng hoặc phiên bản cơ sở dữ
+   liệu mà phiên bản này không đọc được**. Bản khôi phục được còn ghi số
    lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn, xóa thông báo sau thời điểm đó
    sẽ được làm lại.
 3. Bấm **Khôi phục…** ở bản cần dùng. Một hộp hỏi của Windows ghi đường dẫn bản sao lưu và những gì
@@ -1251,7 +1281,38 @@ công cụ khác, các lần xóa không được làm lại.
 
 ---
 
-## 19. Khi gặp sự cố
+## 19. Tin nhắn và thông báo chung
+
+Nhóm "Trao đổi" ở thanh bên có hai mục. Số cạnh mỗi mục là số chưa đọc. Phiên bản này không phát
+tiếng chuông, không hiện khung nổi và không gửi thông báo của Windows.
+
+### Tin nhắn
+
+Mỗi nhân viên tuyển dụng có một cuộc trò chuyện chung với các quản trị viên.
+
+1. Mở **Tin nhắn**. Quản trị viên chọn một dòng trong khung **Cuộc trò chuyện**, hoặc bấm **Nhắn cho
+   nhân viên** và chọn người.
+2. Gõ vào ô **Nội dung tin nhắn** (tối đa 2000 ký tự). Nhấn Enter hoặc bấm **Gửi**; Shift+Enter để
+   xuống dòng.
+3. Bấm **Xem tin cũ hơn** để xem tin trước đó.
+
+Quản trị viên bấm **Xóa tin** để xóa hẳn một tin; tin đã xóa không lấy lại được. Tài khoản đã vô hiệu
+hóa có nhãn "Ngừng hoạt động": đọc được tin cũ, không gửi được tin mới. Không ghi thông tin cá nhân của
+ứng viên vào tin nhắn.
+
+### Thông báo chung
+
+Quản trị viên đăng, mọi tài khoản đang hoạt động đọc. Không trả lời được ở đây.
+
+1. Quản trị viên nhập **Tiêu đề** (tối đa 160 ký tự) và **Nội dung** (tối đa 4000 ký tự), rồi bấm
+   **Đăng thông báo**. Thông báo đã đăng không sửa được.
+2. Người đọc bấm **Đã đọc**. Ứng dụng không tự đánh dấu.
+3. Quản trị viên bấm **Xem ai đã đọc** để theo dõi, **Lưu trữ** để ẩn thông báo khỏi danh sách của
+   nhân viên, hoặc **Xóa vĩnh viễn**. Thông báo đã xóa không khôi phục được.
+
+---
+
+## 20. Khi gặp sự cố
 
 Các thông báo dưới đây trích từ màn hình; dấu … là phần được lược. Phần sau dấu gạch ngang là
 việc bạn nên làm.
@@ -1286,7 +1347,8 @@ việc bạn nên làm.
 ### Tài khoản, công ty, vị trí, bộ tiêu chí
 
 - "Đã đạt số tài khoản tối đa của cơ quan…" — đã có 100 tài khoản, kể cả tài khoản đã vô hiệu
-  hóa. Vô hiệu hóa thêm không giải phóng chỗ.
+  hóa. Vô hiệu hóa thêm không giải phóng chỗ. Dùng lại một tài khoản đã vô hiệu hóa: đổi tên hiển
+  thị, đặt lại mật khẩu, kích hoạt lại.
 - "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác." — đổi tên đăng nhập.
 - "Công ty còn vị trí đang hoạt động. Kiểm tra vị trí trước khi lưu trữ." — lưu trữ các vị trí
   trước.
@@ -1414,7 +1476,7 @@ việc bạn nên làm.
 
 ---
 
-## 20. Giới hạn của phiên bản này
+## 21. Giới hạn của phiên bản này
 
 - Chỉ dùng cho dữ liệu tổng hợp. Không đưa hồ sơ ứng viên thật vào ứng dụng.
 - AI chưa qua kiểm định độc lập. Mọi đề xuất phải được nhân viên kiểm tra.

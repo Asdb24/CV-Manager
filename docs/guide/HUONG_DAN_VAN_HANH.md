@@ -78,17 +78,15 @@ liệu và mã của phiên bản này.
 
 ### Nhận bộ cài
 
-Bộ cài là một tệp có tên kết thúc bằng `-setup.exe`. Dự án chưa có bản phát hành chính thức
-(GitHub Release): người phụ trách dự án dựng bộ cài và gửi trực tiếp cho bạn một gói, thường là
-tệp `.zip` tên `cv-manager-installer`. Giải nén gói ra một thư mục; bên trong có tệp `-setup.exe`
-và tệp `SHA256SUMS.txt`. Hãy lưu cả hai tệp ở nơi an toàn, vì bạn sẽ cần chúng khi cài lại. Nơi
-người phụ trách lấy gói chỉ giữ gói 14 ngày, nên nếu mất tệp, bạn phải nhờ họ dựng lại.
+Bộ cài là một tệp có tên kết thúc bằng `-setup.exe`. Tải tệp này và tệp `SHA256SUMS.txt` ở trang
+[Releases](https://github.com/Asdb24/CV-Manager/releases) của dự án, để cả hai vào một thư mục. Hãy
+lưu chúng ở nơi an toàn, vì bạn sẽ cần khi cài lại trên máy không có mạng.
 
 SHA-256 là một chuỗi kiểm tra 64 ký tự: tệp bị đổi dù một byte thì chuỗi cũng khác. Tệp
-`SHA256SUMS.txt` ghi mã SHA-256 của bộ cài, nhưng nó nằm chung gói với bộ cài. Vì vậy so với tệp này chỉ phát hiện
-được tệp hỏng khi tải hay chép; nếu ai đó thay cả gói thì hai tệp vẫn khớp nhau. Muốn chắc bộ cài
-đúng là bản người phụ trách đã dựng, hãy xin họ đọc hoặc gửi mã SHA-256 qua một kênh khác với kênh
-gửi gói (ví dụ đọc qua điện thoại, hay tin nhắn riêng). Người phụ trách lấy mã này trong nhật ký
+`SHA256SUMS.txt` ghi mã SHA-256 của bộ cài, nhưng nó nằm cùng chỗ với bộ cài. Vì vậy so với tệp này
+chỉ phát hiện được tệp hỏng khi tải hay chép; nếu ai đó thay cả hai tệp thì chúng vẫn khớp nhau. Muốn
+chắc bộ cài đúng là bản người phụ trách đã dựng, hãy xin họ đọc hoặc gửi mã SHA-256 qua một kênh khác
+(ví dụ đọc qua điện thoại, hay tin nhắn riêng). Người phụ trách lấy mã này trong nhật ký
 bước "Build installer" của đúng lần dựng.
 
 Trước khi cài, hãy so mã:
