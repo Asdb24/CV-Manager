@@ -35,13 +35,6 @@ export function dueStatusText(item: ErasureDueItem): string {
   return "Chính sách của hồ sơ đã hết hiệu lực";
 }
 
-/** Whether staff can still open the candidate's page, which shows the consent and its history. */
-export function dueRecordOpens(item: ErasureDueItem): boolean {
-  return (
-    item.consent_status === "withdrawn" || item.consent_status === "expired"
-  );
-}
-
 /** Shown when the server answers that the candidate's data is already gone. */
 export const ERASED_BEFORE =
   "Dữ liệu của ứng viên này đã được xóa vĩnh viễn trước đó.";

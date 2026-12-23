@@ -23,7 +23,6 @@ import {
   ERASURE_FAILED,
   ErasureRequestError,
   confirmationMatches,
-  dueRecordOpens,
   dueStatusText,
   eraseCandidate,
   listErasureDue,
@@ -322,7 +321,7 @@ export function ErasureDueView({
                           </span>
                         </div>
                         <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
-                          {dueRecordOpens(item) && (
+                          {item.openable && (
                             <Button
                               type="button"
                               variant="outline"
@@ -360,9 +359,9 @@ export function ErasureDueView({
 }
 
 /**
- * For admins: the candidates staff can no longer open (consent expired or withdrawn, or a
- * pinned policy ended). Each row erases its candidate, after the same typed confirmation; a row
- * whose consent ended can also be opened to look at what is left of the record first.
+ * For admins: the candidates due for erasure (consent expired or withdrawn, or a pinned policy
+ * not live). Each row erases its candidate, after the same typed confirmation; a row the server
+ * marks `openable` can also be opened to look at what is left of the record first.
  */
 export function ErasureDuePanel({
   session,

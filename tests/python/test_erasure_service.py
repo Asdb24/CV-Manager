@@ -10,17 +10,21 @@ from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID, uuid4
 
+import pytest
 from cv_api.app import create_app
 from cv_api.documents import DocumentError
 from cv_api.erasure import MAINTENANCE_PASSES, Erasure
+from cv_foundation.erasure_contracts import ErasureDueItem
 from cv_foundation.settings import Component, Profile, load_settings
+from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class FakeTx:
-    def __init__(self, statuses: list[str]) -> None:
+    def __init__(self, statuses: list[str], due: list[dict[str, Any]] | None = None) -> None:
         self.statuses = statuses
+        self.due = [] if due is None else due
         self.requests: list[UUID] = []
         self.statements: list[str] = []
 
@@ -35,7 +39,7 @@ class FakeTx:
                 for request, status in zip(self.requests, self.statuses, strict=True)
             ]
         elif "erasure_due_v1" in statement:
-            value = {"items": [], "files_pending": 0}
+            value = {"items": self.due, "files_pending": 0}
         else:
             raise AssertionError(statement)
         return SimpleNamespace(fetchone=lambda: (value,))
@@ -94,12 +98,53 @@ def test_the_due_list_finishes_earlier_maintenance_first() -> None:
     assert tx.statements == ["SELECT cv.erasure_due_v1(%s)"]
 
 
+def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
+    openable_id, closed_id = uuid4(), uuid4()
+    ended_at = "2026-12-01T00:00:00+00:00"
+    raw_items: list[dict[str, Any]] = [
+        {
+            "candidate_id": str(openable_id),
+            "consent_status": "expired",
+            "consent_ended_at": ended_at,
+            "applications": 1,
+            "positions": ["Kỹ sư Backend"],
+            "erasure_allowed": True,
+            "openable": True,
+        },
+        {
+            "candidate_id": str(closed_id),
+            "consent_status": "expired",
+            "consent_ended_at": ended_at,
+            "applications": 0,
+            "positions": [],
+            "erasure_allowed": True,
+            "openable": False,
+        },
+    ]
+    due = Service(FakeTx([], due=raw_items), FakeDocuments([0])).due("proof")
+    assert [(item.candidate_id, item.consent_status, item.openable) for item in due.items] == [
+        (openable_id, "expired", True),
+        (closed_id, "expired", False),
+    ]
+
+    missing = {k: v for k, v in raw_items[0].items() if k != "openable"}
+    with pytest.raises(ValidationError):
+        ErasureDueItem.model_validate(missing)
+    for bad in (1, 0, "true", None):
+        with pytest.raises(ValidationError):
+            ErasureDueItem.model_validate({**missing, "openable": bad})
+
+
 def test_the_api_serves_the_erasure_operations() -> None:
     settings = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
-    paths = create_app(settings).openapi()["paths"]
+    live = create_app(settings).openapi()
+    paths = live["paths"]
     assert paths["/staff/v1/erasure/due"]["get"]["operationId"] == "listErasureDue"
     erase = paths["/staff/v1/candidates/{candidate_id}/erasure"]
     assert set(erase) == {"post"} and erase["post"]["operationId"] == "eraseCandidate"
+    due_item = live["components"]["schemas"]["ErasureDueItem"]
+    assert due_item["properties"]["openable"]["type"] == "boolean"
+    assert "openable" in due_item["required"]
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
     assert {"ErasureDue", "ErasureReceipt"} <= set(schema["components"]["schemas"])
 

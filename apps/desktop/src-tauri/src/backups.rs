@@ -186,12 +186,20 @@ pub fn remember(data: &Path, result: &Value) {
     write_history(data, &items[skip..]);
 }
 
-/// The backups this application made, each with `reachable` and `root`. A backup is forgotten
-/// only when the volume that held it answers within `wait` and its manifest is gone: it was
-/// deleted. Any other that is not found is listed as not reachable, since another USB stick may
-/// have the letter of the one it is on. An entry without a volume (made before volumes were
-/// recorded, or when the drive did not tell) gets one when its backup is seen.
+/// The backups this application made, each with `present`, `reachable` and `root`. `present`
+/// is whether `root` answered within `wait`; `reachable` is whether the backup's manifest was
+/// found there. A backup is forgotten when its volume answers and its manifest is gone: when
+/// its recorded volume serial matches, or when it has no recorded volume and lies on `data`'s
+/// own drive (which cannot be swapped for another). Any other that is not found is kept as not
+/// reachable, since another USB stick may have that letter. An entry without a volume (made
+/// before volumes were recorded, or when the drive did not tell) gets one when its backup is
+/// seen.
 pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
+    let data_root = volume_root(&data.to_string_lossy());
+    known_with_root(data, data_root.as_deref(), wait)
+}
+
+fn known_with_root(data: &Path, data_root: Option<&str>, wait: Duration) -> Vec<Value> {
     let items = {
         let _one = HISTORY_LOCK.lock();
         read_history(data)
@@ -211,20 +219,25 @@ pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
             continue;
         };
         let answered = up.get(&root);
-        let reachable = answered.is_some() && Path::new(&folder).join("manifest.json").is_file();
-        if let Some(serial) = answered.copied().flatten() {
-            let same = item["volume"] == serial;
-            if !reachable && same {
-                gone.insert(folder);
-                continue;
-            }
-            if reachable && !same {
-                seen.insert(folder.clone(), serial);
-            }
+        let present = answered.is_some();
+        let serial = answered.copied().flatten();
+        let reachable = present && Path::new(&folder).join("manifest.json").is_file();
+        let recorded = item["volume"].as_u64();
+        let same_volume = match recorded {
+            Some(id) => serial.is_some_and(|s| id == u64::from(s)),
+            None => data_root.is_some_and(|here| root.eq_ignore_ascii_case(here)),
+        };
+        if present && !reachable && same_volume {
+            gone.insert(folder);
+            continue;
+        }
+        if let Some(id) = serial.filter(|&s| reachable && recorded != Some(u64::from(s))) {
+            seen.insert(folder.clone(), id);
         }
         listed.push(json!({
             "folder": folder,
             "created": item["created"],
+            "present": present,
             "reachable": reachable,
             "root": root,
         }));
@@ -633,9 +646,11 @@ mod tests {
         let listed = known_within(&data, WAIT);
         assert_eq!(listed.len(), 3);
         assert_eq!(listed[0]["folder"], unplugged.as_str());
+        assert_eq!(listed[0]["present"], false);
         assert_eq!(listed[0]["reachable"], false);
         assert_eq!(listed[0]["root"], absent_drive().as_str());
         assert_eq!(listed[1]["folder"], first.as_str());
+        assert_eq!(listed[1]["present"], true);
         assert_eq!(listed[1]["reachable"], true);
         assert_eq!(listed[1]["created"], "2026-10-01T08:00:00+00:00");
         // Deleted by the administrator, on a drive that answers: forgotten. Unplugged: kept,
@@ -649,6 +664,12 @@ mod tests {
             folders,
             [unplugged.as_str(), second.as_str(), third.as_str()]
         );
+        assert_eq!(listed[0]["present"], false);
+        assert_eq!(listed[0]["reachable"], false);
+        assert_eq!(listed[1]["present"], true);
+        assert_eq!(listed[1]["reachable"], true);
+        assert_eq!(listed[2]["present"], true);
+        assert_eq!(listed[2]["reachable"], true);
         let text = fs::read_to_string(data.join(HISTORY)).unwrap();
         assert!(!text.contains("cv-backup-1"));
         assert!(text.contains("cv-backup-0"));
@@ -669,17 +690,26 @@ mod tests {
         fs::write(data.join(HISTORY), json!({ "backups": items }).to_string()).unwrap();
     }
 
-    /// (folder, reachable) of each backup listed.
-    fn seen(data: &Path) -> Vec<(String, bool)> {
-        known_within(data, WAIT)
+    /// (folder, present, reachable) of each backup listed.
+    fn summary(listed: &[Value]) -> Vec<(String, bool, bool)> {
+        listed
             .iter()
             .map(|item| {
                 (
                     item["folder"].as_str().unwrap().to_string(),
+                    item["present"].as_bool().unwrap(),
                     item["reachable"].as_bool().unwrap(),
                 )
             })
             .collect()
+    }
+
+    fn seen(data: &Path) -> Vec<(String, bool, bool)> {
+        summary(&known_within(data, WAIT))
+    }
+
+    fn seen_with_root(data: &Path, data_root: Option<&str>) -> Vec<(String, bool, bool)> {
+        summary(&super::known_with_root(data, data_root, WAIT))
     }
 
     #[test]
@@ -705,24 +735,62 @@ mod tests {
         elsewhere[0]["volume"] = json!(elsewhere[0]["volume"].as_u64().unwrap_or(0) ^ 1);
         store(&data, &elsewhere);
         fs::remove_dir_all(&backup).unwrap();
-        assert_eq!(seen(&data), [(backup.clone(), false)]);
+        assert_eq!(seen(&data), [(backup.clone(), true, false)]);
         assert_eq!(stored(&data), elsewhere);
         // Its own stick answers and the folder is gone: the administrator deleted it.
         store(&data, &recorded);
         assert!(seen(&data).is_empty());
         assert!(stored(&data).is_empty());
 
-        // Entries of a version that did not record the drive: one that is not there is kept,
-        // one that is there gets its drive recorded, so its deletion is noticed later.
-        let (kept, away) = (make("cv-backup-2"), root.join("cv-backup-3"));
-        let away = away.to_string_lossy().into_owned();
+        // An unplugged drive does not answer: kept with present=false, reachable=false.
+        let other_root = absent_drive();
+        let unplugged = format!("{other_root}Sao lưu\\cv-backup-0");
         let old =
             |folder: &str| json!({ "folder": folder, "created": "2026-09-01T08:00:00+00:00" });
+        store(&data, &[old(&unplugged)]);
+        assert_eq!(seen(&data), [(unplugged.clone(), false, false)]);
+        assert_eq!(stored(&data), [old(&unplugged)]);
+
+        // Entries of a version that did not record the drive, on another drive that answers:
+        // one that is not there is kept as present but not reachable, and one that is there
+        // gets its drive recorded, so its deletion is noticed later.
+        let (kept, away) = (make("cv-backup-2"), root.join("cv-backup-3"));
+        let away = away.to_string_lossy().into_owned();
         store(&data, &[old(&kept), old(&away)]);
-        assert_eq!(seen(&data), [(kept.clone(), true), (away.clone(), false)]);
+        assert_eq!(
+            seen_with_root(&data, Some(&other_root)),
+            [(kept.clone(), true, true), (away.clone(), true, false)]
+        );
+        assert!(stored(&data)[0]["volume"].as_u64().is_some());
         fs::remove_dir_all(&kept).unwrap();
-        assert_eq!(seen(&data), [(away.clone(), false)]);
+        assert_eq!(
+            seen_with_root(&data, Some(&other_root)),
+            [(away.clone(), true, false)]
+        );
         assert_eq!(stored(&data), [old(&away)]);
+
+        // Entries without a volume on data's own drive (missing field or null): the data drive
+        // cannot be unplugged, so one whose manifest is gone is forgotten, while one that is
+        // still there gets its volume recorded.
+        let on_data = make("cv-backup-4");
+        let missing_null = root.join("cv-backup-5").to_string_lossy().into_owned();
+        let gone_null = json!({
+            "folder": missing_null,
+            "created": "2026-09-01T08:00:00+00:00",
+            "volume": null,
+        });
+        store(&data, &[old(&on_data), old(&away), gone_null]);
+        assert_eq!(seen(&data), [(on_data.clone(), true, true)]);
+        let after = stored(&data);
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0]["folder"], on_data.as_str());
+        assert!(after[0]["volume"].as_u64().is_some());
+        // ASCII case difference on the drive root still matches data's drive.
+        let data_root = volume_root(&data.to_string_lossy()).unwrap();
+        let lower_root = data_root.to_ascii_lowercase();
+        store(&data, &[old(&away)]);
+        assert!(seen_with_root(&data, Some(&lower_root)).is_empty());
+        assert!(stored(&data).is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 

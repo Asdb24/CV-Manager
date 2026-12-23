@@ -272,7 +272,7 @@ export function ScreeningBoardPage({
     void work(
       row,
       async () => {
-        await runBoardAi(session, runId, row.application_id);
+        await runBoardAi(session, runId, row);
         return `Đã xếp hàng AI cho hồ sơ của ${name}.`;
       },
       {

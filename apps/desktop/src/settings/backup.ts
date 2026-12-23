@@ -30,12 +30,14 @@ export type BackupDone = {
 };
 
 /**
- * A backup folder this application made and has not seen deleted. `reachable` is false while
- * its drive or network share (`root`) does not answer, for example an unplugged USB drive.
+ * A backup folder this application made and has not seen deleted. `present` is whether its
+ * drive or network share (`root`) answered; `reachable` is whether this backup was found
+ * there (false when `root` did not answer, or when another drive now uses that letter).
  */
 export type KnownBackup = {
   folder: string;
   created: string;
+  present: boolean;
   reachable: boolean;
   root: string;
 };
@@ -274,9 +276,10 @@ export function reminderText(stale: readonly KnownBackup[]): string {
 
 /** The line under an old backup in the reminder. */
 export function staleNote(item: KnownBackup, created: string): string {
-  return item.reachable
-    ? `Tạo lúc ${created}`
-    : `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
+  if (item.reachable) return `Tạo lúc ${created}`;
+  if (item.present)
+    return `Tạo lúc ${created}. Không thấy bản này trên ổ đang dùng tên ${item.root}. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.`;
+  return `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
 }
 
 export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {

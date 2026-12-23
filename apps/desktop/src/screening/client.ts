@@ -1,5 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
-import { outcomeUnknown } from "@cv/api-client/retry";
+import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { CandidateCreate } from "../candidates/client";
@@ -214,30 +214,35 @@ export async function runAi(
   );
 }
 
-/** Keys of AI requests from the board whose outcome is not known, by run and application. */
-const boardRunKeys = new WeakMap<MemorySessionState, Map<string, string>>();
+/**
+ * Retry keys of AI requests from the board, by session, run and application.
+ * Each key belongs to the job shown on the board when the request was sent.
+ */
+const boardRunKeys = new WeakMap<MemorySessionState, Map<string, RetryKey>>();
 
 /**
  * Ask the AI for one row of the board. The board's button and its queue both send this
- * request, so they share its key: after an unknown outcome it is resent under the same
- * key, also after leaving the board and coming back, and never queues a second job.
+ * request, so they share its retry key: after an unknown outcome it is resent under the
+ * same key while the board still shows the same job (also after leaving the board and
+ * coming back). If the board now shows a different job, the next request gets a new key.
  */
 export async function runBoardAi(
   session: MemorySessionState,
   runId: string,
-  applicationId: string,
+  row: Pick<BoardRow, "application_id" | "ai_job">,
   signal?: AbortSignal,
 ): Promise<void> {
-  const keys = boardRunKeys.get(session) ?? new Map<string, string>();
+  const keys = boardRunKeys.get(session) ?? new Map<string, RetryKey>();
   boardRunKeys.set(session, keys);
-  const id = `${runId}:${applicationId}`;
-  const key = keys.get(id) ?? crypto.randomUUID();
-  keys.set(id, key);
+  const id = `${runId}:${row.application_id}`;
+  const retry = keys.get(id) ?? new RetryKey();
+  keys.set(id, retry);
+  const key = retry.for(row.ai_job?.id ?? null);
   try {
-    await runAi(session, runId, applicationId, key, signal);
-    keys.delete(id);
+    await runAi(session, runId, row.application_id, key, signal);
+    retry.settle();
   } catch (error) {
-    if (error instanceof IntakeError && error.refused) keys.delete(id);
+    if (error instanceof IntakeError && error.refused) retry.settle();
     throw error;
   }
 }
