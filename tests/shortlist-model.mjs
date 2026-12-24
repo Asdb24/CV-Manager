@@ -315,3 +315,135 @@ test("anonymous mode replaces names with blindAlias, scrubs real names everywher
   assert.ok(dossier.notes.includes(SHORTLIST_ANONYMOUS_NOTE));
   assert.match(shortlistDocumentTitle(dossier), /Ẩn danh/u);
 });
+
+test("handles 0 criteria, unassessed rows, missing/whitespace companyName, whitespace positionTitle, and blank realName", () => {
+  const empty1 = makeContext("app-empty-1", { assessed: false });
+  empty1.criteria = [];
+  empty1.rubric_id = null;
+  empty1.rubric_version = null;
+  const empty2 = makeContext("app-empty-2", { assessed: false });
+  empty2.criteria = [];
+  empty2.rubric_id = null;
+  empty2.rubric_version = null;
+
+  const dossier = buildShortlistDossier(
+    {
+      positionTitle: "   \t  ",
+      companyName: "   ",
+      anonymous: false,
+      printedAt: "2026-12-24T10:00:00+07:00",
+      candidates: [
+        {
+          context: empty1,
+          realName: "   ",
+          fallbackName: "Hồ sơ 1",
+          stageLabel: "  ",
+        },
+        {
+          context: empty2,
+          realName: null,
+          fallbackName: "Hồ sơ 2",
+          stageLabel: "Đã nhận",
+        },
+      ],
+    },
+    labels,
+  );
+
+  assert.equal(dossier.positionTitle, "Vị trí tuyển dụng");
+  assert.equal(dossier.companyName, null);
+  assert.equal(dossier.rubricLabel, "Chưa gắn bộ tiêu chí");
+  assert.deepEqual(dossier.criteria, []);
+  assert.deepEqual(dossier.followUpQuestions, []);
+  assert.equal(dossier.candidates[0].displayName, "Hồ sơ 1");
+  assert.equal(dossier.candidates[0].stageLabel, "—");
+  assert.equal(dossier.candidates[0].total, "Chưa chấm");
+  assert.equal(dossier.candidates[0].recommendation, "Chưa chấm");
+  assert.equal(dossier.candidates[1].displayName, "Hồ sơ 2");
+  assert.equal(
+    shortlistDocumentTitle(dossier),
+    "Gói Shortlist - Vị trí tuyển dụng",
+  );
+});
+
+test("anonymous mode scrubs NFD Vietnamese names and regex metacharacter names across fact.value, fact.quote, positionTitle, companyName, and followUpQuestions", () => {
+  const nfdName = "Nguyễn Minh Anh".normalize("NFD");
+  const metaName = "Nguyễn (A+B)";
+  const c1 = makeContext("app-adv-1", {
+    total: null,
+    recommendation: "pending",
+    ratings: [
+      {
+        criterion_key: "python",
+        level: 4,
+        source: "staff",
+        evidence_confirmed: true,
+        override_reason: null,
+        evidence: [
+          {
+            ...makeFact("f-quote-only", "", 1),
+            value: null,
+            quote: `Trích dẫn NFD: ${nfdName} phối hợp cùng ${metaName} xây FastAPI`,
+          },
+          makeFact(
+            "f-value-meta",
+            `${metaName} tối ưu hệ thống với ${"Nguyễn Minh Anh".normalize("NFC")}`,
+            2,
+          ),
+        ],
+      },
+      {
+        criterion_key: "sql",
+        level: null,
+        source: "staff",
+        evidence_confirmed: false,
+        override_reason: null,
+        evidence: [],
+      },
+    ],
+  });
+  c1.criteria[1].title = `Phản biện SQL cùng ${metaName}`;
+  const c2 = makeContext("app-adv-2", {
+    assessed: false,
+  });
+  c2.criteria = c1.criteria;
+
+  const dossier = buildShortlistDossier(
+    {
+      positionTitle: `Trưởng nhóm cho ${nfdName} & ${metaName}`,
+      companyName: `Dự án ${metaName}`,
+      anonymous: true,
+      printedAt: "2026-12-24T10:30:00+07:00",
+      candidates: [
+        {
+          context: c1,
+          realName: nfdName,
+          fallbackName: "Hồ sơ 1",
+          stageLabel: "Phỏng vấn",
+        },
+        {
+          context: c2,
+          realName: metaName,
+          fallbackName: "Hồ sơ 2",
+          stageLabel: "Đang đánh giá",
+        },
+      ],
+    },
+    labels,
+  );
+
+  const serialized = JSON.stringify(dossier);
+  const title = shortlistDocumentTitle(dossier);
+  assert.ok(!serialized.includes("Nguyễn Minh Anh"), serialized);
+  assert.ok(!serialized.includes(nfdName), serialized);
+  assert.ok(!serialized.includes(metaName), serialized);
+  assert.ok(!serialized.includes("(A+B)"), serialized);
+  assert.ok(!title.includes("Nguyễn Minh Anh"), title);
+  assert.ok(!title.includes(metaName), title);
+  assert.ok(dossier.positionTitle.includes("[đã ẩn]"));
+  assert.ok(
+    dossier.followUpQuestions[0].unknownCriteria[0].includes("[đã ẩn]"),
+  );
+  assert.ok(dossier.criteria[0].cells[0].evidence[0].includes("[đã ẩn]"));
+  assert.ok(dossier.criteria[0].cells[0].evidence[1].includes("[đã ẩn]"));
+});

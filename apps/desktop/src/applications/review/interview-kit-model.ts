@@ -88,10 +88,10 @@ export type InterviewKit = {
   notes: readonly string[];
 };
 
-/** Exact numeric descending comparison for decimal weight strings (e.g. "100" > "40.25" > "9.5"). */
+/** Exact numeric descending comparison for decimal weight strings (e.g. "100" > "40.25" > "9.5" > "0" > malformed). */
 function compareWeightDesc(a: string, b: string): number {
-  const left = parseDecimal(a) ?? { value: 0n, scale: 1n };
-  const right = parseDecimal(b) ?? { value: 0n, scale: 1n };
+  const left = parseDecimal(a) ?? { value: -1n, scale: 1n };
+  const right = parseDecimal(b) ?? { value: -1n, scale: 1n };
   const lhs = left.value * right.scale;
   const rhs = right.value * left.scale;
   if (lhs > rhs) return -1;
@@ -138,10 +138,11 @@ export function buildInterviewKit(
       (item) => item.criterion_key === criterion.key,
     );
     const rule = mandatoryRule(criterion);
+    const title = labels.redact(criterion.title);
     if (!rating || rating.level === null) {
       unknownCriteria.push({
         key: criterion.key,
-        title: criterion.title,
+        title,
         weight: formatWeight(criterion.weight),
         status: rating ? "Chưa rõ" : "Chưa chấm",
         mandatory: rule,
@@ -151,7 +152,7 @@ export function buildInterviewKit(
     if (rule && (mandatoryState === "fail" || mandatoryState === "unknown")) {
       mandatoryAlerts.push({
         key: criterion.key,
-        title: criterion.title,
+        title,
         weight: formatWeight(criterion.weight),
         rule,
         state: MANDATORY_STATE_LABELS[mandatoryState],
@@ -165,10 +166,17 @@ export function buildInterviewKit(
       ? input.timeline
       : null;
   const timelineNotes: InterviewTimelinePrompt[] = timelineReady
-    ? timelineReady.notes.map((note) => ({
-        label: NOTE_LABELS[note.code],
-        text: labels.redact(note.text),
-      }))
+    ? timelineReady.notes.flatMap((note) => {
+        const text = note.text.trim();
+        return text === ""
+          ? []
+          : [
+              {
+                label: NOTE_LABELS[note.code],
+                text: labels.redact(text),
+              },
+            ];
+      })
     : [];
 
   // Only neutral labels + page numbers: never dump raw excerpts or prompt-injection lines.
@@ -209,11 +217,17 @@ export function buildInterviewKit(
     }
   }
 
+  const candidate = input.candidateName.trim();
+  const position = input.positionTitle.trim();
+  const company = input.companyName.trim();
+
   return {
-    candidate: input.candidateName.trim() || "Ứng viên chưa có tên hiển thị",
-    position: input.positionTitle.trim() || "Vị trí tuyển dụng",
-    company: input.companyName.trim() || "—",
-    stage: input.stageLabel,
+    candidate: candidate
+      ? labels.redact(candidate)
+      : "Ứng viên chưa có tên hiển thị",
+    position: position ? labels.redact(position) : "Vị trí tuyển dụng",
+    company: company ? labels.redact(company) : "—",
+    stage: input.stageLabel.trim() || "—",
     rubric: rubricVersionLabel(context.rubric_version),
     hasRubric: context.rubric_id !== null && context.criteria.length > 0,
     blind: input.blind,

@@ -59,31 +59,50 @@ export function ShortlistPrintControls({
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
   const nextJobId = useRef(0);
   const anonymous = blindOn || hideNames;
+  const columnsKey = columns
+    .map((column) => column.context.application_id)
+    .join(",");
 
-  // Never keep a non-anonymous print portal mounted if global blind scoring turns on.
+  // Clear any open print portal if the compared shortlist changes.
   useEffect(() => {
-    if (blindOn && printJob && !printJob.dossier.anonymous) {
+    setPrintJob(null);
+  }, [positionTitle, companyName, columnsKey]);
+
+  // Never keep a non-anonymous print portal mounted if anonymity turns on.
+  useEffect(() => {
+    if (anonymous && printJob && !printJob.dossier.anonymous) {
       setPrintJob(null);
     }
-  }, [blindOn, printJob]);
+  }, [anonymous, printJob]);
 
   useEffect(() => {
     if (!printJob) return;
+    const activeJobId = printJob.id;
     const previousTitle = document.title;
     document.title = shortlistDocumentTitle(printJob.dossier);
-    const done = () => {
-      document.title = previousTitle;
-      setPrintJob((current) => (current?.id === printJob.id ? null : current));
-    };
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => {
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
       window.removeEventListener("afterprint", done);
       document.title = previousTitle;
     };
+    const done = () => {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    };
+    window.addEventListener("afterprint", done, { once: true });
+    try {
+      window.print();
+    } catch {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    }
+    return cleanup;
   }, [printJob]);
 
   function startPrint() {
+    if (columns.length === 0) return;
     const dossier = buildShortlistDossier(
       {
         positionTitle,
@@ -124,7 +143,13 @@ export function ShortlistPrintControls({
           {blindOn ? "Ẩn tên ứng viên (đang chấm ẩn danh)" : "Ẩn tên ứng viên"}
         </Label>
       </div>
-      <Button type="button" variant="default" size="sm" onClick={startPrint}>
+      <Button
+        type="button"
+        variant="default"
+        size="sm"
+        disabled={columns.length === 0}
+        onClick={startPrint}
+      >
         <IconPrinter className="size-4" aria-hidden="true" />
         Xuất Shortlist (In / PDF)
       </Button>
@@ -228,7 +253,7 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
       )}
 
       {dossier.followUpQuestions.length > 0 && (
-        <section>
+        <section className="print-report-flow">
           <h2>Điểm cần làm rõ khi phỏng vấn</h2>
           <ul>
             {dossier.followUpQuestions.map((item) => (

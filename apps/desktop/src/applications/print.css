@@ -59,6 +59,9 @@
     margin-block: 8pt;
     border-collapse: collapse;
   }
+  .print-report thead {
+    display: table-header-group;
+  }
   .print-report :is(th, td) {
     padding: 4pt 6pt;
     border: 0.5pt solid #000;
@@ -67,6 +70,9 @@
     overflow-wrap: anywhere;
   }
   .print-report tr {
+    break-inside: avoid;
+  }
+  .print-report .print-report-flow li {
     break-inside: avoid;
   }
   .print-report small {

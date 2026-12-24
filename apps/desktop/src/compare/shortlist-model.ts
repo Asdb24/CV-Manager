@@ -92,12 +92,28 @@ function formatConfirmedLevel(level: ConfirmedLevel): string {
   return `Mức ${String(level)}/5`;
 }
 
+function collectRealNames(
+  candidates: readonly ShortlistCandidateInput[],
+): string[] {
+  const seen = new Set<string>();
+  for (const entry of candidates) {
+    const trimmed = entry.realName?.trim();
+    if (trimmed) seen.add(trimmed);
+  }
+  return Array.from(seen).sort((a, b) => b.length - a.length);
+}
+
 function scrubIfAnonymous(
   text: string,
   anonymous: boolean,
-  realName: string | null,
+  realNames: readonly string[],
 ): string {
-  return anonymous ? withoutName(text, realName) : text;
+  if (!anonymous) return text;
+  let result = text;
+  for (const name of realNames) {
+    result = withoutName(result, name);
+  }
+  return result;
 }
 
 export function buildShortlistDossier(
@@ -112,6 +128,17 @@ export function buildShortlistDossier(
 ): ShortlistDossier {
   const first = input.candidates[0]?.context;
   const rubricLabel = rubricVersionLabel(first?.rubric_version ?? null);
+  const realNames = collectRealNames(input.candidates);
+  const rawPosition = input.positionTitle.trim() || "Vị trí tuyển dụng";
+  const positionTitle = scrubIfAnonymous(
+    rawPosition,
+    input.anonymous,
+    realNames,
+  );
+  const rawCompany = input.companyName?.trim() || null;
+  const companyName = rawCompany
+    ? scrubIfAnonymous(rawCompany, input.anonymous, realNames)
+    : null;
 
   const candidates: ShortlistCandidateSummary[] = input.candidates.map(
     (entry) => {
@@ -119,7 +146,7 @@ export function buildShortlistDossier(
       const displayName = candidateName(
         {
           application_id: entry.context.application_id,
-          candidate_name: entry.realName,
+          candidate_name: entry.realName?.trim() || null,
         },
         input.anonymous,
         entry.fallbackName,
@@ -127,7 +154,7 @@ export function buildShortlistDossier(
       return {
         applicationId: entry.context.application_id,
         displayName,
-        stageLabel: entry.stageLabel,
+        stageLabel: entry.stageLabel.trim() || "—",
         total: record
           ? (totalLabel(record.total) ?? "Chưa đủ dữ liệu")
           : "Chưa chấm",
@@ -150,7 +177,7 @@ export function buildShortlistDossier(
 
   const criteria: ShortlistCriterionRow[] = criteriaList.map((criterion) => ({
     key: criterion.key,
-    title: criterion.title,
+    title: scrubIfAnonymous(criterion.title, input.anonymous, realNames),
     weight: formatWeight(criterion.weight),
     mandatory: mandatoryRule(criterion),
     widest: widest.has(criterion.key),
@@ -162,11 +189,7 @@ export function buildShortlistDossier(
       const cited = allFacts
         .slice(0, MAX_EVIDENCE_PER_CELL)
         .map((fact) =>
-          scrubIfAnonymous(
-            labels.factText(fact),
-            input.anonymous,
-            entry.realName,
-          ),
+          scrubIfAnonymous(labels.factText(fact), input.anonymous, realNames),
         );
       return {
         applicationId: entry.context.application_id,
@@ -191,7 +214,10 @@ export function buildShortlistDossier(
     if (!entry || !summary) continue;
     const unknowns = criteriaList
       .filter((c) => confirmedLevel(entry.context, c.key) === null)
-      .map((c) => `${c.title} (${formatWeight(c.weight)})`);
+      .map(
+        (c) =>
+          `${scrubIfAnonymous(c.title, input.anonymous, realNames)} (${formatWeight(c.weight)})`,
+      );
     if (unknowns.length > 0) {
       followUpQuestions.push({
         applicationId: entry.context.application_id,
@@ -202,8 +228,8 @@ export function buildShortlistDossier(
   }
 
   return {
-    positionTitle: input.positionTitle,
-    companyName: input.companyName,
+    positionTitle,
+    companyName,
     rubricLabel,
     anonymous: input.anonymous,
     printedAt: labels.time(input.printedAt),

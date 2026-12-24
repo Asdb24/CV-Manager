@@ -89,10 +89,12 @@ export function InterviewKitButton({
 
   useEffect(() => {
     requestRef.current?.abort();
+    requestRef.current = null;
     setStatus("idle");
     setPrintJob(null);
     return () => {
       requestRef.current?.abort();
+      requestRef.current = null;
     };
   }, [applicationId, session]);
 
@@ -108,20 +110,29 @@ export function InterviewKitButton({
     const activeJobId = printJob.id;
     const previousTitle = document.title;
     document.title = interviewKitTitle(printJob.kit);
-    const done = () => {
-      document.title = previousTitle;
-      setPrintJob((current) => (current?.id === activeJobId ? null : current));
-    };
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => {
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
       window.removeEventListener("afterprint", done);
       document.title = previousTitle;
     };
+    const done = () => {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    };
+    window.addEventListener("afterprint", done, { once: true });
+    try {
+      window.print();
+    } catch {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    }
+    return cleanup;
   }, [printJob]);
 
   function startPrint() {
-    requestRef.current?.abort();
+    if (requestRef.current && !requestRef.current.signal.aborted) return;
     const controller = new AbortController();
     requestRef.current = controller;
     setStatus("loading");
@@ -129,6 +140,7 @@ export function InterviewKitButton({
       .context(applicationId, controller.signal)
       .then(
         (context) => {
+          if (requestRef.current === controller) requestRef.current = null;
           if (controller.signal.aborted) return;
           const current = latestRef.current;
           const kit = buildInterviewKit(
@@ -154,6 +166,7 @@ export function InterviewKitButton({
           setPrintJob({ id: jobIdRef.current, kit });
         },
         () => {
+          if (requestRef.current === controller) requestRef.current = null;
           if (!controller.signal.aborted) setStatus("failed");
         },
       );
@@ -276,16 +289,18 @@ function InterviewKitSheet({ kit }: { kit: InterviewKit }) {
         )}
       </section>
 
-      {kit.timelineNotes.length > 0 && (
-        <section>
+      {(kit.timelineNotes.length > 0 || omittedNote !== null) && (
+        <section className="print-report-flow">
           <h2>Điểm cần hỏi thêm về dòng thời gian CV</h2>
-          <ul>
-            {kit.timelineNotes.map((item, index) => (
-              <li key={`${item.label}-${String(index)}`}>
-                <strong>{item.label}:</strong> {item.text}
-              </li>
-            ))}
-          </ul>
+          {kit.timelineNotes.length > 0 && (
+            <ul>
+              {kit.timelineNotes.map((item, index) => (
+                <li key={`${item.label}-${String(index)}`}>
+                  <strong>{item.label}:</strong> {item.text}
+                </li>
+              ))}
+            </ul>
+          )}
           {omittedNote && <p className="print-report-note">{omittedNote}</p>}
         </section>
       )}

@@ -103,7 +103,7 @@ export function mandatoryRule(
 
 /** Formats a rubric weight decimal string for Vietnamese display (e.g. "40.5" -> "40,5%"). */
 export function formatWeight(weight: string): string {
-  return `${weight.replace(".", ",")}%`;
+  return `${weight.trim().replace(".", ",")}%`;
 }
 
 /** Plain Vietnamese label for a pinned rubric version. */

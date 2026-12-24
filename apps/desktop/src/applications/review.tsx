@@ -52,6 +52,7 @@ type Loaded = {
 };
 
 type Failure = {
+  applicationId: string;
   message: string;
   candidateId: string | null;
   retry: boolean;
@@ -107,8 +108,14 @@ export function ReviewScreen({
     setBlindDocumentId(null);
   }, [applicationId, blindOn]);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
+  const currentLoaded =
+    loaded && loaded.application.id === applicationId ? loaded : null;
+  const currentFailure =
+    failure && failure.applicationId === applicationId ? failure : null;
   const records =
-    loaded?.documents.state === "ready" ? loaded.documents.records : undefined;
+    currentLoaded?.documents.state === "ready"
+      ? currentLoaded.documents.records
+      : undefined;
   const newest = records?.[0];
   const pdfRecord = shown
     ? records?.find((item) => item.id === shown.id)
@@ -118,7 +125,7 @@ export function ReviewScreen({
     : (pdfRecord?.id ?? null);
   const shownFacts = useShownFacts(
     session,
-    loaded?.target ?? null,
+    currentLoaded?.target ?? null,
     activeDocumentId,
     factsVersion,
   );
@@ -148,6 +155,7 @@ export function ReviewScreen({
           const status = applicationResult.response.status;
           if (status === 403 || status === 404) {
             setFailure({
+              applicationId,
               message:
                 "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
               candidateId: null,
@@ -156,6 +164,7 @@ export function ReviewScreen({
             return;
           }
           setFailure({
+            applicationId,
             message: CONNECTION,
             candidateId: null,
             retry: true,
@@ -176,6 +185,7 @@ export function ReviewScreen({
           setSource(null);
           setShown(null);
           setFailure({
+            applicationId,
             message: "Không đọc được thông tin ứng viên của hồ sơ này.",
             candidateId,
             retry: true,
@@ -189,6 +199,7 @@ export function ReviewScreen({
           setSource(null);
           setShown(null);
           setFailure({
+            applicationId,
             message: candidate.archived_at
               ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
               : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
@@ -267,7 +278,12 @@ export function ReviewScreen({
         setFailure(null);
       } catch {
         if (!signal.aborted)
-          setFailure({ message: CONNECTION, candidateId, retry: true });
+          setFailure({
+            applicationId,
+            message: CONNECTION,
+            candidateId,
+            retry: true,
+          });
       }
     })();
     return () => {
@@ -321,8 +337,9 @@ export function ReviewScreen({
     setFactsVersion((version) => version + 1);
   }, []);
 
-  const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
-  const loadedAppId = loaded?.application.id ?? null;
+  const candidateId =
+    currentLoaded?.candidate.id ?? currentFailure?.candidateId ?? null;
+  const loadedAppId = currentLoaded?.application.id ?? null;
   const integrityReport =
     integrity.state.kind === "ready" &&
     loadedAppId !== null &&
@@ -337,7 +354,7 @@ export function ReviewScreen({
       : null;
 
   function body() {
-    if (failure)
+    if (currentFailure)
       return (
         <section
           className="grid justify-items-start gap-3 rounded-[var(--radius-card)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-card p-5 shadow-[var(--shadow-card)]"
@@ -346,9 +363,9 @@ export function ReviewScreen({
           <h2 className="m-0 text-[1.0625rem] font-bold text-foreground">
             Chưa mở được màn hình đánh giá
           </h2>
-          <p className="m-0 text-muted-foreground">{failure.message}</p>
+          <p className="m-0 text-muted-foreground">{currentFailure.message}</p>
           <div className="flex flex-wrap gap-2">
-            {failure.retry && (
+            {currentFailure.retry && (
               <Button
                 type="button"
                 onClick={() => {
@@ -360,7 +377,7 @@ export function ReviewScreen({
                 Thử lại
               </Button>
             )}
-            {!failure.candidateId && (
+            {!currentFailure.candidateId && (
               <Button variant="outline" asChild>
                 <a href="#review">Về danh sách đánh giá</a>
               </Button>
@@ -368,15 +385,15 @@ export function ReviewScreen({
           </div>
         </section>
       );
-    if (!loaded)
+    if (!currentLoaded)
       return (
         <p role="status" className="m-0 p-4 text-sm text-muted-foreground">
           Đang mở hồ sơ ứng tuyển…
         </p>
       );
 
-    const { application, target, documents } = loaded;
-    const canWrite = !blocked && loaded.canWriteBase;
+    const { application, target, documents } = currentLoaded;
+    const canWrite = !blocked && currentLoaded.canWriteBase;
     const record = pdfRecord;
     const readByAi =
       !!record &&
@@ -574,11 +591,13 @@ export function ReviewScreen({
     <CvPageTarget.Provider value={showPage}>
       <CvAiSource.Provider value={reportSource}>
         {/* One tree in every state, so the focused page heading is never replaced. */}
-        <BlindNameProvider value={loaded?.candidate.display_name ?? null}>
+        <BlindNameProvider
+          value={currentLoaded?.candidate.display_name ?? null}
+        >
           <div data-cv-screen="" className="flex min-w-0 flex-col gap-3">
             <ReviewHeader
               session={session}
-              loaded={loaded}
+              loaded={currentLoaded}
               candidateId={candidateId}
               blocked={blocked}
               blindOn={blindOn}

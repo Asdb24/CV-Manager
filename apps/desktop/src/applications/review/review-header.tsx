@@ -52,7 +52,7 @@ export function ReviewHeader({
   const displayName = loaded
     ? blindOn
       ? blindAlias(loaded.application.id)
-      : (loaded.candidate.display_name ?? "Ứng viên chưa có tên hiển thị")
+      : loaded.candidate.display_name?.trim() || "Ứng viên chưa có tên hiển thị"
     : null;
 
   return (
