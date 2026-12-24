@@ -224,7 +224,7 @@ for (const width of [1280, 1024]) {
     });
     const close = dialog.getByRole("button", { name: "Đóng", exact: true });
     await expect(loginField).toBeFocused();
-    await expect(roleSelect).toHaveText("Chọn vai trò");
+    await expect(roleSelect).toHaveText("Nhân viên tuyển dụng");
     await auditAccounts(page, `create-dialog-${String(width)}`);
     await boundedAccounts(page, `create-dialog-${String(width)}`);
     await page.keyboard.press("Shift+Tab");
@@ -315,11 +315,14 @@ for (const width of [1280, 1024]) {
         .click();
       await login(page, name);
       await expect(
-        page.getByText(
-          "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
-          { exact: true },
-        ),
+        page.getByRole("heading", { name: "Tài khoản của bạn", exact: true }),
       ).toBeVisible();
+      await expect(
+        page.getByText("Đang xác nhận quyền quản lý…", { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Tài khoản nhân viên", exact: true }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: "Thêm tài khoản", exact: true }),
       ).toHaveCount(0);
@@ -354,11 +357,14 @@ for (const width of [1280, 1024]) {
     });
     await login(page, fixture.employee);
     await expect(
-      page.getByText(
-        "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
-        { exact: true },
-      ),
+      page.getByRole("heading", { name: "Tài khoản của bạn", exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByText("Đang xác nhận quyền quản lý…", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Tài khoản nhân viên", exact: true }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Thêm tài khoản", exact: true }),
     ).toHaveCount(0);
@@ -366,7 +372,7 @@ for (const width of [1280, 1024]) {
     await boundedAccounts(page, `employee-settings-${String(width)}`);
     await keyboardFocus(
       page,
-      page.getByRole("button", { name: "Kiểm tra lại phiên", exact: true }),
+      page.getByRole("button", { name: "Đổi mật khẩu", exact: true }),
       `employee-recheck-${String(width)}`,
     );
     expect(directoryReads).toBe(0);

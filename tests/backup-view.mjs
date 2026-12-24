@@ -14,6 +14,7 @@ const {
   compatibilityLabel,
   doneOutcome,
   inspectionOutcome,
+  latestBackup,
   staleNote,
   formatCount,
   parentFolder,
@@ -86,6 +87,33 @@ test("the next backup goes where the last one went", () => {
   assert.equal(
     parentFolder("\\\\máy\\chia sẻ\\cv-backup-1"),
     "\\\\máy\\chia sẻ",
+  );
+  assert.equal(latestBackup([]), null);
+  assert.equal(
+    latestBackup([
+      {
+        folder: "E:\\B\\old",
+        created: "2026-11-01T08:00:00Z",
+        present: true,
+        reachable: true,
+        root: "E:\\",
+      },
+      {
+        folder: "E:\\B\\newest",
+        created: "2026-12-20T10:00:00Z",
+        present: true,
+        reachable: true,
+        root: "E:\\",
+      },
+      {
+        folder: "E:\\B\\mid",
+        created: "2026-12-01T08:00:00Z",
+        present: true,
+        reachable: true,
+        root: "E:\\",
+      },
+    ])?.folder,
+    "E:\\B\\newest",
   );
 });
 
@@ -329,6 +357,7 @@ test("without the desktop shell there is no backup panel", async () => {
   delete globalThis.__TAURI__;
   assert.equal(backupAvailable(), false);
   await assert.rejects(backupClient.status(), /BACKUP_UNAVAILABLE/u);
+  await assert.rejects(backupClient.pickFolder(), /FOLDER_UNAVAILABLE/u);
 });
 
 test("the calls and events go through the shell", async () => {
@@ -341,6 +370,7 @@ test("the calls and events go through the shell", async () => {
         if (command === "backup_restore") throw "RESTORE_CANCELLED";
         if (command === "backup_inspect") return { backups: [] };
         if (command === "backup_status") return { backups: [], busy: true };
+        if (command === "pick_folder") return "  E:\\Sao lưu  ";
         return null;
       },
     },
@@ -365,12 +395,17 @@ test("the calls and events go through the shell", async () => {
       backupClient.restore("E:\\Sao lưu\\cv-backup-1"),
       /RESTORE_CANCELLED/u,
     );
+    assert.equal(
+      await backupClient.pickFolder("Chọn thư mục lưu bản sao lưu"),
+      "E:\\Sao lưu",
+    );
     assert.deepEqual(calls, [
       ["backup_status", undefined],
       ["backup_create", { folder: "E:\\Sao lưu" }],
       ["backup_inspect", { folder: "E:\\Sao lưu", verify: true }],
       ["backup_cancel", undefined],
       ["backup_restore", { folder: "E:\\Sao lưu\\cv-backup-1" }],
+      ["pick_folder", { title: "Chọn thư mục lưu bản sao lưu" }],
     ]);
     const seen = [];
     const stop = await backupClient.listen(
@@ -441,6 +476,8 @@ test("delayed initial backup_status does not overwrite a fresh check error with 
   const view = mount(BackupPanel, {});
   try {
     await statusRequested;
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
     const sourceInput = inputForLabel(view, "Thư mục chứa bản sao lưu");
     sourceInput.props.onChange({ target: { value: "khong-hop-le" } });
     await view.flush();
@@ -707,6 +744,211 @@ test("BACKUP_BUSY keeps busy state and notice when initial backup_status arrives
       (node) => node.type === "button" && node.text() === "Dừng",
     );
     assert.equal(stopButtons.length, 0);
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("N4 & N5: BackupPanel folds details and restore, prefills source from newest backup, and uses folder chooser buttons", async () => {
+  const calls = [];
+  let nextPick = "F:\\USB-Backup";
+  let failPick = false;
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command, args) => {
+        calls.push([command, args]);
+        if (command === "backup_status") {
+          return {
+            backups: [
+              {
+                folder: "E:\\Sao lưu CV\\cv-backup-recent",
+                created: new Date().toISOString(),
+                present: true,
+                reachable: true,
+                root: "E:\\",
+              },
+            ],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "pick_folder") {
+          if (failPick) throw "FOLDER_UNAVAILABLE";
+          return nextPick;
+        }
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await view.waitFor(
+      () =>
+        inputForLabel(view, "Thư mục lưu bản sao lưu").props.value ===
+        "E:\\Sao lưu CV",
+    );
+    // Visible concise intro, warning and USB hint; details and restore folds start closed.
+    const initialText = view.text();
+    assert.ok(
+      initialText.includes(
+        "Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
+      ),
+    );
+    assert.ok(
+      initialText.includes(
+        "Bản sao lưu không được mã hóa: ai mở được thư mục là đọc được hồ sơ. Hãy cất ở nơi an toàn.",
+      ),
+    );
+    assert.ok(initialText.includes("Nên chọn USB hoặc ổ đĩa khác."));
+    assert.equal(buttonNamed(view, "Chi tiết").props["aria-expanded"], false);
+    assert.equal(
+      buttonNamed(view, "Khôi phục từ bản sao lưu…").props["aria-expanded"],
+      false,
+    );
+    assert.equal(
+      initialText.includes("mã băm mật khẩu của mọi tài khoản"),
+      false,
+    );
+    assert.equal(
+      initialText.includes(
+        "Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu.",
+      ),
+      false,
+    );
+
+    // Opening "Chi tiết" reveals the full detailed sentences.
+    buttonNamed(view, "Chi tiết").props.onClick();
+    await view.flush();
+    assert.equal(buttonNamed(view, "Chi tiết").props["aria-expanded"], true);
+    assert.ok(view.text().includes("mã băm mật khẩu của mọi tài khoản"));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "những người đó, những tin nhắn và thông báo đó được xóa lại",
+        ),
+    );
+
+    // Backup "Chọn thư mục…" fills the backup field; null cancel keeps it.
+    buttonNamed(view, "Chọn thư mục…").props.onClick();
+    await view.waitFor(
+      () =>
+        inputForLabel(view, "Thư mục lưu bản sao lưu").props.value ===
+        "F:\\USB-Backup",
+    );
+    nextPick = null;
+    buttonNamed(view, "Chọn thư mục…").props.onClick();
+    await view.flush();
+    assert.equal(
+      inputForLabel(view, "Thư mục lưu bản sao lưu").props.value,
+      "F:\\USB-Backup",
+    );
+
+    // Opening "Khôi phục từ bản sao lưu…" shows both key warnings and prefilled source path.
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu lúc sao lưu.",
+        ),
+    );
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Mật khẩu cũng trở về như lúc sao lưu: tài khoản nào đã đổi mật khẩu sau đó thì cần đổi lại.",
+        ),
+    );
+    assert.equal(
+      inputForLabel(view, "Thư mục chứa bản sao lưu").props.value,
+      "E:\\Sao lưu CV",
+    );
+
+    // Restore "Chọn thư mục…" fills source field, and errors fall back cleanly to typing.
+    const pickButtons = view.findAll(
+      (node) => node.type === "button" && node.text() === "Chọn thư mục…",
+    );
+    assert.equal(pickButtons.length, 2);
+    nextPick = "G:\\Restore-Source";
+    pickButtons[1].props.onClick();
+    await view.waitFor(
+      () =>
+        inputForLabel(view, "Thư mục chứa bản sao lưu").props.value ===
+        "G:\\Restore-Source",
+    );
+
+    failPick = true;
+    pickButtons[1].props.onClick();
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "Chưa mở được cửa sổ chọn thư mục. Bạn có thể gõ đường dẫn trực tiếp.",
+        ),
+    );
+    assert.equal(
+      inputForLabel(view, "Thư mục chứa bản sao lưu").props.value,
+      "G:\\Restore-Source",
+    );
+    assert.ok(
+      calls.some(
+        ([cmd, args]) =>
+          cmd === "pick_folder" &&
+          args?.title === "Chọn thư mục lưu bản sao lưu",
+      ),
+    );
+    assert.ok(
+      calls.some(
+        ([cmd, args]) =>
+          cmd === "pick_folder" &&
+          args?.title === "Chọn thư mục chứa bản sao lưu",
+      ),
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("N4: restore fold opens by itself when a check is running", async () => {
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          return {
+            backups: [],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: "E:\\KiemTra",
+            inspection: null,
+          };
+        }
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await view.waitFor(
+      () =>
+        buttonNamed(view, "Khôi phục từ bản sao lưu…").props[
+          "aria-expanded"
+        ] === true,
+    );
+    assert.equal(
+      inputForLabel(view, "Thư mục chứa bản sao lưu").props.value,
+      "E:\\KiemTra",
+    );
+    assert.ok(view.text().includes("Đang kiểm tra mã của từng tệp"));
   } finally {
     view.unmount();
     delete globalThis.__TAURI__;

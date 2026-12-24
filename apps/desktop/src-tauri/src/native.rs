@@ -13,6 +13,7 @@ use windows_sys::Win32::Foundation::{
     WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
+use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JobObjectBasicProcessIdList,
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
@@ -25,6 +26,7 @@ use windows_sys::Win32::System::Threading::{
     CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, TerminateProcess,
     WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
 };
+use windows_sys::Win32::UI::Shell;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
     ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
@@ -317,6 +319,42 @@ pub fn confirm_box(owner: isize, caption: &str, text: &str) -> bool {
     answer == IDYES
 }
 
+fn decode_wide_z(buffer: &[u16]) -> Option<String> {
+    let end = buffer.iter().position(|&unit| unit == 0);
+    let len = end.unwrap_or(buffer.len());
+    if len == 0 {
+        return None;
+    }
+    Some(String::from_utf16_lossy(&buffer[..len]))
+}
+
+/// A native Windows folder chooser, modal to `owner` (a window handle as a number; 0 for none).
+/// Returns the chosen filesystem path, or None when cancelled or not a filesystem folder.
+pub fn pick_folder(owner: isize, title: &str) -> Option<String> {
+    let title = wide(title);
+    // SAFETY: `info` is a plain Win32 structure valid zeroed, `title` stays alive across the
+    // call, `owner` is a window handle of this process or 0, and any non-null PIDL returned by
+    // `SHBrowseForFolderW` is resolved into a `MAX_PATH`-sized buffer and freed once via
+    // `CoTaskMemFree`.
+    unsafe {
+        let mut info: Shell::BROWSEINFOW = std::mem::zeroed();
+        info.hwndOwner = owner as HWND;
+        info.lpszTitle = title.as_ptr();
+        info.ulFlags = Shell::BIF_RETURNONLYFSDIRS | Shell::BIF_NEWDIALOGSTYLE;
+        let pidl = Shell::SHBrowseForFolderW(&raw mut info);
+        if pidl.is_null() {
+            return None;
+        }
+        let mut path = [0u16; 1024];
+        let ok = Shell::SHGetPathFromIDListW(pidl, path.as_mut_ptr()) != 0;
+        CoTaskMemFree(pidl.cast());
+        if !ok {
+            return None;
+        }
+        decode_wide_z(&path)
+    }
+}
+
 /// A native information box, modal to `owner` (a window handle as a number; 0 for none).
 pub fn info_box(owner: isize, caption: &str, text: &str) {
     let caption = wide(caption);
@@ -511,5 +549,17 @@ mod tests {
             |_| WaitOutcome::Failed,
         );
         assert_eq!(failed, Instance::StillClosing);
+    }
+
+    #[test]
+    fn decode_wide_z_stops_at_first_nul_and_rejects_empty() {
+        assert_eq!(super::decode_wide_z(&[]), None);
+        assert_eq!(super::decode_wide_z(&[0, 65]), None);
+        let mut buf = super::wide(r"E:\Sao lưu CV Manager");
+        buf.extend_from_slice(&[65, 66, 0]);
+        assert_eq!(
+            super::decode_wide_z(&buf),
+            Some(r"E:\Sao lưu CV Manager".to_string())
+        );
     }
 }

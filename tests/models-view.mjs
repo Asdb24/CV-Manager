@@ -6,8 +6,11 @@ import test from "node:test";
 import { loadTsxModule } from "./helpers/react-harness.mjs";
 
 const {
+  doneMessage,
   doneOutcome,
+  errorSuggestsImport,
   gigabytes,
+  modelDisplayName,
   modelMessage,
   modelsAvailable,
   modelsClient,
@@ -64,9 +67,24 @@ test("sizes, states and progress read as a person would say them", () => {
   assert.equal(percent(1, 3), 33);
   assert.equal(percent(5, 0), 0);
   assert.equal(percent(9, 3), 100);
-  assert.equal(roleLabel("ai1"), "AI 1 · trích dẫn và giải thích (Qwen3.5 4B)");
-  assert.equal(roleLabel("ai2"), "AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)");
+  assert.equal(roleLabel("ai1"), "AI đọc CV");
+  assert.equal(roleLabel("ai2"), "AI đề xuất điểm");
   assert.equal(roleLabel("other"), "other");
+  assert.equal(modelDisplayName("ai1"), "Qwen3.5 4B");
+  assert.equal(modelDisplayName("ai2"), "LiquidAI d1 3B");
+  assert.equal(modelDisplayName("other"), null);
+  assert.equal(errorSuggestsImport("MODEL_NOT_AVAILABLE"), true);
+  assert.equal(errorSuggestsImport("MODEL_SOURCE_INVALID"), true);
+  assert.equal(errorSuggestsImport("MODEL_DOWNLOAD_FAILED"), false);
+  assert.equal(errorSuggestsImport(null), false);
+  assert.match(
+    doneMessage({
+      folder: "C:/data/models",
+      models: [item({ state: "missing" })],
+    }),
+    /Tải AI về/u,
+  );
+  assert.match(MODEL_MESSAGES.MODEL_DOWNLOAD_FAILED, /Tải AI về/u);
 });
 
 test("scan progress and outcomes read as clear Vietnamese", () => {
@@ -135,6 +153,7 @@ test("a check of the files in place reads apart from a transfer", () => {
     ),
   });
   assert.match(verifiedMessage(status(["ready", "damaged"])), /1 tệp hỏng/u);
+  assert.match(verifiedMessage(status(["ready", "damaged"])), /Tải AI về/u);
   assert.match(verifiedMessage(status(["ready", "ready"])), /nguyên vẹn/u);
   assert.match(verifiedMessage(status(["ready", "missing"])), /thiếu/u);
 });
@@ -277,6 +296,7 @@ test("without the desktop shell there is no model panel", async () => {
     modelsClient.importFiles([{ role: "ai1", path: "D:\\a.gguf" }]),
     /MODELS_UNAVAILABLE/u,
   );
+  await assert.rejects(modelsClient.pickFolder(), /FOLDER_UNAVAILABLE/u);
   const stop = await modelsClient.listenScan(
     () => undefined,
     () => undefined,
@@ -292,6 +312,7 @@ test("the calls and events go through the shell", async () => {
       invoke: async (command, args) => {
         calls.push([command, args]);
         if (command === "models_import") throw "MODEL_SOURCE_NOT_FOUND";
+        if (command === "pick_folder") return "  E:\\CV-Manager-models  ";
         return null;
       },
     },
@@ -319,6 +340,10 @@ test("the calls and events go through the shell", async () => {
     ]);
     await modelsClient.download();
     await modelsClient.cancel();
+    assert.equal(
+      await modelsClient.pickFolder("Chọn thư mục chứa mô hình AI"),
+      "E:\\CV-Manager-models",
+    );
     assert.deepEqual(calls, [
       ["models_import", { folder: "F:\\nowhere" }],
       ["models_status", { verify: true }],
@@ -335,6 +360,7 @@ test("the calls and events go through the shell", async () => {
       ],
       ["models_download", undefined],
       ["models_cancel", undefined],
+      ["pick_folder", { title: "Chọn thư mục chứa mô hình AI" }],
     ]);
     const seen = [];
     const stop = await modelsClient.listen(

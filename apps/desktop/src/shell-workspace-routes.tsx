@@ -174,7 +174,7 @@ export function SecondaryRouteContent({
       <>
         <RouteHeading
           route={page}
-          description="Trao đổi trực tiếp giữa nhân viên tuyển dụng và quản trị viên trung tâm."
+          description="Nhắn riêng giữa nhân viên và quản trị viên. Tin được lưu trên máy này."
         />
         {access.session && (
           <SupportWorkspace
@@ -199,7 +199,7 @@ export function SecondaryRouteContent({
       <>
         <RouteHeading
           route={page}
-          description="Thông báo chính thức của trung tâm gửi tới các tài khoản nhân viên."
+          description="Thông báo của quản trị viên cho mọi nhân viên."
         />
         {access.session && (
           <AnnouncementsWorkspace

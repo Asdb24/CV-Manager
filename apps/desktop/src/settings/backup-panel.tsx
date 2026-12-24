@@ -1,28 +1,27 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { IconAlertTriangle, IconDatabaseExport } from "@tabler/icons-react";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { Progress } from "@cv/ui/components/ui/progress";
 import { focusLost } from "../focus";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import {
+  BACKUP_DETAILS,
   backupClient,
   backupMessage,
   byteSize,
-  changesAfterText,
-  compatibilityLabel,
   doneOutcome,
   formatCount,
   inspectionOutcome,
+  latestBackup,
   parentFolder,
   progressCount,
   progressLabel,
   progressPercent,
   reminderText,
-  restorable,
   staleBackups,
   staleNote,
   toldBackupEnds,
@@ -32,12 +31,21 @@ import {
   type FoundBackup,
   type KnownBackup,
 } from "./backup";
+import { BackupRestoreFold } from "./backup-restore";
+import { FOLDER_PICK_ERROR } from "./shell-bridge";
 
 type StatusApply = {
   backup: boolean;
   lastBackup: boolean;
   inspect: boolean;
   lastInspect: boolean;
+};
+
+export type BackupPanelState = {
+  lastCreated: string | null;
+  busy: boolean;
+  hasResult: boolean;
+  hasStale: boolean;
 };
 
 /**
@@ -47,7 +55,11 @@ type StatusApply = {
  * before the data opens. Backups are not encrypted and the application never deletes them;
  * backups it made that are older than 30 days are named here for the admin to delete.
  */
-export function BackupPanel() {
+export function BackupPanel({
+  onState,
+}: {
+  onState?: ((state: BackupPanelState) => void) | undefined;
+} = {}) {
   const id = useId();
   const [known, setKnown] = useState<KnownBackup[]>([]);
   const [busy, setBusy] = useState(false);
@@ -62,8 +74,14 @@ export function BackupPanel() {
   const [restoreMessage, setRestoreMessage] = useState("");
   // A check started before this screen opened: asked again until it ends.
   const [waitingCheck, setWaitingCheck] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [picking, setPicking] = useState<"backup" | "restore" | null>(null);
   const backupStatus = useRef<HTMLDivElement>(null);
   const restoreStatus = useRef<HTMLDivElement>(null);
+  const onStateRef = useRef(onState);
+  onStateRef.current = onState;
+  const prevRestoreActivity = useRef(false);
   // "Dừng" leaves the page when a backup ends, whether it was pressed or the backup ended
   // on its own: focus that fell with it goes to the region that tells the outcome.
   const wasBusy = useRef(busy);
@@ -89,9 +107,11 @@ export function BackupPanel() {
 
   const apply = useCallback((next: BackupStatus, scope: StatusApply) => {
     setKnown(next.backups);
-    // The newest backup's place is offered again.
-    const newest = next.backups[next.backups.length - 1];
-    if (newest) setFolder((typed) => typed || parentFolder(newest.folder));
+    // The newest backup's place is offered again for both backup and restore.
+    const newest = latestBackup(next.backups);
+    const defaultDir = newest ? parentFolder(newest.folder) : null;
+    if (defaultDir) setFolder((typed) => typed || defaultDir);
+    let sourceDefault = defaultDir;
     if (scope.backup) {
       if (next.busy) {
         // A backup started on an earlier visit is still running: its stage, and Stop.
@@ -115,15 +135,17 @@ export function BackupPanel() {
         const checkingFolder = next.checking;
         setChecking(true);
         setWaitingCheck(true);
-        setSource((typed) => typed || checkingFolder);
+        sourceDefault = checkingFolder;
       } else if (scope.lastInspect && next.inspection) {
         const record = next.inspection;
         const outcome = inspectionOutcome(record);
-        setSource((typed) => typed || record.folder);
+        sourceDefault = record.folder;
         setFound(outcome.found);
         setRestoreMessage(outcome.message);
       }
     }
+    const nextSource = sourceDefault;
+    if (nextSource) setSource((typed) => typed || nextSource);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -279,7 +301,65 @@ export function BackupPanel() {
     }
   }
 
+  async function pickFolder(target: "backup" | "restore") {
+    setPicking(target);
+    try {
+      const picked = await backupClient.pickFolder(
+        target === "backup"
+          ? "Chọn thư mục lưu bản sao lưu"
+          : "Chọn thư mục chứa bản sao lưu",
+      );
+      if (goneRef.current) return;
+      if (picked) {
+        if (target === "backup") {
+          setFolder(picked);
+          setMessage("");
+        } else {
+          setSource(picked);
+          setRestoreMessage("");
+        }
+      }
+    } catch {
+      if (!goneRef.current) {
+        if (target === "backup") setMessage(FOLDER_PICK_ERROR);
+        else setRestoreMessage(FOLDER_PICK_ERROR);
+      }
+    } finally {
+      if (!goneRef.current) setPicking(null);
+    }
+  }
+
   const stale = staleBackups(known, new Date());
+  const lastCreated = latestBackup(known)?.created ?? null;
+  const hasStale = stale.length > 0;
+  const hasRestoreActivity =
+    checking ||
+    restoring ||
+    restoreMessage !== "" ||
+    (found !== null && found.length > 0);
+  const panelBusy = busy || checking || restoring;
+  const hasResult =
+    made !== null ||
+    message !== "" ||
+    restoreMessage !== "" ||
+    (found !== null && found.length > 0);
+
+  useEffect(() => {
+    if (hasRestoreActivity && !prevRestoreActivity.current) {
+      setRestoreOpen(true);
+    }
+    prevRestoreActivity.current = hasRestoreActivity;
+  }, [hasRestoreActivity]);
+
+  useEffect(() => {
+    onStateRef.current?.({
+      lastCreated,
+      busy: panelBusy,
+      hasResult,
+      hasStale,
+    });
+  }, [lastCreated, panelBusy, hasResult, hasStale]);
+
   const percent = progress ? progressPercent(progress) : null;
   const counted = progress ? progressCount(progress) : null;
 
@@ -301,10 +381,8 @@ export function BackupPanel() {
 
         <CardContent className="space-y-5">
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-            Bản sao lưu gồm cơ sở dữ liệu, các tệp CV và nhật ký xóa dữ liệu,
-            lưu vào một thư mục bạn chọn. Chỉ khôi phục được tại chỗ: trên đúng
-            máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản
-            sao lưu.
+            Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên
+            chính máy và tài khoản Windows này.
           </p>
 
           <div className="flex items-start gap-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm leading-relaxed text-foreground">
@@ -313,13 +391,33 @@ export function BackupPanel() {
               aria-hidden="true"
             />
             <p className="m-0">
-              <strong>Bản sao lưu không được mã hóa.</strong> Thư mục sao lưu
-              chứa dữ liệu cá nhân thật (hồ sơ, CV, tài khoản) và mã băm mật
-              khẩu của mọi tài khoản ứng dụng ở dạng đọc được. Ai có thư mục này
-              là đọc được dữ liệu và có thể thử đoán mật khẩu. Hãy cất nó ở nơi
-              chỉ người có trách nhiệm mở được, và tự xóa khi không còn cần; ứng
-              dụng không bao giờ tự xóa bản sao lưu.
+              <strong>Bản sao lưu không được mã hóa:</strong> ai mở được thư mục
+              là đọc được hồ sơ. Hãy cất ở nơi an toàn.
             </p>
+          </div>
+
+          <div className="border-t border-border pt-2">
+            <FoldButton
+              open={detailsOpen}
+              onToggle={() => {
+                setDetailsOpen((open) => !open);
+              }}
+              controls={`${id}-details`}
+              className="w-full"
+            >
+              Chi tiết
+            </FoldButton>
+            <div id={`${id}-details`} hidden={!detailsOpen}>
+              {detailsOpen && (
+                <div className="space-y-2.5 pt-2 text-xs leading-relaxed text-muted-foreground">
+                  {BACKUP_DETAILS.map((paragraph, index) => (
+                    <p key={index} className="m-0">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {stale.length > 0 && (
@@ -349,21 +447,32 @@ export function BackupPanel() {
             <h3 className="m-0 text-sm font-bold text-foreground">Sao lưu</h3>
             <div className="space-y-1.5">
               <Label htmlFor={`${id}-folder`}>Thư mục lưu bản sao lưu</Label>
-              <Input
-                id={`${id}-folder`}
-                value={folder}
-                placeholder="Ví dụ: E:\Sao lưu CV Manager"
-                spellCheck={false}
-                disabled={busy}
-                onChange={(event) => {
-                  setFolder(event.target.value);
-                }}
-              />
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                <Input
+                  id={`${id}-folder`}
+                  className="flex-1"
+                  value={folder}
+                  placeholder="Ví dụ: E:\Sao lưu CV Manager"
+                  spellCheck={false}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setFolder(event.target.value);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || restoring || picking !== null}
+                  onClick={() => {
+                    void pickFolder("backup");
+                  }}
+                >
+                  Chọn thư mục…
+                </Button>
+              </div>
             </div>
             <p className="m-0 text-sm text-muted-foreground">
-              Tốt nhất là thư mục có sẵn trên một ổ đĩa khác, không nằm trong
-              thư mục dữ liệu hay thư mục cài. Mọi người vẫn làm việc bình
-              thường trong lúc sao lưu.
+              Nên chọn USB hoặc ổ đĩa khác.
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
@@ -438,142 +547,31 @@ export function BackupPanel() {
             )}
           </div>
 
-          <div className="space-y-3 border-t border-border pt-4">
-            <h3 className="m-0 text-sm font-bold text-foreground">Khôi phục</h3>
-            <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-              Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản,
-              phiên đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài
-              khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, mật khẩu
-              đã tự đổi, tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau
-              khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi
-              người phải đăng nhập lại.
-            </p>
-            <p className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm leading-relaxed text-foreground">
-              Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ
-              dùng được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục,
-              nên trước khi khôi phục hãy ghi lại những tài khoản đã đặt lại
-              hoặc tự đổi mật khẩu sau thời điểm sao lưu để đặt lại hoặc đổi lại
-              lần nữa.
-            </p>
-            <div className="space-y-1.5">
-              <Label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</Label>
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                <Input
-                  id={`${id}-source`}
-                  className="flex-1"
-                  value={source}
-                  placeholder="Ví dụ: E:\Sao lưu CV Manager"
-                  spellCheck={false}
-                  disabled={checking || restoring}
-                  onChange={(event) => {
-                    setSource(event.target.value);
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={checking || restoring || source.trim() === ""}
-                  onClick={() => {
-                    void check();
-                  }}
-                >
-                  Kiểm tra
-                </Button>
-              </div>
-            </div>
-            <div
-              ref={restoreStatus}
-              role="status"
-              aria-live="polite"
-              tabIndex={-1}
-              className="text-sm text-foreground outline-none"
-            >
-              {checking && (
-                <p className="m-0 text-muted-foreground">
-                  Đang kiểm tra mã của từng tệp trong bản sao lưu, có thể mất
-                  vài phút…
-                </p>
-              )}
-              {!checking && restoreMessage && (
-                <p className="m-0 rounded-[var(--radius)] border border-border bg-muted/50 px-3.5 py-2.5 font-medium">
-                  {restoreMessage}
-                </p>
-              )}
-            </div>
-            {found && found.length > 0 && (
-              <ul className="m-0 list-none space-y-2.5 p-0">
-                {found.map((item) => (
-                  <li
-                    key={item.folder}
-                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-sm font-semibold text-foreground">
-                        {item.created
-                          ? `Sao lưu lúc ${formatTimestamp(item.created)}`
-                          : item.folder}
-                      </strong>
-                      <Badge
-                        variant={restorable(item) ? "success" : "destructive"}
-                      >
-                        {restorable(item)
-                          ? "Khôi phục được"
-                          : "Không khôi phục được"}
-                      </Badge>
-                    </div>
-                    <span className="block break-words text-xs text-muted-foreground tabular-nums">
-                      {item.created && (
-                        <>
-                          <code className="break-all font-sans font-medium text-foreground">
-                            {item.folder}
-                          </code>{" "}
-                          ·{" "}
-                        </>
-                      )}
-                      {item.documents !== undefined &&
-                        `${formatCount(item.documents)} tệp CV · `}
-                      {item.bytes !== undefined && `${byteSize(item.bytes)} · `}
-                      {compatibilityLabel(item.compatible)}
-                    </span>
-                    {restorable(item) && (
-                      <span className="block text-xs text-foreground">
-                        {changesAfterText(item.changes_after)}
-                      </span>
-                    )}
-                    {restorable(item) && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-label={
-                            item.created
-                              ? `Khôi phục bản sao lưu lúc ${formatTimestamp(item.created)}`
-                              : `Khôi phục bản sao lưu ${item.folder}`
-                          }
-                          disabled={busy || checking || restoring}
-                          onClick={() => {
-                            void restore(item);
-                          }}
-                        >
-                          Khôi phục…
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm
-              sao lưu, cùng tin nhắn và thông báo quản trị viên đã xóa sau đó,
-              cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng
-              này, những người đó, những tin nhắn và thông báo đó được xóa lại,
-              những lần rút đồng ý và thu hồi chính sách được áp lại trước khi
-              dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng
-              công cụ khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể
-              còn trên vùng trống của ổ đĩa.
-            </p>
-          </div>
+          <BackupRestoreFold
+            id={id}
+            open={restoreOpen}
+            onToggle={() => {
+              setRestoreOpen((open) => !open);
+            }}
+            source={source}
+            onSourceChange={setSource}
+            busy={busy}
+            checking={checking}
+            restoring={restoring}
+            picking={picking !== null}
+            restoreMessage={restoreMessage}
+            found={found}
+            restoreStatusRef={restoreStatus}
+            onPickFolder={() => {
+              void pickFolder("restore");
+            }}
+            onCheck={() => {
+              void check();
+            }}
+            onRestore={(item) => {
+              void restore(item);
+            }}
+          />
         </CardContent>
       </Card>
     </section>

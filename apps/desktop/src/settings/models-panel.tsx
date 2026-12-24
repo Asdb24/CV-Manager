@@ -3,12 +3,11 @@ import { IconCheck, IconCpu } from "@tabler/icons-react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
 import { Progress } from "@cv/ui/components/ui/progress";
 import { focusLost } from "../focus";
 import {
   doneOutcome,
+  errorSuggestsImport,
   gigabytes,
   markFoundImport,
   modelMessage,
@@ -21,15 +20,33 @@ import {
   scanLabel,
   scanMessage,
   stateLabel,
-  verifiedMessage,
   toldModelEnds,
+  verifiedMessage,
   wasFoundImport,
   withKnownDamage,
+  type ModelItem,
   type ModelsFound,
   type ModelsProgress,
   type ModelsStatus,
   type ScanProgress,
 } from "./models";
+import { ModelsDetailsFold } from "./models-details";
+import { FOLDER_PICK_ERROR } from "./shell-bridge";
+
+function badgeForModel(item: ModelItem, hasHit: boolean) {
+  if (item.state === "ready") return "success" as const;
+  if (item.state === "damaged") return "destructive" as const;
+  if (hasHit) return "accent" as const;
+  return item.partial_bytes > 0 ? ("warning" as const) : ("secondary" as const);
+}
+
+export type ModelsPanelState = {
+  loaded: boolean;
+  busy: boolean;
+  ready: boolean;
+  active: boolean;
+  hasResult: boolean;
+};
 
 /**
  * Admin settings of an installed copy: the two AI model files. Scoring by hand works without
@@ -41,7 +58,7 @@ export function ModelsPanel({
   onState,
   autoScan = false,
 }: {
-  onState?: ((state: { busy: boolean; ready: boolean }) => void) | undefined;
+  onState?: ((state: ModelsPanelState) => void) | undefined;
   autoScan?: boolean | undefined;
 }) {
   const id = useId();
@@ -54,6 +71,8 @@ export function ModelsPanel({
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
   const [found, setFound] = useState<ModelsFound[]>([]);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   // How many jobs have ended since this screen opened: a status asked before an end is older
   // than what that end brought, so it neither replaces the models shown nor marks the screen
   // busy again.
@@ -73,13 +92,19 @@ export function ModelsPanel({
   const goneRef = useRef(false);
   const autoScanRef = useRef(autoScan);
   const onStateRef = useRef(onState);
+  const prevDamaged = useRef(false);
 
-  // The quick status compares sizes only, so it never locks "Tải về" or "Nhập": the runtime
+  // The quick status compares sizes only, so it never locks "Tải AI về" or "Nhập": the runtime
   // checks every file's digest itself and fetches or copies only what is missing or damaged.
+  const loaded = status !== null;
   const allReady = !!status && status.models.every((m) => m.state === "ready");
-  const missingCount = status
-    ? status.models.filter((m) => m.state === "missing").length
-    : 0;
+  const missingCount =
+    status?.models.filter((m) => m.state === "missing").length ?? 0;
+  const damagedCount =
+    status?.models.filter((m) => m.state === "damaged").length ?? 0;
+  const hasDamaged = damagedCount > 0;
+  const active = busy || checking || scanning;
+  const hasResult = message !== "";
 
   useEffect(() => {
     autoScanRef.current = autoScan;
@@ -87,8 +112,19 @@ export function ModelsPanel({
   }, [autoScan, onState]);
 
   useEffect(() => {
-    onStateRef.current?.({ busy, ready: allReady });
-  }, [busy, allReady]);
+    onStateRef.current?.({
+      loaded,
+      busy,
+      ready: allReady,
+      active,
+      hasResult,
+    });
+  }, [loaded, busy, allReady, active, hasResult]);
+
+  useEffect(() => {
+    if (hasDamaged && !prevDamaged.current) setDetailsOpen(true);
+    prevDamaged.current = hasDamaged;
+  }, [hasDamaged]);
 
   // "Dừng" leaves the page when a job ends, whether it was pressed or the job ended on its
   // own: focus that fell with it goes to the region that tells the outcome.
@@ -164,6 +200,8 @@ export function ModelsPanel({
         toldModelEnds.tell(next.last);
         const outcome = doneOutcome(next.last, applied, wasFoundImport());
         if (outcome.dropFound) setFound([]);
+        if (!next.last.ok && errorSuggestsImport(next.last.code))
+          setDetailsOpen(true);
         setMessage(outcome.message);
       }
       if (!autoScanned.current) {
@@ -184,10 +222,11 @@ export function ModelsPanel({
         goneRef.current ||
         ended.current !== before ||
         acted.current !== actedBefore
-      ) {
+      )
         return;
-      }
-      setMessage(modelMessage((error as Error).message));
+      const code = (error as Error).message;
+      if (errorSuggestsImport(code)) setDetailsOpen(true);
+      setMessage(modelMessage(code));
     }
   }, [applyStatus, startScan]);
 
@@ -211,9 +250,10 @@ export function ModelsPanel({
           setProgress(null);
           toldModelEnds.tell(done);
           const next = done.result ? withKnownDamage(done.result, false) : null;
-          // A found file that cannot be used is dropped: "Tải về" is the way on again.
+          // A found file that cannot be used is dropped: "Tải AI về" is the way on again.
           const outcome = doneOutcome(done, next, wasFoundImport());
           if (outcome.dropFound) setFound([]);
+          if (!done.ok && errorSuggestsImport(done.code)) setDetailsOpen(true);
           setMessage(outcome.message);
           if (next) applyStatus(next);
           else void refresh();
@@ -277,12 +317,33 @@ export function ModelsPanel({
       const next = withKnownDamage(await modelsClient.status(true), true);
       if (goneRef.current) return;
       applyStatus(next);
+      if (next.models.some((m) => m.state === "damaged")) setDetailsOpen(true);
       setMessage(verifiedMessage(next));
     } catch (error) {
       if (goneRef.current) return;
-      setMessage(modelMessage((error as Error).message));
+      const code = (error as Error).message;
+      if (errorSuggestsImport(code)) setDetailsOpen(true);
+      setMessage(modelMessage(code));
     } finally {
       if (!goneRef.current) setChecking(false);
+    }
+  }
+
+  async function pickFolder() {
+    setPicking(true);
+    try {
+      const picked = await modelsClient.pickFolder(
+        "Chọn thư mục chứa mô hình AI",
+      );
+      if (goneRef.current) return;
+      if (picked) {
+        setFolder(picked);
+        setMessage("");
+      }
+    } catch {
+      if (!goneRef.current) setMessage(FOLDER_PICK_ERROR);
+    } finally {
+      if (!goneRef.current) setPicking(false);
     }
   }
 
@@ -311,6 +372,7 @@ export function ModelsPanel({
         busyRef.current = false;
         setBusy(false);
       }
+      if (errorSuggestsImport(code)) setDetailsOpen(true);
       setMessage(modelMessage(code));
     }
   }
@@ -323,6 +385,10 @@ export function ModelsPanel({
         ),
       )
     : [];
+  const foundCoversAll =
+    missingCount > 0 &&
+    damagedCount === 0 &&
+    usableFound.length >= missingCount;
 
   const folderCount = scanProgress
     ? scanProgress.folders.toLocaleString("vi-VN")
@@ -347,15 +413,8 @@ export function ModelsPanel({
 
         <CardContent className="space-y-4">
           <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-            Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng
-            khoảng 5,6 GB: tải từ Hugging Face đúng phiên bản đã kiểm, hoặc nhập
-            từ USB có thư mục{" "}
-            <code className="rounded-[var(--radius-badge)] bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              CV-Manager-models
-            </code>{" "}
-            chép từ một máy khác. Đã có sẵn trên máy (ví dụ tải bằng LM Studio)
-            thì bấm quét để dùng lại, khỏi tải. Quét máy chỉ đọc tên và kích
-            thước tệp, không mở nội dung tệp.
+            AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau
+            đó chạy ngay trên máy, không cần mạng.
           </p>
 
           {status && (
@@ -365,43 +424,20 @@ export function ModelsPanel({
                   item.state === "missing"
                     ? foundByRole.get(item.role)
                     : undefined;
-                const badgeVariant =
-                  item.state === "ready"
-                    ? "success"
-                    : item.state === "damaged"
-                      ? "destructive"
-                      : hit
-                        ? "accent"
-                        : item.partial_bytes > 0
-                          ? "warning"
-                          : "secondary";
                 return (
                   <li
                     key={item.role}
-                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <strong className="block text-sm font-semibold text-foreground">
-                          {roleLabel(item.role)}
-                        </strong>
-                        <span className="block break-words text-xs text-muted-foreground tabular-nums">
-                          {gigabytes(item.bytes)} · giấy phép {item.license} (
-                          {item.repo})
-                        </span>
-                      </div>
-                      <Badge variant={badgeVariant}>
-                        {item.state === "ready" && (
-                          <IconCheck aria-hidden="true" />
-                        )}
-                        {stateLabel(item, Boolean(hit))}
-                      </Badge>
-                    </div>
-                    {hit && (
-                      <code className="block break-all rounded-[var(--radius-badge)] bg-card px-2.5 py-1.5 font-sans text-xs text-foreground">
-                        {hit.path}
-                      </code>
-                    )}
+                    <strong className="text-sm font-semibold text-foreground">
+                      {roleLabel(item.role)}
+                    </strong>
+                    <Badge variant={badgeForModel(item, Boolean(hit))}>
+                      {item.state === "ready" && (
+                        <IconCheck aria-hidden="true" />
+                      )}
+                      {stateLabel(item, Boolean(hit))}
+                    </Badge>
                   </li>
                 );
               })}
@@ -465,7 +501,7 @@ export function ModelsPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {usableFound.length > 0 && (
+            {foundCoversAll ? (
               <Button
                 type="button"
                 variant="default"
@@ -476,20 +512,38 @@ export function ModelsPanel({
               >
                 Dùng bản có trên máy
               </Button>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={busy || checking || !status}
+                  onClick={() => {
+                    void begin(() => modelsClient.download());
+                  }}
+                >
+                  Tải AI về
+                  {status && !allReady
+                    ? ` (${gigabytes(remainingBytes(status))})`
+                    : ""}
+                </Button>
+                {usableFound.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || checking || !status}
+                    onClick={() => {
+                      void begin(
+                        () => modelsClient.importFiles(usableFound),
+                        true,
+                      );
+                    }}
+                  >
+                    Dùng bản có trên máy
+                  </Button>
+                )}
+              </>
             )}
-            <Button
-              type="button"
-              variant={usableFound.length > 0 ? "outline" : "default"}
-              disabled={busy || checking || !status}
-              onClick={() => {
-                void begin(() => modelsClient.download());
-              }}
-            >
-              Tải về
-              {status && !allReady
-                ? ` (${gigabytes(remainingBytes(status))})`
-                : ""}
-            </Button>
             {busy && (
               <Button
                 type="button"
@@ -501,62 +555,42 @@ export function ModelsPanel({
                 Dừng
               </Button>
             )}
-            {(missingCount > 0 || scanning) && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || checking}
-                onClick={() => {
-                  if (scanning) {
-                    acted.current += 1;
-                    userCancelledScan.current = true;
-                    void modelsClient.cancelScan().catch(() => undefined);
-                  } else {
-                    void startScan();
-                  }
-                }}
-              >
-                {scanning ? "Dừng quét" : "Quét máy tìm mô hình"}
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || checking || scanning || !status}
-              onClick={() => {
-                void check();
-              }}
-            >
-              Kiểm tra tệp
-            </Button>
           </div>
 
-          <div className="space-y-2 border-t border-border pt-4">
-            <Label htmlFor={`${id}-folder`}>Nhập từ thư mục</Label>
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <Input
-                id={`${id}-folder`}
-                className="flex-1"
-                value={folder}
-                placeholder="Ví dụ: E:\CV-Manager-models"
-                spellCheck={false}
-                disabled={busy}
-                onChange={(event) => {
-                  setFolder(event.target.value);
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy || checking || folder.trim() === ""}
-                onClick={() => {
-                  void begin(() => modelsClient.importFrom(folder.trim()));
-                }}
-              >
-                Nhập
-              </Button>
-            </div>
-          </div>
+          <ModelsDetailsFold
+            id={id}
+            open={detailsOpen}
+            onToggle={() => {
+              setDetailsOpen((open) => !open);
+            }}
+            status={status}
+            foundByRole={foundByRole}
+            missingCount={missingCount}
+            busy={busy}
+            checking={checking}
+            scanning={scanning}
+            picking={picking}
+            folder={folder}
+            onFolderChange={setFolder}
+            onPickFolder={() => {
+              void pickFolder();
+            }}
+            onImportFolder={() => {
+              void begin(() => modelsClient.importFrom(folder.trim()));
+            }}
+            onToggleScan={() => {
+              if (scanning) {
+                acted.current += 1;
+                userCancelledScan.current = true;
+                void modelsClient.cancelScan().catch(() => undefined);
+              } else {
+                void startScan();
+              }
+            }}
+            onCheck={() => {
+              void check();
+            }}
+          />
         </CardContent>
       </Card>
     </section>

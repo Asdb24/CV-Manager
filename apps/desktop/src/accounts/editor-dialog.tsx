@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@cv/ui/components/ui/select";
+import { isKnownLoginPattern } from "../companies/access";
 import { staffRoleLabel } from "../format";
 import { AccessNotice } from "./access-notice";
 import type {
@@ -110,7 +111,9 @@ export function validateAccountForm(
       !loginMatches
     ) {
       return {
-        formError: `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
+        formError: isKnownLoginPattern(c.login_pattern)
+          ? "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số."
+          : `Tên đăng nhập cần từ ${String(c.login_min_characters)} đến ${String(c.login_max_characters)} ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.`,
       };
     }
     const count = Array.from(password).length;
@@ -238,7 +241,10 @@ export function AccountEditorDialog({
             aria-describedby={`${id}-login-help`}
             onChange={(event) => {
               if (editor.kind === "create") {
-                onEditorChange({ ...editor, login: event.target.value });
+                onEditorChange({
+                  ...editor,
+                  login: event.target.value.toLowerCase(),
+                });
               }
             }}
           />
@@ -247,7 +253,7 @@ export function AccountEditorDialog({
             className="m-0 text-xs text-muted-foreground"
           >
             {editor.kind === "create"
-              ? `Từ ${String(access.constraints.login_min_characters)} đến ${String(access.constraints.login_max_characters)} ký tự, theo định dạng tên đăng nhập của công ty dịch vụ tuyển dụng.`
+              ? "Viết liền, chữ thường không dấu. Ví dụ: lan.nguyen"
               : "Tên đăng nhập không thể thay đổi."}
           </p>
         </div>
@@ -280,9 +286,7 @@ export function AccountEditorDialog({
             id={`${id}-display-help`}
             className="m-0 text-xs text-muted-foreground"
           >
-            Tối đa 80 ký tự. Hiện trên nút tài khoản, mục Cài đặt, quản lý tài
-            khoản và hộp thoại Nhắn cho nhân viên; các mục khác vẫn hiện tên
-            đăng nhập. Để trống thì hiện tên đăng nhập.
+            Tên đồng nghiệp nhìn thấy. Để trống thì dùng tên đăng nhập.
           </p>
           {/* Always in the page: the problem is announced when the field is left,
               never while typing. */}
@@ -345,8 +349,8 @@ export function AccountEditorDialog({
               className="m-0 text-xs text-muted-foreground"
             >
               Từ {access.constraints.password_min_characters} đến{" "}
-              {access.constraints.password_max_characters} ký tự theo chính sách
-              hiện tại.
+              {access.constraints.password_max_characters} ký tự. Bạn tự báo mật
+              khẩu này cho nhân viên.
             </p>
             <div>
               <Button
@@ -415,10 +419,7 @@ export function AccountEditorDialog({
                 Đổi vai trò hoặc trạng thái sẽ đóng mọi phiên của người này; đổi
                 tên hiển thị thì không.
               </p>
-              <p className="m-0">
-                Đang sửa phiên bản {editor.base.revision}. Quyền quản lý được
-                kiểm tra lại khi lưu.
-              </p>
+              <p className="m-0">Quyền quản lý được kiểm tra lại khi lưu.</p>
             </div>
           </div>
         )}

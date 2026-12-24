@@ -158,6 +158,41 @@ fn models_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Resul
     Ok(())
 }
 
+/// The prompt shown in the Windows folder chooser: falls back to a generic Vietnamese title.
+fn folder_dialog_title(title: Option<&str>) -> String {
+    match title.map(str::trim) {
+        Some(text) if !text.is_empty() => text.to_string(),
+        _ => "Chọn thư mục".to_string(),
+    }
+}
+
+/// Opens the native Windows folder chooser modal to the application window and returns the
+/// chosen path, or None when cancelled. Only the application window may ask.
+#[tauri::command]
+async fn pick_folder(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    shell.paths_for(&window, "FOLDER")?;
+    let owner = window.hwnd().map_or(0, |handle| handle.0 as isize);
+    let prompt = folder_dialog_title(title.as_deref());
+    // Off the async runtime's threads: the dialog waits for the person on the main thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        app.run_on_main_thread(move || {
+            let _ = sender.send(native::pick_folder(owner, &prompt));
+        })
+        .map_err(|_| "FOLDER_UNAVAILABLE".to_string())?;
+        receiver
+            .recv()
+            .map_err(|_| "FOLDER_UNAVAILABLE".to_string())
+    })
+    .await
+    .map_err(|_| "FOLDER_UNAVAILABLE".to_string())?
+}
+
 /// The one-time authority for the first-run screen. Only the application window may ask,
 /// and only an installed copy without an administrator gets one.
 #[tauri::command]
@@ -403,6 +438,7 @@ fn main() {
         .manage(Shell::default())
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
+            pick_folder,
             models_status,
             models_scan,
             models_scan_cancel,
@@ -578,5 +614,15 @@ mod tests {
         let rolled_back = startup_restore_notice(Restored::RolledBack);
         assert!(rolled_back.contains("đưa dữ liệu cũ về"));
         assert!(rolled_back.contains("chưa khôi phục"));
+    }
+
+    #[test]
+    fn folder_dialog_title_trims_or_falls_back() {
+        assert_eq!(super::folder_dialog_title(None), "Chọn thư mục");
+        assert_eq!(super::folder_dialog_title(Some("   ")), "Chọn thư mục");
+        assert_eq!(
+            super::folder_dialog_title(Some("  Chọn thư mục lưu  ")),
+            "Chọn thư mục lưu"
+        );
     }
 }

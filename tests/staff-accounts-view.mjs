@@ -542,7 +542,7 @@ test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on
             role: "admin",
             active: true,
             revision: adminRevision,
-            display_name: "Quản trị viên",
+            display_name: `Quản trị viên ${String(adminRevision)}`,
           },
           {
             user_id: recruiterId,
@@ -583,9 +583,10 @@ test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on
   try {
     await view.waitFor(
       () =>
-        view.text().includes("Phiên bản 1") &&
+        view.text().includes("Quản trị viên 1") &&
         view.text().includes("lan.nguyen"),
     );
+    assert.equal(view.text().includes("Phiên bản"), false);
     assert.equal(
       view.find((n) => n.props.role === "alert"),
       null,
@@ -607,7 +608,7 @@ test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on
       view.text().includes("lan.nguyen"),
       "same-scope updateIdentity must keep account list rendered",
     );
-    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    await view.waitFor(() => view.text().includes("Quản trị viên 2"));
     assert.equal(
       view.find((n) => n.props.role === "alert"),
       null,
@@ -756,7 +757,7 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
               role: "admin",
               active: true,
               revision: adminRevision,
-              display_name: "Quản trị viên",
+              display_name: `Quản trị viên ${String(adminRevision)}`,
             },
           ]),
         );
@@ -802,7 +803,7 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
         recheckMs: 60_000,
       });
       try {
-        await view.waitFor(() => view.text().includes("Phiên bản 1"));
+        await view.waitFor(() => view.text().includes("Quản trị viên 1"));
         let arrivedResolve;
         const arrived = new Promise((r) => {
           arrivedResolve = r;
@@ -826,7 +827,7 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
           view.find((n) => n.type === "tbody"),
           null,
         );
-        assert.equal(view.text().includes("Phiên bản 99"), false);
+        assert.equal(view.text().includes("Quản trị viên 99"), false);
       } finally {
         holdAccess = null;
         accessRelease?.();
@@ -846,7 +847,7 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
         recheckMs: 60_000,
       });
       try {
-        await view.waitFor(() => view.text().includes("Phiên bản 5"));
+        await view.waitFor(() => view.text().includes("Quản trị viên 5"));
         assert.equal(
           session.updateIdentity(ticket, {
             ...identity,
@@ -862,7 +863,7 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
           view.find((n) => n.type === "tbody"),
           null,
         );
-        assert.equal(view.text().includes("Phiên bản 5"), false);
+        assert.equal(view.text().includes("Quản trị viên 5"), false);
       } finally {
         view.unmount();
         session.clear();
@@ -880,13 +881,13 @@ test("mounted StaffAccounts handles super-hard races: role loss, delayed stale r
         recheckMs: 60_000,
       });
       try {
-        await view.waitFor(() => view.text().includes("Phiên bản 10"));
+        await view.waitFor(() => view.text().includes("Quản trị viên 10"));
         adminRevision = 11;
         liveIdentity = { ...identity, password_change_required: false };
         session.updateIdentity(ticket, liveIdentity);
         adminRevision = 12;
         session.updateIdentity(ticket, liveIdentity);
-        await view.waitFor(() => view.text().includes("Phiên bản 12"));
+        await view.waitFor(() => view.text().includes("Quản trị viên 12"));
         assert.equal(
           view.find((n) => n.props.role === "alert"),
           null,
@@ -991,7 +992,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
               role: "admin",
               active: true,
               revision: adminRevision,
-              display_name: "Quản trị viên",
+              display_name: `Quản trị viên ${String(adminRevision)}`,
             },
             {
               user_id: recruiter1,
@@ -1052,6 +1053,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
   });
   try {
     await view.waitFor(() => view.text().includes("lan.nguyen"));
+    assert.ok(view.text().includes("Đang hiện 2 tài khoản, còn nữa"));
     // Load page 2 via pagination button.
     const loadMoreBtn = view.find(
       (n) => n.type === "button" && n.text() === "Tải thêm tài khoản",
@@ -1059,6 +1061,14 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
     assert.equal(loadMoreBtn.props.disabled, false);
     loadMoreBtn.props.onClick();
     await view.waitFor(() => view.text().includes("minh.tran"));
+    assert.ok(view.text().includes("Có 3 tài khoản"));
+    assert.equal(
+      view.find(
+        (n) => n.type === "button" && n.text() === "Tải thêm tài khoản",
+      ),
+      null,
+      "Tải thêm tài khoản must not render when more is false",
+    );
 
     // 1. Open Edit dialog with unsaved displayName draft, trigger same-scope updateIdentity.
     const editBtn = view.find(
@@ -1074,7 +1084,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
 
     adminRevision = 2;
     assert.equal(session.updateIdentity(ticket, { ...identity }), true);
-    await view.waitFor(() => view.text().includes("Phiên bản 2"));
+    await view.waitFor(() => view.text().includes("Quản trị viên 2"));
     assert.equal(
       view.find((n) => n.props.role === "alert"),
       null,
@@ -1110,7 +1120,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
 
     adminRevision = 3;
     assert.equal(session.updateIdentity(ticket, { ...identity }), true);
-    await view.waitFor(() => view.text().includes("Phiên bản 3"));
+    await view.waitFor(() => view.text().includes("Quản trị viên 3"));
     assert.equal(
       view.find((n) => n.props.role === "alert"),
       null,
@@ -1141,7 +1151,7 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
     );
     adminRevision = 4;
     assert.equal(session.updateIdentity(ticket, { ...identity }), true);
-    await view.waitFor(() => view.text().includes("Phiên bản 4"));
+    await view.waitFor(() => view.text().includes("Quản trị viên 4"));
     assert.equal(
       view.find((n) => n.props.role === "alert"),
       null,
@@ -1254,11 +1264,11 @@ test("L14: AccountEditorDialog display-name help accurately names where display_
       false,
       "help text must not falsely claim display_name appears everywhere",
     );
-    assert.match(text, /nút tài khoản/u);
-    assert.match(text, /Cài đặt/u);
-    assert.match(text, /quản lý tài khoản/u);
-    assert.match(text, /Nhắn cho nhân viên/u);
-    assert.match(text, /tên đăng nhập/u);
+    assert.ok(
+      text.includes(
+        "Tên đồng nghiệp nhìn thấy. Để trống thì dùng tên đăng nhập.",
+      ),
+    );
   } finally {
     view.unmount();
   }
@@ -1664,9 +1674,7 @@ test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and 
 
     accessMode = "no-manage";
     globalThis.window.dispatchEvent({ type: "focus" });
-    await view.waitFor(() =>
-      view.text().includes("Bạn chưa có quyền quản lý tài khoản nhân viên"),
-    );
+    await view.waitFor(() => view.tree().length === 0);
     assert.equal(
       view.find((n) => n.props.role === "dialog"),
       null,
@@ -1674,6 +1682,10 @@ test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and 
     assert.equal(
       view.find((n) => n.type === "tbody"),
       null,
+    );
+    assert.equal(
+      view.text().includes("Bạn chưa có quyền quản lý tài khoản nhân viên"),
+      false,
     );
   } finally {
     view.unmount();
@@ -2051,8 +2063,10 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       await view.waitFor(
         () =>
           view.text().includes("Đang mở") &&
-          view.text().includes("Thu hồi phiên"),
+          view.text().includes("Đăng xuất lần này"),
       );
+      assert.ok(view.text().includes("Các lần đăng nhập của Nguyễn Lan"));
+      assert.ok(view.text().includes("Đăng xuất khỏi mọi nơi"));
       assert.equal(
         sessionGetCalls,
         1,
@@ -2069,7 +2083,7 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       holdRevoke = { arrived: revokeArrivedResolve, promise: revokeRelease };
 
       const revokeBtn = view.find(
-        (n) => n.type === "button" && n.text() === "Thu hồi phiên",
+        (n) => n.type === "button" && n.text() === "Đăng xuất lần này",
       );
       assert.ok(revokeBtn);
       revokeBtn.props.onClick();
@@ -2096,7 +2110,9 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       );
       assert.equal(view.text().includes("Đang mở"), false);
       assert.equal(
-        view.find((n) => n.type === "button" && n.text() === "Thu hồi phiên"),
+        view.find(
+          (n) => n.type === "button" && n.text() === "Đăng xuất lần này",
+        ),
         null,
       );
       assert.ok(view.text().includes("Đã thu hồi phiên."));
@@ -2120,6 +2136,250 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       blockedView.unmount();
     }
   } finally {
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("N1: create account dialog lower-cases login, defaults role to recruiter, validates known patterns clearly, and shows local sign-in success copy", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const { AccountEditorDialog, validateAccountForm } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const { LOGIN_NAME_PATTERN, STAFF_LOGIN_PATTERN } = loadTsxModule(
+    "apps/desktop/src/companies/access.ts",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "quantri",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const makeMeta = (login_pattern) => ({
+    identity,
+    permissions: ["staff.manage"],
+    assignable_roles: [
+      { value: "admin", label: "Quản trị viên" },
+      { value: "recruiter", label: "Nhân viên tuyển dụng" },
+    ],
+    constraints: {
+      password_min_characters: 15,
+      password_max_characters: 128,
+      login_min_characters: 1,
+      login_max_characters: 64,
+      login_pattern,
+      page_size: 50,
+      staff_limit: 200,
+    },
+  });
+
+  // Known patterns (both /staff/v1/access pattern and LOGIN_NAME_PATTERN.source) show the clear Vietnamese rule.
+  for (const pattern of [STAFF_LOGIN_PATTERN, LOGIN_NAME_PATTERN.source]) {
+    const err = validateAccountForm(
+      {
+        kind: "create",
+        login: "Nguyễn Lan",
+        role: "recruiter",
+        displayName: "",
+      },
+      makeMeta(pattern),
+      "SYNTHETIC mật khẩu dài 15",
+      false,
+    );
+    assert.equal(
+      err?.formError,
+      "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số.",
+    );
+  }
+  // Any unknown server pattern keeps the previous message.
+  const customErr = validateAccountForm(
+    { kind: "create", login: "Lan.1", role: "recruiter", displayName: "" },
+    makeMeta("^[a-z]+$"),
+    "SYNTHETIC mật khẩu dài 15",
+    false,
+  );
+  assert.equal(
+    customErr?.formError,
+    "Tên đăng nhập cần từ 1 đến 64 ký tự và đúng định dạng do công ty dịch vụ tuyển dụng quy định.",
+  );
+
+  // Edit mode removes "Đang sửa phiên bản …" while keeping the rights check note.
+  const noop = () => {};
+  const editView = mount(AccountEditorDialog, {
+    editor: {
+      kind: "edit",
+      base: {
+        user_id: randomUUID(),
+        login_name: "lan.nguyen",
+        display_name: "Nguyễn Lan",
+        role: "recruiter",
+        active: true,
+        revision: 4,
+      },
+      role: "recruiter",
+      active: true,
+      displayName: "Nguyễn Lan",
+    },
+    access: makeMeta(STAFF_LOGIN_PATTERN),
+    own: false,
+    locked: false,
+    blocked: false,
+    stale: false,
+    password: "",
+    visible: false,
+    nameProblem: "",
+    formError: "",
+    conflict: false,
+    confirmedDisable: false,
+    command: null,
+    reading: false,
+    error: "",
+    more: false,
+    latest: undefined,
+    onEditorChange: noop,
+    onPasswordChange: noop,
+    onToggleVisible: noop,
+    onNameProblemChange: noop,
+    onConfirmedDisableChange: noop,
+    onSubmit: noop,
+    onRetryCommand: noop,
+    onReloadList: noop,
+    onLoadMore: noop,
+    onUseLatest: noop,
+    onClose: noop,
+  });
+  try {
+    assert.equal(editView.text().includes("Đang sửa phiên bản"), false);
+    assert.ok(
+      editView.text().includes("Quyền quản lý được kiểm tra lại khi lưu."),
+    );
+  } finally {
+    editView.unmount();
+  }
+
+  // Mounted create flow: defaults role to recruiter, lower-cases login, shows updated help & create success text.
+  const createdBodies = [];
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk) => {
+      raw += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      if (request.method === "GET" && request.url === "/staff/v1/access") {
+        response.end(JSON.stringify(makeMeta(STAFF_LOGIN_PATTERN)));
+        return;
+      }
+      if (request.method === "GET" && request.url === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: "quantri",
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị",
+            },
+          ]),
+        );
+        return;
+      }
+      if (request.method === "POST" && request.url === "/staff/v1/users") {
+        const body = JSON.parse(raw);
+        createdBodies.push(body);
+        response.end(
+          JSON.stringify({
+            user_id: randomUUID(),
+            login_name: body.login_name,
+            role: body.role,
+            active: true,
+            revision: 1,
+            display_name: body.display_name ?? null,
+          }),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-n1-create",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), { token: "synthetic-n1", identity }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("quantri"));
+    view
+      .find((n) => n.type === "button" && n.text() === "Thêm tài khoản")
+      .props.onClick();
+    await view.flush();
+
+    const dialogText = view.text();
+    assert.ok(
+      dialogText.includes("Viết liền, chữ thường không dấu. Ví dụ: lan.nguyen"),
+    );
+    assert.ok(
+      dialogText.includes(
+        "Tên đồng nghiệp nhìn thấy. Để trống thì dùng tên đăng nhập.",
+      ),
+    );
+    assert.ok(
+      dialogText.includes(
+        "Từ 15 đến 128 ký tự. Bạn tự báo mật khẩu này cho nhân viên.",
+      ),
+    );
+
+    // Typed uppercase login is automatically lower-cased; role defaults to recruiter without touching the select.
+    view
+      .findAll((n) => n.type === "input")[0]
+      .props.onChange({ target: { value: "Lan.Nguyen" } });
+    view
+      .findAll((n) => n.type === "input")[2]
+      .props.onChange({ target: { value: "SYNTHETIC mật khẩu mới 15" } });
+    await view.flush();
+    assert.equal(
+      view.findAll((n) => n.type === "input")[0].props.value,
+      "lan.nguyen",
+    );
+
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng tên và mật khẩu vừa đặt.",
+        ),
+    );
+    assert.deepEqual(createdBodies, [
+      {
+        display_name: null,
+        login_name: "lan.nguyen",
+        role: "recruiter",
+        password: "SYNTHETIC mật khẩu mới 15",
+      },
+    ]);
+  } finally {
+    view.unmount();
     session.clear();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

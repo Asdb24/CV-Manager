@@ -41,6 +41,54 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
   );
   const [running, setRunning] = useState(false);
   const [made, setMade] = useState(false);
+  const standalone = access.configuration.profile === "standalone";
+
+  if (standalone && !failed) return null;
+  if (standalone) {
+    return (
+      <section data-cv-screen="" aria-labelledby="default-policies">
+        <Card>
+          <CardHeader>
+            <h2
+              id="default-policies"
+              className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground"
+            >
+              <IconShieldCheck
+                className="size-4 text-[var(--brand-text)]"
+                aria-hidden="true"
+              />
+              Chính sách riêng tư mặc định
+            </h2>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+            >
+              Chưa tạo được chính sách mặc định, nên chưa thêm được ứng viên.
+              Thử lại.
+            </p>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={running}
+                onClick={() => {
+                  setRunning(true);
+                  void access.ensureDefaultPolicies().then((ok) => {
+                    setMade(ok);
+                    setRunning(false);
+                  });
+                }}
+              >
+                {running ? "Đang tạo…" : "Thử lại"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+    );
+  }
 
   return (
     <section data-cv-screen="" aria-labelledby="default-policies">

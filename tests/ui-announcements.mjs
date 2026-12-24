@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -334,7 +335,7 @@ test("AnnouncementsWorkspaceView renders staff, admin, states, receipts/actions 
     hasMore: false,
     loadingMore: false,
     markingId: null,
-    compose: { title: "", body: "", submitting: false, error: "" },
+    compose: { title: "Tin bị chặn", body: "", submitting: false, error: "" },
   });
   assert.match(blockedAdminHtml, /Mất kết nối máy chủ/u);
 
@@ -383,11 +384,12 @@ test("AnnouncementsWorkspaceView renders staff, admin, states, receipts/actions 
     markingId: null,
     compose: { title: "", body: "", submitting: false, error: "" },
   });
-  assert.match(
+  assert.match(emptyComposeHtml, /Đăng thông báo mới/u);
+  assert.match(emptyComposeHtml, /aria-expanded="false"/u);
+  assert.doesNotMatch(
     emptyComposeHtml,
     /Nhập tiêu đề và nội dung để đăng thông báo\./u,
   );
-  assert.match(emptyComposeHtml, /aria-describedby="/u);
 
   const errorHtml = renderAnnouncements({
     accessState: "ready",
@@ -1613,4 +1615,91 @@ test("an older page asked for during a user refresh is dropped when the fresh fi
   );
   assert.equal(state.hasMore, false);
   ctrl.dispose();
+});
+
+test("N6: AnnouncementsWorkspaceView folds Đăng thông báo mới when empty and opens for draft, error or publish result", async () => {
+  const { AnnouncementsWorkspaceView: MountedAnnouncementsView } =
+    loadTsxModule("apps/desktop/src/announcements/view.tsx");
+  const baseProps = {
+    accessState: "ready",
+    canManage: true,
+    includeArchived: false,
+    blocked: false,
+    listState: "ready",
+    listError: "",
+    items: [],
+    hasMore: false,
+    loadingMore: false,
+    markingId: null,
+    compose: { title: "", body: "", submitting: false, error: "" },
+    publishStatus: undefined,
+    publishStatusNonce: 0,
+  };
+  const view = mount(MountedAnnouncementsView, baseProps);
+  try {
+    const toggle = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Đăng thông báo mới"),
+      );
+    assert.equal(toggle()?.props["aria-expanded"], false);
+    assert.equal(
+      view.find((n) => n.type === "textarea"),
+      null,
+    );
+
+    // Clicking opens the fold and shows the empty-field hint and aria-describedby.
+    toggle().props.onClick();
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], true);
+    assert.ok(view.find((n) => n.type === "textarea"));
+    assert.ok(
+      view.text().includes("Nhập tiêu đề và nội dung để đăng thông báo."),
+    );
+    const submitBtn = view.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(submitBtn?.props["aria-describedby"]);
+
+    // Closing works when empty.
+    toggle().props.onClick();
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], false);
+
+    // An error auto-opens the fold so the error is visible.
+    view.rerender({
+      ...baseProps,
+      compose: {
+        title: "",
+        body: "",
+        submitting: false,
+        error: "Chưa đăng được thông báo.",
+      },
+    });
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], true);
+    assert.ok(view.text().includes("Chưa đăng được thông báo."));
+
+    // Closing and receiving a publishStatus auto-opens it, and publishStatus stays visible even if folded later.
+    view.rerender(baseProps);
+    await view.flush();
+    toggle().props.onClick();
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], false);
+
+    view.rerender({
+      ...baseProps,
+      publishStatus: "Đã đăng thông báo.",
+      publishStatusNonce: 1,
+    });
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], true);
+    assert.ok(view.text().includes("Đã đăng thông báo."));
+
+    toggle().props.onClick();
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], false);
+    assert.ok(view.text().includes("Đã đăng thông báo."));
+  } finally {
+    view.unmount();
+  }
 });

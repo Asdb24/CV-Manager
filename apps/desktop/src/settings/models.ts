@@ -1,7 +1,12 @@
 // The AI model pack of an installed copy, as the settings screen shows it. The work is done by
 // the desktop shell (src-tauri/src/models.rs) and the standalone runtime; this file only calls
 // the shell and words what it answers.
-import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import {
+  listenJob,
+  pickShellFolder,
+  shellAvailable,
+  shellCaller,
+} from "./shell-bridge";
 import { ToldEnds, type JobEnd } from "./told-ends";
 
 export type ModelState = "ready" | "missing" | "damaged";
@@ -87,6 +92,7 @@ export const modelsClient = {
   },
   download: () => call<null>("models_download"),
   cancel: () => call<null>("models_cancel"),
+  pickFolder: (title?: string) => pickShellFolder(title),
   listen: (
     onProgress: (progress: ModelsProgress) => void,
     onDone: (done: ModelsDone) => void,
@@ -116,12 +122,34 @@ export const modelsClient = {
 };
 
 const ROLES: Readonly<Record<string, string>> = {
-  ai1: "AI 1 · trích dẫn và giải thích (Qwen3.5 4B)",
-  ai2: "AI 2 · đề xuất mức 1–5 (LiquidAI d1 3B)",
+  ai1: "AI đọc CV",
+  ai2: "AI đề xuất điểm",
+};
+
+const MODEL_NAMES: Readonly<Record<string, string>> = {
+  ai1: "Qwen3.5 4B",
+  ai2: "LiquidAI d1 3B",
 };
 
 export function roleLabel(role: string): string {
   return ROLES[role] ?? role;
+}
+
+export function modelDisplayName(role: string): string | null {
+  return MODEL_NAMES[role] ?? null;
+}
+
+const IMPORT_ERROR_CODES = new Set([
+  "MODEL_NOT_AVAILABLE",
+  "MODEL_SOURCE_INVALID",
+  "MODEL_SOURCE_NOT_FOUND",
+  "MODEL_SOURCE_WRONG_SIZE",
+  "MODEL_SOURCE_UNREADABLE",
+]);
+
+/** Whether this error code tells the person to import a model pack from a folder or USB. */
+export function errorSuggestsImport(code: string | null): boolean {
+  return code !== null && IMPORT_ERROR_CODES.has(code);
 }
 
 /** Bytes as gigabytes with a Vietnamese decimal comma: 2740937888 → "2,74 GB". */
@@ -220,7 +248,7 @@ export function doneMessage(status: ModelsStatus | null): string {
   const left = status?.models.filter((item) => item.state !== "ready") ?? [];
   if (left.length === 0)
     return "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây).";
-  return `Đã đưa vào phần mềm. AI cần đủ hai mô hình, còn thiếu ${String(left.length)}: bấm “Tải về” hoặc nhập từ thư mục.`;
+  return `Đã đưa vào phần mềm. AI cần đủ hai mô hình, còn thiếu ${String(left.length)}: bấm “Tải AI về” hoặc nhập từ thư mục.`;
 }
 
 /**
@@ -256,7 +284,7 @@ export function scanMessage(found: number, lacking: number): string {
 export function verifiedMessage(status: ModelsStatus): string {
   const damaged = status.models.filter((item) => item.state === "damaged");
   if (damaged.length > 0)
-    return `Có ${String(damaged.length)} tệp hỏng. Hãy bấm “Tải về” hoặc nhập lại từ USB để thay.`;
+    return `Có ${String(damaged.length)} tệp hỏng. Hãy bấm “Tải AI về” hoặc nhập lại từ USB để thay.`;
   if (status.models.every((item) => item.state === "ready"))
     return "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra.";
   return "Còn thiếu tệp mô hình.";
@@ -277,7 +305,7 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_NOT_AVAILABLE:
     "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác.",
   MODEL_DOWNLOAD_FAILED:
-    "Mất kết nối khi tải. Bấm “Tải về” để tải tiếp từ chỗ đã dừng.",
+    "Mất kết nối khi tải. Bấm “Tải AI về” để tải tiếp từ chỗ đã dừng.",
   MODEL_DIGEST_MISMATCH:
     "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại.",
   MODEL_REDIRECT_REFUSED:

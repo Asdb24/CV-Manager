@@ -442,7 +442,9 @@ function Shell() {
       statusLabel={
         snapshot.identity && passwordChangeRequired
           ? `Đổi mật khẩu cho ${staffLabel(snapshot.identity)}`
-          : undefined
+          : snapshot.state === "setup"
+            ? "Thiết lập lần đầu"
+            : undefined
       }
       role={role}
       connection={connection}
@@ -451,7 +453,7 @@ function Shell() {
         developmentBuild
           ? "Bản chạy thử · dữ liệu giả định"
           : // Every configuration is synthetic-only (settings.py), the installed copy too.
-            "Chỉ dùng dữ liệu tổng hợp"
+            "Bản thử: chỉ nhập dữ liệu giả"
       }
       navGroups={navGroups}
       searchHits={searchHits}
