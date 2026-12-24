@@ -236,7 +236,18 @@ async function edit(page: Page, email: string) {
     .check();
 }
 
+async function openPolicies(page: Page) {
+  const toggle = page.getByRole("button", {
+    name: "Xem hoặc đổi chính sách",
+    exact: true,
+  });
+  if (await toggle.isVisible()) {
+    await toggle.click();
+  }
+}
+
 async function loadAllPolicies(page: Page) {
+  await openPolicies(page);
   const more = page.getByRole("button", {
     name: "Chính sách tiếp",
     exact: true,
@@ -305,7 +316,7 @@ async function pickPoliciesAndSourceKind(page: Page, container: Locator) {
     await pickComboOption(
       page,
       container.getByRole("combobox", { name: label, exact: true }),
-      `${policy.version} · ${policy.description}`,
+      `${policy.description} · ${policy.version}`,
     );
   }
   await pickComboOption(
@@ -331,7 +342,7 @@ async function assertCandidateDialogLayout(page: Page) {
     if (!policy) throw new Error("ACTUAL_SELECTED_LAYOUT_POLICY_REQUIRED");
     const select = dialog.getByRole("combobox", { name: label, exact: true });
     await expect(select).toHaveText(
-      `${policy.version} · ${policy.description}`,
+      `${policy.description} · ${policy.version}`,
     );
     const describedBy = await select.getAttribute("aria-describedby");
     const hintId = describedBy

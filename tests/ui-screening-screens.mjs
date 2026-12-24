@@ -469,7 +469,6 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       session,
       positionId: "pos-1",
       positionTitle: "Kỹ sư Backend (mẫu)",
-      maxFiles: 20,
       progressIntervalMs: 5000,
       syntheticAttestation: true,
       onClose: noop,
@@ -483,11 +482,21 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   assert.ok(
     intakeHtml.includes("mỗi ứng viên vẫn được ghi nhận đồng ý riêng."),
   );
+  assert.ok(
+    intakeHtml.includes(
+      "AI đọc lần lượt từng CV. Lô nhiều CV có thể mất nhiều giờ; bạn vẫn dùng ứng dụng bình thường trong lúc chờ, chỉ cần đừng tắt ứng dụng.",
+    ),
+  );
+  assert.ok(intakeHtml.includes("Bắt đầu nạp 0 CV"));
+  assert.equal(intakeHtml.includes("tối đa"), false);
 
   const fakeFile = new File(["%PDF-1.4"], "cv-mau.pdf", {
     type: "application/pdf",
   });
-  const confirmRow = {
+  const readyFile = new File(["%PDF-1.4"], "cv-du.pdf", {
+    type: "application/pdf",
+  });
+  const confirmFixRow = {
     ...draftRow(
       "row-1",
       fakeFile,
@@ -496,6 +505,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       null,
     ),
     check: "done",
+    group: "fix",
     matches: [
       {
         id: "cand-existing",
@@ -506,20 +516,38 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       },
     ],
   };
+  const confirmReadyRow = {
+    ...draftRow(
+      "row-2",
+      readyFile,
+      { display_name: "Nguyễn Đủ", email: "du@example.com", phone: "" },
+      null,
+      null,
+    ),
+    check: "done",
+    group: "ready",
+    matches: [],
+  };
   const confirmHtml = render(
     h(ConfirmTable, {
-      rows: [confirmRow],
+      rows: [confirmFixRow, confirmReadyRow],
       disabled: false,
       onPerson: noop,
       onChoice: noop,
       onRecheck: noop,
+      onReuseAll: noop,
       onRemove: noop,
     }),
   );
+  assert.ok(confirmHtml.includes("Cần xử lý (1)"));
+  assert.ok(confirmHtml.includes("Đã đủ thông tin (1)"));
+  assert.ok(confirmHtml.includes('data-ready-toggle=""'));
+  assert.ok(confirmHtml.includes('aria-expanded="false"'));
   assert.ok(confirmHtml.includes("cv-mau.pdf"));
+  assert.equal(confirmHtml.includes("cv-du.pdf"), false);
   assert.ok(confirmHtml.includes('role="alert"'));
   assert.ok(confirmHtml.includes('role="combobox"'));
-  assert.ok(confirmHtml.includes('data-remove-row="row-1"'));
+  assert.ok(confirmHtml.includes('data-row-control="remove"'));
 
   const failedIntakeRow = {
     ...intakeRow(
@@ -875,5 +903,474 @@ test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earli
     assert.ok(noRubricView.text().includes("Tiêu chí"));
   } finally {
     noRubricView.unmount();
+  }
+});
+
+test("the error sits on the control that fixes it", () => {
+  const { ConfirmTable: HarnessConfirmTable } = loadTsxModule(
+    "apps/desktop/src/screening/confirm-table.tsx",
+  );
+  const { draftRow: harnessDraftRow } = loadTsxModule(
+    "apps/desktop/src/screening/matching.ts",
+  );
+  const missingContactRow = {
+    ...harnessDraftRow(
+      "row-nocontact",
+      new File(["%PDF-1.4"], "thieu-lien-he.pdf", { type: "application/pdf" }),
+      { display_name: "Nguyễn Văn A", email: "", phone: "" },
+      null,
+      null,
+    ),
+    check: "done",
+    group: "fix",
+    matches: [],
+  };
+  const view = mount(HarnessConfirmTable, {
+    rows: [missingContactRow],
+    disabled: false,
+    onPerson: noop,
+    onChoice: noop,
+    onRecheck: noop,
+    onReuseAll: noop,
+    onRemove: noop,
+  });
+  try {
+    const emailInput = view.find(
+      (n) => n.type === "input" && n.props["data-row-control"] === "email",
+    );
+    const nameInput = view.find(
+      (n) =>
+        n.type === "input" && n.props["data-row-control"] === "display_name",
+    );
+    const alertNode = view.find((n) => n.props.role === "alert");
+    assert.ok(emailInput);
+    assert.ok(nameInput);
+    assert.ok(alertNode);
+    assert.equal(emailInput.props["aria-invalid"], true);
+    assert.equal(emailInput.props["aria-describedby"], alertNode.props.id);
+    assert.equal(nameInput.props["aria-invalid"], undefined);
+    assert.equal(nameInput.props["aria-describedby"], undefined);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("one button reuses every clear match", async () => {
+  const { ConfirmTable: HarnessConfirmTable } = loadTsxModule(
+    "apps/desktop/src/screening/confirm-table.tsx",
+  );
+  const { draftRow: harnessDraftRow } = loadTsxModule(
+    "apps/desktop/src/screening/matching.ts",
+  );
+  const matchRow = (id, name, candId, email) => ({
+    ...harnessDraftRow(
+      id,
+      new File(["%PDF-1.4"], `${id}.pdf`, { type: "application/pdf" }),
+      { display_name: name, email, phone: "" },
+      null,
+      null,
+    ),
+    check: "done",
+    group: "fix",
+    matches: [
+      {
+        id: candId,
+        display_name: name,
+        email,
+        phone: null,
+        revision: 1,
+        scope_id: "scope-1",
+      },
+    ],
+  });
+  const row1 = matchRow("r1", "Nguyễn Một", "cand-1", "mot@example.test");
+  const row2 = matchRow("r2", "Trần Hai", "cand-2", "hai@example.test");
+  let reuseCalls = 0;
+  const baseProps = {
+    disabled: false,
+    onPerson: noop,
+    onChoice: noop,
+    onRecheck: noop,
+    onReuseAll: () => {
+      reuseCalls += 1;
+    },
+    onRemove: noop,
+  };
+  const view = mount(HarnessConfirmTable, { ...baseProps, rows: [row1, row2] });
+  try {
+    const bulkBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.text().trim() === "Dùng ứng viên có sẵn cho 2 CV",
+    );
+    assert.ok(bulkBtn);
+    assert.ok(view.text().includes("Xem 2 ứng viên khớp"));
+    bulkBtn.props.onClick();
+    assert.equal(reuseCalls, 1);
+
+    view.rerender({ ...baseProps, rows: [row1] });
+    await view.flush();
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Dùng ứng viên có sẵn cho"),
+      ),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+function walkHostTree(nodes, visit) {
+  for (const node of nodes) {
+    if (node && typeof node === "object" && Array.isArray(node.children)) {
+      if (visit(node)) return true;
+      if (walkHostTree(node.children, visit)) return true;
+    }
+  }
+  return false;
+}
+
+function findHostIn(rootNode, pred) {
+  let found = null;
+  walkHostTree(rootNode.children, (node) => {
+    if (pred(node)) {
+      found = node;
+      return true;
+    }
+    return false;
+  });
+  return found;
+}
+
+function wireFormSelector(formNode) {
+  formNode.querySelector = (selector) => {
+    const rowControl =
+      /^\[data-draft-row="([^"]+)"\] \[data-row-control="([^"]+)"\]$/u.exec(
+        selector,
+      );
+    if (rowControl) {
+      const row = findHostIn(
+        formNode,
+        (n) => n.props?.["data-draft-row"] === rowControl[1],
+      );
+      return row
+        ? findHostIn(
+            row,
+            (n) => n.props?.["data-row-control"] === rowControl[2],
+          )
+        : null;
+    }
+    if (selector === "[data-ready-toggle]") {
+      return findHostIn(
+        formNode,
+        (n) => n.props?.["data-ready-toggle"] !== undefined,
+      );
+    }
+    if (selector === "[data-choose-files]") {
+      return findHostIn(
+        formNode,
+        (n) => n.props?.["data-choose-files"] !== undefined,
+      );
+    }
+    return null;
+  };
+}
+
+function sampleBatchMetadata() {
+  const kinds = ["source", "consent", "retention", "erasure", "resource"];
+  return {
+    next_after: null,
+    source_kinds: ["staff_entry", "candidate_provided", "referral"],
+    constraints: {
+      name_characters: 120,
+      email_characters: 160,
+      phone_characters: 40,
+      source_characters: 500,
+      reason_characters: 500,
+      search_characters: 120,
+    },
+    policies: kinds.map((kind) => ({
+      id: `pol-${kind}`,
+      kind,
+      version: "v1",
+      description: `Chính sách ${kind}`,
+      owner_role: "agency-admin",
+      expires_at: "2099-01-01T00:00:00Z",
+      source_kinds: ["staff_entry", "candidate_provided", "referral"],
+    })),
+  };
+}
+
+test("dropping 250 files accepts all 250, paginates groups at 50, and Start focuses missing-contact row 120", async () => {
+  const { IntakeDialog: HarnessIntakeDialog } = loadTsxModule(
+    "apps/desktop/src/screening/intake-dialog.tsx",
+  );
+  const { session } = makeSessionAndAccess([
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ]);
+  let holdRechecks = false;
+  let failedCheckCalls = 0;
+  session.client = () => ({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleBatchMetadata(),
+        };
+      }
+      if (apiPath === "/staff/v1/intake/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10 * 1024 * 1024 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        if (holdRechecks) {
+          return new Promise((_resolve, reject) => {
+            options?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("aborted", "AbortError"));
+            });
+          });
+        }
+        failedCheckCalls += 1;
+        return {
+          response: { ok: false, status: 503 },
+          error: { code: "DATABASE_UNAVAILABLE", message: "Tạm lỗi kết nối." },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/intake/preview") {
+        const file = options.bodySerializer();
+        const num = Number(file.name.replace(/\D/gu, ""));
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            display_name: `Ứng viên ${String(num)}`,
+            contacts:
+              num < 120
+                ? [{ kind: "email", value: `u${String(num)}@example.test` }]
+                : [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const files = Array.from({ length: 250 }, (_, index) => {
+    const num = String(index + 1).padStart(3, "0");
+    return new File(["%PDF-1.4"], `cv-${num}.pdf`, { type: "application/pdf" });
+  });
+
+  const view = mount(HarnessIntakeDialog, {
+    session,
+    positionId: "pos-1",
+    positionTitle: "Kỹ sư Backend",
+    progressIntervalMs: 5000,
+    syntheticAttestation: false,
+    onClose: noop,
+    onStarted: noop,
+  });
+  try {
+    await view.waitFor(
+      () => !view.text().includes("Đang tải chính sách ứng viên"),
+    );
+    const picker = view.find(
+      (n) => n.type === "input" && n.props.type === "file",
+    );
+    assert.ok(picker);
+    picker.props.onChange({ target: { files, value: "" } });
+
+    await view.waitFor(
+      () =>
+        failedCheckCalls >= 119 &&
+        view.text().includes("Cần xử lý (250)") &&
+        view.text().includes("Bắt đầu nạp 250 CV") &&
+        !view.text().includes("Đang kiểm tra trùng"),
+      10_000,
+    );
+
+    const draftRows = () =>
+      view.findAll(
+        (n) => n.type === "tr" && n.props["data-draft-row"] !== undefined,
+      );
+    assert.equal(draftRows().length, 50);
+
+    const moreBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Hiện thêm 50 CV",
+    );
+    assert.ok(moreBtn);
+    moreBtn.props.onClick();
+    await view.flush();
+    assert.equal(draftRows().length, 100);
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "Email của cv-120.pdf"),
+      null,
+    );
+
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    wireFormSelector(form);
+
+    holdRechecks = true;
+    form.props.onSubmit({ preventDefault() {} });
+    await view.flush();
+
+    assert.equal(draftRows().length, 150);
+    assert.equal(
+      globalThis.document.activeElement?.props["aria-label"],
+      "Email của cv-120.pdf",
+    );
+    assert.ok(
+      view.text().includes("cv-120.pdf: Nhập email hoặc số điện thoại."),
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("editing row 1 then clicking Bỏ on row 3 removes only row 3", async () => {
+  const { IntakeDialog: HarnessIntakeDialog } = loadTsxModule(
+    "apps/desktop/src/screening/intake-dialog.tsx",
+  );
+  const { session } = makeSessionAndAccess([
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ]);
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleBatchMetadata(),
+        };
+      }
+      if (apiPath === "/staff/v1/intake/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10 * 1024 * 1024 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/intake/preview") {
+        const file = options.bodySerializer();
+        const num = Number(file.name.replace(/\D/gu, ""));
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            display_name: "",
+            contacts: [
+              { kind: "email", value: `u${String(num)}@example.test` },
+            ],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const files = [1, 2, 3].map(
+    (num) =>
+      new File(["%PDF-1.4"], `dong-${String(num)}.pdf`, {
+        type: "application/pdf",
+      }),
+  );
+
+  const view = mount(HarnessIntakeDialog, {
+    session,
+    positionId: "pos-1",
+    positionTitle: "Kỹ sư Backend",
+    progressIntervalMs: 5000,
+    syntheticAttestation: false,
+    onClose: noop,
+    onStarted: noop,
+  });
+  try {
+    await view.waitFor(
+      () => !view.text().includes("Đang tải chính sách ứng viên"),
+    );
+    const picker = view.find(
+      (n) => n.type === "input" && n.props.type === "file",
+    );
+    assert.ok(picker);
+    picker.props.onChange({ target: { files, value: "" } });
+
+    await view.waitFor(
+      () =>
+        view.text().includes("Cần xử lý (3)") &&
+        !view.text().includes("Đang kiểm tra trùng"),
+    );
+
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    wireFormSelector(form);
+    const rows = view.findAll(
+      (n) => n.type === "tr" && n.props["data-draft-row"] !== undefined,
+    );
+    assert.equal(rows.length, 3);
+    const [row1, , row3] = rows;
+    const row1Name = findHostIn(
+      row1,
+      (n) => n.props?.["aria-label"] === "Họ và tên của dong-1.pdf",
+    );
+    const row3Remove = findHostIn(
+      row3,
+      (n) => n.props?.["aria-label"] === "Bỏ dong-3.pdf khỏi lô",
+    );
+    assert.ok(row1Name);
+    assert.ok(row3Remove);
+    row1Name.closest = (sel) => (sel === "[data-draft-row]" ? row1 : null);
+    row3Remove.closest = (sel) => (sel === "[data-draft-row]" ? row3 : null);
+
+    // Focus row 1 and fix its missing name: row 1 stays held in "Cần xử lý (3)".
+    form.props.onFocus({ target: row1Name });
+    row1Name.props.onChange({ target: { value: "Nguyễn Một" } });
+    await view.flush();
+    assert.ok(view.text().includes("Cần xử lý (3)"));
+
+    // Pointer down + focus on row 3's Bỏ must NOT regroup row 1 before mouseup/click.
+    form.props.onPointerDownCapture();
+    form.props.onFocus({ target: row3Remove });
+    await view.flush();
+    assert.ok(view.text().includes("Cần xử lý (3)"));
+
+    // Pointer up + click removes ONLY row 3; macrotask releases hold so row 1 moves to ready.
+    globalThis.window.dispatchEvent(new Event("pointerup"));
+    row3Remove.props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await view.flush();
+
+    assert.ok(view.text().includes("Bắt đầu nạp 2 CV"));
+    assert.ok(view.text().includes("Cần xử lý (1)"));
+    assert.ok(view.text().includes("Đã đủ thông tin (1)"));
+    assert.ok(view.text().includes("dong-2.pdf"));
+    assert.equal(view.text().includes("dong-3.pdf"), false);
+
+    // Opening the ready group shows row 1 with its edited name preserved.
+    const readyToggle = view.find(
+      (n) => n.props["data-ready-toggle"] !== undefined,
+    );
+    assert.ok(readyToggle);
+    readyToggle.props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("dong-1.pdf"));
+    assert.ok(view.text().includes("Nguyễn Một"));
+  } finally {
+    view.unmount();
   }
 });

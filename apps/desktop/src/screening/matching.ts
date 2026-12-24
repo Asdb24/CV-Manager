@@ -130,21 +130,9 @@ export type DraftRow = Readonly<{
   /** The server refused the file itself: it can never be stored, so the row
    * cannot be filed (the candidate would exist without its CV). */
   blocked: string | null;
+  /** Confirm-table group assigned by `regroup`; null before first grouping. */
+  group: "fix" | "ready" | null;
 }>;
-
-/** Refusals of the PDF bytes: the upload refuses the same file for the same
- * reason, so a row with one is never filed. */
-const PDF_REFUSALS = new Set([
-  "PDF_UPLOAD_LIMIT",
-  "PDF_MEDIA_TYPE_INVALID",
-  "PDF_CORRUPT",
-  "PDF_ENCRYPTED",
-  "PDF_UNSUPPORTED",
-  "PDF_PAGE_LIMIT",
-  "PDF_COMPLEXITY_LIMIT",
-  "PDF_SIGNATURE_INVALID",
-  "PDF_NO_TEXT",
-]);
 
 /** Why the upload would refuse this file before reading it, or null: an empty
  * file, one over the byte limit, or a name PdfReservation.validate_name refuses
@@ -168,10 +156,6 @@ export function fileProblem(
   return null;
 }
 
-export function refusesFile(code: string): boolean {
-  return PDF_REFUSALS.has(code);
-}
-
 export function draftRow(
   id: string,
   file: File,
@@ -188,6 +172,7 @@ export function draftRow(
     choice: "",
     note,
     blocked,
+    group: null,
   };
 }
 
@@ -239,32 +224,133 @@ export function batchConflicts(
   return conflicts;
 }
 
-/** What still blocks the row; null when it can be filed. */
+export type RowControl =
+  "display_name" | "email" | "check" | "choice" | "remove";
+
+export type RowProblem = Readonly<{ text: string; at: RowControl }>;
+
+/** What still blocks the row and which control fixes it; null when nothing blocks. */
 export function rowProblem(
   row: DraftRow,
   conflict: BatchConflict | null,
-): string | null {
-  if (row.blocked !== null) return `${row.blocked} Bỏ tệp này khỏi lô.`;
+): RowProblem | null {
+  if (row.blocked !== null)
+    return { text: `${row.blocked} Bỏ tệp này khỏi lô.`, at: "remove" };
   if (conflict?.kind === "contact")
-    return `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`;
+    return {
+      text: `Trùng email hoặc số điện thoại với ${conflict.file} trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.`,
+      at: "email",
+    };
   if (conflict?.kind === "candidate")
-    return `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`;
-  if (!row.person.display_name.trim()) return "Nhập họ và tên.";
+    return {
+      text: `Cùng ứng viên có sẵn với ${conflict.file} trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.`,
+      at: "choice",
+    };
+  if (!row.person.display_name.trim())
+    return { text: "Nhập họ và tên.", at: "display_name" };
   if (!row.person.email.trim() && !row.person.phone.trim())
-    return "Nhập email hoặc số điện thoại.";
-  switch (row.check) {
-    case "running":
-      return "Đang kiểm tra trùng ứng viên…";
-    case "failed":
-      return "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.";
-    case "stale":
-      return "Liên hệ vừa đổi. Bấm Kiểm tra lại để kiểm tra trùng.";
-    case "done":
-      break;
-  }
+    return { text: "Nhập email hoặc số điện thoại.", at: "email" };
+  if (row.check === "failed")
+    return {
+      text: "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
+      at: "check",
+    };
+  if (row.check === "running" || row.check === "stale") return null;
   if ((row.matches?.length ?? 0) > 0 && row.choice === "")
-    return "Chọn dùng ứng viên có sẵn hay tạo mới.";
+    return { text: "Chọn dùng ứng viên có sẵn hay tạo mới.", at: "choice" };
   return null;
+}
+
+/** Whether a duplicate check is still pending for this row; refused files never check. */
+export function rowChecking(row: DraftRow): boolean {
+  return (
+    row.blocked === null && (row.check === "running" || row.check === "stale")
+  );
+}
+
+/** Assign `"fix"` or `"ready"` to each row, keeping the held row's group and any
+ * already-grouped row whose duplicate check is still running. Returns `rows` unchanged
+ * when no row changes group. */
+export function regroup(
+  rows: readonly DraftRow[],
+  held: string | null,
+): readonly DraftRow[] {
+  const conflicts = batchConflicts(rows);
+  const next = rows.map((row) => {
+    const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+    const group: "fix" | "ready" =
+      row.id === held && row.group !== null
+        ? row.group
+        : problem !== null
+          ? "fix"
+          : rowChecking(row) && row.group !== null
+            ? row.group
+            : "ready";
+    return row.group === group ? row : { ...row, group };
+  });
+  return next.some((row, index) => row !== rows[index]) ? next : rows;
+}
+
+/** Rows with one clear existing-candidate match that no other row chose or shares. */
+export function reusableRows(
+  rows: readonly DraftRow[],
+): readonly Readonly<{ id: string; candidate: Candidate }>[] {
+  const conflicts = batchConflicts(rows);
+  const chosen = new Set<string>();
+  const eligible: { id: string; candidate: Candidate }[] = [];
+  const singleCounts = new Map<string, number>();
+
+  for (const row of rows) {
+    if (row.blocked !== null) continue;
+    if (row.choice !== "" && row.choice !== "new") {
+      chosen.add(row.choice);
+      continue;
+    }
+    if (
+      row.check === "done" &&
+      row.choice === "" &&
+      row.matches?.length === 1 &&
+      !conflicts.has(row.id)
+    ) {
+      const candidate = row.matches[0];
+      if (candidate) {
+        eligible.push({ id: row.id, candidate });
+        singleCounts.set(
+          candidate.id,
+          (singleCounts.get(candidate.id) ?? 0) + 1,
+        );
+      }
+    }
+  }
+
+  return eligible.filter(
+    (item) =>
+      !chosen.has(item.candidate.id) &&
+      singleCounts.get(item.candidate.id) === 1,
+  );
+}
+
+/** Set the choice of every row returned by `reusableRows(rows)` to its single match. */
+export function withReused(rows: readonly DraftRow[]): readonly DraftRow[] {
+  const picks = new Map(
+    reusableRows(rows).map((item) => [item.id, item.candidate.id]),
+  );
+  if (picks.size === 0) return rows;
+  return rows.map((row) => {
+    const candidateId = picks.get(row.id);
+    return candidateId === undefined ? row : { ...row, choice: candidateId };
+  });
+}
+
+/** Footer summary of remaining issues and in-flight duplicate checks. */
+export function startNote(
+  counts: Readonly<{ fix: number; checking: number }>,
+): string {
+  const parts: string[] = [];
+  if (counts.fix > 0) parts.push(`Còn ${String(counts.fix)} CV cần xử lý`);
+  if (counts.checking > 0)
+    parts.push(`Đang kiểm tra trùng ${String(counts.checking)} CV`);
+  return parts.join(" · ");
 }
 
 // --- Board order ------------------------------------------------------------------
@@ -660,6 +746,7 @@ export function progressText(row: BoardRow, now?: number): string {
  */
 export class DraftRows {
   #rows: readonly DraftRow[] = [];
+  #held: string | null = null;
   #checks = new Map<string, number>();
   readonly #listener: (rows: readonly DraftRow[]) => void;
 
@@ -671,25 +758,51 @@ export class DraftRows {
     return this.#rows;
   }
 
+  hold(id: string | null): void {
+    if (this.#held === id) return;
+    this.#held = id;
+    const next = regroup(this.#rows, this.#held);
+    if (next !== this.#rows) {
+      this.#rows = next;
+      this.#listener(this.#rows);
+    }
+  }
+
   update(change: (rows: readonly DraftRow[]) => readonly DraftRow[]): void {
-    this.#rows = change(this.#rows);
+    const next = regroup(change(this.#rows), this.#held);
+    if (next === this.#rows) return;
+    this.#rows = next;
     this.#listener(this.#rows);
   }
 
-  /** Start a check of the row's current contact; null when there is nothing to check. */
-  beginCheck(id: string): { person: IntakePerson; token: number } | null {
-    const row = this.#rows.find((item) => item.id === id);
-    if (!row || row.blocked !== null) return null;
-    const token = (this.#checks.get(id) ?? 0) + 1;
-    this.#checks.set(id, token);
+  /** Start checks for several rows in one update, avoiding quadratic regrouping. */
+  beginChecks(
+    ids: readonly string[],
+  ): readonly Readonly<{ id: string; person: IntakePerson; token: number }>[] {
+    const idSet = new Set(ids);
+    const started: { id: string; person: IntakePerson; token: number }[] = [];
+    for (const row of this.#rows) {
+      if (!idSet.has(row.id) || row.blocked !== null) continue;
+      const token = (this.#checks.get(row.id) ?? 0) + 1;
+      this.#checks.set(row.id, token);
+      started.push({ id: row.id, person: row.person, token });
+    }
+    if (started.length === 0) return started;
+    const startedIds = new Set(started.map((item) => item.id));
     this.update((rows) =>
       rows.map((item) =>
-        item.id === id
+        startedIds.has(item.id)
           ? { ...item, matches: null, choice: "", check: "running" }
           : item,
       ),
     );
-    return { person: row.person, token };
+    return started;
+  }
+
+  /** Start a check of the row's current contact; null when there is nothing to check. */
+  beginCheck(id: string): { person: IntakePerson; token: number } | null {
+    const started = this.beginChecks([id])[0];
+    return started ? { person: started.person, token: started.token } : null;
   }
 
   /** Whether `token` is still the row's newest check. */

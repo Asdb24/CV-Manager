@@ -2889,3 +2889,369 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
     }
   });
 });
+
+test("the default policy is the one that lasts longest", () => {
+  const base = sampleMetadata();
+  const nonConsent = base.policies.filter((item) => item.kind !== "consent");
+  const shorter = {
+    id: "pol-consent-short",
+    kind: "consent",
+    version: "v1",
+    description: "Chính sách đồng ý ngắn",
+    owner_role: "agency-admin",
+    expires_at: "2027-01-31T00:00:00Z",
+    source_kinds: [],
+  };
+  const longer = {
+    id: "pol-consent-long",
+    kind: "consent",
+    version: "v2",
+    description: "Chính sách đồng ý dài",
+    owner_role: "agency-admin",
+    expires_at: "2027-06-30T00:00:00Z",
+    source_kinds: [],
+  };
+
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, shorter, longer],
+    }).consent_policy_id,
+    "pol-consent-long",
+  );
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, longer, shorter],
+    }).consent_policy_id,
+    "pol-consent-long",
+  );
+
+  // Equal ends: the first listed wins.
+  const tiedFirst = {
+    ...longer,
+    id: "pol-consent-first",
+    expires_at: "2027-06-30T00:00:00Z",
+  };
+  const tiedSecond = {
+    ...longer,
+    id: "pol-consent-second",
+    expires_at: "2027-06-30T00:00:00+00:00",
+  };
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, tiedFirst, tiedSecond],
+    }).consent_policy_id,
+    "pol-consent-first",
+  );
+
+  // While next_after is set, defaults stay blank.
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      next_after: "cursor-2",
+      policies: [...nonConsent, longer],
+    }).consent_policy_id,
+    "",
+  );
+});
+
+test("five chosen policies fold into one line", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const draft = candidateDraft(null, metadata);
+  const view = mount(HarnessPolicyFields, {
+    draft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: false,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    assert.ok(view.text().includes("Áp dụng 5 chính sách hiện hành"));
+    assert.ok(
+      view
+        .text()
+        .includes("Hết hạn thì hồ sơ tạm khóa cho tới khi gia hạn đồng ý."),
+    );
+    assert.equal(
+      view.text().includes("Sau khi hồ sơ có CV thì không gia hạn được"),
+      false,
+    );
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+      null,
+    );
+    const foldBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xem hoặc đổi chính sách"),
+    );
+    assert.ok(foldBtn);
+    assert.equal(foldBtn.props["aria-expanded"], false);
+
+    foldBtn.props.onClick();
+    await view.flush();
+
+    const expandedBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Thu gọn chính sách"),
+    );
+    assert.ok(expandedBtn);
+    assert.equal(expandedBtn.props["aria-expanded"], true);
+    for (const label of [
+      "Chính sách nguồn",
+      "Chính sách đồng ý",
+      "Chính sách lưu giữ",
+      "Chính sách xóa dữ liệu",
+      "Chính sách tài nguyên",
+    ]) {
+      assert.ok(
+        view.find((n) => n.props["aria-label"] === label),
+        `expected ${label} control after opening fold`,
+      );
+    }
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a missing or refused policy opens the policies", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const complete = candidateDraft(null, metadata);
+  const missingSource = { ...complete, source_policy_id: "" };
+  const baseProps = {
+    onChange: noop,
+    metadata,
+    syntheticAttestation: false,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  };
+
+  // One kind without a policy -> open at once, and still open after rerendering with it chosen.
+  const viewMissing = mount(HarnessPolicyFields, {
+    ...baseProps,
+    draft: missingSource,
+  });
+  try {
+    assert.ok(
+      viewMissing.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+    );
+    const sourceKindTrigger = viewMissing.find(
+      (n) => n.props["aria-label"] === "Loại nguồn",
+    );
+    assert.equal(sourceKindTrigger?.props.disabled, true);
+    assert.ok(
+      viewMissing.text().includes("Chọn chính sách nguồn ở phần dưới trước."),
+    );
+
+    viewMissing.rerender({ ...baseProps, draft: complete });
+    await viewMissing.flush();
+    assert.ok(
+      viewMissing.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+      "policies stay open after missing kind is chosen",
+    );
+  } finally {
+    viewMissing.unmount();
+  }
+
+  // A consent_policy_id error -> opens folded policies.
+  const viewError = mount(HarnessPolicyFields, {
+    ...baseProps,
+    draft: complete,
+  });
+  try {
+    assert.equal(
+      viewError.find((n) => n.props["aria-label"] === "Chính sách đồng ý"),
+      null,
+    );
+    viewError.rerender({
+      ...baseProps,
+      draft: complete,
+      failure: {
+        code: "POLICY_EXPIRED",
+        message: "Chính sách không còn hiệu lực.",
+        field: "consent_policy_id",
+        action: null,
+        errors: [
+          {
+            field: "consent_policy_id",
+            code: "POLICY_EXPIRED",
+            message: "Chọn lại chính sách đồng ý.",
+          },
+        ],
+      },
+    });
+    await viewError.flush();
+    assert.ok(
+      viewError.find((n) => n.props["aria-label"] === "Chính sách đồng ý"),
+    );
+    assert.ok(viewError.text().includes("Chọn lại chính sách đồng ý."));
+  } finally {
+    viewError.unmount();
+  }
+});
+
+test("nothing is ticked or preselected", () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    source_kinds: ["staff_entry"],
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+      source_kinds: item.kind === "source" ? ["staff_entry"] : [],
+    })),
+  };
+  const draft = candidateDraft(null, metadata);
+  assert.equal(draft.source_kind, "");
+  assert.equal(draft.consent_confirmed, false);
+  assert.equal(draft.synthetic, false);
+
+  const view = mount(HarnessPolicyFields, {
+    draft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: true,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const checkboxes = view.findAll((n) => n.props.role === "checkbox");
+    assert.equal(checkboxes.length, 2);
+    for (const box of checkboxes) {
+      assert.equal(box.props["aria-checked"], false);
+    }
+    const sourceKindTrigger = view.find(
+      (n) => n.props["aria-label"] === "Loại nguồn",
+    );
+    assert.ok(sourceKindTrigger);
+    assert.equal(sourceKindTrigger.props.disabled, false);
+    assert.ok(sourceKindTrigger.text().includes("Chọn loại nguồn"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a new source policy keeps an allowed source kind", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const base = sampleMetadata();
+  const others = base.policies
+    .filter((item) => item.kind !== "source")
+    .map((item) => ({ ...item, expires_at: "2099-01-01T00:00:00+07:00" }));
+  const metadata = {
+    ...base,
+    policies: [
+      {
+        id: "pol-source-1",
+        kind: "source",
+        version: "v1",
+        description: "Nguồn một",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["staff_entry", "referral"],
+      },
+      {
+        id: "pol-source-2",
+        kind: "source",
+        version: "v2",
+        description: "Nguồn hai",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["referral"],
+      },
+      {
+        id: "pol-source-3",
+        kind: "source",
+        version: "v3",
+        description: "Nguồn ba",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["staff_entry"],
+      },
+      ...others,
+    ],
+  };
+
+  let latest = {
+    ...candidateDraft(null, metadata),
+    source_policy_id: "pol-source-1",
+    source_kind: "referral",
+  };
+  function Wrapper() {
+    const [draft, setDraft] = HarnessReact.useState(latest);
+    latest = draft;
+    return HarnessReact.createElement(HarnessPolicyFields, {
+      draft,
+      onChange: setDraft,
+      metadata,
+      syntheticAttestation: false,
+      busy: false,
+      failure: null,
+      onPoliciesMore: noop,
+      policiesPending: false,
+    });
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    const foldBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xem hoặc đổi chính sách"),
+    );
+    assert.ok(foldBtn);
+    foldBtn.props.onClick();
+    await view.flush();
+
+    // Option text is "${description} · ${version}".
+    const option2 = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-value"] === "pol-source-2",
+    );
+    assert.ok(option2);
+    assert.equal(option2.text(), "Nguồn hai · v2");
+    option2.props.onClick({});
+    await view.flush();
+    assert.equal(latest.source_policy_id, "pol-source-2");
+    assert.equal(latest.source_kind, "referral");
+
+    const option3 = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-value"] === "pol-source-3",
+    );
+    assert.ok(option3);
+    option3.props.onClick({});
+    await view.flush();
+    assert.equal(latest.source_policy_id, "pol-source-3");
+    assert.equal(latest.source_kind, "");
+  } finally {
+    view.unmount();
+  }
+});

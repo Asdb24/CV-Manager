@@ -674,6 +674,24 @@ export function runAiOutcome(
 /** How long a CV waits when the PDF slots are taken before it is read again. */
 export const READ_CV_BUSY_RETRY_MS = 15_000;
 
+/** Refusals of the PDF bytes: the upload refuses the same file for the same
+ * reason, so a row with one is never filed. */
+const PDF_REFUSALS = new Set([
+  "PDF_UPLOAD_LIMIT",
+  "PDF_MEDIA_TYPE_INVALID",
+  "PDF_CORRUPT",
+  "PDF_ENCRYPTED",
+  "PDF_UNSUPPORTED",
+  "PDF_PAGE_LIMIT",
+  "PDF_COMPLEXITY_LIMIT",
+  "PDF_SIGNATURE_INVALID",
+  "PDF_NO_TEXT",
+]);
+
+export function refusesFile(code: string): boolean {
+  return PDF_REFUSALS.has(code);
+}
+
 /** Answers that pass by themselves: the PDF slots are taken, the candidate changed
  * between reading its revision and the reading (the next try reads it again), or the
  * stored PDF was not ready to read for a moment. */

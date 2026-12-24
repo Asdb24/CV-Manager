@@ -8,6 +8,7 @@ import {
   parked,
   personEditable,
   intakeTiming,
+  refusesFile,
   resumable,
   rowState,
   runRow,
@@ -33,9 +34,13 @@ import {
 import {
   batchConflicts,
   draftRow,
-  refusesFile,
+  regroup,
+  reusableRows,
+  rowChecking,
   rowProblem,
+  startNote,
   withPerson,
+  withReused,
   byExactTotalDesc,
   confirmedRows,
   exactValue,
@@ -543,8 +548,9 @@ test("editing an email or phone voids the duplicate check and the choice", () =>
   assert.equal(moved.check, "stale");
   assert.equal(moved.choice, "");
   assert.equal(moved.matches, null);
-  // Filing waits for a check of the new email, even when Enter skips the blur.
-  assert.match(rowProblem(moved, null), /Kiểm tra lại/u);
+  // Filing waits for a check of the new email: stale is checking, not a blocking problem.
+  assert.equal(rowProblem(moved, null), null);
+  assert.equal(rowChecking(moved), true);
   // Only letter case or spacing changed: the check still holds.
   assert.equal(
     withPerson(row, { ...row.person, email: " A@Example.test" }).check,
@@ -568,10 +574,11 @@ test("rows of one batch with the same email or phone block each other", () => {
     ],
   );
   // A contact clash is cleared by editing the contact, not by a choice.
-  const message = rowProblem(rows[1], conflicts.get("en"));
-  assert.match(message, /vi\.pdf/u);
-  assert.match(message, /sửa email hoặc số điện thoại/u);
-  assert.doesNotMatch(message, /chọn ứng viên khác/u);
+  const problem = rowProblem(rows[1], conflicts.get("en"));
+  assert.equal(problem?.at, "email");
+  assert.match(problem?.text ?? "", /vi\.pdf/u);
+  assert.match(problem?.text ?? "", /sửa email hoặc số điện thoại/u);
+  assert.doesNotMatch(problem?.text ?? "", /chọn ứng viên khác/u);
   assert.equal(rowProblem(rows[0], conflicts.get("vi") ?? null), null);
 });
 
@@ -587,7 +594,9 @@ test("a file the server refuses blocks its row; a failed prefill does not", () =
       blocked: "Tệp vượt giới hạn.",
     },
   );
-  assert.match(rowProblem(blocked, null), /Bỏ tệp này khỏi lô/u);
+  const blockedProblem = rowProblem(blocked, null);
+  assert.equal(blockedProblem?.at, "remove");
+  assert.match(blockedProblem?.text ?? "", /Bỏ tệp này khỏi lô/u);
 });
 
 test("exact totals compare as fractions, never by the rounded total", () => {
@@ -1583,7 +1592,11 @@ test("a check reads the row as it is now, and an older check never overwrites", 
   ]);
   assert.equal(shown[0].check, "done");
   assert.equal(shown[0].matches.length, 1);
-  assert.match(rowProblem(shown[0], null), /Chọn dùng ứng viên có sẵn/u);
+  assert.equal(rowProblem(shown[0], null)?.at, "choice");
+  assert.match(
+    rowProblem(shown[0], null)?.text ?? "",
+    /Chọn dùng ứng viên có sẵn/u,
+  );
   // A later check that started before this one cannot win either.
   const a = drafts.beginCheck("r7");
   const b = drafts.beginCheck("r7");
@@ -1634,10 +1647,11 @@ test("two rows choosing the same existing candidate block each other", () => {
     [["by-phone", { file: "by-email.pdf", kind: "candidate" }]],
   );
   // A shared chosen candidate is cleared by another choice, not by the contact.
-  const message = rowProblem(rows[1], conflicts.get("by-phone"));
-  assert.match(message, /by-email\.pdf/u);
-  assert.match(message, /chọn ứng viên khác hay Tạo mới/u);
-  assert.doesNotMatch(message, /sửa email/u);
+  const problem = rowProblem(rows[1], conflicts.get("by-phone"));
+  assert.equal(problem?.at, "choice");
+  assert.match(problem?.text ?? "", /by-email\.pdf/u);
+  assert.match(problem?.text ?? "", /chọn ứng viên khác hay Tạo mới/u);
+  assert.doesNotMatch(problem?.text ?? "", /sửa email/u);
 });
 
 test("a queued AI job that reads another, newer CV never counts as done", async () => {
@@ -1900,4 +1914,222 @@ test("the AI queue note shows only in keyword order, beside the queues, never in
   for (const text of [board, progress])
     for (const rows of text.matchAll(/<TableBody[\s\S]*?<\/TableBody>/gu))
       assert.doesNotMatch(rows[0], /QueueNote|rescoreNote|\{note\}/u);
+});
+
+test("a row problem names the control that fixes it", () => {
+  const refused = draft(
+    "refused",
+    { email: "r@example.test", phone: "" },
+    { blocked: "Tệp bị khóa mật khẩu." },
+  );
+  assert.deepEqual(rowProblem(refused, null), {
+    text: "Tệp bị khóa mật khẩu. Bỏ tệp này khỏi lô.",
+    at: "remove",
+  });
+
+  const contactClash = draft("c2", { email: "a@example.test", phone: "" });
+  assert.deepEqual(
+    rowProblem(contactClash, { file: "c1.pdf", kind: "contact" }),
+    {
+      text: "Trùng email hoặc số điện thoại với c1.pdf trong lô này. Bỏ một dòng hoặc sửa email hoặc số điện thoại.",
+      at: "email",
+    },
+  );
+
+  const candClash = draft(
+    "k2",
+    { email: "k2@example.test", phone: "" },
+    { choice: "cand-1" },
+  );
+  assert.deepEqual(
+    rowProblem(candClash, { file: "k1.pdf", kind: "candidate" }),
+    {
+      text: "Cùng ứng viên có sẵn với k1.pdf trong lô này. Bỏ một dòng, hoặc chọn ứng viên khác hay Tạo mới.",
+      at: "choice",
+    },
+  );
+
+  const noName = draft(
+    "noname",
+    { email: "n@example.test", phone: "" },
+    { person: { display_name: "   ", email: "n@example.test", phone: "" } },
+  );
+  assert.deepEqual(rowProblem(noName, null), {
+    text: "Nhập họ và tên.",
+    at: "display_name",
+  });
+
+  const noContact = draft("nocontact", { email: " ", phone: "" });
+  assert.deepEqual(rowProblem(noContact, null), {
+    text: "Nhập email hoặc số điện thoại.",
+    at: "email",
+  });
+
+  const failed = draft(
+    "failed",
+    { email: "f@example.test", phone: "" },
+    { check: "failed", matches: null },
+  );
+  assert.deepEqual(rowProblem(failed, null), {
+    text: "Chưa kiểm tra được ứng viên trùng. Bấm Kiểm tra lại.",
+    at: "check",
+  });
+
+  const unchosen = draft(
+    "match",
+    { email: "m@example.test", phone: "" },
+    { matches: [{ id: "cand-1", email: "m@example.test", phone: null }] },
+  );
+  assert.deepEqual(rowProblem(unchosen, null), {
+    text: "Chọn dùng ứng viên có sẵn hay tạo mới.",
+    at: "choice",
+  });
+});
+
+test("a check still running is not a problem", () => {
+  const running = draft(
+    "run",
+    { email: "a@example.test", phone: "" },
+    { check: "running", matches: null },
+  );
+  assert.equal(rowProblem(running, null), null);
+  assert.equal(rowChecking(running), true);
+
+  const stale = draft(
+    "stale",
+    { email: "a@example.test", phone: "" },
+    { check: "stale", matches: null },
+  );
+  assert.equal(rowProblem(stale, null), null);
+  assert.equal(rowChecking(stale), true);
+
+  const refusedRunning = draftRow(
+    "bad",
+    file("bad.pdf"),
+    { display_name: "", email: "", phone: "" },
+    null,
+    "Tệp lỗi.",
+  );
+  assert.equal(refusedRunning.check, "running");
+  assert.equal(rowProblem(refusedRunning, null)?.at, "remove");
+  assert.equal(rowChecking(refusedRunning), false);
+});
+
+test("rows keep their group while they are edited", () => {
+  let shown = [];
+  const drafts = new DraftRows((rows) => {
+    shown = rows;
+  });
+  drafts.update(() => [
+    draft("r1", { email: "same@example.test", phone: "" }),
+    draft("r2", { email: "same@example.test", phone: "" }),
+  ]);
+  assert.deepEqual(
+    shown.map((row) => row.group),
+    ["ready", "fix"],
+  );
+
+  // Held ready row losing its name stays "ready" until hold is released.
+  drafts.hold("r1");
+  drafts.update((rows) =>
+    rows.map((row) =>
+      row.id === "r1"
+        ? withPerson(row, { ...row.person, display_name: "" })
+        : row,
+    ),
+  );
+  assert.equal(shown[0].group, "ready");
+  drafts.hold(null);
+  assert.equal(shown[0].group, "fix");
+
+  // Fixing one of two rows with the same email regroups the other immediately.
+  drafts.hold("r1");
+  drafts.update((rows) =>
+    rows.map((row) =>
+      row.id === "r1"
+        ? {
+            ...withPerson(row, {
+              display_name: "An",
+              email: "other@example.test",
+              phone: "",
+            }),
+            check: "done",
+            matches: [],
+          }
+        : row,
+    ),
+  );
+  assert.equal(shown[0].group, "fix", "held r1 stays in fix");
+  assert.equal(shown[1].group, "ready", "unheld r2 regroups to ready");
+
+  // Unchanged input returns the exact same array reference.
+  assert.equal(regroup(shown, "r1"), shown);
+});
+
+test("one choice covers only the rows with one clear match", () => {
+  const cand = (id) => ({
+    id,
+    display_name: `Ứng viên ${id}`,
+    email: `${id}@example.test`,
+    phone: null,
+  });
+  const rows = [
+    draft(
+      "clear",
+      { email: "c1@example.test", phone: "" },
+      { matches: [cand("c1")] },
+    ),
+    draft(
+      "multi",
+      { email: "m@example.test", phone: "" },
+      { matches: [cand("c2"), cand("c3")] },
+    ),
+    draft(
+      "shared-a",
+      { email: "sa@example.test", phone: "" },
+      { matches: [cand("c4")] },
+    ),
+    draft(
+      "shared-b",
+      { email: "", phone: "0901234567" },
+      { matches: [cand("c4")] },
+    ),
+    draft(
+      "already",
+      { email: "al@example.test", phone: "" },
+      { matches: [cand("c5")], choice: "c5" },
+    ),
+    draft(
+      "same-as-already",
+      { email: "", phone: "0909888777" },
+      { matches: [cand("c5")] },
+    ),
+    draft(
+      "stale",
+      { email: "st@example.test", phone: "" },
+      { check: "stale", matches: [cand("c6")] },
+    ),
+  ];
+
+  const found = reusableRows(rows);
+  assert.deepEqual(
+    found.map((item) => [item.id, item.candidate.id]),
+    [["clear", "c1"]],
+  );
+
+  const reused = withReused(rows);
+  assert.equal(reused[0].choice, "c1");
+  for (let i = 1; i < rows.length; i += 1) {
+    assert.equal(reused[i], rows[i]);
+  }
+});
+
+test("the start note", () => {
+  assert.equal(
+    startNote({ fix: 2, checking: 1 }),
+    "Còn 2 CV cần xử lý · Đang kiểm tra trùng 1 CV",
+  );
+  assert.equal(startNote({ fix: 1, checking: 0 }), "Còn 1 CV cần xử lý");
+  assert.equal(startNote({ fix: 0, checking: 2 }), "Đang kiểm tra trùng 2 CV");
+  assert.equal(startNote({ fix: 0, checking: 0 }), "");
 });

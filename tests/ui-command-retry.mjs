@@ -316,7 +316,6 @@ test("a dialog stays open while its command is being sent, and an empty batch is
         session,
         positionId: "pos-1",
         positionTitle: "Kỹ sư Backend",
-        maxFiles: 20,
         progressIntervalMs: 5000,
         syntheticAttestation: false,
         onClose() {},

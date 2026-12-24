@@ -1,21 +1,19 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { IconUpload } from "@tabler/icons-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { UiStateNotice, cn } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import type { CandidateMetadata } from "../candidates/client";
+import type { CandidateFailure, CandidateMetadata } from "../candidates/client";
 import { CandidateDialog } from "../candidates/dialog";
 import {
-  CandidatePolicyFields,
-  candidateBody,
+  batchCandidateConsent,
   candidateDraft,
-  missingChoices,
   type CandidateDraft,
-} from "../candidates/form";
+} from "../candidates/draft";
+import { CandidatePolicyFields } from "../candidates/policy-fields";
 import { neighbourAfterRemoval } from "../focus";
-import { formatDate, localDateOf, paragraphLength } from "../format";
+import { formatLocalMinute } from "../format";
 import {
   createRun,
   findDuplicates,
@@ -24,21 +22,25 @@ import {
   type IntakePreview,
 } from "./client";
 import { ConfirmTable } from "./confirm-table";
+import { DiscardBatch } from "./discard-batch";
+import { FileDrop, type ReadingState } from "./file-drop";
 import {
   batchConflicts,
   DraftRows,
   draftRow,
   fileProblem,
-  refusesFile,
+  rowChecking,
   rowProblem,
   RUN_TITLE_CHARACTERS,
+  startNote,
   withPerson,
+  withReused,
   type DraftRow,
+  type RowControl,
+  type RowProblem,
 } from "./matching";
-import { IntakeError, intakeRow } from "./orchestrator";
+import { IntakeError, intakeRow, refusesFile } from "./orchestrator";
 import { startIntake } from "./store";
-
-type Phase = "pick" | "reading" | "confirm" | "starting";
 
 function personOf(preview: IntakePreview | null) {
   const first = (kind: "email" | "phone") =>
@@ -50,24 +52,35 @@ function personOf(preview: IntakePreview | null) {
   };
 }
 
-function isPdf(file: File): boolean {
+const isPdf = (file: File) =>
+  file.type === "application/pdf" ||
+  file.name.toLocaleLowerCase("en").endsWith(".pdf");
+
+const failureText = (error: unknown, fallback: string) =>
+  error instanceof IntakeError ? error.message : fallback;
+
+const cssEscape = (value: string) =>
+  typeof CSS !== "undefined" && typeof CSS.escape === "function"
+    ? CSS.escape(value)
+    : value.replace(/["\\]/gu, "\\$&");
+
+function draftRowIdOf(target: EventTarget | null): string | null {
+  const host =
+    typeof Element !== "undefined"
+      ? target instanceof Element
+        ? target
+        : null
+      : typeof HTMLElement !== "undefined" && target instanceof HTMLElement
+        ? target
+        : null;
   return (
-    file.type === "application/pdf" ||
-    file.name.toLocaleLowerCase("en").endsWith(".pdf")
+    host?.closest("[data-draft-row]")?.getAttribute("data-draft-row") ?? null
   );
 }
 
-function failureText(error: unknown, fallback: string): string {
-  return error instanceof IntakeError ? error.message : fallback;
-}
-
-const PREVIEW_BUSY_TRIES = 40;
-const PREVIEW_BUSY_WAIT_MS = 1500;
-
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
+type FocusRequest =
+  | { kind: "remove"; id: string | null }
+  | { kind: "control"; rowId: string; control: RowControl };
 
 /**
  * Drop many CVs into one position: each is read in memory to prefill a row,
@@ -78,7 +91,6 @@ export function IntakeDialog({
   session,
   positionId,
   positionTitle,
-  maxFiles,
   progressIntervalMs,
   syntheticAttestation,
   onClose,
@@ -87,7 +99,6 @@ export function IntakeDialog({
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
-  maxFiles: number;
   progressIntervalMs: number;
   syntheticAttestation: boolean;
   onClose: () => void;
@@ -95,46 +106,92 @@ export function IntakeDialog({
 }) {
   const titleInputId = useId();
   const titleHintId = useId();
-  const [phase, setPhase] = useState<Phase>("pick");
   const [title, setTitle] = useState(
-    () => `Lô ${formatDate(localDateOf(new Date()))}`,
+    () => `Lô ${formatLocalMinute(new Date())}`,
   );
   const [rows, setRows] = useState<readonly DraftRow[]>([]);
   const [drafts] = useState(() => new DraftRows(setRows));
-  const updateRows = (
-    change: (rows: readonly DraftRow[]) => readonly DraftRow[],
-  ) => {
-    drafts.update(change);
-  };
-  const [read, setRead] = useState(0);
-  const [over, setOver] = useState(false);
+  const [reading, setReading] = useState<ReadingState | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
   const [draft, setDraft] = useState<CandidateDraft>(() =>
     candidateDraft(null),
   );
+  const [consentFailure, setConsentFailure] = useState<CandidateFailure | null>(
+    null,
+  );
   const [policiesPending, setPoliciesPending] = useState(false);
-  const runKey = useRef(crypto.randomUUID());
+  const [reveal, setReveal] = useState<Readonly<{
+    id: string;
+    seq: number;
+  }> | null>(null);
   const [titleLocked, setTitleLocked] = useState(false);
+  const runKey = useRef(crypto.randomUUID());
   const maxBytes = useRef<number | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  // Where focus goes once a removed row has left the table: the next row's "Bỏ", else the
-  // previous row's, else (null) the file button; undefined when no row was just removed.
-  const afterRemoval = useRef<string | null | undefined>(undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const consentBlock = useRef<HTMLDivElement>(null);
+  const removedIds = useRef(new Set<string>());
+  const nextFocus = useRef<FocusRequest | null>(null);
+  const readingRef = useRef(false);
+  // Defer regrouping during pointerdown so buttons never shift before click.
+  const pointerDown = useRef(false);
+  const pendingHold = useRef<string | null | undefined>(undefined);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function clearPendingHold() {
+    pendingHold.current = undefined;
+    if (flushTimer.current !== null) {
+      clearTimeout(flushTimer.current);
+      flushTimer.current = null;
+    }
+  }
 
   useEffect(() => {
-    const next = afterRemoval.current;
-    if (next === undefined) return;
-    afterRemoval.current = undefined;
-    picker.current
-      ?.closest('[role="dialog"]')
-      ?.querySelector<HTMLElement>(
-        next === null
-          ? "[data-choose-files]"
-          : `[data-remove-row="${CSS.escape(next)}"]`,
-      )
-      ?.focus();
-  }, [rows]);
+    const release = () => {
+      if (!pointerDown.current) return;
+      pointerDown.current = false;
+      if (pendingHold.current === undefined) return;
+      if (flushTimer.current !== null) clearTimeout(flushTimer.current);
+      flushTimer.current = setTimeout(() => {
+        flushTimer.current = null;
+        if (pendingHold.current === undefined) return;
+        const nextId = pendingHold.current;
+        pendingHold.current = undefined;
+        drafts.hold(nextId);
+      }, 0);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      clearPendingHold();
+    };
+  }, [drafts]);
+
+  useEffect(() => {
+    const request = nextFocus.current;
+    if (!request) return;
+    nextFocus.current = null;
+    const scope = formRef.current;
+    if (!scope) return;
+    const selector =
+      request.kind === "control"
+        ? `[data-draft-row="${cssEscape(request.rowId)}"] [data-row-control="${request.control}"]`
+        : request.id !== null
+          ? `[data-draft-row="${cssEscape(request.id)}"] [data-row-control="remove"]`
+          : null;
+    const fallback =
+      request.kind === "remove"
+        ? (scope.querySelector<HTMLElement>("[data-ready-toggle]") ??
+          scope.querySelector<HTMLElement>("[data-choose-files]"))
+        : null;
+    (
+      (selector ? scope.querySelector<HTMLElement>(selector) : null) ?? fallback
+    )?.focus();
+  }, [reveal, rows]);
 
   const alive = useRef(new AbortController());
   useEffect(() => {
@@ -146,9 +203,13 @@ export function IntakeDialog({
     };
   }, []);
 
-  async function loadPolicies(after: string | null, signal: AbortSignal) {
+  async function loadPolicies(
+    previous: CandidateMetadata | null,
+    signal: AbortSignal,
+  ) {
     setPoliciesPending(true);
     try {
+      const after = previous?.next_after ?? null;
       const result = await session
         .client()
         .GET("/staff/v1/candidates/metadata", {
@@ -161,436 +222,443 @@ export function IntakeDialog({
         return;
       }
       const page = result.data;
-      setMetadata((previous) => {
-        const merged = previous
-          ? {
-              ...page,
-              policies: [
-                ...previous.policies.filter(
-                  (item) => !page.policies.some((next) => next.id === item.id),
-                ),
-                ...page.policies,
-              ],
-            }
-          : page;
-        if (!previous) setDraft(candidateDraft(null, merged));
-        return merged;
-      });
+      const incoming = new Set(page.policies.map((item) => item.id));
+      const merged: CandidateMetadata = previous
+        ? {
+            ...page,
+            policies: [
+              ...previous.policies.filter((item) => !incoming.has(item.id)),
+              ...page.policies,
+            ],
+          }
+        : page;
+      setMetadata(merged);
+      if (previous === null) setDraft(candidateDraft(null, merged));
     } catch {
-      if (!signal.aborted) {
+      if (!signal.aborted)
         setMessage("Chưa đọc được chính sách ứng viên. Kiểm tra kết nối.");
-      }
     } finally {
       if (!signal.aborted) setPoliciesPending(false);
     }
   }
 
-  async function checkDuplicates(id: string) {
-    const started = drafts.beginCheck(id);
-    if (!started) return;
+  async function recheckRows(ids: readonly string[]) {
+    const started = drafts.beginChecks(ids);
+    if (started.length === 0) return;
     const signal = alive.current.signal;
-    let matches: DraftRow["matches"] = null;
-    try {
-      matches = await findDuplicates(
-        session,
-        started.person,
-        metadata?.constraints.search_characters ?? 120,
-        signal,
-      );
-    } catch (error) {
-      if (signal.aborted || !drafts.newest(id, started.token)) return;
-      setMessage(
-        failureText(error, "Chưa kiểm tra được ứng viên trùng. Thử lại sau."),
-      );
-    }
-    if (signal.aborted) return;
-    drafts.endCheck(id, started.token, matches);
-  }
-
-  async function preview(file: File, signal: AbortSignal) {
-    for (let attempt = 1; ; attempt += 1) {
+    const closed = () => signal.aborted;
+    const limit = metadata?.constraints.search_characters ?? 120;
+    for (const item of started) {
+      if (
+        closed() ||
+        removedIds.current.has(item.id) ||
+        !drafts.newest(item.id, item.token)
+      )
+        continue;
+      let matches: DraftRow["matches"] = null;
       try {
-        return await previewPdf(session, file, signal);
+        matches = await findDuplicates(session, item.person, limit, signal);
       } catch (error) {
-        if (
-          !(error instanceof IntakeError) ||
-          error.code !== "PDF_UPLOAD_BUSY" ||
-          attempt >= PREVIEW_BUSY_TRIES ||
-          signal.aborted
-        ) {
-          throw error;
-        }
-        await wait(PREVIEW_BUSY_WAIT_MS);
+        if (closed() || !drafts.newest(item.id, item.token)) continue;
+        setMessage(
+          failureText(error, "Chưa kiểm tra được ứng viên trùng. Thử lại sau."),
+        );
       }
+      if (closed()) return;
+      drafts.endCheck(item.id, item.token, matches);
     }
   }
 
-  const reading = useRef(false);
-  async function readFiles(files: File[]) {
-    if (reading.current) {
+  async function readFiles(files: readonly File[]) {
+    if (readingRef.current) {
       setMessage(
         "Đang đọc các tệp vừa thả. Thả lại các tệp này sau khi đọc xong.",
       );
       return;
     }
-    reading.current = true;
-    setPhase("reading");
-    let added: readonly DraftRow[] = [];
-    try {
-      added = await readDropped(files);
-    } finally {
-      reading.current = false;
-      setPhase((currentPhase) =>
-        currentPhase === "reading" ? "confirm" : currentPhase,
-      );
-    }
-    for (const row of added) await checkDuplicates(row.id);
-  }
-
-  async function readDropped(files: File[]): Promise<readonly DraftRow[]> {
+    readingRef.current = true;
     const signal = alive.current.signal;
-    setMessage("");
-    const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
-    try {
-      maxBytes.current ??= await intakeLimits(session, signal);
-    } catch (error) {
-      if (signal.aborted) return [];
-      setMessage(
-        failureText(error, "Chưa đọc được giới hạn tệp. Thả lại các tệp."),
-      );
-      return [];
-    }
-    const limit = maxBytes.current;
-    const skipped = files.length - pdfs.length;
-    const room = Math.max(maxFiles - drafts.rows().length, 0);
-    const taken = pdfs.slice(0, room);
-    const notes: string[] = [];
-    if (skipped > 0) {
-      notes.push(`Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`);
-    }
-    if (pdfs.length > room) {
-      notes.push(
-        `Một lô nhận tối đa ${String(maxFiles)} CV; bỏ qua ${String(pdfs.length - room)} tệp.`,
-      );
-    }
-    if (taken.length === 0) {
-      setMessage(notes.join(" ") || "Chọn ít nhất một tệp PDF.");
-      return [];
-    }
-    setPhase("reading");
-    setRead(0);
     const added: DraftRow[] = [];
-    for (const file of taken) {
-      let readPreview: IntakePreview | null = null;
-      let note: string | null = null;
-      let blocked = fileProblem(file, limit);
-      if (blocked === null) {
-        try {
-          readPreview = await preview(file, signal);
-        } catch (error) {
-          if (signal.aborted) return [];
-          if (error instanceof IntakeError && refusesFile(error.code)) {
-            blocked = error.message;
-          } else {
-            note = failureText(
-              error,
-              "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
-            );
+    try {
+      setMessage("");
+      const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
+      const skipped = files.length - pdfs.length;
+      const skippedNote =
+        skipped > 0
+          ? `Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`
+          : "";
+      if (pdfs.length === 0) {
+        setMessage(skippedNote || "Chọn ít nhất một tệp PDF.");
+        return;
+      }
+      setReading({ done: 0, total: pdfs.length, name: pdfs[0]?.name ?? "" });
+      try {
+        maxBytes.current ??= await intakeLimits(session, signal);
+      } catch (error) {
+        if (!signal.aborted)
+          setMessage(
+            failureText(error, "Chưa đọc được giới hạn tệp. Thả lại các tệp."),
+          );
+        return;
+      }
+      const limit = maxBytes.current;
+      for (let index = 0; index < pdfs.length; index += 1) {
+        const file = pdfs[index];
+        if (!file) continue;
+        setReading({ done: index, total: pdfs.length, name: file.name });
+        let readPreview: IntakePreview | null = null;
+        let note: string | null = null;
+        let blocked = fileProblem(file, limit);
+        if (blocked === null) {
+          try {
+            readPreview = await previewPdf(session, file, signal);
+          } catch (error) {
+            if (signal.aborted) return;
+            if (error instanceof IntakeError && refusesFile(error.code))
+              blocked = error.message;
+            else
+              note = failureText(
+                error,
+                "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
+              );
           }
         }
+        if (signal.aborted) return;
+        added.push(
+          draftRow(
+            crypto.randomUUID(),
+            file,
+            personOf(readPreview),
+            note,
+            blocked,
+          ),
+        );
       }
-      if (signal.aborted) return [];
-      added.push(
-        draftRow(
-          crypto.randomUUID(),
-          file,
-          personOf(readPreview),
-          note,
-          blocked,
-        ),
-      );
-      setRead((value) => value + 1);
+      drafts.update((list) => [...list, ...added]);
+      setMessage(skippedNote);
+    } finally {
+      readingRef.current = false;
+      setReading(null);
     }
-    updateRows((list) => [...list, ...added]);
-    setMessage(notes.join(" "));
-    return added;
+    if (added.length > 0) await recheckRows(added.map((row) => row.id));
+  }
+
+  function handleRemove(id: string) {
+    removedIds.current.add(id);
+    const current = drafts.rows();
+    const group = current.find((item) => item.id === id)?.group ?? "fix";
+    const groupIds = current
+      .filter((item) => item.group === group)
+      .map((item) => item.id);
+    nextFocus.current = {
+      kind: "remove",
+      id: neighbourAfterRemoval(groupIds, id),
+    };
+    drafts.update((list) => list.filter((item) => item.id !== id));
+  }
+
+  function requestClose() {
+    if (starting || discardOpen) return;
+    if (drafts.rows().length > 0 || readingRef.current) setDiscardOpen(true);
+    else onClose();
+  }
+
+  function discard() {
+    setDiscardOpen(false);
+    alive.current.abort();
+    onClose();
   }
 
   async function start() {
-    if (phase === "reading" || phase === "starting" || !metadata) return;
+    if (readingRef.current || starting || !metadata) return;
+    if (drafts.rows().length === 0) return;
+    clearPendingHold();
+    drafts.hold(null);
+
+    const recheckIds = drafts
+      .rows()
+      .filter(
+        (row) =>
+          row.blocked === null &&
+          (row.check === "stale" || row.check === "failed"),
+      )
+      .map((row) => row.id);
+    if (recheckIds.length > 0) void recheckRows(recheckIds);
+
     const latest = drafts.rows();
-    if (latest.length === 0) return;
     const conflicts = batchConflicts(latest);
-    const problem = (row: DraftRow) =>
-      rowProblem(row, conflicts.get(row.id) ?? null);
-    const blocking = latest.find((row) => problem(row) !== null);
+    let blocking: { row: DraftRow; problem: RowProblem } | null = null;
+    for (const row of latest) {
+      const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+      if (problem !== null) {
+        blocking = { row, problem };
+        break;
+      }
+    }
     if (blocking) {
-      setMessage(`${blocking.file.name}: ${problem(blocking) ?? ""}`);
+      setMessage(`${blocking.row.file.name}: ${blocking.problem.text}`);
+      nextFocus.current = {
+        kind: "control",
+        rowId: blocking.row.id,
+        control: blocking.problem.at,
+      };
+      setReveal((prev) => ({
+        id: blocking.row.id,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
       return;
     }
-    const missing = missingChoices(draft);
-    const shared = candidateBody(
-      { ...draft, display_name: "-", email: "-", phone: "" },
+
+    const checkingCount = latest.filter(rowChecking).length;
+    if (checkingCount > 0) {
+      setMessage(
+        `Đang kiểm tra trùng ${String(checkingCount)} CV. Bấm Bắt đầu lại khi kiểm tra xong.`,
+      );
+      return;
+    }
+
+    const consent = batchCandidateConsent(
+      draft,
+      metadata,
       syntheticAttestation,
     );
-    const sourceLength = paragraphLength(draft.source_description);
-    if (missing.length > 0 || !shared || sourceLength === 0) {
-      setMessage(
-        missing[0]?.message ??
-          "Chọn loại nguồn, ghi nhận nguồn và xác nhận đồng ý cho cả lô.",
-      );
+    if (!consent.ok) {
+      setConsentFailure(consent.failure);
+      setMessage(consent.message);
+      consentBlock.current?.focus();
       return;
     }
-    if (sourceLength > metadata.constraints.source_characters) {
-      setMessage(
-        `Nội dung ghi nhận nguồn tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
-      );
-      return;
-    }
-    const candidate = {
-      source_kind: shared.source_kind,
-      source_description: shared.source_description,
-      source_policy_id: shared.source_policy_id,
-      consent_policy_id: shared.consent_policy_id,
-      retention_policy_id: shared.retention_policy_id,
-      erasure_policy_id: shared.erasure_policy_id,
-      resource_policy_id: shared.resource_policy_id,
-      consent_expires_at: shared.consent_expires_at,
-      consent_confirmed: shared.consent_confirmed,
-      synthetic: shared.synthetic,
-    };
-    setPhase("starting");
+
+    setStarting(true);
+    setConsentFailure(null);
     setMessage("");
     try {
       const run = await createRun(session, positionId, title, runKey.current);
       const queued = latest.map((row) => {
-        const existing = row.matches?.find((match) => match.id === row.choice);
-        return intakeRow(
-          row.id,
-          row.file,
-          row.person,
-          existing
-            ? {
-                id: existing.id,
-                revision: existing.revision,
-                scope: existing.scope_id,
-              }
-            : null,
-          () => crypto.randomUUID(),
+        const hit = row.matches?.find((match) => match.id === row.choice);
+        const ref = hit
+          ? { id: hit.id, revision: hit.revision, scope: hit.scope_id }
+          : null;
+        return intakeRow(row.id, row.file, row.person, ref, () =>
+          crypto.randomUUID(),
         );
       });
       startIntake(
         session,
-        { runId: run.id, positionId, candidate, progressIntervalMs },
+        {
+          runId: run.id,
+          positionId,
+          candidate: consent.candidate,
+          progressIntervalMs,
+        },
         queued,
       );
       onStarted(run.id);
     } catch (error) {
-      if (error instanceof IntakeError && error.refused) {
+      if (error instanceof IntakeError && error.refused)
         runKey.current = crypto.randomUUID();
-      } else {
-        setTitleLocked(true);
-      }
+      else setTitleLocked(true);
       setMessage(
         failureText(error, "Chưa mở được lượt sàng lọc. Kiểm tra kết nối."),
       );
-      setPhase("confirm");
+      setStarting(false);
     }
   }
 
-  const starting = phase === "starting";
-  const busy = phase === "reading" || starting;
+  const footerNote = useMemo(() => {
+    if (rows.length === 0) return "";
+    const conflicts = batchConflicts(rows);
+    let fix = 0;
+    let checking = 0;
+    for (const row of rows) {
+      if (rowProblem(row, conflicts.get(row.id) ?? null) !== null) fix += 1;
+      else if (rowChecking(row)) checking += 1;
+    }
+    return startNote({ fix, checking });
+  }, [rows]);
 
   return (
-    <CandidateDialog
-      title={`Sàng lọc lô · ${positionTitle}`}
-      pending={starting}
-      onClose={onClose}
-    >
-      <form
-        className="grid min-w-0 gap-4"
-        aria-label="Sàng lọc lô"
-        autoComplete="off"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void start();
-        }}
+    <>
+      <CandidateDialog
+        title={`Sàng lọc lô · ${positionTitle}`}
+        size="wide"
+        pending={starting || discardOpen}
+        onClose={requestClose}
       >
-        <fieldset
-          disabled={busy}
-          className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/20 p-4"
+        <form
+          ref={formRef}
+          className="grid min-w-0 gap-4"
+          aria-label="Sàng lọc lô"
+          autoComplete="off"
+          onPointerDownCapture={() => {
+            pointerDown.current = true;
+          }}
+          onFocus={(event) => {
+            const nextId = draftRowIdOf(event.target);
+            if (pointerDown.current) {
+              pendingHold.current = nextId;
+              return;
+            }
+            clearPendingHold();
+            drafts.hold(nextId);
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void start();
+          }}
         >
-          <legend className="px-1.5 text-sm font-semibold text-foreground">
-            CV của lô
-          </legend>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor={titleInputId}>
-              Tên lượt sàng lọc{" "}
-              <span className="text-destructive" aria-hidden="true">
-                *
-              </span>
-            </Label>
-            <Input
-              id={titleInputId}
-              aria-label="Tên lượt sàng lọc"
-              required
-              value={title}
-              disabled={titleLocked}
-              maxLength={RUN_TITLE_CHARACTERS}
-              aria-describedby={titleLocked ? titleHintId : undefined}
-              onChange={(event) => {
-                setTitle(event.target.value);
-              }}
-            />
-            {titleLocked && (
-              <p id={titleHintId} className="m-0 text-xs text-muted-foreground">
-                Giữ nguyên tên để bấm Bắt đầu lại không mở thêm một lượt.
-              </p>
-            )}
-          </div>
-
-          <div
-            data-over={over}
-            className={cn(
-              "grid justify-items-start gap-2.5 rounded-[var(--radius,0.5rem)] border-2 border-dashed p-4 transition-colors motion-reduce:transition-none",
-              over
-                ? "border-primary bg-accent/55 forced-colors:outline-2 forced-colors:outline-[Highlight]"
-                : "border-border bg-card",
-            )}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => {
-              setOver(false);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              setOver(false);
-              if (!busy) void readFiles([...event.dataTransfer.files]);
-            }}
+          <fieldset
+            disabled={starting}
+            className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/20 p-4"
           >
-            <p className="m-0 text-sm text-muted-foreground">
-              Thả các tệp PDF vào đây, tối đa {maxFiles} CV mỗi lô. CV chỉ được
-              đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm Bắt đầu.
-            </p>
-            {/* The native picker shows the browser's English text: hide it and
-                open it from a Vietnamese button. The input keeps its label. */}
-            <input
-              ref={picker}
-              className="sr-only w-px! min-w-0! p-0!"
-              tabIndex={-1}
-              type="file"
-              aria-label="Chọn tệp CV dạng PDF"
-              accept="application/pdf,.pdf"
-              multiple
-              disabled={busy}
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                event.target.value = "";
+            <legend className="px-1.5 text-sm font-semibold text-foreground">
+              CV của lô
+            </legend>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={titleInputId}>
+                Tên lượt sàng lọc{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </Label>
+              <Input
+                id={titleInputId}
+                aria-label="Tên lượt sàng lọc"
+                required
+                value={title}
+                disabled={titleLocked}
+                maxLength={RUN_TITLE_CHARACTERS}
+                aria-describedby={titleLocked ? titleHintId : undefined}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                }}
+              />
+              {titleLocked && (
+                <p
+                  id={titleHintId}
+                  className="m-0 text-xs text-muted-foreground"
+                >
+                  Giữ nguyên tên để bấm Bắt đầu lại không mở thêm một lượt.
+                </p>
+              )}
+            </div>
+            <FileDrop
+              reading={reading}
+              disabled={reading !== null || starting}
+              onFiles={(files) => {
                 void readFiles(files);
               }}
             />
-            <Button
-              type="button"
-              variant="outline"
-              data-choose-files=""
-              disabled={busy}
-              onClick={() => {
-                picker.current?.click();
-              }}
-            >
-              <IconUpload className="size-4" aria-hidden="true" />
-              Chọn tệp CV dạng PDF
-            </Button>
+          </fieldset>
+
+          <div
+            ref={consentBlock}
+            role="group"
+            aria-label="Nguồn, chính sách và đồng ý của lô"
+            tabIndex={-1}
+            data-batch-consent=""
+            className="grid min-w-0 gap-4 outline-none focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {metadata ? (
+              <CandidatePolicyFields
+                draft={draft}
+                onChange={(next) => {
+                  setDraft(next);
+                  if (consentFailure !== null) setConsentFailure(null);
+                }}
+                metadata={metadata}
+                syntheticAttestation={syntheticAttestation}
+                busy={starting}
+                failure={consentFailure}
+                onPoliciesMore={() => {
+                  void loadPolicies(metadata, alive.current.signal);
+                }}
+                policiesPending={policiesPending}
+              />
+            ) : (
+              <p role="status" className="m-0 text-sm text-muted-foreground">
+                Đang tải chính sách ứng viên…
+              </p>
+            )}
+            <p className="m-0 text-xs text-muted-foreground">
+              Nguồn, chính sách và sự đồng ý trên áp dụng cho từng ứng viên mới
+              của lô; mỗi ứng viên vẫn được ghi nhận đồng ý riêng.
+            </p>
           </div>
 
-          {phase === "reading" && (
-            <p role="status" className="m-0 text-sm text-muted-foreground">
-              Đang đọc CV {read + 1} trên tổng số tệp đã chọn…
-            </p>
+          {rows.length > 0 && (
+            <ConfirmTable
+              rows={rows}
+              disabled={starting}
+              reveal={reveal}
+              onPerson={(id, person) => {
+                drafts.update((list) =>
+                  list.map((item) =>
+                    item.id === id ? withPerson(item, person) : item,
+                  ),
+                );
+              }}
+              onChoice={(id, choice) => {
+                drafts.update((list) =>
+                  list.map((item) =>
+                    item.id === id ? { ...item, choice } : item,
+                  ),
+                );
+              }}
+              onRecheck={(id) => {
+                void recheckRows([id]);
+              }}
+              onReuseAll={() => {
+                drafts.update(withReused);
+              }}
+              onRemove={handleRemove}
+            />
           )}
-        </fieldset>
 
-        {rows.length > 0 && (
-          <ConfirmTable
-            rows={rows}
-            disabled={busy}
-            onPerson={(id, person) => {
-              updateRows((list) =>
-                list.map((item) =>
-                  item.id === id ? withPerson(item, person) : item,
-                ),
-              );
-            }}
-            onChoice={(id, choice) => {
-              updateRows((list) =>
-                list.map((item) =>
-                  item.id === id ? { ...item, choice } : item,
-                ),
-              );
-            }}
-            onRecheck={(id) => {
-              void checkDuplicates(id);
-            }}
-            onRemove={(id) => {
-              afterRemoval.current = neighbourAfterRemoval(
-                rows.map((item) => item.id),
-                id,
-              );
-              updateRows((list) => list.filter((item) => item.id !== id));
-            }}
-          />
-        )}
-
-        {metadata ? (
-          <CandidatePolicyFields
-            draft={draft}
-            onChange={setDraft}
-            metadata={metadata}
-            syntheticAttestation={syntheticAttestation}
-            busy={busy}
-            failure={null}
-            onPoliciesMore={() => {
-              void loadPolicies(metadata.next_after, alive.current.signal);
-            }}
-            policiesPending={policiesPending}
-          />
-        ) : (
-          <p role="status" className="m-0 text-sm text-muted-foreground">
-            Đang tải chính sách ứng viên…
-          </p>
-        )}
-
-        <p className="m-0 text-xs text-muted-foreground">
-          Nguồn, chính sách và sự đồng ý trên áp dụng cho từng ứng viên mới của
-          lô; mỗi ứng viên vẫn được ghi nhận đồng ý riêng.
-        </p>
-
-        {message && (
-          <UiStateNotice kind="error" className="my-0" title={message} />
-        )}
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={starting}
-            onClick={onClose}
-          >
-            Đóng
-          </Button>
-          <Button
-            type="submit"
-            variant="default"
-            disabled={busy || rows.length === 0 || !metadata}
-          >
-            {phase === "starting"
-              ? "Đang mở lượt…"
-              : `Bắt đầu sàng lọc ${String(rows.length)} CV`}
-          </Button>
-        </div>
-      </form>
-    </CandidateDialog>
+          <div className="sticky -bottom-6 -mx-6 -mb-6 z-10 grid gap-3 border-t border-border bg-popover px-6 py-4">
+            {message && (
+              <UiStateNotice kind="error" className="my-0" title={message} />
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p role="status" className="m-0 text-sm text-muted-foreground">
+                {footerNote}
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={starting}
+                  onClick={requestClose}
+                >
+                  Đóng
+                </Button>
+                <Button
+                  type="submit"
+                  variant="default"
+                  disabled={
+                    reading !== null ||
+                    starting ||
+                    rows.length === 0 ||
+                    !metadata
+                  }
+                >
+                  {starting
+                    ? "Đang mở lượt…"
+                    : `Bắt đầu nạp ${String(rows.length)} CV`}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </CandidateDialog>
+      <DiscardBatch
+        count={rows.length + (reading?.total ?? 0)}
+        open={discardOpen}
+        onStay={() => {
+          setDiscardOpen(false);
+        }}
+        onDiscard={discard}
+      />
+    </>
   );
 }

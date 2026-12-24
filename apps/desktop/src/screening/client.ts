@@ -302,20 +302,39 @@ export async function intakeLimits(
   return limits.max_bytes;
 }
 
-/** Read a dropped PDF in memory for the confirm table; nothing is stored. */
+const PREVIEW_BUSY_TRIES = 40;
+const PREVIEW_BUSY_WAIT_MS = 1500;
+
+/** Read a dropped PDF in memory for the confirm table, waiting while the PDF slot is busy. */
 export async function previewPdf(
   session: MemorySessionState,
   file: File,
   signal: AbortSignal,
 ): Promise<IntakePreview> {
-  return call(() =>
-    session.client().POST("/staff/v1/intake/preview", {
-      body: "",
-      bodySerializer: () => file,
-      headers: { "Content-Type": "application/pdf" },
-      signal,
-    }),
-  );
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call(() =>
+        session.client().POST("/staff/v1/intake/preview", {
+          body: "",
+          bodySerializer: () => file,
+          headers: { "Content-Type": "application/pdf" },
+          signal,
+        }),
+      );
+    } catch (error) {
+      if (
+        !(error instanceof IntakeError) ||
+        error.code !== "PDF_UPLOAD_BUSY" ||
+        attempt >= PREVIEW_BUSY_TRIES ||
+        signal.aborted
+      ) {
+        throw error;
+      }
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, PREVIEW_BUSY_WAIT_MS);
+      });
+    }
+  }
 }
 
 /** Candidate list pages read per contact before the check gives up. */
