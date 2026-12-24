@@ -2656,6 +2656,15 @@ export interface components {
             /** Can Withdraw */
             can_withdraw: boolean;
         };
+        /**
+         * CandidateErase
+         * @description Required revision guard for permanent erasure so a stale list or page cannot erase
+         *     a candidate whose consent was renewed or whose record changed.
+         */
+        CandidateErase: {
+            /** Expected Revision */
+            expected_revision: number;
+        };
         /** CandidateErrorRecord */
         CandidateErrorRecord: {
             /** Action */
@@ -3345,6 +3354,8 @@ export interface components {
             openable: boolean;
             /** Positions */
             positions: string[];
+            /** Revision */
+            revision: number;
         };
         /**
          * ErasureReceipt
@@ -8619,7 +8630,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateErase"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

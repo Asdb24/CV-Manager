@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -11,16 +12,18 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from cv_api import pdf_extraction
+from cv_worker.pdf_extract import definition_digest, parser_definition, run_pdf_extraction
 from fastapi.testclient import TestClient
 from role_business_fixture import create_candidate, headers
-from role_business_matrix_fixture import revoke_policy
+from role_business_matrix_fixture import bind, revoke_policy
 from test_ai_proposal_sql import assess, completed_proposal, document_of, store_upload
 from test_applications import APPLICATIONS, Recruitment, checked, refusal
 from test_candidate_erasure import candidate_of, due, erase, rows_left, scopes_of, withdraw
 from test_companies import RoleAuthority
 from test_integrity_signals import recruitment
 from test_pdf_upload import base, body_url, client, pdf, reserve
-from test_privacy_fence import dump_of, fence, replay, restored, withdraw_from
+from test_privacy_fence import correct, dump_of, fence, replay, restored, withdraw_from
 from test_screening import app_id, apply
 from test_storage_integration import Scenario, scenario
 
@@ -276,7 +279,7 @@ def test_erased_candidate_stays_erased(recruitment: Recruitment) -> None:
     scopes = scopes_of(r, candidate)
     assert scopes and renewal_count(r) == 1
 
-    checked(erase(r, candidate))
+    checked(erase(r, candidate, 2))
     assert rows_left(r, scopes) == {}
     assert renewal_count(r) == 0
     refusal(renew(r, candidate, 2, in_minutes(r, 22)), 404, "CANDIDATE_NOT_FOUND")
@@ -302,7 +305,8 @@ def test_end_date_rules(recruitment: Recruitment, case: str) -> None:
     before_renewals, before_changes = renewal_count(r), change_count(r)
 
     if case == "past":
-        response = renew(r, candidate, 1, in_minutes(r, -1))
+        expire(r, candidate)
+        response = renew(r, candidate, 1, in_minutes(r, -1), contact=r.business.body["email"])
         refusal(response, 422, "CANDIDATE_RENEWAL_END_INVALID", "consent_expires_at")
         assert response.json()["message"] == RENEW_END_MESSAGE
     elif case == "same_end":
@@ -737,3 +741,323 @@ def test_pdf_access_after_renewal(scenario: Scenario, client: TestClient) -> Non
     )
     restored_pdf = client.get(base(scenario) + f"/{doc_id}/content?revision=3", headers=auth)
     assert restored_pdf.status_code == 200 and restored_pdf.content == data
+
+
+def test_expired_consent_can_be_withdrawn_and_then_cannot_be_renewed(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    candidate = str(r.candidate["id"])
+    [scope] = scopes_of(r, candidate)
+    expire(r, candidate)
+
+    expired_record = checked(
+        r.workspace.client.get(f"{CANDIDATES}/{candidate}", headers=r.recruiter.headers())
+    )
+    assert expired_record["consent_status"] == "expired"
+    assert expired_record["eligibility"]["can_withdraw"] is True
+    assert expired_record["eligibility"]["can_renew"] is True
+    assert expired_record["eligibility"]["can_edit"] is False
+    assert expired_record["eligibility"]["can_archive"] is False
+
+    # Other write ops on an expired scope remain refused.
+    refusal(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{candidate}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Thử lưu trữ khi hết hạn (hư cấu)"},
+        ),
+        403,
+        "CANDIDATE_ACCESS_DENIED",
+    )
+
+    withdraw_key = str(uuid4())
+    withdraw_body = {
+        "expected_revision": 1,
+        "reason": "Ứng viên rút đồng ý sau khi hết hạn (hư cấu)",
+    }
+    withdrawn = checked(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{candidate}/withdraw",
+            headers=r.recruiter.headers(withdraw_key),
+            json=withdraw_body,
+        )
+    )
+    assert withdrawn["replayed"] is False
+    record = withdrawn["candidate"]
+    assert record["consent_status"] == "withdrawn"
+    assert record["revision"] == 2
+    assert record["eligibility"]["can_withdraw"] is False
+    assert record["eligibility"]["can_renew"] is False
+
+    # Same idempotency key replays; a second withdrawal is refused.
+    replayed = checked(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{candidate}/withdraw",
+            headers=r.recruiter.headers(withdraw_key),
+            json=withdraw_body,
+        )
+    )
+    assert replayed["replayed"] is True and replayed["candidate"]["revision"] == 2
+    refusal(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{candidate}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 2, "reason": "Rút lại lần hai (hư cấu)"},
+        ),
+        403,
+        "CANDIDATE_ACCESS_DENIED",
+    )
+
+    # Deferred trigger wrote the withdrawal fence row; renewal with the right contact is refused.
+    assert [row.subject for row in fence(r, "withdrawal")] == [scope]
+    refusal(
+        renew(r, candidate, 2, in_minutes(r, 20), contact=r.business.body["email"]),
+        409,
+        "CANDIDATE_CONSENT_WITHDRAWN",
+    )
+    assert renewal_count(r) == 0
+
+
+def test_withdrawal_replayed_onto_former_scope_revokes_current_scope_and_blocks_renewal(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    r = recruitment
+    candidate = str(r.candidate["id"])
+    [s1] = scopes_of(r, candidate)
+    dump_b0 = dump_of(r, tmp_path)
+
+    # Contact correction revokes S1 and makes S2 current without writing a fence row.
+    correct(r, candidate)
+    scopes = set(scopes_of(r, candidate))
+    assert s1 in scopes and len(scopes) == 2
+    [s2] = [scope for scope in scopes if scope != s1]
+    assert fence(r, "withdrawal") == []
+    dump_b1 = dump_of(r, tmp_path)
+
+    # Restore B0 (only S1 exists) and record a withdrawal: fences S1 only.
+    with restored(r, monkeypatch, dump_b0) as copy_b0:
+        withdraw_from(copy_b0, candidate, 1)
+        [withdrawal_s1] = fence(copy_b0, "withdrawal")
+        assert withdrawal_s1.subject == s1
+
+    # Restore B1 (S1 already revoked by correction, S2 current and active) and replay S1's fence.
+    with restored(r, monkeypatch, dump_b1) as copy_b1:
+        assert replay(copy_b1, withdrawal_s1) == []
+        with copy_b1.workspace.connect() as db:
+            revoked_s2 = db.execute(
+                "SELECT revoked_at FROM cv.privacy_scope WHERE id=%s", (s2,)
+            ).fetchone()
+        assert revoked_s2 == (withdrawal_s1.at,)
+        assert {row.subject for row in fence(copy_b1, "withdrawal")} == {s1, s2}
+        after = checked(
+            copy_b1.workspace.client.get(
+                f"{CANDIDATES}/{candidate}", headers=copy_b1.recruiter.headers()
+            )
+        )
+        assert after["consent_status"] == "withdrawn"
+        assert after["eligibility"]["can_renew"] is False
+        assert after["eligibility"]["can_withdraw"] is False
+        refusal(
+            renew(copy_b1, candidate, 2, in_minutes(copy_b1, 20)),
+            409,
+            "CANDIDATE_CONSENT_WITHDRAWN",
+        )
+
+    # A correction alone writes no fence row, so renewal still works...
+    before_fence = checked(
+        r.workspace.client.get(f"{CANDIDATES}/{candidate}", headers=r.recruiter.headers())
+    )
+    assert before_fence["eligibility"]["can_renew"] is True
+    checked(renew(r, candidate, 2, in_minutes(r, 20)))
+
+    # ...and even if a DB was already restored before this fix (S1 fenced, S2 still unrevoked),
+    # renewal and can_renew both refuse the fenced person.
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at) "
+            "VALUES('withdrawal',%s,%s,clock_timestamp())",
+            (r.admin.tenant, s1),
+        )
+    fenced_record = checked(
+        r.workspace.client.get(f"{CANDIDATES}/{candidate}", headers=r.recruiter.headers())
+    )
+    assert fenced_record["eligibility"]["can_renew"] is False
+    refusal(renew(r, candidate, 3, in_minutes(r, 25)), 409, "CANDIDATE_CONSENT_WITHDRAWN")
+
+
+def test_stale_erasure_after_renewal_is_refused_with_conflict(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = apply(r, "Bùi Văn Gia Hạn Trước Xóa (hư cấu)")
+    store_upload(r, application)
+    candidate = candidate_of(application)
+    email = checked(
+        r.workspace.client.get(f"{CANDIDATES}/{candidate}", headers=r.recruiter.headers())
+    )["email"]
+    scopes = scopes_of(r, candidate)
+    expire(r, candidate)
+
+    [item] = [row for row in due(r)["items"] if row["candidate_id"] == candidate]
+    assert item["consent_status"] == "expired"
+    assert item["revision"] == 1
+
+    # Another session renews the candidate with matching contact; revision moves to 2.
+    renewed = checked(renew(r, candidate, 1, in_minutes(r, 20), contact=email))
+    assert renewed["candidate"]["revision"] == 2
+    assert candidate not in {row["candidate_id"] for row in due(r)["items"]}
+
+    # Stale erasure from the old due row is refused with 409 and keeps every row intact.
+    stale = erase(r, candidate, item["revision"])
+    refusal(stale, 409, "CANDIDATE_REVISION_CONFLICT")
+    assert stale.json()["message"] == (
+        "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa."
+    )
+    assert scopes_of(r, candidate) == scopes
+    assert rows_left(r, scopes)
+    assert renewal_count(r) == 1
+    checked(r.workspace.client.get(f"{CANDIDATES}/{candidate}", headers=r.recruiter.headers()))
+    checked(
+        r.workspace.client.get(
+            f"{APPLICATIONS}/{app_id(application)}", headers=r.recruiter.headers()
+        )
+    )
+
+    # Erasing with the current revision succeeds; resending gets 404 CANDIDATE_NOT_FOUND.
+    checked(erase(r, candidate, 2))
+    assert rows_left(r, scopes) == {}
+    assert renewal_count(r) == 0
+    refusal(erase(r, candidate, 2), 404, "CANDIDATE_NOT_FOUND")
+
+
+def test_deadlock_victim_returns_retryable_503(recruitment: Recruitment) -> None:
+    r = recruitment
+    candidate = str(r.candidate["id"])
+    key = str(uuid4())
+    end = in_minutes(r, 20)
+
+    blocker = r.workspace.connect()
+    try:
+        # Hold the scope first (like ai_job_create_v2) with a longer deadlock_timeout so the
+        # renewal request (profile -> scope) is deterministically chosen as the 40P01 victim.
+        blocker.execute("SET LOCAL statement_timeout = '30s'")
+        blocker.execute("SET LOCAL lock_timeout = '30s'")
+        blocker.execute("SET LOCAL deadlock_timeout = '30s'")
+        blocker.execute(
+            "SELECT 1 FROM cv.privacy_scope WHERE candidate_id=%s FOR SHARE", (candidate,)
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(renew, r, candidate, 1, end, key=key)
+            deadline = time.monotonic() + 10.0
+            while time.monotonic() < deadline:
+                with r.workspace.connect() as probe:
+                    waiting = probe.execute(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE datname=current_database() AND usename='cv_runtime' "
+                        "AND wait_event_type='Lock'"
+                    ).fetchone()
+                if waiting is not None and waiting[0] > 0:
+                    break
+                time.sleep(0.01)
+            else:
+                raise AssertionError("renewal request did not block on privacy_scope")
+            blocker.execute(
+                "SELECT 1 FROM cv.candidate_profile_v2 WHERE candidate_id=%s FOR SHARE",
+                (candidate,),
+            )
+            blocker.rollback()
+            response = pending.result(timeout=30)
+    finally:
+        blocker.rollback()
+        blocker.close()
+
+    assert response.status_code == 503, response.text
+    body = response.json()
+    assert body["code"] == "RETRY_TRANSACTION"
+    assert body["action"] == "retry_same_command"
+    assert body["message"] == "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa."
+    assert renewal_count(r) == 0
+
+    # Nothing committed; resending the exact same command and key succeeds.
+    retried = checked(renew(r, candidate, 1, end, key=key))
+    assert retried["replayed"] is False and retried["candidate"]["revision"] == 2
+    assert renewal_count(r) == 1
+
+
+def test_renewal_closes_running_pdf_extraction_lease(
+    scenario: Scenario, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = pdf(message=b"SYNTHETIC Python")
+    auth = headers(scenario.business.recruiter)
+    key = uuid4()
+    assert reserve(client, scenario, key, data) == 200
+    uploaded = checked(
+        client.put(
+            body_url(scenario, key),
+            headers={**auth, "Content-Type": "application/pdf"},
+            content=data,
+        )
+    )
+    doc_id = str(uploaded["document_id"])
+    extraction_url = base(scenario) + f"/{doc_id}/extraction"
+
+    def renew_while_extracting(*args: Any, **kwargs: Any) -> Any:
+        with scenario.workspace.connect() as db:
+            later = db.execute("SELECT clock_timestamp() + interval '20 minutes'").fetchone()
+        assert later is not None
+        renewed = checked(
+            client.post(
+                f"{CANDIDATES}/{scenario.candidate_id}/consent-renewal",
+                headers=headers(scenario.business.recruiter),
+                json={
+                    "expected_revision": 1,
+                    "reason": "Gia hạn trong lúc đang đọc CV (hư cấu)",
+                    "consent_expires_at": later[0].isoformat(),
+                    "consent_confirmed": True,
+                    "contact": None,
+                },
+            )
+        )["candidate"]
+        assert renewed["revision"] == 2
+        return run_pdf_extraction(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pdf_extraction, "run_pdf_extraction", renew_while_extracting)
+        interrupted = client.post(extraction_url + "?revision=1", headers=auth)
+    assert interrupted.status_code == 409 and interrupted.json()["code"] == "STORAGE_CONFLICT"
+
+    with scenario.workspace.connect() as db:
+        attempts = db.execute(
+            "SELECT state, error_code, closed_at IS NOT NULL FROM cv.staff_pdf_parse_attempt"
+        ).fetchall()
+    assert attempts == [("failed", "EXTRACTION_INTERRUPTED", True)]
+
+    # Claiming immediately under revision 2 returns 'claimed', not 'busy'.
+    resources = scenario.settings().resources
+    definition = definition_digest(
+        parser_definition(resources.max_pdf_pages, resources.max_text_characters)
+    )
+    root_digest = scenario.service().files.root_binding()
+    with scenario.workspace.connect("cv_runtime") as db:
+        bind(db, scenario.workspace, scenario.business.recruiter)
+        db.execute(
+            "SELECT cv.storage_use_root_v1(%s,%s::cv.digest)",
+            (scenario.workspace.settings.realm, root_digest),
+        )
+        claim_row = db.execute(
+            "SELECT cv.staff_pdf_parse_claim_v1(%s,%s,%s,%s,%s::cv.digest,%s,%s)",
+            (
+                scenario.workspace.settings.realm,
+                scenario.candidate_id,
+                2,
+                doc_id,
+                definition,
+                60000,
+                1,
+            ),
+        ).fetchone()
+        assert claim_row is not None and claim_row[0]["state"] == "claimed"
+        db.rollback()
+
+    # And a new HTTP extraction on revision 2 starts at once and completes.
+    retried = checked(client.post(extraction_url + "?revision=2", headers=auth))
+    assert retried["state"] == "complete"

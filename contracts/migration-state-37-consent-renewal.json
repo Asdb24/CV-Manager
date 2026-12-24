@@ -263,8 +263,8 @@
     "apps/api/migrations/versions/0066_company_delete.sql": "2b749d1242a47b8f62c191d4d8153fce9437a21f55b8267def5e1f565cbb357f",
     "apps/api/migrations/versions/0066_company_delete_down.sql": "d51589373aa96c0726f6418cc0cadc97f548cadf64935cd1d6b2a7e6f2d6c69e",
     "apps/api/migrations/versions/0067_consent_renewal.py": "fde424c11ec1a8ca8e76ecf1c4c12ae663e18ebe30d7582d7fd24b16f2eeb7d2",
-    "apps/api/migrations/versions/0067_consent_renewal.sql": "118a744fd088d58260521de564fa44cf5682b9264c5f87b89243e9e341f97fde",
-    "apps/api/migrations/versions/0067_consent_renewal_down.sql": "2452183e347bbeba16cc3d8467c3b14f7011c70e6971b25672789d353a2bd599"
+    "apps/api/migrations/versions/0067_consent_renewal.sql": "189973b5a274a04336f9d757756fb6458e1fd4cd5873bb8bb3d46196c8e5f11b",
+    "apps/api/migrations/versions/0067_consent_renewal_down.sql": "07e9a147fe487c56fe7f16ea410526f573f875c9c8344015e1963e93e929f591"
   },
   "head": "0067_consent_renewal",
   "owner_phase": "M6-consent-renewal",

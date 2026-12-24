@@ -230,7 +230,7 @@ def test_an_erasure_fences_every_scope_of_the_candidate_with_its_time(
     # The correction ended the old scope's consent, but the person did not withdraw.
     assert [row for row in fence(r) if row.subject in scopes] == []
 
-    receipt = checked(erase(r, candidate))
+    receipt = checked(erase(r, candidate, 2))
     assert len(receipt["requests"]) == 2
     with r.workspace.connect() as db:
         times = {

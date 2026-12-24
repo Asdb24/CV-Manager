@@ -2635,6 +2635,23 @@
         "title": "CandidateEligibility",
         "type": "object"
       },
+      "CandidateErase": {
+        "additionalProperties": false,
+        "description": "Required revision guard for permanent erasure so a stale list or page cannot erase\na candidate whose consent was renewed or whose record changed.",
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "CandidateErase",
+        "type": "object"
+      },
       "CandidateErrorRecord": {
         "additionalProperties": false,
         "properties": {
@@ -4672,10 +4689,17 @@
             },
             "title": "Positions",
             "type": "array"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Revision",
+            "type": "integer"
           }
         },
         "required": [
           "candidate_id",
+          "revision",
           "consent_status",
           "consent_ended_at",
           "applications",
@@ -15477,6 +15501,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateErase"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

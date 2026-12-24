@@ -26,14 +26,19 @@ NEW_FUNCTIONS = (
         "candidate_consent_renew_v1"
         "(uuid,integer,uuid,boolean,timestamp with time zone,text,text,jsonb)"
     ),
+    "candidate_erase_v2(uuid,integer)",
     "screening_consent_v1(uuid)",
 )
 NEW_FUNCTION_NAMES = (
     "candidate_consent_renew_v1",
+    "candidate_erase_v2",
     "screening_consent_v1",
 )
 REPLACED_FUNCTIONS = (
     "candidate_record_v2(cv.candidate_profile_v2)",
+    "candidate_write_base_v2(text,uuid,integer,uuid,jsonb,jsonb)",
+    "erasure_due_v1(integer)",
+    "privacy_fence_replay_v1(text,uuid,uuid,timestamp with time zone)",
     "scope_policy_check()",
 )
 
@@ -91,14 +96,33 @@ def test_0067_upgrade_downgrade_and_reupgrade(
             assert new_check[0] == old_check[0]
             assert "'renew'" in new_check[1]
             new_defs = _function_defs(db, (*NEW_FUNCTIONS, *REPLACED_FUNCTIONS))
+            replaced_after = _function_defs(db, REPLACED_FUNCTIONS)
+            assert all(
+                new != old for (_, new), (_, old) in zip(replaced_after, old_defs, strict=True)
+            )
             new_acl = _acl_snapshot(db)
             added = [row for row in new_acl if row not in old_acl]
+            removed = [row for row in old_acl if row not in new_acl]
             assert [(row[0], row[1].removeprefix("cv.")) for row in added] == [
                 ("function", NEW_FUNCTIONS[0]),
+                ("function", "candidate_erase_v1(uuid)"),
                 ("function", NEW_FUNCTIONS[1]),
+                ("function", NEW_FUNCTIONS[2]),
                 ("table", "consent_renewal"),
             ]
-            assert [row for row in new_acl if row not in added] == old_acl
+            assert [(row[0], row[1].removeprefix("cv.")) for row in removed] == [
+                ("function", "candidate_erase_v1(uuid)"),
+            ]
+            assert [row for row in new_acl if row not in added] == [
+                row for row in old_acl if row not in removed
+            ]
+            assert db.execute(
+                "SELECT has_function_privilege('public', p.oid, 'EXECUTE'), "
+                "has_function_privilege('cv_runtime', p.oid, 'EXECUTE'), "
+                "has_function_privilege('cv_public', p.oid, 'EXECUTE'), "
+                "has_function_privilege('cv_probe', p.oid, 'EXECUTE') "
+                "FROM pg_proc p WHERE p.oid='cv.candidate_erase_v1(uuid)'::regprocedure"
+            ).fetchone() == (False, False, False, False)
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard', 'cv', 'CREATE')"
             ).fetchone() == (False,)
@@ -124,6 +148,16 @@ def test_0067_upgrade_downgrade_and_reupgrade(
                     False,
                 ),
                 (
+                    NEW_FUNCTIONS[1],
+                    "cv_guard",
+                    True,
+                    ["search_path=pg_catalog, cv"],
+                    False,
+                    True,
+                    False,
+                    False,
+                ),
+                (
                     REPLACED_FUNCTIONS[0],
                     "cv_guard",
                     True,
@@ -135,6 +169,36 @@ def test_0067_upgrade_downgrade_and_reupgrade(
                 ),
                 (
                     REPLACED_FUNCTIONS[1],
+                    "cv_guard",
+                    True,
+                    ["search_path=pg_catalog, cv"],
+                    False,
+                    False,
+                    False,
+                    False,
+                ),
+                (
+                    REPLACED_FUNCTIONS[2],
+                    "cv_guard",
+                    True,
+                    ["search_path=pg_catalog, cv"],
+                    False,
+                    True,
+                    False,
+                    False,
+                ),
+                (
+                    REPLACED_FUNCTIONS[3],
+                    "cv_guard",
+                    True,
+                    ["search_path=pg_catalog, cv"],
+                    False,
+                    False,
+                    False,
+                    False,
+                ),
+                (
+                    REPLACED_FUNCTIONS[4],
                     "cv_migrator",
                     False,
                     ["search_path=pg_catalog, cv"],
@@ -144,7 +208,7 @@ def test_0067_upgrade_downgrade_and_reupgrade(
                     False,
                 ),
                 (
-                    NEW_FUNCTIONS[1],
+                    NEW_FUNCTIONS[2],
                     "cv_guard",
                     True,
                     ["search_path=pg_catalog, cv"],

@@ -14,9 +14,17 @@ from uuid import UUID
 
 from pydantic import Field, StrictBool, StrictInt, StrictStr
 
+from cv_foundation.position_contracts import Revision
 from cv_foundation.settings import ClosedModel
 
 ErasureStatus = Literal["requested", "database_purged", "files_pending", "verified"]
+
+
+class CandidateErase(ClosedModel):
+    """Required revision guard for permanent erasure so a stale list or page cannot erase
+    a candidate whose consent was renewed or whose record changed."""
+
+    expected_revision: Revision
 
 
 class ErasureDueItem(ClosedModel):
@@ -27,6 +35,7 @@ class ErasureDueItem(ClosedModel):
     those close with the record."""
 
     candidate_id: UUID
+    revision: Revision
     consent_status: Literal["expired", "withdrawn", "policy_ended", "policy_not_started"]
     consent_ended_at: datetime | None
     applications: Annotated[StrictInt, Field(ge=0)]

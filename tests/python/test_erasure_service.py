@@ -14,8 +14,11 @@ import pytest
 from cv_api.app import create_app
 from cv_api.documents import DocumentError
 from cv_api.erasure import MAINTENANCE_PASSES, Erasure
-from cv_foundation.erasure_contracts import ErasureDueItem
+from cv_api.erasure_routes import validation_record as erasure_validation
+from cv_foundation.erasure_contracts import CandidateErase, ErasureDueItem
 from cv_foundation.settings import Component, Profile, load_settings
+from fastapi import APIRouter
+from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,10 +30,12 @@ class FakeTx:
         self.due = [] if due is None else due
         self.requests: list[UUID] = []
         self.statements: list[str] = []
+        self.parameters: list[tuple[Any, ...]] = []
 
     def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
         self.statements.append(statement)
-        if "candidate_erase_v1" in statement:
+        self.parameters.append(parameters)
+        if "candidate_erase_v2" in statement:
             self.requests = [uuid4() for _ in self.statuses]
             value: Any = {"candidate_id": str(parameters[0]), "requests": self.requests}
         elif "erasure_status_v1" in statement:
@@ -72,9 +77,12 @@ class Service(Erasure):
 
 def test_an_erasure_runs_maintenance_until_nothing_is_left() -> None:
     documents = FakeDocuments([2, 1, 0])
-    receipt = Service(FakeTx(["verified", "database_purged"]), documents).erase("proof", uuid4())
+    candidate = uuid4()
+    tx = FakeTx(["verified", "database_purged"])
+    receipt = Service(tx, documents).erase("proof", candidate, 3)
     assert documents.calls == 3
     assert receipt.complete is True
+    assert tx.parameters[0] == (candidate, 3)
     assert [state.status for state in receipt.requests] == ["verified", "database_purged"]
 
 
@@ -84,7 +92,7 @@ def test_files_left_pending_make_the_receipt_incomplete() -> None:
         None,
         FakeDocuments([]),  # never finishes: stops after MAINTENANCE_PASSES
     ):
-        receipt = Service(FakeTx(["files_pending"]), documents).erase("proof", uuid4())
+        receipt = Service(FakeTx(["files_pending"]), documents).erase("proof", uuid4(), 1)
         assert receipt.complete is False
     assert documents is not None and documents.calls == MAINTENANCE_PASSES
 
@@ -104,6 +112,7 @@ def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
     raw_items: list[dict[str, Any]] = [
         {
             "candidate_id": str(openable_id),
+            "revision": 2,
             "consent_status": "expired",
             "consent_ended_at": ended_at,
             "applications": 1,
@@ -113,6 +122,7 @@ def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
         },
         {
             "candidate_id": str(closed_id),
+            "revision": 1,
             "consent_status": "expired",
             "consent_ended_at": ended_at,
             "applications": 0,
@@ -122,9 +132,11 @@ def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
         },
     ]
     due = Service(FakeTx([], due=raw_items), FakeDocuments([0])).due("proof")
-    assert [(item.candidate_id, item.consent_status, item.openable) for item in due.items] == [
-        (openable_id, "expired", True),
-        (closed_id, "expired", False),
+    assert [
+        (item.candidate_id, item.revision, item.consent_status, item.openable) for item in due.items
+    ] == [
+        (openable_id, 2, "expired", True),
+        (closed_id, 1, "expired", False),
     ]
 
     missing = {k: v for k, v in raw_items[0].items() if k != "openable"}
@@ -134,6 +146,20 @@ def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
         with pytest.raises(ValidationError):
             ErasureDueItem.model_validate({**missing, "openable": bad})
 
+    missing_rev = {k: v for k, v in raw_items[0].items() if k != "revision"}
+    with pytest.raises(ValidationError):
+        ErasureDueItem.model_validate(missing_rev)
+    for bad_rev in (0, -1, "1", True, 1.5, None):
+        with pytest.raises(ValidationError):
+            ErasureDueItem.model_validate({**missing_rev, "revision": bad_rev})
+        with pytest.raises(ValidationError):
+            CandidateErase.model_validate({"expected_revision": bad_rev})
+    with pytest.raises(ValidationError):
+        CandidateErase.model_validate({})
+    with pytest.raises(ValidationError):
+        CandidateErase.model_validate({"expected_revision": 1, "extra": True})
+    assert CandidateErase.model_validate({"expected_revision": 4}).expected_revision == 4
+
 
 def test_the_api_serves_the_erasure_operations() -> None:
     settings = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
@@ -142,11 +168,30 @@ def test_the_api_serves_the_erasure_operations() -> None:
     assert paths["/staff/v1/erasure/due"]["get"]["operationId"] == "listErasureDue"
     erase = paths["/staff/v1/candidates/{candidate_id}/erasure"]
     assert set(erase) == {"post"} and erase["post"]["operationId"] == "eraseCandidate"
+    assert erase["post"]["requestBody"]["required"] is True
     due_item = live["components"]["schemas"]["ErasureDueItem"]
     assert due_item["properties"]["openable"]["type"] == "boolean"
-    assert "openable" in due_item["required"]
+    assert due_item["properties"]["revision"]["type"] == "integer"
+    assert {"openable", "revision"} <= set(due_item["required"])
+    erase_body = live["components"]["schemas"]["CandidateErase"]
+    assert erase_body["properties"]["expected_revision"]["type"] == "integer"
+    assert "expected_revision" in erase_body["required"]
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
     assert {"ErasureDue", "ErasureReceipt"} <= set(schema["components"]["schemas"])
+
+    routes = APIRouter()
+    routes.add_api_route(
+        "/synthetic", lambda: None, methods=["POST"], operation_id="eraseCandidate"
+    )
+    projected = erasure_validation(
+        routes.routes[0],
+        RequestValidationError([{"type": "missing", "loc": ("body", "expected_revision")}]),
+    )
+    assert projected == {
+        "code": "ERASURE_INPUT_INVALID",
+        "message": "Yêu cầu xóa dữ liệu không hợp lệ.",
+    }
+    assert erasure_validation(object(), RequestValidationError([])) is None
 
 
 def test_a_committed_erasure_always_answers_with_a_receipt() -> None:
@@ -158,7 +203,7 @@ def test_a_committed_erasure_always_answers_with_a_receipt() -> None:
             return super().execute(statement, parameters)
 
     tx = Unreadable(["verified"])
-    receipt = Service(tx, FakeDocuments([0])).erase("proof", uuid4())
+    receipt = Service(tx, FakeDocuments([0])).erase("proof", uuid4(), 1)
     assert receipt.complete is False
     assert [(state.id, state.status) for state in receipt.requests] == [
         (tx.requests[0], "files_pending")
@@ -190,23 +235,28 @@ def test_a_policy_refusal_is_told_as_one_not_as_missing_admin_rights() -> None:
             raise self.error
             yield
 
-    def refused(error: PersistenceError) -> tuple[int, str]:
+    def refused(error: PersistenceError) -> tuple[int, str, str]:
         try:
             with Erasure(cast(Any, Refusing(error)), None).transaction("proof"):
                 raise AssertionError("unreachable")
         except IntegrityError as raised:
-            return raised.status, str(raised.record["code"])
+            return raised.status, str(raised.record["code"]), str(raised.record["message"])
 
     # Raised under SQLSTATE 42501: the reason is in `detail`.
-    assert refused(PersistenceError("ACCESS_DENIED", "ERASURE_AUTH_REVOKED")) == (
+    assert refused(PersistenceError("ACCESS_DENIED", "ERASURE_AUTH_REVOKED"))[:2] == (
         409,
         "ERASURE_AUTH_REVOKED",
     )
-    assert refused(PersistenceError("ERASURE_POLICY_REQUIRED")) == (
+    assert refused(PersistenceError("ERASURE_POLICY_REQUIRED"))[:2] == (
         409,
         "ERASURE_POLICY_REQUIRED",
     )
-    assert refused(PersistenceError("ACCESS_DENIED", "ACCESS_DENIED")) == (
+    assert refused(PersistenceError("CANDIDATE_REVISION_CONFLICT")) == (
+        409,
+        "CANDIDATE_REVISION_CONFLICT",
+        "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.",
+    )
+    assert refused(PersistenceError("ACCESS_DENIED", "ACCESS_DENIED"))[:2] == (
         403,
         "STAFF_ACCESS_DENIED",
     )

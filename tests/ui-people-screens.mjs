@@ -579,6 +579,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
     h(EraseCandidate, {
       session,
       candidateId: dueId,
+      expectedRevision: 3,
       disabled: false,
       onErased: noop,
     }),
@@ -623,6 +624,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
           items: [
             {
               candidate_id: dueId,
+              revision: 2,
               consent_status: "expired",
               consent_ended_at: "2026-12-01T00:00:00+07:00",
               applications: 1,
@@ -632,6 +634,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
             },
             {
               candidate_id: closedDueId,
+              revision: 1,
               consent_status: "expired",
               consent_ended_at: "2026-12-01T00:00:00+07:00",
               applications: 0,
@@ -1320,6 +1323,7 @@ function makeWorkspaceFixture({
   permissions = ["candidate.read", "candidate.write"],
   accessStatus = 200,
   onCreate = null,
+  onWithdraw = null,
   onGet = null,
   applications = null,
   assessmentContexts = null,
@@ -1425,7 +1429,7 @@ function makeWorkspaceFixture({
     POST: async (apiPath, options) => {
       if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
         const candidateId = options?.params?.path?.candidate_id;
-        if (onErase) return onErase(candidateId);
+        if (onErase) return onErase(candidateId, options?.body);
       }
       return { response: { ok: false, status: 404 }, error: {} };
     },
@@ -1464,8 +1468,9 @@ function makeWorkspaceFixture({
     restore: async () => {
       throw new Error("Unexpected restore");
     },
-    withdraw: async () => {
-      throw new Error("Unexpected withdraw");
+    withdraw: async (id, body, key, signal) => {
+      if (!onWithdraw) throw new Error("Unexpected withdraw");
+      return onWithdraw(id, body, key, signal);
     },
   };
 
@@ -2326,7 +2331,9 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
       applications: [app1],
       assessmentContexts,
       duplicatesByCandidate,
-      onErase: onErase ? (candidateId) => onErase(candidateId, records) : null,
+      onErase: onErase
+        ? (candidateId, body) => onErase(candidateId, body, records)
+        : null,
     });
 
     function GuardedCandidate() {
@@ -2562,12 +2569,14 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
   // 3. Erasing the opened candidate with a dirty assessment leaves cleanly without re-fetching it.
   {
     const getCalls = [];
+    const erasedPayloads = [];
     const { Wrapper, selectedHistory } = makeScenario({
       permissions: ["candidate.read", "candidate.write", "staff.manage"],
       onGet: (id) => {
         getCalls.push(id);
       },
-      onErase: (candidateId, records) => {
+      onErase: (candidateId, body, records) => {
+        erasedPayloads.push({ candidateId, body });
         records.delete(candidateId);
         return {
           response: { ok: true, status: 200 },
@@ -2635,6 +2644,9 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
         view.find((n) => n.props.role === "alert"),
         null,
       );
+      assert.deepEqual(erasedPayloads, [
+        { candidateId: "cand-1", body: { expected_revision: 3 } },
+      ]);
     } finally {
       restoreRect();
       view.unmount();
@@ -2888,4 +2900,380 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
       view.unmount();
     }
   });
+});
+
+test("CandidateWorkspace allows withdrawing an expired candidate and keeps the withdraw dialog open across expired refresh", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  // 1. Expired record with eligibility.can_withdraw=true keeps Rút lại đồng ý clickable,
+  //    preserves typed reason across an expired focus refresh, and submits the withdrawal.
+  {
+    const expiredRecord = sampleCandidate({
+      id: "cand-exp",
+      revision: 2,
+      display_name: null,
+      email: null,
+      phone: null,
+      source_description: null,
+      consent_status: "expired",
+      eligibility: {
+        can_edit: false,
+        can_archive: false,
+        can_restore: false,
+        can_withdraw: true,
+        can_renew: true,
+        can_request_erasure: true,
+      },
+    });
+    const withdrawnRecord = sampleCandidate({
+      ...expiredRecord,
+      revision: 3,
+      consent_status: "withdrawn",
+      eligibility: {
+        ...expiredRecord.eligibility,
+        can_withdraw: false,
+        can_renew: false,
+      },
+    });
+    const records = new Map([["cand-exp", expiredRecord]]);
+    const withdrawCalls = [];
+    let getCount = 0;
+    const fixture = makeWorkspaceFixture({
+      records,
+      onGet: () => {
+        getCount += 1;
+      },
+      onWithdraw: async (id, body) => {
+        withdrawCalls.push({ id, body });
+        records.set(id, withdrawnRecord);
+        return { candidate: withdrawnRecord, replayed: false };
+      },
+    });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-exp",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã hết hạn") &&
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Rút lại đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ"))
+          ?.props.disabled,
+        true,
+      );
+      const withdrawBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+      );
+      withdrawBtn.props.onClick();
+      await view.flush();
+
+      const reasonArea = view.find(
+        (n) =>
+          n.type === "textarea" && n.props["aria-label"] === "Lý do thao tác",
+      );
+      assert.ok(reasonArea);
+      reasonArea.props.onChange({
+        target: { value: "Ứng viên xác nhận rút đồng ý sau hết hạn" },
+      });
+      await view.flush();
+
+      // Background refresh observing the still-expired record must not drop the withdraw dialog.
+      const getsBeforeFocus = getCount;
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(() => getCount > getsBeforeFocus);
+      await view.flush();
+      assert.ok(
+        view.find((n) => n.props.role === "dialog"),
+        "Withdraw dialog must remain open while consent is expired and can_withdraw is true",
+      );
+      assert.equal(
+        view.find(
+          (n) =>
+            n.type === "textarea" && n.props["aria-label"] === "Lý do thao tác",
+        )?.props.value,
+        "Ứng viên xác nhận rút đồng ý sau hết hạn",
+      );
+
+      const form = view.find(
+        (n) =>
+          n.type === "form" &&
+          n.props["aria-label"] === "Thay đổi trạng thái ứng viên",
+      );
+      assert.ok(form);
+      form.props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã được rút lại") &&
+          view.find((n) => n.props.role === "dialog") === null,
+      );
+      assert.deepEqual(withdrawCalls, [
+        {
+          id: "cand-exp",
+          body: {
+            expected_revision: 2,
+            reason: "Ứng viên xác nhận rút đồng ý sau hết hạn",
+          },
+        },
+      ]);
+      assert.equal(
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+        )?.props.disabled,
+        true,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 2. If another session withdraws meanwhile (can_withdraw flips to false), refresh closes the dialog.
+  {
+    const expiredRecord = sampleCandidate({
+      id: "cand-exp-2",
+      revision: 1,
+      display_name: null,
+      email: null,
+      phone: null,
+      source_description: null,
+      consent_status: "expired",
+      eligibility: {
+        can_edit: false,
+        can_archive: false,
+        can_restore: false,
+        can_withdraw: true,
+        can_renew: true,
+        can_request_erasure: true,
+      },
+    });
+    const records = new Map([["cand-exp-2", expiredRecord]]);
+    const fixture = makeWorkspaceFixture({ records });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-exp-2",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Rút lại đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      records.set(
+        "cand-exp-2",
+        sampleCandidate({
+          ...expiredRecord,
+          revision: 2,
+          consent_status: "withdrawn",
+          eligibility: {
+            ...expiredRecord.eligibility,
+            can_withdraw: false,
+            can_renew: false,
+          },
+        }),
+      );
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã được rút lại") &&
+          view.find((n) => n.props.role === "dialog") === null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+});
+
+test("EraseCandidate sends the revision captured on open and reloads on CANDIDATE_REVISION_CONFLICT", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const conflictMessage =
+    "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.";
+  const expiredRecord = sampleCandidate({
+    id: "cand-stale",
+    revision: 3,
+    display_name: null,
+    email: null,
+    phone: null,
+    source_description: null,
+    consent_status: "expired",
+  });
+  const renewedRecord = sampleCandidate({
+    id: "cand-stale",
+    revision: 4,
+    display_name: "Nguyễn Văn Mới Gia Hạn (giả định)",
+    consent_status: "active",
+  });
+  const records = new Map([["cand-stale", expiredRecord]]);
+  const erasePayloads = [];
+  const selectedHistory = [];
+  let getCount = 0;
+  const fixture = makeWorkspaceFixture({
+    records,
+    permissions: ["candidate.read", "candidate.write", "staff.manage"],
+    onGet: () => {
+      getCount += 1;
+    },
+    onErase: (candidateId, body) => {
+      erasePayloads.push({ candidateId, body });
+      return {
+        response: { ok: false, status: 409 },
+        error: {
+          code: "CANDIDATE_REVISION_CONFLICT",
+          message: conflictMessage,
+        },
+      };
+    },
+  });
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId: "cand-stale",
+        onSelect: (nextId) => {
+          selectedHistory.push(nextId);
+        },
+        blocked: false,
+      }),
+    );
+  }
+  const view = mount(Wrapper, {});
+  const restoreRect = patchBoundingClientRect();
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+        ) !== null,
+    );
+    const eraseBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+    );
+    eraseBtn.props.onClick({ currentTarget: eraseBtn });
+    await view.flush();
+
+    // Another session renews while the confirm dialog is open and a focus refresh updates detail.
+    records.set("cand-stale", renewedRecord);
+    const getsBeforeRefresh = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(() => getCount > getsBeforeRefresh);
+    await view.flush();
+
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    const findIn = (node, pred) => {
+      if (!node || typeof node !== "object") return null;
+      if (pred(node)) return node;
+      for (const child of node.children ?? []) {
+        const hit = findIn(child, pred);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const input = findIn(dialog, (n) => n.type === "input");
+    assert.ok(input);
+    input.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+
+    const form = findIn(
+      dialog,
+      (n) =>
+        n.type === "form" &&
+        n.props.className?.includes("candidate-erasure-form"),
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view
+          .find((n) => n.props.role === "alert")
+          ?.text()
+          .includes(conflictMessage) === true,
+    );
+    // Must send revision 3 (seen when opening the dialog), not 4 (refreshed behind it).
+    assert.deepEqual(erasePayloads, [
+      { candidateId: "cand-stale", body: { expected_revision: 3 } },
+    ]);
+    assert.deepEqual(selectedHistory, []);
+
+    const getsBeforeReload = getCount;
+    const reloadBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Tải lại",
+    );
+    assert.ok(reloadBtn);
+    reloadBtn.props.onClick();
+    await view.waitFor(
+      () =>
+        getCount > getsBeforeReload &&
+        view.find((n) => n.props.role === "dialog") === null,
+    );
+    await view.waitFor(() =>
+      view.text().includes("Nguyễn Văn Mới Gia Hạn (giả định)"),
+    );
+  } finally {
+    restoreRect();
+    view.unmount();
+  }
 });

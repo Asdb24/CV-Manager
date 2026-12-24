@@ -350,7 +350,14 @@ export function useCandidateWorkspace({
             historyReads.clear();
             setHistory(null);
             setDuplicates(null);
-            if (editorRef.current && editorRef.current.kind !== "create") {
+            if (
+              editorRef.current &&
+              editorRef.current.kind !== "create" &&
+              !(
+                editorRef.current.kind === "withdraw" &&
+                result.record.eligibility.can_withdraw
+              )
+            ) {
               setEditor(null);
               setDraft(candidateDraft(null));
               setReason("");

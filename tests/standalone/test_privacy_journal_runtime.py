@@ -178,8 +178,11 @@ class Workspace:
         )
         return str(created["candidate"]["id"])
 
-    def erase(self, candidate: str) -> None:
-        self.post(f"/staff/v1/candidates/{candidate}/erasure", {})
+    def erase(self, candidate: str, expected_revision: int = 1) -> None:
+        self.post(
+            f"/staff/v1/candidates/{candidate}/erasure",
+            {"expected_revision": expected_revision},
+        )
 
     def withdraw(self, candidate: str) -> None:
         self.post(

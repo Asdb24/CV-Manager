@@ -328,3 +328,13 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
             app_err.value.record.code,
             app_err.value.record.message,
         ) == (403, expected_code, expected_message)
+
+
+def test_candidate_retry_transaction_maps_to_retryable_503() -> None:
+    from cv_api.candidates import persistence_error as candidate_persistence_error
+
+    mapped = candidate_persistence_error(PersistenceError("RETRY_TRANSACTION"))
+    assert mapped.status == 503
+    assert mapped.record.code == "RETRY_TRANSACTION"
+    assert mapped.record.action == "retry_same_command"
+    assert mapped.record.message == "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa."

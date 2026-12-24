@@ -103,6 +103,8 @@ def persistence_error(error: PersistenceError) -> CandidateError:
         return CandidateError(
             code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp. Liên hệ quản trị viên."
         )
+    if code == "RETRY_TRANSACTION":
+        return CandidateError(code, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
     status, public = classify(error)
     if status == 503:
         return CandidateError(public, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")

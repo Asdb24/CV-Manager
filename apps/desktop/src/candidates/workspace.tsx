@@ -144,9 +144,13 @@ export function CandidateWorkspace({
                 <EraseCandidate
                   session={session}
                   candidateId={visibleDetail.id}
+                  expectedRevision={visibleDetail.revision}
                   disabled={busy || blocked}
                   onErased={() => {
                     erased(visibleDetail.id);
+                  }}
+                  onStale={() => {
+                    void load();
                   }}
                 />
               )}
@@ -178,6 +182,7 @@ export function CandidateWorkspace({
               refreshKey={[
                 String(erasures),
                 visibleDetail?.id ?? "",
+                String(visibleDetail?.revision ?? ""),
                 visibleDetail?.consent_status ?? "",
               ].join(":")}
               disabled={busy || blocked}
