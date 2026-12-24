@@ -6,7 +6,9 @@ from __future__ import annotations
 import ast
 import json
 import re
+import tomllib
 from pathlib import Path
+from typing import Any
 
 from cv_api.standalone import cluster, supervisor
 
@@ -99,6 +101,39 @@ def test_every_file_of_the_payload_starts_an_installer_check() -> None:
     copied = [f"contracts/{name}" for name in standalone_payload.CONTRACTS]
     copied += [f"infra/config/{name}" for name in standalone_payload.CONFIGURATION]
     assert [name for name in copied if name not in paths] == []
+
+
+def test_every_file_carries_the_same_product_version() -> None:
+    def read(path: str) -> dict[str, Any]:
+        source = text(ROOT / path)
+        return tomllib.loads(source) if path.endswith((".toml", ".lock")) else json.loads(source)
+
+    def locked(path: str, name: str) -> str:
+        (found,) = [x["version"] for x in read(path)["package"] if x["name"] == name]
+        return str(found)
+
+    # The installer decides from tauri.conf.json whether it upgrades; backups and the licence
+    # notices record release-installed.json.
+    version = read("apps/desktop/src-tauri/tauri.conf.json")["version"]
+    project = read("pyproject.toml")["project"]
+    shell = read("apps/desktop/src-tauri/Cargo.toml")["package"]
+    versions = {
+        "release-installed.json": read("infra/config/release-installed.json")["manifest_version"],
+        "pyproject.toml": project["version"],
+        "uv.lock": locked("uv.lock", project["name"]),
+        "Cargo.toml": shell["version"],
+        "Cargo.lock": locked("apps/desktop/src-tauri/Cargo.lock", shell["name"]),
+        "staff.openapi.json": read("contracts/generated/staff.openapi.json")["info"]["version"],
+        "licences": release_licenses.product_version(),
+    }
+    packages = read("package-lock.json")["packages"]
+    for folder in ("", "apps/desktop", "apps/web", "packages/api-client", "packages/ui"):
+        manifest = read(f"{folder}/package.json" if folder else "package.json")
+        for name, entry in (("package.json", manifest), ("package-lock.json", packages[folder])):
+            versions[f"{folder}/{name}"] = entry["version"]
+            own = {k: x for k, x in entry.get("dependencies", {}).items() if k.startswith("@cv/")}
+            versions |= {f"{folder}/{name} {k}": x for k, x in own.items()}
+    assert {name: found for name, found in versions.items() if found != version} == {}
 
 
 def _call_name(call: ast.Call) -> str | None:

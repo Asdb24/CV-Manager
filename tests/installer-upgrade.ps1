@@ -1,0 +1,103 @@
+﻿# Upgrade between two real installers, run by release.yml on a throwaway runner.
+#
+#     pwsh tests/installer-upgrade.ps1 -Installer <new setup.exe> -Payload <its built payload>
+#
+# Installs the published 0.1.0, creates its administrator, runs the new installer over it, and
+# shows that the program was replaced whole while the database, the document store and the
+# administrator stayed. It deletes the data folder first: never run it on a computer in use.
+# Not covered: CV files, real AI models (a marker file stands in for them) and the pages of
+# the installer window, which a silent install skips.
+param(
+    [Parameter(Mandatory = $true)][string]$Installer,
+    [Parameter(Mandatory = $true)][string]$Payload
+)
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'RUNNER_ONLY: this script deletes the data folder of the application' }
+
+$oldUrl = 'https://github.com/Asdb24/CV-Manager/releases/download/v0.1.0/CV-Manager_0.1.0_x64-setup.exe'
+$oldSha256 = '06eef568e135cb96b2922190778bb0fdc8811f61f3326df123c40437fdecd2b9'
+$closeMilliseconds = 180000
+$work = Join-Path $env:RUNNER_TEMP 'cv-upgrade'
+$target = Join-Path $env:LOCALAPPDATA 'Ứng dụng nâng cấp\CV Manager'
+$data = Join-Path $env:LOCALAPPDATA 'org.coursework.agencycv'
+
+# The build steps' overrides must not reach the installed copies.
+foreach ($name in 'CV_STANDALONE_PAYLOAD', 'CV_STANDALONE_PYTHON', 'CV_STANDALONE_POSTGRES_BIN', 'CV_STANDALONE_DATA') {
+    Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+}
+
+function Assert([bool]$Holds, [string]$Code) { if (-not $Holds) { throw $Code } }
+
+function Sha256([string]$Path) { (Get-FileHash -Algorithm SHA256 $Path).Hash.ToLowerInvariant() }
+
+function Installed-Version { (Get-Content -Raw "$target\payload\release.json" | ConvertFrom-Json).manifest_version }
+
+function Open-And-Close([string[]]$Arguments) {
+    $app = Start-Process -PassThru -FilePath "$target\agency-cv-shell.exe"
+    pwsh -NoProfile -File "$PSScriptRoot\installer-smoke.ps1" -ProcessId $app.Id @Arguments
+    Assert ($LASTEXITCODE -eq 0) 'INSTALLER_SMOKE_FAILED'
+    taskkill /PID $app.Id | Out-Null
+    Assert ($app.WaitForExit($closeMilliseconds)) 'SHELL_DID_NOT_EXIT'
+    Assert (-not (Test-Path "$data\pg\postmaster.pid")) 'DATABASE_LEFT_RUNNING'
+}
+
+# The installed payload's own backup command: it reads the database and refuses one whose
+# schema is not the payload's newest.
+function Read-Installation([string]$Name) {
+    $folder = Join-Path $work $Name
+    New-Item -ItemType Directory $folder | Out-Null
+    & "$target\payload\python\python.exe" -I -m cv_api.standalone backup --payload "$target\payload" --data $data --to $folder | Out-Null
+    Assert ($LASTEXITCODE -eq 0) "BACKUP_FAILED: $Name"
+    $manifest = @(Get-ChildItem $folder -Recurse -Filter manifest.json)
+    Assert ($manifest.Count -eq 1) "BACKUP_MANIFEST: $Name"
+    Get-Content -Raw $manifest[0].FullName | ConvertFrom-Json
+}
+
+if (Test-Path $data) { Remove-Item -Recurse -Force $data }
+New-Item -ItemType Directory $work | Out-Null
+$bytes = [byte[]]::new(18)
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$env:CV_SMOKE_PASSWORD = [Convert]::ToBase64String($bytes).Replace('+', 'a').Replace('/', 'b')
+
+$old = Join-Path $work 'old-setup.exe'
+Invoke-WebRequest -UseBasicParsing -Uri $oldUrl -OutFile $old
+Assert ((Sha256 $old) -eq $oldSha256) 'OLD_INSTALLER_CHANGED'
+Start-Process -Wait -FilePath $old -ArgumentList '/S', "/D=$target"
+Assert ((Installed-Version) -eq '0.1.0') 'OLD_VERSION_NOT_INSTALLED'
+Open-And-Close @()
+$before = Read-Installation 'before'
+New-Item -ItemType File "$target\payload\left-by-0.1.0.txt" | Out-Null
+New-Item -ItemType Directory -Force "$data\models" | Out-Null
+New-Item -ItemType File "$data\models\kept.txt" | Out-Null
+
+# No /D: the installer must find the earlier folder itself.
+Start-Process -Wait -FilePath $Installer -ArgumentList '/S'
+$version = (Get-Content -Raw "$Payload\release.json" | ConvertFrom-Json).manifest_version
+Assert ((Installed-Version) -eq $version) 'NEW_VERSION_NOT_INSTALLED'
+$listed = @(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+    Where-Object { "$($_.InstallLocation)".Trim('"') -eq $target })
+Assert ($listed.Count -eq 1 -and $listed[0].DisplayVersion -eq $version) 'INSTALLED_APPS_ENTRY'
+Assert ((Sha256 "$target\payload\payload-manifest.json") -eq (Sha256 "$Payload\payload-manifest.json")) 'PAYLOAD_NOT_THE_BUILT_ONE'
+Assert (-not (Test-Path "$target\payload\left-by-0.1.0.txt")) 'OLD_PAYLOAD_LEFT'
+Assert (Test-Path "$data\models\kept.txt") 'MODELS_REMOVED'
+
+Open-And-Close @('-SignIn')
+$after = Read-Installation 'after'
+Assert ($after.installation.instance_id -eq $before.installation.instance_id) 'DATABASE_REPLACED'
+Assert ($after.installation.storage_binding -eq $before.installation.storage_binding) 'DOCUMENT_STORE_REPLACED'
+
+# The copy taken before a migration, and only then.
+$record = "$data\backups\before-upgrade.json"
+if ($after.schema_revision -eq $before.schema_revision) {
+    Assert (-not (Test-Path $record)) 'UNEXPECTED_UPGRADE_COPY'
+} else {
+    $copy = Get-Content -Raw $record | ConvertFrom-Json
+    Assert ($copy.from -eq $before.schema_revision -and $copy.to -eq $after.schema_revision) 'UPGRADE_COPY_REVISIONS'
+    Assert ((Sha256 "$data\backups\before-upgrade.dump") -eq $copy.sha256) 'UPGRADE_COPY_DAMAGED'
+}
+
+Start-Process -Wait -FilePath "$target\uninstall.exe" -ArgumentList '/S'
+Start-Sleep -Seconds 5
+Assert (-not (Test-Path "$target\agency-cv-shell.exe")) 'UNINSTALL_INCOMPLETE'
+Assert (Test-Path "$data\pg\PG_VERSION") 'DATA_REMOVED_BY_UNINSTALL'
+"UPGRADE_CHECKED: 0.1.0 -> $version, schema $($before.schema_revision) -> $($after.schema_revision)"

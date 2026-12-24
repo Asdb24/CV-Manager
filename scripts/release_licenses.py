@@ -262,13 +262,20 @@ application. Microsoft's terms: https://visualstudio.microsoft.com/license-terms
 """
 
 
+def product_version() -> str:
+    release = json.loads((ROOT / "infra/config/release-installed.json").read_text(encoding="utf-8"))
+    return str(release["manifest_version"])
+
+
 def collect(payload: Path, archives: dict[str, Path], versions: dict[str, str]) -> None:
     out = payload / "licenses"
     if out.exists():
         shutil.rmtree(out)
     out.mkdir()
     entries = [
-        keep(out, Entry("project", "agency-cv", "0.1.0", "MIT"), [ROOT / "LICENSE"], ROOT),
+        keep(
+            out, Entry("project", "agency-cv", product_version(), "MIT"), [ROOT / "LICENSE"], ROOT
+        ),
         *vendored(out),
         python_runtime(payload, out),
         *python_packages(payload, out),

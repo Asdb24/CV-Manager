@@ -5,7 +5,7 @@ viên của đơn vị. Bạn không cần biết lập trình. Tài liệu nói
 đưa mô hình AI vào máy, cách nâng cấp, xóa dữ liệu và xử lý khi ứng dụng không mở được. Cách dùng
 hằng ngày (ứng viên, CV, chấm điểm) nằm trong [Hướng dẫn sử dụng](HUONG_DAN_SU_DUNG.md).
 
-Tài liệu viết cho phiên bản 0.1.0. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
+Tài liệu viết cho phiên bản 0.1.1. Cách đọc giống hướng dẫn sử dụng: tên nút, mục menu và ô nhập
 được in **đậm**. Câu ứng dụng hiện ra được đặt trong ngoặc kép "...". Phần trong ngoặc nhọn, ví
 dụ {mã}, là chỗ ứng dụng điền nội dung cụ thể, hoặc chỗ bạn thay bằng giá trị của máy mình, ví dụ
 {tên tài khoản}. Khi gõ, không gõ dấu ngoặc nhọn.
