@@ -1,4 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { pdfUploadTimeoutMs } from "./timeouts";
 
@@ -16,17 +17,20 @@ export function viewablePdf(record: PdfRecord): boolean {
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
 export class PdfRequestError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
+  readonly code: string;
+  readonly refused: boolean;
+  constructor(code: string, message: string, refused = false) {
     super(message);
+    this.code = code;
+    this.refused = refused;
     this.name = "PdfRequestError";
   }
 }
 
 function received<T>(result: Result<T>): T {
   if (result.data !== undefined && result.response.ok) return result.data;
+  const status = result.response.status;
+  const refused = status >= 400 && !outcomeUnknown(status);
   const error = result.error;
   if (
     typeof error === "object" &&
@@ -36,11 +40,12 @@ function received<T>(result: Result<T>): T {
     "message" in error &&
     typeof error.message === "string"
   ) {
-    throw new PdfRequestError(error.code, error.message);
+    throw new PdfRequestError(error.code, error.message, refused);
   }
   throw new PdfRequestError(
     "PDF_REQUEST_FAILED",
     "Chưa nhận được kết quả. Hãy thử lại.",
+    refused,
   );
 }
 

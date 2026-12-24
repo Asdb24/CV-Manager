@@ -14,18 +14,20 @@ import {
 } from "@cv/ui/components/ui/table";
 import { blindAlias } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { FoldButton } from "../fold-button";
 import { midSentence } from "../format";
 import {
   intakeSteps,
   parked,
   personEditable,
-  resumable,
+  retryable,
   rowState,
   type IntakePerson,
   type IntakeRow,
   type IntakeStep,
   type QueueSnapshot,
 } from "./orchestrator";
+import { GROUP_PAGE_SIZE, ShowMoreRows } from "./show-more";
 import { intakeFor, retryIntake } from "./store";
 
 export const stepLabels: Record<IntakeStep, string> = {
@@ -121,15 +123,38 @@ export function IntakeProgress({
   note: string | null;
 }) {
   const blindOn = useBlindScoring();
+  const tableId = useId();
+  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(GROUP_PAGE_SIZE);
+  const [forRun, setForRun] = useState(runId);
+  if (forRun !== runId) {
+    setForRun(runId);
+    setShowAll(false);
+    setLimit(GROUP_PAGE_SIZE);
+  }
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
   const failed = rows.filter((row) => rowState(row) === "failed").length;
-  const stopped = rows.filter(resumable).length;
+  const retryCount = rows.filter(retryable).length;
+  const editableFailed = rows.some(
+    (row) => rowState(row) === "failed" && personEditable(row),
+  );
   if (finished === rows.length) return null;
   const done = intakeSteps.length - 1;
   const value =
     rows.reduce((sum, row) => sum + intakeSteps.indexOf(row.step), 0) /
     Math.max(rows.length * done, 1);
+
+  const indexed = rows.map((row, index) => ({ row, index }));
+  const attention = indexed.filter(({ row }) => {
+    const state = rowState(row);
+    return state === "running" || state === "failed";
+  });
+  const shown = showAll ? indexed : attention;
+  const visible = shown.slice(0, limit);
+  const remaining = shown.length - visible.length;
+  const showFold = showAll || attention.length < rows.length;
+  const showRetry = !snapshot.active && retryCount > 0;
 
   return (
     <section
@@ -143,122 +168,145 @@ export function IntakeProgress({
         {snapshot.active
           ? "Giữ ứng dụng mở đến khi nạp xong: đóng ứng dụng sẽ dừng các CV còn lại."
           : failed > 0
-            ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
+            ? retryCount > 0 || editableFailed
+              ? `${String(failed)} CV chưa nạp xong. Sửa nếu cần rồi bấm Thử lại.`
+              : `${String(failed)} CV chưa nạp xong.`
             : "Hàng nạp đang dừng."}
       </p>
       {note && <p className="m-0 text-sm text-muted-foreground">{note}</p>}
-      {!snapshot.active && stopped > 0 && (
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              retryIntake(session, runId, null);
-            }}
-          >
-            Tiếp tục {stopped} CV đã dừng
-          </Button>
+      {(showRetry || showFold) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {showRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                retryIntake(session, runId, null);
+              }}
+            >
+              Thử lại {String(retryCount)} CV chưa xong
+            </Button>
+          )}
+          {showFold && (
+            <FoldButton
+              open={showAll}
+              onToggle={() => {
+                setShowAll((was) => !was);
+              }}
+              controls={tableId}
+              className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 px-3 py-1.5"
+            >
+              <span>
+                {showAll ? "Thu gọn" : `Xem tất cả ${String(rows.length)} CV`}
+              </span>
+            </FoldButton>
+          )}
         </div>
       )}
       <Progress
         value={Math.round(value * 100)}
         aria-label="Tiến độ nạp CV của lượt"
       />
-      <Table aria-label="Các CV đang nạp">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col" className="px-3 py-2.5">
-              Tệp CV
-            </TableHead>
-            <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
-              Ứng viên
-            </TableHead>
-            <TableHead scope="col" className="px-3 py-2.5">
-              Bước
-            </TableHead>
-            <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
-              Tình trạng
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row, index) => {
-            const state = rowState(row);
-            const fileLabel = blindOn
-              ? `Tệp CV #${String(index + 1)} (đã ẩn tên tệp)`
-              : row.file.name;
-            const candidateLabel = blindOn
-              ? row.applicationId
-                ? blindAlias(row.applicationId)
-                : `Hồ sơ đang nạp #${String(index + 1)}`
-              : row.person.display_name;
-            return (
-              <TableRow key={row.id}>
-                <TableCell className="px-3 py-2 font-medium text-foreground">
-                  {fileLabel}
-                </TableCell>
-                <TableCell className="px-3 py-2">
-                  <span className="font-medium text-foreground">
-                    {candidateLabel}
-                  </span>
-                  {row.existing && (
-                    <small className="block text-xs text-muted-foreground">
-                      Dùng ứng viên có sẵn
-                    </small>
-                  )}
-                </TableCell>
-                <TableCell className="px-3 py-2 text-sm text-foreground">
-                  {stepLabels[row.step]}
-                </TableCell>
-                <TableCell className="px-3 py-2">
-                  <div className="grid gap-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        role={state === "failed" ? "alert" : undefined}
-                        className={
-                          state === "failed"
-                            ? "text-sm font-medium text-destructive"
-                            : "text-sm text-foreground"
-                        }
-                      >
-                        {statusText(row)}
-                      </span>
-                      {state === "failed" && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            retryIntake(session, runId, row.id);
-                          }}
-                        >
-                          Thử lại
-                        </Button>
-                      )}
-                    </div>
-                    {state === "failed" &&
-                      personEditable(row) &&
-                      (blindOn ? (
-                        <p className="m-0 text-xs text-muted-foreground">
-                          Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ; tắt chấm
-                          ẩn danh để chỉnh sửa họ tên, email hoặc số điện thoại.
-                        </p>
-                      ) : (
-                        <PersonFix
-                          row={row}
-                          onRetry={(person) => {
-                            intakeFor(session, runId)?.edit(row.id, person);
-                            retryIntake(session, runId, row.id);
-                          }}
-                        />
-                      ))}
-                  </div>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <div
+        id={tableId}
+        hidden={shown.length === 0}
+        className="grid min-w-0 gap-2"
+      >
+        {shown.length > 0 && (
+          <>
+            <Table aria-label="Các CV đang nạp">
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col" className="px-3 py-2.5">
+                    Tệp CV
+                  </TableHead>
+                  <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
+                    Ứng viên
+                  </TableHead>
+                  <TableHead scope="col" className="px-3 py-2.5 min-w-[14rem]">
+                    Tình trạng
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map(({ row, index }) => {
+                  const state = rowState(row);
+                  const fileLabel = blindOn
+                    ? `Tệp CV #${String(index + 1)} (đã ẩn tên tệp)`
+                    : row.file.name;
+                  const candidateLabel = blindOn
+                    ? row.applicationId
+                      ? blindAlias(row.applicationId)
+                      : `Hồ sơ đang nạp #${String(index + 1)}`
+                    : row.person.display_name;
+                  return (
+                    <TableRow key={row.id}>
+                      <TableCell className="px-3 py-2 font-medium text-foreground">
+                        {fileLabel}
+                      </TableCell>
+                      <TableCell className="px-3 py-2">
+                        <span className="font-medium text-foreground">
+                          {candidateLabel}
+                        </span>
+                        {row.existing && (
+                          <small className="block text-xs text-muted-foreground">
+                            Dùng ứng viên có sẵn
+                          </small>
+                        )}
+                      </TableCell>
+                      <TableCell className="px-3 py-2">
+                        <div className="grid gap-1.5">
+                          <span
+                            role={state === "failed" ? "alert" : undefined}
+                            className={
+                              state === "failed"
+                                ? "text-sm font-medium text-destructive"
+                                : "text-sm text-foreground"
+                            }
+                          >
+                            {statusText(row)}
+                          </span>
+                          {state === "failed" && (
+                            <small className="block text-xs text-muted-foreground">
+                              Dừng ở bước: {stepLabels[row.step]}
+                            </small>
+                          )}
+                          {state === "failed" &&
+                            personEditable(row) &&
+                            (blindOn ? (
+                              <p className="m-0 text-xs text-muted-foreground">
+                                Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ;
+                                tắt chấm ẩn danh để chỉnh sửa họ tên, email hoặc
+                                số điện thoại.
+                              </p>
+                            ) : (
+                              <PersonFix
+                                row={row}
+                                onRetry={(person) => {
+                                  intakeFor(session, runId)?.edit(
+                                    row.id,
+                                    person,
+                                  );
+                                  retryIntake(session, runId, row.id);
+                                }}
+                              />
+                            ))}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <ShowMoreRows
+              remaining={remaining}
+              onMore={() => {
+                setLimit((current) => current + GROUP_PAGE_SIZE);
+              }}
+            />
+          </>
+        )}
+      </div>
     </section>
   );
 }

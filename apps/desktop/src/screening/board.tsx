@@ -17,7 +17,13 @@ import {
   BlindToggle,
   useBlindScoring,
 } from "../applications/review/blind-pane";
-import { ConfirmedTable, ESTIMATE_LABEL, PendingTable } from "./board-tables";
+import { FoldButton } from "../fold-button";
+import {
+  bands,
+  ConfirmedTable,
+  ESTIMATE_LABEL,
+  PendingTable,
+} from "./board-tables";
 import {
   getBoard,
   readCv,
@@ -29,16 +35,23 @@ import {
   aiBatchProgress,
   aiBatchProgressText,
   confirmedRows,
+  needsStaff,
   nextPollMs,
+  openBands,
   pendingRows,
   queueWorking,
   rankChanges,
+  rowActions,
+  type EstimateBand,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
 import { aiQueueNote, rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import { RescoreAction, useRunAiQueue } from "./rescore";
+import { GROUP_PAGE_SIZE } from "./show-more";
 import { intakeFor } from "./store";
+
+const EMPTY_BANDS: ReadonlyMap<EstimateBand, boolean> = new Map();
 
 export { ESTIMATE_LABEL };
 
@@ -113,6 +126,7 @@ export function ScreeningBoardPage({
   pollMs: number;
   aiQueueOrder: AiQueueOrder;
 }) {
+  const confirmedPanelId = useId();
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +137,23 @@ export function ScreeningBoardPage({
   const [now, setNow] = useState(() => Date.now());
   const [canWrite, setCanWrite] = useState<boolean | null>(null);
   const [source, setSource] = useState<ScreeningBoard | null>(null);
+  const [forRun, setForRun] = useState(runId);
+  const [confirmedOpen, setConfirmedOpen] = useState(true);
+  const [confirmedLimit, setConfirmedLimit] = useState(GROUP_PAGE_SIZE);
+  const [bandOpen, setBandOpen] = useState<ReadonlyMap<EstimateBand, boolean>>(
+    () => new Map(),
+  );
+  const [bandLimits, setBandLimits] = useState<
+    Partial<Record<EstimateBand, number>>
+  >({});
+  const resetForRun = forRun !== runId;
+  if (resetForRun) {
+    setForRun(runId);
+    setConfirmedOpen(true);
+    setConfirmedLimit(GROUP_PAGE_SIZE);
+    setBandOpen(new Map());
+    setBandLimits({});
+  }
   const queue = intakeFor(session, runId);
   const intake = useSyncExternalStore(
     queue?.subscribe ?? noSubscribe,
@@ -138,6 +169,7 @@ export function ScreeningBoardPage({
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let latest: ScreeningBoard | null = null;
+    let lastLoadMs = 0;
     let due = false;
     let idle = false;
     const stopped = () => controller.signal.aborted;
@@ -145,8 +177,9 @@ export function ScreeningBoardPage({
       if (stopped()) return;
       due = true;
       if (document.hidden) return;
-      const wait = nextPollMs(latest, activity.current, pollMs);
-      idle = wait > pollMs;
+      const wait = nextPollMs(latest, activity.current, pollMs, lastLoadMs);
+      const activeWait = nextPollMs(null, activity.current, pollMs, lastLoadMs);
+      idle = wait > activeWait;
       timer = setTimeout(() => {
         void load();
       }, wait);
@@ -155,13 +188,16 @@ export function ScreeningBoardPage({
       due = false;
       idle = false;
       clearTimeout(timer);
+      const started = Date.now();
       try {
         const board = await getBoard(session, runId, controller.signal);
+        lastLoadMs = Math.max(0, Date.now() - started);
         if (controller.signal.aborted) return;
         latest = board;
         setState({ kind: "ready", board });
         setNow(Date.now());
       } catch (error) {
+        lastLoadMs = Math.max(0, Date.now() - started);
         if (controller.signal.aborted) return;
         setState((previous) => ({
           kind: "failed",
@@ -305,6 +341,43 @@ export function ScreeningBoardPage({
 
   const confirmed = board ? confirmedRows(board.items) : [];
   const pending = board ? pendingRows(board.items) : [];
+  const pendingSummaries = bands(pending).map(([band, group]) => ({
+    band,
+    waiting: group.filter((row) =>
+      needsStaff(
+        row,
+        rowActions(row, {
+          canWrite: writer,
+          autoQueue,
+          intakeActive,
+          failure: aiQueue.failures.get(row.application_id) ?? null,
+        }),
+      ),
+    ).length,
+  }));
+  const effectiveBandOpen = resetForRun
+    ? EMPTY_BANDS
+    : board?.run.id === runId
+      ? openBands(bandOpen, pendingSummaries)
+      : bandOpen;
+  if (!resetForRun && effectiveBandOpen !== bandOpen)
+    setBandOpen(effectiveBandOpen);
+
+  function toggleBand(band: EstimateBand) {
+    setBandOpen((current) => {
+      const next = new Map(current);
+      next.set(band, !(current.get(band) === true));
+      return next;
+    });
+  }
+
+  function moreBand(band: EstimateBand) {
+    setBandLimits((current) => ({
+      ...current,
+      [band]: (current[band] ?? GROUP_PAGE_SIZE) + GROUP_PAGE_SIZE,
+    }));
+  }
+
   const eta = board ? etaText(board, now) : null;
   const jobs = board ? aiRemainingMs(board, now).jobs : 0;
   const [aiWait, setAiWait] = useState({ jobs: 0, finished: false });
@@ -339,7 +412,7 @@ export function ScreeningBoardPage({
           </p>
           {board?.run.source && (
             <p className="m-0 text-sm text-muted-foreground">
-              Chấm lại từ lượt{" "}
+              Xếp lại từ lượt{" "}
               <a
                 href={`#screening/${encodeURIComponent(board.run.source.id)}`}
                 className="font-semibold text-[var(--brand-text,#123fc4)] underline underline-offset-4"
@@ -470,46 +543,69 @@ export function ScreeningBoardPage({
 
       {board && (
         <div className="grid min-w-0 gap-5">
-          <section className="grid min-w-0 gap-2.5" aria-labelledby="confirmed">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="confirmed"
-                className="m-0 text-base font-semibold text-foreground"
+          {confirmed.length > 0 ? (
+            <section
+              className="grid min-w-0 gap-2.5"
+              aria-labelledby="confirmed"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="confirmed"
+                  className="m-0 text-base font-semibold text-foreground"
+                >
+                  <FoldButton
+                    open={confirmedOpen}
+                    onToggle={() => {
+                      setConfirmedOpen((was) => !was);
+                    }}
+                    controls={confirmedPanelId}
+                    className="text-base"
+                  >
+                    <span>Đã chấm ({String(confirmed.length)})</span>
+                  </FoldButton>
+                </h2>
+                <Badge variant="success" size="sm">
+                  Điểm do nhân viên chấm
+                </Badge>
+              </div>
+              <div
+                id={confirmedPanelId}
+                hidden={!confirmedOpen}
+                className="grid min-w-0 gap-2"
               >
-                Đã xác nhận ({confirmed.length})
-              </h2>
-              <Badge variant="success" size="sm">
-                Điểm nhân viên xác nhận
-              </Badge>
-            </div>
-            {confirmed.length === 0 ? (
+                {confirmedOpen && (
+                  <ConfirmedTable
+                    rows={confirmed}
+                    limit={confirmedLimit}
+                    onMore={() => {
+                      setConfirmedLimit((current) => current + GROUP_PAGE_SIZE);
+                    }}
+                  />
+                )}
+              </div>
+            </section>
+          ) : (
+            board.run.source && (
               <p className="m-0 text-sm text-muted-foreground">
-                {board.run.source
-                  ? "Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này. Hồ sơ gắn phiên bản cũ được chấm theo phiên bản đó, nên chỉ có ước tính AI ở đây."
-                  : "Chưa có hồ sơ nào được nhân viên chấm. Mở một hồ sơ bên dưới để chấm và xác nhận."}
+                Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này. Hồ sơ
+                gắn phiên bản cũ được chấm theo phiên bản đó, nên chỉ có ước
+                tính AI ở đây.
               </p>
-            ) : (
-              <ConfirmedTable rows={confirmed} />
-            )}
-          </section>
+            )
+          )}
 
           <section className="grid min-w-0 gap-2.5" aria-labelledby="pending">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="pending"
-                className="m-0 text-base font-semibold text-foreground"
-              >
-                Chờ xác nhận — xếp theo ước tính AI ({pending.length})
-              </h2>
-              <Badge variant="estimate" size="sm">
-                {ESTIMATE_LABEL}
-              </Badge>
-            </div>
+            <h2
+              id="pending"
+              className="m-0 text-base font-semibold text-foreground"
+            >
+              Chờ chấm ({String(pending.length)})
+            </h2>
             {pending.length === 0 ? (
               <p className="m-0 text-sm text-muted-foreground">
                 {board.items.length === 0
                   ? "Lượt sàng lọc chưa có hồ sơ nào."
-                  : "Mọi hồ sơ trong lượt đã được xác nhận."}
+                  : "Mọi hồ sơ trong lượt đã được chấm."}
               </p>
             ) : (
               <PendingTable
@@ -526,6 +622,10 @@ export function ScreeningBoardPage({
                 changes={changes}
                 now={now}
                 sourceTitle={board.run.source?.title ?? null}
+                openGroups={effectiveBandOpen}
+                onToggleGroup={toggleBand}
+                bandLimits={bandLimits}
+                onMoreBand={moreBand}
               />
             )}
           </section>

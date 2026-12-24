@@ -8,6 +8,7 @@ const {
   documentNote,
   integrityBadgeText,
   integrityLabel,
+  integrityReasons,
   integrityTitle,
   reportCodes,
   showIntegrityBadge,
@@ -62,9 +63,16 @@ test("every code has a plain Vietnamese label", () => {
   );
 });
 
-test("the badge counts the hints", () => {
-  assert.equal(integrityBadgeText(2), "Cần xem lại CV (2)");
-  assert.equal(integrityBadgeText(1), "Cần xem lại CV (1)");
+test("the badge names one kind directly and counts several", () => {
+  assert.equal(
+    integrityBadgeText(1, ["KEYWORD_STUFFING"]),
+    "Nên đọc kỹ: Kỹ năng liệt kê hoặc lặp nhiều",
+  );
+  assert.equal(
+    integrityBadgeText(2, ["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"]),
+    "Nên đọc kỹ CV (2 chỗ)",
+  );
+  assert.equal(integrityBadgeText(2), "Nên đọc kỹ CV (2 chỗ)");
 });
 
 test("no hint, or no summary, shows no badge: never 0", () => {
@@ -74,10 +82,14 @@ test("no hint, or no summary, shows no badge: never 0", () => {
   assert.equal(showIntegrityBadge({ count: 3 }), true);
 });
 
-test("the title joins the kinds' labels", () => {
+test("the title and reasons join the kinds' labels", () => {
+  assert.equal(
+    integrityReasons(["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"]),
+    "Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+  );
   assert.equal(
     integrityTitle(["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"]),
-    "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+    "Nên đọc kỹ CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
   );
 });
 
@@ -118,7 +130,12 @@ test("no exported text and no integrity screen judges the candidate", () => {
     else if (value && typeof value === "object")
       texts.push(...Object.values(value).filter((v) => typeof v === "string"));
   }
-  texts.push(integrityBadgeText(4), integrityTitle(CODES));
+  texts.push(
+    integrityBadgeText(1, ["KEYWORD_STUFFING"]),
+    integrityBadgeText(4, CODES),
+    integrityReasons(CODES),
+    integrityTitle(CODES),
+  );
   texts.push(documentNote(report([]), "other"));
   for (const file of [
     "apps/desktop/src/applications/integrity.ts",

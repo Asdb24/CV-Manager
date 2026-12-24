@@ -516,7 +516,7 @@ test("ScreeningBoardPage resends the same Idempotency-Key after a lost reply, th
   };
 
   try {
-    const runLabel = "Chạy AI theo bộ tiêu chí này";
+    const runLabel = "Chạy AI";
     const rerunLabel = "Chạy lại AI";
     await view.waitFor(() => findBtn(runLabel) !== null);
 

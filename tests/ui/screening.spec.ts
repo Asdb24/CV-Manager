@@ -462,7 +462,11 @@ test.describe.serial("Batch screening", () => {
       page.getByRole("heading", { level: 1, name: "Lô thứ Năm" }),
     ).toBeVisible();
 
-    const confirmed = page.getByRole("table", { name: "Hồ sơ đã xác nhận" });
+    const confirmed = page.getByRole("table", { name: "Hồ sơ đã chấm" });
+    await expect(
+      page.getByRole("button", { name: "Đã chấm (3)", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Điểm do nhân viên chấm")).toBeVisible();
     await expect(confirmed.locator("[data-screening-candidate]")).toHaveText([
       "Phạm Thị Cao (hư cấu)",
       "Trần Thị Đã Chấm (hư cấu)",
@@ -476,7 +480,31 @@ test.describe.serial("Batch screening", () => {
     // A confirmed row never shows an AI number.
     await expect(confirmed).not.toContainText("AI ước tính");
 
-    const pending = page.getByRole("table", { name: "Hồ sơ chờ xác nhận" });
+    const pending = page.getByRole("table", { name: "Hồ sơ chờ chấm" });
+    // Band 0 (estimates) and Band 2 (needs staff) open initially; Band 1 starts closed.
+    await expect(pending.locator("[data-screening-candidate]")).toHaveText([
+      "Ngô Thị Ước Cao (hư cấu)",
+      "Lý Thị Một Phần (hư cấu)",
+      "Đỗ Văn Ước Thấp (hư cấu)",
+      "Hồ Thị Gián Đoạn (hư cấu)",
+      "Bùi Văn Chờ (hư cấu)",
+    ]);
+    // Each group has a heading row that names it, counts its rows and counts rows needing staff.
+    await expect(pending.locator("[data-screening-group] th")).toHaveText([
+      "Có ước tính AI (3)",
+      "AI chưa rõ đủ tiêu chí để ước tính (1)",
+      "Chưa có gợi ý của AI (2) · 1 hồ sơ cần thao tác",
+    ]);
+    await expect(
+      pending.locator('[data-screening-group] th[scope="rowgroup"]'),
+    ).toHaveCount(3);
+    // Opening the closed group shows all six pending rows in order.
+    await pending
+      .getByRole("button", {
+        name: "AI chưa rõ đủ tiêu chí để ước tính (1)",
+        exact: true,
+      })
+      .click();
     await expect(pending.locator("[data-screening-candidate]")).toHaveText([
       "Ngô Thị Ước Cao (hư cấu)",
       "Lý Thị Một Phần (hư cấu)",
@@ -485,18 +513,13 @@ test.describe.serial("Batch screening", () => {
       "Hồ Thị Gián Đoạn (hư cấu)",
       "Bùi Văn Chờ (hư cấu)",
     ]);
-    // Each group has a heading row that names it and counts its rows.
-    await expect(pending.locator("[data-screening-group] th")).toHaveText([
-      "Có ước tính AI (3)",
-      "AI chưa rõ đủ tiêu chí để ước tính (1)",
-      "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (2)",
-    ]);
-    await expect(
-      pending.locator('[data-screening-group] th[scope="rowgroup"]'),
-    ).toHaveCount(3);
     await expect(pending.locator("caption")).toContainText(
-      "“Chưa rõ” không được tính là 0",
+      "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
     );
+    await page.getByRole("button", { name: "Cách xếp thứ tự" }).click();
+    await expect(
+      page.getByText(/“Chưa rõ” không được tính là 0/u),
+    ).toBeVisible();
     // Two sections, never one shared numeric column.
     await expect(pending.getByRole("columnheader")).not.toContainText([
       "Tổng điểm đã chấm",
@@ -512,16 +535,18 @@ test.describe.serial("Batch screening", () => {
     );
     // An estimate on the known criteria says so in words, not only by its look.
     const partly = pending.getByRole("row", { name: /Lý Thị Một Phần/u });
+    await expect(partly).toContainText("AI đã đọc");
     await expect(partly).toContainText("AI ước tính · chưa đủ tiêu chí");
     await expect(partly).not.toContainText("AI ước tính · chưa xác nhận");
     await expect(partly).toContainText("4,40");
-    await expect(partly).toContainText("— chưa đủ");
     await expect(partly).toContainText(
-      "Đã rõ 70% trọng số. Chưa rõ: Kinh nghiệm Python",
+      "Đã rõ 70% trọng số (3/4 tiêu chí) — chưa đủ",
     );
     await expect(partly).toContainText(
       "Tiêu chí bắt buộc chưa rõ: Kinh nghiệm Python",
     );
+    await partly.locator("summary").click();
+    await expect(partly).toContainText("Chưa rõ: Kinh nghiệm Python");
     // "3/4" is spoken "3 trên 4": the visible line is hidden from screen readers.
     const spoken = partly.getByText(/3 trên 4 tiêu chí/u);
     await expect(spoken).toHaveCount(1);
@@ -530,10 +555,11 @@ test.describe.serial("Batch screening", () => {
       partly.locator('[aria-hidden="true"]', { hasText: "(3/4 tiêu chí)" }),
     ).toHaveCount(1);
     const unknown = pending.getByRole("row", { name: /Vũ Văn Chưa Rõ/u });
-    await expect(unknown).toContainText("AI mới rõ 1 trong 4 tiêu chí");
-    await expect(unknown).toContainText(
-      "Chưa đủ để ước tính: AI mới rõ 1 trong 4 tiêu chí (30% trọng số)",
-    );
+    await expect(unknown).toContainText("AI đã đọc");
+    await expect(unknown).toContainText("AI mới rõ 1/4 tiêu chí");
+    await unknown.locator("summary").click();
+    await expect(unknown).toContainText("Đã rõ 30% trọng số.");
+    await expect(unknown).toContainText("Chưa rõ: SQL, Docker, Tiếng Anh");
     await expect(unknown).not.toContainText("0,00");
     await expect(
       page.getByText(/1 hồ sơ đang chờ AI, còn khoảng 3 phút/u),
@@ -542,26 +568,47 @@ test.describe.serial("Batch screening", () => {
     // A review hint is a neutral note under the name: it keeps the order above and only
     // shows where there is something to look at, never "0".
     const hinted = confirmed.getByRole("row", { name: /Phạm Thị Cao/u });
-    const hint = hinted.getByText(/Cần xem lại CV \(2\)/u);
+    const hint = hinted.locator(".integrity-badge");
     await expect(hint).toBeVisible();
+    await expect(hint).toContainText("Nên đọc kỹ CV (2 chỗ)");
     await expect(hint).toHaveAttribute(
       "title",
-      "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+      "Nên đọc kỹ CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     await expect(hint).toHaveAttribute("data-variant", "outline");
-    const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
-    await expect(low.getByText(/Cần xem lại CV \(1\)/u)).toHaveAttribute(
-      "title",
-      "Cần xem lại CV: Kỹ năng liệt kê hoặc lặp nhiều",
+    await expect(hinted).toContainText(
+      "Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
-    await expect(page.getByText(/Cần xem lại CV \(\d+\)/u)).toHaveCount(2);
-    await expect(page.getByText(/Cần xem lại CV \(0\)/u)).toHaveCount(0);
+    const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
+    const lowHint = low.locator(".integrity-badge");
+    await expect(lowHint).toContainText(
+      "Nên đọc kỹ: Kỹ năng liệt kê hoặc lặp nhiều",
+    );
+    await expect(lowHint).toHaveAttribute(
+      "title",
+      "Nên đọc kỹ CV: Kỹ năng liệt kê hoặc lặp nhiều",
+    );
+    await expect(page.locator(".integrity-badge")).toHaveCount(2);
+    await expect(page.getByText(/Nên đọc kỹ CV \(0/u)).toHaveCount(0);
     for (const word of ["gian lận", "điểm đỏ", "cảnh báo", "lừa đảo"]) {
       await expect(confirmed).not.toContainText(word);
       await expect(pending).not.toContainText(word);
     }
 
-    // "Chạy lại AI" only where the job was interrupted.
+    await page.screenshot({
+      path: path.join(shotsDir, "screening-board.png"),
+      fullPage: true,
+    });
+
+    // Closing "Đã chấm" hides its table and stays closed after a refresh.
+    const boardReadsBefore = calls.filter((call) =>
+      call.path.endsWith("/board"),
+    ).length;
+    await page.getByRole("button", { name: "Đã chấm (3)", exact: true }).click();
+    await expect(confirmed).toHaveCount(0);
+    await expect(page.getByText("Điểm do nhân viên chấm")).toBeVisible();
+
+    // "Chạy lại AI" only where the job was interrupted; it reloads the board.
     await expect(
       pending.getByRole("button", { name: "Chạy lại AI" }),
     ).toHaveCount(1);
@@ -571,6 +618,10 @@ test.describe.serial("Batch screening", () => {
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
     // The pressed button is disabled and leaves its row: focus waits on the notice.
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeFocused();
+    await expect
+      .poll(() => calls.filter((call) => call.path.endsWith("/board")).length)
+      .toBeGreaterThan(boardReadsBefore);
+    await expect(confirmed).toHaveCount(0);
     const rerun = calls.find(
       (call) => call.method === "POST" && call.path.endsWith("/ai-assessments"),
     );
@@ -580,10 +631,6 @@ test.describe.serial("Batch screening", () => {
     );
     expect(rerun?.key).toBeTruthy();
 
-    await page.screenshot({
-      path: path.join(shotsDir, "screening-board.png"),
-      fullPage: true,
-    });
     await high.getByRole("link", { name: /Mở chấm điểm/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${id(5)}$`));
   });

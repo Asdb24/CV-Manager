@@ -453,16 +453,24 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
     }),
   );
   assert.ok(pendingHtml.includes('scope="rowgroup"'));
+  assert.ok(pendingHtml.includes("caption-top border-t-0 border-b"));
+  assert.ok(
+    pendingHtml.includes(
+      "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
+    ),
+  );
+  assert.ok(pendingHtml.includes("Cách xếp thứ tự"));
   assert.ok(pendingHtml.includes(ESTIMATE_LABEL));
   assert.ok(pendingHtml.includes(PARTIAL_LABEL));
   assert.ok(pendingHtml.includes("4,10"));
   assert.ok(pendingHtml.includes("3,75"));
+  assert.ok(pendingHtml.includes("Đã rõ 60% trọng số (1/2 tiêu chí) — chưa đủ"));
   assert.ok(pendingHtml.includes("“Chưa rõ” không được tính là 0."));
   assert.ok(pendingHtml.includes("Kỹ năng PostgreSQL"));
   assert.ok(pendingHtml.includes("Tiêu chí bắt buộc chưa rõ"));
   assert.ok(pendingHtml.includes("Lên 2 bậc"));
   assert.ok(pendingHtml.includes("Trước thứ 3, nay thứ 1"));
-  assert.ok(pendingHtml.includes("Cần xem lại CV (1)"));
+  assert.ok(pendingHtml.includes("Nên đọc kỹ: Kỹ năng liệt kê hoặc lặp nhiều"));
 
   const intakeHtml = render(
     h(IntakeDialog, {
@@ -595,7 +603,9 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       progressHtml.indexOf("<table"),
   );
   assert.ok(progressHtml.includes("Sửa và thử lại"));
-  assert.ok(progressHtml.includes("Tiếp tục 1 CV đã dừng"));
+  assert.ok(progressHtml.includes("Thử lại 1 CV chưa xong"));
+  assert.equal(progressHtml.includes(">Bước<"), false);
+  assert.ok(progressHtml.includes("Dừng ở bước: Tạo ứng viên"));
 
   const rescoreWriterHtml = render(
     h(RescoreAction, {
@@ -605,7 +615,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       blocked: false,
     }),
   );
-  assert.ok(rescoreWriterHtml.includes("Chấm lại theo bộ tiêu chí mới"));
+  assert.ok(rescoreWriterHtml.includes("Xem thứ tự theo tiêu chí mới"));
 
   const rescoreExistingHtml = render(
     h(RescoreAction, {
@@ -808,6 +818,7 @@ test("IntakeProgress hides candidate names, filenames, contacts and PersonFix wh
       () => "key-b2",
     ),
     step: "extract",
+    running: true,
     applicationId: "app-blind-intake-2",
   };
   try {
@@ -2607,5 +2618,694 @@ test("open and closed confirm rows share the same status wording for stale check
     } finally {
       view.unmount();
     }
+  }
+});
+
+test("IntakeProgress shows only running/failed rows by default, unfolds all in one table, keeps blind index, and paginates at 50", async () => {
+  const { IntakeProgress: HarnessIntakeProgress } = loadTsxModule(
+    "apps/desktop/src/screening/progress.tsx",
+  );
+  const { intakeRow: harnessIntakeRow } = loadTsxModule(
+    "apps/desktop/src/screening/orchestrator.ts",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const { session } = makeSessionAndAccess(["candidate.read", "candidate.write"]);
+  const pdfFile = (name) =>
+    new File(["%PDF-1.4"], name, { type: "application/pdf" });
+
+  // Part A: Waiting row hidden until "Xem tất cả 2 CV", no "Bước" header, PersonFix keeps typed text across toggle.
+  const waitingRow = harnessIntakeRow(
+    "w-1",
+    pdfFile("cho.pdf"),
+    { display_name: "Ứng Viên Chờ", email: "cho@example.test", phone: "" },
+    null,
+    () => "kw",
+  );
+  const failedRow = {
+    ...harnessIntakeRow(
+      "f-1",
+      pdfFile("loi.pdf"),
+      { display_name: "Ứng Viên Lỗi", email: "loi@example.test", phone: "" },
+      null,
+      () => "kf",
+    ),
+    failure: {
+      code: "CANDIDATE_INVALID",
+      message: "Email chưa đúng.",
+      refused: true,
+    },
+  };
+  const viewA = mount(HarnessIntakeProgress, {
+    session,
+    runId: "run-prog-a",
+    snapshot: { runId: "run-prog-a", active: false, rows: [waitingRow, failedRow] },
+    note: null,
+  });
+  try {
+    assert.equal(viewA.text().includes("Ứng Viên Chờ"), false);
+    assert.ok(viewA.text().includes("Ứng Viên Lỗi"));
+    assert.ok(viewA.text().includes("Dừng ở bước: Tạo ứng viên"));
+    assert.equal(
+      viewA.findAll((n) => n.type === "th").some((n) => n.text().trim() === "Bước"),
+      false,
+    );
+    const nameInput = viewA.find(
+      (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên trong loi.pdf",
+    );
+    assert.ok(nameInput);
+    nameInput.props.onChange({ target: { value: "Tên Đang Sửa" } });
+    await viewA.flush();
+
+    const unfoldBtn = viewA.find(
+      (n) => n.type === "button" && n.text().trim() === "Xem tất cả 2 CV",
+    );
+    assert.ok(unfoldBtn);
+    unfoldBtn.props.onClick();
+    await viewA.flush();
+    assert.ok(viewA.text().includes("Ứng Viên Chờ"));
+    assert.ok(
+      viewA.find((n) => n.type === "button" && n.text().trim() === "Thu gọn"),
+    );
+    assert.equal(
+      viewA.find(
+        (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên trong loi.pdf",
+      )?.props.value,
+      "Tên Đang Sửa",
+    );
+  } finally {
+    viewA.unmount();
+  }
+
+  // Part B: Empty short list renders no table while keeping totals line and fold button.
+  const viewB = mount(HarnessIntakeProgress, {
+    session,
+    runId: "run-prog-b",
+    snapshot: {
+      runId: "run-prog-b",
+      active: false,
+      rows: [waitingRow, { ...waitingRow, id: "w-2" }],
+    },
+    note: null,
+  });
+  try {
+    assert.ok(viewB.text().includes("Đang nạp CV (0/2)"));
+    assert.equal(viewB.find((n) => n.type === "table"), null);
+    viewB
+      .find((n) => n.type === "button" && n.text().trim() === "Xem tất cả 2 CV")
+      .props.onClick();
+    await viewB.flush();
+    assert.ok(viewB.find((n) => n.type === "table"));
+  } finally {
+    viewB.unmount();
+  }
+
+  // Part C: Blind mode shows #2 for the second row when the first is hidden.
+  setHarnessBlind(true);
+  const viewC = mount(HarnessIntakeProgress, {
+    session,
+    runId: "run-prog-c",
+    snapshot: { runId: "run-prog-c", active: false, rows: [waitingRow, failedRow] },
+    note: null,
+  });
+  try {
+    assert.ok(viewC.text().includes("Tệp CV #2 (đã ẩn tên tệp)"));
+    assert.ok(viewC.text().includes("Hồ sơ đang nạp #2"));
+    assert.equal(viewC.text().includes("#1"), false);
+  } finally {
+    viewC.unmount();
+    setHarnessBlind(false);
+  }
+
+  // Part D: "Xem tất cả {n} CV" paginates at 50 and keeps the shown count across updates.
+  const manyRows = Array.from({ length: 120 }, (_, i) =>
+    harnessIntakeRow(
+      `m-${String(i + 1)}`,
+      pdfFile(`m-${String(i + 1)}.pdf`),
+      { display_name: `Ứng viên ${String(i + 1)}`, email: `m${String(i + 1)}@example.test`, phone: "" },
+      null,
+      () => `km-${String(i + 1)}`,
+    ),
+  );
+  const viewD = mount(HarnessIntakeProgress, {
+    session,
+    runId: "run-prog-d",
+    snapshot: { runId: "run-prog-d", active: true, rows: manyRows },
+    note: null,
+  });
+  try {
+    viewD
+      .find((n) => n.type === "button" && n.text().trim() === "Xem tất cả 120 CV")
+      .props.onClick();
+    await viewD.flush();
+    const bodyRows = () =>
+      viewD.find((n) => n.type === "tbody")?.children.filter((c) => c.type === "tr") ?? [];
+    assert.equal(bodyRows().length, 50);
+
+    const more50 = viewD.find(
+      (n) => n.type === "button" && n.text().trim() === "Hiện thêm 50 hồ sơ",
+    );
+    assert.ok(more50);
+    more50.props.onClick();
+    await viewD.flush();
+    assert.equal(bodyRows().length, 100);
+    assert.ok(
+      viewD.find((n) => n.type === "button" && n.text().trim() === "Hiện thêm 20 hồ sơ"),
+    );
+
+    // Rerender with an updated snapshot (row 1 finished): shown count stays at 100.
+    const updated = manyRows.map((row, idx) =>
+      idx === 0 ? { ...row, step: "done" } : row,
+    );
+    viewD.rerender({
+      session,
+      runId: "run-prog-d",
+      snapshot: { runId: "run-prog-d", active: true, rows: updated },
+      note: null,
+    });
+    await viewD.flush();
+    assert.equal(bodyRows().length, 100);
+  } finally {
+    viewD.unmount();
+  }
+});
+
+test("PdfRequestError and screening pdfError distinguish refused 4xx from unknown 5xx", async () => {
+  const { listPdfs, PdfRequestError } = loadTsxModule(
+    "apps/desktop/src/documents/client.ts",
+  );
+  const { intakePorts } = loadTsxModule("apps/desktop/src/screening/client.ts");
+  const { IntakeError } = loadTsxModule(
+    "apps/desktop/src/screening/orchestrator.ts",
+  );
+  const { session } = makeSessionAndAccess(["candidate.read", "candidate.write"]);
+
+  let nextStatus = 400;
+  let nextError = { code: "PDF_CORRUPT", message: "Tệp PDF hỏng." };
+  session.client = () => ({
+    GET: async () => ({
+      response: { ok: false, status: nextStatus },
+      error: nextError,
+    }),
+  });
+
+  await assert.rejects(
+    () =>
+      listPdfs(
+        session,
+        { candidate_id: "c1", revision: 1 },
+        new AbortController().signal,
+      ),
+    (err) => err instanceof PdfRequestError && err.code === "PDF_CORRUPT" && err.refused === true,
+  );
+
+  const ports = intakePorts(session, {
+    runId: "run-pdf-err",
+    positionId: "pos-1",
+    candidate: {
+      source_kind: "staff_entry",
+      source_note: "test",
+      policy_ids: [],
+      consent_confirmed: true,
+      consent_expires_at: "2099-01-01T00:00:00Z",
+      synthetic_data_attested: true,
+    },
+    progressIntervalMs: 1000,
+  });
+  const pdfFile = new File(["%PDF-1.4"], "bad.pdf", { type: "application/pdf" });
+  await assert.rejects(
+    () => ports.upload({ id: "c1", revision: 1, scope: "s1" }, pdfFile, "k1"),
+    (err) => err instanceof IntakeError && err.code === "PDF_CORRUPT" && err.refused === true,
+  );
+
+  nextStatus = 503;
+  nextError = { code: "STORAGE_UNAVAILABLE", message: "Kho tệp bận." };
+  await assert.rejects(
+    () => ports.upload({ id: "c1", revision: 1, scope: "s1" }, pdfFile, "k2"),
+    (err) =>
+      err instanceof IntakeError &&
+      err.code === "STORAGE_UNAVAILABLE" &&
+      err.refused === false,
+  );
+});
+
+test("ScreeningBoardPage hides empty confirmed section, auto-opens bands on failure, keeps manual closes and pagination across refreshes, and backs off slow polls", async () => {
+  const { ScreeningBoardPage: HarnessBoardPage } = loadTsxModule(
+    "apps/desktop/src/screening/board.tsx",
+  );
+  const { session } = makeSessionAndAccess(["candidate.read", "candidate.write"]);
+
+  const makeRow = (id, name, extra = {}) => ({
+    application_id: id,
+    candidate_id: `cand-${id}`,
+    candidate_name: name,
+    added_at: "2026-12-10T08:00:00Z",
+    stage: "received",
+    integrity: null,
+    rubric_version: 1,
+    rubric_matches_run: true,
+    document: { upload: "ready", document_id: `doc-${id}`, extraction: "complete" },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: {
+      id: `job-${id}`,
+      state: "completed",
+      created_at: "2026-12-10T08:00:00Z",
+      started_at: "2026-12-10T08:00:00Z",
+      finished_at: "2026-12-10T08:01:00Z",
+      step: null,
+      step_started_at: null,
+      error_code: null,
+      source_document_id: `doc-${id}`,
+    },
+    pinned_job: null,
+    ai_proposal: { source_state: "current" },
+    ai_estimate: null,
+    ai_partial_estimate: null,
+    ai_coverage: null,
+    ...extra,
+  });
+
+  const visibilityListeners = new Set();
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.delete(fn);
+    },
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  };
+
+  try {
+    // Part A: Empty confirmed section is omitted; rescore keeps its one-line note and "Xếp lại từ lượt".
+    let currentBoard = {
+      run: {
+        id: "run-empty-conf",
+        company_id: "comp-1",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Backend",
+        title: "Lượt mới",
+        rubric_version: 2,
+        created_at: "2026-12-10T08:00:00Z",
+        source: { id: "run-old", title: "Lượt gốc", rubric_version: 1 },
+      },
+      items: [makeRow("p-1", "Nguyễn Một", { ai_estimate: { total: "4.00", exact_total: "4" } })],
+      partial_rule: SAMPLE_PARTIAL_RULE,
+      ai_median_ms: null,
+      newer_rubric: null,
+    };
+    session.client = () => ({
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+          if (options?.params?.path?.run_id === "run-old") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                ...currentBoard,
+                run: { ...currentBoard.run, id: "run-old", source: null },
+                items: [],
+              },
+            };
+          }
+          return { response: { ok: true, status: 200 }, data: currentBoard };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    const viewA = mount(HarnessBoardPage, {
+      session,
+      runId: "run-empty-conf",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+    });
+    try {
+      await viewA.waitFor(() => viewA.text().includes("Chờ chấm (1)"));
+      assert.equal(viewA.text().includes("Đã chấm (0)"), false);
+      assert.ok(viewA.text().includes("Xếp lại từ lượt"));
+      assert.ok(
+        viewA
+          .text()
+          .includes("Chưa có hồ sơ nào được chấm theo bộ tiêu chí của lượt này."),
+      );
+      // Pending heading drops the repeated estimate badge; row keeps it.
+      const pendingH2 = viewA.find((n) => n.type === "h2" && n.props.id === "pending");
+      assert.equal(pendingH2?.text().trim(), "Chờ chấm (1)");
+      assert.ok(viewA.text().includes(ESTIMATE_LABEL));
+    } finally {
+      viewA.unmount();
+    }
+
+    // Part B: Folding groups, late failure auto-open, manual close persistence, multi-kind integrity reasons, and 120-row pagination.
+    const confirmedOne = makeRow("c-1", "Phạm Đã Chấm", {
+      confirmed: {
+        total: "4.50",
+        exact_total: "4.5",
+        recommendation: "tot",
+        assessed_at: "2026-12-10T09:00:00Z",
+        ai_assisted: false,
+      },
+      integrity: {
+        count: 2,
+        codes: ["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"],
+      },
+    });
+    const band0Rows = Array.from({ length: 120 }, (_, i) =>
+      makeRow(`b0-${String(i + 1)}`, `Ước tính ${String(i + 1)}`, {
+        ai_estimate: { total: "4.00", exact_total: "4" },
+      }),
+    );
+    let band2Rows = [
+      makeRow("b2-1", "Chờ Một", {
+        ai_job: {
+          id: "j-q1",
+          state: "queued",
+          created_at: "2026-12-10T08:00:00Z",
+          started_at: null,
+          finished_at: null,
+          error_code: null,
+        },
+        ai_proposal: null,
+      }),
+      makeRow("b2-2", "Chờ Hai", {
+        ai_job: {
+          id: "j-q2",
+          state: "queued",
+          created_at: "2026-12-10T08:00:00Z",
+          started_at: null,
+          finished_at: null,
+          error_code: null,
+        },
+        ai_proposal: null,
+      }),
+    ];
+    currentBoard = {
+      run: {
+        id: "run-fold-1",
+        company_id: "comp-1",
+        position_id: "pos-1",
+        position_title: "Kỹ sư Backend",
+        title: "Lượt lớn",
+        rubric_version: 1,
+        created_at: "2026-12-10T08:00:00Z",
+        source: null,
+      },
+      items: [confirmedOne, ...band0Rows, ...band2Rows],
+      partial_rule: SAMPLE_PARTIAL_RULE,
+      ai_median_ms: null,
+      newer_rubric: null,
+    };
+
+    const viewB = mount(HarnessBoardPage, {
+      session,
+      runId: "run-fold-1",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+    });
+    try {
+      await viewB.waitFor(() => viewB.text().includes("Đã chấm (1)"));
+      // Multi-kind integrity badge shows "(2 chỗ)" AND visible reasons line under candidate name.
+      assert.ok(viewB.text().includes("Nên đọc kỹ CV (2 chỗ)"));
+      assert.ok(
+        viewB
+          .text()
+          .includes(
+            "Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+          ),
+      );
+      // Ranking rule fold starts closed and opens on click.
+      const ruleBtn = () =>
+        viewB.find((n) => n.type === "button" && n.text().trim() === "Cách xếp thứ tự");
+      assert.equal(ruleBtn()?.props["aria-expanded"], false);
+      ruleBtn().props.onClick();
+      await viewB.flush();
+      assert.equal(ruleBtn()?.props["aria-expanded"], true);
+
+      // Band 0 renders 50 of 120 rows; Band 2 (waiting 0) starts closed.
+      const pendingCandidates = () =>
+        viewB
+          .findAll((n) => n.props["data-screening-candidate"] !== undefined)
+          .map((n) => n.text());
+      assert.equal(pendingCandidates().includes("Chờ Một"), false);
+      assert.equal(
+        pendingCandidates().filter((name) => name.startsWith("Ước tính ")).length,
+        50,
+      );
+      viewB
+        .find((n) => n.type === "button" && n.text().trim() === "Hiện thêm 50 hồ sơ")
+        .props.onClick();
+      await viewB.flush();
+      assert.equal(
+        pendingCandidates().filter((name) => name.startsWith("Ước tính ")).length,
+        100,
+      );
+
+      // Refresh with a failed AI job in Band 2 -> Band 2 auto-opens AND Band 0 keeps 100 shown rows!
+      band2Rows = [
+        makeRow("b2-1", "Chờ Một", {
+          ai_job: {
+            id: "j-q1",
+            state: "failed",
+            created_at: "2026-12-10T08:00:00Z",
+            started_at: "2026-12-10T08:00:00Z",
+            finished_at: "2026-12-10T08:01:00Z",
+            error_code: "AI_INTERRUPTED",
+          },
+          ai_proposal: null,
+        }),
+        band2Rows[1],
+      ];
+      currentBoard = { ...currentBoard, items: [confirmedOne, ...band0Rows, ...band2Rows] };
+      for (const listener of visibilityListeners) listener();
+      await viewB.waitFor(() =>
+        viewB.text().includes("Chưa có gợi ý của AI (2) · 1 hồ sơ cần thao tác"),
+      );
+      assert.ok(pendingCandidates().includes("Chờ Một"));
+      assert.equal(
+        pendingCandidates().filter((name) => name.startsWith("Ước tính ")).length,
+        100,
+      );
+
+      // User manually closes Band 2 and Confirmed section -> both stay closed across another refresh.
+      viewB
+        .find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Chưa có gợi ý của AI (2)"),
+        )
+        .props.onClick();
+      viewB
+        .find((n) => n.type === "button" && n.text().trim() === "Đã chấm (1)")
+        .props.onClick();
+      await viewB.flush();
+      assert.equal(pendingCandidates().includes("Chờ Một"), false);
+      assert.equal(pendingCandidates().includes("Phạm Đã Chấm"), false);
+      assert.ok(viewB.text().includes("Điểm do nhân viên chấm"));
+
+      band2Rows = [
+        band2Rows[0],
+        makeRow("b2-2", "Chờ Hai", {
+          ai_job: {
+            id: "j-q2",
+            state: "failed",
+            created_at: "2026-12-10T08:00:00Z",
+            started_at: "2026-12-10T08:00:00Z",
+            finished_at: "2026-12-10T08:01:00Z",
+            error_code: "AI_TIMEOUT",
+          },
+          ai_proposal: null,
+        }),
+      ];
+      currentBoard = { ...currentBoard, items: [confirmedOne, ...band0Rows, ...band2Rows] };
+      for (const listener of visibilityListeners) listener();
+      await viewB.waitFor(() =>
+        viewB.text().includes("Chưa có gợi ý của AI (2) · 2 hồ sơ cần thao tác"),
+      );
+      assert.equal(pendingCandidates().includes("Chờ Một"), false);
+      assert.equal(pendingCandidates().includes("Phạm Đã Chấm"), false);
+    } finally {
+      viewB.unmount();
+    }
+
+    // Part C: Slow board fetch (3 s) schedules next poll at >= 12 s; fast fetch keeps pollMs.
+    const realDateNow = Date.now;
+    const realSetTimeout = globalThis.setTimeout;
+    const realClearTimeout = globalThis.clearTimeout;
+    let fakeNow = 10_000;
+    let fetchDuration = 3000;
+    const delays = [];
+    Date.now = () => fakeNow;
+    globalThis.setTimeout = (fn, delay) => {
+      delays.push(delay);
+      return { fn, delay, cleared: false };
+    };
+    globalThis.clearTimeout = () => {};
+    try {
+      const busyBoard = {
+        ...currentBoard,
+        run: { ...currentBoard.run, id: "run-poll-1" },
+        items: [
+          makeRow("busy-1", "Đang Chạy", {
+            ai_job: {
+              id: "j-run",
+              state: "running",
+              created_at: "2026-12-10T08:00:00Z",
+              started_at: "2026-12-10T08:00:00Z",
+              finished_at: null,
+              error_code: null,
+            },
+            ai_proposal: null,
+          }),
+        ],
+      };
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/access") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { identity: session.identity(), permissions: ["candidate.read"] },
+            };
+          }
+          if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+            fakeNow += fetchDuration;
+            return { response: { ok: true, status: 200 }, data: busyBoard };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+      const viewSlow = mount(HarnessBoardPage, {
+        session,
+        runId: "run-poll-1",
+        blocked: false,
+        pollMs: 5000,
+        aiQueueOrder: "arrival",
+      });
+      try {
+        await new Promise((resolve) => realSetTimeout(resolve, 15));
+        assert.ok(delays.some((d) => d >= 12_000));
+      } finally {
+        viewSlow.unmount();
+      }
+
+      delays.length = 0;
+      fetchDuration = 100;
+      const viewFast = mount(HarnessBoardPage, {
+        session,
+        runId: "run-poll-1",
+        blocked: false,
+        pollMs: 5000,
+        aiQueueOrder: "arrival",
+      });
+      try {
+        await new Promise((resolve) => realSetTimeout(resolve, 15));
+        assert.ok(delays.includes(5000));
+      } finally {
+        viewFast.unmount();
+      }
+    } finally {
+      Date.now = realDateNow;
+      globalThis.setTimeout = realSetTimeout;
+      globalThis.clearTimeout = realClearTimeout;
+    }
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
+test("RescoreAction uses new wording, reveals Tên lượt mới on Đổi tên, and locks name after uncertain failure", async () => {
+  const { RescoreAction: HarnessRescoreAction } = loadTsxModule(
+    "apps/desktop/src/screening/rescore.tsx",
+  );
+  const { session } = makeSessionAndAccess(["candidate.read", "candidate.write"]);
+  session.client = () => ({
+    POST: async () => ({
+      response: { ok: false, status: 503 },
+      error: { code: "UPSTREAM_TIMEOUT", message: "Mất kết nối." },
+    }),
+  });
+
+  const view = mount(HarnessRescoreAction, {
+    session,
+    board: SAMPLE_BOARD,
+    canWrite: true,
+    blocked: false,
+  });
+  try {
+    const openBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.text().trim() === "Xem thứ tự theo tiêu chí mới",
+    );
+    assert.ok(openBtn);
+    openBtn.props.onClick();
+    await view.flush();
+
+    assert.ok(view.text().includes("Cho AI xếp lại theo bộ tiêu chí mới"));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "AI đọc lại 2 hồ sơ theo bộ tiêu chí mới và xếp thứ tự trong một lượt riêng. Điểm bạn đã chấm không đổi, lượt này giữ nguyên.",
+        ),
+    );
+    assert.ok(
+      view.find((n) => n.type === "button" && n.text().trim() === "Tạo lượt mới"),
+    );
+    // Prefilled name starts as text beside "Đổi tên" (no input yet).
+    assert.equal(view.find((n) => n.type === "input"), null);
+    const renameBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Đổi tên",
+    );
+    assert.ok(renameBtn);
+    renameBtn.props.onClick();
+    await view.flush();
+
+    const input = view.find(
+      (n) => n.type === "input" && n.props["aria-label"] === "Tên lượt mới",
+    );
+    assert.ok(input);
+    assert.equal(globalThis.document.activeElement, input);
+
+    // Uncertain failure locks the name input and keeps the lock hint.
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      view.text().includes("Giữ nguyên tên để bấm lại không mở thêm một lượt."),
+    );
+    assert.equal(
+      view.find(
+        (n) => n.type === "input" && n.props["aria-label"] === "Tên lượt mới",
+      )?.props.disabled,
+      true,
+    );
+  } finally {
+    view.unmount();
   }
 });

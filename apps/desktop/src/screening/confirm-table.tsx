@@ -18,9 +18,7 @@ import {
   type DraftRow,
 } from "./matching";
 import type { IntakePerson } from "./orchestrator";
-
-/** How many rows each confirm-table group renders at a time so large batches stay responsive. */
-const CONFIRM_GROUP_PAGE_SIZE = 50;
+import { GROUP_PAGE_SIZE, ShowMoreRows } from "./show-more";
 
 function GroupTableHead() {
   return (
@@ -70,8 +68,8 @@ export function ConfirmTable({
   const readyPanelId = `${idPrefix}-ready-panel`;
   const [readyOpen, setReadyOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [fixLimit, setFixLimit] = useState(CONFIRM_GROUP_PAGE_SIZE);
-  const [readyLimit, setReadyLimit] = useState(CONFIRM_GROUP_PAGE_SIZE);
+  const [fixLimit, setFixLimit] = useState(GROUP_PAGE_SIZE);
+  const [readyLimit, setReadyLimit] = useState(GROUP_PAGE_SIZE);
   const [handledReveal, setHandledReveal] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const moreFocus = useRef<{ group: "fix" | "ready"; id: string } | null>(null);
@@ -113,8 +111,7 @@ export function ConfirmTable({
     const fixIndex = fixRows.findIndex((item) => item.id === reveal.id);
     if (fixIndex >= 0 && fixIndex >= fixLimit) {
       setFixLimit(
-        Math.ceil((fixIndex + 1) / CONFIRM_GROUP_PAGE_SIZE) *
-          CONFIRM_GROUP_PAGE_SIZE,
+        Math.ceil((fixIndex + 1) / GROUP_PAGE_SIZE) * GROUP_PAGE_SIZE,
       );
     }
   }
@@ -209,24 +206,16 @@ export function ConfirmTable({
               ))}
             </TableBody>
           </Table>
-          {fixRemaining > 0 && (
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const firstNew = fixRows[fixLimit];
-                  if (firstNew)
-                    moreFocus.current = { group: "fix", id: firstNew.id };
-                  setFixLimit((limit) => limit + CONFIRM_GROUP_PAGE_SIZE);
-                }}
-              >
-                Hiện thêm{" "}
-                {String(Math.min(fixRemaining, CONFIRM_GROUP_PAGE_SIZE))} CV
-              </Button>
-            </div>
-          )}
+          <ShowMoreRows
+            remaining={fixRemaining}
+            unit="CV"
+            onMore={() => {
+              const firstNew = fixRows[fixLimit];
+              if (firstNew)
+                moreFocus.current = { group: "fix", id: firstNew.id };
+              setFixLimit((limit) => limit + GROUP_PAGE_SIZE);
+            }}
+          />
         </section>
       )}
 
@@ -287,32 +276,16 @@ export function ConfirmTable({
                     ))}
                   </TableBody>
                 </Table>
-                {readyRemaining > 0 && (
-                  <div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const firstNew = readyRows[readyLimit];
-                        if (firstNew)
-                          moreFocus.current = {
-                            group: "ready",
-                            id: firstNew.id,
-                          };
-                        setReadyLimit(
-                          (limit) => limit + CONFIRM_GROUP_PAGE_SIZE,
-                        );
-                      }}
-                    >
-                      Hiện thêm{" "}
-                      {String(
-                        Math.min(readyRemaining, CONFIRM_GROUP_PAGE_SIZE),
-                      )}{" "}
-                      CV
-                    </Button>
-                  </div>
-                )}
+                <ShowMoreRows
+                  remaining={readyRemaining}
+                  unit="CV"
+                  onMore={() => {
+                    const firstNew = readyRows[readyLimit];
+                    if (firstNew)
+                      moreFocus.current = { group: "ready", id: firstNew.id };
+                    setReadyLimit((limit) => limit + GROUP_PAGE_SIZE);
+                  }}
+                />
               </>
             )}
           </div>

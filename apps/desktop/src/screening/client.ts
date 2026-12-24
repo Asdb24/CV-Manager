@@ -481,7 +481,7 @@ export function intakePorts(
   };
   const pdfError = (error: unknown) =>
     error instanceof PdfRequestError
-      ? new IntakeError(error.code, error.message)
+      ? new IntakeError(error.code, error.message, error.refused)
       : error;
   const target = (candidate: CandidateRef) => ({
     candidate_id: candidate.id,

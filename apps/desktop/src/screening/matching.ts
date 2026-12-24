@@ -527,6 +527,80 @@ export function awaitsReading(row: BoardRow): boolean {
   );
 }
 
+export type RowActions = Readonly<{
+  rerun: boolean;
+  ask: boolean;
+  read: boolean;
+}>;
+
+/** Staff actions available on one pending board row. */
+export function rowActions(
+  row: BoardRow,
+  state: Readonly<{
+    canWrite: boolean;
+    autoQueue: boolean;
+    intakeActive: boolean;
+    failure: string | null;
+  }>,
+): RowActions {
+  const byHand =
+    state.canWrite &&
+    (state.failure !== null || (!state.autoQueue && !state.intakeActive));
+  const unread = awaitsReading(row) || row.document.extraction === "failed";
+  const rerun = state.canWrite && !unread && row.ai_job?.state === "failed";
+  const ask = byHand && needsRunAi(row);
+  const read =
+    unread &&
+    row.document.document_id !== null &&
+    (byHand ||
+      (state.canWrite &&
+        !state.intakeActive &&
+        row.document.extraction === "failed"));
+  return { rerun, ask, read };
+}
+
+/** Whether the row asks for staff action or has an unreadable CV. */
+export function needsStaff(row: BoardRow, actions: RowActions): boolean {
+  return (
+    actions.rerun ||
+    actions.ask ||
+    actions.read ||
+    row.document.extraction === "unreadable"
+  );
+}
+
+/**
+ * Record groups that should open: the first group shown, the estimate group (band 0),
+ * or any group whose waiting count is above 0. Groups with no entry stay closed until
+ * one of those holds; explicit entries (opened or closed by staff) are never overridden.
+ * Returns `known` unchanged when nothing opens.
+ */
+export function openBands(
+  known: ReadonlyMap<EstimateBand, boolean>,
+  groups: readonly Readonly<{ band: EstimateBand; waiting: number }>[],
+): ReadonlyMap<EstimateBand, boolean> {
+  let next: Map<EstimateBand, boolean> | null = null;
+  groups.forEach((group, index) => {
+    if (known.has(group.band)) return;
+    if (index === 0 || group.band === 0 || group.waiting > 0) {
+      next ??= new Map(known);
+      next.set(group.band, true);
+    }
+  });
+  return next ?? known;
+}
+
+/** Open one pending-table group without affecting other groups' choices. */
+export function openBand(
+  known: ReadonlyMap<EstimateBand, boolean>,
+  band: EstimateBand,
+): ReadonlyMap<EstimateBand, boolean> {
+  if (known.get(band) === true) return known;
+  const next = new Map(known);
+  next.set(band, true);
+  return next;
+}
+
 /** A CV the rescore queue may read now: one nothing has read yet, or one whose last
  * reading failed for a moment (`retrying`). The API records such a reading as failed,
  * so the board says "failed", yet it is read again. */
@@ -574,17 +648,28 @@ export function queueWorking(
   );
 }
 
+/** Minimum wait relative to the previous board read so large boards never poll back-to-back. */
+export const POLL_DURATION_FACTOR = 4;
+
 /** The wait before the next board read: `pollMs` while something runs (on the
  * board, in this window's intake or in the rescore queue), otherwise six times
- * that, at least 30 s and at most IDLE_POLL_MAX_MS. */
+ * that, at least 30 s and at most IDLE_POLL_MAX_MS, and always at least
+ * `POLL_DURATION_FACTOR` times the previous fetch duration. */
 export function nextPollMs(
   board: Pick<ScreeningBoard, "items"> | null,
   activity: Readonly<{ intakeActive: boolean; queueBusy: boolean }>,
   pollMs: number,
+  lastLoadMs = 0,
 ): number {
-  if (activity.intakeActive || activity.queueBusy || !board || boardBusy(board))
-    return pollMs;
-  return Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
+  const floor =
+    Number.isFinite(lastLoadMs) && lastLoadMs > 0
+      ? lastLoadMs * POLL_DURATION_FACTOR
+      : 0;
+  const base =
+    activity.intakeActive || activity.queueBusy || !board || boardBusy(board)
+      ? pollMs
+      : Math.min(Math.max(pollMs * 6, 30_000), IDLE_POLL_MAX_MS);
+  return Math.max(base, floor);
 }
 
 export type RankChange = Readonly<{ before: number; after: number }>;
@@ -761,11 +846,8 @@ export function progressText(row: BoardRow, now?: number): string {
   if (proposal?.source_state === "unavailable")
     return "CV AI đã đọc không còn mở được, không ước tính";
   if (proposal && !row.ai_estimate) {
-    if (row.ai_partial_estimate) return "Có đề xuất AI, còn tiêu chí chưa rõ";
-    const coverage = row.ai_coverage;
-    if (!coverage) return "Đề xuất AI không dùng được để ước tính";
-    if (coverage.known === 0) return "AI chưa rõ tiêu chí nào, cần chấm tay";
-    return `AI mới rõ ${String(coverage.known)} trong ${String(coverage.weighted)} tiêu chí, chưa đủ để ước tính`;
+    if (row.ai_partial_estimate || row.ai_coverage) return "AI đã đọc";
+    return "Đề xuất AI không dùng được để ước tính";
   }
   return "Có đề xuất AI";
 }

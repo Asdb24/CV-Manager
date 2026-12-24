@@ -9,7 +9,7 @@ import {
   personEditable,
   intakeTiming,
   refusesFile,
-  resumable,
+  retryable,
   rowState,
   runRow,
   runAiOutcome,
@@ -47,6 +47,10 @@ import {
   pendingRows,
   needsRunAi,
   awaitsReading,
+  rowActions,
+  needsStaff,
+  openBands,
+  openBand,
   readableNow,
   intakeJob,
   rankChanges,
@@ -58,14 +62,16 @@ import {
   nextPollMs,
   queueWorking,
   IDLE_POLL_MAX_MS,
+  POLL_DURATION_FACTOR,
 } from "../apps/desktop/src/screening/matching.ts";
 import {
   PARTIAL_LABEL,
   bandTitle,
   coverageText,
   mandatoryNotes,
-  partialLines,
   partialRuleText,
+  partialShare,
+  unknownText,
 } from "../apps/desktop/src/screening/estimate.ts";
 import { focusLost, neighbourAfterRemoval } from "../apps/desktop/src/focus.ts";
 import {
@@ -507,16 +513,118 @@ test("a CV kept only as a removed upload is still a duplicate for the server", (
   );
 });
 
-test("a row refused by the server mid-batch resumes with the stopped ones", () => {
+test("retry covers what can pass on a second try", () => {
   const base = intakeRow("r1", file("an.pdf"), person("An"), null, () => "k");
-  const fail = (code) => ({
+  const fail = (code, refused = true) => ({
     ...base,
-    step: "ai",
-    failure: { code, message: "x", refused: true },
+    step: "upload",
+    failure: { code, message: "x", refused },
   });
-  assert.equal(resumable(fail("AUTH_DENIED")), true);
-  assert.equal(resumable(fail("INTAKE_STOPPED")), true);
-  assert.equal(resumable(fail("AI_UNAVAILABLE")), false);
+  for (const [label, row] of [
+    ["PDF_UPLOAD_TIMEOUT", fail("PDF_UPLOAD_TIMEOUT", true)],
+    ["PDF_UPLOAD_INTERRUPTED", fail("PDF_UPLOAD_INTERRUPTED", true)],
+    ["PDF_EXTRACTION_BUSY", fail("PDF_EXTRACTION_BUSY", true)],
+    ["PDF_UPLOAD_BUSY", fail("PDF_UPLOAD_BUSY", true)],
+    ["STORAGE_CONFLICT", fail("STORAGE_CONFLICT", true)],
+    ["STORAGE_UNAVAILABLE", fail("STORAGE_UNAVAILABLE", true)],
+    ["CANDIDATE_REVISION_CONFLICT", fail("CANDIDATE_REVISION_CONFLICT", true)],
+    ["PDF_EXTRACTION_FAILED", fail("PDF_EXTRACTION_FAILED", true)],
+    ["AI_UNAVAILABLE", fail("AI_UNAVAILABLE", true)],
+    ["INTAKE_STOPPED", fail("INTAKE_STOPPED", false)],
+    ["AUTH_DENIED", fail("AUTH_DENIED", true)],
+    ["not refused", fail("INTAKE_CONNECTION_LOST", false)],
+    ["AI_BUSY not refused", fail("AI_BUSY", false)],
+  ])
+    assert.equal(retryable(row), true, `${label} must be retryable`);
+
+  for (const [label, row] of [
+    ["PDF_EXTRACTION_UNREADABLE", fail("PDF_EXTRACTION_UNREADABLE", true)],
+    ["SCREENING_CV_REPLACED", fail("SCREENING_CV_REPLACED", true)],
+    [
+      "SCREENING_CANDIDATE_CORRECTED",
+      fail("SCREENING_CANDIDATE_CORRECTED", true),
+    ],
+    ["SCREENING_PDF_LIST_TOO_LONG", fail("SCREENING_PDF_LIST_TOO_LONG", true)],
+    ["refused file (limit)", fail("PDF_UPLOAD_LIMIT", true)],
+    ["refused file (encrypted)", fail("PDF_ENCRYPTED", true)],
+    ["refused file (flag false)", fail("PDF_CORRUPT", false)],
+    ["refused person", fail("CANDIDATE_INVALID", true)],
+    ["other refusal", fail("ACCESS_DENIED", true)],
+    ["done row", { ...fail("INTAKE_STOPPED", false), step: "done" }],
+    ["running row", { ...fail("INTAKE_STOPPED", false), running: true }],
+    ["waiting row", base],
+  ])
+    assert.equal(retryable(row), false, `${label} must not be retryable`);
+});
+
+test("resume requeues each retryable row once", async () => {
+  const attempts = [];
+  const ports = fakePorts({
+    upload: async (candidate, f) => {
+      attempts.push(["upload", candidate.id, f.name]);
+      if (candidate.id === "cand-B")
+        throw new IntakeError("PDF_UPLOAD_TIMEOUT", "Quá thời gian.", true);
+      return `doc-${candidate.id}`;
+    },
+    startExtraction: async (candidate, documentId) => {
+      attempts.push(["extract", candidate.id, documentId]);
+      return "complete";
+    },
+    requestAi: async (applicationId) => {
+      attempts.push(["ai", applicationId]);
+    },
+  });
+  const make = (id, step, failure, extra = {}) => ({
+    ...intakeRow(id, file(`${id}.pdf`), person(id), null, ports.newKey),
+    step,
+    candidate: { id: `cand-${id}`, revision: 1, scope: "s1" },
+    applicationId: `app-cand-${id}`,
+    applicationScope: "s1",
+    documentId: step === "ai" || step === "extract" ? `doc-cand-${id}` : null,
+    failure,
+    ...extra,
+  });
+  const queue = new IntakeQueue(
+    "run-retry",
+    [
+      make(
+        "A",
+        "ai",
+        { code: "AI_UNAVAILABLE", message: "AI tắt.", refused: true },
+        { aiBusyCount: 5 },
+      ),
+      make("B", "upload", {
+        code: "PDF_UPLOAD_INTERRUPTED",
+        message: "Ngắt tải.",
+        refused: true,
+      }),
+      make("C", "extract", {
+        code: "PDF_EXTRACTION_UNREADABLE",
+        message: "Không đọc được.",
+        refused: true,
+      }),
+    ],
+    ports,
+  );
+  await queue.resume();
+  const [a, b, c] = queue.snapshot().rows;
+  assert.equal(rowState(a), "done");
+  assert.equal(a.aiBusyCount, 0);
+  assert.equal(rowState(b), "failed");
+  assert.equal(b.failure?.code, "PDF_UPLOAD_TIMEOUT");
+  assert.equal(
+    attempts.filter((call) => call[0] === "upload" && call[1] === "cand-B")
+      .length,
+    1,
+    "retryable row runs once on resume, even if it fails again",
+  );
+  assert.equal(rowState(c), "failed");
+  assert.equal(c.failure?.code, "PDF_EXTRACTION_UNREADABLE");
+  assert.equal(
+    attempts.some((call) => call[1] === "cand-C"),
+    false,
+    "refused row is left untouched",
+  );
 });
 
 const draft = (id, contact, extra = {}) => ({
@@ -1253,19 +1361,19 @@ test("the board says why a row has no estimate", () => {
         ai_coverage: coverage(3, 4, 70, "0.7"),
       }),
     ),
-    "Có đề xuất AI, còn tiêu chí chưa rõ",
+    "AI đã đọc",
   );
   assert.equal(
     progressText(
       statusRow({ ai_estimate: null, ai_coverage: coverage(1, 4, 30, "0.3") }),
     ),
-    "AI mới rõ 1 trong 4 tiêu chí, chưa đủ để ước tính",
+    "AI đã đọc",
   );
   assert.equal(
     progressText(
       statusRow({ ai_estimate: null, ai_coverage: coverage(0, 4, 0, "0") }),
     ),
-    "AI chưa rõ tiêu chí nào, cần chấm tay",
+    "AI đã đọc",
   );
   // A fresh proposal whose levels the server could not read on this rubric.
   assert.equal(
@@ -1683,36 +1791,36 @@ test("a queued AI job that reads another, newer CV never counts as done", async 
 
 // --- Partial estimate words -----------------------------------------------------------
 
-test("a partial estimate says on what it rests, also to a screen reader", () => {
+test("a partial estimate in one line", () => {
   const seen = coverage(3, 4, 70, "0.7", {
     unknown: [{ key: "python", title: "Kinh nghiệm Python" }],
   });
-  const [rests, weight] = partialLines(seen);
+  const share = partialShare(seen);
   assert.equal(
-    rests.visible,
-    "Ước tính trên các tiêu chí đã rõ (3/4 tiêu chí) — chưa đủ",
+    share.visible,
+    "Đã rõ 70% trọng số (3/4 tiêu chí) — chưa đủ",
   );
   // "3/4" may be read as a date: it is spoken "3 trên 4".
-  assert.match(rests.spoken, /3 trên 4 tiêu chí/u);
-  assert.doesNotMatch(rests.spoken, /3\/4/u);
   assert.equal(
-    weight.visible,
-    "Đã rõ 70% trọng số. Chưa rõ: Kinh nghiệm Python",
+    share.spoken,
+    "Đã rõ 70% trọng số, 3 trên 4 tiêu chí, chưa đủ",
   );
-  assert.equal(weight.spoken, weight.visible);
+  assert.doesNotMatch(share.spoken, /3\/4/u);
+  assert.equal(unknownText(seen), "Chưa rõ: Kinh nghiệm Python");
+  assert.equal(unknownText(coverage(4, 4, 100, "1")), null);
   assert.notEqual(PARTIAL_LABEL, "AI ước tính · chưa xác nhận");
   assert.match(PARTIAL_LABEL, /chưa đủ tiêu chí/u);
 });
 
 test("a reading too thin to estimate says why", () => {
-  assert.equal(
-    coverageText(coverage(1, 4, 30, "0.3")),
-    "Chưa đủ để ước tính: AI mới rõ 1 trong 4 tiêu chí (30% trọng số)",
-  );
-  assert.equal(
-    coverageText(coverage(0, 4, 0, "0")),
-    "AI chưa rõ tiêu chí nào, chưa ước tính",
-  );
+  assert.deepEqual(coverageText(coverage(1, 4, 30, "0.3")), {
+    visible: "AI mới rõ 1/4 tiêu chí",
+    spoken: "AI mới rõ 1 trên 4 tiêu chí",
+  });
+  assert.deepEqual(coverageText(coverage(0, 4, 0, "0")), {
+    visible: "AI chưa rõ tiêu chí nào, chưa ước tính",
+    spoken: "AI chưa rõ tiêu chí nào, chưa ước tính",
+  });
 });
 
 test("mandatory criteria are notes for staff, never a verdict", () => {
@@ -1750,10 +1858,153 @@ test("the table words the partial-estimate rule from the thresholds the server s
 test("each group of the pending table has a heading with its count", () => {
   assert.equal(bandTitle(0, 54), "Có ước tính AI (54)");
   assert.equal(bandTitle(1, 46), "AI chưa rõ đủ tiêu chí để ước tính (46)");
-  assert.equal(
-    bandTitle(2, 3),
-    "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (3)",
+  assert.equal(bandTitle(2, 3), "Chưa có gợi ý của AI (3)");
+});
+
+test("a group opens once and then stays as the person left it", () => {
+  const groups = [
+    { band: 2, waiting: 0 },
+    { band: 1, waiting: 0 },
+  ];
+  const initial = openBands(new Map(), groups);
+  assert.equal(initial.get(2), true);
+  assert.equal(initial.has(1), false);
+  // Unchanged input returns the same map reference.
+  assert.equal(openBands(initial, groups), initial);
+  // A CV fails later in the auto-closed group -> waiting rises above 0 -> group opens.
+  const afterFailure = openBands(initial, [
+    { band: 2, waiting: 0 },
+    { band: 1, waiting: 1 },
+  ]);
+  assert.equal(afterFailure.get(1), true);
+  // A group the person explicitly closed stays closed even when waiting increases.
+  const closedByStaff = new Map([
+    [2, true],
+    [1, false],
+  ]);
+  const stillClosed = openBands(closedByStaff, [
+    { band: 2, waiting: 0 },
+    { band: 1, waiting: 1 },
+  ]);
+  assert.equal(stillClosed, closedByStaff);
+  assert.equal(stillClosed.get(1), false);
+  // Band 0 always opens once when not yet recorded.
+  const withBand0 = openBands(initial, [
+    { band: 2, waiting: 0 },
+    { band: 0, waiting: 0 },
+  ]);
+  assert.equal(withBand0.get(0), true);
+  // Explicit helper opens a closed group and keeps reference when already open.
+  const reopened = openBand(closedByStaff, 1);
+  assert.equal(reopened.get(1), true);
+  assert.equal(openBand(reopened, 1), reopened);
+});
+
+test("row actions", () => {
+  const readOnly = {
+    canWrite: false,
+    autoQueue: false,
+    intakeActive: false,
+    failure: null,
+  };
+  const manual = { ...readOnly, canWrite: true };
+  const failedJob = statusRow({
+    ai_job: { id: "j", state: "failed", error_code: "AI_TIMEOUT" },
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const needsAi = statusRow({
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const unreadable = statusRow({
+    document: { ...statusRow().document, extraction: "unreadable" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const pendingRead = statusRow({
+    document: { ...statusRow().document, extraction: "pending" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+  const failedRead = statusRow({
+    document: { ...statusRow().document, extraction: "failed" },
+    ai_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+  });
+
+  // Without canWrite all actions are false; unreadable CV still needs staff.
+  for (const row of [failedJob, needsAi, pendingRead, failedRead]) {
+    assert.deepEqual(rowActions(row, readOnly), {
+      rerun: false,
+      ask: false,
+      read: false,
+    });
+  }
+  const unreadableActions = rowActions(unreadable, readOnly);
+  assert.deepEqual(unreadableActions, { rerun: false, ask: false, read: false });
+  assert.equal(needsStaff(unreadable, unreadableActions), true);
+
+  // With canWrite, each actionable row exposes its action and needsStaff is true.
+  const rerunAct = rowActions(failedJob, manual);
+  assert.deepEqual(rerunAct, { rerun: true, ask: false, read: false });
+  assert.equal(needsStaff(failedJob, rerunAct), true);
+
+  const askAct = rowActions(needsAi, manual);
+  assert.deepEqual(askAct, { rerun: false, ask: true, read: false });
+  assert.equal(needsStaff(needsAi, askAct), true);
+
+  // Auto queue suppresses manual ask unless the row failed in the queue.
+  assert.deepEqual(rowActions(needsAi, { ...manual, autoQueue: true }), {
+    rerun: false,
+    ask: false,
+    read: false,
+  });
+  assert.deepEqual(
+    rowActions(needsAi, { ...manual, autoQueue: true, failure: "Lỗi" }),
+    { rerun: false, ask: true, read: false },
   );
+
+  // Pending extraction and failed extraction expose read.
+  const pendingAct = rowActions(pendingRead, manual);
+  assert.deepEqual(pendingAct, { rerun: false, ask: false, read: true });
+  assert.equal(needsStaff(pendingRead, pendingAct), true);
+
+  const failedReadAuto = rowActions(failedRead, { ...manual, autoQueue: true });
+  assert.deepEqual(failedReadAuto, { rerun: false, ask: false, read: true });
+  assert.equal(needsStaff(failedRead, failedReadAuto), true);
+
+  // Complete row with estimate needs no staff action.
+  const complete = statusRow();
+  const completeAct = rowActions(complete, manual);
+  assert.deepEqual(completeAct, { rerun: false, ask: false, read: false });
+  assert.equal(needsStaff(complete, completeAct), false);
+});
+
+test("nextPollMs waits at least four times a slow board load and keeps pollMs on a fast load", () => {
+  assert.equal(POLL_DURATION_FACTOR, 4);
+  const quiet = { intakeActive: false, queueBusy: false };
+  const busyBoard = {
+    items: [
+      statusRow({ ai_job: { id: "j", state: "running", error_code: null } }),
+    ],
+  };
+  const idleBoard = { items: [statusRow()] };
+  // Load took 3 s -> wait at least 12 s even while busy.
+  assert.equal(nextPollMs(busyBoard, quiet, 5000, 3000), 12_000);
+  assert.equal(
+    nextPollMs(idleBoard, { intakeActive: true, queueBusy: false }, 5000, 3000),
+    12_000,
+  );
+  // Fast load -> keeps board_poll_ms.
+  assert.equal(nextPollMs(busyBoard, quiet, 5000, 200), 5000);
+  // Idle board with moderate load keeps idle interval; huge load respects 4x floor.
+  assert.equal(nextPollMs(idleBoard, quiet, 5000, 3000), 30_000);
+  assert.equal(nextPollMs(idleBoard, quiet, 5000, 20_000), 80_000);
 });
 
 test("the board reads often while something runs and rarely while nothing does", () => {

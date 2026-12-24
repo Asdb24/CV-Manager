@@ -72,14 +72,18 @@ export type IntakeRow = Readonly<{
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
 
-/** Stopped by a sign-out: the session ended between requests (INTAKE_STOPPED) or
- * the server ended it during one (AUTH_DENIED). Signing in again resumes it. */
-export function resumable(row: IntakeRow): boolean {
+/** Failed rows that can pass on a second try without editing the person or replacing the CV. */
+export function retryable(row: IntakeRow): boolean {
+  if (rowState(row) !== "failed" || row.failure === null) return false;
+  const { code, refused } = row.failure;
+  if (refusesFile(code)) return false;
   return (
-    row.step !== "done" &&
-    !row.running &&
-    (row.failure?.code === "INTAKE_STOPPED" ||
-      row.failure?.code === "AUTH_DENIED")
+    !refused ||
+    code === "INTAKE_STOPPED" ||
+    code === "AUTH_DENIED" ||
+    PASSING_CODES.has(code) ||
+    code === "PDF_EXTRACTION_FAILED" ||
+    code === "AI_UNAVAILABLE"
   );
 }
 
@@ -591,18 +595,21 @@ export class IntakeQueue {
     }
   }
 
+  #requeue(row: IntakeRow) {
+    this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+  }
+
   /** Put a failed row back in line, from the step that failed, and run. */
   retry(id: string): Promise<void> {
     const row = this.#snapshot.rows.find((item) => item.id === id);
-    if (row && rowState(row) === "failed")
-      this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+    if (row && rowState(row) === "failed") this.#requeue(row);
     return this.run();
   }
 
-  /** Put every row stopped by a sign-out or "stop" back in line, and run. */
+  /** Put every retryable row back in line, and run. */
   resume(): Promise<void> {
     for (const row of this.#snapshot.rows)
-      if (resumable(row)) this.#replace({ ...row, failure: null });
+      if (retryable(row)) this.#requeue(row);
     return this.run();
   }
 
@@ -692,12 +699,14 @@ export function refusesFile(code: string): boolean {
   return PDF_REFUSALS.has(code);
 }
 
-/** Answers that pass by themselves: the PDF slots are taken, the candidate changed
- * between reading its revision and the reading (the next try reads it again), or the
- * stored PDF was not ready to read for a moment. */
-const READ_CV_LATER = new Set([
+/** Answers that pass by themselves: the PDF slots are taken, an upload dropped or timed
+ * out, the candidate changed between reading its revision and the reading (the next try
+ * reads it again), or the stored PDF was not ready to read for a moment. */
+const PASSING_CODES = new Set([
   "PDF_EXTRACTION_BUSY",
   "PDF_UPLOAD_BUSY",
+  "PDF_UPLOAD_INTERRUPTED",
+  "PDF_UPLOAD_TIMEOUT",
   "STORAGE_CONFLICT",
   "STORAGE_UNAVAILABLE",
   "CANDIDATE_REVISION_CONFLICT",
@@ -714,7 +723,7 @@ export function readCvOutcome(
   unknownInARow: number,
 ): RunAiOutcome {
   if (error === null || error === undefined) return { kind: "queued" };
-  if (error instanceof IntakeError && READ_CV_LATER.has(error.code))
+  if (error instanceof IntakeError && PASSING_CODES.has(error.code))
     return { kind: "park", ms: READ_CV_BUSY_RETRY_MS };
   if (
     error instanceof IntakeError &&
