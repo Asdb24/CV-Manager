@@ -287,7 +287,6 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
         application_max_page_size=100,
         application_reason_characters=500,
     )
-    screening_settings: Any = SimpleNamespace(max_files_per_batch=100)
 
     for error, expected_code, expected_message in (
         (
@@ -303,7 +302,7 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
     ):
         auth = failing_auth(error)
         with pytest.raises(ScreeningError) as screening_err:
-            with Screening(auth, resources, screening_settings).transaction("synthetic-token"):
+            with Screening(auth, resources).transaction("synthetic-token"):
                 pass
         assert (
             screening_err.value.status,
