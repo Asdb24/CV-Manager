@@ -2,7 +2,7 @@ import type { components } from "../../../../packages/api-client/src/generated/s
 import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
-import type { CandidateCreate } from "../candidates/client";
+import type { CandidateCreate, CandidateMetadata } from "../candidates/client";
 import {
   listPdfs,
   PdfRequestError,
@@ -12,13 +12,17 @@ import {
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import {
   allPages,
+  draftRow,
   exactContacts,
+  fileProblem,
   intakeJob,
   pdfChoice,
   searchTerms,
+  type DraftRow,
 } from "./matching";
 import {
   IntakeError,
+  refusesFile,
   type CandidateRef,
   type IntakePerson,
   type IntakePorts,
@@ -29,7 +33,7 @@ export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 export type BoardRow = components["schemas"]["BoardRow"];
 export type ScreeningItemState = components["schemas"]["ScreeningItemState"];
 export type ScreeningItemJobs = components["schemas"]["ScreeningItemJobs"];
-export type IntakePreview = components["schemas"]["IntakePreview"];
+type IntakePreview = components["schemas"]["IntakePreview"];
 export type ScreeningRescoreResult =
   components["schemas"]["ScreeningRescoreResult"];
 type CandidateRecord = components["schemas"]["CandidateRecord"];
@@ -302,11 +306,35 @@ export async function intakeLimits(
   return limits.max_bytes;
 }
 
+/** Read one page of candidate policies and merge it into `previous`. */
+export async function candidateMetadata(
+  session: MemorySessionState,
+  previous: CandidateMetadata | null,
+  signal: AbortSignal,
+): Promise<CandidateMetadata | null> {
+  const after = previous?.next_after ?? null;
+  const result = await session.client().GET("/staff/v1/candidates/metadata", {
+    params: { query: after === null ? {} : { after } },
+    signal,
+  });
+  if (!result.data) return null;
+  const page = result.data;
+  if (!previous) return page;
+  const incoming = new Set(page.policies.map((item) => item.id));
+  return {
+    ...page,
+    policies: [
+      ...previous.policies.filter((item) => !incoming.has(item.id)),
+      ...page.policies,
+    ],
+  };
+}
+
 const PREVIEW_BUSY_TRIES = 40;
 const PREVIEW_BUSY_WAIT_MS = 1500;
 
 /** Read a dropped PDF in memory for the confirm table, waiting while the PDF slot is busy. */
-export async function previewPdf(
+async function previewPdf(
   session: MemorySessionState,
   file: File,
   signal: AbortSignal,
@@ -335,6 +363,44 @@ export async function previewPdf(
       });
     }
   }
+}
+
+function personOf(preview: IntakePreview | null): IntakePerson {
+  const first = (kind: "email" | "phone") =>
+    preview?.contacts.find((item) => item.kind === kind)?.value ?? "";
+  return {
+    display_name: preview?.display_name ?? "",
+    email: first("email"),
+    phone: first("phone"),
+  };
+}
+
+/** Preview one PDF in memory and build its confirm-table row; null if aborted. */
+export async function previewDraftRow(
+  session: MemorySessionState,
+  file: File,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<DraftRow | null> {
+  let preview: IntakePreview | null = null;
+  let note: string | null = null;
+  let blocked = fileProblem(file, maxBytes);
+  if (blocked === null) {
+    try {
+      preview = await previewPdf(session, file, signal);
+    } catch (error) {
+      if (signal.aborted) return null;
+      if (error instanceof IntakeError && refusesFile(error.code))
+        blocked = error.message;
+      else
+        note =
+          error instanceof IntakeError
+            ? error.message
+            : "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.";
+    }
+  }
+  if (signal.aborted) return null;
+  return draftRow(crypto.randomUUID(), file, personOf(preview), note, blocked);
 }
 
 /** Candidate list pages read per contact before the check gives up. */

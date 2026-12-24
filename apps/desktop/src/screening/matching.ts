@@ -353,6 +353,40 @@ export function startNote(
   return parts.join(" · ");
 }
 
+type DraftSummary = Readonly<{
+  fix: number;
+  checking: number;
+  firstBlocking: Readonly<{ row: DraftRow; problem: RowProblem }> | null;
+  trackedMessage: string;
+}>;
+
+/** Single-pass summary of blocking rows, pending checks and one tracked row's error. */
+export function summarizeDrafts(
+  rows: readonly DraftRow[],
+  trackedId: string | null = null,
+): DraftSummary {
+  if (rows.length === 0)
+    return { fix: 0, checking: 0, firstBlocking: null, trackedMessage: "" };
+  const conflicts = batchConflicts(rows);
+  let fix = 0;
+  let checking = 0;
+  let firstBlocking: Readonly<{ row: DraftRow; problem: RowProblem }> | null =
+    null;
+  let trackedMessage = "";
+  for (const row of rows) {
+    const problem = rowProblem(row, conflicts.get(row.id) ?? null);
+    if (problem !== null) {
+      fix += 1;
+      firstBlocking ??= { row, problem };
+      if (row.id === trackedId)
+        trackedMessage = `${row.file.name}: ${problem.text}`;
+    } else if (rowChecking(row)) {
+      checking += 1;
+    }
+  }
+  return { fix, checking, firstBlocking, trackedMessage };
+}
+
 // --- Board order ------------------------------------------------------------------
 
 type Exact = Readonly<{ numerator: bigint; denominator: bigint }>;
@@ -747,6 +781,7 @@ export function progressText(row: BoardRow, now?: number): string {
 export class DraftRows {
   #rows: readonly DraftRow[] = [];
   #held: string | null = null;
+  #frozen = false;
   #checks = new Map<string, number>();
   readonly #listener: (rows: readonly DraftRow[]) => void;
 
@@ -758,9 +793,21 @@ export class DraftRows {
     return this.#rows;
   }
 
+  freeze(on: boolean): void {
+    if (this.#frozen === on) return;
+    this.#frozen = on;
+    if (on) return;
+    const next = regroup(this.#rows, this.#held);
+    if (next !== this.#rows) {
+      this.#rows = next;
+      this.#listener(this.#rows);
+    }
+  }
+
   hold(id: string | null): void {
     if (this.#held === id) return;
     this.#held = id;
+    if (this.#frozen) return;
     const next = regroup(this.#rows, this.#held);
     if (next !== this.#rows) {
       this.#rows = next;
@@ -769,7 +816,8 @@ export class DraftRows {
   }
 
   update(change: (rows: readonly DraftRow[]) => readonly DraftRow[]): void {
-    const next = regroup(change(this.#rows), this.#held);
+    const changed = change(this.#rows);
+    const next = this.#frozen ? changed : regroup(changed, this.#held);
     if (next === this.#rows) return;
     this.#rows = next;
     this.#listener(this.#rows);
@@ -797,12 +845,6 @@ export class DraftRows {
       ),
     );
     return started;
-  }
-
-  /** Start a check of the row's current contact; null when there is nothing to check. */
-  beginCheck(id: string): { person: IntakePerson; token: number } | null {
-    const started = this.beginChecks([id])[0];
-    return started ? { person: started.person, token: started.token } : null;
   }
 
   /** Whether `token` is still the row's newest check. */

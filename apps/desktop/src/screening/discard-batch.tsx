@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,11 +15,13 @@ import { focusedControl } from "../focus";
 export function DiscardBatch({
   count,
   open,
+  runUnknown = false,
   onStay,
   onDiscard,
 }: {
   count: number;
   open: boolean;
+  runUnknown?: boolean | undefined;
   onStay: () => void;
   onDiscard: () => void;
 }) {
@@ -33,18 +35,6 @@ export function DiscardBatch({
     opener.current = typeof document === "undefined" ? null : focusedControl();
   }
   wasOpen.current = open;
-
-  const prevEffectOpen = useRef(open);
-  useEffect(() => {
-    if (prevEffectOpen.current && !open) {
-      const target = opener.current;
-      if (!discarding.current && target?.isConnected) {
-        target.focus();
-      }
-      discarding.current = false;
-    }
-    prevEffectOpen.current = open;
-  }, [open]);
 
   return (
     <AlertDialog
@@ -68,11 +58,16 @@ export function DiscardBatch({
             event.preventDefault();
             opener.current.focus();
           }
+          discarding.current = false;
         }}
       >
         <AlertDialogHeader>
           <AlertDialogTitle>Bỏ lô gồm {String(count)} CV?</AlertDialogTitle>
-          <AlertDialogDescription>Chưa có gì được lưu.</AlertDialogDescription>
+          <AlertDialogDescription>
+            {runUnknown
+              ? "Lượt sàng lọc có thể đã được mở nhưng chưa có CV nào. Ở lại và bấm Bắt đầu lại để tiếp tục đúng lượt đó."
+              : "Chưa có gì được lưu."}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel

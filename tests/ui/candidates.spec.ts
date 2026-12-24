@@ -28,9 +28,9 @@ import {
   evidencePrivatePath,
 } from "../../scripts/evidence.mjs";
 
-/** The text a date and time field holds: the browser drops seconds that are zero. */
+/** The text a date and time field holds: minutes without seconds (`step` 60). */
 function fieldDateTime(instant: string): string {
-  return localDateTimeOf(instant).replace(/(:\d{2}):00$/u, "$1");
+  return localDateTimeOf(instant);
 }
 
 // This is an explicit synthetic fixture configuration, not a fabricated API reply.
@@ -218,13 +218,13 @@ async function edit(page: Page, email: string) {
     .fill("SYNTHETIC staff source correction");
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();
@@ -321,7 +321,7 @@ async function pickPoliciesAndSourceKind(page: Page, container: Locator) {
   }
   await pickComboOption(
     page,
-    container.getByRole("combobox", { name: "Loại nguồn", exact: true }),
+    container.getByRole("combobox", { name: "CV này từ đâu có?", exact: true }),
     sourceLabels[fixture.create.source_kind],
   );
 }
@@ -590,13 +590,13 @@ test("real create form keeps source and consent explicit, then supports search a
     .click();
   await expect(
     page.getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     }),
   ).not.toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -607,20 +607,20 @@ test("real create form keeps source and consent explicit, then supports search a
   await dialog.getByLabel("Email", { exact: true }).fill(email);
   await pickPoliciesAndSourceKind(page, dialog);
   await page
-    .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
+    .getByLabel("Ghi rõ thêm về nguồn", { exact: true })
     .fill("SYNTHETIC explicit source assertion, not external verification");
   await page
-    .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
+    .getByLabel("Được dùng hồ sơ đến", { exact: true })
     .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();
@@ -1026,20 +1026,20 @@ test("account disabled while a real edit is held refuses final write and clears 
 async function explicitCreateAuthority(page: Page) {
   await pickPoliciesAndSourceKind(page, page.getByRole("dialog"));
   await page
-    .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
+    .getByLabel("Ghi rõ thêm về nguồn", { exact: true })
     .fill(fixture.create.source_description);
   await page
-    .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
+    .getByLabel("Được dùng hồ sơ đến", { exact: true })
     .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();

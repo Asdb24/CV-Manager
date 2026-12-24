@@ -51,10 +51,36 @@ export const policyKinds = [
 ] as const;
 
 export const sourceLabels = {
-  staff_entry: "Nhân viên ghi nhận",
-  candidate_provided: "Ứng viên cung cấp",
-  referral: "Được giới thiệu",
+  staff_entry: "Nhân viên tự nhập",
+  candidate_provided: "Ứng viên tự gửi",
+  referral: "Có người giới thiệu",
 };
+
+const sourceDescriptions: Record<CandidateCreate["source_kind"], string> = {
+  candidate_provided: "Ứng viên tự gửi CV.",
+  referral: "CV do người khác giới thiệu.",
+  staff_entry: "Nhân viên nhập theo thông tin nhận được.",
+};
+
+const filledSourceDescriptions = new Set<string>(
+  Object.values(sourceDescriptions),
+);
+
+/** Pick a source kind and prefill an editable description only when empty or still unedited. */
+export function withSourceKind(
+  draft: CandidateDraft,
+  kind: CandidateDraft["source_kind"],
+): CandidateDraft {
+  if (!kind) return { ...draft, source_kind: "" };
+  const current = draft.source_description;
+  const shouldFill =
+    current.trim() === "" || filledSourceDescriptions.has(current);
+  return {
+    ...draft,
+    source_kind: kind,
+    source_description: shouldFill ? sourceDescriptions[kind] : current,
+  };
+}
 
 /** A new consent ends six days from now, inside the seven-day retention maximum. */
 function defaultConsentExpiry(): string {
@@ -134,9 +160,10 @@ export function chosenPolicies(
   return chosen;
 }
 
-/** Field errors for policies and the consent end that are still empty. */
+/** Field errors for policies, source kind, consent end and required ticks. */
 export function missingChoices(
   draft: CandidateDraft,
+  syntheticAttestation = false,
 ): NonNullable<CandidateFailure["errors"]> {
   const errors: NonNullable<CandidateFailure["errors"]> = [];
   for (const kind of policyKinds) {
@@ -147,11 +174,29 @@ export function missingChoices(
         message: `Chọn ${midSentence(policyLabels[kind])}.`,
       });
   }
+  if (!draft.source_kind)
+    errors.push({
+      field: "source_kind",
+      code: "FIELD_REQUIRED",
+      message: "Chọn CV này từ đâu có.",
+    });
   if (!draft.consent_expires_at)
     errors.push({
       field: "consent_expires_at",
       code: "FIELD_REQUIRED",
       message: "Chọn ngày giờ hết hạn đồng ý, tối đa 7 ngày kể từ hôm nay.",
+    });
+  if (!draft.consent_confirmed)
+    errors.push({
+      field: "consent_confirmed",
+      code: "FIELD_REQUIRED",
+      message: "Đánh dấu ô này nếu ứng viên đã đồng ý.",
+    });
+  if (syntheticAttestation && !draft.synthetic)
+    errors.push({
+      field: "synthetic",
+      code: "FIELD_REQUIRED",
+      message: "Đánh dấu ô này để xác nhận là dữ liệu giả.",
     });
   return errors;
 }
@@ -194,7 +239,7 @@ export type BatchCandidateConsent =
       ok: true;
       candidate: Omit<CandidateCreate, "display_name" | "email" | "phone">;
     }
-  | { ok: false; message: string; failure: CandidateFailure | null };
+  | { ok: false; message: string; failure: CandidateFailure };
 
 /** Validate the shared source, policy and consent fields of a CV batch. */
 export function batchCandidateConsent(
@@ -202,33 +247,39 @@ export function batchCandidateConsent(
   metadata: CandidateMetadata,
   syntheticAttestation: boolean,
 ): BatchCandidateConsent {
-  const missing = [...missingChoices(draft)];
-  if (!draft.source_kind) {
-    missing.push({
-      field: "source_kind",
-      code: "FIELD_REQUIRED",
-      message: "Chọn loại nguồn.",
-    });
-  }
+  const missing = [...missingChoices(draft, syntheticAttestation)];
   const sourceLength = paragraphLength(draft.source_description);
+  let sourceError: NonNullable<CandidateFailure["errors"]>[number] | null =
+    null;
   if (sourceLength === 0) {
-    missing.push({
+    sourceError = {
       field: "source_description",
       code: "FIELD_REQUIRED",
-      message: "Nội dung ghi nhận nguồn còn trống.",
-    });
+      message: "Ô “Ghi rõ thêm về nguồn” còn trống.",
+    };
   } else if (sourceLength > metadata.constraints.source_characters) {
-    missing.push({
+    sourceError = {
       field: "source_description",
       code: "VALUE_INVALID",
-      message: `Nội dung ghi nhận nguồn tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
-    });
+      message: `Ô “Ghi rõ thêm về nguồn” chỉ nhận tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
+    };
+  }
+  if (sourceError) {
+    const beforeConsent = missing.findIndex(
+      (item) =>
+        item.field === "consent_expires_at" ||
+        item.field === "consent_confirmed" ||
+        item.field === "synthetic",
+    );
+    if (beforeConsent >= 0) missing.splice(beforeConsent, 0, sourceError);
+    else missing.push(sourceError);
   }
   const shared = candidateBody(
     { ...draft, display_name: "-", email: "-", phone: "" },
     syntheticAttestation,
   );
-  if (missing.length === 0 && shared) {
+  const first = missing[0];
+  if (!first && shared) {
     return {
       ok: true,
       candidate: {
@@ -245,23 +296,16 @@ export function batchCandidateConsent(
       },
     };
   }
-  const message =
-    missing[0]?.message ??
-    (syntheticAttestation
-      ? "Chọn loại nguồn, ghi nhận nguồn và xác nhận đồng ý, dữ liệu tổng hợp cho cả lô."
-      : "Chọn loại nguồn, ghi nhận nguồn và xác nhận đồng ý cho cả lô.");
+  const message = first?.message ?? "Chọn CV này từ đâu có.";
   return {
     ok: false,
     message,
-    failure:
-      missing.length > 0
-        ? {
-            code: "CANDIDATE_CONFIRMATION_REQUIRED",
-            message,
-            field: missing.length === 1 ? (missing[0]?.field ?? null) : null,
-            action: null,
-            errors: missing,
-          }
-        : null,
+    failure: {
+      code: "CANDIDATE_CONFIRMATION_REQUIRED",
+      message,
+      field: missing.length === 1 ? (first?.field ?? null) : null,
+      action: null,
+      errors: missing,
+    },
   };
 }

@@ -15,42 +15,27 @@ import { CandidatePolicyFields } from "../candidates/policy-fields";
 import { neighbourAfterRemoval } from "../focus";
 import { formatLocalMinute } from "../format";
 import {
+  candidateMetadata,
   createRun,
   findDuplicates,
   intakeLimits,
-  previewPdf,
-  type IntakePreview,
+  previewDraftRow,
 } from "./client";
 import { ConfirmTable } from "./confirm-table";
 import { DiscardBatch } from "./discard-batch";
 import { FileDrop, type ReadingState } from "./file-drop";
 import {
-  batchConflicts,
   DraftRows,
-  draftRow,
-  fileProblem,
-  rowChecking,
-  rowProblem,
   RUN_TITLE_CHARACTERS,
   startNote,
+  summarizeDrafts,
   withPerson,
   withReused,
   type DraftRow,
   type RowControl,
-  type RowProblem,
 } from "./matching";
-import { IntakeError, intakeRow, refusesFile } from "./orchestrator";
+import { IntakeError, intakeRow } from "./orchestrator";
 import { startIntake } from "./store";
-
-function personOf(preview: IntakePreview | null) {
-  const first = (kind: "email" | "phone") =>
-    preview?.contacts.find((item) => item.kind === kind)?.value ?? "";
-  return {
-    display_name: preview?.display_name ?? "",
-    email: first("email"),
-    phone: first("phone"),
-  };
-}
 
 const isPdf = (file: File) =>
   file.type === "application/pdf" ||
@@ -59,28 +44,17 @@ const isPdf = (file: File) =>
 const failureText = (error: unknown, fallback: string) =>
   error instanceof IntakeError ? error.message : fallback;
 
-const cssEscape = (value: string) =>
-  typeof CSS !== "undefined" && typeof CSS.escape === "function"
-    ? CSS.escape(value)
-    : value.replace(/["\\]/gu, "\\$&");
-
 function draftRowIdOf(target: EventTarget | null): string | null {
-  const host =
-    typeof Element !== "undefined"
-      ? target instanceof Element
-        ? target
-        : null
-      : typeof HTMLElement !== "undefined" && target instanceof HTMLElement
-        ? target
-        : null;
-  return (
-    host?.closest("[data-draft-row]")?.getAttribute("data-draft-row") ?? null
-  );
+  return target instanceof HTMLElement
+    ? (target.closest("[data-draft-row]")?.getAttribute("data-draft-row") ??
+        null)
+    : null;
 }
 
 type FocusRequest =
   | { kind: "remove"; id: string | null }
-  | { kind: "control"; rowId: string; control: RowControl };
+  | { kind: "control"; rowId: string; control: RowControl }
+  | { kind: "consent"; field: NonNullable<CandidateFailure["field"]> | null };
 
 /**
  * Drop many CVs into one position: each is read in memory to prefill a row,
@@ -115,6 +89,9 @@ export function IntakeDialog({
   const [starting, setStarting] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [blockingRowId, setBlockingRowId] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [checkStatus, setCheckStatus] = useState("");
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
   const [draft, setDraft] = useState<CandidateDraft>(() =>
     candidateDraft(null),
@@ -122,11 +99,12 @@ export function IntakeDialog({
   const [consentFailure, setConsentFailure] = useState<CandidateFailure | null>(
     null,
   );
-  const [policiesPending, setPoliciesPending] = useState(false);
+  const [policiesPending, setPoliciesPending] = useState(true);
   const [reveal, setReveal] = useState<Readonly<{
     id: string;
     seq: number;
   }> | null>(null);
+  const [focusSeq, setFocusSeq] = useState(0);
   const [titleLocked, setTitleLocked] = useState(false);
   const runKey = useRef(crypto.randomUUID());
   const maxBytes = useRef<number | null>(null);
@@ -135,31 +113,23 @@ export function IntakeDialog({
   const removedIds = useRef(new Set<string>());
   const nextFocus = useRef<FocusRequest | null>(null);
   const readingRef = useRef(false);
-  // Defer regrouping during pointerdown so buttons never shift before click.
-  const pointerDown = useRef(false);
-  const pendingHold = useRef<string | null | undefined>(undefined);
-  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wasChecking = useRef(false);
+  // Defer regrouping while a pointer is down so buttons never shift before click.
+  const unfreezeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function clearPendingHold() {
-    pendingHold.current = undefined;
-    if (flushTimer.current !== null) {
-      clearTimeout(flushTimer.current);
-      flushTimer.current = null;
+  function cancelUnfreeze() {
+    if (unfreezeTimer.current !== null) {
+      clearTimeout(unfreezeTimer.current);
+      unfreezeTimer.current = null;
     }
   }
 
   useEffect(() => {
     const release = () => {
-      if (!pointerDown.current) return;
-      pointerDown.current = false;
-      if (pendingHold.current === undefined) return;
-      if (flushTimer.current !== null) clearTimeout(flushTimer.current);
-      flushTimer.current = setTimeout(() => {
-        flushTimer.current = null;
-        if (pendingHold.current === undefined) return;
-        const nextId = pendingHold.current;
-        pendingHold.current = undefined;
-        drafts.hold(nextId);
+      cancelUnfreeze();
+      unfreezeTimer.current = setTimeout(() => {
+        unfreezeTimer.current = null;
+        drafts.freeze(false);
       }, 0);
     };
     window.addEventListener("pointerup", release);
@@ -167,7 +137,8 @@ export function IntakeDialog({
     return () => {
       window.removeEventListener("pointerup", release);
       window.removeEventListener("pointercancel", release);
-      clearPendingHold();
+      cancelUnfreeze();
+      drafts.freeze(false);
     };
   }, [drafts]);
 
@@ -179,19 +150,25 @@ export function IntakeDialog({
     if (!scope) return;
     const selector =
       request.kind === "control"
-        ? `[data-draft-row="${cssEscape(request.rowId)}"] [data-row-control="${request.control}"]`
-        : request.id !== null
-          ? `[data-draft-row="${cssEscape(request.id)}"] [data-row-control="remove"]`
-          : null;
+        ? `[data-draft-row="${request.rowId}"] [data-row-control="${request.control}"]`
+        : request.kind === "remove" && request.id !== null
+          ? `[data-draft-row="${request.id}"] [data-row-control="remove"]`
+          : request.kind === "consent" && request.field !== null
+            ? `[data-batch-consent] [data-field="${request.field}"]`
+            : null;
     const fallback =
       request.kind === "remove"
         ? (scope.querySelector<HTMLElement>("[data-ready-toggle]") ??
           scope.querySelector<HTMLElement>("[data-choose-files]"))
-        : null;
-    (
-      (selector ? scope.querySelector<HTMLElement>(selector) : null) ?? fallback
-    )?.focus();
-  }, [reveal, rows]);
+        : request.kind === "consent"
+          ? consentBlock.current
+          : null;
+    const target =
+      (selector ? scope.querySelector<HTMLElement>(selector) : null) ??
+      fallback;
+    target?.focus();
+    if (request.kind === "control") drafts.hold(draftRowIdOf(target));
+  }, [drafts, focusSeq, reveal, rows]);
 
   const alive = useRef(new AbortController());
   useEffect(() => {
@@ -209,34 +186,20 @@ export function IntakeDialog({
   ) {
     setPoliciesPending(true);
     try {
-      const after = previous?.next_after ?? null;
-      const result = await session
-        .client()
-        .GET("/staff/v1/candidates/metadata", {
-          params: { query: after === null ? {} : { after } },
-          signal,
-        });
+      const merged = await candidateMetadata(session, previous, signal);
       if (signal.aborted) return;
-      if (!result.data) {
-        setMessage("Chưa đọc được chính sách ứng viên. Đóng rồi mở lại.");
+      if (!merged) {
+        setBlockingRowId(null);
+        setMessage("Chưa đọc được chính sách ứng viên.");
         return;
       }
-      const page = result.data;
-      const incoming = new Set(page.policies.map((item) => item.id));
-      const merged: CandidateMetadata = previous
-        ? {
-            ...page,
-            policies: [
-              ...previous.policies.filter((item) => !incoming.has(item.id)),
-              ...page.policies,
-            ],
-          }
-        : page;
       setMetadata(merged);
       if (previous === null) setDraft(candidateDraft(null, merged));
     } catch {
-      if (!signal.aborted)
+      if (!signal.aborted) {
+        setBlockingRowId(null);
         setMessage("Chưa đọc được chính sách ứng viên. Kiểm tra kết nối.");
+      }
     } finally {
       if (!signal.aborted) setPoliciesPending(false);
     }
@@ -271,6 +234,7 @@ export function IntakeDialog({
 
   async function readFiles(files: readonly File[]) {
     if (readingRef.current) {
+      setBlockingRowId(null);
       setMessage(
         "Đang đọc các tệp vừa thả. Thả lại các tệp này sau khi đọc xong.",
       );
@@ -280,6 +244,8 @@ export function IntakeDialog({
     const signal = alive.current.signal;
     const added: DraftRow[] = [];
     try {
+      setBlockingRowId(null);
+      setWaiting(false);
       setMessage("");
       const pdfs = files.filter((file) => isPdf(file) && file.size > 0);
       const skipped = files.length - pdfs.length;
@@ -306,36 +272,12 @@ export function IntakeDialog({
         const file = pdfs[index];
         if (!file) continue;
         setReading({ done: index, total: pdfs.length, name: file.name });
-        let readPreview: IntakePreview | null = null;
-        let note: string | null = null;
-        let blocked = fileProblem(file, limit);
-        if (blocked === null) {
-          try {
-            readPreview = await previewPdf(session, file, signal);
-          } catch (error) {
-            if (signal.aborted) return;
-            if (error instanceof IntakeError && refusesFile(error.code))
-              blocked = error.message;
-            else
-              note = failureText(
-                error,
-                "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.",
-              );
-          }
-        }
-        if (signal.aborted) return;
-        added.push(
-          draftRow(
-            crypto.randomUUID(),
-            file,
-            personOf(readPreview),
-            note,
-            blocked,
-          ),
-        );
+        const row = await previewDraftRow(session, file, limit, signal);
+        if (!row) return;
+        added.push(row);
       }
       drafts.update((list) => [...list, ...added]);
-      setMessage(skippedNote);
+      if (skippedNote) setMessage(skippedNote);
     } finally {
       readingRef.current = false;
       setReading(null);
@@ -372,7 +314,8 @@ export function IntakeDialog({
   async function start() {
     if (readingRef.current || starting || !metadata) return;
     if (drafts.rows().length === 0) return;
-    clearPendingHold();
+    cancelUnfreeze();
+    drafts.freeze(false);
     drafts.hold(null);
 
     const recheckIds = drafts
@@ -386,17 +329,12 @@ export function IntakeDialog({
     if (recheckIds.length > 0) void recheckRows(recheckIds);
 
     const latest = drafts.rows();
-    const conflicts = batchConflicts(latest);
-    let blocking: { row: DraftRow; problem: RowProblem } | null = null;
-    for (const row of latest) {
-      const problem = rowProblem(row, conflicts.get(row.id) ?? null);
-      if (problem !== null) {
-        blocking = { row, problem };
-        break;
-      }
-    }
+    const { firstBlocking: blocking, checking: pendingChecks } =
+      summarizeDrafts(latest);
     if (blocking) {
-      setMessage(`${blocking.row.file.name}: ${blocking.problem.text}`);
+      setWaiting(false);
+      setMessage("");
+      setBlockingRowId(blocking.row.id);
       nextFocus.current = {
         kind: "control",
         rowId: blocking.row.id,
@@ -409,10 +347,14 @@ export function IntakeDialog({
       return;
     }
 
-    const checkingCount = latest.filter(rowChecking).length;
-    if (checkingCount > 0) {
-      setMessage(
-        `Đang kiểm tra trùng ${String(checkingCount)} CV. Bấm Bắt đầu lại khi kiểm tra xong.`,
+    if (pendingChecks > 0) {
+      setBlockingRowId(null);
+      setMessage("");
+      setWaiting(true);
+      drafts.hold(
+        draftRowIdOf(
+          typeof document === "undefined" ? null : document.activeElement,
+        ),
       );
       return;
     }
@@ -423,13 +365,22 @@ export function IntakeDialog({
       syntheticAttestation,
     );
     if (!consent.ok) {
+      const firstField =
+        consent.failure.errors?.find((item) => item.field !== null)?.field ??
+        consent.failure.field ??
+        null;
+      setBlockingRowId(null);
+      setWaiting(false);
       setConsentFailure(consent.failure);
       setMessage(consent.message);
-      consentBlock.current?.focus();
+      nextFocus.current = { kind: "consent", field: firstField };
+      setFocusSeq((seq) => seq + 1);
       return;
     }
 
     setStarting(true);
+    setBlockingRowId(null);
+    setWaiting(false);
     setConsentFailure(null);
     setMessage("");
     try {
@@ -465,17 +416,44 @@ export function IntakeDialog({
     }
   }
 
-  const footerNote = useMemo(() => {
-    if (rows.length === 0) return "";
-    const conflicts = batchConflicts(rows);
-    let fix = 0;
-    let checking = 0;
-    for (const row of rows) {
-      if (rowProblem(row, conflicts.get(row.id) ?? null) !== null) fix += 1;
-      else if (rowChecking(row)) checking += 1;
+  const {
+    fix: fixCount,
+    checking: checkingCount,
+    trackedMessage: blockingMessage,
+  } = useMemo(
+    () => summarizeDrafts(rows, blockingRowId),
+    [blockingRowId, rows],
+  );
+
+  if (blockingRowId !== null && blockingMessage === "") setBlockingRowId(null);
+  if (waiting && checkingCount === 0) setWaiting(false);
+
+  useEffect(() => {
+    if (rows.length === 0) {
+      wasChecking.current = false;
+      setCheckStatus("");
+      return;
     }
-    return startNote({ fix, checking });
-  }, [rows]);
+    if (checkingCount > 0) {
+      wasChecking.current = true;
+      setCheckStatus("Đang kiểm tra trùng CV.");
+    } else if (wasChecking.current) {
+      wasChecking.current = false;
+      setCheckStatus(
+        startNote({ fix: fixCount, checking: 0 }) || "Đã kiểm tra trùng xong.",
+      );
+    }
+  }, [rows.length, checkingCount, fixCount]);
+
+  const footerNote =
+    rows.length === 0
+      ? ""
+      : startNote({ fix: fixCount, checking: checkingCount });
+  const errorMessage = blockingMessage || message;
+  const waitingNotice =
+    waiting && checkingCount > 0
+      ? `${startNote({ fix: 0, checking: checkingCount })}. Bấm Bắt đầu lại khi kiểm tra xong.`
+      : "";
 
   return (
     <>
@@ -491,16 +469,11 @@ export function IntakeDialog({
           aria-label="Sàng lọc lô"
           autoComplete="off"
           onPointerDownCapture={() => {
-            pointerDown.current = true;
+            cancelUnfreeze();
+            drafts.freeze(true);
           }}
           onFocus={(event) => {
-            const nextId = draftRowIdOf(event.target);
-            if (pointerDown.current) {
-              pendingHold.current = nextId;
-              return;
-            }
-            clearPendingHold();
-            drafts.hold(nextId);
+            drafts.hold(draftRowIdOf(event.target));
           }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -514,6 +487,13 @@ export function IntakeDialog({
             <legend className="px-1.5 text-sm font-semibold text-foreground">
               CV của lô
             </legend>
+            <FileDrop
+              reading={reading}
+              disabled={reading !== null || starting}
+              onFiles={(files) => {
+                if (!starting) void readFiles(files);
+              }}
+            />
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={titleInputId}>
                 Tên lượt sàng lọc{" "}
@@ -542,13 +522,6 @@ export function IntakeDialog({
                 </p>
               )}
             </div>
-            <FileDrop
-              reading={reading}
-              disabled={reading !== null || starting}
-              onFiles={(files) => {
-                void readFiles(files);
-              }}
-            />
           </fieldset>
 
           <div
@@ -564,7 +537,15 @@ export function IntakeDialog({
                 draft={draft}
                 onChange={(next) => {
                   setDraft(next);
-                  if (consentFailure !== null) setConsentFailure(null);
+                  if (consentFailure !== null) {
+                    const result = batchCandidateConsent(
+                      next,
+                      metadata,
+                      syntheticAttestation,
+                    );
+                    setConsentFailure(result.ok ? null : result.failure);
+                    setMessage(result.ok ? "" : result.message);
+                  }
                 }}
                 metadata={metadata}
                 syntheticAttestation={syntheticAttestation}
@@ -575,10 +556,29 @@ export function IntakeDialog({
                 }}
                 policiesPending={policiesPending}
               />
-            ) : (
+            ) : policiesPending ? (
               <p role="status" className="m-0 text-sm text-muted-foreground">
                 Đang tải chính sách ứng viên…
               </p>
+            ) : (
+              <UiStateNotice
+                kind="error"
+                className="my-0"
+                title="Chưa đọc được chính sách ứng viên."
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setMessage("");
+                      void loadPolicies(null, alive.current.signal);
+                    }}
+                  >
+                    Thử lại
+                  </Button>
+                }
+              />
             )}
             <p className="m-0 text-xs text-muted-foreground">
               Nguồn, chính sách và sự đồng ý trên áp dụng cho từng ứng viên mới
@@ -609,6 +609,7 @@ export function IntakeDialog({
                 void recheckRows([id]);
               }}
               onReuseAll={() => {
+                nextFocus.current = { kind: "remove", id: null };
                 drafts.update(withReused);
               }}
               onRemove={handleRemove}
@@ -616,13 +617,27 @@ export function IntakeDialog({
           )}
 
           <div className="sticky -bottom-6 -mx-6 -mb-6 z-10 grid gap-3 border-t border-border bg-popover px-6 py-4">
-            {message && (
-              <UiStateNotice kind="error" className="my-0" title={message} />
+            {errorMessage ? (
+              <UiStateNotice
+                kind="error"
+                className="my-0"
+                title={errorMessage}
+              />
+            ) : (
+              waitingNotice && (
+                <UiStateNotice
+                  kind="info"
+                  live={false}
+                  className="my-0"
+                  title={waitingNotice}
+                />
+              )
             )}
+            <p role="status" aria-live="polite" className="sr-only">
+              {checkStatus}
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p role="status" className="m-0 text-sm text-muted-foreground">
-                {footerNote}
-              </p>
+              <p className="m-0 text-sm text-muted-foreground">{footerNote}</p>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
@@ -654,6 +669,7 @@ export function IntakeDialog({
       <DiscardBatch
         count={rows.length + (reading?.total ?? 0)}
         open={discardOpen}
+        runUnknown={titleLocked}
         onStay={() => {
           setDiscardOpen(false);
         }}

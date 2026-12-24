@@ -755,16 +755,18 @@ test.describe.serial("Batch screening", () => {
     ).toContainText("Không trùng");
 
     await dialog
-      .getByRole("combobox", { name: "Loại nguồn", exact: true })
+      .getByRole("combobox", { name: "CV này từ đâu có?", exact: true })
       .click();
     await page
-      .getByRole("option", { name: "Nhân viên ghi nhận", exact: true })
+      .getByRole("option", { name: "Nhân viên tự nhập", exact: true })
       .click();
     await dialog
-      .getByLabel("Nội dung ghi nhận nguồn")
+      .getByLabel("Ghi rõ thêm về nguồn")
       .fill("Ứng viên gửi CV qua email tuyển dụng (hư cấu).");
-    await dialog.getByText(/Tôi ghi nhận sự đồng ý rõ ràng/u).click();
-    const synthetic = dialog.getByText(/Tôi xác nhận đây là dữ liệu tổng hợp/u);
+    await dialog
+      .getByText(/Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng/u)
+      .click();
+    const synthetic = dialog.getByText(/Đây là dữ liệu giả để thử phần mềm/u);
     if (await synthetic.isVisible()) await synthetic.click();
     await dialog
       .getByRole("button", { name: "Bắt đầu nạp 2 CV", exact: true })

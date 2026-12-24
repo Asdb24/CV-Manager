@@ -43,7 +43,8 @@ export function FileDrop({
         onDrop={(event) => {
           event.preventDefault();
           setOver(false);
-          if (!disabled) onFiles([...event.dataTransfer.files]);
+          const files = [...event.dataTransfer.files];
+          if (files.length > 0) onFiles(files);
         }}
       >
         <p className="m-0 text-sm text-muted-foreground">

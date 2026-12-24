@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
@@ -48,12 +48,23 @@ export function CandidateForm({
   policiesPending: boolean;
 }) {
   const idPrefix = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   function change<K extends keyof CandidateDraft>(
     key: K,
     value: CandidateDraft[K],
   ) {
     onChange({ ...draft, [key]: value });
   }
+  useEffect(() => {
+    if (!failure) return;
+    const field =
+      failure.errors?.find((item) => item.field !== null)?.field ??
+      failure.field;
+    if (!field) return;
+    formRef.current
+      ?.querySelector<HTMLElement>(`[data-field="${field}"]`)
+      ?.focus();
+  }, [failure]);
   const error = (field: CandidateFailure["field"]) =>
     failure?.errors?.find((item) => item.field === field)?.message ?? null;
   const limits = metadata.constraints;
@@ -73,6 +84,7 @@ export function CandidateForm({
 
   return (
     <form
+      ref={formRef}
       className="grid min-w-0 max-w-full gap-5 [&_fieldset]:m-0 [&_fieldset]:grid [&_fieldset]:min-w-0 [&_fieldset]:gap-4 [&_fieldset]:border-0 [&_fieldset]:p-0 [&_fieldset+fieldset]:border-t [&_fieldset+fieldset]:border-border [&_fieldset+fieldset]:pt-4 [&_legend]:mb-3 [&_legend]:p-0 [&_legend]:text-base [&_legend]:font-semibold [&_legend]:leading-6 [&_legend]:text-foreground [&_p]:min-w-0 [&_p]:max-w-full [&_p]:whitespace-normal [&_p]:[overflow-wrap:anywhere] [&_label]:min-w-0 [&_label]:max-w-full [&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]"
       aria-label="Thông tin ứng viên"
       onSubmit={(event) => {
@@ -93,6 +105,7 @@ export function CandidateForm({
             </Label>
             <Input
               id={nameId}
+              data-field="display_name"
               aria-label="Họ và tên"
               aria-required="true"
               aria-invalid={nameError ? true : undefined}
@@ -121,6 +134,7 @@ export function CandidateForm({
             </Label>
             <Input
               id={emailId}
+              data-field="email"
               aria-label="Email"
               aria-invalid={emailError ? true : undefined}
               aria-describedby={emailError ? `${emailId}-error` : undefined}
@@ -147,6 +161,7 @@ export function CandidateForm({
             </Label>
             <Input
               id={phoneId}
+              data-field="phone"
               aria-label="Số điện thoại"
               aria-invalid={phoneError ? true : undefined}
               aria-describedby={
@@ -199,6 +214,7 @@ export function CandidateForm({
             </Label>
             <Textarea
               id={reasonId}
+              data-field="correction_reason"
               aria-label="Lý do hiệu chỉnh"
               aria-required="true"
               aria-invalid={

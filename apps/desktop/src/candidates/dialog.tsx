@@ -35,9 +35,9 @@ export function CandidateDialog({
         data-cv-screen=""
         showCloseButton={false}
         className={cn(
-          "candidate-dialog max-w-none max-h-[calc(100dvh-2rem)] scroll-pb-24",
+          "candidate-dialog max-w-none max-h-[calc(100dvh-2rem)]",
           size === "wide"
-            ? "w-[min(72rem,calc(100vw-2rem))]"
+            ? "w-[min(72rem,calc(100vw-2rem))] scroll-pb-48"
             : "w-[min(48rem,calc(100vw-2rem))]",
         )}
         onEscapeKeyDown={(event) => {

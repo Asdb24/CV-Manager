@@ -17,6 +17,7 @@ import {
   policyKinds,
   policyLabels,
   sourceLabels,
+  withSourceKind,
   type CandidateDraft,
 } from "./draft";
 import { FoldButton } from "../fold-button";
@@ -91,6 +92,8 @@ export function CandidatePolicyFields({
   const sourceKindError = error("source_kind");
   const sourceDescError = error("source_description");
   const expiresError = error("consent_expires_at");
+  const consentError = error("consent_confirmed");
+  const syntheticError = error("synthetic");
   const sourceTooLong =
     paragraphLength(draft.source_description) > limits.source_characters;
   const earliestExpiry =
@@ -110,7 +113,7 @@ export function CandidatePolicyFields({
         <div className="grid min-w-0 max-w-full grid-cols-1 gap-4 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor={sourceKindId} className="text-base">
-              Loại nguồn
+              CV này từ đâu có?
               <span aria-hidden="true" className="text-destructive">
                 *
               </span>
@@ -120,12 +123,13 @@ export function CandidatePolicyFields({
               disabled={busy || !selectedSource}
               onValueChange={(value) => {
                 const selected = kinds.find((kind) => kind === value);
-                change("source_kind", selected ?? "");
+                onChange(withSourceKind(draft, selected ?? ""));
               }}
             >
               <SelectTrigger
                 id={sourceKindId}
-                aria-label="Loại nguồn"
+                data-field="source_kind"
+                aria-label="CV này từ đâu có?"
                 aria-required="true"
                 aria-invalid={sourceKindError ? true : undefined}
                 aria-describedby={
@@ -138,7 +142,7 @@ export function CandidatePolicyFields({
                 }
                 className="text-base aria-invalid:border-destructive"
               >
-                <SelectValue placeholder="Chọn loại nguồn" />
+                <SelectValue placeholder="Chọn nguồn" />
               </SelectTrigger>
               <SelectContent data-cv-screen="" position="popper">
                 {kinds.map((kind) => (
@@ -168,14 +172,15 @@ export function CandidatePolicyFields({
           </div>
           <div className="col-span-full flex min-w-0 flex-col gap-1.5">
             <Label htmlFor={sourceDescId} className="text-base">
-              Nội dung ghi nhận nguồn
+              Ghi rõ thêm về nguồn
               <span aria-hidden="true" className="text-destructive">
                 *
               </span>
             </Label>
             <Textarea
               id={sourceDescId}
-              aria-label="Nội dung ghi nhận nguồn"
+              data-field="source_description"
+              aria-label="Ghi rõ thêm về nguồn"
               aria-required="true"
               aria-invalid={
                 sourceDescError !== null || sourceTooLong ? true : undefined
@@ -204,9 +209,7 @@ export function CandidatePolicyFields({
               id={`${sourceDescId}-hint`}
               text={draft.source_description}
               limit={limits.source_characters}
-            >
-              Đây là lời ghi nhận có nguồn, chưa xác minh độc lập.
-            </ParagraphCount>
+            />
           </div>
         </div>
       </fieldset>
@@ -304,6 +307,7 @@ export function CandidatePolicyFields({
                       >
                         <SelectTrigger
                           id={selectId}
+                          data-field={field}
                           aria-label={policyLabels[kind]}
                           aria-required="true"
                           aria-invalid={fieldError ? true : undefined}
@@ -351,14 +355,15 @@ export function CandidatePolicyFields({
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={expiresId} className="text-base">
-            Đồng ý có hiệu lực đến
+            Được dùng hồ sơ đến
             <span aria-hidden="true" className="text-destructive">
               *
             </span>
           </Label>
           <Input
             id={expiresId}
-            aria-label="Đồng ý có hiệu lực đến"
+            data-field="consent_expires_at"
+            aria-label="Được dùng hồ sơ đến"
             aria-required="true"
             aria-invalid={expiresError ? true : undefined}
             aria-describedby={
@@ -367,7 +372,7 @@ export function CandidatePolicyFields({
                 .join(" ") || undefined
             }
             type="datetime-local"
-            step={1}
+            step={60}
             value={localDateTimeOf(draft.consent_expires_at)}
             onChange={(event) => {
               change(
@@ -395,38 +400,71 @@ export function CandidatePolicyFields({
             khi gia hạn đồng ý.
           </p>
         </div>
-        <div className="inline-flex min-h-11 items-center gap-2.5">
-          <Checkbox
-            id={consentConfirmId}
-            checked={draft.consent_confirmed}
-            onCheckedChange={(checked) => {
-              change("consent_confirmed", checked === true);
-            }}
-          />
-          <Label
-            htmlFor={consentConfirmId}
-            className="cursor-pointer text-sm font-medium leading-snug text-foreground"
-          >
-            Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản
-            chính sách đã chọn.
-          </Label>
-        </div>
-        {syntheticAttestation && (
+        <div className="flex min-w-0 flex-col gap-1.5">
           <div className="inline-flex min-h-11 items-center gap-2.5">
             <Checkbox
-              id={syntheticId}
-              checked={draft.synthetic}
+              id={consentConfirmId}
+              data-field="consent_confirmed"
+              checked={draft.consent_confirmed}
+              aria-invalid={consentError ? true : undefined}
+              aria-describedby={
+                consentError ? `${consentConfirmId}-error` : undefined
+              }
+              className="aria-invalid:border-destructive"
               onCheckedChange={(checked) => {
-                change("synthetic", checked === true);
+                change("consent_confirmed", checked === true);
               }}
             />
             <Label
-              htmlFor={syntheticId}
+              htmlFor={consentConfirmId}
               className="cursor-pointer text-sm font-medium leading-snug text-foreground"
             >
-              Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm
-              tra.
+              Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các
+              chính sách ở trên.
             </Label>
+          </div>
+          {consentError && (
+            <p
+              id={`${consentConfirmId}-error`}
+              role="alert"
+              className="m-0 text-base font-medium leading-snug text-destructive"
+            >
+              {consentError}
+            </p>
+          )}
+        </div>
+        {syntheticAttestation && (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="inline-flex min-h-11 items-center gap-2.5">
+              <Checkbox
+                id={syntheticId}
+                data-field="synthetic"
+                checked={draft.synthetic}
+                aria-invalid={syntheticError ? true : undefined}
+                aria-describedby={
+                  syntheticError ? `${syntheticId}-error` : undefined
+                }
+                className="aria-invalid:border-destructive"
+                onCheckedChange={(checked) => {
+                  change("synthetic", checked === true);
+                }}
+              />
+              <Label
+                htmlFor={syntheticId}
+                className="cursor-pointer text-sm font-medium leading-snug text-foreground"
+              >
+                Đây là dữ liệu giả để thử phần mềm, không phải người thật.
+              </Label>
+            </div>
+            {syntheticError && (
+              <p
+                id={`${syntheticId}-error`}
+                role="alert"
+                className="m-0 text-base font-medium leading-snug text-destructive"
+              >
+                {syntheticError}
+              </p>
+            )}
           </div>
         )}
         {children}

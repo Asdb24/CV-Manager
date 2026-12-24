@@ -152,6 +152,10 @@ const { CandidateWorkspaceBanners } =
   await import("../apps/desktop/src/candidates/status-banners.tsx");
 const { CandidateForm, candidateBody, candidateDraft } =
   await import("../apps/desktop/src/candidates/form.tsx");
+const { batchCandidateConsent } =
+  await import("../apps/desktop/src/candidates/draft.ts");
+const { CandidateDialog } =
+  await import("../apps/desktop/src/candidates/dialog.tsx");
 const { buildCandidateCommand } =
   await import("../apps/desktop/src/candidates/command-helpers.ts");
 const { CandidateDuplicateReview } =
@@ -1551,7 +1555,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
       const sourceInput = view.find(
         (n) =>
           n.type === "textarea" &&
-          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
       );
       assert.ok(sourceInput);
       sourceInput.props.onChange({ target: { value: "Ghi nhận thử nghiệm" } });
@@ -1585,7 +1589,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
         view.find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )?.props.value,
         "Ghi nhận thử nghiệm",
       );
@@ -1819,7 +1823,7 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
         .find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )
         .props.onChange({
           target: { value: "  Ứng viên gửi\r\n\n  qua cổng tuyển dụng  " },
@@ -2070,7 +2074,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     const sourceArea = formView.find(
       (n) =>
         n.type === "textarea" &&
-        n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        n.props["aria-label"] === "Ghi rõ thêm về nguồn",
     );
     const correctionArea = formView.find(
       (n) =>
@@ -2088,10 +2092,11 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     const correctionHint = formView.find(
       (n) => n.props.id === correctionArea.props["aria-describedby"],
     );
-    assert.ok(
+    assert.equal(
       sourceHint
         ?.text()
         .includes("Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."),
+      false,
     );
     assert.ok(sourceHint?.text().includes("3/10 ký tự."));
     assert.ok(correctionHint?.text().includes("3/10 ký tự."));
@@ -2109,7 +2114,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
       formView.find(
         (n) =>
           n.type === "textarea" &&
-          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
       )?.props["aria-invalid"],
       true,
     );
@@ -2812,7 +2817,7 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
         .find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )
         .props.onChange({ target: { value: "Ghi nhận thử pending" } });
       await view.flush();
@@ -3059,7 +3064,7 @@ test("a missing or refused policy opens the policies", async () => {
       viewMissing.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
     );
     const sourceKindTrigger = viewMissing.find(
-      (n) => n.props["aria-label"] === "Loại nguồn",
+      (n) => n.props["aria-label"] === "CV này từ đâu có?",
     );
     assert.equal(sourceKindTrigger?.props.disabled, true);
     assert.ok(
@@ -3148,11 +3153,11 @@ test("nothing is ticked or preselected", () => {
       assert.equal(box.props["aria-checked"], false);
     }
     const sourceKindTrigger = view.find(
-      (n) => n.props["aria-label"] === "Loại nguồn",
+      (n) => n.props["aria-label"] === "CV này từ đâu có?",
     );
     assert.ok(sourceKindTrigger);
     assert.equal(sourceKindTrigger.props.disabled, false);
-    assert.ok(sourceKindTrigger.text().includes("Chọn loại nguồn"));
+    assert.ok(sourceKindTrigger.text().includes("Chọn nguồn"));
   } finally {
     view.unmount();
   }
@@ -3251,6 +3256,282 @@ test("a new source policy keeps an allowed source kind", async () => {
     await view.flush();
     assert.equal(latest.source_policy_id, "pol-source-3");
     assert.equal(latest.source_kind, "");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("N1 source fields autofill editable sentences without overwriting typed text and keep untouched expiry seconds", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const { session } = makeSession();
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+
+  let latest = candidateDraft(null, metadata);
+  function Wrapper() {
+    const [draft, setDraft] = HarnessReact.useState(latest);
+    latest = draft;
+    return HarnessReact.createElement(HarnessPolicyFields, {
+      draft,
+      onChange: setDraft,
+      metadata,
+      syntheticAttestation: true,
+      busy: false,
+      failure: null,
+      onPoliciesMore: noop,
+      policiesPending: false,
+    });
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    assert.ok(view.text().includes("CV này từ đâu có?"));
+    assert.ok(view.text().includes("Ghi rõ thêm về nguồn"));
+    assert.ok(view.text().includes("Được dùng hồ sơ đến"));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
+        ),
+    );
+    assert.ok(
+      view
+        .text()
+        .includes("Đây là dữ liệu giả để thử phần mềm, không phải người thật."),
+    );
+    assert.equal(
+      view
+        .text()
+        .includes("Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."),
+      false,
+    );
+
+    const opt = (val) =>
+      view.find(
+        (n) => n.props.role === "option" && n.props["data-value"] === val,
+      );
+    assert.equal(opt("candidate_provided")?.text(), "Ứng viên tự gửi");
+    assert.equal(opt("referral")?.text(), "Có người giới thiệu");
+    assert.equal(opt("staff_entry")?.text(), "Nhân viên tự nhập");
+
+    const sourceArea = () =>
+      view.find(
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
+      );
+
+    opt("candidate_provided").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "Ứng viên tự gửi CV.");
+
+    // Unedited filled-in sentence updates when switching source kind.
+    opt("referral").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "CV do người khác giới thiệu.");
+
+    opt("staff_entry").props.onClick({});
+    await view.flush();
+    assert.equal(
+      sourceArea().props.value,
+      "Nhân viên nhập theo thông tin nhận được.",
+    );
+
+    // Typed text is never overwritten when switching source kind again.
+    sourceArea().props.onChange({
+      target: { value: "Anh Nam giới thiệu qua Zalo." },
+    });
+    await view.flush();
+    opt("candidate_provided").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "Anh Nam giới thiệu qua Zalo.");
+
+    const expiryInput = view.find(
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Được dùng hồ sơ đến",
+    );
+    assert.ok(expiryInput);
+    assert.equal(expiryInput.props.step, 60);
+    assert.match(expiryInput.props.value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  } finally {
+    view.unmount();
+  }
+
+  // Editing an existing candidate with non-zero seconds shows minutes only but submits original instant untouched.
+  const exactExpiry = "2026-12-28T09:05:45+07:00";
+  const existing = sampleCandidate({
+    consent_expires_at: exactExpiry,
+    policy_pins: metadata.policies.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      version: item.version,
+      owner_role: item.owner_role,
+      expires_at: item.expires_at,
+    })),
+  });
+  const editDraft = candidateDraft(existing, metadata);
+  const editView = mount(HarnessPolicyFields, {
+    draft: editDraft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: true,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const expiryInput = editView.find(
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Được dùng hồ sơ đến",
+    );
+    assert.equal(expiryInput?.props.step, 60);
+    assert.match(expiryInput?.props.value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  } finally {
+    editView.unmount();
+  }
+  const built = buildCandidateCommand({
+    editor: { kind: "edit", base: existing },
+    draft: {
+      ...editDraft,
+      consent_confirmed: true,
+      synthetic: true,
+      scope_change_confirmed: true,
+      correction_reason: "Cập nhật email.",
+    },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: metadata.constraints,
+  });
+  assert.equal(built.ok, true);
+  assert.equal(built.operation.body.consent_expires_at, exactExpiry);
+});
+
+test("missing source and ticks produce field errors, mark checkboxes invalid, and focus first field", async () => {
+  const { CandidateForm: HarnessCandidateForm } = loadTsxModule(
+    "apps/desktop/src/candidates/form.tsx",
+  );
+  const { session } = makeSession();
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const emptyDraft = {
+    ...candidateDraft(null, metadata),
+    display_name: "Nguyễn An",
+    email: "an@example.test",
+  };
+
+  // Single-candidate create returns individual field errors instead of a joint message.
+  const missingAll = buildCandidateCommand({
+    editor: { kind: "create", base: null },
+    draft: emptyDraft,
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: metadata.constraints,
+  });
+  assert.equal(missingAll.ok, false);
+  assert.deepEqual(
+    missingAll.failure?.errors?.map((e) => [e.field, e.message]),
+    [
+      ["source_kind", "Chọn CV này từ đâu có."],
+      ["consent_confirmed", "Đánh dấu ô này nếu ứng viên đã đồng ý."],
+      ["synthetic", "Đánh dấu ô này để xác nhận là dữ liệu giả."],
+    ],
+  );
+
+  // Batch consent with only ticks missing returns non-null failure with field errors.
+  const onlyTicks = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "Ứng viên tự gửi CV.",
+    },
+    metadata,
+    true,
+  );
+  assert.equal(onlyTicks.ok, false);
+  assert.ok(onlyTicks.failure);
+  assert.deepEqual(
+    onlyTicks.failure.errors?.map((e) => [e.field, e.message]),
+    [
+      ["consent_confirmed", "Đánh dấu ô này nếu ứng viên đã đồng ý."],
+      ["synthetic", "Đánh dấu ô này để xác nhận là dữ liệu giả."],
+    ],
+  );
+  assert.equal(onlyTicks.message, "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+
+  // CandidateForm renders errors next to checkboxes with aria-invalid/describedby and focuses first error.
+  const formProps = {
+    draft: {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "Ứng viên tự gửi CV.",
+    },
+    onChange: noop,
+    metadata,
+    editing: false,
+    syntheticAttestation: true,
+    busy: false,
+    pending: false,
+    failure: null,
+    onSubmit: noop,
+    onClose: noop,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  };
+  const view = mount(HarnessCandidateForm, formProps);
+  try {
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    form.querySelector = (selector) => {
+      const m = /^\[data-field="([^"]+)"\]$/u.exec(selector);
+      if (!m) return null;
+      return view.find((n) => n.props["data-field"] === m[1]);
+    };
+
+    view.rerender({ ...formProps, failure: onlyTicks.failure });
+    await view.flush();
+
+    const consentBox = view.find(
+      (n) => n.props["data-field"] === "consent_confirmed",
+    );
+    const syntheticBox = view.find(
+      (n) => n.props["data-field"] === "synthetic",
+    );
+    assert.ok(consentBox);
+    assert.ok(syntheticBox);
+    assert.equal(consentBox.props["aria-invalid"], true);
+    assert.equal(syntheticBox.props["aria-invalid"], true);
+    const consentErr = view.find(
+      (n) => n.props.id === consentBox.props["aria-describedby"],
+    );
+    const syntheticErr = view.find(
+      (n) => n.props.id === syntheticBox.props["aria-describedby"],
+    );
+    assert.equal(consentErr?.props.role, "alert");
+    assert.equal(consentErr?.text(), "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+    assert.equal(syntheticErr?.props.role, "alert");
+    assert.equal(
+      syntheticErr?.text(),
+      "Đánh dấu ô này để xác nhận là dữ liệu giả.",
+    );
+    assert.equal(globalThis.document.activeElement, consentBox);
   } finally {
     view.unmount();
   }

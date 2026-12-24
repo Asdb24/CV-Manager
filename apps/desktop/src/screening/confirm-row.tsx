@@ -13,16 +13,23 @@ import { TableCell, TableRow } from "@cv/ui/components/ui/table";
 import { rowProblem, type BatchConflict, type DraftRow } from "./matching";
 import type { IntakePerson } from "./orchestrator";
 
-function closedDuplicateText(row: DraftRow): string {
+function passiveDuplicateText(row: DraftRow): string | null {
   if (row.blocked !== null) return "Không nạp được tệp";
+  if (row.check === "stale") return "Kiểm tra trùng khi bạn rời ô này";
+  if (row.check === "failed") return null;
   if (row.check === "running" || row.matches === null)
     return "Đang kiểm tra trùng…";
-  if (row.check === "stale") return "Kiểm tra trùng khi bạn rời ô này";
-  if (row.check === "failed") return "Chưa kiểm tra được";
   if (row.matches.length === 0) return "Không trùng";
+  return null;
+}
+
+function closedDuplicateText(row: DraftRow): string {
+  const passive = passiveDuplicateText(row);
+  if (passive !== null) return passive;
+  if (row.check === "failed") return "Chưa kiểm tra được";
   if (row.choice === "new") return "Tạo mới";
   if (row.choice !== "") {
-    const match = row.matches.find((item) => item.id === row.choice);
+    const match = row.matches?.find((item) => item.id === row.choice);
     return `Dùng ứng viên có sẵn: ${match?.display_name ?? "Chưa có tên"}`;
   }
   return "Chưa chọn";
@@ -95,6 +102,7 @@ export function ConfirmRow({
                 disabled={disabled}
                 aria-expanded={false}
                 aria-label={`Sửa thông tin của ${row.file.name}`}
+                data-row-control="edit"
                 onClick={onToggle}
               >
                 Sửa
@@ -130,6 +138,7 @@ export function ConfirmRow({
   const nameInvalid = problem?.at === "display_name";
   const emailInvalid = problem?.at === "email";
   const choiceInvalid = problem?.at === "choice";
+  const passiveDuplicate = passiveDuplicateText(row);
 
   return (
     <TableRow data-draft-row={row.id}>
@@ -213,9 +222,9 @@ export function ConfirmRow({
         </div>
       </TableCell>
       <TableCell className="px-3 py-2 align-top">
-        {row.blocked !== null ? (
+        {passiveDuplicate !== null ? (
           <span className="text-xs text-muted-foreground">
-            Không nạp được tệp
+            {passiveDuplicate}
           </span>
         ) : row.check === "failed" ? (
           <Button
@@ -231,16 +240,6 @@ export function ConfirmRow({
           >
             Kiểm tra lại
           </Button>
-        ) : row.check === "stale" ? (
-          <span className="text-xs text-muted-foreground">
-            Kiểm tra trùng khi bạn rời ô này
-          </span>
-        ) : row.check === "running" || row.matches === null ? (
-          <span className="text-xs text-muted-foreground">
-            Đang kiểm tra trùng…
-          </span>
-        ) : row.matches.length === 0 ? (
-          <span className="text-xs text-muted-foreground">Không trùng</span>
         ) : (
           <div className="flex flex-col gap-1">
             <Label htmlFor={matchId} className="text-xs">
@@ -268,7 +267,7 @@ export function ConfirmRow({
                 data-draft-row={row.id}
                 position="popper"
               >
-                {row.matches.map((match) => (
+                {(row.matches ?? []).map((match) => (
                   <SelectItem key={match.id} value={match.id}>
                     Dùng ứng viên có sẵn: {match.display_name ?? "Chưa có tên"}
                     {match.email ? ` · ${match.email}` : ""}

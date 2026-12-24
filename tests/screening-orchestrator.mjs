@@ -1572,7 +1572,7 @@ test("a check reads the row as it is now, and an older check never overwrites", 
     ),
   ]);
   // The first loop's check starts with the prefilled email.
-  const loop = drafts.beginCheck("r7");
+  const loop = drafts.beginChecks(["r7"])[0];
   assert.equal(loop.person.email, "typo@example.test");
   // Staff correct the email: the row waits for a new check.
   drafts.update((rows) =>
@@ -1585,7 +1585,7 @@ test("a check reads the row as it is now, and an older check never overwrites", 
   drafts.endCheck("r7", loop.token, []);
   assert.equal(shown[0].check, "stale");
   // The blur check reads the corrected email and its result is kept.
-  const blur = drafts.beginCheck("r7");
+  const blur = drafts.beginChecks(["r7"])[0];
   assert.equal(blur.person.email, "co.san@example.test");
   drafts.endCheck("r7", blur.token, [
     { id: "c1", email: "co.san@example.test", phone: null },
@@ -1598,8 +1598,8 @@ test("a check reads the row as it is now, and an older check never overwrites", 
     /Chọn dùng ứng viên có sẵn/u,
   );
   // A later check that started before this one cannot win either.
-  const a = drafts.beginCheck("r7");
-  const b = drafts.beginCheck("r7");
+  const a = drafts.beginChecks(["r7"])[0];
+  const b = drafts.beginChecks(["r7"])[0];
   drafts.endCheck("r7", b.token, []);
   drafts.endCheck("r7", a.token, null);
   assert.equal(shown[0].check, "done");
@@ -2132,4 +2132,61 @@ test("the start note", () => {
   assert.equal(startNote({ fix: 1, checking: 0 }), "Còn 1 CV cần xử lý");
   assert.equal(startNote({ fix: 0, checking: 2 }), "Đang kiểm tra trùng 2 CV");
   assert.equal(startNote({ fix: 0, checking: 0 }), "");
+});
+
+test("DraftRows.freeze defers regrouping on endCheck and hold until unfrozen", () => {
+  let shown = [];
+  let notifications = 0;
+  const drafts = new DraftRows((rows) => {
+    shown = rows;
+    notifications += 1;
+  });
+  drafts.update(() => [
+    draftRow(
+      "r1",
+      file("r1.pdf"),
+      { display_name: "An", email: "an@example.test", phone: "" },
+      null,
+      null,
+    ),
+    draftRow(
+      "r2",
+      file("r2.pdf"),
+      { display_name: "", email: "binh@example.test", phone: "" },
+      null,
+      null,
+    ),
+  ]);
+  const [check1] = drafts.beginChecks(["r1"]);
+  assert.deepEqual(
+    shown.map((row) => row.group),
+    ["ready", "fix"],
+  );
+
+  // Freeze while pointer is down: endCheck finds a match, hold changes, groups stay put.
+  drafts.freeze(true);
+  drafts.hold("r2");
+  drafts.endCheck("r1", check1.token, [
+    {
+      id: "cand-1",
+      display_name: "Trùng",
+      email: "an@example.test",
+      phone: null,
+    },
+  ]);
+  assert.equal(shown[0].check, "done");
+  assert.equal(shown[0].matches.length, 1);
+  assert.deepEqual(
+    shown.map((row) => row.group),
+    ["ready", "fix"],
+  );
+
+  // Unfreezing regroups once with the latest held id and notifies listener.
+  const beforeUnfreeze = notifications;
+  drafts.freeze(false);
+  assert.equal(notifications, beforeUnfreeze + 1);
+  assert.deepEqual(
+    shown.map((row) => row.group),
+    ["fix", "fix"],
+  );
 });

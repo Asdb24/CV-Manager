@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   Table,
@@ -20,7 +20,7 @@ import {
 import type { IntakePerson } from "./orchestrator";
 
 /** How many rows each confirm-table group renders at a time so large batches stay responsive. */
-export const CONFIRM_GROUP_PAGE_SIZE = 50;
+const CONFIRM_GROUP_PAGE_SIZE = 50;
 
 function GroupTableHead() {
   return (
@@ -73,6 +73,8 @@ export function ConfirmTable({
   const [fixLimit, setFixLimit] = useState(CONFIRM_GROUP_PAGE_SIZE);
   const [readyLimit, setReadyLimit] = useState(CONFIRM_GROUP_PAGE_SIZE);
   const [handledReveal, setHandledReveal] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const moreFocus = useRef<{ group: "fix" | "ready"; id: string } | null>(null);
 
   const { conflicts, reusable, rowsById, fixRows, readyRows, readyChecking } =
     useMemo(() => {
@@ -115,18 +117,26 @@ export function ConfirmTable({
           CONFIRM_GROUP_PAGE_SIZE,
       );
     }
-    const readyIndex = readyRows.findIndex((item) => item.id === reveal.id);
-    if (readyIndex >= 0) {
-      if (!readyOpen) setReadyOpen(true);
-      if (readyIndex >= readyLimit) {
-        setReadyLimit(
-          Math.ceil((readyIndex + 1) / CONFIRM_GROUP_PAGE_SIZE) *
-            CONFIRM_GROUP_PAGE_SIZE,
-        );
-      }
-      if (editingId !== reveal.id) setEditingId(reveal.id);
-    }
   }
+
+  useEffect(() => {
+    const target = moreFocus.current;
+    if (!target) return;
+    moreFocus.current = null;
+    const row = rowsById.get(target.id);
+    if (!row) return;
+    const control =
+      target.group === "ready"
+        ? "edit"
+        : row.blocked === null
+          ? "display_name"
+          : "remove";
+    containerRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-draft-row="${target.id}"] [data-row-control="${control}"]`,
+      )
+      ?.focus();
+  }, [fixLimit, readyLimit, rowsById]);
 
   const visibleFixRows = fixRows.slice(0, fixLimit);
   const fixRemaining = fixRows.length - visibleFixRows.length;
@@ -134,7 +144,7 @@ export function ConfirmTable({
   const readyRemaining = readyRows.length - visibleReadyRows.length;
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div ref={containerRef} className="grid min-w-0 gap-4">
       {reusable.length >= 2 && (
         <div className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3">
           <div>
@@ -206,6 +216,9 @@ export function ConfirmTable({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  const firstNew = fixRows[fixLimit];
+                  if (firstNew)
+                    moreFocus.current = { group: "fix", id: firstNew.id };
                   setFixLimit((limit) => limit + CONFIRM_GROUP_PAGE_SIZE);
                 }}
               >
@@ -281,6 +294,12 @@ export function ConfirmTable({
                       variant="outline"
                       size="sm"
                       onClick={() => {
+                        const firstNew = readyRows[readyLimit];
+                        if (firstNew)
+                          moreFocus.current = {
+                            group: "ready",
+                            id: firstNew.id,
+                          };
                         setReadyLimit(
                           (limit) => limit + CONFIRM_GROUP_PAGE_SIZE,
                         );
