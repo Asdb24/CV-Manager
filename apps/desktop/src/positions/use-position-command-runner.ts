@@ -13,11 +13,13 @@ import {
   type Position,
   type PositionRestoreCommand,
   type Quality,
+  type Rubric,
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
 import {
   RequestFailure,
+  blankDefinition,
   commands,
   type CommandResult,
   type Completion,
@@ -26,6 +28,22 @@ import {
   type SourceDraft,
   type TransportResult,
 } from "./workspace-store";
+
+function commandSuccessText(saved: CommandResult): string {
+  if (saved.restore && saved.position) {
+    return describeRestore(saved.restore, saved.position.archived_at !== null);
+  }
+  if (saved.rubric) {
+    const version = String(saved.rubric.version);
+    return saved.rubric.status === "approved"
+      ? `Đã duyệt bộ tiêu chí bản ${version}.`
+      : `Đã lưu nháp bộ tiêu chí bản ${version}. Bản nháp chưa dùng để chấm.`;
+  }
+  if (saved.source?.status === "approved") {
+    return "Đã duyệt nguồn.";
+  }
+  return "Đã lưu thay đổi.";
+}
 
 export function usePositionCommandRunner({
   session,
@@ -67,7 +85,7 @@ export function usePositionCommandRunner({
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
-  onRubricSaved: (rubricId: string, quality: Quality) => void;
+  onRubricSaved: (rubric: Rubric) => void;
   onClearCommandUi: () => void;
   onSetReport: (quality: Quality | null) => void;
   onSetConflict: (isConflict: boolean) => void;
@@ -128,11 +146,22 @@ export function usePositionCommandRunner({
               }
             : {}),
           ...(saved.rubric
-            ? {
-                definitionBase: saved.rubric.id,
-                report: saved.rubric.quality,
-                reviewed: [],
-              }
+            ? saved.rubric.status === "approved"
+              ? {
+                  rubricEditor: false,
+                  definition: blankDefinition(),
+                  definitionBase: null,
+                  definitionStart: null,
+                  copiedFromJd: null,
+                  report: null,
+                  reviewed: [],
+                }
+              : {
+                  definitionBase: saved.rubric.id,
+                  definitionStart: structuredClone(saved.rubric.definition),
+                  report: saved.rubric.quality,
+                  reviewed: [],
+                }
             : {}),
         };
         if (snapshot && session.isCurrent(snapshot.ticket)) {
@@ -143,7 +172,7 @@ export function usePositionCommandRunner({
           onSourceSaved(patch.sourceBase, patch.sourceDraft);
         }
         if (saved.rubric) {
-          onRubricSaved(saved.rubric.id, saved.rubric.quality);
+          onRubricSaved(saved.rubric);
         }
         onClearCommandUi();
         setUncertain(false);
@@ -153,14 +182,7 @@ export function usePositionCommandRunner({
             ? { id: saved.position.id, summary: saved.restore }
             : null,
         );
-        onSetSuccess(
-          saved.restore && saved.position
-            ? describeRestore(
-                saved.restore,
-                saved.position.archived_at !== null,
-              )
-            : "Đã lưu thay đổi.",
-        );
+        onSetSuccess(commandSuccessText(saved));
         onRefresh();
       } else {
         const error = outcome.error;
@@ -174,7 +196,7 @@ export function usePositionCommandRunner({
             : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
         );
         if (error instanceof RequestFailure) {
-          onSetReport(error.quality ?? null);
+          if (error.quality != null) onSetReport(error.quality);
           onSetConflict(error.status === 409);
           if (command.kind === "restore" && error.status === 409) {
             onRestoreConflict();

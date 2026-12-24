@@ -1,4 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   IconArchive,
   IconEdit,
@@ -45,6 +51,7 @@ export type LivePositionDetailsProps = {
   jdPanel?: ReactNode;
   sourcesPanel?: ReactNode;
   rubricPanel?: ReactNode;
+  currentRubricHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   applicants: ReactNode;
   onSearch: (value: string) => void;
   onSelect: (id: string | null) => void;
@@ -87,6 +94,7 @@ export function LivePositionDetails({
   jdPanel,
   sourcesPanel,
   rubricPanel,
+  currentRubricHeadingRef,
   applicants,
   onSearch,
   onSelect,
@@ -490,7 +498,11 @@ export function LivePositionDetails({
 
                   <TabsContent value="criteria" {...keptPanel}>
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
-                      <h3 className="m-0 text-base font-semibold text-foreground">
+                      <h3
+                        ref={currentRubricHeadingRef}
+                        tabIndex={-1}
+                        className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
                         {matchingRubric
                           ? matchingRubric.definition.title
                           : "Bộ tiêu chí hiện hành"}

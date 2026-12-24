@@ -22,9 +22,10 @@ import {
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
 } from "./workspace-notices";
-import type {
-  PositionCompanyHeader,
-  PositionOpenRequest,
+import {
+  equalContent,
+  type PositionCompanyHeader,
+  type PositionOpenRequest,
 } from "./workspace-store";
 
 export {
@@ -226,7 +227,9 @@ export function PositionWorkspace({
 
   const handleDefinitionChange = (next: Definition) => {
     ws.setDefinition(next);
-    ws.setReviewed([]);
+    if (!equalContent(ws.definition.criteria, next.criteria)) {
+      ws.setReviewed([]);
+    }
   };
   const handleToggleReviewed = (issueId: string, checked: boolean) => {
     ws.setReviewed((old) =>
@@ -435,6 +438,7 @@ export function PositionWorkspace({
             />
           ) : null
         }
+        currentRubricHeadingRef={ws.currentRubricHeadingRef}
         rubricPanel={
           activePosition ? (
             <>
@@ -465,8 +469,10 @@ export function PositionWorkspace({
               )}
               {ws.rubricEditor && ws.bounds && (
                 <RubricEditorBlock
+                  key={ws.rubricFormSerial}
                   aiDraft={ws.aiDraft}
                   definition={ws.definition}
+                  copiedFromJd={ws.copiedFromJd}
                   jds={ws.jds}
                   sources={ws.sources}
                   currentJdId={activePosition.current_jd_id}

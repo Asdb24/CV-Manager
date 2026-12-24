@@ -14,6 +14,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { RubricForm } from "./rubric-form";
 import { qualityErrors, qualityText } from "./quality";
+import { useRubricRows } from "./use-rubric-rows";
 
 export function RubricHistoryDetails({
   rubrics,
@@ -132,7 +133,7 @@ export function RubricHistoryDetails({
                       .
                     </p>
                     <p className="m-0">
-                      Mã cấu hình chấm điểm dự kiến:{" "}
+                      Cách chấm:{" "}
                       {rubric.definition.declared_engine?.profile_reference ??
                         "chưa khai báo"}
                       .
@@ -328,6 +329,7 @@ export function rubricApprovalBlocker(
 export function RubricEditorBlock({
   aiDraft,
   definition,
+  copiedFromJd = null,
   jds,
   sources,
   currentJdId = null,
@@ -342,6 +344,7 @@ export function RubricEditorBlock({
 }: {
   aiDraft: Definition | null;
   definition: Definition;
+  copiedFromJd?: string | null | undefined;
   jds: JD[];
   sources: JobSource[];
   currentJdId?: string | null | undefined;
@@ -355,6 +358,10 @@ export function RubricEditorBlock({
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
+  const rows = useRubricRows(definition.criteria.length);
+  const aiWeights = aiDraft
+    ? aiDraft.criteria.map((criterion) => criterion.weight)
+    : null;
   const approvalBlocker = rubricApprovalBlocker(definition, jds, sources);
 
   return (
@@ -368,6 +375,9 @@ export function RubricEditorBlock({
         currentJdId={currentJdId}
         bounds={bounds}
         disabled={disabled}
+        rows={rows}
+        copiedFromJd={copiedFromJd}
+        aiWeights={aiWeights}
       />
 
       {report && (

@@ -7,7 +7,6 @@ import type {
   Position,
   PositionPage,
   PositionRestoreCommand,
-  Quality,
   Rubric,
 } from "@cv/api-client/position";
 import {
@@ -16,6 +15,7 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import { withCriterionKeys } from "./criterion-key";
 import { canOpenQuickPosition } from "./quick-create-flow";
 import { usePositionCommandRunner } from "./use-position-command-runner";
 import { usePositionDraft } from "./use-position-draft";
@@ -119,6 +119,8 @@ export function usePositionWorkspace({
   writeAllowed.current = canWrite;
   const workspaceRootRef = useRef<HTMLDivElement>(null);
   const focusSelectedHeadingRef = useRef(false);
+  const currentRubricHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusCurrentRubricRef = useRef(false);
   const view = useRef(0);
 
   const draft = usePositionDraft({
@@ -147,15 +149,23 @@ export function usePositionWorkspace({
   );
 
   const handleRubricSaved = useCallback(
-    (rubricId: string, quality: Quality) => {
+    (rubric: Rubric) => {
+      if (rubric.status === "approved") {
+        draft.clearRubricDraft();
+        focusCurrentRubricRef.current = true;
+        return;
+      }
       draft.setAiDraft(null);
-      draft.setDefinitionBase(rubricId);
-      draft.setReport(quality);
+      draft.setDefinitionBase(rubric.id);
+      draft.setDefinitionStart(structuredClone(rubric.definition));
+      draft.setReport(rubric.quality);
       draft.setReviewed([]);
     },
     [
+      draft.clearRubricDraft,
       draft.setAiDraft,
       draft.setDefinitionBase,
+      draft.setDefinitionStart,
       draft.setReport,
       draft.setReviewed,
     ],
@@ -208,6 +218,7 @@ export function usePositionWorkspace({
   const resetEditorState = useCallback(() => {
     setPosition(null);
     draft.resetDrafts();
+    focusCurrentRubricRef.current = false;
     setRestoredResult(null);
     setArchiveDialogOpen(false);
     setRenameOpen(false);
@@ -422,6 +433,18 @@ export function usePositionWorkspace({
     focusSelectedHeadingRef,
   });
 
+  useEffect(() => {
+    if (
+      draft.rubricEditor ||
+      !focusCurrentRubricRef.current ||
+      !currentRubricHeadingRef.current
+    ) {
+      return;
+    }
+    focusCurrentRubricRef.current = false;
+    currentRubricHeadingRef.current.focus();
+  }, [draft.rubricEditor, position]);
+
   async function more(kind: "jd" | "source" | "rubric") {
     if (!selected || loading || runner.busy || runner.uncertain) return;
     const epoch = view.current;
@@ -538,6 +561,7 @@ export function usePositionWorkspace({
     ...quick,
     quickTriggerRef,
     workspaceRootRef,
+    currentRubricHeadingRef,
     selectionLocked,
     disabled,
     refresh,
@@ -608,11 +632,13 @@ export function usePositionWorkspace({
     },
     submitRubric: (status: "draft" | "approved") => {
       if (!position) return;
+      const keyed = withCriterionKeys(draft.definition);
+      if (keyed !== draft.definition) draft.setDefinition(keyed);
       void runner.send(
         saveRubricCommand(session, companyId, position, {
           previousId: draft.definitionBase,
           status,
-          definition: draft.definition,
+          definition: keyed,
           reviewedWarnings: draft.reviewed,
         }),
       );

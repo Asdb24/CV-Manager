@@ -9,6 +9,7 @@ import type {
   Rubric,
   RubricDraftResult,
 } from "@cv/api-client/position";
+import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
 import {
   blankDefinition,
   blankSource,
@@ -16,6 +17,28 @@ import {
   type DraftSnapshot,
   type SourceDraft,
 } from "./workspace-store";
+
+const REPLACE_RUBRIC_CONFIRM =
+  "Biểu mẫu bộ tiêu chí đang có nội dung chưa lưu. Thay bằng bộ tiêu chí khác và bỏ phần đang soạn?";
+
+function prepareCopiedDefinition(
+  source: Definition,
+  currentJdId: string | null,
+): { next: Definition; copiedFrom: string | null } {
+  const copy = structuredClone(source);
+  const jdId = currentJdId ?? "";
+  const copiedFrom =
+    jdId !== "" && copy.jd_id !== "" && copy.jd_id !== jdId ? copy.jd_id : null;
+  return {
+    next: {
+      ...copy,
+      jd_id: jdId || copy.jd_id,
+      policy: copy.policy ?? structuredClone(DEFAULT_POLICY),
+      declared_engine: copy.declared_engine ?? { ...DEFAULT_ENGINE },
+    },
+    copiedFrom,
+  };
+}
 
 export function usePositionDraft({
   session,
@@ -55,10 +78,19 @@ export function usePositionDraft({
     initial?.sourceBase ?? null,
   );
   const [definition, setDefinition] = useState<Definition>(
-    initial?.definition ?? blankDefinition,
+    () => initial?.definition ?? blankDefinition(),
   );
   const [definitionBase, setDefinitionBase] = useState<string | null>(
     initial?.definitionBase ?? null,
+  );
+  const [definitionStart, setDefinitionStart] = useState<Definition | null>(
+    initial?.definitionStart ?? null,
+  );
+  const [copiedFromJd, setCopiedFromJd] = useState<string | null>(
+    initial?.copiedFromJd ?? null,
+  );
+  const [rubricFormSerial, setRubricFormSerial] = useState(
+    initial?.rubricFormSerial ?? 0,
   );
   const [report, setReport] = useState<Quality | null>(initial?.report ?? null);
   const [reviewed, setReviewed] = useState<string[]>(initial?.reviewed ?? []);
@@ -71,7 +103,7 @@ export function usePositionDraft({
   const jdSaved = jds.some(
     (jd) =>
       jd.content === jdContent &&
-      jd.source === jdSource &&
+      (jd.source ?? "") === jdSource &&
       (jd.reference_date ?? "") === referenceDate,
   );
   const sourceEntered = Object.values(sourceDraft).some(
@@ -92,14 +124,20 @@ export function usePositionDraft({
       rubric.id === definitionBase &&
       equalContent(rubric.definition, definition),
   );
+  const rubricAtStart =
+    definitionStart !== null && equalContent(definition, definitionStart);
+  const rubricDirty =
+    rubricEditor && ((!rubricSaved && !rubricAtStart) || reviewed.length > 0);
   const dirty =
     (!!title && title !== position?.title) ||
     (jdEntered && !jdSaved) ||
     (sourceEntered && !sourceSaved) ||
-    (rubricEditor && (!rubricSaved || reviewed.length > 0));
+    rubricDirty;
 
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const rubricDirtyRef = useRef(rubricDirty);
+  rubricDirtyRef.current = rubricDirty;
   const aiDraftRef = useRef(aiDraft);
   aiDraftRef.current = aiDraft;
 
@@ -118,6 +156,9 @@ export function usePositionDraft({
       sourceBase,
       definition,
       definitionBase,
+      definitionStart,
+      copiedFromJd,
+      rubricFormSerial,
       report,
       reviewed,
       rubricEditor,
@@ -139,20 +180,29 @@ export function usePositionDraft({
     sourceBase,
     definition,
     definitionBase,
+    definitionStart,
+    copiedFromJd,
+    rubricFormSerial,
     report,
     reviewed,
     rubricEditor,
     conflict,
   ]);
 
-  const resetDrafts = useCallback(() => {
-    setTitle("");
+  const clearRubricDraft = useCallback(() => {
     setRubricEditor(false);
     setAiDraft(null);
     setDefinition(blankDefinition());
     setDefinitionBase(null);
+    setDefinitionStart(null);
+    setCopiedFromJd(null);
     setReport(null);
     setReviewed([]);
+  }, []);
+
+  const resetDrafts = useCallback(() => {
+    setTitle("");
+    clearRubricDraft();
     setSourceDraft(blankSource);
     setSourceBase(null);
     setJdContent("");
@@ -160,7 +210,7 @@ export function usePositionDraft({
     setReferenceDate("");
     setConflict(false);
     setRestoreConflict(false);
-  }, []);
+  }, [clearRubricDraft]);
 
   const useJd = useCallback((jd: JD) => {
     setJdContent(jd.content);
@@ -178,37 +228,86 @@ export function usePositionDraft({
     });
   }, []);
 
-  const startBlankRubric = useCallback(() => {
-    setDefinition(blankDefinition());
-    setAiDraft(null);
-    setDefinitionBase(rubrics.at(-1)?.id ?? null);
-    setReport(null);
-    setReviewed([]);
-    setRubricEditor(true);
-  }, [rubrics]);
-
-  const useRubric = useCallback(
-    (rubric: Rubric) => {
-      setDefinition(structuredClone(rubric.definition));
-      setAiDraft(null);
+  const replaceRubric = useCallback(
+    ({
+      next,
+      start,
+      copiedFrom,
+      nextAiDraft,
+      nextReport,
+    }: {
+      next: Definition;
+      start: Definition | null;
+      copiedFrom: string | null;
+      nextAiDraft: Definition | null;
+      nextReport: Quality | null;
+    }): boolean => {
+      if (
+        rubricDirtyRef.current &&
+        typeof window !== "undefined" &&
+        typeof window.confirm === "function" &&
+        !window.confirm(REPLACE_RUBRIC_CONFIRM)
+      ) {
+        return false;
+      }
+      setDefinition(next);
+      setDefinitionStart(start);
+      setCopiedFromJd(copiedFrom);
+      setAiDraft(nextAiDraft);
       setDefinitionBase(rubrics.at(-1)?.id ?? null);
-      setReport(rubric.quality);
+      setReport(nextReport);
       setReviewed([]);
+      setRubricFormSerial((value) => value + 1);
       setRubricEditor(true);
+      return true;
     },
     [rubrics],
   );
 
-  const applyAiDraft = useCallback(
-    (next: Definition, result: RubricDraftResult) => {
-      setAiDraft(next);
-      setDefinition(structuredClone(next));
-      setDefinitionBase(rubrics.at(-1)?.id ?? null);
-      setReport(result.quality);
-      setReviewed([]);
-      setRubricEditor(true);
+  const startBlankRubric = useCallback(() => {
+    const defaultTitle = position?.title ? `Bộ tiêu chí ${position.title}` : "";
+    const next = blankDefinition(position?.current_jd_id ?? "", defaultTitle);
+    return replaceRubric({
+      next,
+      start: structuredClone(next),
+      copiedFrom: null,
+      nextAiDraft: null,
+      nextReport: null,
+    });
+  }, [position?.current_jd_id, position?.title, replaceRubric]);
+
+  const useRubric = useCallback(
+    (rubric: Rubric) => {
+      const { next, copiedFrom } = prepareCopiedDefinition(
+        rubric.definition,
+        position?.current_jd_id ?? null,
+      );
+      return replaceRubric({
+        next,
+        start: structuredClone(next),
+        copiedFrom,
+        nextAiDraft: null,
+        nextReport: rubric.quality,
+      });
     },
-    [rubrics],
+    [position?.current_jd_id, replaceRubric],
+  );
+
+  const applyAiDraft = useCallback(
+    (nextDraft: Definition, result: RubricDraftResult) => {
+      const { next, copiedFrom } = prepareCopiedDefinition(
+        nextDraft,
+        position?.current_jd_id ?? null,
+      );
+      return replaceRubric({
+        next,
+        start: null,
+        copiedFrom,
+        nextAiDraft: structuredClone(next),
+        nextReport: result.quality,
+      });
+    },
+    [position?.current_jd_id, replaceRubric],
   );
 
   return {
@@ -232,6 +331,10 @@ export function usePositionDraft({
     setDefinition,
     definitionBase,
     setDefinitionBase,
+    definitionStart,
+    setDefinitionStart,
+    copiedFromJd,
+    rubricFormSerial,
     report,
     setReport,
     reviewed,
@@ -242,6 +345,7 @@ export function usePositionDraft({
     dirty,
     dirtyRef,
     aiDraftRef,
+    clearRubricDraft,
     resetDrafts,
     useJd,
     useSource,

@@ -704,15 +704,15 @@ for (const job of [
     jd: "Kiểm thử yêu cầu, thiết kế ca kiểm thử và phân tích lỗi.",
     criteria: [
       {
-        key: "test_design",
         title: "Thiết kế ca kiểm thử",
+        inputWeight: "70,25",
         weight: "70.25",
         description:
           "Thiết kế ca kiểm thử từ yêu cầu sản phẩm và rủi ro đã ghi nhận.",
       },
       {
-        key: "defect_analysis",
         title: "Phân tích lỗi",
+        inputWeight: "29.75",
         weight: "29.75",
         description:
           "Phân tích nguyên nhân lỗi bằng log và kịch bản tái hiện có bằng chứng.",
@@ -726,15 +726,15 @@ for (const job of [
     jd: "Đối chiếu sổ cái, bút toán và hồ sơ kiểm soát kế toán.",
     criteria: [
       {
-        key: "ledger_review",
         title: "Rà soát sổ cái",
+        inputWeight: "35.5",
         weight: "35.5",
         description:
           "Rà soát bút toán và chỉ rõ tài liệu gốc làm căn cứ ghi sổ.",
       },
       {
-        key: "reconciliation",
         title: "Đối chiếu kế toán",
+        inputWeight: "64.5",
         weight: "64.5",
         description:
           "Đối chiếu chênh lệch số dư, truy nguyên chứng từ và nêu giới hạn bằng chứng.",
@@ -800,6 +800,9 @@ for (const job of [
     const sourceReply = await sourceResponse;
     expect(sourceReply.status()).toBe(201);
     await expect(
+      workspace.getByText("Đã duyệt nguồn.", { exact: true }),
+    ).toBeVisible();
+    await expect(
       workspace.getByRole("button", {
         name: "Kiểm tra lại thao tác",
         exact: true,
@@ -819,21 +822,21 @@ for (const job of [
     await workspace
       .getByRole("button", { name: "Soạn bộ tiêu chí mới", exact: true })
       .click();
+    await expect(
+      workspace.getByLabel("Tên bộ tiêu chí", { exact: true }),
+    ).toHaveValue(`Bộ tiêu chí ${title}`);
+    await expect(
+      workspace.getByText(
+        `Theo JD bản ${String(savedJD.jd.version)} (đang dùng)`,
+        { exact: true },
+      ),
+    ).toBeVisible();
     await workspace
       .getByLabel("Tên bộ tiêu chí", { exact: true })
       .fill(job.name + " rubric");
     await workspace
-      .getByRole("combobox", { name: "JD được tham chiếu", exact: true })
+      .getByRole("button", { name: "Nhập trọng số cụ thể", exact: true })
       .click();
-    await page
-      .getByRole("option", {
-        name: `JD ${String(savedJD.jd.version)} (đã duyệt, hiện hành)`,
-        exact: true,
-      })
-      .click();
-    await workspace
-      .getByLabel("Mã cấu hình chấm điểm dự kiến", { exact: true })
-      .fill("SYNTHETIC three-role intended profile; UNQUALIFIED");
     for (const criterion of job.criteria) {
       await workspace
         .getByRole("button", { name: "Thêm tiêu chí", exact: true })
@@ -847,28 +850,34 @@ for (const job of [
         exact: true,
       });
       await editor
-        .getByLabel("Mã tiêu chí ổn định", { exact: true })
-        .fill(criterion.key);
-      await editor
-        .getByLabel("Trọng số chính xác", { exact: true })
-        .fill(criterion.weight);
+        .getByLabel("Trọng số (%)", { exact: true })
+        .fill(criterion.inputWeight);
       await editor
         .getByLabel("Yêu cầu công việc", { exact: true })
         .fill(criterion.description);
+      await expect(
+        editor.getByLabel("Trọng số (%)", { exact: true }),
+      ).toHaveValue(criterion.weight);
       await editor
-        .getByLabel("Bằng chứng và cách xử lý thiếu dữ liệu", { exact: true })
+        .getByLabel("Tìm bằng chứng ở đâu trong CV", { exact: true })
         .fill(
           "Cần trích công việc, tài liệu và phần thực hành trực tiếp; thiếu thông tin giữ Unknown.",
         );
-      await editor
-        .getByRole("checkbox", { name: job.name + " source", exact: false })
-        .check();
       for (const level of [1, 2, 3, 4, 5])
         await editor
           .getByLabel(`Mô tả mức ${String(level)}`, { exact: true })
           .fill(
             `${criterion.title}: mức ${String(level)}, minh chứng thực hành và phạm vi trách nhiệm ${String(level)} theo JD.`,
           );
+    }
+    while (
+      await workspace
+        .getByRole("button", { name: "Bỏ khoảng 1", exact: true })
+        .count()
+    ) {
+      await workspace
+        .getByRole("button", { name: "Bỏ khoảng 1", exact: true })
+        .click();
     }
     await workspace
       .getByRole("combobox", {
@@ -956,13 +965,29 @@ for (const job of [
     const draft = (await draftReply.json()) as {
       rubric: {
         id: string;
+        version: number;
         status: string;
         quality: { weight_total: string; execution_ready: boolean };
+        definition: { criteria: { key: string; weight: string }[] };
       };
     };
     expect(draft.rubric.status).toBe("draft");
     expect(draft.rubric.quality.weight_total).toBe("100");
     expect(draft.rubric.quality.execution_ready).toBe(false);
+    const draftKeys = draft.rubric.definition.criteria.map(
+      (criterion) => criterion.key,
+    );
+    expect(draftKeys).toHaveLength(job.criteria.length);
+    expect(draftKeys.every((key) => /^[a-z][a-z0-9_]*$/u.test(key))).toBe(true);
+    expect(
+      draft.rubric.definition.criteria.map((criterion) => criterion.weight),
+    ).toEqual(job.criteria.map((criterion) => criterion.weight));
+    await expect(
+      workspace.getByText(
+        `Đã lưu nháp bộ tiêu chí bản ${String(draft.rubric.version)}. Bản nháp chưa dùng để chấm.`,
+        { exact: true },
+      ),
+    ).toBeVisible();
     await expect(
       workspace.getByRole("button", {
         name: "Kiểm tra lại thao tác",
@@ -1011,11 +1036,23 @@ for (const job of [
     expect(approved.rubric.execution_state).toBe("unqualified");
     expect(approved.rubric.quality.approval_ready).toBe(true);
     expect(
+      approved.rubric.definition.criteria.map((criterion) => criterion.key),
+    ).toEqual(draftKeys);
+    expect(
       approved.rubric.definition.criteria.map((criterion) => criterion.weight),
     ).toEqual(job.criteria.map((criterion) => criterion.weight));
     expect(approved.rubric.definition.policy.intervals[1]?.lower).toBe(
       job.boundaries[1],
     );
+    await expect(
+      workspace.getByText("Đã duyệt bộ tiêu chí bản 2.", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      workspace.getByRole("group", {
+        name: "Bộ tiêu chí đánh giá",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await workspace
       .getByText("Bộ tiêu chí đã lưu và lịch sử", { exact: true })
       .click();
