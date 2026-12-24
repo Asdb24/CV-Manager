@@ -22,7 +22,14 @@ from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transactio
 from cv_foundation.settings import Resources
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
+    APPLICATION_LIFECYCLE_CONFLICT,
+    STATUS_MESSAGES,
+    classify,
+    refusal_code,
+    session_lost,
+)
 
 
 class ApplicationError(RuntimeError):
@@ -32,9 +39,9 @@ class ApplicationError(RuntimeError):
         self.record = ApplicationErrorRecord(code=code, message=message, field=field)
 
 
-APPLICATION_ERRORS = {
+APPLICATION_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_INPUT_INVALID": (422, "Kiểm tra định dạng và giới hạn của yêu cầu.", None),
-    "APPLICATION_ACCESS_DENIED": (403, "Quyền truy cập hồ sơ không còn hợp lệ.", None),
+    "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
     "APPLICATION_REVISION_CONFLICT": (409, "Hồ sơ đã thay đổi. Đọc lại phiên bản hiện tại.", None),
     "APPLICATION_DUPLICATE": (409, "Ứng viên đã có hồ sơ cho vị trí trong phạm vi này.", None),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
@@ -45,7 +52,7 @@ APPLICATION_ERRORS = {
     ),
     "STAGE_TRANSITION_DENIED": (409, "Không thể chuyển sang giai đoạn này.", "target_stage"),
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy bản ghi trong phạm vi được phép.", None),
-    "APPLICATION_LIFECYCLE_CONFLICT": (409, "Bản ghi hoặc hồ sơ liên quan đã lưu trữ.", None),
+    "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
     "STAGE_REASON_REQUIRED": (422, "Nhập lý do chuyển giai đoạn.", "reason"),
     "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
         409,
@@ -78,7 +85,7 @@ class Applications:
         except PersistenceError as error:
             if session_lost(error):
                 raise ApplicationError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = "APPLICATION_ACCESS_DENIED" if str(error) == "ACCESS_DENIED" else str(error)
+            code = refusal_code(error)
             if code in APPLICATION_ERRORS:
                 status, message, field = APPLICATION_ERRORS[code]
                 raise ApplicationError(code, status, message, field) from None

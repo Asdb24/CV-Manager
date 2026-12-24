@@ -9,6 +9,7 @@ import {
   uploadPdf,
   type PdfRecord,
 } from "../documents/client";
+import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import {
   allPages,
   exactContacts,
@@ -39,13 +40,14 @@ const lost =
   "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại cùng thao tác.";
 
 /** Every refusal becomes an IntakeError with the API's code and message; a
- * candidate's first field message is added so the row says what to fix. */
+ * candidate's first field message or local-AI reason is added so the row says what to fix. */
 function received<T>(result: Result<T>): T {
   if (result.response.ok && result.data !== undefined) return result.data;
   const record = result.error as
     | {
         code?: unknown;
         message?: unknown;
+        reason?: unknown;
         errors?: { message?: unknown }[] | null;
       }
     | undefined;
@@ -54,12 +56,18 @@ function received<T>(result: Result<T>): T {
   const detail = record?.errors?.find(
     (item) => typeof item.message === "string",
   )?.message;
-  const message =
+  const reason =
+    typeof record?.reason === "string" &&
+    Object.hasOwn(LOCAL_AI_UNAVAILABLE_REASONS, record.reason)
+      ? LOCAL_AI_UNAVAILABLE_REASONS[record.reason]
+      : undefined;
+  const base =
     typeof record?.message === "string"
       ? typeof detail === "string" && detail !== record.message
         ? `${record.message} ${detail}`
         : record.message
       : lost;
+  const message = reason && !base.includes(reason) ? `${base} ${reason}` : base;
   const status = result.response.status;
   const refused = status >= 400 && !outcomeUnknown(status);
   throw new IntakeError(code, message, refused);

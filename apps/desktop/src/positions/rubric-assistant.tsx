@@ -30,6 +30,7 @@ import {
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
+import { qualityErrors } from "./quality";
 
 const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
@@ -68,9 +69,7 @@ function DraftSummary({
   disabled: boolean;
   onApply: () => void;
 }) {
-  const errors = result.quality.issues.filter(
-    (issue) => issue.severity === "error",
-  );
+  const errors = qualityErrors(result.quality.issues, result.definition);
   const warnings = result.quality.issues.filter(
     (issue) => issue.severity === "warning",
   );
@@ -111,14 +110,11 @@ function DraftSummary({
           className="rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft p-3 text-sm text-destructive-soft-fg"
         >
           <p className="m-0 font-semibold">
-            Cần nhân viên bổ sung trước khi duyệt:
+            Bấm “Đưa vào biểu mẫu”, rồi bổ sung trong biểu mẫu trước khi duyệt:
           </p>
           <ul className="mt-1 mb-0 list-disc pl-5">
-            {errors.map((issue) => (
-              <li key={issue.id}>
-                {issue.message}
-                {issue.criterion_key ? ` (${issue.criterion_key})` : ""}
-              </li>
+            {errors.map(({ code, text }) => (
+              <li key={code}>{text}</li>
             ))}
           </ul>
         </div>
@@ -163,11 +159,15 @@ export function RubricAssistant({
   // Until staff pick one, the position's current description, also one written after this opened.
   const [pickedJdId, setPickedJdId] = useState("");
   const jdId = pickedJdId || defaultJdId;
-  const [sourceIds, setSourceIds] = useState<string[]>(() =>
-    sources
-      .filter((source) => source.status === "approved")
-      .map((source) => source.id),
+  // Every approved source until staff say otherwise, also one approved after this opened.
+  const [pickedSources, setPickedSources] = useState<Record<string, boolean>>(
+    {},
   );
+  const sourceIds = sources
+    .filter(
+      (source) => pickedSources[source.id] ?? source.status === "approved",
+    )
+    .map((source) => source.id);
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sending, setSending] = useState(false);
@@ -371,18 +371,18 @@ export function RubricAssistant({
                         disabled={disabled}
                         checked={sourceIds.includes(source.id)}
                         onCheckedChange={(checked) => {
-                          setSourceIds((old) =>
-                            checked === true
-                              ? [...old, source.id]
-                              : old.filter((id) => id !== source.id),
-                          );
+                          setPickedSources((old) => ({
+                            ...old,
+                            [source.id]: checked === true,
+                          }));
                         }}
                       />
                       <Label
                         htmlFor={boxId}
                         className="cursor-pointer font-medium"
                       >
-                        {source.title} (bản {String(source.version)})
+                        {source.title} (bản {String(source.version)}
+                        {source.status === "approved" ? "" : ", nháp"})
                       </Label>
                     </div>
                   );

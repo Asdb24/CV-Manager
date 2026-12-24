@@ -52,7 +52,15 @@ from cv_worker.pdf_ontology import (
 from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
+    APPLICATION_LIFECYCLE_CONFLICT,
+    SCREENING_NOT_FOUND,
+    STATUS_MESSAGES,
+    classify,
+    refusal_code,
+    session_lost,
+)
 from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
 
@@ -66,7 +74,7 @@ class ScreeningError(RuntimeError):
 
 SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "SCREENING_INPUT_INVALID": (422, "Kiểm tra tên lượt sàng lọc và hồ sơ đã chọn.", None),
-    "SCREENING_NOT_FOUND": (404, "Không tìm thấy lượt sàng lọc hoặc vị trí còn hoạt động.", None),
+    "SCREENING_NOT_FOUND": (*SCREENING_NOT_FOUND, None),
     "SCREENING_RUBRIC_REQUIRED": (
         409,
         "Vị trí cần mô tả công việc và bộ tiêu chí đã duyệt trước khi sàng lọc.",
@@ -89,8 +97,8 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
         None,
     ),
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ ứng tuyển trong phạm vi được phép.", None),
-    "APPLICATION_ACCESS_DENIED": (403, "Quyền truy cập hồ sơ không còn hợp lệ.", None),
-    "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ ứng tuyển hoặc ứng viên đã lưu trữ.", None),
+    "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
+    "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
     "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
         409,
@@ -206,7 +214,7 @@ class Screening:
         except PersistenceError as error:
             if session_lost(error):
                 raise ScreeningError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = str(error)
+            code = refusal_code(error)
             if code in SCREENING_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)

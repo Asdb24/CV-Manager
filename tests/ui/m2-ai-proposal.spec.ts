@@ -646,7 +646,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     await expect(aiPanel.getByText("AI chưa khả dụng")).toBeVisible();
     await expect(
-      aiPanel.getByText("Chưa cài đặt đầy đủ tệp mô hình AI trên máy."),
+      aiPanel.getByText(
+        "Chưa cài đặt đầy đủ tệp mô hình AI trên máy. Quản trị viên thêm ở Cài đặt > Mô hình AI.",
+      ),
     ).toBeVisible();
     await expect(
       aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }),

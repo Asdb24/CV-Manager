@@ -10,6 +10,9 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from cv_api.assessments import persistence_error
+from cv_api.errors import APPLICATION_ACCESS_DENIED
+from cv_foundation.database import _safe_error
 from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import document_of, store_upload
@@ -577,3 +580,54 @@ def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitme
     assert counts(r) == (0, 0)
     # Unknown remains the honest answer until the facts are reviewed.
     checked(write(r, application, None, evidence=False), 201)
+
+
+def test_withdrawn_consent_reports_application_access_denied(recruitment: Recruitment) -> None:
+    r = recruitment
+    application = r.create()
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{application['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    ai_refused = r.workspace.client.post(
+        path(application, "ai-assessments"), headers=r.recruiter.headers()
+    )
+    assert ai_refused.status_code == 403
+    assert ai_refused.json()["code"] == "APPLICATION_ACCESS_DENIED"
+    assert ai_refused.json()["message"] == APPLICATION_ACCESS_DENIED[1]
+
+    stage_refused = r.workspace.client.post(
+        f"{APPLICATIONS}/{application['application']['id']}/stage",
+        headers=r.recruiter.headers(),
+        json={"expected_revision": 1, "target_stage": "evaluating", "reason": None},
+    )
+    assert stage_refused.status_code == 403
+    assert stage_refused.json()["code"] == "APPLICATION_ACCESS_DENIED"
+    assert stage_refused.json()["message"] == APPLICATION_ACCESS_DENIED[1]
+
+    body = {
+        "ratings": [{"criterion_key": "practice", "level": 4, "evidence_confirmed": True}],
+        "exact_total": "4",
+        "total": "4.00",
+        "recommendation": "tot",
+        "mandatory": {"practice": "pass"},
+        "reasons": [],
+        "reason": None,
+    }
+    with pytest.raises(psycopg.errors.InsufficientPrivilege) as refused:
+        with r.workspace.connect("cv_runtime") as db:
+            db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
+            db.execute(
+                "SELECT cv.assessment_write_v3(%s,0,%s,%s,%s,NULL)",
+                (application["application"]["id"], uuid4(), Jsonb(body), 500),
+            )
+    mapped = persistence_error(_safe_error(refused.value))
+    assert (mapped.status, mapped.record["code"], mapped.record["message"]) == (
+        403,
+        "APPLICATION_ACCESS_DENIED",
+        APPLICATION_ACCESS_DENIED[1],
+    )
+    assert counts(r) == (0, 0)

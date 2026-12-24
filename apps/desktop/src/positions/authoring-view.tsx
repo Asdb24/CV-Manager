@@ -648,6 +648,7 @@ export function PositionAuthoringView({
                   definition={definition}
                   jds={jds}
                   sources={sources}
+                  currentJdId={position.current_jd_id}
                   bounds={bounds}
                   disabled={disabled}
                   conflict={conflict}

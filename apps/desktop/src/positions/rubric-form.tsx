@@ -59,6 +59,7 @@ export function RubricForm({
   change,
   jds,
   sources,
+  currentJdId = null,
   bounds,
   disabled,
   initialDefinition = null,
@@ -67,6 +68,7 @@ export function RubricForm({
   change: (value: Definition) => void;
   jds: JD[];
   sources: JobSource[];
+  currentJdId?: string | null | undefined;
   bounds: Bounds;
   disabled: boolean;
   /** The draft the rubric assistant proposed, when `value` started from one: the form then
@@ -162,7 +164,11 @@ export function RubricForm({
               {jds.map((jd) => (
                 <SelectItem key={jd.id} value={jd.id}>
                   JD {jd.version} (
-                  {jd.status === "approved" ? "đã duyệt" : "nháp"})
+                  {jd.status === "approved" ? "đã duyệt" : "nháp"}
+                  {currentJdId !== null && jd.id === currentJdId
+                    ? ", hiện hành"
+                    : ""}
+                  )
                 </SelectItem>
               ))}
             </SelectContent>
