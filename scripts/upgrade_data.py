@@ -72,14 +72,14 @@ def read(api: dev_seed.Api) -> dict[str, Any]:
         revision = get(path)["revision"]
         get(f"{path}/history")
         for document in items(f"{path}/pdfs?revision={revision}"):
-            stored = f"{path}/pdfs/{document['document_id']}"
-            get(f"{stored}/extraction/facts?revision={revision}")
+            file = f"{path}/pdfs/{document['document_id']}"
+            get(f"{file}/extraction/facts?revision={revision}")
             content = api.client.get(
-                f"{stored}/content?revision={revision}",
+                f"{file}/content?revision={revision}",
                 headers={"Authorization": "Bearer " + api.token},
             )
             content.raise_for_status()
-            answers[f"{stored}/content"] = sha256(content.content).hexdigest()
+            answers[f"{file}/content"] = sha256(content.content).hexdigest()
     for application in items(f"{staff}/applications"):
         get(f"{staff}/applications/{application['id']}/history")
     return answers
@@ -114,12 +114,12 @@ def check(api: dev_seed.Api, record: Path) -> None:
         raise SystemExit("DATA_CHANGED:\n" + "\n".join(missing))
 
 
-def main() -> None:
+def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=("create", "check"))
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--record", type=Path, required=True)
-    options = parser.parse_args()
+    options = parser.parse_args(arguments)
     api = connect(options.data)
     try:
         (create if options.action == "create" else check)(api, options.record)

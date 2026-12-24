@@ -43,16 +43,19 @@ def test_entered_data_is_recorded_and_found_again(monkeypatch: pytest.MonkeyPatc
 
 
 def check_record(data: Path, record: Path) -> None:
-    api = upgrade_data.connect(data)
-    upgrade_data.create(api, record)
+    def run(action: str) -> None:
+        """As tests/installer-upgrade.ps1 calls it."""
+        upgrade_data.main([action, "--data", str(data), "--record", str(record)])
+
+    run("create")
     answers = json.loads(record.read_text(encoding="utf-8"))
     assert sum(path.endswith("/content") for path in answers) == 2
     for part in ("/rubric-definitions", "/jd-versions", "/job-source-versions", "/history"):
         assert any(path.endswith(part) and value["items"] for path, value in answers.items()), part
-    upgrade_data.check(api, record)
+    run("check")
 
     companies = "/staff/v1/companies?include_archived=true"
     answers[companies]["items"][0]["name"] = "Tên khác"
     record.write_text(json.dumps(answers), encoding="utf-8")
     with pytest.raises(SystemExit, match=r"DATA_CHANGED:\n.*companies.*name$"):
-        upgrade_data.check(api, record)
+        run("check")
