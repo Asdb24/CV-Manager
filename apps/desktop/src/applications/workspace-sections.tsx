@@ -224,7 +224,7 @@ export function ApplicationDetailSection({
               </strong>
               <p className="my-1 text-muted-foreground">
                 {event.actor_login_name} · Phiên bản {event.revision} ·{" "}
-                <time dateTime={event.created_at}>
+                <time dateTime={event.created_at} title={event.created_at}>
                   {formatTimestamp(event.created_at)}
                 </time>
               </p>

@@ -30,7 +30,16 @@ from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    EDIT_CONFLICT_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    STATUS_MESSAGES,
+    UNKNOWN_OUTCOME_MESSAGE,
+    classify,
+    session_lost,
+)
 from cv_api.like import like_pattern
 
 ACTIVE_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
@@ -72,17 +81,15 @@ def persistence_error(error: PersistenceError) -> PositionError:
     if session_lost(error):
         return PositionError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
-        return PositionError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
+        return PositionError(code, 409, ROLE_COMMAND_RECONCILIATION_MESSAGE)
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
         return PositionError("POSITION_ACCESS_DENIED", 403, "Quyền truy cập không còn hợp lệ.")
     if code in {"POSITION_NOT_FOUND", "POSITION_PARENT_NOT_FOUND"}:
         return PositionError(code, 404, "Không tìm thấy bản ghi trong phạm vi được phép.")
     if code in {"POSITION_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
-        return PositionError(
-            "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
-        )
+        return PositionError("IDEMPOTENCY_CONFLICT", 409, IDEMPOTENCY_CONFLICT_MESSAGE)
     if code in {"POSITION_REVISION_CONFLICT", "JD_LINEAGE_CONFLICT"}:
-        return PositionError(code, 409, "Bản ghi đã thay đổi. Đọc lại phiên bản hiện tại.")
+        return PositionError(code, 409, EDIT_CONFLICT_MESSAGE)
     if code in {"POSITION_ARCHIVED", "POSITION_PARENT_ARCHIVED"}:
         return PositionError(
             code, 409, "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới."
@@ -95,12 +102,10 @@ def persistence_error(error: PersistenceError) -> PositionError:
         )
     if code.startswith("RUBRIC_"):
         # Rubric routes share this transaction owner; rubrics.py maps these codes.
-        return PositionError(code, 422, "Kiểm tra nội dung rubric.")
+        return PositionError(code, 422, "Kiểm tra nội dung bộ tiêu chí.")
     status, public = classify(error)
     if status == 503:
-        return PositionError(
-            public, 503, "Chưa hoàn tất. Kiểm tra kết nối rồi thử lại cùng khóa thao tác."
-        )
+        return PositionError(public, 503, UNKNOWN_OUTCOME_MESSAGE)
     return PositionError(public, status, STATUS_MESSAGES[status])
 
 
@@ -115,7 +120,7 @@ class Positions:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise PositionError(
-                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần hoàn tất migration."
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, DATABASE_MIGRATIONS_REQUIRED_MESSAGE
                     )
                 row = tx.execute("SELECT cv.staff_require_v2(%s)", ("position.read",)).fetchone()
                 if row is None:
@@ -166,7 +171,7 @@ class Positions:
                 (company, position, body.expected_revision, key, self.resources.position_page_size),
             ).fetchone()
             if row is None:
-                raise PositionError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+                raise PositionError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             return PositionRestoreResult.model_validate(row[0])
 
     def limit(self, requested: int | None) -> int:
@@ -294,6 +299,6 @@ class Positions:
                 ),
             ).fetchone()
             if row is None:
-                raise PositionError("DATABASE_UNAVAILABLE", 503, "Chưa hoàn tất thao tác vị trí.")
+                raise PositionError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             result = PositionResult.model_validate(row[0])
         return result

@@ -405,7 +405,8 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(bannersHtml.includes("Chưa xác nhận được quyền hiện tại"));
   assert.ok(bannersHtml.includes("Nhờ quản trị viên kiểm tra cấu hình"));
   assert.ok(bannersHtml.includes("Đã tạo ứng viên."));
-  assert.ok(bannersHtml.includes("Còn thao tác chưa xác nhận kết quả"));
+  assert.ok(bannersHtml.includes("Chưa biết đã lưu được chưa"));
+  assert.ok(bannersHtml.includes("Kiểm tra lại"));
   assert.ok(bannersHtml.includes('role="alert"'));
   assert.ok(bannersHtml.includes('role="status"'));
 
@@ -943,7 +944,8 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
       goTo: noop,
     }),
   );
-  assert.ok(missingHtml.includes("Trích xuất dữ kiện"));
+  assert.ok(missingHtml.includes("CV này chưa được đọc."));
+  assert.ok(missingHtml.includes("Đọc CV"));
   assert.ok(missingHtml.includes('role="alert"'));
 
   const factsHtml = render(
@@ -1869,7 +1871,9 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
           view.text().includes("Ứng viên B (giả định)"),
       );
       assert.deepEqual(selectedHistory, ["cand-B"]);
-      assert.ok(view.text().includes("Đã tạo ứng viên."));
+      assert.ok(
+        view.text().includes("Đã thêm ứng viên. Tiếp theo: tải CV lên."),
+      );
       assert.equal(
         view.find((n) => n.props.role === "dialog"),
         null,
@@ -2172,19 +2176,20 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     assert.ok(limit?.text().includes("3/10 ký tự."));
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       false,
     );
 
+    // Archive reason is optional: blank text keeps the submit button enabled.
     dialogView.rerender({ ...dialogBaseProps, reason: "   \n\t  " });
     await dialogView.flush();
     assert.ok(dialogView.text().includes("0/10 ký tự."));
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
-      true,
+      false,
     );
 
     // Raw text > 10 chars due to extra newlines/spaces, but normalized ("a b") is 3 <= 10.
@@ -2197,7 +2202,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     );
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       false,
     );
@@ -2212,7 +2217,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     );
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       true,
     );
@@ -3496,5 +3501,623 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
   } finally {
     restoreRect();
     view.unmount();
+  }
+});
+
+test("N1: uploading a CV automatically reads it, retries on busy, keeps the saved CV on read failure with Đọc lại, and simplifies CV rows", async () => {
+  const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
+    "apps/desktop/src/documents/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { intakeTiming: harnessTiming } = loadTsxModule(
+    "apps/desktop/src/screening/orchestrator.ts",
+  );
+
+  const prevRetryMs = harnessTiming.busyRetryMs;
+  harnessTiming.busyRetryMs = 5;
+
+  const makePdfRecord = (overrides = {}) => ({
+    id: "doc-auto-1",
+    document_id: "doc-auto-1",
+    revision: 1,
+    state: "finalized",
+    byte_count: 16,
+    content_digest: "a".repeat(64),
+    integrity_verified_at: "2026-12-20T09:00:00Z",
+    security_state: "not_required",
+    parser_state: "extracted",
+    removed_at: null,
+    invalidated_at: null,
+    file_name: "cv-nguyen-an.pdf",
+    page_count: 3,
+    version_number: 1,
+    ...overrides,
+  });
+
+  const makeFakePdf = (name = "cv-nguyen-an.pdf") => {
+    const bytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+    return {
+      name,
+      size: bytes.byteLength,
+      arrayBuffer: async () => bytes.buffer.slice(0),
+    };
+  };
+
+  try {
+    // 1. Happy path + PDF_EXTRACTION_BUSY / PDF_UPLOAD_BUSY retries + zero auto-confirm calls.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let uploadPuts = 0;
+      let extractCalls = 0;
+      let reviewCalls = 0;
+      const busyErrors = [
+        { code: "PDF_EXTRACTION_BUSY", message: "Đang đọc CV khác. Hãy thử lại." },
+        { code: "PDF_UPLOAD_BUSY", message: "Lần tải tệp này đang được xử lý. Hãy thử lại." },
+      ];
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/progress"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { received_bytes: 0 },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractCalls += 1;
+            const busy = busyErrors.shift();
+            if (busy) {
+              return { response: { ok: false, status: 503 }, error: busy };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}"
+          ) {
+            reviewCalls += 1;
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            uploadPuts += 1;
+            const saved = makePdfRecord();
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        const fileInput = view.find(
+          (n) => n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+        );
+        fileInput.props.onChange({
+          target: { files: [makeFakePdf()], value: "cv-nguyen-an.pdf" },
+        });
+
+        await view.waitFor(
+          () =>
+            view.text().includes("Đã đọc xong") &&
+            view.text().includes("3 trang"),
+        );
+        assert.equal(uploadPuts, 1);
+        assert.equal(extractCalls, 3);
+        assert.equal(reviewCalls, 0, "auto-read must never confirm facts");
+        // Single valid CV row: shows name, page count without 'bản 1', 'Xem CV', and no checklist.
+        assert.ok(view.text().includes("3 trang"));
+        assert.equal(view.text().includes("bản 1"), false);
+        assert.ok(
+          view.find((n) => n.type === "button" && n.text().includes("Xem CV")),
+        );
+        assert.equal(view.text().includes("Xem PDF"), false);
+        assert.equal(view.text().includes("Đã tải xong"), false);
+        assert.equal(view.text().includes("Đã kiểm tra toàn vẹn"), false);
+        assert.equal(view.text().includes("Chưa mở xem trước"), false);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // 2. Reading failure keeps the saved CV (never "Chưa lưu được") and "Đọc lại" retries extraction only.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let uploadPosts = 0;
+      let uploadPuts = 0;
+      let extractCalls = 0;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            uploadPosts += 1;
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractCalls += 1;
+            if (extractCalls === 1) {
+              return {
+                response: { ok: false, status: 503 },
+                error: {
+                  code: "PDF_EXTRACTION_UNAVAILABLE",
+                  message: "Hiện chưa thể đọc CV.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "partial" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            uploadPuts += 1;
+            const saved = makePdfRecord({ id: "doc-saved-1" });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf()], value: "cv-nguyen-an.pdf" },
+          });
+
+        await view.waitFor(
+          () =>
+            view
+              .text()
+              .includes("Đã lưu CV nhưng chưa đọc được. Bấm Đọc lại.") &&
+            view.text().includes("3 trang"),
+        );
+        assert.equal(view.text().includes("Chưa lưu được"), false);
+        assert.ok(view.text().includes("Đã lưu CV"));
+        assert.ok(view.text().includes("3 trang"));
+        const retryReadBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+        );
+        assert.ok(retryReadBtn);
+
+        retryReadBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.equal(uploadPosts, 1, "Đọc lại must not re-upload the CV");
+        assert.equal(uploadPuts, 1, "Đọc lại must not re-send CV bytes");
+        assert.equal(extractCalls, 2);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // 3. Duplicate upload copy ("CV này đã có" / "Vẫn lưu tệp này") and bad-state single lines + multi-version meta.
+    {
+      const { session } = makeSession();
+      const uploadBodies = [];
+      const badRecords = [
+        makePdfRecord({
+          id: "doc-v2",
+          file_name: "cv-ok-v2.pdf",
+          version_number: 2,
+          page_count: 2,
+        }),
+        makePdfRecord({
+          id: "doc-removed",
+          file_name: "cv-removed.pdf",
+          version_number: 1,
+          removed_at: "2026-12-20T09:00:00Z",
+        }),
+        makePdfRecord({
+          id: "doc-invalid",
+          file_name: "cv-invalid.pdf",
+          version_number: 3,
+          invalidated_at: "2026-12-20T09:00:00Z",
+        }),
+        makePdfRecord({
+          id: "doc-quarantined",
+          file_name: "cv-quarantined.pdf",
+          version_number: 4,
+          security_state: "quarantined",
+        }),
+        makePdfRecord({
+          id: "doc-unverified",
+          file_name: "cv-unverified.pdf",
+          version_number: 5,
+          integrity_verified_at: null,
+        }),
+        makePdfRecord({
+          id: "doc-unreadable",
+          file_name: "cv-unreadable.pdf",
+          version_number: 6,
+          parser_state: "unreadable",
+        }),
+        makePdfRecord({
+          id: "doc-failed",
+          file_name: "cv-failed.pdf",
+          version_number: 7,
+          parser_state: "failed",
+        }),
+      ];
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: badRecords, next_after: null },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            uploadBodies.push(options?.body);
+            if (!options?.body?.allow_duplicate) {
+              return {
+                response: { ok: false, status: 409 },
+                error: {
+                  code: "PDF_DUPLICATE_REVIEW",
+                  message: "Hồ sơ đã có tài liệu trùng nội dung.",
+                },
+              };
+            }
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: makePdfRecord({ id: "doc-dup-saved", version_number: 8 }),
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(() => view.text().includes("cv-ok-v2.pdf"));
+        const text = view.text();
+        assert.ok(text.includes("2 trang · bản 2"));
+        assert.ok(text.includes("Đã gỡ"));
+        assert.ok(text.includes("Tệp này không còn mở được. Tải lại CV."));
+        assert.ok(text.includes("Đang kiểm tra tệp, chưa mở được."));
+        assert.ok(text.includes("Tệp chưa được kiểm tra."));
+        assert.ok(text.includes("Không đọc được chữ trong CV này."));
+        assert.ok(text.includes("Chưa đọc được chữ trong CV này."));
+        assert.equal(text.includes("Đang cách ly"), false);
+
+        // Upload duplicate -> "CV này đã có" + "Vẫn lưu tệp này" retries with allow_duplicate: true.
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("cv-trung.pdf")], value: "cv-trung.pdf" },
+          });
+        await view.waitFor(() => view.text().includes("CV này đã có"));
+        const keepBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Vẫn lưu tệp này",
+        );
+        assert.ok(keepBtn);
+        keepBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.deepEqual(
+          uploadBodies.map((b) => b.allow_duplicate),
+          [false, true],
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+  } finally {
+    harnessTiming.busyRetryMs = prevRetryMs;
+  }
+});
+
+test("N4: optional archive/restore reasons default cleanly, withdraw stays required, and restore/success copy is concise", async () => {
+  const {
+    buildCandidateCommand: harnessBuildCommand,
+    describeCandidateSuccess: harnessDescribeSuccess,
+  } = loadTsxModule("apps/desktop/src/candidates/command-helpers.ts");
+  const { describeRestore: harnessDescribeRestore } = loadTsxModule(
+    "apps/desktop/src/restore-summary.ts",
+  );
+  const { CandidateEditorDialog: HarnessEditorDialog } = loadTsxModule(
+    "apps/desktop/src/candidates/editor-dialog.tsx",
+  );
+
+  const { session } = makeSession();
+  const metadata = sampleMetadata();
+  const baseCandidate = sampleCandidate();
+  const baseDraft = candidateDraft(baseCandidate, metadata);
+
+  // Empty reason on archive/restore succeeds with DEFAULT_LIFECYCLE_REASON.
+  for (const kind of ["archive", "restore"]) {
+    const cmd = harnessBuildCommand({
+      editor: { kind, base: baseCandidate },
+      draft: baseDraft,
+      reason: "   \n\t  ",
+      session,
+      authority: "auth-1",
+      syntheticAttestation: false,
+      constraints: metadata.constraints,
+    });
+    assert.equal(cmd.ok, true);
+    assert.equal(cmd.operation.body.reason, "Nhân viên không ghi lý do.");
+  }
+
+  // Empty reason on withdraw is still refused.
+  const emptyWithdraw = harnessBuildCommand({
+    editor: { kind: "withdraw", base: baseCandidate },
+    draft: baseDraft,
+    reason: "   ",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: false,
+    constraints: metadata.constraints,
+  });
+  assert.equal(emptyWithdraw.ok, false);
+  assert.equal(emptyWithdraw.failure?.field, "reason");
+
+  // Concise candidate success messages.
+  assert.equal(
+    harnessDescribeSuccess("create", { candidate: baseCandidate }),
+    "Đã thêm ứng viên. Tiếp theo: tải CV lên.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("edit", { candidate: baseCandidate }),
+    "Đã lưu thay đổi.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("archive", { candidate: baseCandidate }),
+    "Đã gỡ khỏi danh sách.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("withdraw", { candidate: baseCandidate }),
+    "Đã rút lại đồng ý.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("restore", { candidate: baseCandidate }),
+    "Đã đưa lại vào danh sách.",
+  );
+
+  // Concise restore summaries (0 related, N positions, at least N applications, re-archived).
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: [],
+        archived_related_kind: "position",
+        archived_related_has_more: false,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: ["p1", "p2", "p3"],
+        archived_related_kind: "position",
+        archived_related_has_more: false,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách. Còn 3 vị trí đang lưu trữ, khôi phục riêng nếu cần.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: ["a1", "a2"],
+        archived_related_kind: "application",
+        archived_related_has_more: true,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển đang lưu trữ, khôi phục riêng nếu cần.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: [],
+        archived_related_kind: "application",
+        archived_related_has_more: false,
+      },
+      true,
+    ),
+    "Đã khôi phục, nhưng sau đó mục này lại được lưu trữ.",
+  );
+
+  // CandidateEditorDialog labels and buttons for restore, withdraw, and conflict reload.
+  const baseProps = {
+    metadata,
+    blocked: false,
+    stale: false,
+    conflict: true,
+    draft: baseDraft,
+    onDraftChange: noop,
+    reason: "",
+    onReasonChange: noop,
+    syntheticAttestation: false,
+    formBusy: false,
+    pending: false,
+    formFailure: null,
+    policiesPending: false,
+    onSubmit: noop,
+    onPoliciesMore: noop,
+    onReloadConflict: noop,
+    onClose: noop,
+  };
+  const restoreView = mount(HarnessEditorDialog, {
+    ...baseProps,
+    editor: { kind: "restore", base: baseCandidate },
+  });
+  try {
+    assert.ok(restoreView.text().includes("Lý do (không bắt buộc)"));
+    const area = restoreView.find((n) => n.type === "textarea");
+    assert.equal(area?.props["aria-required"], undefined);
+    const submitBtn = restoreView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitBtn?.text().trim(), "Đưa lại vào danh sách");
+    assert.equal(submitBtn?.props.disabled, false);
+    assert.ok(
+      restoreView.find(
+        (n) => n.type === "button" && n.text().trim() === "Tải lại",
+      ),
+    );
+  } finally {
+    restoreView.unmount();
+  }
+
+  const withdrawView = mount(HarnessEditorDialog, {
+    ...baseProps,
+    editor: { kind: "withdraw", base: baseCandidate },
+  });
+  try {
+    assert.ok(withdrawView.text().includes("Lý do thao tác"));
+    const area = withdrawView.find((n) => n.type === "textarea");
+    assert.equal(area?.props["aria-required"], "true");
+    const submitBtn = withdrawView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitBtn?.text().trim(), "Rút lại đồng ý vĩnh viễn");
+    assert.equal(submitBtn?.props.disabled, true);
+  } finally {
+    withdrawView.unmount();
   }
 });

@@ -519,10 +519,10 @@ test("response-only loss retries original key body once and blocks duplicate cli
     page.getByRole("article", { name: "Chi tiết ứng viên", exact: true }),
   ).toContainText(person.display_name);
   await area(page)
-    .getByRole("button", { name: "Thử lại thao tác", exact: true })
+    .getByRole("button", { name: "Kiểm tra lại", exact: true })
     .click();
   await expect(
-    area(page).getByRole("button", { name: "Thử lại thao tác", exact: true }),
+    area(page).getByRole("button", { name: "Kiểm tra lại", exact: true }),
   ).toHaveCount(0);
   expect(calls).toHaveLength(2);
   expect(calls[1]).toEqual(calls[0]);
@@ -568,7 +568,7 @@ test("real competing stage command produces conflict and explicit reload", async
   expect((await conflict).status()).toBe(409);
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog
-    .getByRole("button", { name: "Đọc lại phiên bản hiện tại", exact: true })
+    .getByRole("button", { name: "Tải lại", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   const readback = await operator<Readback>("readback");
@@ -855,7 +855,7 @@ test("company position and candidate restore use actual persisted lifecycle and 
     .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
     .click();
   await page
-    .getByLabel("Lý do thao tác", { exact: true })
+    .getByLabel("Lý do (không bắt buộc)", { exact: true })
     .fill("SYNTHETIC khôi phục được xác nhận");
   const candidateBefore = await operator<Readback>("readback");
   privateRecord("candidate-restore-before.json", candidateBefore);
@@ -865,7 +865,10 @@ test("company position and candidate restore use actual persisted lifecycle and 
         `${fixture.api_origin}/staff/v1/candidates/${fixture.archived_candidate.id}/restore` &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
+    .click();
   const candidateHttp = await candidateSaved;
   expect(candidateHttp.status()).toBe(200);
   const candidateResponse =
@@ -876,7 +879,7 @@ test("company position and candidate restore use actual persisted lifecycle and 
   expect(candidateResponse.candidate.archived_at).toBeNull();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByText(/Đã ghi nhận khôi phục ở phiên bản 3\./).first(),
+    page.getByText(/Đã đưa lại vào danh sách\./).first(),
   ).toBeVisible();
   const final = await operator<Readback>("readback");
   privateRecord("candidate-restore-after.json", final);

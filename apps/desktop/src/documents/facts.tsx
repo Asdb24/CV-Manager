@@ -133,17 +133,17 @@ export function usePdfFacts({
       // These runs store no facts, so the list alone would look unchanged.
       if (status.state === "unreadable")
         setMessage(
-          "Không đọc được chữ trong CV này nên chưa có dữ kiện. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
+          "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
         );
       else if (status.state === "failed")
         setMessage(
-          "Chưa trích xuất được dữ kiện từ CV này. Bấm Trích xuất dữ kiện để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
+          "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
         );
     } catch (error) {
       setMessage(
         error instanceof PdfRequestError
           ? error.message
-          : "Chưa trích xuất được. Kiểm tra kết nối rồi thử lại.",
+          : "Chưa đọc được CV. Kiểm tra kết nối rồi thử lại.",
       );
     } finally {
       setBusy(false);
@@ -333,7 +333,7 @@ export function PdfFactsView({
           Dữ kiện trong CV
         </LevelHeading>
         <p className="m-0 text-sm text-muted-foreground">
-          Tài liệu chưa được trích xuất dữ kiện.
+          CV này chưa được đọc.
         </p>
         {canWrite && (
           <Button
@@ -343,7 +343,7 @@ export function PdfFactsView({
               void extract();
             }}
           >
-            {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
+            {busy ? "Đang đọc CV…" : "Đọc CV"}
           </Button>
         )}
         {message && (
@@ -473,11 +473,21 @@ export function PdfFactsView({
                 </p>
               )}
               <p className="pdf-fact-state text-xs">
-                {latest
-                  ? `${DECISION[latest.decision] ?? latest.decision}${
+                {latest ? (
+                  <>
+                    {`${DECISION[latest.decision] ?? latest.decision}${
                       latest.value ? `: ${latest.value}` : ""
-                    } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · ${formatTimestamp(latest.created_at)}`
-                  : "Chưa duyệt"}
+                    } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · `}
+                    <time
+                      dateTime={latest.created_at}
+                      title={latest.created_at}
+                    >
+                      {formatTimestamp(latest.created_at)}
+                    </time>
+                  </>
+                ) : (
+                  "Chưa duyệt"
+                )}
               </p>
               {latest?.note && (
                 <p className="m-0 text-xs text-foreground">

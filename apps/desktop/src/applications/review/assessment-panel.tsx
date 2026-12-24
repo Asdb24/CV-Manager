@@ -57,7 +57,10 @@ function ProposalStrip({
           {proposal !== null ? (
             <>
               Đề xuất AI lúc{" "}
-              <time dateTime={proposal.created_at}>
+              <time
+                dateTime={proposal.created_at}
+                title={proposal.created_at}
+              >
                 {formatTimestamp(proposal.created_at)}
               </time>
               {ai.stale ? " · từ lần chạy trước" : ""}. Chỉ để tham khảo.

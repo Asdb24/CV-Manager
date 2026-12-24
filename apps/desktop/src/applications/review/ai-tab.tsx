@@ -311,7 +311,10 @@ export function AiTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="m-0 text-[0.8125rem] text-muted-foreground">
               Tạo lúc{" "}
-              <time dateTime={proposal.created_at}>
+              <time
+                dateTime={proposal.created_at}
+                title={proposal.created_at}
+              >
                 {formatTimestamp(proposal.created_at)}
               </time>
               {proposal.rejected_quotes > 0 &&

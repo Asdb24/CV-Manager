@@ -378,7 +378,7 @@ export function HistoryTab({
                   />{" "}
                   Phiên bản {item.revision} · {totalText(item)} ·{" "}
                   {recommendationLabel(item.recommendation)} · {actor(item)} ·{" "}
-                  <time dateTime={item.created_at}>
+                  <time dateTime={item.created_at} title={item.created_at}>
                     {formatTimestamp(item.created_at)}
                   </time>
                 </label>

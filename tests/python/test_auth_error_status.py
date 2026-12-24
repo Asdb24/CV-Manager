@@ -332,9 +332,303 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
 
 def test_candidate_retry_transaction_maps_to_retryable_503() -> None:
     from cv_api.candidates import persistence_error as candidate_persistence_error
+    from cv_api.errors import UNKNOWN_OUTCOME_MESSAGE
 
     mapped = candidate_persistence_error(PersistenceError("RETRY_TRANSACTION"))
     assert mapped.status == 503
     assert mapped.record.code == "RETRY_TRANSACTION"
     assert mapped.record.action == "retry_same_command"
-    assert mapped.record.message == "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa."
+    assert mapped.record.message == UNKNOWN_OUTCOME_MESSAGE
+
+
+def test_n2_plain_language_shared_messages_and_terminology() -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from typing import Any
+    from uuid import uuid4
+
+    from cv_api import (
+        applications,
+        assessments,
+        candidates,
+        companies,
+        erasure,
+        errors,
+        integrity,
+        pdf_routes,
+        positions,
+        reports,
+        screening,
+        support,
+    )
+
+    # 1. Single-source constants and errors.message() codes.
+    assert (
+        errors.UNKNOWN_OUTCOME_MESSAGE
+        == "Chưa biết đã lưu được chưa. Bấm Thử lại; ứng dụng không lưu trùng."
+    )
+    assert (
+        errors.IDEMPOTENCY_CONFLICT_MESSAGE
+        == "Lần lưu trước đã được ghi với nội dung khác. Đóng hộp này, tải lại rồi làm lại."
+    )
+    assert (
+        errors.ROLE_COMMAND_RECONCILIATION_MESSAGE
+        == "Thao tác này có thể đã được lưu từ trước. "
+        "Đóng hộp này, tải lại và kiểm tra trước khi làm lại."
+    )
+    assert (
+        errors.DATABASE_MIGRATIONS_REQUIRED_MESSAGE
+        == "Dữ liệu chưa được nâng cấp cho bản này. "
+        "Đóng ứng dụng rồi mở lại; nếu vẫn lỗi, báo quản trị viên."
+    )
+    assert (
+        errors.EDIT_CONFLICT_MESSAGE == "Người khác vừa sửa mục này. Bấm Tải lại để xem bản mới."
+    )
+    assert errors.message(409, "IDEMPOTENCY_CONFLICT") == errors.IDEMPOTENCY_CONFLICT_MESSAGE
+    assert (
+        errors.message(409, "ROLE_COMMAND_RECONCILIATION_REQUIRED")
+        == errors.ROLE_COMMAND_RECONCILIATION_MESSAGE
+    )
+    assert (
+        errors.message(503, "DATABASE_MIGRATIONS_REQUIRED")
+        == errors.DATABASE_MIGRATIONS_REQUIRED_MESSAGE
+    )
+
+    # 2. Shared conflict, reconciliation, and edit-conflict sentences across domain mappers.
+    assert applications.APPLICATION_ERRORS["IDEMPOTENCY_CONFLICT"][:2] == (
+        409,
+        errors.IDEMPOTENCY_CONFLICT_MESSAGE,
+    )
+    assert applications.APPLICATION_ERRORS["ROLE_COMMAND_RECONCILIATION_REQUIRED"][:2] == (
+        409,
+        errors.ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    )
+    assert applications.APPLICATION_ERRORS["APPLICATION_REVISION_CONFLICT"][:2] == (
+        409,
+        errors.EDIT_CONFLICT_MESSAGE,
+    )
+    assert assessments.ERRORS["IDEMPOTENCY_CONFLICT"][:2] == (
+        409,
+        errors.IDEMPOTENCY_CONFLICT_MESSAGE,
+    )
+    assert assessments.ERRORS["ROLE_COMMAND_RECONCILIATION_REQUIRED"][:2] == (
+        409,
+        errors.ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    )
+    assert screening.SCREENING_ERRORS["IDEMPOTENCY_CONFLICT"][:2] == (
+        409,
+        errors.IDEMPOTENCY_CONFLICT_MESSAGE,
+    )
+    assert screening.SCREENING_ERRORS["ROLE_COMMAND_RECONCILIATION_REQUIRED"][:2] == (
+        409,
+        errors.ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    )
+    assert pdf_routes._ERRORS["IDEMPOTENCY_CONFLICT"] == (
+        409,
+        errors.IDEMPOTENCY_CONFLICT_MESSAGE,
+    )
+    assert pdf_routes._ERRORS["DATABASE_MIGRATIONS_REQUIRED"] == (
+        503,
+        errors.DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    )
+    assert support.ERRORS["IDEMPOTENCY_CONFLICT"] == (409, errors.IDEMPOTENCY_CONFLICT_MESSAGE)
+
+    # 3. Persistence mappers preserve HTTP statuses, codes, actions, and plain-language messages.
+    for mapper in (
+        candidates.persistence_error,
+        companies.persistence_error,
+        positions.persistence_error,
+    ):
+        err_503 = mapper(PersistenceError("DATABASE_UNAVAILABLE"))
+        assert (err_503.status, err_503.record.code, err_503.record.message) == (
+            503,
+            "DATABASE_UNAVAILABLE",
+            errors.UNKNOWN_OUTCOME_MESSAGE,
+        )
+        err_idem = mapper(PersistenceError("IDEMPOTENCY_CONFLICT"))
+        assert (err_idem.status, err_idem.record.code, err_idem.record.message) == (
+            409,
+            "IDEMPOTENCY_CONFLICT",
+            errors.IDEMPOTENCY_CONFLICT_MESSAGE,
+        )
+        err_reconcile = mapper(PersistenceError("ROLE_COMMAND_RECONCILIATION_REQUIRED"))
+        assert (
+            err_reconcile.status,
+            err_reconcile.record.code,
+            err_reconcile.record.message,
+        ) == (
+            409,
+            "ROLE_COMMAND_RECONCILIATION_REQUIRED",
+            errors.ROLE_COMMAND_RECONCILIATION_MESSAGE,
+        )
+
+    cand_conflict = candidates.persistence_error(PersistenceError("CANDIDATE_REVISION_CONFLICT"))
+    assert cand_conflict.record.message == errors.EDIT_CONFLICT_MESSAGE
+    pos_conflict = positions.persistence_error(PersistenceError("POSITION_REVISION_CONFLICT"))
+    assert pos_conflict.record.message == errors.EDIT_CONFLICT_MESSAGE
+    jd_conflict = positions.persistence_error(PersistenceError("JD_LINEAGE_CONFLICT"))
+    assert jd_conflict.record.message == errors.EDIT_CONFLICT_MESSAGE
+
+    assess_503 = assessments.persistence_error(PersistenceError("DATABASE_UNAVAILABLE"))
+    assert (assess_503.status, assess_503.record["code"], assess_503.record["message"]) == (
+        503,
+        "DATABASE_UNAVAILABLE",
+        errors.UNKNOWN_OUTCOME_MESSAGE,
+    )
+
+    # 4. Migration-mismatch transactions return 503 with the single shared message.
+    class _StaleSchemaTx:
+        def execute(self, _sql: str, _params: Any = None) -> Any:
+            return SimpleNamespace(fetchone=lambda: ("0000_outdated",))
+
+    @contextmanager
+    def stale_schema_staff(_proof: str) -> Iterator[Any]:
+        yield _StaleSchemaTx()
+
+    stale_auth: Any = SimpleNamespace(staff=stale_schema_staff)
+    resources: Any = SimpleNamespace(
+        policy_version="v1",
+        max_pdf_pages=100,
+        max_text_characters=100_000,
+        application_page_size=25,
+        application_max_page_size=100,
+        application_reason_characters=500,
+        assessment_skill_only_max_level=2,
+        assessment_levels_by_citations=[3, 4, 5],
+        candidate_name_characters=120,
+        candidate_email_characters=160,
+        candidate_phone_characters=40,
+        candidate_source_characters=500,
+        candidate_reason_characters=500,
+        candidate_page_size=25,
+        candidate_max_page_size=100,
+        candidate_search_characters=120,
+        candidate_duplicate_limit=10,
+        company_page_size=25,
+        company_max_page_size=100,
+        position_page_size=25,
+        position_max_page_size=100,
+    )
+    screening_settings: Any = SimpleNamespace(max_files_per_batch=100)
+    expected_mig = (
+        503,
+        "DATABASE_MIGRATIONS_REQUIRED",
+        errors.DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    )
+
+    with pytest.raises(applications.ApplicationError) as app_mig:
+        with applications.Applications(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        app_mig.value.status,
+        app_mig.value.record.code,
+        app_mig.value.record.message,
+    ) == expected_mig
+
+    with pytest.raises(assessments.AssessmentError) as assess_mig:
+        with assessments.Assessments(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        assess_mig.value.status,
+        assess_mig.value.record["code"],
+        assess_mig.value.record["message"],
+    ) == expected_mig
+
+    with pytest.raises(candidates.CandidateError) as cand_mig:
+        with candidates.Candidates(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        cand_mig.value.status,
+        cand_mig.value.record.code,
+        cand_mig.value.record.message,
+    ) == expected_mig
+
+    with pytest.raises(companies.CompanyError) as comp_mig:
+        with companies.Companies(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        comp_mig.value.status,
+        comp_mig.value.record.code,
+        comp_mig.value.record.message,
+    ) == expected_mig
+
+    with pytest.raises(positions.PositionError) as pos_mig:
+        with positions.Positions(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        pos_mig.value.status,
+        pos_mig.value.record.code,
+        pos_mig.value.record.message,
+    ) == expected_mig
+
+    with pytest.raises(screening.ScreeningError) as scr_mig:
+        with screening.Screening(stale_auth, resources, screening_settings).transaction("tok"):
+            pass
+    assert (
+        scr_mig.value.status,
+        scr_mig.value.record.code,
+        scr_mig.value.record.message,
+    ) == expected_mig
+
+    with pytest.raises(reports.ReportError) as rep_mig:
+        with reports.Reports(stale_auth, resources).transaction("tok"):
+            pass
+    assert (
+        rep_mig.value.status,
+        rep_mig.value.record.code,
+        rep_mig.value.record.message,
+    ) == expected_mig
+
+    integrity_svcs: tuple[
+        erasure.Erasure | integrity.IntegritySignals | support.Support, ...
+    ] = (
+        erasure.Erasure(stale_auth, None),
+        integrity.IntegritySignals(stale_auth, resources),
+        support.Support(stale_auth),
+    )
+    for svc in integrity_svcs:
+        with pytest.raises(integrity.IntegrityError) as int_mig:
+            with svc.transaction("tok"):
+                pass
+        assert (
+            int_mig.value.status,
+            int_mig.value.record["code"],
+            int_mig.value.record["message"],
+        ) == expected_mig
+
+    # 5. Terminology: 'bộ tiêu chí' (never 'rubric') and 'thông tin trong CV'/'bằng chứng'.
+    rubric_req_msg = assessments.ERRORS["ASSESSMENT_RUBRIC_REQUIRED"][1]
+    assert "rubric" not in rubric_req_msg.lower()
+    assert "bộ tiêu chí" in rubric_req_msg
+    rubric_bad_msg = positions.persistence_error(PersistenceError("RUBRIC_BAD")).record.message
+    assert "bộ tiêu chí" in rubric_bad_msg
+    assert "rubric" not in rubric_bad_msg.lower()
+    for key in (
+        "ASSESSMENT_EVIDENCE_REQUIRED",
+        "ASSESSMENT_LEVEL_ABOVE_EVIDENCE",
+        "ASSESSMENT_EVIDENCE_INVALID",
+    ):
+        msg = assessments.ERRORS[key][1]
+        assert "dữ kiện" not in msg.lower()
+        assert "căn cứ" not in msg.lower()
+    assert "dữ kiện" not in assessments.EVIDENCE_LIMIT_MESSAGE.lower()
+    assert "căn cứ" not in assessments.EVIDENCE_LIMIT_MESSAGE.lower()
+    assert "bằng chứng" in assessments.EVIDENCE_LIMIT_MESSAGE
+    assert pdf_routes._ERRORS["FACT_EXTRACTION_REQUIRED"] == (
+        409,
+        "CV chưa được đọc. Hãy đọc CV trước.",
+    )
+    assert "dữ kiện" not in pdf_routes._ERRORS["FACT_NOT_FOUND"][1].lower()
+    assert "dữ kiện" not in pdf_routes._ERRORS["FACT_REVISION_CONFLICT"][1].lower()
+    assert "trích xuất" not in pdf_routes._ERRORS["PDF_EXTRACTION_BUSY"][1].lower()
+    assert "trích xuất" not in pdf_routes._ERRORS["PDF_EXTRACTION_UNAVAILABLE"][1].lower()
+
+    # 6. Applications.value() 503 also uses UNKNOWN_OUTCOME_MESSAGE.
+    empty_tx: Any = SimpleNamespace(execute=lambda _s, _p: SimpleNamespace(fetchone=lambda: None))
+    with pytest.raises(applications.ApplicationError) as empty_app:
+        applications.Applications.value(empty_tx, "SELECT 1", (uuid4(),))
+    assert (empty_app.value.status, empty_app.value.record.message) == (
+        503,
+        errors.UNKNOWN_OUTCOME_MESSAGE,
+    )

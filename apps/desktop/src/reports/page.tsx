@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { IconDownload, IconInfoCircle } from "@tabler/icons-react";
+import { IconDownload } from "@tabler/icons-react";
 import {
   ReportRepository,
   ReportRequestError,
@@ -19,6 +19,7 @@ import {
 } from "@cv/ui/components/ui/select";
 import { stageLabels } from "../applications/commands";
 import { useBlindScoring } from "../applications/review/blind-pane";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import { RubricHealthPanel } from "./rubric-health";
 import { ReportTable } from "./table";
@@ -102,7 +103,7 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
       >
         <h3 id="report-stage-title">Giai đoạn</h3>
         <p className={REPORT_CARD_TOTAL_CLASS}>
-          <strong>{total}</strong> hồ sơ trong phạm vi
+          <strong>{total}</strong> hồ sơ
         </p>
         <dl>
           {(Object.keys(stageLabels) as (keyof typeof stageLabels)[]).map(
@@ -128,12 +129,7 @@ function SummaryCards({ summary }: { summary: ReportSummary }) {
         </p>
         <dl>
           <Count
-            label="Có tổng điểm"
-            value={summary.assessments.scored}
-            of={total}
-          />
-          <Count
-            label="Đã chấm, tổng điểm chưa xác định"
+            label="Đã chấm nhưng còn mục Chưa rõ"
             value={summary.assessments.total_unknown}
             of={total}
           />
@@ -221,6 +217,7 @@ export function ReportsPage({
     | { kind: "busy" }
     | { kind: "done" | "failed"; text: string }
   >({ kind: "idle" });
+  const [healthOpen, setHealthOpen] = useState(false);
   const csvRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -352,14 +349,14 @@ export function ReportsPage({
       }, 0);
       setDownload({
         kind: "done",
-        text: `Đã tạo tệp ${fileName} trong thư mục Tải xuống của máy. Mở tệp bằng Excel để xem.`,
+        text: `Đã lưu ${fileName} vào thư mục Tải xuống. Mở bằng Excel để xem.`,
       });
     } catch (error) {
       if (controller.signal.aborted || csvRequest.current !== controller)
         return;
       setDownload({
         kind: "failed",
-        text: message(error, "Chưa tạo được tệp CSV. Thử lại sau."),
+        text: message(error, "Chưa tạo được tệp. Bấm lại để thử."),
       });
     } finally {
       if (csvRequest.current === controller) csvRequest.current = null;
@@ -456,7 +453,9 @@ export function ReportsPage({
               }
             >
               <IconDownload className="size-4" aria-hidden="true" />
-              {download.kind === "busy" ? "Đang tạo tệp…" : "Tải CSV"}
+              {download.kind === "busy"
+                ? "Đang tạo tệp…"
+                : "Tải bảng Excel (.csv)"}
             </Button>
           </div>
           {blindOn && (
@@ -507,8 +506,6 @@ export function ReportsPage({
         <>
           <p className="m-0 text-[0.8125rem] text-muted-foreground tabular-nums">
             Số liệu lúc {formatTimestamp(summary.as_of)}
-            {summary.rubric_versions.length > 0 &&
-              ` · Bộ tiêu chí phiên bản ${summary.rubric_versions.join(", ")}`}
           </p>
           <SummaryCards summary={summary} />
           <section
@@ -535,23 +532,26 @@ export function ReportsPage({
           </section>
         </>
       )}
-      <RubricHealthPanel
-        session={session}
-        companyId={scope.companyId}
-        positionId={scope.positionId}
-      />
-      <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border bg-muted/60 px-3.5 py-3 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        <IconInfoCircle
-          size={18}
-          stroke={1.75}
-          className="mt-0.5 shrink-0"
-          aria-hidden="true"
-        />
-        <p className="m-0">
-          Chỉ bản đánh giá do nhân viên lưu mới được tính điểm. Mức “Chưa rõ”
-          không được tính là 0, và báo cáo không tự chuyển giai đoạn hay tự
-          tuyển, loại ứng viên.
-        </p>
+      <div className="flex min-w-0 flex-col gap-3">
+        <FoldButton
+          open={healthOpen}
+          onToggle={() => {
+            setHealthOpen((open) => !open);
+          }}
+          controls={`${id}-rubric-health`}
+          className="self-start"
+        >
+          Nâng cao: kiểm tra bộ tiêu chí
+        </FoldButton>
+        <div id={`${id}-rubric-health`} hidden={!healthOpen}>
+          {healthOpen && (
+            <RubricHealthPanel
+              session={session}
+              companyId={scope.companyId}
+              positionId={scope.positionId}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

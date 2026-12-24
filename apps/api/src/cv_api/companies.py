@@ -28,7 +28,15 @@ from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    STATUS_MESSAGES,
+    UNKNOWN_OUTCOME_MESSAGE,
+    classify,
+    session_lost,
+)
 from cv_api.like import like_pattern
 
 ACTIVE_PAGE_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
@@ -75,7 +83,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             code,
             409,
-            "Thao tác cũ cần được đối soát trước khi gửi lại.",
+            ROLE_COMMAND_RECONCILIATION_MESSAGE,
             action="reconcile_previous_command",
         )
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
@@ -98,7 +106,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             "IDEMPOTENCY_CONFLICT",
             409,
-            "Khóa thao tác đã dùng cho nội dung khác.",
+            IDEMPOTENCY_CONFLICT_MESSAGE,
             action="review_operation_content",
         )
     if code == "COMPANY_ARCHIVED":
@@ -138,7 +146,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             public,
             503,
-            "Chưa hoàn tất thao tác. Kiểm tra kết nối và thử lại cùng khóa thao tác.",
+            UNKNOWN_OUTCOME_MESSAGE,
             action="retry_same_key",
         )
     if status == 409:
@@ -175,7 +183,7 @@ class Companies:
                     raise CompanyError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API công ty.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 row = tx.execute("SELECT cv.company_authorize_v2()").fetchone()
                 if row is None:
@@ -222,7 +230,7 @@ class Companies:
                 (company, body.expected_revision, key, self.resources.company_page_size),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             return CompanyRestoreResult.model_validate(row[0])
 
     def delete(
@@ -234,7 +242,7 @@ class Companies:
                 (company, body.expected_revision, key),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được xóa công ty.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             return CompanyDeleteResult.model_validate(row[0])
 
     def query(self, proof: str, query: CompanyQuery) -> CompanyPage:
@@ -316,7 +324,7 @@ class Companies:
                 (op, company, expected, key, Jsonb(payload), Jsonb(bounds)),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa hoàn tất thao tác công ty.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             record = CompanyRecord.model_validate(row[0]["company"])
             suggestions = [
                 CompanyDuplicate(

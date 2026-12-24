@@ -621,7 +621,7 @@ test("real create form keeps source and consent explicit, then supports search a
   await page.getByRole("button", { name: "Lưu ứng viên", exact: true }).click();
   expect((await created).status()).toBe(201);
   await expect(
-    page.getByText("Đã tạo ứng viên.", { exact: true }),
+    page.getByText("Đã thêm ứng viên. Tiếp theo: tải CV lên.", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("article")).toContainText(name);
   const id = await page.evaluate(() =>
@@ -678,7 +678,7 @@ for (const [width, height] of [
       .getByRole("button", { name: "Lưu ứng viên", exact: true })
       .click();
     await expect(
-      page.getByText("Đã lưu hiệu chỉnh ứng viên.", { exact: true }),
+      page.getByText("Đã lưu thay đổi.", { exact: true }),
     ).toBeVisible();
     expect((await read(first.id)).email).toBe(changed);
     await persisted(first.id, first.revision + 1, changed);
@@ -689,9 +689,12 @@ for (const [width, height] of [
       .getByRole("button", { name: "Gỡ khỏi danh sách", exact: true })
       .click();
     await page
-      .getByLabel("Lý do thao tác", { exact: true })
+      .getByLabel("Lý do (không bắt buộc)", { exact: true })
       .fill("SYNTHETIC operational removal");
-    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Gỡ khỏi danh sách", exact: true })
+      .click();
     await expect(page.getByRole("article")).toContainText(
       "Đã gỡ khỏi danh sách",
     );
@@ -699,9 +702,12 @@ for (const [width, height] of [
       .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
       .click();
     await page
-      .getByLabel("Lý do thao tác", { exact: true })
+      .getByLabel("Lý do (không bắt buộc)", { exact: true })
       .fill("SYNTHETIC eligible restore");
-    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
+      .click();
     await expect(page.getByRole("article")).toContainText("Trong danh sách");
     expect((await read(second.id)).email).toBe(email);
     await persisted(second.id, second.revision, email);
@@ -759,20 +765,20 @@ test("actual committed response loss preserves exact key/body across area dispos
       location.hash = "candidates";
     });
     await expect(
-      page.getByText("Còn thao tác chưa xác nhận kết quả", { exact: true }),
+      page.getByText("Chưa biết đã lưu được chưa", { exact: true }),
     ).toBeVisible();
     release?.();
     await page
-      .getByRole("button", { name: /Chờ kết quả thao tác|Thử lại thao tác/ })
+      .getByRole("button", { name: /Đang chờ kết quả…|Kiểm tra lại/ })
       .click();
     await expect(
-      page.getByRole("button", { name: "Thử lại thao tác", exact: true }),
+      page.getByRole("button", { name: "Kiểm tra lại", exact: true }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "Thử lại thao tác", exact: true })
+      .getByRole("button", { name: "Kiểm tra lại", exact: true })
       .click();
     await expect(
-      page.getByText("Còn thao tác chưa xác nhận kết quả", { exact: true }),
+      page.getByText("Chưa biết đã lưu được chưa", { exact: true }),
     ).toHaveCount(0);
     expect(keys).toHaveLength(2);
     expect(keys[0]).not.toBe("");
@@ -833,7 +839,7 @@ test("old actual correction response after navigation cannot revive previous per
     );
     await expect(page.getByRole("article")).not.toContainText(changed);
     await expect(
-      page.getByText("Đã lưu hiệu chỉnh ứng viên.", { exact: true }),
+      page.getByText("Đã lưu thay đổi.", { exact: true }),
     ).toHaveCount(0);
     await persisted(first.id, first.revision + 1, changed);
   } finally {
@@ -942,7 +948,7 @@ test("actual stale revision refuses the old editor without replacing its correct
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(refused);
   await persisted(person.id, person.revision + 1, accepted);
   await page
-    .getByRole("button", { name: "Đọc phiên bản hiện tại", exact: true })
+    .getByRole("button", { name: "Tải lại", exact: true })
     .click();
   await expect(page.getByRole("article")).toContainText(accepted);
 });
@@ -1167,7 +1173,9 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       phone: displayedPhone,
     });
     await expect(
-      page.getByText("Đã tạo ứng viên.", { exact: true }),
+      page.getByText("Đã thêm ứng viên. Tiếp theo: tải CV lên.", {
+        exact: true,
+      }),
     ).toBeVisible();
     const id = await page.evaluate(() =>
       decodeURIComponent(location.hash.slice("#candidates/".length)),

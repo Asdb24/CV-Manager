@@ -8,17 +8,6 @@ const calendarDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "UTC",
 });
 
-const localTimestamp = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-  timeZoneName: "shortOffset",
-});
-
 /** Display only: calendar dates keep their day; source values are never changed. */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "Chưa ghi nhận";
@@ -43,7 +32,7 @@ export function formatTimestamp(value: string | null | undefined): string {
     return "Chưa xác định";
   const parsed = new Date(value);
   return Number.isFinite(parsed.getTime())
-    ? localTimestamp.format(parsed)
+    ? formatLocalMinute(parsed)
     : "Chưa xác định";
 }
 
@@ -65,8 +54,10 @@ export function localDateOf(at: Date): string {
 /** Local calendar date and HH:mm, e.g. "24/12/2026 14:05". */
 export function formatLocalMinute(at: Date): string {
   if (!Number.isFinite(at.getTime())) return "Chưa xác định";
-  const time = localDateTimeOf(at.toISOString()).slice(11, 16);
-  return time ? `${formatDate(localDateOf(at))} ${time}` : "Chưa xác định";
+  const date = formatDate(localDateOf(at));
+  return date === "Chưa xác định"
+    ? "Chưa xác định"
+    : `${date} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 export const CONSENT_WARNING_DAYS = 2;

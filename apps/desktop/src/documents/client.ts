@@ -220,10 +220,12 @@ export async function runPdfExtraction(
   session: MemorySessionState,
   target: PdfTarget,
   documentId: string,
+  signal?: AbortSignal,
 ) {
   return received(
     await session.client().POST(extraction, {
       params: documentParams(target, documentId),
+      signal: signal ?? null,
     }),
   );
 }

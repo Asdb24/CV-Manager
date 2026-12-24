@@ -33,7 +33,16 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    EDIT_CONFLICT_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    STATUS_MESSAGES,
+    UNKNOWN_OUTCOME_MESSAGE,
+    classify,
+    session_lost,
+)
 
 # Unavailable states that a client retry cannot resolve.
 NOT_RETRYABLE = frozenset({"CANDIDATE_CONFIGURATION_INVALID", "DATABASE_MIGRATIONS_REQUIRED"})
@@ -64,17 +73,15 @@ def persistence_error(error: PersistenceError) -> CandidateError:
     if session_lost(error):
         return CandidateError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     if code == "ROLE_COMMAND_RECONCILIATION_REQUIRED":
-        return CandidateError(code, 409, "Thao tác cũ cần được đối soát trước khi gửi lại.")
+        return CandidateError(code, 409, ROLE_COMMAND_RECONCILIATION_MESSAGE)
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED", "CANDIDATE_ACCESS_DENIED"}:
         return CandidateError("CANDIDATE_ACCESS_DENIED", 403, "Quyền hoặc đồng ý đã hết hiệu lực.")
     if code == "CANDIDATE_NOT_FOUND":
         return CandidateError(code, 404, "Không tìm thấy ứng viên trong phạm vi được phép.")
     if code in {"CANDIDATE_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT"}:
-        return CandidateError(
-            "IDEMPOTENCY_CONFLICT", 409, "Khóa thao tác đã dùng cho nội dung khác."
-        )
+        return CandidateError("IDEMPOTENCY_CONFLICT", 409, IDEMPOTENCY_CONFLICT_MESSAGE)
     if code in {"CANDIDATE_REVISION_CONFLICT", "REVISION_CONFLICT"}:
-        return CandidateError("CANDIDATE_REVISION_CONFLICT", 409, "Đọc lại phiên bản hiện tại.")
+        return CandidateError("CANDIDATE_REVISION_CONFLICT", 409, EDIT_CONFLICT_MESSAGE)
     if code == "CANDIDATE_LIFECYCLE_CONFLICT":
         return CandidateError(code, 409, "Trạng thái hiện tại không cho phép thao tác này.")
     if code in {"CANDIDATE_INPUT_INVALID", "CONSTRAINT_REJECTED", "REFERENCE_INVALID"}:
@@ -104,10 +111,10 @@ def persistence_error(error: PersistenceError) -> CandidateError:
             code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp. Liên hệ quản trị viên."
         )
     if code == "RETRY_TRANSACTION":
-        return CandidateError(code, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
+        return CandidateError(code, 503, UNKNOWN_OUTCOME_MESSAGE)
     status, public = classify(error)
     if status == 503:
-        return CandidateError(public, 503, "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa.")
+        return CandidateError(public, 503, UNKNOWN_OUTCOME_MESSAGE)
     return CandidateError(public, status, STATUS_MESSAGES[status])
 
 
@@ -127,7 +134,7 @@ class Candidates:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise CandidateError(
-                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần migration hiện tại."
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, DATABASE_MIGRATIONS_REQUIRED_MESSAGE
                     )
                 installed = self.value(tx, "SELECT cv.candidate_installed_limits()", ())
                 if (

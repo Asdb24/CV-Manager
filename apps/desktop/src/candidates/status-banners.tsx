@@ -112,14 +112,12 @@ export function CandidateWorkspaceBanners({
         <UiStateNotice
           kind="conflict"
           title={
-            pending
-              ? "Đang chờ kết quả lưu"
-              : "Còn thao tác chưa xác nhận kết quả"
+            pending ? "Đang chờ kết quả lưu" : "Chưa biết đã lưu được chưa"
           }
         >
           <p className="m-0">
-            Chọn “Thử lại thao tác” để xác nhận lần lưu trước. Chưa tạo thêm hồ
-            sơ mới khi kết quả chưa rõ.
+            Bấm “Kiểm tra lại” để xác nhận lần lưu trước. Chưa tạo thêm hồ sơ
+            mới khi kết quả chưa rõ.
           </p>
           <div className="mt-3">
             <Button
@@ -127,7 +125,7 @@ export function CandidateWorkspaceBanners({
               disabled={pending || blocked || !canWrite}
               onClick={onResume}
             >
-              {command.active ? "Chờ kết quả thao tác" : "Thử lại thao tác"}
+              {command.active ? "Đang chờ kết quả…" : "Kiểm tra lại"}
             </Button>
           </div>
         </UiStateNotice>

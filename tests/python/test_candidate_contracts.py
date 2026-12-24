@@ -141,6 +141,8 @@ def test_error_projection_never_echoes_private_values_or_unknown_names() -> None
     assert private_marker not in result.model_dump_json()
     assert {e.field for e in result.errors} == {None, "consent_expires_at"}
     assert result.errors[0].code == "TIMESTAMP_INVALID"
+    assert result.errors[0].message == "Chọn ngày giờ hợp lệ."
+    assert "RFC3339" not in result.model_dump_json()
     assert project_validation(object(), error, 2) is None
 
 

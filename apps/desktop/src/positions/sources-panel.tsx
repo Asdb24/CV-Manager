@@ -102,8 +102,14 @@ export function SourcesDetails({
                     .
                   </p>
                   <p className="m-0">
-                    Thời điểm ghi nhận: {formatTimestamp(source.created_at)}.
-                    Dấu nội dung:{" "}
+                    Thời điểm ghi nhận:{" "}
+                    <time
+                      dateTime={source.created_at}
+                      title={source.created_at}
+                    >
+                      {formatTimestamp(source.created_at)}
+                    </time>
+                    . Dấu nội dung:{" "}
                     <span className="font-mono">
                       {source.definition_digest}
                     </span>

@@ -56,8 +56,12 @@ from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
     APPLICATION_LIFECYCLE_CONFLICT,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
     SCREENING_NOT_FOUND,
     STATUS_MESSAGES,
+    UNKNOWN_OUTCOME_MESSAGE,
     classify,
     refusal_code,
     session_lost,
@@ -102,12 +106,8 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ ứng tuyển trong phạm vi được phép.", None),
     "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
     "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
-    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
-        409,
-        "Thao tác cũ cần được đối soát trước khi gửi lại.",
-        None,
-    ),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE, None),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE, None),
 }
 
 
@@ -211,7 +211,7 @@ class Screening:
                     raise ScreeningError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:
@@ -221,11 +221,7 @@ class Screening:
             if code in SCREENING_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)
-            message = (
-                "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
-                if status == 503
-                else STATUS_MESSAGES[status]
-            )
+            message = UNKNOWN_OUTCOME_MESSAGE if status == 503 else STATUS_MESSAGES[status]
             raise ScreeningError(public, status, message) from None
 
     @staticmethod

@@ -43,10 +43,12 @@ const phaseLabel: Record<UploadItem["phase"], string> = {
   hashing: "Đang đọc tệp",
   sending: "Đang gửi",
   validating: "Đang kiểm tra và lưu",
-  complete: "Đã lưu",
+  reading: "Đang đọc CV",
+  complete: "Đã đọc xong",
+  read_failed: "Đã lưu CV",
   cancelled: "Đã dừng gửi",
   failed: "Chưa lưu được",
-  duplicate: "Cần kiểm tra tệp trùng",
+  duplicate: "CV này đã có",
 };
 const message = (error: unknown) =>
   error instanceof Error && error.name === "PdfRequestError"
@@ -56,8 +58,28 @@ const message = (error: unknown) =>
 function phaseBadgeVariant(phase: UploadItem["phase"]) {
   if (phase === "complete") return "success" as const;
   if (phase === "failed") return "destructive" as const;
-  if (phase === "duplicate" || phase === "cancelled") return "warning" as const;
+  if (
+    phase === "duplicate" ||
+    phase === "cancelled" ||
+    phase === "read_failed"
+  )
+    return "warning" as const;
   return "accent" as const;
+}
+
+function pdfProblem(
+  record: PdfRecord,
+  preview: boolean | undefined,
+): string | null {
+  if (record.removed_at) return "Đã gỡ";
+  if (record.invalidated_at) return "Tệp này không còn mở được. Tải lại CV.";
+  if (!viewablePdf(record)) return "Đang kiểm tra tệp, chưa mở được.";
+  if (!record.integrity_verified_at) return "Tệp chưa được kiểm tra.";
+  if (preview === false) return "Tệp này không còn mở được. Tải lại CV.";
+  if (record.parser_state === "unreadable")
+    return "Không đọc được chữ trong CV này.";
+  if (record.parser_state === "failed") return "Chưa đọc được chữ trong CV này.";
+  return null;
 }
 
 export function CandidatePdfs({
@@ -118,8 +140,8 @@ export function CandidatePdfs({
   const own = items.filter((item) => item.target.candidate_id === targetId);
   const completed = own
     .filter((item) => item.record)
-    .map((item) => item.id)
-    .join(":");
+    .map((item) => `${item.id}:${item.phase}`)
+    .join("|");
   const load = useCallback(
     async (signal: AbortSignal, after?: number) => {
       const page = await listPdfs(
@@ -314,96 +336,120 @@ export function CandidatePdfs({
           )}
           {own.length > 0 && (
             <ul className="pdf-list space-y-2.5" aria-label="Tiến độ tải lên">
-              {own.map((item) => (
-                <li
-                  key={item.id}
-                  className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
-                >
-                  <div className="pdf-row">
-                    <div className="pdf-row-details space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="pdf-file-name text-sm font-semibold text-foreground">
-                          {item.name}
-                        </strong>
-                        <Badge variant={phaseBadgeVariant(item.phase)}>
-                          {phaseLabel[item.phase]}
-                        </Badge>
-                      </div>
-                      <p
-                        role="status"
-                        className="text-xs text-muted-foreground"
-                      >
-                        {phaseLabel[item.phase]}
-                        {item.message && ` · ${item.message}`}
-                      </p>
-                    </div>
-                    <div className="pdf-actions">
-                      {["waiting", "hashing", "sending", "validating"].includes(
-                        item.phase,
-                      ) ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            queue.cancel(item.id);
-                          }}
+              {own.map((item) => {
+                const label =
+                  item.phase === "waiting" && item.record
+                    ? "Đang chờ đọc CV"
+                    : phaseLabel[item.phase];
+                return (
+                  <li
+                    key={item.id}
+                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                  >
+                    <div className="pdf-row">
+                      <div className="pdf-row-details space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="pdf-file-name text-sm font-semibold text-foreground">
+                            {item.name}
+                          </strong>
+                          <Badge variant={phaseBadgeVariant(item.phase)}>
+                            {label}
+                          </Badge>
+                        </div>
+                        <p
+                          role="status"
+                          className="text-xs text-muted-foreground"
                         >
-                          Dừng gửi
-                        </Button>
-                      ) : (
-                        <>
-                          {item.file &&
-                            canWrite &&
-                            item.target.revision === revision &&
-                            ["failed", "cancelled"].includes(item.phase) && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  queue.retry(item.id);
-                                }}
-                              >
-                                Thử lại
-                              </Button>
-                            )}
-                          {item.phase === "duplicate" &&
-                            canWrite &&
-                            item.target.revision === revision && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  queue.retry(item.id, true);
-                                }}
-                              >
-                                Lưu thêm phiên bản
-                              </Button>
-                            )}
+                          {item.phase === "read_failed" && item.message
+                            ? item.message
+                            : item.message
+                              ? `${label} · ${item.message}`
+                              : label}
+                        </p>
+                      </div>
+                      <div className="pdf-actions">
+                        {["waiting", "hashing", "sending", "validating"].includes(
+                          item.phase,
+                        ) && !item.record ? (
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             onClick={() => {
-                              queue.dismiss(item.id);
+                              queue.cancel(item.id);
                             }}
                           >
-                            Ẩn tiến độ
+                            Dừng gửi
                           </Button>
-                        </>
-                      )}
+                        ) : item.phase === "reading" ||
+                          (item.phase === "waiting" && item.record) ? null : (
+                          <>
+                            {item.phase === "read_failed" &&
+                              item.record &&
+                              canWrite &&
+                              item.target.revision === revision && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id);
+                                  }}
+                                >
+                                  Đọc lại
+                                </Button>
+                              )}
+                            {item.file &&
+                              canWrite &&
+                              item.target.revision === revision &&
+                              ["failed", "cancelled"].includes(item.phase) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id);
+                                  }}
+                                >
+                                  Thử lại
+                                </Button>
+                              )}
+                            {item.phase === "duplicate" &&
+                              canWrite &&
+                              item.target.revision === revision && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    queue.retry(item.id, true);
+                                  }}
+                                >
+                                  Vẫn lưu tệp này
+                                </Button>
+                              )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                queue.dismiss(item.id);
+                              }}
+                            >
+                              Ẩn tiến độ
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {["sending", "validating"].includes(item.phase) && (
-                    <Progress
-                      value={
-                        item.loaded > 0
-                          ? Math.floor((item.loaded / item.size) * 100)
-                          : null
-                      }
-                      aria-label={`Máy chủ đã nhận ${item.name}`}
-                    />
-                  )}
-                </li>
-              ))}
+                    {["sending", "validating"].includes(item.phase) && (
+                      <Progress
+                        value={
+                          item.loaded > 0
+                            ? Math.floor((item.loaded / item.size) * 100)
+                            : null
+                        }
+                        aria-label={`Máy chủ đã nhận ${item.name}`}
+                      />
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {!loading && !records.length && (
@@ -420,10 +466,13 @@ export function CandidatePdfs({
                 const preview =
                   previews[`${record.id}:${String(record.revision)}`];
                 const viewable = viewablePdf(record);
+                const problem = pdfProblem(record, preview);
+                const multipleVersions =
+                  records.length >= 2 || nextAfter !== null;
                 return (
                   <li
                     key={record.id}
-                    className="space-y-2.5 rounded-[var(--radius)] border border-border bg-muted/35 p-3.5"
+                    className="space-y-2 rounded-[var(--radius)] border border-border bg-muted/35 p-3.5"
                   >
                     <div className="pdf-row">
                       <div className="pdf-row-details space-y-0.5">
@@ -431,9 +480,8 @@ export function CandidatePdfs({
                           {record.file_name}
                         </strong>
                         <p className="text-xs text-muted-foreground">
-                          Phiên bản {record.version_number} ·{" "}
-                          {record.page_count} trang · Nguồn tải lên của nhân
-                          viên
+                          {record.page_count} trang
+                          {multipleVersions && ` · bản ${record.version_number}`}
                         </p>
                       </div>
                       <div className="pdf-actions">
@@ -447,7 +495,7 @@ export function CandidatePdfs({
                             }}
                           >
                             <IconEye className="size-4" aria-hidden="true" />
-                            Xem PDF
+                            Xem CV
                           </Button>
                         )}
                         {canWrite && !record.invalidated_at && (
@@ -467,32 +515,17 @@ export function CandidatePdfs({
                         )}
                       </div>
                     </div>
-                    <ul className="pdf-checklist" aria-label="Kiểm tra đầu vào">
-                      <li>Đã tải xong</li>
-                      <li>
-                        {record.integrity_verified_at
-                          ? "Đã kiểm tra toàn vẹn"
-                          : "Chưa kiểm tra toàn vẹn"}
-                      </li>
-                      <li>
-                        {record.removed_at
-                          ? "Đã gỡ"
-                          : record.invalidated_at
-                            ? "Tệp không còn khả dụng"
-                            : viewable
-                              ? preview === true
-                                ? "Đã mở xem trước"
-                                : preview === false
-                                  ? "Xem trước không khả dụng"
-                                  : "Chưa mở xem trước"
-                              : "Đang cách ly"}
-                      </li>
-                      {viewable && (
-                        <li>
-                          Mở “Xem PDF” để trích xuất và duyệt dữ kiện trong CV
-                        </li>
-                      )}
-                    </ul>
+                    {problem && (
+                      <p
+                        className={
+                          record.removed_at
+                            ? "text-xs text-muted-foreground"
+                            : "text-xs font-medium text-destructive"
+                        }
+                      >
+                        {problem}
+                      </p>
+                    )}
                   </li>
                 );
               })}

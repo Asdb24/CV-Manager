@@ -424,7 +424,7 @@ def test_write_assessment_422_explains_evidence_limit() -> None:
     config = load_settings(root / "infra/config/test.json", Profile.TEST, Component.API)
     cited = [str(uuid4()) for _ in range(EVIDENCE_PER_CRITERION_MAX + 1)]
     expected_message = (
-        f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} dữ kiện làm căn cứ."
+        f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng."
     )
     with TestClient(create_app(config)) as client:
         response = client.post(
