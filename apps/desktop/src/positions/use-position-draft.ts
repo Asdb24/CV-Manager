@@ -40,6 +40,19 @@ function prepareCopiedDefinition(
   };
 }
 
+function keepPresentWarnings(
+  reviewed: readonly string[],
+  report: Quality | null,
+): string[] {
+  if (!report) return [];
+  const valid = new Set(
+    report.issues
+      .filter((issue) => issue.severity === "warning")
+      .map((issue) => issue.id),
+  );
+  return reviewed.filter((id) => valid.has(id));
+}
+
 export function usePositionDraft({
   session,
   authority,
@@ -92,8 +105,19 @@ export function usePositionDraft({
   const [rubricFormSerial, setRubricFormSerial] = useState(
     initial?.rubricFormSerial ?? 0,
   );
-  const [report, setReport] = useState<Quality | null>(initial?.report ?? null);
-  const [reviewed, setReviewed] = useState<string[]>(initial?.reviewed ?? []);
+  const [report, setReportState] = useState<Quality | null>(
+    initial?.report ?? null,
+  );
+  const [reviewed, setReviewed] = useState<string[]>(() =>
+    keepPresentWarnings(initial?.reviewed ?? [], initial?.report ?? null),
+  );
+  const setReport = useCallback((next: Quality | null) => {
+    setReportState(next);
+    setReviewed((old) => {
+      const kept = keepPresentWarnings(old, next);
+      return kept.length === old.length ? old : kept;
+    });
+  }, []);
   const [rubricEditor, setRubricEditor] = useState(
     initial?.rubricEditor ?? false,
   );
@@ -130,9 +154,10 @@ export function usePositionDraft({
     definitionStart !== null && equalContent(definition, definitionStart);
   const rubricDirty =
     rubricEditor && ((!rubricSaved && !rubricAtStart) || reviewed.length > 0);
+  const jdDirty = jdEntered && !jdSaved;
   const dirty =
     (!!title && title !== position?.title) ||
-    (jdEntered && !jdSaved) ||
+    jdDirty ||
     (sourceEntered && !sourceSaved) ||
     rubricDirty;
 
@@ -200,7 +225,7 @@ export function usePositionDraft({
     setDefinitionBase(null);
     setDefinitionStart(null);
     setCopiedFromJd(null);
-    setReport(null);
+    setReportState(null);
     setReviewed([]);
   }, []);
 
@@ -259,7 +284,7 @@ export function usePositionDraft({
       setCopiedFromJd(copiedFrom);
       setAiDraft(nextAiDraft);
       setDefinitionBase(rubrics.at(-1)?.id ?? null);
-      setReport(nextReport);
+      setReportState(nextReport);
       setReviewed([]);
       setRubricFormSerial((value) => value + 1);
       setRubricEditor(true);
@@ -349,6 +374,7 @@ export function usePositionDraft({
     rubricEditor,
     aiDraft,
     setAiDraft,
+    jdDirty,
     dirty,
     dirtyRef,
     aiDraftRef,

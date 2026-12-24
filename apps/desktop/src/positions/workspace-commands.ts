@@ -13,6 +13,7 @@ import {
   type RubricWrite,
   type SourceWrite,
 } from "@cv/api-client/position";
+import { decimalInput } from "./exact-decimal";
 import {
   read,
   type SourceDraft,
@@ -298,6 +299,28 @@ export function saveSourceCommand(
   };
 }
 
+function normalizeRubricDecimals(definition: Definition): Definition {
+  const copy = structuredClone(definition);
+  for (const criterion of copy.criteria) {
+    criterion.weight = decimalInput(criterion.weight);
+    for (const level of criterion.levels) {
+      if (level.duration) {
+        level.duration.lower = decimalInput(level.duration.lower);
+        if (level.duration.upper !== null) {
+          level.duration.upper = decimalInput(level.duration.upper);
+        }
+      }
+    }
+  }
+  if (copy.policy) {
+    for (const interval of copy.policy.intervals) {
+      interval.lower = decimalInput(interval.lower);
+      interval.upper = decimalInput(interval.upper);
+    }
+  }
+  return copy;
+}
+
 export function saveRubricCommand(
   session: MemorySessionState,
   companyId: string,
@@ -313,7 +336,7 @@ export function saveRubricCommand(
     expected_revision: position.revision,
     previous_id: params.previousId,
     status: params.status,
-    definition: structuredClone(params.definition),
+    definition: normalizeRubricDecimals(params.definition),
     reviewed_warnings: [...params.reviewedWarnings],
   };
   return async (key) => {

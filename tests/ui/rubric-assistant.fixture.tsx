@@ -7,10 +7,10 @@ import type {
   Definition,
   JD,
   JobSource,
+  Quality,
 } from "../../packages/api-client/src/position";
 import { RubricAssistant } from "../../apps/desktop/src/positions/rubric-assistant";
-import { RubricForm } from "../../apps/desktop/src/positions/rubric-form";
-import { useRubricRows } from "../../apps/desktop/src/positions/use-rubric-rows";
+import { RubricEditorBlock } from "../../apps/desktop/src/positions/rubric-panel";
 
 // Explicit synthetic component fixtures, never production settings/defaults. The API origin
 // is answered by the spec (page.route); nothing reaches a server.
@@ -86,36 +86,11 @@ declare global {
   }
 }
 
-function FormHarness({
-  draft,
-  definition,
-  onChange,
-}: {
-  draft: Definition;
-  definition: Definition;
-  onChange: (next: Definition) => void;
-}) {
-  const rows = useRubricRows(definition.criteria.length);
-  return (
-    <RubricForm
-      value={definition}
-      change={onChange}
-      jds={jds}
-      sources={sources}
-      currentJdId={jds[0]?.id ?? null}
-      bounds={bounds}
-      disabled={false}
-      initialDefinition={draft}
-      rows={rows}
-      copiedFromJd={null}
-      aiWeights={draft.criteria.map((criterion) => criterion.weight)}
-    />
-  );
-}
-
 function Harness() {
   const [definition, setDefinition] = useState<Definition>(blank);
   const [draft, setDraft] = useState<Definition | null>(null);
+  const [report, setReport] = useState<Quality | null>(null);
+  const [reviewed, setReviewed] = useState<string[]>([]);
   const [serial, setSerial] = useState(0);
   return (
     <UIProvider appearance="reference">
@@ -127,18 +102,41 @@ function Harness() {
         sources={sources}
         defaultJdId={jds[0]?.id ?? ""}
         disabled={false}
-        onApply={(next) => {
+        onApply={(next, result) => {
           setDraft(next);
           setDefinition(structuredClone(next));
+          setReport(result.quality);
+          setReviewed([]);
           setSerial((value) => value + 1);
         }}
       />
       {draft && (
-        <FormHarness
+        <RubricEditorBlock
           key={serial}
-          draft={draft}
+          aiDraft={draft}
           definition={definition}
-          onChange={setDefinition}
+          copiedFromJd={null}
+          jds={jds}
+          sources={sources}
+          currentJdId={jds[0]?.id ?? null}
+          bounds={bounds}
+          disabled={false}
+          conflict={false}
+          report={report}
+          reviewed={reviewed}
+          onDefinitionChange={setDefinition}
+          onToggleReviewed={(ids, checked) => {
+            setReviewed((old) => {
+              if (checked) {
+                const next = new Set(old);
+                for (const id of ids) next.add(id);
+                return [...next];
+              }
+              const remove = new Set(ids);
+              return old.filter((id) => !remove.has(id));
+            });
+          }}
+          onSave={() => {}}
         />
       )}
     </UIProvider>

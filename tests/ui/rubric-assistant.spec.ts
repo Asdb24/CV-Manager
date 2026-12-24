@@ -196,6 +196,12 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   });
   const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
   await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("combobox", { name: "JD cho trợ lý đọc" }),
+  ).toHaveCount(0);
+  await expect(
+    panel.getByText("Trợ lý đọc JD bản 1 (đang dùng).", { exact: true }),
+  ).toBeVisible();
   const send = panel.getByRole("button", { name: "Gửi cho AI soạn" });
   await expect(send).toBeDisabled();
   await panel
@@ -230,9 +236,11 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   await expect(
     form.getByText("Bản nháp do AI đề xuất — cần duyệt"),
   ).toBeVisible();
-  await expect(
-    form.getByText("Trọng số do AI gợi ý, khách hàng chưa xác nhận."),
-  ).toBeVisible();
+  const aiWeightsLine = form.getByText(
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    { exact: true },
+  );
+  await expect(aiWeightsLine).toBeVisible();
   await expect(form.getByLabel("Tên tiêu chí").first()).toHaveValue(
     "Lập trình Python",
   );
@@ -241,6 +249,25 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   await expect(form.getByLabel("Trọng số (%)", { exact: true })).toHaveValue(
     "30",
   );
+  const quality = page.getByRole("region", {
+    name: "Kiểm tra chất lượng",
+    exact: true,
+  });
+  await expect(quality.getByRole("checkbox")).toHaveCount(1);
+  await expect(
+    quality.getByRole("checkbox", {
+      name: "Tôi đã đọc và kiểm tra nội dung của 3 tiêu chí.",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await form
+    .getByRole("button", { name: "Dùng mức quan trọng", exact: true })
+    .click();
+  await form
+    .getByRole("combobox", { name: "Mức quan trọng", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Rất quan trọng", exact: true }).click();
+  await expect(aiWeightsLine).toHaveCount(0);
 
   // A follow-up continues the finished draft.
   await panel.getByRole("textbox").fill("Thêm tiêu chí tiếng Anh.");
@@ -302,5 +329,49 @@ test("a refused status read ends the wait instead of asking forever", async ({
   // Two more poll intervals: no further read.
   await page.waitForTimeout(6_500);
   expect(draftReads()).toHaveLength(reads);
+  expect(errors).toEqual([]);
+});
+
+test("changing one importance removes the AI suggested-weights note on an importance-mode draft", async ({
+  page,
+}) => {
+  const importanceDefinition: Definition = {
+    ...definition,
+    criteria: [
+      criterion("lap_trinh_python", "Lập trình Python", "50"),
+      criterion("sql", "SQL", "33"),
+      criterion("docker", "Docker", "17"),
+    ],
+  };
+  const importanceCompleted: RubricDraftState = {
+    ...completed,
+    result: completed.result
+      ? { ...completed.result, definition: importanceDefinition }
+      : null,
+  };
+  const { errors } = await mount(page, (route, request) => {
+    if (request.method === "POST" && request.path === DRAFTS) {
+      return json(route, 202, { draft_id: FIRST });
+    }
+    if (request.path === `${DRAFTS}/${FIRST}`) {
+      return json(route, 200, importanceCompleted);
+    }
+    return json(route, 404, { code: "NOT_FOUND", message: "SYNTHETIC" });
+  });
+  const panel = page.getByRole("region", { name: "Trợ lý soạn bộ tiêu chí" });
+  await panel.getByRole("textbox").fill("Cần Python, SQL, Docker.");
+  await panel.getByRole("button", { name: "Gửi cho AI soạn" }).click();
+  await panel.getByRole("button", { name: "Đưa vào biểu mẫu" }).click();
+  const form = page.getByRole("group", { name: "Bộ tiêu chí đánh giá" });
+  const aiWeightsLine = form.getByText(
+    "Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu khách hàng nêu khác.",
+    { exact: true },
+  );
+  await expect(aiWeightsLine).toBeVisible();
+  await form
+    .getByRole("combobox", { name: "Mức quan trọng", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Quan trọng", exact: true }).click();
+  await expect(aiWeightsLine).toHaveCount(0);
   expect(errors).toEqual([]);
 });

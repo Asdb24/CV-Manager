@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import type {
   Bounds,
   Definition,
@@ -12,8 +12,14 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp, recommendationLabel } from "../format";
+import { decimalInput } from "./exact-decimal";
+import { qualityErrors, qualityWarnings } from "./quality";
+import { RubricBar } from "./rubric-bar";
 import { RubricForm } from "./rubric-form";
-import { qualityErrors, qualityText } from "./quality";
+import { policySentence, type Cutoffs } from "./rubric-policy";
+import { initialCutoffs } from "./rubric-policy-editor";
+import { rubricProblems } from "./rubric-problems";
+import { weightTotal } from "./rubric-weights";
 import { useRubricRows } from "./use-rubric-rows";
 
 export function RubricHistoryDetails({
@@ -233,36 +239,42 @@ export function RubricHistoryDetails({
                     <h5 className="m-0 text-sm font-semibold text-foreground">
                       Chính sách khuyến nghị đã lưu
                     </h5>
-                    <ol className="m-0 grid list-disc gap-1 pl-5 text-sm text-foreground">
-                      {rubric.definition.policy.intervals.map((interval) => (
-                        <li
-                          key={`${interval.lower_closed ? "[" : "("}${interval.lower};${interval.upper}${interval.upper_closed ? "]" : ")"}`}
-                        >
-                          <span className="font-mono tabular-nums">
-                            {interval.lower_closed ? "[" : "("}
-                            {interval.lower}; {interval.upper}
-                            {interval.upper_closed ? "]" : ")"}
-                          </span>
-                          : {recommendationLabel(interval.recommendation)}.
-                        </li>
-                      ))}
-                    </ol>
-                    <p className="m-0 text-xs text-muted-foreground">
-                      Khi không đạt điều kiện bắt buộc:{" "}
-                      {rubric.definition.policy.mandatory_fail === "loai"
-                        ? "loại"
-                        : "xem xét"}
-                      .
+                    <p className="m-0 text-sm text-foreground">
+                      {policySentence(rubric.definition.policy)}
                     </p>
                     <p className="m-0 text-xs text-muted-foreground">
                       Thiếu chính sách hoặc chưa rõ bằng chứng có trọng số /
                       điều kiện bắt buộc: chờ xác minh.
                     </p>
-                    <p className="m-0 text-xs text-muted-foreground">
-                      {rubric.definition.policy.precedence
-                        ? "Thứ tự đã khai báo: thiếu chính sách → chưa rõ bằng chứng → không đạt điều kiện bắt buộc → khoảng điểm chính xác."
-                        : "Phiên bản phát triển này chưa khai báo thứ tự xử lý; cần soạn phiên bản mới trước khi duyệt lại."}
-                    </p>
+                    <details className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                      <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        Chi tiết kỹ thuật
+                      </summary>
+                      <div className="mt-2 grid gap-1.5">
+                        <ol className="m-0 grid list-disc gap-1 pl-5 text-xs text-foreground">
+                          {rubric.definition.policy.intervals.map(
+                            (interval) => (
+                              <li
+                                key={`${interval.lower_closed ? "[" : "("}${interval.lower};${interval.upper}${interval.upper_closed ? "]" : ")"}`}
+                              >
+                                <span className="font-mono tabular-nums">
+                                  {interval.lower_closed ? "[" : "("}
+                                  {interval.lower}; {interval.upper}
+                                  {interval.upper_closed ? "]" : ")"}
+                                </span>
+                                : {recommendationLabel(interval.recommendation)}
+                                .
+                              </li>
+                            ),
+                          )}
+                        </ol>
+                        <p className="m-0">
+                          {rubric.definition.policy.precedence
+                            ? "Thứ tự đã khai báo: thiếu chính sách → chưa rõ bằng chứng → không đạt điều kiện bắt buộc → khoảng điểm chính xác."
+                            : "Phiên bản phát triển này chưa khai báo thứ tự xử lý; cần soạn phiên bản mới trước khi duyệt lại."}
+                        </p>
+                      </div>
+                    </details>
                   </section>
                 ) : (
                   <p className="m-0 text-sm text-muted-foreground">
@@ -314,7 +326,7 @@ export function rubricApprovalBlocker(
       .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
       .map(
         (jd) =>
-          `JD bản ${String(jd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, rồi bấm “Dùng JD bản … đang dùng” ở đầu biểu mẫu này.`,
+          `JD bản ${String(jd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.`,
       ),
     ...sources
       .filter((source) => cited.has(source.id) && source.status !== "approved")
@@ -338,6 +350,9 @@ export function RubricEditorBlock({
   conflict,
   report,
   reviewed,
+  lastResult = null,
+  editorHeadingRef,
+  checksHeadingRef,
   onDefinitionChange,
   onToggleReviewed,
   onSave,
@@ -353,19 +368,83 @@ export function RubricEditorBlock({
   conflict: boolean;
   report: Quality | null;
   reviewed: string[];
+  lastResult?: string | null | undefined;
+  editorHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
+  checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onDefinitionChange: (next: Definition) => void;
-  onToggleReviewed: (issueId: string, checked: boolean) => void;
+  onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
   const rows = useRubricRows(definition.criteria.length);
+  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(() =>
+    initialCutoffs(definition.policy),
+  );
+  const criterionFirstInputs = useRef(new Map<string, HTMLInputElement>());
+  const pendingFocusRowId = useRef<string | null>(null);
+
+  const registerFirstInput = useCallback(
+    (rowId: string, node: HTMLInputElement | null) => {
+      if (node) criterionFirstInputs.current.set(rowId, node);
+      else criterionFirstInputs.current.delete(rowId);
+    },
+    [],
+  );
+
+  const openAndFocusCriterion = useCallback(
+    (index: number) => {
+      const rowId = rows.ids[index];
+      if (!rowId) return;
+      if (rows.openId === rowId) {
+        criterionFirstInputs.current.get(rowId)?.focus();
+        return;
+      }
+      pendingFocusRowId.current = rowId;
+      rows.open(rowId);
+    },
+    [rows],
+  );
+
+  useEffect(() => {
+    const target = pendingFocusRowId.current;
+    if (target === null || rows.openId !== target) return;
+    pendingFocusRowId.current = null;
+    criterionFirstInputs.current.get(target)?.focus();
+  }, [rows.openId]);
+
   const aiWeights = aiDraft
     ? aiDraft.criteria.map((criterion) => criterion.weight)
     : null;
-  const approvalBlocker = rubricApprovalBlocker(definition, jds, sources);
+  const problems = rubricProblems(definition, bounds, cutoffs);
+  const normalizedTotal = weightTotal(
+    definition.criteria.map((criterion) => ({
+      ...criterion,
+      weight: decimalInput(criterion.weight),
+    })),
+    bounds.decimal_characters,
+  );
+  const draftBlocker = rubricApprovalBlocker(definition, jds, sources);
+  const totalBlocker =
+    normalizedTotal !== null && normalizedTotal !== "100"
+      ? "Tổng trọng số phải đúng 100 để duyệt."
+      : null;
+  const approvalBlocker =
+    [draftBlocker, totalBlocker]
+      .filter((item): item is string => item !== null)
+      .join(" ") || null;
+
+  const warningGroups = report ? qualityWarnings(report.issues, definition) : [];
 
   return (
     <div className="grid min-w-0 gap-4">
+      <h4
+        ref={editorHeadingRef}
+        tabIndex={-1}
+        className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        Soạn bộ tiêu chí
+      </h4>
+
       <RubricForm
         initialDefinition={aiDraft}
         value={definition}
@@ -378,14 +457,63 @@ export function RubricEditorBlock({
         rows={rows}
         copiedFromJd={copiedFromJd}
         aiWeights={aiWeights}
+        cutoffs={cutoffs}
+        onCutoffsChange={setCutoffs}
+        registerFirstInput={registerFirstInput}
       />
+
+      {problems.length > 0 && (
+        <section
+          aria-label="Cần sửa trước khi lưu"
+          className="grid gap-2 rounded-[var(--radius-card,0.75rem)] border border-destructive/35 bg-destructive-soft/40 p-4"
+        >
+          {problems.map((problem, index) => {
+            const criterionIndex = problem.criterion;
+            const criterion =
+              criterionIndex !== null
+                ? definition.criteria[criterionIndex]
+                : undefined;
+            const name =
+              criterionIndex !== null
+                ? criterion?.title.trim() ||
+                  `tiêu chí ${String(criterionIndex + 1)}`
+                : "";
+            return (
+              <div
+                key={`${String(index)}-${problem.text}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+              >
+                <p role="alert" className="m-0">
+                  {problem.text}
+                </p>
+                {criterionIndex !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      openAndFocusCriterion(criterionIndex);
+                    }}
+                  >
+                    Mở tiêu chí “{name}”
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       {report && (
         <section
           aria-label="Kiểm tra chất lượng"
           className="grid gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
         >
-          <h4 className="m-0 text-sm font-semibold text-foreground">
+          <h4
+            ref={checksHeadingRef}
+            tabIndex={-1}
+            className="m-0 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             Kết quả kiểm tra từ máy chủ
           </h4>
           <p className="m-0 text-sm text-muted-foreground">
@@ -396,78 +524,104 @@ export function RubricEditorBlock({
             . Kết quả không xác nhận chất lượng AI.
           </p>
           <div className="grid gap-2">
-            {qualityErrors(report.issues, definition).map(({ code, text }) => (
-              <p
-                key={code}
-                role="alert"
-                className="m-0 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-              >
-                {text}
-              </p>
-            ))}
-            {report.issues
-              .filter((issue) => issue.severity === "warning")
-              .map((issue) => {
-                const checkId = `${idPrefix}-warn-${issue.id}`;
+            {qualityErrors(report.issues, definition).map(
+              ({ code, text, keys }) => {
+                const targets = keys.flatMap((key) => {
+                  const index = definition.criteria.findIndex(
+                    (criterion) => criterion.key === key,
+                  );
+                  if (index < 0) return [];
+                  const name = definition.criteria[index]?.title.trim() || key;
+                  return [{ key, index, name }];
+                });
                 return (
                   <div
-                    key={issue.id}
-                    className="flex items-start gap-2.5 rounded-[var(--radius,0.5rem)] border border-warning/40 bg-warning-soft/50 p-3"
+                    key={code}
+                    className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
                   >
+                    <p role="alert" className="m-0">
+                      {text}
+                    </p>
+                    {targets.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {targets.map(({ key, index, name }) => (
+                          <Button
+                            key={key}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              openAndFocusCriterion(index);
+                            }}
+                          >
+                            Mở tiêu chí “{name}”
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              },
+            )}
+            {warningGroups.map((group) => {
+              const checkId = `${idPrefix}-warn-${group.code}`;
+              const checked =
+                group.ids.length > 0 &&
+                group.ids.every((id) => reviewed.includes(id));
+              const unseenNames = group.keys.flatMap((key) => {
+                const index = definition.criteria.findIndex(
+                  (criterion) => criterion.key === key,
+                );
+                if (index < 0) return [];
+                const rowId = rows.ids[index];
+                if (rowId !== undefined && rows.isSeen(rowId)) return [];
+                return [definition.criteria[index]?.title.trim() || key];
+              });
+              return (
+                <div
+                  key={group.code}
+                  className="grid gap-1.5 rounded-[var(--radius,0.5rem)] border border-warning/40 bg-warning-soft/50 p-3"
+                >
+                  <div className="flex items-start gap-2.5">
                     <Checkbox
                       id={checkId}
                       disabled={disabled}
-                      checked={reviewed.includes(issue.id)}
-                      onCheckedChange={(checked) => {
-                        onToggleReviewed(issue.id, checked === true);
+                      checked={checked}
+                      onCheckedChange={(next) => {
+                        onToggleReviewed(group.ids, next === true);
                       }}
                     />
-                    <Label
-                      htmlFor={checkId}
-                      className="cursor-pointer text-sm font-medium text-foreground"
-                    >
-                      {qualityText([issue], definition)}
-                    </Label>
+                    <div className="grid gap-1">
+                      <Label
+                        htmlFor={checkId}
+                        className="cursor-pointer text-sm font-medium text-foreground"
+                      >
+                        {group.text}
+                      </Label>
+                      {unseenNames.length > 0 && (
+                        <p className="m-0 text-xs text-muted-foreground">
+                          Chưa xem: {unseenNames.join("; ")}.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                );
-              })}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || conflict}
-          onClick={() => {
-            onSave("draft");
-          }}
-        >
-          Lưu nháp bộ tiêu chí
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          disabled={disabled || conflict || approvalBlocker !== null}
-          aria-describedby={
-            approvalBlocker ? `${idPrefix}-approve-blocker` : undefined
-          }
-          onClick={() => {
-            onSave("approved");
-          }}
-        >
-          Duyệt bộ tiêu chí mới
-        </Button>
-        {approvalBlocker && (
-          <p
-            id={`${idPrefix}-approve-blocker`}
-            className="m-0 text-sm text-muted-foreground"
-          >
-            {approvalBlocker}
-          </p>
-        )}
-      </div>
+      <RubricBar
+        total={normalizedTotal}
+        policy={definition.policy}
+        disabled={disabled}
+        conflict={conflict}
+        hasProblems={problems.length > 0}
+        approvalBlocker={approvalBlocker}
+        lastResult={lastResult}
+        onSave={onSave}
+      />
     </div>
   );
 }

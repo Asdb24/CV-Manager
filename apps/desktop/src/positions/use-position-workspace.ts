@@ -22,6 +22,7 @@ import { usePositionDraft } from "./use-position-draft";
 import { usePositionFocus } from "./use-position-focus";
 import { usePositionOpenRequest } from "./use-position-open-request";
 import { usePositionQuickHandoff } from "./use-position-quick-handoff";
+import type { PositionTab } from "./use-position-tab";
 import {
   archivePositionCommand,
   fetchMoreJdHistory,
@@ -110,6 +111,10 @@ export function usePositionWorkspace({
   const [renameOpen, setRenameOpen] = useState(false);
   const [restoreAsked, setRestoreAsked] = useState(false);
   const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
+  const [requestedTab, setRequestedTab] = useState<PositionTab | null>(null);
+  const [jdSaveSerial, setJdSaveSerial] = useState(0);
+  const [jdOpenSerial, setJdOpenSerial] = useState(0);
+  const [checksFocusSerial, setChecksFocusSerial] = useState(0);
 
   const quickTriggerRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -121,6 +126,8 @@ export function usePositionWorkspace({
   const focusSelectedHeadingRef = useRef(false);
   const currentRubricHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusCurrentRubricRef = useRef(false);
+  const rubricChecksHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusRubricChecksRef = useRef(false);
   const view = useRef(0);
 
   const draft = usePositionDraft({
@@ -186,6 +193,15 @@ export function usePositionWorkspace({
     setRestoreAsked(false);
   }, [draft.setRestoreConflict]);
 
+  const handleJdSaved = useCallback(() => {
+    setJdSaveSerial((value) => value + 1);
+  }, []);
+
+  const handleFocusRubricChecks = useCallback(() => {
+    focusRubricChecksRef.current = true;
+    setChecksFocusSerial((value) => value + 1);
+  }, []);
+
   const runner = usePositionCommandRunner({
     session,
     authority,
@@ -200,8 +216,10 @@ export function usePositionWorkspace({
     writeAllowedRef: writeAllowed,
     restoredRef: restored,
     onPositionSaved: setPosition,
+    onJdSaved: handleJdSaved,
     onSourceSaved: handleSourceSaved,
     onRubricSaved: handleRubricSaved,
+    onFocusRubricChecks: handleFocusRubricChecks,
     onClearCommandUi: handleClearCommandUi,
     onSetReport: draft.setReport,
     onSetConflict: draft.setConflict,
@@ -221,6 +239,7 @@ export function usePositionWorkspace({
     setPosition(null);
     draft.resetDrafts();
     focusCurrentRubricRef.current = false;
+    focusRubricChecksRef.current = false;
     setRestoredResult(null);
     setArchiveDialogOpen(false);
     setRenameOpen(false);
@@ -254,6 +273,7 @@ export function usePositionWorkspace({
         return false;
       }
       setSelected(id);
+      setRequestedTab(null);
       resetEditorState();
       setSuccess("");
       return true;
@@ -324,12 +344,14 @@ export function usePositionWorkspace({
     dirty: draft.dirty || draft.aiDraft !== null,
     restoredRef: restored,
     focusSelectedHeadingRef,
-    onOpen: (id) => {
+    onOpen: (id, tab) => {
       resetEditorState();
       resetStatusBanners();
       setDeferredQuickNotice(null);
+      setRequestedTab(tab);
       setSelected(id);
     },
+    onSelectTab: setRequestedTab,
     onRefresh: refresh,
   });
 
@@ -431,21 +453,16 @@ export function usePositionWorkspace({
     selected,
     position,
     loading,
+    rubricEditor: draft.rubricEditor,
+    report: draft.report,
+    checksFocusSerial,
     workspaceRootRef,
     focusSelectedHeadingRef,
+    currentRubricHeadingRef,
+    focusCurrentRubricRef,
+    rubricChecksHeadingRef,
+    focusRubricChecksRef,
   });
-
-  useEffect(() => {
-    if (
-      draft.rubricEditor ||
-      !focusCurrentRubricRef.current ||
-      !currentRubricHeadingRef.current
-    ) {
-      return;
-    }
-    focusCurrentRubricRef.current = false;
-    currentRubricHeadingRef.current.focus();
-  }, [draft.rubricEditor, position]);
 
   async function more(kind: "jd" | "source" | "rubric") {
     if (!selected || loading || runner.busy || runner.uncertain) return;
@@ -520,6 +537,18 @@ export function usePositionWorkspace({
     archived ||
     !!position?.archived_at;
 
+  const saveJd = (status: "draft" | "approved") => {
+    if (!position) return;
+    void runner.send(
+      saveJdCommand(session, companyId, position, {
+        content: draft.jdContent,
+        source: draft.jdSource,
+        referenceDate: draft.referenceDate,
+        status,
+      }),
+    );
+  };
+
   return {
     openRequestRefused,
     canRead,
@@ -552,6 +581,14 @@ export function usePositionWorkspace({
     setMessage,
     successMessage,
     ...draft,
+    useJd: (jd: JD) => {
+      draft.useJd(jd);
+      setJdOpenSerial((value) => value + 1);
+    },
+    requestedTab,
+    jdSaveSerial,
+    jdOpenSerial,
+    rubricChecksHeadingRef,
     archiveDialogOpen,
     setArchiveDialogOpen,
     renameOpen,
@@ -593,31 +630,14 @@ export function usePositionWorkspace({
         "restore",
       );
     },
-    saveJd: (status: "draft" | "approved") => {
-      if (!position) return;
-      void runner.send(
-        saveJdCommand(session, companyId, position, {
-          content: draft.jdContent,
-          source: draft.jdSource,
-          referenceDate: draft.referenceDate,
-          status,
-        }),
-      );
-    },
+    saveJd,
     requestSaveJd: (status: "draft" | "approved") => {
       if (!position) return;
       if (position.readiness.rubric_id) {
         setJdAsked(status);
         return;
       }
-      void runner.send(
-        saveJdCommand(session, companyId, position, {
-          content: draft.jdContent,
-          source: draft.jdSource,
-          referenceDate: draft.referenceDate,
-          status,
-        }),
-      );
+      saveJd(status);
     },
     submitSource: (status: "draft" | "approved") => {
       if (!position) return;

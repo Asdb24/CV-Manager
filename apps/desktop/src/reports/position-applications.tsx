@@ -46,8 +46,8 @@ export function PositionApplications({
       {state.kind === "ready" &&
         (state.rows.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Chưa có hồ sơ ứng tuyển nào vào vị trí này. Tạo hồ sơ ứng tuyển từ
-            trang của ứng viên.
+            Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng
+            lúc.
           </p>
         ) : (
           <>

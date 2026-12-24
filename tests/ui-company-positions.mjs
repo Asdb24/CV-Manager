@@ -156,8 +156,9 @@ test("lists two positions, clicking the second calls onOpenPosition('comp-1', 'p
     assert.ok(text.includes("Vị trí tuyển dụng"));
     assert.ok(text.includes("Mở màn Vị trí"));
     assert.ok(text.includes("Kỹ sư Backend"));
-    assert.ok(text.includes("Sẵn sàng nhận CV"));
+    assert.ok(text.includes("Nhận được CV"));
     assert.ok(text.includes("Chuyên viên Kiểm thử"));
+    assert.ok(text.includes("Chưa nhận được CV"));
     const expectedReason = positionReadinessReason(pos2.readiness);
     assert.ok(expectedReason);
     assert.ok(text.includes(expectedReason));
@@ -413,6 +414,8 @@ test("empty list and archived company stay read-only and show archived badge", a
     await view.waitFor(() => view.text().includes("Vị trí đã đóng"));
     assert.equal(requests.at(-1)?.query?.include_archived, true);
     assert.ok(view.text().includes("Đã lưu trữ"));
+    assert.equal(view.text().includes("Nhận được CV"), false);
+    assert.equal(view.text().includes("Chưa nhận được CV"), false);
     assert.equal(view.findAll((node) => node.type === "input").length, 0);
     assert.equal(view.findAll((node) => node.type === "textarea").length, 0);
     assert.equal(

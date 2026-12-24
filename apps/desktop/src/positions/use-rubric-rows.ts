@@ -4,6 +4,7 @@ interface RubricRows {
   ids: readonly string[];
   openId: string | null;
   isSeen: (id: string) => boolean;
+  open: (id: string) => void;
   toggle: (id: string) => void;
   added: () => void;
   removed: (index: number) => void;
@@ -58,6 +59,15 @@ export function useRubricRows(count: number): RubricRows {
   }
 
   const isSeen = useCallback((id: string) => state.seen.has(id), [state.seen]);
+
+  const open = useCallback((id: string) => {
+    setState((old) => {
+      if (old.openId === id && old.seen.has(id)) return old;
+      const seen = new Set(old.seen);
+      seen.add(id);
+      return { ...old, openId: id, seen };
+    });
+  }, []);
 
   const toggle = useCallback((id: string) => {
     setState((old) => {
@@ -115,6 +125,7 @@ export function useRubricRows(count: number): RubricRows {
     ids,
     openId: state.openId,
     isSeen,
+    open,
     toggle,
     added,
     removed,

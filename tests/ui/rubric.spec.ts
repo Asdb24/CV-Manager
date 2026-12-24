@@ -83,6 +83,11 @@ for (const width of [1280, 1024]) {
     await expect(
       detail.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
+    const tabs = detail.getByRole("tablist", {
+      name: "Chi tiết vị trí tuyển dụng",
+      exact: true,
+    });
+    await tabs.getByRole("tab", { name: "Mô tả", exact: true }).click();
     await expect(
       detail
         .locator("section")
@@ -95,10 +100,6 @@ for (const width of [1280, 1024]) {
         .locator("p")
         .first(),
     ).toHaveText(content);
-    const tabs = detail.getByRole("tablist", {
-      name: "Chi tiết vị trí tuyển dụng",
-      exact: true,
-    });
     await tabs.getByRole("tab", { name: "Mô tả", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(
@@ -115,7 +116,7 @@ for (const width of [1280, 1024]) {
     ).toHaveAttribute("aria-selected", "true");
     // A new position has no applications yet; the tab reads them from the report API.
     await expect(detail).toContainText(
-      "Chưa có hồ sơ ứng tuyển nào vào vị trí này.",
+      "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
     );
     await page.keyboard.press("Home");
     await expect(
@@ -718,6 +719,7 @@ for (const job of [
           "Phân tích nguyên nhân lỗi bằng log và kịch bản tái hiện có bằng chứng.",
       },
     ],
+    cutoffs: { review: "2,25", hire: "3,75" },
     boundaries: ["1", "2.25", "3.75", "5"],
   },
   {
@@ -740,6 +742,7 @@ for (const job of [
           "Đối chiếu chênh lệch số dư, truy nguyên chứng từ và nêu giới hạn bằng chứng.",
       },
     ],
+    cutoffs: { review: "2,8", hire: "4,1" },
     boundaries: ["1", "2.8", "4.1", "5"],
   },
 ] as const) {
@@ -820,7 +823,7 @@ for (const job of [
     ).toBeVisible();
     await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
     await workspace
-      .getByRole("button", { name: "Soạn bộ tiêu chí mới", exact: true })
+      .getByRole("button", { name: "Tự soạn, không dùng AI", exact: true })
       .click();
     await expect(
       workspace.getByLabel("Tên bộ tiêu chí", { exact: true }),
@@ -870,15 +873,15 @@ for (const job of [
             `${criterion.title}: mức ${String(level)}, minh chứng thực hành và phạm vi trách nhiệm ${String(level)} theo JD.`,
           );
     }
-    while (
-      await workspace
-        .getByRole("button", { name: "Bỏ khoảng 1", exact: true })
-        .count()
-    ) {
-      await workspace
-        .getByRole("button", { name: "Bỏ khoảng 1", exact: true })
-        .click();
-    }
+    await workspace
+      .getByRole("button", { name: "Đổi ngưỡng", exact: true })
+      .click();
+    await workspace
+      .getByLabel("Từ điểm này là Xem xét", { exact: true })
+      .fill(job.cutoffs.review);
+    await workspace
+      .getByLabel("Từ điểm này là Tuyển", { exact: true })
+      .fill(job.cutoffs.hire);
     await workspace
       .getByRole("combobox", {
         name: "Khi không đạt điều kiện bắt buộc",
@@ -888,63 +891,6 @@ for (const job of [
     await page
       .getByRole("option", { name: "Khuyến nghị xem xét", exact: true })
       .click();
-    const intervalEditor = workspace.getByRole("group", {
-      name: "Thêm khoảng khuyến nghị",
-      exact: true,
-    });
-    const recommendationLabels = {
-      loai: "Loại",
-      xem_xet: "Xem xét",
-      tot: "Tuyển",
-    } as const;
-    for (const [index, label] of (
-      ["loai", "xem_xet", "tot"] as const
-    ).entries()) {
-      const lower = job.boundaries[index],
-        upper = job.boundaries[index + 1];
-      if (lower === undefined || upper === undefined)
-        throw new Error("SYNTHETIC_POLICY_FIXTURE_INCOMPLETE");
-      await intervalEditor
-        .getByLabel("Cận dưới chính xác", { exact: true })
-        .fill(lower);
-      await intervalEditor
-        .getByLabel("Cận trên chính xác", { exact: true })
-        .fill(upper);
-      await intervalEditor
-        .getByRole("combobox", {
-          name: "Cận dưới có thuộc khoảng",
-          exact: true,
-        })
-        .click();
-      await page.getByRole("option", { name: "Có", exact: true }).click();
-      await intervalEditor
-        .getByRole("combobox", {
-          name: "Cận trên có thuộc khoảng",
-          exact: true,
-        })
-        .click();
-      await page
-        .getByRole("option", {
-          name: index === 2 ? "Có" : "Không",
-          exact: true,
-        })
-        .click();
-      await intervalEditor
-        .getByRole("combobox", {
-          name: "Khuyến nghị của khoảng",
-          exact: true,
-        })
-        .click();
-      await page
-        .getByRole("option", {
-          name: recommendationLabels[label],
-          exact: true,
-        })
-        .click();
-      await intervalEditor
-        .getByRole("button", { name: "Thêm khoảng", exact: true })
-        .click();
-    }
     const draftResponse = page.waitForResponse(
       (reply) =>
         reply.url().endsWith("/rubric-definitions") &&
@@ -983,10 +929,9 @@ for (const job of [
       draft.rubric.definition.criteria.map((criterion) => criterion.weight),
     ).toEqual(job.criteria.map((criterion) => criterion.weight));
     await expect(
-      workspace.getByText(
-        `Đã lưu nháp bộ tiêu chí bản ${String(draft.rubric.version)}. Bản nháp chưa dùng để chấm.`,
-        { exact: true },
-      ),
+      workspace.getByRole("status").filter({
+        hasText: `Đã lưu nháp bộ tiêu chí bản ${String(draft.rubric.version)}. Bản nháp chưa dùng để chấm.`,
+      }),
     ).toBeVisible();
     await expect(
       workspace.getByRole("button", {
@@ -1002,11 +947,13 @@ for (const job of [
       name: "Kiểm tra chất lượng",
       exact: true,
     });
-    await expect(quality.getByRole("checkbox")).toHaveCount(
-      job.criteria.length,
-    );
-    for (const checkbox of await quality.getByRole("checkbox").all())
-      await checkbox.check();
+    await expect(quality.getByRole("checkbox")).toHaveCount(1);
+    await quality
+      .getByRole("checkbox", {
+        name: `Tôi đã đọc và kiểm tra nội dung của ${String(job.criteria.length)} tiêu chí.`,
+        exact: true,
+      })
+      .check();
     const approvedResponse = page.waitForResponse(
       (reply) =>
         reply.url().endsWith("/rubric-definitions") &&
@@ -1023,6 +970,7 @@ for (const job of [
         version: number;
         engine_binding_id: null;
         execution_state: string;
+        reviewed_warnings: string[];
         quality: { approval_ready: boolean };
         definition: {
           criteria: { key: string; weight: string }[];
@@ -1035,14 +983,26 @@ for (const job of [
     expect(approved.rubric.engine_binding_id).toBeNull();
     expect(approved.rubric.execution_state).toBe("unqualified");
     expect(approved.rubric.quality.approval_ready).toBe(true);
+    expect([...approved.rubric.reviewed_warnings].sort()).toEqual(
+      draftKeys.map((key) => `SEMANTIC_REVIEW:${key}`).sort(),
+    );
     expect(
       approved.rubric.definition.criteria.map((criterion) => criterion.key),
     ).toEqual(draftKeys);
     expect(
       approved.rubric.definition.criteria.map((criterion) => criterion.weight),
     ).toEqual(job.criteria.map((criterion) => criterion.weight));
+    expect(approved.rubric.definition.policy.intervals[0]?.upper).toBe(
+      job.boundaries[1],
+    );
     expect(approved.rubric.definition.policy.intervals[1]?.lower).toBe(
       job.boundaries[1],
+    );
+    expect(approved.rubric.definition.policy.intervals[1]?.upper).toBe(
+      job.boundaries[2],
+    );
+    expect(approved.rubric.definition.policy.intervals[2]?.lower).toBe(
+      job.boundaries[2],
     );
     await expect(
       workspace.getByText("Đã duyệt bộ tiêu chí bản 2.", { exact: true }),
@@ -1713,7 +1673,7 @@ test("locked rubric form on conflict still lets staff open closed criteria and r
   await selectPosition(workspace, title);
   await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
   await workspace
-    .getByRole("button", { name: "Soạn bộ tiêu chí mới", exact: true })
+    .getByRole("button", { name: "Tự soạn, không dùng AI", exact: true })
     .click();
 
   const form = workspace.getByRole("group", {

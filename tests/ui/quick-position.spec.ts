@@ -752,6 +752,7 @@ test("case 2: 3-step create company + position + approved JD verifies payloads, 
     .getByRole("heading", { name: "Kỹ sư Backend Cao Cấp", exact: true });
   await expect(heading).toBeVisible();
   await expect(heading).toBeFocused();
+  await page.getByRole("tab", { name: "Mô tả", exact: true }).click();
   await expect(currentJd(page)).toHaveText(
     "Thiết kế API Python và tối ưu PostgreSQL.",
   );
@@ -901,6 +902,7 @@ test("case 3: JD 503 retry reuses identical Idempotency-Key without duplicate co
     jdPostsFinal[0]?.idempotencyKey,
   );
 
+  await page.getByRole("tab", { name: "Mô tả", exact: true }).click();
   await expect(currentJd(page)).toHaveText(
     "Nội dung JD đã chỉnh sửa để thử lại.",
   );
@@ -1175,10 +1177,12 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
       exact: true,
     }),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "Mô tả", exact: true }).click();
+  await expect(currentJd(page)).toHaveText("JD mới gửi sang Công ty Beta.");
+  await page.getByRole("button", { name: "Sửa JD", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
   ).toHaveValue("");
-  await expect(currentJd(page)).toHaveText("JD mới gửi sang Công ty Beta.");
   await page.getByText("JD đã lưu và lịch sử", { exact: true }).click();
   await expect(
     page.getByText("JD mới gửi sang Công ty Beta.", { exact: true }).first(),
@@ -1707,6 +1711,7 @@ test("kept progress survives leaving the company and resumes with the same keys 
   expect((jdPosts[1]?.body as { content?: string } | null)?.content).toBe(
     jdText,
   );
+  await page.getByRole("tab", { name: "Mô tả", exact: true }).click();
   await expect(currentJd(page)).toHaveText(jdText);
   expect(errors).toEqual([]);
 });

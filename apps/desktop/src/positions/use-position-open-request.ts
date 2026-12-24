@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { PositionTab } from "./use-position-tab";
 import type { DraftSnapshot, PositionOpenRequest } from "./workspace-store";
 
 /**
@@ -16,6 +17,7 @@ export function usePositionOpenRequest({
   restoredRef,
   focusSelectedHeadingRef,
   onOpen,
+  onSelectTab,
   onRefresh,
 }: {
   openRequest: PositionOpenRequest | null;
@@ -27,7 +29,8 @@ export function usePositionOpenRequest({
   dirty: boolean;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   focusSelectedHeadingRef: RefObject<boolean>;
-  onOpen: (positionId: string) => void;
+  onOpen: (positionId: string, tab: PositionTab | null) => void;
+  onSelectTab?: ((tab: PositionTab | null) => void) | undefined;
   onRefresh: () => void;
 }): boolean {
   // Its own state: a load or a settled command clears the shared message.
@@ -60,9 +63,10 @@ export function usePositionOpenRequest({
       ) {
         return;
       }
-      onOpen(openRequest.positionId);
-    } else if (!loading) {
-      onRefresh();
+      onOpen(openRequest.positionId, openRequest.tab ?? null);
+    } else {
+      if (openRequest.tab) onSelectTab?.(openRequest.tab);
+      if (!loading) onRefresh();
     }
     focusSelectedHeadingRef.current = true;
   });

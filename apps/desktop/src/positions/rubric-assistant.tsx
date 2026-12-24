@@ -20,13 +20,6 @@ import {
 } from "@cv/ui/components/ui/card";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
@@ -58,6 +51,11 @@ function failure(error: unknown): string {
       ? value.message
       : "Chưa gửi được yêu cầu. Kiểm tra quyền và kết nối.";
   return reason ? `${message} ${reason}` : message;
+}
+
+function isUnavailableError(error: unknown): boolean {
+  const value = error as { code?: unknown } | undefined;
+  return value?.code === "RUBRIC_ASSIST_UNAVAILABLE";
 }
 
 function DraftSummary({
@@ -99,6 +97,10 @@ function DraftSummary({
           </li>
         ))}
       </ul>
+      <p className="m-0 text-xs font-medium text-warning">
+        Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu nếu
+        khách hàng nêu khác.
+      </p>
       {result.notes_vi && (
         <p className="m-0 text-sm text-muted-foreground">
           Ghi chú của AI: {result.notes_vi}
@@ -145,6 +147,7 @@ export function RubricAssistant({
   defaultJdId,
   disabled,
   onApply,
+  onUnavailable,
 }: {
   session: MemorySessionState;
   companyId: string;
@@ -154,11 +157,14 @@ export function RubricAssistant({
   defaultJdId: string;
   disabled: boolean;
   onApply: (definition: Definition, result: RubricDraftResult) => void;
+  onUnavailable?: (() => void) | undefined;
 }) {
   const idPrefix = useId();
-  // Until staff pick one, the position's current description, also one written after this opened.
-  const [pickedJdId, setPickedJdId] = useState("");
-  const jdId = pickedJdId || defaultJdId;
+  // Once a conversation starts, keep its first JD until staff start a new one.
+  const [conversationJdId, setConversationJdId] = useState<string | null>(null);
+  const jdId = conversationJdId ?? defaultJdId;
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
   // Every approved source until staff say otherwise, also one approved after this opened.
   const [pickedSources, setPickedSources] = useState<Record<string, boolean>>(
     {},
@@ -227,9 +233,18 @@ export function RubricAssistant({
               turn.draftId === draftId ? { ...turn, state } : turn,
             ),
           );
+          if (
+            state.state === "failed" &&
+            state.error_code === "RUBRIC_ASSIST_UNAVAILABLE"
+          ) {
+            onUnavailableRef.current?.();
+          }
           if (state.state !== "queued" && state.state !== "running") return;
         } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
+          if (isUnavailableError(result.error)) {
+            onUnavailableRef.current?.();
+          }
           const error = failure(result.error);
           setTurns((old) =>
             old.map((turn) =>
@@ -275,6 +290,9 @@ export function RubricAssistant({
           },
         );
       if (result.data) {
+        if (conversationJdId === null) {
+          setConversationJdId(jdId);
+        }
         setTurns((old) => [
           ...old,
           {
@@ -286,6 +304,9 @@ export function RubricAssistant({
         ]);
         setText("");
       } else {
+        if (isUnavailableError(result.error)) {
+          onUnavailableRef.current?.();
+        }
         setTurns((old) => [
           ...old,
           {
@@ -311,6 +332,13 @@ export function RubricAssistant({
     }
   }
 
+  const activeJd = jds.find((jd) => jd.id === jdId);
+  const currentJd = jds.find((jd) => jd.id === defaultJdId);
+  const jdChanged =
+    conversationJdId !== null &&
+    defaultJdId !== "" &&
+    defaultJdId !== conversationJdId;
+
   return (
     <Card>
       <section aria-label="Trợ lý soạn bộ tiêu chí">
@@ -328,25 +356,28 @@ export function RubricAssistant({
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-jd`}>JD cho trợ lý đọc</Label>
-            <Select
-              value={jdId}
-              disabled={disabled || turns.length > 0}
-              onValueChange={setPickedJdId}
-            >
-              <SelectTrigger id={`${idPrefix}-jd`}>
-                <SelectValue placeholder="Chọn một bản JD" />
-              </SelectTrigger>
-              <SelectContent data-cv-screen="" position="popper">
-                {jds.map((jd) => (
-                  <SelectItem key={jd.id} value={jd.id}>
-                    JD {jd.version} (
-                    {jd.status === "approved" ? "đã duyệt" : "nháp"})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid gap-1.5 text-sm">
+            <p className="m-0 text-muted-foreground">
+              {jdId === ""
+                ? "Vị trí chưa có JD. Soạn và duyệt JD ở thẻ Mô tả trước khi dùng trợ lý."
+                : activeJd
+                  ? jdChanged
+                    ? `Trợ lý đọc JD bản ${String(activeJd.version)}.`
+                    : `Trợ lý đọc JD bản ${String(activeJd.version)} (đang dùng).`
+                  : "Trợ lý đọc JD đang dùng của vị trí."}
+            </p>
+            {jdChanged && (
+              <UiStateNotice
+                kind="info"
+                live={false}
+                className="my-0"
+                title={
+                  currentJd
+                    ? `JD đang dùng đã đổi sang bản ${String(currentJd.version)}. Bấm “Bắt đầu cuộc trao đổi mới” để trợ lý đọc bản này.`
+                    : "JD đang dùng đã đổi. Bấm “Bắt đầu cuộc trao đổi mới” để trợ lý đọc bản này."
+                }
+              />
+            )}
           </div>
 
           <fieldset
@@ -511,6 +542,7 @@ export function RubricAssistant({
               onClick={() => {
                 setTurns([]);
                 setText("");
+                setConversationJdId(null);
                 // This button is disabled once the conversation is empty: the next step is typing.
                 requirementBox.current?.focus();
               }}

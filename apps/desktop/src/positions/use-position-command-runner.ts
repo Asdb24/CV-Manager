@@ -59,8 +59,10 @@ export function usePositionCommandRunner({
   writeAllowedRef,
   restoredRef,
   onPositionSaved,
+  onJdSaved,
   onSourceSaved,
   onRubricSaved,
+  onFocusRubricChecks,
   onClearCommandUi,
   onSetReport,
   onSetConflict,
@@ -84,8 +86,10 @@ export function usePositionCommandRunner({
   writeAllowedRef: RefObject<boolean>;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
+  onJdSaved?: (() => void) | undefined;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
   onRubricSaved: (rubric: Rubric) => void;
+  onFocusRubricChecks?: (() => void) | undefined;
   onClearCommandUi: () => void;
   onSetReport: (quality: Quality | null) => void;
   onSetConflict: (isConflict: boolean) => void;
@@ -171,11 +175,17 @@ export function usePositionCommandRunner({
           store.set(scopeKey, { ...snapshot, ...patch });
         }
         onPositionSaved(patch.position);
+        if (saved.jd) {
+          onJdSaved?.();
+        }
         if (patch.sourceBase !== undefined && patch.sourceDraft) {
           onSourceSaved(patch.sourceBase, patch.sourceDraft);
         }
         if (saved.rubric) {
           onRubricSaved(saved.rubric);
+          if (saved.rubric.status === "draft") {
+            onFocusRubricChecks?.();
+          }
         }
         onClearCommandUi();
         setUncertain(false);
@@ -199,7 +209,10 @@ export function usePositionCommandRunner({
             : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
         );
         if (error instanceof RequestFailure) {
-          if (error.quality != null) onSetReport(error.quality);
+          if (error.quality != null) {
+            onSetReport(error.quality);
+            onFocusRubricChecks?.();
+          }
           onSetConflict(error.status === 409);
           if (command.kind === "restore" && error.status === 409) {
             onRestoreConflict();
@@ -213,6 +226,8 @@ export function usePositionCommandRunner({
       currentSelectedRef,
       map,
       onClearCommandUi,
+      onFocusRubricChecks,
+      onJdSaved,
       onPositionSaved,
       onRefresh,
       onRestoreConflict,

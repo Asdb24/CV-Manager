@@ -33,7 +33,9 @@ import {
   TabsTrigger,
 } from "@cv/ui/components/ui/tabs";
 import { formatDate } from "../format";
+import { positionNextStep, positionStatusBadge } from "./readiness";
 import { PositionMasterList } from "./reference-master-list";
+import { usePositionTab, type PositionTab } from "./use-position-tab";
 
 export type LivePositionDetailsProps = {
   page: PositionPage | null;
@@ -46,8 +48,10 @@ export type LivePositionDetailsProps = {
   unavailable: boolean;
   disabled: boolean;
   canWrite?: boolean;
+  canIntake?: boolean | undefined;
   companyArchived?: boolean;
   dirty?: boolean;
+  requestedTab?: PositionTab | null | undefined;
   jdPanel?: ReactNode;
   sourcesPanel?: ReactNode;
   rubricPanel?: ReactNode;
@@ -89,8 +93,10 @@ export function LivePositionDetails({
   unavailable,
   disabled,
   canWrite = false,
+  canIntake,
   companyArchived = false,
   dirty = false,
+  requestedTab = null,
   jdPanel,
   sourcesPanel,
   rubricPanel,
@@ -110,19 +116,19 @@ export function LivePositionDetails({
 }: LivePositionDetailsProps) {
   const id = useId();
   const [query, setQuery] = useState(search);
-  const [tab, setTab] = useState("description");
 
   useEffect(() => {
     setQuery(search);
   }, [search]);
 
-  useEffect(() => {
-    setTab("description");
-  }, [selected]);
-
   // The position already on screen stays mounted while it is read again or when that read
   // fails: its panels hold typed text and the assistant's exchange.
   const current = position?.id === selected ? position : null;
+  const { tab, setTab } = usePositionTab(
+    selected,
+    current?.readiness ?? null,
+    requestedTab,
+  );
   const unavailableNotice = unavailable ? (
     <UiStateNotice
       kind="error"
@@ -165,6 +171,16 @@ export function LivePositionDetails({
     rubric && rubric.definition.jd_id === current?.current_jd_id
       ? rubric
       : undefined;
+  const statusBadge = current ? positionStatusBadge(current) : null;
+  const nextStep =
+    current && !current.archived_at
+      ? positionNextStep(current.readiness)
+      : null;
+  const showNextAction =
+    current !== null &&
+    !current.archived_at &&
+    !companyArchived &&
+    (nextStep !== null ? canWrite : (canIntake ?? canWrite));
 
   function pendingText(settled: string) {
     return loading ? "Đang tải…" : settled;
@@ -301,12 +317,7 @@ export function LivePositionDetails({
                       {current.title}
                     </h2>
                     <p className="m-0 text-sm text-muted-foreground">
-                      Phiên bản{" "}
-                      <span className="font-mono tabular-nums">
-                        {current.revision}
-                      </span>
-                      . Hồ sơ ứng tuyển vào vị trí được chấm theo bộ tiêu chí đã
-                      duyệt.
+                      Hồ sơ ứng tuyển được chấm theo bộ tiêu chí đã duyệt.
                     </p>
                   </div>
 
@@ -381,45 +392,31 @@ export function LivePositionDetails({
                   </UiStateNotice>
                 )}
 
-                <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      Trạng thái
-                    </dt>
-                    <dd className="mt-1 ml-0">
-                      <Badge
-                        variant={current.archived_at ? "secondary" : "success"}
+                {statusBadge && (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Badge variant={statusBadge.variant} size="sm">
+                      {statusBadge.label}
+                    </Badge>
+                    {!current.archived_at && nextStep !== null && (
+                      <p className="m-0 text-sm text-muted-foreground">
+                        Còn: {nextStep.missing.join(", ")}.
+                      </p>
+                    )}
+                    {showNextAction && (
+                      <Button
+                        type="button"
+                        variant="outline"
                         size="sm"
+                        disabled={disabled}
+                        onClick={() => {
+                          setTab(nextStep ? nextStep.tab : "applicants");
+                        }}
                       >
-                        {current.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
-                      </Badge>
-                    </dd>
+                        {nextStep ? nextStep.action : "Nạp CV"}
+                      </Button>
+                    )}
                   </div>
-                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      Mô tả công việc
-                    </dt>
-                    <dd className="mt-1 ml-0 text-sm font-medium text-foreground">
-                      {jd
-                        ? `Phiên bản ${String(jd.version)} · ${statusLabel(jd.status)}`
-                        : current.current_jd_id
-                          ? pendingText("Phiên bản hiện tại chưa được tải")
-                          : "Chưa có mô tả hiện tại"}
-                    </dd>
-                  </div>
-                  <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/25 px-3 py-2.5">
-                    <dt className="text-xs font-semibold text-muted-foreground">
-                      Bộ tiêu chí
-                    </dt>
-                    <dd className="mt-1 ml-0 text-sm font-medium text-foreground">
-                      {rubric
-                        ? `Phiên bản ${String(rubric.version)} · ${statusLabel(rubric.status)}`
-                        : current.readiness.rubric_id
-                          ? pendingText("Phiên bản hiện tại chưa được tải")
-                          : "Chưa có bộ tiêu chí hiện hành"}
-                    </dd>
-                  </div>
-                </dl>
+                )}
 
                 {dirty && (
                   <div>
@@ -429,7 +426,19 @@ export function LivePositionDetails({
               </CardHeader>
 
               <CardContent className="grid min-w-0 gap-4 pt-4">
-                <Tabs value={tab} onValueChange={setTab}>
+                <Tabs
+                  value={tab}
+                  onValueChange={(next) => {
+                    if (
+                      next === "description" ||
+                      next === "sources" ||
+                      next === "criteria" ||
+                      next === "applicants"
+                    ) {
+                      setTab(next);
+                    }
+                  }}
+                >
                   <TabsList
                     variant="line"
                     aria-label="Chi tiết vị trí tuyển dụng"

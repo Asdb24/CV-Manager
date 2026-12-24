@@ -11,8 +11,7 @@ import { ScreeningEntry } from "../screening/entry";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { QuickPositionDialog } from "./quick-create";
 import { LivePositionDetails } from "./reference-details";
-import { RubricAssistant } from "./rubric-assistant";
-import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import { RubricTab } from "./rubric-tab";
 import { SourcesDetails } from "./sources-panel";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
@@ -231,10 +230,19 @@ export function PositionWorkspace({
       ws.setReviewed([]);
     }
   };
-  const handleToggleReviewed = (issueId: string, checked: boolean) => {
-    ws.setReviewed((old) =>
-      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-    );
+  const handleToggleReviewed = (
+    issueIds: readonly string[],
+    checked: boolean,
+  ) => {
+    ws.setReviewed((old) => {
+      if (checked) {
+        const next = new Set(old);
+        for (const id of issueIds) next.add(id);
+        return [...next];
+      }
+      const remove = new Set(issueIds);
+      return old.filter((id) => !remove.has(id));
+    });
   };
 
   const conflictBanner =
@@ -356,8 +364,10 @@ export function PositionWorkspace({
         unavailable={ws.readFailed}
         disabled={ws.busy || ws.uncertain}
         canWrite={ws.canWrite}
+        canIntake={ws.canIntake}
         companyArchived={archived}
         dirty={ws.dirty}
+        requestedTab={ws.requestedTab}
         onSearch={(value) => {
           ws.setSearch(value);
           ws.setAfter(null);
@@ -395,11 +405,16 @@ export function PositionWorkspace({
           activePosition ? (
             <>
               <JdComposerFieldset
+                key={activePosition.id}
                 disabled={ws.disabled}
                 jdContent={ws.jdContent}
                 jdSource={ws.jdSource}
                 referenceDate={ws.referenceDate}
                 constraints={ws.page?.constraints}
+                hasCurrentJd={activePosition.current_jd_id !== null}
+                hasUnsaved={ws.jdDirty}
+                saveSerial={ws.jdSaveSerial}
+                openSerial={ws.jdOpenSerial}
                 onJdContentChange={ws.setJdContent}
                 onJdSourceChange={ws.setJdSource}
                 onReferenceDateChange={ws.setReferenceDate}
@@ -441,63 +456,40 @@ export function PositionWorkspace({
         currentRubricHeadingRef={ws.currentRubricHeadingRef}
         rubricPanel={
           activePosition ? (
-            <>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onClick={ws.startBlankRubric}
-                >
-                  Soạn bộ tiêu chí mới
-                </Button>
-              </div>
-              {ws.canWrite && !activePosition.archived_at && (
-                <RubricAssistant
-                  key={activePosition.id}
-                  session={session}
-                  companyId={companyId}
-                  positionId={activePosition.id}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  defaultJdId={
-                    activePosition.current_jd_id ?? ws.jds.at(-1)?.id ?? ""
-                  }
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onApply={ws.applyAiDraft}
-                />
-              )}
-              {ws.rubricEditor && ws.bounds && (
-                <RubricEditorBlock
-                  key={ws.rubricFormSerial}
-                  aiDraft={ws.aiDraft}
-                  definition={ws.definition}
-                  copiedFromJd={ws.copiedFromJd}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  currentJdId={activePosition.current_jd_id}
-                  bounds={ws.bounds}
-                  disabled={ws.disabled}
-                  conflict={ws.conflict}
-                  report={ws.report}
-                  reviewed={ws.reviewed}
-                  onDefinitionChange={handleDefinitionChange}
-                  onToggleReviewed={handleToggleReviewed}
-                  onSave={ws.submitRubric}
-                />
-              )}
-              <RubricHistoryDetails
-                rubrics={ws.rubrics}
-                rubricAfter={ws.rubricAfter}
-                jds={ws.jds}
-                sources={ws.sources}
-                disabled={ws.disabled}
-                onUseRubric={ws.useRubric}
-                onMore={() => {
-                  void ws.more("rubric");
-                }}
-              />
-            </>
+            <RubricTab
+              key={activePosition.id}
+              session={session}
+              companyId={companyId}
+              positionId={activePosition.id}
+              canWrite={ws.canWrite}
+              archived={archived || activePosition.archived_at !== null}
+              currentJdId={activePosition.current_jd_id}
+              jds={ws.jds}
+              sources={ws.sources}
+              rubrics={ws.rubrics}
+              rubricAfter={ws.rubricAfter}
+              bounds={ws.bounds}
+              disabled={ws.disabled}
+              conflict={ws.conflict}
+              rubricEditor={ws.rubricEditor}
+              rubricFormSerial={ws.rubricFormSerial}
+              aiDraft={ws.aiDraft}
+              definition={ws.definition}
+              copiedFromJd={ws.copiedFromJd}
+              report={ws.report}
+              reviewed={ws.reviewed}
+              lastResult={ws.message || ws.successMessage || null}
+              checksHeadingRef={ws.rubricChecksHeadingRef}
+              onStartBlank={ws.startBlankRubric}
+              onApplyAiDraft={ws.applyAiDraft}
+              onDefinitionChange={handleDefinitionChange}
+              onToggleReviewed={handleToggleReviewed}
+              onSaveRubric={ws.submitRubric}
+              onUseRubric={ws.useRubric}
+              onMoreRubrics={() => {
+                void ws.more("rubric");
+              }}
+            />
           ) : null
         }
         applicants={

@@ -4,6 +4,7 @@ import {
   positionRecord,
   rubricRecord,
   type Definition,
+  type JD,
   type JobSource,
   type Position,
   type PositionRestoreCommand,
@@ -16,6 +17,7 @@ import {
   saveQuickPositionHandoff,
 } from "./quick-create-flow";
 import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import type { PositionTab } from "./use-position-tab";
 import type {
   QuickPositionCreated,
   QuickPositionProgress,
@@ -25,7 +27,11 @@ import type {
 export type { QuickPositionProgress };
 
 /** One request to open a position, such as a quick-search result; each request is a new object. */
-export type PositionOpenRequest = { companyId: string; positionId: string };
+export type PositionOpenRequest = {
+  companyId: string;
+  positionId: string;
+  tab?: PositionTab | undefined;
+};
 
 export interface PositionCompanyHeader {
   name: string;
@@ -67,14 +73,22 @@ export async function read<T>(
     RUBRIC_IDEMPOTENCY_CONFLICT:
       "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
   };
+  const issues = error?.quality?.issues;
+  const onlyWarningsMissing =
+    error?.code === "RUBRIC_APPROVAL_INCOMPLETE" &&
+    Array.isArray(issues) &&
+    issues.length > 0 &&
+    issues.every((issue) => issue.severity === "warning");
   throw new RequestFailure(
     result.response.status,
-    (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
-      ? messages[error.code]
-      : undefined) ??
-      (typeof error?.message === "string"
-        ? error.message
-        : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
+    onlyWarningsMissing
+      ? "Còn phải xác nhận đã kiểm tra nội dung tiêu chí, rồi bấm Duyệt lại."
+      : (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
+          ? messages[error.code]
+          : undefined) ??
+          (typeof error?.message === "string"
+            ? error.message
+            : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
     error?.quality ?? undefined,
   );
 }
@@ -82,6 +96,7 @@ export async function read<T>(
 export type CommandResult = {
   position?: Position;
   positionRevision?: number;
+  jd?: JD | null;
   source?: JobSource;
   rubric?: Rubric;
   restore?: PositionRestoreCommand["restore"];
@@ -90,6 +105,7 @@ export type CommandResult = {
 export type TransportResult = {
   position?: Parameters<typeof positionRecord>[0];
   positionRevision?: number;
+  jd?: JD | null;
   source?: JobSource;
   rubric?: Parameters<typeof rubricRecord>[0];
   restore?: PositionRestoreCommand["restore"];

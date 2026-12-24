@@ -1,10 +1,11 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { JD, Position, PositionPage } from "@cv/api-client/position";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
 
 export function JdHistoryDetails({
@@ -106,6 +107,10 @@ export function JdComposerFieldset({
   jdSource,
   referenceDate,
   constraints,
+  hasCurrentJd = false,
+  hasUnsaved = false,
+  saveSerial = 0,
+  openSerial = 0,
   onJdContentChange,
   onJdSourceChange,
   onReferenceDateChange,
@@ -116,14 +121,36 @@ export function JdComposerFieldset({
   jdSource: string;
   referenceDate: string;
   constraints: PositionPage["constraints"] | undefined;
+  hasCurrentJd?: boolean | undefined;
+  hasUnsaved?: boolean | undefined;
+  saveSerial?: number | undefined;
+  openSerial?: number | undefined;
   onJdContentChange: (value: string) => void;
   onJdSourceChange: (value: string) => void;
   onReferenceDateChange: (value: string) => void;
   onRequestSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
+  const composerId = `${idPrefix}-composer`;
+  const [open, setOpen] = useState(() => !hasCurrentJd || hasUnsaved);
+  const lastSaveSerial = useRef(saveSerial);
+  const lastOpenSerial = useRef(openSerial);
 
-  return (
+  useEffect(() => {
+    if (saveSerial !== lastSaveSerial.current) {
+      lastSaveSerial.current = saveSerial;
+      setOpen(false);
+    }
+  }, [saveSerial]);
+
+  useEffect(() => {
+    if (openSerial !== lastOpenSerial.current) {
+      lastOpenSerial.current = openSerial;
+      setOpen(true);
+    }
+  }, [openSerial]);
+
+  const fieldset = (
     <fieldset
       disabled={disabled}
       className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
@@ -195,5 +222,30 @@ export function JdComposerFieldset({
         </Button>
       </div>
     </fieldset>
+  );
+
+  if (!hasCurrentJd) {
+    return fieldset;
+  }
+
+  return (
+    <div className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card">
+      <FoldButton
+        open={open}
+        onToggle={() => {
+          setOpen((was) => !was);
+        }}
+        controls={composerId}
+        data-fold="jd-editor"
+        className="w-full px-4 py-2.5"
+      >
+        <span>Sửa JD</span>
+      </FoldButton>
+      <div id={composerId} hidden={!open}>
+        {open ? (
+          <div className="border-t border-border p-4">{fieldset}</div>
+        ) : null}
+      </div>
+    </div>
   );
 }
