@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
-Cập nhật 23/12/2026 (đối chiếu với `main` tại commit `d0952452`, sau PR #84; head schema của đợt
-sửa lỗi đang chờ merge: `0065_audit_repairs`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `a1c97e98`, sau PR #85; head schema:
+`0065_audit_repairs`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -44,9 +44,13 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 23/12/2026 (`main` tại commit `d0952452`, sau PR #84).
+đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `a1c97e98`, sau PR #85).
 
-- **Vòng thử khắc nghiệt (22–23/12/2026), nhánh `claude/hard-test-1`:** Gemini và Claude dò lỗi toàn
+- **Bản phát hành đầu tiên (24/12/2026):** [v0.1.0](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0),
+  bộ cài khoảng 70 MB do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51477971377)
+  dựng từ `a1c97e98`, kèm `SHA256SUMS.txt`. Chưa thử trên máy Windows 11 sạch (REL-006).
+
+- **Vòng thử khắc nghiệt (22–23/12/2026), xong ở PR #85:** Gemini và Claude dò lỗi toàn
   phần mềm qua bảy vòng; mỗi lỗi được xác nhận trong mã, sửa tận gốc và có bài thử. Không thêm tính
   năng. Các nhóm đã sửa:
   - đọc CV: tiêu đề mục, ngày tháng, công việc, và che tên, địa chỉ, số điện thoại;
@@ -57,7 +61,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     báo lỗi nói việc làm được.
 
   Sau khi nâng cấp, CV đã đọc bằng bộ đọc cũ cần đọc lại; bảng sàng lọc có nút "Đọc lại CV" ở từng
-  dòng. Bước tiếp theo: CI và Codex trên PR, merge, chạy `release.yml` và đăng GitHub Release.
+  dòng.
 
 - **Đã chốt tính năng (quyết định 20/12/2026).** Ba PR tính năng cuối là #76 (tiến độ AI trên bảng
   sàng lọc), #78 (sức khỏe bộ tiêu chí) và #80 (đổi mật khẩu). Giai đoạn này chỉ ổn định, kiểm thử,
@@ -211,7 +215,7 @@ Mỗi PR có test, một lượt rà soát độc lập và kiểm tra đầy đ
 migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI thật chạy trên
 `main` sau mỗi đợt và đều xanh. Head schema cuối đợt này: `0057_fairness_check`.
 
-### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80; 14/12–21/12/2026)
+### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80–#85; 14/12–24/12/2026)
 
 PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0065_audit_repairs`
 (sửa lỗi tìm thấy khi thử khắc nghiệt ngày 22/12/2026, không thêm bảng).
@@ -255,6 +259,12 @@ PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0065_aud
   chí (migration `0063_rubric_health`).
 - PR #80 (`c1ad91a6`, 21/12): bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp sau khi quản trị viên
   đặt lại và tự đổi mật khẩu trong Cài đặt (migration `0064_password_change`).
+- PR #81 (`5599552c`, 22/12): chốt tài liệu sản phẩm sau khi dừng thêm tính năng.
+- PR #82 (`6cceb490`, 22/12): màn thêm AI ở lần mở đầu, quét ổ đĩa tìm mô hình, bộ cài tiếng Việt.
+- PR #83 (`b018dbe9`, 22/12): giao diện mới trên mọi màn hình.
+- PR #84 (`d0952452`, 22/12): kịch bản trình duyệt theo giao diện mới và hai lỗi chúng tìm ra.
+- PR #85 (`a1c97e98`, 24/12): sửa lỗi toàn phần mềm trước khi phát hành (migration
+  `0065_audit_repairs`).
 
 ## Còn lại
 
@@ -334,9 +344,9 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
   kiểm các file đó sau khi cài.
 - Sao lưu và khôi phục (kèm lệnh `recover-secrets`) đã xong ở mục 3.
 - Còn lại:
-  - Chưa có bộ cài để tải về: `release.yml` chưa từng được chạy bằng tay, mà chỉ lượt chạy tay mới
-    tải bộ cài lên làm artifact (kèm `SHA256SUMS.txt`, giữ 14 ngày). Repo công khai nên artifact là
-    bản phân phối công khai; hỏi chủ dự án trước khi chạy.
+  - Bộ cài đầu tiên đã có ở [Releases](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0).
+    `release.yml` không tự đăng: chạy tay để lấy artifact (giữ 14 ngày), đối chiếu mã băm rồi đăng
+    bằng `gh release create`. Mỗi lần đăng là phân phối công khai; hỏi chủ dự án trước.
   - Bản portable và các câu hỏi ở mục 15 của PACKAGING.md chờ chủ dự án. `release.yml` hiện chỉ
     build bộ cài NSIS, chưa có job portable.
   - Tài liệu đang mâu thuẫn về portable, cần chủ dự án chốt: phần quyết định ở đầu file này ghi
@@ -354,7 +364,7 @@ Rà soát toàn bộ phạm vi ngày 08/12/2026, đối chiếu với mã trên 
   ở `docs/architecture/PACKAGING.md` mục 11.
 - Lệnh lùi về bản sao lưu này: `restore --pre-upgrade` (PR #56, hướng dẫn vận hành mục 8).
 - Còn lại: thử nâng cấp giữa hai bộ cài thật. Việc này chờ có bản phát hành thứ hai: hiện chỉ có
-  phiên bản 0.1.0 và chưa có bộ cài nào được tải lên (mục 6). Test hiện tại giả lập "bản cũ" bằng
+  phiên bản 0.1.0 (mục 6). Test hiện tại giả lập "bản cũ" bằng
   payload bỏ migration cuối (`tests/standalone/test_upgrade_backup.py`), không cài đè bộ cài thật.
 
 ### 8. Bảo mật, kiểm thử và bàn giao (phase 33, 41, 43, 45)
@@ -440,12 +450,10 @@ cáo; dữ liệu mẫu chỉ là dữ liệu tổng hợp.
 - Thử sao lưu, xóa, khôi phục trên bản cài thật (mục 3 phần "Còn lại").
 - Thử trợ năng trực tiếp ở 1280×800 và 1024×768 cho các màn sau 04/12 và các màn của PR #69, #72,
   #73, #78, #80 (mục 8 phần "Còn lại").
-- Quyết định có chạy `release.yml` bằng tay để có bộ cài tải về không (artifact công khai, giữ 14
-  ngày).
 - Chốt giữ hay bỏ bản portable và trả lời các câu ở mục 15 của
   [PACKAGING.md](../architecture/PACKAGING.md) (portable, quên mật khẩu quản trị viên, giấy phép, máy
   sạch); tài liệu đang mâu thuẫn về portable (xem mục 6 phần "Còn lại").
-- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài khi có artifact, gồm cả màn thêm AI và
+- Chuẩn bị một máy hoặc máy ảo Windows 11 sạch để thử bộ cài v0.1.0, gồm cả màn thêm AI và
   quét máy.
 - Giấy phép: bộ cài hiện chỉ kèm runtime CPU, còn mô hình được tải hoặc nhập riêng, nên câu hỏi
   phân phối lại mô hình LiquidAI d1-3B và DLL CUDA không còn chặn bộ cài. Còn cần chủ dự án đọc và
