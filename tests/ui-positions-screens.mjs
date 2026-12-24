@@ -2379,3 +2379,1072 @@ test("RubricStartActions & RubricCloneDialog handle archived gating, non-403 err
     emptyTruncView.unmount();
   }
 });
+
+test("RubricCloneDialog adversarial async races: company A->B->A, position X->Y, zero cross-company rubric fetches, and unmount abort", async () => {
+  const { RubricCloneDialog } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const deferred = () => {
+    let resolve;
+    let reject;
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  const posA1 = {
+    ...SAMPLE_POSITION,
+    id: "pos-a1",
+    company_id: "comp-a",
+    title: "Vị trí A1",
+  };
+  const posA2 = {
+    ...SAMPLE_POSITION,
+    id: "pos-a2",
+    company_id: "comp-a",
+    title: "Vị trí A2",
+  };
+  const posB1 = {
+    ...SAMPLE_POSITION,
+    id: "pos-b1",
+    company_id: "comp-b",
+    title: "Vị trí B1",
+  };
+  const rubA1 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-a1",
+    position_id: "pos-a1",
+    version: 1,
+    definition: { ...SAMPLE_DEFINITION, title: "Mẫu A1" },
+  };
+  const rubA2 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-a2",
+    position_id: "pos-a2",
+    version: 2,
+    definition: { ...SAMPLE_DEFINITION, title: "Mẫu A2" },
+  };
+  const rubB1 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-b1",
+    position_id: "pos-b1",
+    version: 1,
+    definition: { ...SAMPLE_DEFINITION, title: "Mẫu B1" },
+  };
+
+  const posCalls = [];
+  const rubCalls = [];
+  const crossCompanyRubricCalls = [];
+  const session = {
+    ticket: () => ({ generation: 1 }),
+    isCurrent: () => true,
+    identity: () => ({
+      instance_id: "inst-1",
+      tenant_id: "ten-1",
+      user_id: "user-1",
+      session_id: "sess-1",
+      role: "admin",
+      login_name: "admin",
+      expires_at: "2026-12-31T00:00:00Z",
+    }),
+    context: {
+      realmKey: "local",
+      mode: "standalone",
+      origin: "http://127.0.0.1",
+      instanceId: "inst-1",
+    },
+    client: () => ({
+      GET: async (url, opts) => {
+        if (url === "/staff/v1/companies") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                { id: "comp-a", name: "Công ty A", archived_at: null },
+                { id: "comp-b", name: "Công ty B", archived_at: null },
+              ],
+              next_after: null,
+              constraints: { name_characters: 120 },
+            },
+          };
+        }
+        if (url === "/staff/v1/companies/{company_id}/positions") {
+          const cid = opts.params.path.company_id;
+          const d = deferred();
+          posCalls.push({ cid, signal: opts.signal, d });
+          return d.promise;
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          const { company_id: cid, position_id: pid } = opts.params.path;
+          if (
+            (cid === "comp-b" && pid.startsWith("pos-a")) ||
+            (cid === "comp-a" && pid.startsWith("pos-b"))
+          ) {
+            crossCompanyRubricCalls.push(`${cid}/${pid}`);
+          }
+          const d = deferred();
+          rubCalls.push({ cid, pid, signal: opts.signal, d });
+          return d.promise;
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+
+  const view = mount(RubricCloneDialog, {
+    session,
+    defaultCompanyId: "comp-a",
+    currentPositionId: "pos-current",
+    targetJdId: "jd-target",
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    // Wait until comp-a positions request is in flight (call 0)
+    await view.waitFor(() => posCalls.length === 1);
+    assert.equal(posCalls[0].cid, "comp-a");
+
+    // Resolve comp-a positions & rubrics once so comp-a has active pos-a1 + rub-a1
+    posCalls[0].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [posA1, posA2],
+        next_after: null,
+        constraints: { title_characters: 120 },
+      },
+    });
+    await view.waitFor(() => rubCalls.length === 1);
+    rubCalls[0].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [rubA1],
+        next_after_version: null,
+        bounds: SAMPLE_BOUNDS,
+      },
+    });
+    await view.waitFor(() => view.text().includes("Mẫu A1"));
+
+    // Race 1: Switch Company A -> B -> A before B settles
+    const optB = view.find(
+      (n) => n.props?.role === "option" && n.props["data-value"] === "comp-b",
+    );
+    const optA = view.find(
+      (n) => n.props?.role === "option" && n.props["data-value"] === "comp-a",
+    );
+    assert.ok(optB && optA);
+    optB.props.onClick({});
+    await view.waitFor(() => posCalls.length === 2);
+    assert.equal(posCalls[1].cid, "comp-b");
+    // ZERO cross-company rubric request (comp-b/pos-a1) must ever be fired!
+    assert.deepEqual(crossCompanyRubricCalls, []);
+    // Old rubric preview must vanish immediately when switching company
+    assert.equal(view.text().includes("Mẫu A1"), false);
+
+    // Switch back to Company A before B resolves
+    optA.props.onClick({});
+    await view.waitFor(() => posCalls.length === 3);
+    assert.equal(posCalls[1].signal.aborted, true, "comp-b fetch must abort");
+    assert.equal(posCalls[2].cid, "comp-a");
+
+    // Settle B LATE (out-of-order) -> must be ignored
+    posCalls[1].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [posB1],
+        next_after: null,
+        constraints: { title_characters: 120 },
+      },
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Vị trí B1"), false);
+
+    // Settle final A positions
+    posCalls[2].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [posA1, posA2],
+        next_after: null,
+        constraints: { title_characters: 120 },
+      },
+    });
+    await view.waitFor(() => rubCalls.length === 2);
+    assert.equal(rubCalls[1].pid, "pos-a1");
+
+    // Race 2: Switch Position A1 -> A2 before A1's rubrics settle
+    const optPosA2 = view.find(
+      (n) => n.props?.role === "option" && n.props["data-value"] === "pos-a2",
+    );
+    assert.ok(optPosA2);
+    optPosA2.props.onClick({});
+    await view.waitFor(() => rubCalls.length === 3);
+    assert.equal(rubCalls[1].signal.aborted, true, "pos-a1 rubrics must abort");
+    assert.equal(rubCalls[2].pid, "pos-a2");
+
+    // Late A1 rubric response arrives -> must NOT overwrite A2
+    rubCalls[1].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [rubA1],
+        next_after_version: null,
+        bounds: SAMPLE_BOUNDS,
+      },
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Mẫu A1"), false);
+
+    // Now resolve A2 rubrics -> renders Mẫu A2 cleanly
+    rubCalls[2].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [rubA2],
+        next_after_version: null,
+        bounds: SAMPLE_BOUNDS,
+      },
+    });
+    await view.waitFor(() => view.text().includes("Mẫu A2"));
+    assert.deepEqual(crossCompanyRubricCalls, []);
+
+    // Switch to B and unmount mid-fetch -> verify signal aborted cleanly
+    optB.props.onClick({});
+    await view.waitFor(() => posCalls.length === 4);
+    const inFlightSignal = posCalls[3].signal;
+    assert.equal(inFlightSignal.aborted, false);
+    view.unmount();
+    assert.equal(inFlightSignal.aborted, true, "unmount must abort fetch");
+    // Settling after unmount must not throw or crash
+    posCalls[3].d.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [posB1],
+        next_after: null,
+        constraints: { title_characters: 120 },
+      },
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(rubB1.id, "rub-b1");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("RubricCloneDialog session.isCurrent(ticket) expiry mid-fetch produces zero state updates across all async paths", async () => {
+  const { RubricCloneDialog } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((res) => {
+      resolve = res;
+    });
+    return { promise, resolve };
+  };
+
+  // Path 1: Expiry during company list
+  {
+    let current = true;
+    const d = deferred();
+    const view = mount(RubricCloneDialog, {
+      session: {
+        ticket: () => ({ generation: 1 }),
+        isCurrent: () => current,
+        client: () => ({
+          GET: async (url) => {
+            if (url === "/staff/v1/companies") return d.promise;
+            throw new Error(`Unexpected GET ${url}`);
+          },
+        }),
+      },
+      defaultCompanyId: "comp-1",
+      currentPositionId: "pos-cur",
+      targetJdId: "jd-1",
+      onClose: noop,
+      onApply: noop,
+    });
+    try {
+      await view.flush();
+      current = false;
+      d.resolve({
+        response: { ok: true, status: 200 },
+        data: {
+          items: [{ id: "comp-1", name: "Công ty Hết Hạn", archived_at: null }],
+          next_after: null,
+          constraints: { name_characters: 120 },
+        },
+      });
+      await view.flush();
+      assert.equal(view.text().includes("Công ty Hết Hạn"), false);
+      assert.ok(view.text().includes("Đang tải danh sách công ty"));
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // Path 2: Expiry during multi-page rubric load & fetchRubricById & loadMoreCompanies & loadMorePositions
+  {
+    let current = true;
+    const rubPage2 = deferred();
+    const moreComp = deferred();
+    const morePos = deferred();
+    const signals = [];
+    const session = {
+      ticket: () => ({ generation: 1 }),
+      isCurrent: () => current,
+      client: () => ({
+        GET: async (url, opts) => {
+          if (opts?.signal) signals.push(opts.signal);
+          if (url === "/staff/v1/companies") {
+            if (opts?.params?.query?.after) return moreComp.promise;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [{ id: "comp-1", name: "Công ty 1", archived_at: null }],
+                next_after: "c2",
+                constraints: { name_characters: 120 },
+              },
+            };
+          }
+          if (url === "/staff/v1/companies/{company_id}/positions") {
+            if (opts?.params?.query?.after) return morePos.promise;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [
+                  {
+                    ...SAMPLE_POSITION,
+                    id: "pos-1",
+                    company_id: "comp-1",
+                    title: "Vị trí 1",
+                  },
+                ],
+                next_after: "p2",
+                constraints: { title_characters: 120 },
+              },
+            };
+          }
+          if (
+            url ===
+            "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+          ) {
+            if (opts?.params?.query?.after_version === 1) {
+              return rubPage2.promise;
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [{ ...SAMPLE_RUBRIC, id: "r1", version: 1 }],
+                next_after_version: 1,
+                bounds: SAMPLE_BOUNDS,
+              },
+            };
+          }
+          throw new Error(`Unexpected GET ${url}`);
+        },
+      }),
+    };
+    const view = mount(RubricCloneDialog, {
+      session,
+      defaultCompanyId: "comp-1",
+      currentPositionId: "pos-cur",
+      targetJdId: "jd-1",
+      onClose: noop,
+      onApply: noop,
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Tải thêm công ty") &&
+          view.text().includes("Tải thêm vị trí"),
+      );
+      // Kick off loadMoreCompanies + loadMorePositions while rubPage2 is pending
+      view
+        .find(
+          (n) => n.type === "button" && n.text().includes("Tải thêm công ty"),
+        )
+        .props.onClick();
+      view
+        .find(
+          (n) => n.type === "button" && n.text().includes("Tải thêm vị trí"),
+        )
+        .props.onClick();
+      await view.flush();
+
+      // Expire session mid-flight
+      current = false;
+      rubPage2.resolve({
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              ...SAMPLE_RUBRIC,
+              id: "r2",
+              version: 2,
+              definition: { ...SAMPLE_DEFINITION, title: "Mẫu Hết Hạn" },
+            },
+          ],
+          next_after_version: null,
+          bounds: SAMPLE_BOUNDS,
+        },
+      });
+      moreComp.resolve({
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            { id: "comp-2", name: "Công ty 2 Hết Hạn", archived_at: null },
+          ],
+          next_after: null,
+          constraints: { name_characters: 120 },
+        },
+      });
+      morePos.resolve({
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              ...SAMPLE_POSITION,
+              id: "pos-2",
+              company_id: "comp-1",
+              title: "Vị trí 2 Hết Hạn",
+            },
+          ],
+          next_after: null,
+          constraints: { title_characters: 120 },
+        },
+      });
+      await view.flush();
+      assert.equal(view.text().includes("Mẫu Hết Hạn"), false);
+      assert.equal(view.text().includes("Công ty 2 Hết Hạn"), false);
+      assert.equal(view.text().includes("Vị trí 2 Hết Hạn"), false);
+    } finally {
+      view.unmount();
+    }
+    assert.ok(
+      signals.some((s) => s.aborted),
+      "unmount aborts pending pagination controllers",
+    );
+  }
+});
+
+test("RubricCloneDialog pagination & truncation stress: >5 empty position pages, retry-after-error dedup, activeSourceRubricId present vs failed vs draft", async () => {
+  const { RubricCloneDialog } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const baseSession = {
+    ticket: () => ({ generation: 1 }),
+    isCurrent: () => true,
+  };
+
+  // 1. >5 pages of ONLY currentPositionId -> shows Tải thêm vị trí; click loads page 6 with dedup + retry after error
+  let compMoreCalls = 0;
+  let posPage6Calls = 0;
+  const posReal6 = {
+    ...SAMPLE_POSITION,
+    id: "pos-page6",
+    company_id: "comp-1",
+    title: "Vị trí Trang 6",
+    readiness: { ...SAMPLE_POSITION.readiness, rubric_id: "rub-present-1" },
+  };
+  let fetchByIdCalls = 0;
+  const emptyPagesSession = {
+    ...baseSession,
+    client: () => ({
+      GET: async (url, opts) => {
+        if (url === "/staff/v1/companies") {
+          const after = opts?.params?.query?.after ?? null;
+          if (!after) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [{ id: "comp-1", name: "Công ty 1", archived_at: null }],
+                next_after: "c2",
+                constraints: { name_characters: 120 },
+              },
+            };
+          }
+          compMoreCalls += 1;
+          if (compMoreCalls === 1) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "TEMP",
+                message: "Lỗi tạm tải thêm công ty.",
+                field: null,
+                action: "retry_same_key",
+              },
+            };
+          }
+          // Retry succeeds with cross-page duplicate comp-1 and intra-page duplicate comp-2
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                { id: "comp-1", name: "Công ty 1", archived_at: null },
+                { id: "comp-2", name: "Công ty 2", archived_at: null },
+                { id: "comp-2", name: "Công ty 2", archived_at: null },
+              ],
+              next_after: null,
+              constraints: { name_characters: 120 },
+            },
+          };
+        }
+        if (url === "/staff/v1/companies/{company_id}/positions") {
+          const after = opts?.params?.query?.after ?? null;
+          const pageNum = after ? Number(after.replace("p", "")) : 1;
+          if (pageNum <= 5) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [SAMPLE_POSITION], // ONLY currentPositionId!
+                next_after: `p${String(pageNum + 1)}`,
+                constraints: { title_characters: 120 },
+              },
+            };
+          }
+          posPage6Calls += 1;
+          if (posPage6Calls === 1) {
+            return {
+              response: { ok: false, status: 503 },
+              error: { code: "TEMP", message: "Lỗi tạm tải thêm vị trí." },
+            };
+          }
+          // Retry succeeds with intra-page duplicate posReal6 + currentPositionId
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [SAMPLE_POSITION, posReal6, posReal6],
+              next_after: null,
+              constraints: { title_characters: 120 },
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          const afterV = opts?.params?.query?.after_version ?? 0;
+          const v = afterV + 1;
+          // Page 1 already includes rub-present-1 (activeSourceRubricId) -> fetchRubricById must NOT be called!
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  ...SAMPLE_RUBRIC,
+                  id: v === 1 ? "rub-present-1" : `rub-d-${String(v)}`,
+                  version: v,
+                  status: v === 1 ? "approved" : "draft",
+                  definition: {
+                    ...SAMPLE_DEFINITION,
+                    title:
+                      v === 1 ? "Mẫu đã có sẵn trang 1" : `Nháp ${String(v)}`,
+                  },
+                },
+              ],
+              next_after_version: v,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions/{rubric_id}"
+        ) {
+          fetchByIdCalls += 1;
+          return { response: { ok: true, status: 200 }, data: SAMPLE_RUBRIC };
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+
+  const view = mount(RubricCloneDialog, {
+    session: emptyPagesSession,
+    defaultCompanyId: "comp-1",
+    currentPositionId: SAMPLE_POSITION.id,
+    targetJdId: "jd-1",
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Chưa thấy vị trí khác ở các trang đầu."),
+    );
+    assert.ok(view.text().includes("Tải thêm vị trí"));
+
+    // Company loadMore: fail first, then retry clears error and deduplicates
+    const moreCompBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Tải thêm công ty"),
+      );
+    moreCompBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Lỗi tạm tải thêm công ty."));
+    moreCompBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Công ty 2"));
+    assert.equal(view.text().includes("Lỗi tạm tải thêm công ty."), false);
+    const compOptions = view
+      .findAll(
+        (n) =>
+          n.props?.role === "option" &&
+          String(n.props["data-value"]).startsWith("comp-"),
+      )
+      .map((n) => n.props["data-value"]);
+    assert.deepEqual(compOptions, ["comp-1", "comp-2"]);
+
+    // Position loadMore: fail first, then retry clears error, deduplicates, auto-selects pos-page6, loads truncated rubrics without extra fetchRubricById
+    const morePosBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Tải thêm vị trí"),
+      );
+    morePosBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Lỗi tạm tải thêm vị trí."));
+    morePosBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Mẫu đã có sẵn trang 1"));
+    assert.equal(view.text().includes("Lỗi tạm tải thêm vị trí."), false);
+    assert.equal(
+      fetchByIdCalls,
+      0,
+      "must not call fetchRubricById when activeSourceRubricId is already in collected pages",
+    );
+    const posOptions = view
+      .findAll(
+        (n) =>
+          n.props?.role === "option" &&
+          String(n.props["data-value"]).startsWith("pos-"),
+      )
+      .map((n) => n.props["data-value"]);
+    assert.deepEqual(posOptions, ["pos-page6"]);
+  } finally {
+    view.unmount();
+  }
+
+  // 2. Truncated rubric history where fetchRubricById fails OR returns a draft
+  for (const mode of ["fail", "draft"]) {
+    const sess = {
+      ...baseSession,
+      client: () => ({
+        GET: async (url, opts) => {
+          if (url === "/staff/v1/companies") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [{ id: "comp-1", name: "Công ty 1", archived_at: null }],
+                next_after: null,
+                constraints: { name_characters: 120 },
+              },
+            };
+          }
+          if (url === "/staff/v1/companies/{company_id}/positions") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [
+                  {
+                    ...SAMPLE_POSITION,
+                    id: "pos-t",
+                    company_id: "comp-1",
+                    title: "Vị trí T",
+                    readiness: {
+                      ...SAMPLE_POSITION.readiness,
+                      rubric_id: "rub-99",
+                    },
+                  },
+                ],
+                next_after: null,
+                constraints: { title_characters: 120 },
+              },
+            };
+          }
+          if (
+            url ===
+            "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+          ) {
+            const v = (opts?.params?.query?.after_version ?? 0) + 1;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [
+                  {
+                    ...SAMPLE_RUBRIC,
+                    id: `rub-v${String(v)}`,
+                    version: v,
+                    status: v === 1 ? "approved" : "draft",
+                    definition: {
+                      ...SAMPLE_DEFINITION,
+                      title: `Mẫu trang 1 (${mode})`,
+                    },
+                  },
+                ],
+                next_after_version: v,
+                bounds: SAMPLE_BOUNDS,
+              },
+            };
+          }
+          if (
+            url ===
+            "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions/{rubric_id}"
+          ) {
+            if (mode === "fail") {
+              return {
+                response: { ok: false, status: 404 },
+                error: { code: "RUBRIC_NOT_FOUND", message: "Không tìm thấy." },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                ...SAMPLE_RUBRIC,
+                id: "rub-99",
+                version: 99,
+                status: "draft",
+                definition: { ...SAMPLE_DEFINITION, title: "Bản nháp 99" },
+              },
+            };
+          }
+          throw new Error(`Unexpected GET ${url}`);
+        },
+      }),
+    };
+    const v = mount(RubricCloneDialog, {
+      session: sess,
+      defaultCompanyId: "comp-1",
+      currentPositionId: SAMPLE_POSITION.id,
+      targetJdId: "jd-1",
+      onClose: noop,
+      onApply: noop,
+    });
+    try {
+      await v.waitFor(() => v.text().includes(`Mẫu trang 1 (${mode})`));
+      assert.equal(v.text().includes("Bản nháp 99"), false);
+      assert.ok(v.text().includes("Lịch sử phiên bản dài hơn giới hạn"));
+    } finally {
+      v.unmount();
+    }
+  }
+});
+
+test("usePositionDraft applyClonedRubric, RubricEditorBlock integration (approved/draft/empty JD), and bounds/disabled/focus lifecycle gating", async () => {
+  const { usePositionDraft } = loadTsxModule(
+    "apps/desktop/src/positions/use-position-draft.ts",
+  );
+  const { cloneApprovedRubric } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone.ts",
+  );
+  const { RubricStartActions } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const { PositionAuthoringView } = loadTsxModule(
+    "apps/desktop/src/positions/authoring-view.tsx",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+
+  // 1. usePositionDraft: applyClonedRubric sets rubricEditor=true, rubricDirty=true, dirty=true (both 0 rubrics & existing saved rubrics)
+  let captured = null;
+  function DraftProbe({ rubrics }) {
+    captured = usePositionDraft({
+      session,
+      authority: "auth-1",
+      scopeKey: "scope-1",
+      store: new Map(),
+      initial: undefined,
+      selected: SAMPLE_POSITION.id,
+      position: SAMPLE_POSITION,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      rubrics,
+    });
+    return null;
+  }
+
+  for (const existingRubrics of [[], [SAMPLE_RUBRIC]]) {
+    const view = mount(DraftProbe, { rubrics: existingRubrics });
+    try {
+      assert.equal(captured.rubricEditor, false);
+      assert.equal(captured.rubricDirty, false);
+      assert.equal(captured.dirty, false);
+
+      const cloned = cloneApprovedRubric(SAMPLE_DEFINITION, {
+        targetJdId: SAMPLE_JD.id,
+        maxTitleChars: SAMPLE_BOUNDS.text_characters,
+      });
+      captured.applyClonedRubric(cloned);
+      await view.flush();
+
+      assert.equal(captured.rubricEditor, true);
+      assert.equal(captured.aiDraft, null);
+      assert.equal(captured.report, null);
+      assert.deepEqual(captured.reviewed, []);
+      assert.equal(captured.definitionBase, existingRubrics.at(-1)?.id ?? null);
+      assert.equal(captured.rubricDirty, true);
+      assert.equal(captured.dirty, true);
+      assert.equal(captured.definition.jd_id, SAMPLE_JD.id);
+      assert.ok(
+        captured.definition.criteria.every((c) => c.source_ids.length === 0),
+      );
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Render RubricEditorBlock with cloned definition for approved JD, draft JD, and "" targetJdId
+  const draftJd = { ...SAMPLE_JD, id: "jd-draft", version: 3, status: "draft" };
+  for (const scenario of [
+    {
+      targetJdId: SAMPLE_JD.id,
+      jds: [SAMPLE_JD],
+      expectApproveDisabled: false,
+    },
+    {
+      targetJdId: draftJd.id,
+      jds: [SAMPLE_JD, draftJd],
+      expectApproveDisabled: true,
+    },
+    {
+      targetJdId: "",
+      jds: [],
+      expectApproveDisabled: false,
+    },
+  ]) {
+    const cloned = cloneApprovedRubric(SAMPLE_DEFINITION, {
+      targetJdId: scenario.targetJdId,
+      maxTitleChars: SAMPLE_BOUNDS.text_characters,
+    });
+    const html = render(
+      h(RubricEditorBlock, {
+        aiDraft: null,
+        definition: cloned,
+        jds: scenario.jds,
+        sources: [SAMPLE_SOURCE],
+        currentJdId: scenario.targetJdId || null,
+        bounds: SAMPLE_BOUNDS,
+        disabled: false,
+        conflict: false,
+        report: null,
+        reviewed: [],
+        onDefinitionChange: noop,
+        onToggleReviewed: noop,
+        onSave: noop,
+      }),
+    );
+    assert.equal(
+      html.includes("Bản nháp do AI đề xuất — cần duyệt"),
+      false,
+      "cloned rubric must not wear the AI draft banner",
+    );
+    assert.ok(html.includes("Bộ tiêu chí Backend v1 (bản sao)"));
+    assert.match(
+      html,
+      /<button\b(?![^>]*\sdisabled="")[^>]*>Lưu nháp bộ tiêu chí<\/button>/u,
+    );
+    if (scenario.expectApproveDisabled) {
+      assert.match(
+        html,
+        /<button\b[^>]*\sdisabled=""[^>]*>Duyệt bộ tiêu chí mới<\/button>/u,
+      );
+    } else {
+      assert.match(
+        html,
+        /<button\b(?![^>]*\sdisabled="")[^>]*>Duyệt bộ tiêu chí mới<\/button>/u,
+      );
+    }
+  }
+
+  // 3. PositionAuthoringView disables RubricStartActions when bounds===null, rubricAfter!==null, or conflict===true
+  const authoringBase = {
+    session,
+    companyId: "comp-1",
+    archived: false,
+    canRead: true,
+    canQuickCreate: true,
+    canWrite: true,
+    selected: SAMPLE_POSITION.id,
+    page: SAMPLE_PAGE,
+    position: SAMPLE_POSITION,
+    jds: [SAMPLE_JD],
+    jdAfter: null,
+    sources: [SAMPLE_SOURCE],
+    sourceAfter: null,
+    rubrics: [SAMPLE_RUBRIC],
+    rubricAfter: null,
+    bounds: SAMPLE_BOUNDS,
+    after: null,
+    search: "",
+    includeArchived: false,
+    loading: false,
+    busy: false,
+    uncertain: false,
+    disabled: false,
+    dirty: false,
+    rubricDirty: false,
+    defaultJdId: SAMPLE_JD.id,
+    conflict: false,
+    restoreConflict: false,
+    message: "",
+    successMessage: "",
+    title: "",
+    jdContent: "",
+    jdSource: "",
+    referenceDate: "",
+    sourceDraft: { title: "", content: "", provenance: "", license: "" },
+    sourceBase: null,
+    definition: SAMPLE_DEFINITION,
+    report: null,
+    reviewed: [],
+    rubricEditor: false,
+    aiDraft: null,
+    archiveAsked: false,
+    quickRunPending: false,
+    deferredQuickNoticeView: null,
+    quickProgressNotice: null,
+    quickTriggerRef: { current: null },
+    creationFormRef: { current: null },
+    authoringPositionHeadingRef: { current: null },
+    onOpenQuickCreate: noop,
+    onRetryUncertain: noop,
+    onRefresh: noop,
+    onReapplyConflict: noop,
+    onTitleChange: noop,
+    onSubmitCreate: noop,
+    onSearchChange: noop,
+    onSearchSubmit: noop,
+    onIncludeArchivedChange: noop,
+    onChoose: noop,
+    onFirstPage: noop,
+    onNextPage: noop,
+    onSubmitRename: noop,
+    onAskRestore: noop,
+    onSetArchiveAsked: noop,
+    onSubmitArchive: noop,
+    onUseJd: noop,
+    onMore: noop,
+    onJdContentChange: noop,
+    onJdSourceChange: noop,
+    onReferenceDateChange: noop,
+    onRequestSaveJd: noop,
+    onUseSource: noop,
+    onSourceDraftChange: noop,
+    onSubmitSource: noop,
+    onUseRubric: noop,
+    onStartBlankRubric: noop,
+    onApplyAiDraft: noop,
+    onApplyClonedRubric: noop,
+    onDefinitionChange: noop,
+    onToggleReviewed: noop,
+    onSubmitRubric: noop,
+  };
+
+  for (const patch of [
+    { bounds: null },
+    { rubricAfter: 1 },
+    { disabled: true, conflict: true },
+  ]) {
+    const view = mount(PositionAuthoringView, { ...authoringBase, ...patch });
+    try {
+      const cloneBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Dùng mẫu bộ tiêu chí"),
+      );
+      assert.ok(
+        cloneBtn,
+        `clone button should exist for ${JSON.stringify(patch)}`,
+      );
+      assert.equal(
+        cloneBtn.props.disabled,
+        true,
+        `clone button must be disabled for ${JSON.stringify(patch)}`,
+      );
+    } finally {
+      view.unmount();
+    }
+  }
+
+  for (const hidePatch of [
+    { archived: true },
+    { position: { ...SAMPLE_POSITION, archived_at: "2026-12-01T00:00:00Z" } },
+    { canWrite: false },
+  ]) {
+    const view = mount(PositionAuthoringView, {
+      ...authoringBase,
+      ...hidePatch,
+    });
+    try {
+      assert.equal(
+        view.text().includes("Dùng mẫu bộ tiêu chí"),
+        false,
+        `clone button must be hidden for ${JSON.stringify(hidePatch)}`,
+      );
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 4. RubricStartActions: disabled flipping false->true closes open dialog & aborts in-flight fetch; closing restores focus to opener
+  let inflightSignal = null;
+  const hangingSession = {
+    ticket: () => ({ generation: 1 }),
+    isCurrent: () => true,
+    client: () => ({
+      GET: async (_url, opts) => {
+        inflightSignal = opts?.signal ?? null;
+        return new Promise(() => {});
+      },
+    }),
+  };
+  const startProps = (disabled) => ({
+    session: hangingSession,
+    companyId: "comp-1",
+    positionId: "pos-1",
+    targetJdId: "jd-1",
+    maxTitleChars: 120,
+    canClone: true,
+    disabled,
+    onStartBlankRubric: noop,
+    onApplyClone: noop,
+  });
+  const startView = mount(RubricStartActions, startProps(false));
+  try {
+    const triggerBtn = startView.find(
+      (n) => n.type === "button" && n.text().includes("Dùng mẫu bộ tiêu chí"),
+    );
+    triggerBtn.focus();
+    triggerBtn.props.onClick();
+    await startView.waitFor(() =>
+      startView.text().includes("Dùng mẫu bộ tiêu chí đã duyệt"),
+    );
+    assert.ok(inflightSignal && !inflightSignal.aborted);
+
+    // Close via Đóng button -> focus returns to trigger button
+    const closeBtn = startView.find(
+      (n) => n.type === "button" && n.text() === "Đóng",
+    );
+    assert.ok(closeBtn);
+    triggerBtn.focused = false;
+    closeBtn.props.onClick();
+    await startView.flush();
+    assert.equal(inflightSignal.aborted, true);
+    assert.equal(
+      triggerBtn.focused,
+      true,
+      "onCloseAutoFocus must return focus",
+    );
+
+    // Re-open and flip disabled false -> true -> dialog unmounts & aborts
+    inflightSignal = null;
+    triggerBtn.props.onClick();
+    await startView.waitFor(() =>
+      startView.text().includes("Dùng mẫu bộ tiêu chí đã duyệt"),
+    );
+    assert.ok(inflightSignal && !inflightSignal.aborted);
+    startView.rerender(startProps(true));
+    await startView.flush();
+    assert.equal(
+      startView.text().includes("Dùng mẫu bộ tiêu chí đã duyệt"),
+      false,
+    );
+    assert.equal(inflightSignal.aborted, true);
+  } finally {
+    startView.unmount();
+  }
+});

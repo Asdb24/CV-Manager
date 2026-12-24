@@ -608,7 +608,7 @@ export function PositionWorkspace({
                   ws.canWrite && !archived && !activePosition.archived_at
                 }
                 hasUnsavedRubric={ws.rubricDirty}
-                disabled={ws.disabled || ws.rubricAfter !== null}
+                disabled={ws.disabled || ws.rubricAfter !== null || !ws.bounds}
                 onStartBlankRubric={ws.startBlankRubric}
                 onApplyClone={ws.applyClonedRubric}
               />

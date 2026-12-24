@@ -51,6 +51,7 @@ export function RubricStartActions({
   onApplyClone: (next: Definition) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const cloneButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setOpen(false);
@@ -72,6 +73,7 @@ export function RubricStartActions({
       </Button>
       {canClone && (
         <Button
+          ref={cloneButtonRef}
           type="button"
           variant="outline"
           disabled={disabled}
@@ -91,6 +93,7 @@ export function RubricStartActions({
           targetJdId={targetJdId}
           maxTitleChars={maxTitleChars}
           hasUnsavedRubric={hasUnsavedRubric}
+          returnFocusFallback={() => cloneButtonRef.current}
           onClose={() => {
             setOpen(false);
           }}
@@ -115,6 +118,7 @@ export function RubricCloneDialog({
   targetJdId,
   maxTitleChars,
   hasUnsavedRubric = false,
+  returnFocusFallback,
   onClose,
   onApply,
 }: {
@@ -124,6 +128,7 @@ export function RubricCloneDialog({
   targetJdId: string;
   maxTitleChars?: number | undefined;
   hasUnsavedRubric?: boolean | undefined;
+  returnFocusFallback?: (() => HTMLElement | null) | undefined;
   onClose: () => void;
   onApply: (definition: Definition) => void;
 }) {
@@ -131,6 +136,8 @@ export function RubricCloneDialog({
   const openerRef = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const fallbackRef = useRef(returnFocusFallback);
+  fallbackRef.current = returnFocusFallback;
   const picker = useRubricClonePicker({
     session,
     defaultCompanyId,
@@ -164,12 +171,14 @@ export function RubricCloneDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          if (
+          const target =
             openerRef.current instanceof HTMLElement &&
             openerRef.current.isConnected
-          ) {
+              ? openerRef.current
+              : fallbackRef.current?.();
+          if (target && target.isConnected) {
             event.preventDefault();
-            openerRef.current.focus();
+            target.focus();
           }
         }}
       >
@@ -202,31 +211,37 @@ export function RubricCloneDialog({
                   Thử lại
                 </Button>
               </div>
-            ) : picker.companies.length === 0 ? (
+            ) : picker.companies.length === 0 && !picker.companiesNextAfter ? (
               <p className="m-0 text-sm text-muted-foreground">
                 Chưa có công ty hoạt động nào để chọn mẫu.
               </p>
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Select
-                    value={picker.selectedCompanyId}
-                    onValueChange={picker.setSelectedCompanyId}
-                  >
-                    <SelectTrigger
-                      id={`${idPrefix}-company`}
-                      className="min-w-[14rem] flex-1"
+                  {picker.companies.length > 0 ? (
+                    <Select
+                      value={picker.selectedCompanyId}
+                      onValueChange={picker.setSelectedCompanyId}
                     >
-                      <SelectValue placeholder="Chọn công ty" />
-                    </SelectTrigger>
-                    <SelectContent data-cv-screen="">
-                      {picker.companies.map((company) => (
-                        <SelectItem key={company.id} value={company.id}>
-                          {company.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                      <SelectTrigger
+                        id={`${idPrefix}-company`}
+                        className="min-w-[14rem] flex-1"
+                      >
+                        <SelectValue placeholder="Chọn công ty" />
+                      </SelectTrigger>
+                      <SelectContent data-cv-screen="">
+                        {picker.companies.map((company) => (
+                          <SelectItem key={company.id} value={company.id}>
+                            {company.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="m-0 text-sm text-muted-foreground">
+                      Chưa thấy công ty hoạt động ở trang đầu.
+                    </p>
+                  )}
                   {picker.companiesNextAfter && (
                     <Button
                       type="button"
@@ -282,7 +297,7 @@ export function RubricCloneDialog({
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
-                    {picker.positions.length > 0 && (
+                    {picker.positions.length > 0 ? (
                       <Select
                         value={picker.selectedPositionId}
                         onValueChange={picker.setSelectedPositionId}
@@ -301,6 +316,10 @@ export function RubricCloneDialog({
                           ))}
                         </SelectContent>
                       </Select>
+                    ) : (
+                      <p className="m-0 text-sm text-muted-foreground">
+                        Chưa thấy vị trí khác ở các trang đầu.
+                      </p>
                     )}
                     {picker.positionsNextAfter && (
                       <Button
@@ -372,7 +391,7 @@ export function RubricCloneDialog({
                           {picker.rubrics.map((item) => (
                             <SelectItem key={item.id} value={item.id}>
                               Bản {item.version} —{" "}
-                              {item.definition.title || "Bộ tiêu chí"}
+                              {item.definition.title.trim() || "Bộ tiêu chí"}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -391,16 +410,21 @@ export function RubricCloneDialog({
                           {summary.weightTotal}%
                         </Badge>
                       </div>
-                      <ul className="m-0 grid list-disc gap-1 pl-5 text-xs text-muted-foreground">
-                        {picker.chosenRubric.definition.criteria.map(
-                          (criterion) => (
-                            <li key={criterion.key}>
-                              {criterion.title} ({criterion.weight}%)
-                              {criterion.mandatory ? " · Bắt buộc" : ""}
-                            </li>
-                          ),
-                        )}
-                      </ul>
+                      {picker.chosenRubric.definition.criteria.length > 0 && (
+                        <ul className="m-0 grid list-disc gap-1 pl-5 text-xs text-muted-foreground">
+                          {picker.chosenRubric.definition.criteria.map(
+                            (criterion, index) => (
+                              <li key={`${criterion.key}-${String(index)}`}>
+                                {criterion.title.trim() ||
+                                  criterion.key ||
+                                  "Tiêu chí"}{" "}
+                                ({criterion.weight}%)
+                                {criterion.mandatory ? " · Bắt buộc" : ""}
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      )}
                       <p className="m-0 text-xs text-muted-foreground">
                         Nguồn căn cứ của vị trí cũ sẽ được xóa để bạn chọn nguồn
                         của vị trí này. Bạn sẽ kiểm tra lại trước khi lưu hoặc

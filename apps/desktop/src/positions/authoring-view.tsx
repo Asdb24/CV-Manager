@@ -632,7 +632,7 @@ export function PositionAuthoringView({
                 maxTitleChars={bounds?.text_characters}
                 canClone={canWrite && !archived && !position.archived_at}
                 hasUnsavedRubric={rubricDirty}
-                disabled={disabled || rubricAfter !== null}
+                disabled={disabled || rubricAfter !== null || !bounds}
                 onStartBlankRubric={onStartBlankRubric}
                 onApplyClone={onApplyClonedRubric}
               />

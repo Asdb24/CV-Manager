@@ -5,7 +5,11 @@ import type { Definition, Rubric } from "@cv/api-client/position";
 
 export const CLONE_SUFFIX = " (bản sao)";
 const DEFAULT_TITLE_BASE = "Bộ tiêu chí";
-const TRAILING_CLONE_SUFFIX = /(?:\s*\(bản sao\))+$/u;
+const TRAILING_CLONE_SUFFIX = /(?:\s*\(bản\s+sao\))+$/iu;
+const GRAPHEME_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("vi", { granularity: "grapheme" })
+    : null;
 
 export type RubricTemplateSummary = {
   title: string;
@@ -14,19 +18,35 @@ export type RubricTemplateSummary = {
   weightTotal: string;
 };
 
-/** Keeps only approved rubrics sorted from newest version to oldest. */
+/** Keeps only unique approved rubrics sorted from newest version to oldest. */
 export function approvedRubricsOf(rubrics: readonly Rubric[]): Rubric[] {
-  return rubrics
-    .filter((rubric) => rubric.status === "approved")
-    .sort(
-      (a, b) =>
-        b.version - a.version || b.created_at.localeCompare(a.created_at),
-    );
+  const seen = new Set<string>();
+  const approved: Rubric[] = [];
+  for (const rubric of rubrics) {
+    if (rubric.status !== "approved" || seen.has(rubric.id)) continue;
+    seen.add(rubric.id);
+    approved.push(rubric);
+  }
+  return approved.sort(
+    (a, b) => b.version - a.version || b.created_at.localeCompare(a.created_at),
+  );
 }
 
-/** Trims a string to at most `maxChars` UTF-16 code units without splitting a surrogate pair. */
-function sliceUtf16Safe(text: string, maxChars: number): string {
+/**
+ * Trims a string to at most `maxChars` UTF-16 code units without splitting
+ * a surrogate pair or grapheme cluster (such as combining Vietnamese diacritics).
+ */
+function sliceGraphemeSafe(text: string, maxChars: number): string {
+  if (maxChars <= 0) return "";
   if (text.length <= maxChars) return text;
+  if (GRAPHEME_SEGMENTER) {
+    let end = 0;
+    for (const { segment } of GRAPHEME_SEGMENTER.segment(text)) {
+      if (end + segment.length > maxChars) break;
+      end += segment.length;
+    }
+    return text.slice(0, end);
+  }
   let end = maxChars;
   if (end > 0) {
     const code = text.charCodeAt(end - 1);
@@ -43,20 +63,25 @@ export function clonedRubricTitle(
   sourceTitle: string,
   maxChars?: number,
 ): string {
-  const stripped = sourceTitle.trim().replace(TRAILING_CLONE_SUFFIX, "").trim();
+  const normalized = sourceTitle.normalize("NFC");
+  const stripped = normalized.trim().replace(TRAILING_CLONE_SUFFIX, "").trim();
   const base = stripped || DEFAULT_TITLE_BASE;
-  if (maxChars === undefined || maxChars <= 0) {
+  if (maxChars === undefined || !Number.isFinite(maxChars)) {
     return `${base}${CLONE_SUFFIX}`;
   }
-  if (maxChars <= CLONE_SUFFIX.length) {
+  const limit = Math.floor(maxChars);
+  if (limit <= 0) {
+    return `${base}${CLONE_SUFFIX}`;
+  }
+  if (limit <= CLONE_SUFFIX.length) {
     return (
-      sliceUtf16Safe(base, maxChars).trimEnd() ||
-      sliceUtf16Safe(DEFAULT_TITLE_BASE, maxChars).trimEnd()
+      sliceGraphemeSafe(base, limit).trimEnd() ||
+      sliceGraphemeSafe(DEFAULT_TITLE_BASE, limit).trimEnd()
     );
   }
-  const available = maxChars - CLONE_SUFFIX.length;
-  const boundedBase = sliceUtf16Safe(base, available).trimEnd();
-  return `${boundedBase || sliceUtf16Safe(DEFAULT_TITLE_BASE, available).trimEnd()}${CLONE_SUFFIX}`;
+  const available = limit - CLONE_SUFFIX.length;
+  const boundedBase = sliceGraphemeSafe(base, available).trimEnd();
+  return `${boundedBase || sliceGraphemeSafe(DEFAULT_TITLE_BASE, available).trimEnd()}${CLONE_SUFFIX}`;
 }
 
 /**

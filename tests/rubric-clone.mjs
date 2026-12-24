@@ -222,4 +222,139 @@ test("rubricTemplateSummary reports exact criteria count, saved weight total, ve
     criteriaCount: 2,
     weightTotal: "100",
   });
+
+  const blankTitleEmpty = makeRubric(1, "approved", {
+    definition: makeDefinition({ title: "   ", criteria: [] }),
+    quality: { weight_total: "0", issues: [] },
+  });
+  assert.deepEqual(rubricTemplateSummary(blankTitleEmpty), {
+    title: "Bộ tiêu chí",
+    version: 1,
+    criteriaCount: 0,
+    weightTotal: "0",
+  });
+});
+
+test("adversarial string & domain edge cases: NFD diacritics, grapheme clusters, suffix variants, bounds, null policy, declared_engine, evidence_present, duplicate rubrics", () => {
+  // 1. NFD Vietnamese diacritics and non-precomposable combining marks never split at boundary
+  const nfdTitle = "Ke\u0302\u0301 toa\u0301n to\u0302\u0309ng ho\u031b\u0323p";
+  const nfdCloned = clonedRubricTitle(nfdTitle, 20);
+  assert.ok(nfdCloned.length <= 20, `len=${nfdCloned.length} val=${nfdCloned}`);
+  assert.ok(nfdCloned.endsWith(CLONE_SUFFIX), nfdCloned);
+  // No orphaned combining mark at start or end of base
+  const nfdBase = nfdCloned.slice(0, -CLONE_SUFFIX.length);
+  assert.equal(/\p{M}$/u.test(nfdBase), false, `orphaned mark in ${nfdBase}`);
+
+  // Combining cluster that stays multi-code-unit even after NFC: "X\u0301\u0323" (length 3)
+  const multiMark = "A" + "X\u0301\u0323" + "Z";
+  // limit = 12 -> available = 2 -> "A" fits (1), "X\u0301\u0323" needs 3 (1+3=4 > 2) -> must NOT split into "AX" or "AX\u0301"!
+  const markCloned = clonedRubricTitle(multiMark, 12);
+  assert.equal(markCloned, `A${CLONE_SUFFIX}`);
+  assert.ok(markCloned.length <= 12);
+
+  // ZWJ emoji family cluster (UTF-16 length 11) must not split
+  const zwjCloned = clonedRubricTitle("👨‍👩‍👧‍👦 Backend", 15);
+  assert.equal(zwjCloned, `Bộ ti${CLONE_SUFFIX}`);
+  assert.ok(zwjCloned.length <= 15);
+
+  // 2. Suffix variants: case-insensitive, NFD, extra whitespace, suffix-only input
+  assert.equal(clonedRubricTitle("Backend (Bản sao)"), "Backend (bản sao)");
+  assert.equal(
+    clonedRubricTitle("Backend (BẢN  SAO) (bản sao)"),
+    "Backend (bản sao)",
+  );
+  assert.equal(
+    clonedRubricTitle("Backend (ba\u0309n sao)"),
+    "Backend (bản sao)",
+  );
+  assert.equal(clonedRubricTitle("   (bản sao)   "), "Bộ tiêu chí (bản sao)");
+
+  // 3. Degenerate maxTitleChars values (0, negative, NaN, Infinity, fractional, tiny)
+  for (const bad of [0, -1, -999, Number.NaN, Number.POSITIVE_INFINITY, 0.5]) {
+    assert.equal(
+      clonedRubricTitle("Backend", bad),
+      "Backend (bản sao)",
+      `maxChars=${String(bad)}`,
+    );
+  }
+  assert.equal(clonedRubricTitle("Backend", 10), "Backend");
+  assert.equal(clonedRubricTitle("Backend Python", 10), "Backend Py");
+  assert.equal(clonedRubricTitle("Backend Python", 11), `B${CLONE_SUFFIX}`);
+  assert.equal(clonedRubricTitle("😀", 11), `B${CLONE_SUFFIX}`);
+  assert.equal(clonedRubricTitle("Backend", 12.9), `Ba${CLONE_SUFFIX}`);
+
+  // 4. 0 criteria, policy: null, declared_engine: non-null, mandatory: evidence_present
+  const sourceEdge = makeDefinition({
+    policy: null,
+    declared_engine: {
+      profile_reference: "e5-d1-profile-v1",
+      rating_contract: "ordinal-1-5-unknown-v1",
+      execution_state: "unqualified",
+    },
+    criteria: [],
+  });
+  const clonedEmpty = cloneApprovedRubric(sourceEdge, {
+    targetJdId: "jd-new",
+    maxTitleChars: 200,
+  });
+  assert.deepEqual(clonedEmpty.criteria, []);
+  assert.equal(clonedEmpty.policy, null);
+  assert.deepEqual(clonedEmpty.declared_engine, sourceEdge.declared_engine);
+  // Mutating declared_engine on clone must NOT mutate source
+  clonedEmpty.declared_engine.profile_reference = "mutated-profile";
+  assert.equal(
+    sourceEdge.declared_engine.profile_reference,
+    "e5-d1-profile-v1",
+  );
+
+  // mandatory: evidence_present + minimum_level deep clone immutability
+  const sourceMandatory = makeDefinition({
+    criteria: [
+      {
+        ...makeDefinition().criteria[0],
+        mandatory: { kind: "minimum_level", level: 4 },
+        source_ids: ["src-a"],
+      },
+      {
+        ...makeDefinition().criteria[1],
+        mandatory: { kind: "evidence_present" },
+        source_ids: ["src-b"],
+      },
+    ],
+  });
+  const clonedMandatory = cloneApprovedRubric(sourceMandatory, {
+    targetJdId: "jd-m",
+  });
+  assert.deepEqual(clonedMandatory.criteria[0].mandatory, {
+    kind: "minimum_level",
+    level: 4,
+  });
+  assert.deepEqual(clonedMandatory.criteria[1].mandatory, {
+    kind: "evidence_present",
+  });
+  assert.deepEqual(clonedMandatory.criteria[0].source_ids, []);
+  assert.deepEqual(clonedMandatory.criteria[1].source_ids, []);
+  clonedMandatory.criteria[0].mandatory.level = 1;
+  assert.equal(sourceMandatory.criteria[0].mandatory.level, 4);
+
+  // 5. approvedRubricsOf deduplicates duplicate IDs and tie-breaks equal version by created_at
+  const dupInput = [
+    makeRubric(2, "approved", {
+      id: "rub-2a",
+      created_at: "2026-12-01T08:00:00Z",
+    }),
+    makeRubric(2, "approved", {
+      id: "rub-2a",
+      created_at: "2026-12-01T08:00:00Z",
+    }),
+    makeRubric(2, "approved", {
+      id: "rub-2b",
+      created_at: "2026-12-02T08:00:00Z",
+    }),
+  ];
+  const deduped = approvedRubricsOf(dupInput);
+  assert.deepEqual(
+    deduped.map((r) => r.id),
+    ["rub-2b", "rub-2a"],
+  );
 });

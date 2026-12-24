@@ -22,6 +22,20 @@ function readErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function deduplicatePositions(
+  items: readonly Position[],
+  excludePositionId: string,
+  seen: Set<string>,
+): Position[] {
+  const result: Position[] = [];
+  for (const item of items) {
+    if (item.id === excludePositionId || seen.has(item.id)) continue;
+    seen.add(item.id);
+    result.push(item);
+  }
+  return result;
+}
+
 /**
  * Loads companies, source positions (excluding currentPositionId), and approved
  * rubrics for the clone-rubric dialog with AbortController and session-ticket guards.
@@ -49,9 +63,10 @@ export function useRubricClonePicker({
     null,
   );
   const [companiesAttempt, setCompaniesAttempt] = useState(0);
-  const [selectedCompanyId, setSelectedCompanyId] = useState(defaultCompanyId);
+  const [selectedCompanyId, setSelectedCompanyId] = useState("");
 
   const [positions, setPositions] = useState<Position[]>([]);
+  const [positionsCompanyId, setPositionsCompanyId] = useState("");
   const [positionsNextAfter, setPositionsNextAfter] = useState<string | null>(
     null,
   );
@@ -72,8 +87,36 @@ export function useRubricClonePicker({
   const [selectedRubricId, setSelectedRubricId] = useState("");
 
   const selectedPosition =
-    positions.find((item) => item.id === selectedPositionId) ?? null;
+    positionsCompanyId === selectedCompanyId
+      ? (positions.find((item) => item.id === selectedPositionId) ?? null)
+      : null;
   const activeSourceRubricId = selectedPosition?.readiness.rubric_id ?? null;
+
+  function selectCompany(nextCompanyId: string) {
+    if (nextCompanyId === selectedCompanyId) return;
+    morePositionsRef.current?.abort();
+    setSelectedCompanyId(nextCompanyId);
+    setPositions([]);
+    setPositionsCompanyId("");
+    setPositionsNextAfter(null);
+    setPositionsError(null);
+    setPositionsMoreError(null);
+    setPositionsMoreLoading(false);
+    setSelectedPositionId("");
+    setRubrics([]);
+    setRubricsTruncated(false);
+    setRubricsError(null);
+    setSelectedRubricId("");
+  }
+
+  function selectPosition(nextPositionId: string) {
+    if (nextPositionId === selectedPositionId) return;
+    setSelectedPositionId(nextPositionId);
+    setRubrics([]);
+    setRubricsTruncated(false);
+    setRubricsError(null);
+    setSelectedRubricId("");
+  }
 
   useEffect(
     () => () => {
@@ -166,6 +209,7 @@ export function useRubricClonePicker({
     morePositionsRef.current?.abort();
     if (!selectedCompanyId) {
       setPositions([]);
+      setPositionsCompanyId("");
       setPositionsNextAfter(null);
       setPositionsLoading(false);
       setPositionsError(null);
@@ -183,6 +227,7 @@ export function useRubricClonePicker({
     setPositionsMoreError(null);
     setPositionsMoreLoading(false);
     setPositions([]);
+    setPositionsCompanyId("");
     setPositionsNextAfter(null);
     setSelectedPositionId("");
 
@@ -192,7 +237,16 @@ export function useRubricClonePicker({
         let filtered: Position[] = [];
         let nextAfter: string | null = null;
         let pages = 0;
+        const seenIds = new Set<string>();
+        const visitedCursors = new Set<string>();
         while (pages < MAX_EMPTY_POSITION_PAGES) {
+          if (after !== null) {
+            if (visitedCursors.has(after)) {
+              nextAfter = null;
+              break;
+            }
+            visitedCursors.add(after);
+          }
           const page = await fetchPositionPage(
             session,
             selectedCompanyId,
@@ -200,19 +254,25 @@ export function useRubricClonePicker({
             controller.signal,
           );
           if (isStale()) return;
-          filtered = page.items.filter((item) => item.id !== currentPositionId);
+          filtered = deduplicatePositions(
+            page.items,
+            currentPositionId,
+            seenIds,
+          );
           nextAfter = page.next_after ?? null;
           pages += 1;
           if (filtered.length > 0 || nextAfter === null) break;
           after = nextAfter;
         }
         setPositions(filtered);
+        setPositionsCompanyId(selectedCompanyId);
         setPositionsNextAfter(nextAfter);
         setSelectedPositionId(filtered[0]?.id ?? "");
         setPositionsLoading(false);
       } catch (error: unknown) {
         if (isStale()) return;
         setPositions([]);
+        setPositionsCompanyId("");
         setPositionsNextAfter(null);
         setPositionsError(
           readErrorMessage(
@@ -231,7 +291,7 @@ export function useRubricClonePicker({
 
   // 3. Load approved rubrics of the chosen source position (auto-picking newest approved).
   useEffect(() => {
-    if (!selectedCompanyId || !selectedPositionId) {
+    if (!selectedCompanyId || !selectedPositionId || !selectedPosition) {
       setRubrics([]);
       setRubricsTruncated(false);
       setRubricsLoading(false);
@@ -256,7 +316,12 @@ export function useRubricClonePicker({
         let afterVersion: number | null = null;
         let pages = 0;
         let truncated = false;
+        const visitedVersions = new Set<number>();
         while (pages < MAX_RUBRIC_PAGES) {
+          if (afterVersion !== null) {
+            if (visitedVersions.has(afterVersion)) break;
+            visitedVersions.add(afterVersion);
+          }
           const page = await fetchMoreRubricHistory(
             session,
             selectedCompanyId,
@@ -267,7 +332,13 @@ export function useRubricClonePicker({
           if (isStale()) return;
           all.push(...page.items);
           pages += 1;
-          if (page.next_after_version === null) break;
+          if (
+            page.next_after_version === null ||
+            visitedVersions.has(page.next_after_version) ||
+            page.next_after_version === afterVersion
+          ) {
+            break;
+          }
           if (pages >= MAX_RUBRIC_PAGES) {
             truncated = true;
             break;
@@ -321,6 +392,7 @@ export function useRubricClonePicker({
     session,
     selectedCompanyId,
     selectedPositionId,
+    selectedPosition,
     activeSourceRubricId,
     rubricsAttempt,
   ]);
@@ -351,6 +423,10 @@ export function useRubricClonePicker({
         const seen = new Set(prev.map((item) => item.id));
         return [...prev, ...added.filter((item) => !seen.has(item.id))];
       });
+      const firstNewId = added[0]?.id ?? "";
+      if (firstNewId) {
+        setSelectedCompanyId((current) => current || firstNewId);
+      }
       setCompaniesNextAfter(page.next_after ?? null);
     } catch (error: unknown) {
       if (!isStale()) {
@@ -375,25 +451,49 @@ export function useRubricClonePicker({
     setPositionsMoreLoading(true);
     setPositionsMoreError(null);
     try {
-      const page = await fetchPositionPage(
-        session,
-        selectedCompanyId,
-        { after: positionsNextAfter, query: "", includeArchived: false },
-        controller.signal,
-      );
-      if (isStale()) return;
-      const incoming = page.items.filter(
-        (item) => item.id !== currentPositionId,
-      );
-      setPositions((prev) => {
-        const seen = new Set(prev.map((item) => item.id));
-        return [...prev, ...incoming.filter((item) => !seen.has(item.id))];
-      });
-      const firstNewId = incoming[0]?.id ?? "";
-      if (firstNewId) {
-        setSelectedPositionId((current) => current || firstNewId);
+      let after: string = positionsNextAfter;
+      let added: Position[] = [];
+      let nextAfter: string | null = positionsNextAfter;
+      let pages = 0;
+      const seenIds = new Set(positions.map((item) => item.id));
+      const visitedCursors = new Set<string>();
+      while (pages < MAX_EMPTY_POSITION_PAGES) {
+        if (visitedCursors.has(after)) {
+          nextAfter = null;
+          break;
+        }
+        visitedCursors.add(after);
+        const page = await fetchPositionPage(
+          session,
+          selectedCompanyId,
+          { after, query: "", includeArchived: false },
+          controller.signal,
+        );
+        if (isStale()) return;
+        const incoming = deduplicatePositions(
+          page.items,
+          currentPositionId,
+          seenIds,
+        );
+        added = [...added, ...incoming];
+        nextAfter = page.next_after ?? null;
+        pages += 1;
+        if (added.length > 0 || nextAfter === null) break;
+        after = nextAfter;
       }
-      setPositionsNextAfter(page.next_after ?? null);
+      if (added.length > 0) {
+        setPositions((prev) => {
+          const prevSeen = new Set(prev.map((item) => item.id));
+          const unique = added.filter((item) => !prevSeen.has(item.id));
+          return unique.length > 0 ? [...prev, ...unique] : prev;
+        });
+        setPositionsCompanyId(selectedCompanyId);
+        const firstNewId = added[0]?.id ?? "";
+        if (firstNewId) {
+          setSelectedPositionId((current) => current || firstNewId);
+        }
+      }
+      setPositionsNextAfter(nextAfter);
     } catch (error: unknown) {
       if (!isStale()) {
         setPositionsMoreError(
@@ -413,7 +513,7 @@ export function useRubricClonePicker({
     companiesError,
     companiesMoreError,
     selectedCompanyId,
-    setSelectedCompanyId,
+    setSelectedCompanyId: selectCompany,
     retryCompanies: () => {
       setCompaniesAttempt((n) => n + 1);
     },
@@ -425,7 +525,7 @@ export function useRubricClonePicker({
     positionsError,
     positionsMoreError,
     selectedPositionId,
-    setSelectedPositionId,
+    setSelectedPositionId: selectPosition,
     retryPositions: () => {
       setPositionsAttempt((n) => n + 1);
     },
@@ -439,6 +539,8 @@ export function useRubricClonePicker({
     retryRubrics: () => {
       setRubricsAttempt((n) => n + 1);
     },
-    chosenRubric: rubrics.find((item) => item.id === selectedRubricId) ?? null,
+    chosenRubric: rubricsLoading
+      ? null
+      : (rubrics.find((item) => item.id === selectedRubricId) ?? null),
   };
 }
