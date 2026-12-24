@@ -231,6 +231,19 @@ const { useCompanyWorkspace } = loadTsxModule(
 const { CompanyEditorDialogs } = loadTsxModule(
   "apps/desktop/src/companies/editor-dialogs.tsx",
 );
+const { CompanyDetailCard } = loadTsxModule(
+  "apps/desktop/src/companies/detail-card.tsx",
+);
+const { DeleteCompanyDialog } = loadTsxModule(
+  "apps/desktop/src/companies/delete-company.tsx",
+);
+const { CompanyWorkspaceBanners } = loadTsxModule(
+  "apps/desktop/src/companies/status-banners.tsx",
+);
+const { companyCommands, newCompanyCommand } = loadTsxModule(
+  "apps/desktop/src/companies/commands.ts",
+);
+const { draftOf } = loadTsxModule("apps/desktop/src/companies/form.tsx");
 
 const COMPANY_CONSTRAINTS = {
   name_characters: 200,
@@ -643,6 +656,471 @@ await withArchiveWorkspace(
     assert.ok(view.text().includes("Công ty này đã được lưu trữ."));
     assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
     assert.equal(archivePosts.length, 1);
+  },
+);
+
+async function withDeleteWorkspace(initialCompany, options, run) {
+  let currentCompany = makeCompanyRecord(initialCompany);
+  let deletedOnServer = false;
+  const deletePosts = [];
+  const permissions = options.permissions ?? [
+    "company.read",
+    "company.write",
+    "staff.manage",
+  ];
+  const role =
+    options.role ??
+    (permissions.includes("staff.manage") ? "admin" : "recruiter");
+  let activeIdentity = null;
+
+  const apiServer = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      response.end(
+        JSON.stringify({
+          items: deletedOnServer ? [] : [currentCompany],
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${currentCompany.id}`
+    ) {
+      if (deletedOnServer) {
+        response.statusCode = 404;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_NOT_FOUND",
+            message: "Không tìm thấy công ty trong phạm vi được phép.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      response.end(JSON.stringify(currentCompany));
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === `/staff/v1/companies/${currentCompany.id}/delete`
+    ) {
+      const body = await readJson(request);
+      const entry = {
+        key: request.headers["idempotency-key"] ?? null,
+        body,
+      };
+      deletePosts.push(entry);
+      await options.onDeleteRequest(request, response, {
+        ...entry,
+        attempt: deletePosts.length,
+        company: currentCompany,
+        markDeleted: () => {
+          deletedOnServer = true;
+        },
+      });
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: role === "admin" ? "synthetic-admin" : "synthetic-recruiter",
+    role,
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  activeIdentity = identity;
+  const workspaceSession = new HarnessSessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-company-delete",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  assert.equal(
+    workspaceSession.accept(workspaceSession.ticket(), {
+      token: "synthetic-delete-token",
+      identity,
+    }),
+    true,
+  );
+  let latestWorkspace = null;
+  let latestSelectedId = currentCompany.id;
+
+  function CompanyDeleteProbe() {
+    const [selectedId, setSelectedId] = HarnessReact.useState(
+      currentCompany.id,
+    );
+    const [deleteOpen, setDeleteOpen] = HarnessReact.useState(false);
+    latestSelectedId = selectedId;
+    const ws = useCompanyWorkspace({
+      session: workspaceSession,
+      selectedId,
+      onSelect(next) {
+        setSelectedId(next);
+      },
+      blocked: false,
+    });
+    latestWorkspace = ws;
+    return h(
+      "div",
+      null,
+      h(CompanyWorkspaceBanners, {
+        presentation: "companies",
+        selectedId,
+        company: ws.company,
+        headerRef: ws.header,
+        canRead: ws.canRead,
+        canWrite: ws.canWrite,
+        accessLoading: ws.accessLoading,
+        actionProps: ws.actionProps,
+        onOpenCreate() {
+          ws.open("create");
+        },
+        showPendingNotice: ws.showPendingNotice,
+        pendingNoticeId: ws.pendingNoticeId,
+        resumeWaiting: ws.resumeWaiting,
+        onResumePending() {},
+        successMessage: ws.successMessage,
+        stale: ws.stale,
+        suggestions: ws.suggestions,
+        failure: ws.failure,
+        onReloadAll() {
+          void ws.loadAccess();
+          void ws.load();
+        },
+        onReloadAccess() {
+          void ws.loadAccess();
+        },
+      }),
+      selectedId && ws.company
+        ? h(CompanyDetailCard, {
+            company: ws.company,
+            owners: ws.owners,
+            canWrite: ws.canWrite,
+            actionProps: ws.actionProps,
+            onOpen: ws.open,
+            onDelete: ws.canDelete
+              ? () => {
+                  setDeleteOpen(true);
+                }
+              : undefined,
+          })
+        : null,
+      ws.company && ws.canDelete
+        ? h(DeleteCompanyDialog, {
+            open: deleteOpen,
+            session: workspaceSession,
+            company: ws.company,
+            onClose() {
+              setDeleteOpen(false);
+            },
+            onDeleted() {
+              setDeleteOpen(false);
+              ws.deleted(ws.company.id);
+            },
+            onReloadCompany() {
+              setDeleteOpen(false);
+              void ws.load();
+            },
+          })
+        : null,
+    );
+  }
+
+  const view = mount(CompanyDeleteProbe, {});
+  try {
+    await view.waitFor(
+      () =>
+        latestWorkspace?.canRead === true &&
+        latestWorkspace.page !== null &&
+        !latestWorkspace.loading &&
+        latestWorkspace.company?.id === currentCompany.id,
+    );
+    await run({
+      view,
+      session: workspaceSession,
+      workspace: () => latestWorkspace,
+      selectedId: () => latestSelectedId,
+      deletePosts,
+    });
+  } finally {
+    view.unmount();
+    workspaceSession.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
+// (d1) Recruiter does not see the permanent delete button on active or archived companies.
+for (const archived_at of [null, "2026-12-23T10:00:00Z"]) {
+  await withDeleteWorkspace(
+    { id: "comp-1", name: "Công ty Nhân Viên", revision: 1, archived_at },
+    {
+      role: "recruiter",
+      permissions: ["company.read", "company.write"],
+      onDeleteRequest: (_req, res) => {
+        res.statusCode = 403;
+        res.end("{}");
+      },
+    },
+    async ({ view, workspace }) => {
+      assert.equal(workspace().canDelete, false);
+      assert.equal(findButton(view, "Xóa vĩnh viễn"), null);
+    },
+  );
+}
+
+// (d2) Admin sees the delete button on active and archived companies, disabled while another command is unresolved.
+for (const archived_at of [null, "2026-12-23T10:00:00Z"]) {
+  await withDeleteWorkspace(
+    { id: "comp-1", name: "Công ty Quản Trị", revision: 1, archived_at },
+    {
+      onDeleteRequest: (_req, res) => {
+        res.statusCode = 200;
+        res.end(JSON.stringify({ id: "comp-1", replayed: false }));
+      },
+    },
+    async ({ view, session, workspace }) => {
+      assert.equal(workspace().canDelete, true);
+      const btn = findButton(view, "Xóa vĩnh viễn");
+      assert.ok(btn);
+      assert.equal(btn.props.disabled, false);
+
+      const pendingCmd = newCompanyCommand(
+        session,
+        "archive",
+        workspace().company,
+        draftOf(workspace().company),
+      );
+      companyCommands(session).set(pendingCmd.target, pendingCmd);
+      view.rerender({});
+      await view.flush();
+
+      const disabledBtn = findButton(view, "Xóa vĩnh viễn");
+      assert.ok(disabledBtn);
+      assert.equal(disabledBtn.props.disabled, true);
+    },
+  );
+}
+
+// (d3) Submit stays blocked until XÓA is typed, and 409 COMPANY_HAS_POSITIONS shows its Vietnamese text.
+await withDeleteWorkspace(
+  {
+    id: "comp-1",
+    name: "Công ty Đã Có Vị Trí",
+    revision: 1,
+    archived_at: null,
+  },
+  {
+    onDeleteRequest: (_req, res) => {
+      res.statusCode = 409;
+      res.end(
+        JSON.stringify({
+          code: "COMPANY_HAS_POSITIONS",
+          message:
+            "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ công ty.",
+          field: null,
+          action: null,
+        }),
+      );
+    },
+  },
+  async ({ view, selectedId, deletePosts }) => {
+    findButton(view, "Xóa vĩnh viễn").props.onClick();
+    await view.flush();
+
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Không thể hoàn tác"));
+    assert.ok(dialog.text().includes("chưa từng có vị trí tuyển dụng"));
+    assert.ok(dialog.text().includes("sao lưu"));
+
+    const submitBtn = () =>
+      view.find((n) => n.type === "button" && n.props.type === "submit");
+    assert.equal(submitBtn()?.props.disabled, true);
+
+    const input = view.find((n) => n.type === "input");
+    assert.ok(input);
+    input.props.onChange({ target: { value: "XO" } });
+    await view.flush();
+    assert.equal(submitBtn()?.props.disabled, true);
+
+    input.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+    assert.equal(submitBtn()?.props.disabled, false);
+
+    const form = view.find(
+      (n) =>
+        n.type === "form" && n.props.className?.includes("company-delete-form"),
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "alert") !== null &&
+        deletePosts.length === 1,
+    );
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(
+      alert
+        .text()
+        .includes(
+          "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ công ty.",
+        ),
+    );
+    assert.equal(selectedId(), "comp-1");
+  },
+);
+
+// (d4) Lost answer (503) retries with the exact same Idempotency-Key and returns to the list with the success message.
+await withDeleteWorkspace(
+  {
+    id: "comp-1",
+    name: "Công ty Mất Phản Hồi",
+    revision: 1,
+    archived_at: null,
+  },
+  {
+    onDeleteRequest: (_req, res, { attempt, markDeleted }) => {
+      if (attempt === 1) {
+        res.statusCode = 503;
+        res.end(
+          JSON.stringify({
+            code: "DATABASE_UNAVAILABLE",
+            message:
+              "Chưa hoàn tất thao tác. Kiểm tra kết nối và thử lại cùng khóa thao tác.",
+            field: null,
+            action: "retry_same_key",
+          }),
+        );
+        return;
+      }
+      markDeleted();
+      res.statusCode = 200;
+      res.end(JSON.stringify({ id: "comp-1", replayed: true }));
+    },
+  },
+  async ({ view, workspace, selectedId, deletePosts }) => {
+    findButton(view, "Xóa vĩnh viễn").props.onClick();
+    await view.flush();
+
+    const input = view.find((n) => n.type === "input");
+    input.props.onChange({ target: { value: "xoa" } });
+    await view.flush();
+
+    const form = () =>
+      view.find(
+        (n) =>
+          n.type === "form" &&
+          n.props.className?.includes("company-delete-form"),
+      );
+    form().props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        deletePosts.length === 1 &&
+        view.find((n) => n.props.role === "alert") !== null,
+    );
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(retryBtn?.text().trim(), "Thử lại thao tác");
+    assert.equal(retryBtn?.props.disabled, false);
+
+    form().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        selectedId() === null &&
+        !workspace().loading &&
+        workspace().company === null,
+    );
+    assert.equal(deletePosts.length, 2);
+    assert.ok(deletePosts[0].key);
+    assert.equal(deletePosts[1].key, deletePosts[0].key);
+    assert.deepEqual(deletePosts[0].body, { expected_revision: 1 });
+    assert.deepEqual(deletePosts[1].body, { expected_revision: 1 });
+    assert.equal(workspace().successMessage, "Đã xóa vĩnh viễn công ty.");
+    assert.ok(view.text().includes("Đã xóa vĩnh viễn công ty."));
+    assert.deepEqual(workspace().page?.items, []);
+  },
+);
+
+// (d5) 404 COMPANY_NOT_FOUND is treated as already deleted and opens the list with the success message.
+await withDeleteWorkspace(
+  {
+    id: "comp-1",
+    name: "Công ty Đã Xóa Trước",
+    revision: 1,
+    archived_at: null,
+  },
+  {
+    onDeleteRequest: (_req, res, { markDeleted }) => {
+      markDeleted();
+      res.statusCode = 404;
+      res.end(
+        JSON.stringify({
+          code: "COMPANY_NOT_FOUND",
+          message: "Không tìm thấy công ty trong phạm vi được phép.",
+          field: null,
+          action: null,
+        }),
+      );
+    },
+  },
+  async ({ view, workspace, selectedId, deletePosts }) => {
+    findButton(view, "Xóa vĩnh viễn").props.onClick();
+    await view.flush();
+
+    const input = view.find((n) => n.type === "input");
+    input.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+
+    const form = view.find(
+      (n) =>
+        n.type === "form" && n.props.className?.includes("company-delete-form"),
+    );
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        selectedId() === null &&
+        !workspace().loading &&
+        workspace().company === null,
+    );
+    assert.equal(deletePosts.length, 1);
+    assert.equal(workspace().successMessage, "Đã xóa vĩnh viễn công ty.");
+    assert.ok(view.text().includes("Đã xóa vĩnh viễn công ty."));
   },
 );
 

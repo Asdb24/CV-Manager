@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -7,6 +8,7 @@ import {
   type PositionOpenRequest,
 } from "../positions/workspace";
 import { pendingCompanyCommand } from "./commands";
+import { DeleteCompanyDialog } from "./delete-company";
 import { CompanyDetailCard } from "./detail-card";
 import { CompanyEditorDialogs } from "./editor-dialogs";
 import { CompanyListView } from "./list-view";
@@ -42,6 +44,7 @@ export function CompanyWorkspace({
     authority,
     canRead,
     canWrite,
+    canDelete,
     owners,
     ownerAfter,
     search,
@@ -71,6 +74,7 @@ export function CompanyWorkspace({
     load,
     closeEditor,
     actionProps,
+    deleted,
     open,
     submit,
     moreOwners,
@@ -82,6 +86,11 @@ export function CompanyWorkspace({
     onSelect,
     blocked,
   });
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  useEffect(() => {
+    setDeleteOpen(false);
+  }, [selectedId, authority, canDelete]);
 
   if (blocked)
     return (
@@ -162,6 +171,13 @@ export function CompanyWorkspace({
                   canWrite={canWrite}
                   actionProps={actionProps}
                   onOpen={open}
+                  onDelete={
+                    canDelete
+                      ? () => {
+                          setDeleteOpen(true);
+                        }
+                      : undefined
+                  }
                 />
               )}
               {company && (
@@ -255,6 +271,24 @@ export function CompanyWorkspace({
           onReloadEditConflict={reloadEditConflict}
           onMoreOwners={() => {
             void moreOwners();
+          }}
+        />
+      )}
+      {company && canDelete && presentation === "companies" && (
+        <DeleteCompanyDialog
+          open={deleteOpen}
+          session={session}
+          company={company}
+          onClose={() => {
+            setDeleteOpen(false);
+          }}
+          onDeleted={() => {
+            setDeleteOpen(false);
+            deleted(company.id);
+          }}
+          onReloadCompany={() => {
+            setDeleteOpen(false);
+            void load();
           }}
         />
       )}

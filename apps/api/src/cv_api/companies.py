@@ -12,6 +12,7 @@ from cv_foundation.company_contracts import (
     CompanyCommandResult,
     CompanyConstraints,
     CompanyCreate,
+    CompanyDeleteResult,
     CompanyDuplicate,
     CompanyErrorRecord,
     CompanyOwnerPage,
@@ -108,8 +109,16 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             code,
             409,
-            "Công ty còn vị trí đang hoạt động. Kiểm tra vị trí trước khi lưu trữ.",
+            "Công ty còn vị trí đang hoạt động. "
+            "Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.",
             action="review_related_positions",
+        )
+    if code == "COMPANY_HAS_POSITIONS":
+        return CompanyError(
+            code,
+            409,
+            "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
+            "nên không xóa được. Hãy lưu trữ công ty.",
         )
     if code == "APPLICATION_LIFECYCLE_CONFLICT":
         return CompanyError("COMPANY_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục công ty đã lưu trữ.")
@@ -215,6 +224,18 @@ class Companies:
             if row is None:
                 raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
             return CompanyRestoreResult.model_validate(row[0])
+
+    def delete(
+        self, proof: str, key: UUID, company: UUID, body: CompanyArchive
+    ) -> CompanyDeleteResult:
+        with self.transaction(proof) as (tx, _):
+            row = tx.execute(
+                "SELECT cv.company_delete_v1(%s,%s,%s)",
+                (company, body.expected_revision, key),
+            ).fetchone()
+            if row is None:
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được xóa công ty.")
+            return CompanyDeleteResult.model_validate(row[0])
 
     def query(self, proof: str, query: CompanyQuery) -> CompanyPage:
         limit = query.limit if query.limit is not None else self.resources.company_page_size

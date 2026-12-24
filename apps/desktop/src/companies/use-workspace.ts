@@ -27,6 +27,7 @@ import {
   pendingCompanyCommand,
   type PendingCompanyCommand as Pending,
 } from "./commands";
+import type { CompanyActionKind } from "./detail-card";
 import type { CompanyEditor } from "./editor-dialogs";
 import type { CompanyListQuery } from "./list-view";
 
@@ -54,6 +55,11 @@ export function useCompanyWorkspace({
     staffAccessMatches(session, roleAccess) &&
     roleAccess.permissions.includes("company.read");
   const canWrite = canRead && roleAccess.permissions.includes("company.write");
+  // Permanent deletion is an admin power (staff.manage), checked again by the server.
+  const canDelete = canRead && roleAccess.permissions.includes("staff.manage");
+  // The company just deleted, while its view is still being left: not asked for again.
+  const [deletedId, setDeletedId] = useState<string | null>(null);
+  const leavingDeleted = selectedId !== null && selectedId === deletedId;
   const [owners, setOwners] = useState<CompanyOwner[]>([]);
   const [ownerAfter, setOwnerAfter] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -95,6 +101,7 @@ export function useCompanyWorkspace({
   const showPendingNotice = !editor && canWrite && unresolved !== undefined;
   const currentAuthority = useRef(authority);
   currentAuthority.current = authority;
+  const previousAuthority = useRef(authority);
   const currentSelected = useRef(selectedId);
   currentSelected.current = selectedId;
   const writeAllowed = useRef(canWrite);
@@ -118,19 +125,26 @@ export function useCompanyWorkspace({
   }, [scope, mutations, metadata]);
 
   useEffect(() => {
+    const authorityChanged = previousAuthority.current !== authority;
+    previousAuthority.current = authority;
     mutations.clear();
     command.current = null;
     submitting.current = false;
     activeMutation.current = null;
     setPending(false);
     setEditor(null);
-    if (selectedId !== successTarget.current) {
+    if (authorityChanged || selectedId !== successTarget.current) {
+      successTarget.current = null;
       setSuccess("");
       setRestoreSummary(null);
       setSuggestions([]);
     }
     setConflict(null);
   }, [selectedId, authority, mutations]);
+
+  useEffect(() => {
+    setDeletedId(null);
+  }, [selectedId, authority]);
 
   const loadAccess = useCallback(async () => {
     metadata.clear();
@@ -177,7 +191,7 @@ export function useCompanyWorkspace({
 
   const load = useCallback(async () => {
     scope.clear();
-    if (!canRead) {
+    if (!canRead || leavingDeleted) {
       setPage(null);
       setCompany(null);
       return;
@@ -229,6 +243,7 @@ export function useCompanyWorkspace({
     }
   }, [
     canRead,
+    leavingDeleted,
     authority,
     blocked,
     selectedId,
@@ -243,7 +258,7 @@ export function useCompanyWorkspace({
   }, [load]);
 
   useEffect(() => {
-    if (!canRead) return;
+    if (!canRead || leavingDeleted) return;
     let cancelled = false;
     const isCancelled = () => cancelled;
     let validating = false;
@@ -330,6 +345,7 @@ export function useCompanyWorkspace({
     };
   }, [
     canRead,
+    leavingDeleted,
     authority,
     blocked,
     selectedId,
@@ -354,19 +370,19 @@ export function useCompanyWorkspace({
     header.current?.focus();
   }
 
-  function matchesAction(operation: Pending, kind: CompanyEditor["kind"]) {
+  function matchesAction(operation: Pending, kind: CompanyActionKind) {
     return (
       operation.kind === kind &&
       operation.id === (kind === "create" ? null : selectedId)
     );
   }
 
-  function actionProps(kind: CompanyEditor["kind"]) {
+  function actionProps(kind: CompanyActionKind) {
     const waiting =
       unresolved !== undefined && !matchesAction(unresolved, kind);
     return {
       disabled:
-        !canWrite ||
+        !(kind === "delete" ? canDelete : canWrite) ||
         !page ||
         loading ||
         waiting ||
@@ -374,6 +390,15 @@ export function useCompanyWorkspace({
       "aria-describedby":
         waiting && showPendingNotice ? pendingNoticeId : undefined,
     };
+  }
+
+  function deleted(companyId: string) {
+    setRestoreSummary(null);
+    setSuggestions([]);
+    successTarget.current = null;
+    setSuccess("Đã xóa vĩnh viễn công ty.");
+    setDeletedId(companyId);
+    onSelect(null);
   }
 
   function open(kind: CompanyEditor["kind"]) {
@@ -634,6 +659,7 @@ export function useCompanyWorkspace({
     authority,
     canRead,
     canWrite,
+    canDelete,
     owners,
     ownerAfter,
     search,
@@ -663,6 +689,7 @@ export function useCompanyWorkspace({
     load,
     closeEditor,
     actionProps,
+    deleted,
     open,
     submit,
     moreOwners,
