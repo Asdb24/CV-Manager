@@ -126,6 +126,44 @@ class DeclaredEngine(ClosedModel):
     execution_state: Literal["unqualified"]
 
 
+DEFAULT_POLICY = RecommendationPolicy(
+    intervals=[
+        PolicyInterval(
+            lower="1",
+            upper="2.5",
+            lower_closed=True,
+            upper_closed=False,
+            recommendation="loai",
+        ),
+        PolicyInterval(
+            lower="2.5",
+            upper="3.75",
+            lower_closed=True,
+            upper_closed=False,
+            recommendation="xem_xet",
+        ),
+        PolicyInterval(
+            lower="3.75",
+            upper="5",
+            lower_closed=True,
+            upper_closed=True,
+            recommendation="tot",
+        ),
+    ],
+    mandatory_fail="xem_xet",
+    mandatory_unknown="pending",
+    weighted_unknown="pending",
+    missing_policy="pending",
+    precedence="missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+)
+
+DEFAULT_ENGINE = DeclaredEngine(
+    profile_reference="Nhân viên chấm; AI chỉ đề xuất, chưa kiểm định",
+    rating_contract="ordinal-1-5-unknown-v1",
+    execution_state="unqualified",
+)
+
+
 class RubricDefinition(ClosedModel):
     title: DefinitionText
     jd_id: UUID
@@ -466,7 +504,7 @@ def quality(definition: RubricDefinition, reviewed: list[str]) -> RubricQuality:
         add(
             "ENGINE_REFERENCE_MISSING",
             "declared_engine",
-            "Nhập mã cấu hình chấm điểm dự kiến. Ô này chỉ để tham chiếu nhưng bắt buộc để duyệt.",
+            "Bộ tiêu chí chưa ghi cách chấm điểm. Soạn bản mới trong ứng dụng; ứng dụng tự điền.",
         )
     issues = list({issue.id: issue for issue in issues}.values())
     warning_ids = {issue.id for issue in issues if issue.severity == "warning"}
