@@ -18,14 +18,12 @@ import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quic
 // All API requests to ORIGIN are intercepted by page.route in the Playwright spec.
 export const ORIGIN = "http://127.0.0.1:65531";
 
-export type QuickPositionAppearance = "authoring" | "reference";
 export type QuickPositionPermissions = StaffAccess["permissions"];
 export type QuickPositionRole = StaffAccess["identity"]["role"];
 
 export type QuickPositionMountOptions = {
   companyId: string;
   permissions: QuickPositionPermissions;
-  appearance?: QuickPositionAppearance;
   role?: QuickPositionRole;
 };
 
@@ -42,28 +40,15 @@ declare global {
   }
 }
 
-type RouteState = {
-  companyId: string;
-  appearance: QuickPositionAppearance;
-};
-
-function parseWorkspaceHash(hash: string, fallback: RouteState): RouteState {
+function parseWorkspaceHash(hash: string, fallback: string): string {
   const cleaned = hash.replace(/^#/u, "");
   const [section, encodedId] = cleaned.split("/");
-  if (!encodedId) return fallback;
-  let decoded = encodedId;
+  if (section !== "positions" || !encodedId) return fallback;
   try {
-    decoded = decodeURIComponent(encodedId);
+    return decodeURIComponent(encodedId);
   } catch {
     return fallback;
   }
-  if (section === "positions") {
-    return { companyId: decoded, appearance: "reference" };
-  }
-  if (section === "companies") {
-    return { companyId: decoded, appearance: "authoring" };
-  }
-  return fallback;
 }
 
 const session = new MemorySessionState({
@@ -80,13 +65,13 @@ let updatePermissionsRef:
   ((permissions: QuickPositionPermissions) => void) | null = null;
 
 function Harness({
-  initialRoute,
+  initialCompanyId,
   initialAccess,
 }: {
-  initialRoute: RouteState;
+  initialCompanyId: string;
   initialAccess: StaffAccess;
 }) {
-  const [route, setRoute] = useState<RouteState>(initialRoute);
+  const [companyId, setCompanyId] = useState<string>(initialCompanyId);
   const [access, setAccess] = useState<StaffAccess>(initialAccess);
   const [openRequest, setOpenRequest] = useState<PositionOpenRequest | null>(
     null,
@@ -113,7 +98,7 @@ function Harness({
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute((previous) =>
+      setCompanyId((previous) =>
         parseWorkspaceHash(window.location.hash, previous),
       );
     };
@@ -126,17 +111,14 @@ function Harness({
   const authority = staffAuthorityKey(session);
 
   return (
-    <UIProvider
-      appearance={route.appearance === "reference" ? "reference" : "default"}
-    >
+    <UIProvider appearance="reference">
       <div className="company-workspace">
         <PositionWorkspace
-          key={JSON.stringify([authority, route.companyId, route.appearance])}
+          key={JSON.stringify([authority, companyId])}
           session={session}
           access={access}
-          companyId={route.companyId}
+          companyId={companyId}
           archived={false}
-          appearance={route.appearance}
           openRequest={openRequest}
           onOpenRequestTaken={() => {
             setOpenRequest(null);
@@ -150,10 +132,7 @@ function Harness({
 window.quickPositionProbe = {
   mount(options: QuickPositionMountOptions) {
     clearQuickPositionHandoff();
-    const appearance: QuickPositionAppearance =
-      options.appearance ?? "reference";
-    const section = appearance === "reference" ? "positions" : "companies";
-    const targetHash = `#${section}/${encodeURIComponent(options.companyId)}`;
+    const targetHash = `#positions/${encodeURIComponent(options.companyId)}`;
     window.history.replaceState(null, "", `/${targetHash}`);
 
     const identity: StaffAccess["identity"] = {
@@ -197,10 +176,7 @@ window.quickPositionProbe = {
     }
     root = createRoot(element);
     root.render(
-      <Harness
-        initialRoute={{ companyId: options.companyId, appearance }}
-        initialAccess={access}
-      />,
+      <Harness initialCompanyId={options.companyId} initialAccess={access} />,
     );
   },
   setPermissions(permissions: QuickPositionPermissions) {

@@ -40,7 +40,6 @@ export function usePositionQuickHandoff({
   session,
   authority,
   companyId,
-  appearance,
   busy,
   uncertain,
   dirty,
@@ -63,7 +62,6 @@ export function usePositionQuickHandoff({
   session: MemorySessionState;
   authority: string | null;
   companyId: string;
-  appearance: "authoring" | "reference";
   busy: boolean;
   uncertain: boolean;
   dirty: boolean;
@@ -283,8 +281,8 @@ export function usePositionQuickHandoff({
       return;
     }
     if (typeof window !== "undefined") {
-      const section = appearance === "reference" ? "positions" : "companies";
-      window.location.hash = `#${section}/${encodeURIComponent(targetCompanyId)}`;
+      const target = encodeURIComponent(targetCompanyId);
+      window.location.hash = `#positions/${target}`;
     }
   }
 
@@ -329,8 +327,8 @@ export function usePositionQuickHandoff({
       });
     }
     if (typeof window !== "undefined") {
-      const section = appearance === "reference" ? "positions" : "companies";
-      window.location.hash = `#${section}/${encodeURIComponent(created.companyId)}`;
+      const target = encodeURIComponent(created.companyId);
+      window.location.hash = `#positions/${target}`;
     }
   }
 

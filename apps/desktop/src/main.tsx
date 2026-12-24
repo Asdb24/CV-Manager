@@ -273,6 +273,12 @@ function Shell() {
       ),
     );
   }
+  function openPosition(companyId: string, positionId: string) {
+    go(companyHash("positions", companyId), () => {
+      setPositionRequest({ companyId, positionId });
+      focusHeading();
+    });
+  }
   function selectCandidate(id: string | null) {
     go(candidateHash(id));
   }
@@ -316,12 +322,7 @@ function Shell() {
       openCandidate: (candidateId) => {
         go(candidateHash(candidateId), focusHeading);
       },
-      openPosition: (companyId, positionId) => {
-        go(companyHash("positions", companyId), () => {
-          setPositionRequest({ companyId, positionId });
-          focusHeading();
-        });
-      },
+      openPosition,
       openCompany: (companyId) => {
         go(companyHash("companies", companyId), focusHeading);
       },
@@ -526,6 +527,7 @@ function Shell() {
               showIdentity={false}
               selectedId={navigation.companyId}
               onSelect={selectCompany}
+              onOpenPosition={openPosition}
             />
           )}
           {(page === "candidates" || page === "profile") && (
@@ -549,6 +551,7 @@ function Shell() {
                 onPositionRequestTaken={clearPositionRequest}
                 selectedId={navigation.companyId}
                 onSelect={selectCompany}
+                onOpenPosition={openPosition}
               />
             </>
           )}

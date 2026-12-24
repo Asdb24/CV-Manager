@@ -21,7 +21,6 @@ export function SourcesDetails({
   sourceBase,
   bounds,
   disabled,
-  collapsible = true,
   onUseSource,
   onMore,
   onDraftChange,
@@ -33,7 +32,6 @@ export function SourcesDetails({
   sourceBase: string | null;
   bounds: Bounds | null;
   disabled: boolean;
-  collapsible?: boolean;
   onUseSource: (source: JobSource) => void;
   onMore: () => void;
   onDraftChange: (patch: Partial<SourceDraft>) => void;
@@ -41,7 +39,7 @@ export function SourcesDetails({
 }) {
   const idPrefix = useId();
 
-  const content = (
+  return (
     <div className="grid min-w-0 gap-4">
       {sources.length === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">
@@ -185,21 +183,5 @@ export function SourcesDetails({
         </div>
       </fieldset>
     </div>
-  );
-
-  if (!collapsible) {
-    return content;
-  }
-
-  return (
-    <details className="rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
-      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-        <span>Nguồn năng lực và kiến thức của vị trí</span>
-        <Badge variant="secondary" size="sm">
-          <span className="font-mono tabular-nums">{sources.length}</span> nguồn
-        </Badge>
-      </summary>
-      <div className="mt-3">{content}</div>
-    </details>
   );
 }

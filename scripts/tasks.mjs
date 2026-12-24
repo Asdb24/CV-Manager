@@ -190,6 +190,7 @@ switch (task) {
     run(process.execPath, ["tests/ui-people-screens.mjs"]);
     run(process.execPath, ["tests/ui-settings-screens.mjs"]);
     run(process.execPath, ["tests/ui-positions-screens.mjs"]);
+    run(process.execPath, ["tests/ui-company-positions.mjs"]);
     run(process.execPath, ["tests/ui-input-limits.mjs"]);
     run(process.execPath, ["tests/ui-rescore-queue.mjs"]);
     run(process.execPath, ["tests/ui-command-retry.mjs"]);

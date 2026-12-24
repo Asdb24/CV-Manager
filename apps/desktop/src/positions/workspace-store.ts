@@ -81,7 +81,6 @@ export async function read<T>(
 export type CommandResult = {
   position?: Position;
   positionRevision?: number;
-  created?: true;
   source?: JobSource;
   rubric?: Rubric;
   restore?: PositionRestoreCommand["restore"];
@@ -90,7 +89,6 @@ export type CommandResult = {
 export type TransportResult = {
   position?: Parameters<typeof positionRecord>[0];
   positionRevision?: number;
-  created?: true;
   source?: JobSource;
   rubric?: Parameters<typeof rubricRecord>[0];
   restore?: PositionRestoreCommand["restore"];
