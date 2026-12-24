@@ -182,7 +182,6 @@ export function CandidateWorkspace({
               refreshKey={[
                 String(erasures),
                 visibleDetail?.id ?? "",
-                String(visibleDetail?.revision ?? ""),
                 visibleDetail?.consent_status ?? "",
               ].join(":")}
               disabled={busy || blocked}

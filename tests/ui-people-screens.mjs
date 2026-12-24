@@ -582,6 +582,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
       expectedRevision: 3,
       disabled: false,
       onErased: noop,
+      onStale: noop,
     }),
   );
   assert.ok(triggerHtml.includes("Xóa vĩnh viễn dữ liệu"));
@@ -1325,6 +1326,8 @@ function makeWorkspaceFixture({
   onCreate = null,
   onWithdraw = null,
   onGet = null,
+  onList = null,
+  onDue = null,
   applications = null,
   assessmentContexts = null,
   duplicatesByCandidate = null,
@@ -1419,6 +1422,7 @@ function makeWorkspaceFixture({
         };
       }
       if (apiPath === "/staff/v1/erasure/due") {
+        if (onDue) return onDue();
         return {
           response: { ok: true, status: 200 },
           data: { files_pending: 0, items: [] },
@@ -1437,12 +1441,15 @@ function makeWorkspaceFixture({
 
   const client = {
     metadata: async () => metadata,
-    list: async () => ({
-      items: [...records.values()],
-      next_after: null,
-      limit: 25,
-      constraints: metadata.constraints,
-    }),
+    list: async () => {
+      onList?.();
+      return {
+        items: [...records.values()],
+        next_after: null,
+        limit: 25,
+        constraints: metadata.constraints,
+      };
+    },
     get: async (id) => {
       onGet?.(id);
       const found = records.get(id);
@@ -3272,6 +3279,220 @@ test("EraseCandidate sends the revision captured on open and reloads on CANDIDAT
     await view.waitFor(() =>
       view.text().includes("Nguyễn Văn Mới Gia Hạn (giả định)"),
     );
+  } finally {
+    restoreRect();
+    view.unmount();
+  }
+});
+
+test("CandidateWorkspace keeps due-list erase dialog open when a background refresh bumps the open candidate revision", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const dueId = "22222222-2222-4222-8222-222222222222";
+  const candX = sampleCandidate({
+    id: "cand-X",
+    revision: 1,
+    display_name: "Ứng viên X (giả định)",
+    consent_status: "active",
+    archived_at: null,
+  });
+  const records = new Map([["cand-X", candX]]);
+  let dueItems = [
+    {
+      candidate_id: dueId,
+      revision: 2,
+      consent_status: "expired",
+      consent_ended_at: "2026-12-01T00:00:00+07:00",
+      applications: 1,
+      positions: ["Kỹ sư Backend"],
+      erasure_allowed: true,
+      openable: true,
+    },
+  ];
+  let getCount = 0;
+  let listCount = 0;
+  let dueCount = 0;
+  const erasePayloads = [];
+  let resolveEraseStarted;
+  const eraseStarted = new Promise((resolve) => {
+    resolveEraseStarted = resolve;
+  });
+  let resolveErase;
+  const erasePromise = new Promise((resolve) => {
+    resolveErase = resolve;
+  });
+
+  const fixture = makeWorkspaceFixture({
+    records,
+    permissions: ["candidate.read", "candidate.write", "staff.manage"],
+    onGet: () => {
+      getCount += 1;
+    },
+    onList: () => {
+      listCount += 1;
+    },
+    onDue: () => {
+      dueCount += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: { files_pending: 0, items: dueItems },
+      };
+    },
+    onErase: (candidateId, body) => {
+      erasePayloads.push({ candidateId, body });
+      resolveEraseStarted();
+      return erasePromise;
+    },
+  });
+
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const detailArticle = (view) =>
+    view.find(
+      (n) =>
+        n.type === "article" && n.props["aria-label"] === "Chi tiết ứng viên",
+    );
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId: "cand-X",
+        onSelect: noop,
+        blocked: false,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  const restoreRect = patchBoundingClientRect();
+  try {
+    await view.waitFor(
+      () =>
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 1") === true &&
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+        ) !== null,
+    );
+
+    const dueCountBeforeRefresh = dueCount;
+    const dueEraseBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+    );
+    assert.ok(dueEraseBtn);
+    dueEraseBtn.props.onClick({ currentTarget: dueEraseBtn });
+    await view.flush();
+
+    const dialogBefore = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialogBefore);
+    const inputBefore = findIn(dialogBefore, (n) => n.type === "input");
+    assert.ok(inputBefore);
+    inputBefore.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+
+    // Another session archives X (revision 1 -> 2, consent still active) and focus refreshes X.
+    records.set(
+      "cand-X",
+      sampleCandidate({
+        ...candX,
+        revision: 2,
+        archived_at: "2026-12-20T10:00:00Z",
+      }),
+    );
+    const getsBeforeArchiveRefresh = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(
+      () =>
+        getCount > getsBeforeArchiveRefresh &&
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 2") === true,
+    );
+    await view.flush();
+
+    assert.equal(dueCount, dueCountBeforeRefresh);
+    const dialogAfter = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialogAfter);
+    const inputAfter = findIn(dialogAfter, (n) => n.type === "input");
+    assert.equal(inputAfter?.props.value, "XÓA");
+
+    // Submit Y's erasure, then bump X's revision again while the request is in flight.
+    const form = findIn(
+      dialogAfter,
+      (n) =>
+        n.type === "form" &&
+        n.props.className?.includes("candidate-erasure-form"),
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+    await eraseStarted;
+    await view.flush();
+    assert.ok(view.text().includes("Đang xóa dữ liệu…"));
+
+    records.set(
+      "cand-X",
+      sampleCandidate({
+        ...candX,
+        revision: 3,
+        archived_at: null,
+      }),
+    );
+    const getsDuringErase = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(
+      () =>
+        getCount > getsDuringErase &&
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 3") === true,
+    );
+    await view.flush();
+
+    assert.equal(dueCount, dueCountBeforeRefresh);
+    assert.ok(view.find((n) => n.props.role === "dialog"));
+    assert.ok(view.text().includes("Đang xóa dữ liệu…"));
+
+    // Resolve Y's erasure with pending CV files: the receipt stays visible and closing refreshes.
+    dueItems = [];
+    resolveErase({
+      response: { ok: true, status: 200 },
+      data: { candidate_id: dueId, requests: [], complete: false },
+    });
+    await view.waitFor(() =>
+      view.text().includes("Một số tệp CV trên máy chưa xóa xong"),
+    );
+
+    const listCountBeforeClose = listCount;
+    const dueCountBeforeClose = dueCount;
+    const closeBtn = findIn(
+      view.find((n) => n.props.role === "dialog"),
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(closeBtn);
+    closeBtn.props.onClick();
+
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "dialog") === null &&
+        dueCount > dueCountBeforeClose &&
+        listCount > listCountBeforeClose &&
+        view.text().includes("Không có hồ sơ nào hết hạn đồng ý."),
+    );
+    assert.deepEqual(erasePayloads, [
+      { candidateId: dueId, body: { expected_revision: 2 } },
+    ]);
   } finally {
     restoreRect();
     view.unmount();

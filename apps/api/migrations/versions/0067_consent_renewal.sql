@@ -290,12 +290,12 @@ BEGIN
  RETURN jsonb_build_object('candidate',changed_record,'replayed',false);
 END $$;
 
--- 0061's replay, revoking every unrevoked scope of the same person on a withdrawal replay so
--- a withdrawal recorded on a restored pre-correction copy also revokes and fences later scopes.
+-- 0061's replay, acting across every scope of the same person on a withdrawal or erasure replay
+-- so an action recorded on a restored pre-correction copy also covers and fences later scopes.
 CREATE OR REPLACE FUNCTION cv.privacy_fence_replay_v1(k text,t uuid,subject uuid,instant timestamptz)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE actor uuid; request uuid; keys jsonb:='[]'::jsonb; s cv.privacy_scope;
- author uuid; sender_key uuid;
+DECLARE actor uuid; request uuid; target uuid; removed jsonb; keys jsonb:='[]'::jsonb;
+ s cv.privacy_scope; author uuid; sender_key uuid;
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=session_user AND rolsuper) THEN
   RAISE EXCEPTION 'ERASURE_REPLAY_DENIED' USING ERRCODE='42501'; END IF;
@@ -348,21 +348,27 @@ BEGIN
  SELECT user_id INTO actor FROM cv.membership WHERE tenant_id=t AND role='admin'
   ORDER BY active DESC,user_id LIMIT 1;
  IF actor IS NULL THEN RAISE EXCEPTION 'ERASURE_REPLAY_NO_ADMIN' USING ERRCODE='P1963'; END IF;
- -- As candidate_erase_v1 (0058) for one scope, with the original time.
- request:=gen_random_uuid();
- INSERT INTO cv.erasure_request(tenant_id,id,scope_id,actor_id,status,requested_at,replayed_at)
- VALUES(t,request,subject,actor,'requested',instant,clock_timestamp());
- INSERT INTO cv.erasure_file SELECT t,request,object_key,NULL FROM cv.file_intent
-  WHERE (tenant_id,scope_id)=(t,subject);
- SELECT coalesce(jsonb_agg(replace(f.object_key::text,'-','') ORDER BY f.object_key),'[]'::jsonb)
-  INTO keys FROM cv.erasure_file f WHERE (f.tenant_id,f.request_id)=(t,request);
- INSERT INTO cv.erasure_context VALUES(pg_backend_pid(),pg_current_xact_id(),t,subject)
- ON CONFLICT(backend_pid) DO UPDATE SET transaction_id=excluded.transaction_id,
-  tenant_id=excluded.tenant_id,scope_id=excluded.scope_id;
- DELETE FROM cv.privacy_scope WHERE (tenant_id,id)=(t,subject);
- UPDATE cv.erasure_request SET status=CASE WHEN jsonb_array_length(keys)>0
-  THEN 'files_pending' ELSE 'database_purged' END WHERE (tenant_id,id)=(t,request);
- DELETE FROM cv.erasure_context WHERE backend_pid=pg_backend_pid();
+ -- As candidate_erase_v2 for every scope of the same person, with the original time.
+ FOR target IN SELECT x.id FROM cv.privacy_scope x
+  WHERE x.tenant_id=t AND (x.id=subject OR (s.candidate_id IS NOT NULL AND x.candidate_id=s.candidate_id))
+  ORDER BY x.id FOR UPDATE
+ LOOP
+  request:=gen_random_uuid();
+  INSERT INTO cv.erasure_request(tenant_id,id,scope_id,actor_id,status,requested_at,replayed_at)
+  VALUES(t,request,target,actor,'requested',instant,clock_timestamp());
+  INSERT INTO cv.erasure_file SELECT t,request,object_key,NULL FROM cv.file_intent
+   WHERE (tenant_id,scope_id)=(t,target);
+  SELECT coalesce(jsonb_agg(replace(f.object_key::text,'-','') ORDER BY f.object_key),'[]'::jsonb)
+   INTO removed FROM cv.erasure_file f WHERE (f.tenant_id,f.request_id)=(t,request);
+  INSERT INTO cv.erasure_context VALUES(pg_backend_pid(),pg_current_xact_id(),t,target)
+  ON CONFLICT(backend_pid) DO UPDATE SET transaction_id=excluded.transaction_id,
+   tenant_id=excluded.tenant_id,scope_id=excluded.scope_id;
+  DELETE FROM cv.privacy_scope WHERE (tenant_id,id)=(t,target);
+  UPDATE cv.erasure_request SET status=CASE WHEN jsonb_array_length(removed)>0
+   THEN 'files_pending' ELSE 'database_purged' END WHERE (tenant_id,id)=(t,request);
+  DELETE FROM cv.erasure_context WHERE backend_pid=pg_backend_pid();
+  keys:=keys||removed;
+ END LOOP;
  RETURN keys;
 END $$;
 

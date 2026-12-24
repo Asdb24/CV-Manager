@@ -18,12 +18,29 @@ from fastapi.testclient import TestClient
 from role_business_fixture import create_candidate, headers
 from role_business_matrix_fixture import bind, revoke_policy
 from test_ai_proposal_sql import assess, completed_proposal, document_of, store_upload
-from test_applications import APPLICATIONS, Recruitment, checked, refusal
-from test_candidate_erasure import candidate_of, due, erase, rows_left, scopes_of, withdraw
+from test_applications import APPLICATIONS, Recruitment, approved_position, checked, refusal
+from test_candidate_erasure import (
+    candidate_of,
+    due,
+    erase,
+    footprint,
+    rows_left,
+    scopes_of,
+    withdraw,
+)
 from test_companies import RoleAuthority
 from test_integrity_signals import recruitment
 from test_pdf_upload import base, body_url, client, pdf, reserve
-from test_privacy_fence import correct, dump_of, fence, replay, restored, withdraw_from
+from test_privacy_fence import (
+    GONE,
+    Fence,
+    correct,
+    dump_of,
+    fence,
+    replay,
+    restored,
+    withdraw_from,
+)
 from test_screening import app_id, apply
 from test_storage_integration import Scenario, scenario
 
@@ -884,6 +901,101 @@ def test_withdrawal_replayed_onto_former_scope_revokes_current_scope_and_blocks_
     )
     assert fenced_record["eligibility"]["can_renew"] is False
     refusal(renew(r, candidate, 3, in_minutes(r, 25)), 409, "CANDIDATE_CONSENT_WITHDRAWN")
+
+
+def test_erasure_replayed_onto_former_scope_erases_current_scope_and_fences_both(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    r = recruitment
+    application_s1 = apply(r, "Hoàng Văn Xóa Phát Lại (hư cấu)")
+    intent_s1 = store_upload(r, application_s1, "d1" * 32)
+    candidate = candidate_of(application_s1)
+    [s1] = scopes_of(r, candidate)
+    dump_b0 = dump_of(r, tmp_path)
+
+    # Contact correction revokes S1 and makes S2 current; add an application, CV and renewal on S2.
+    correct(r, candidate)
+    scopes = set(scopes_of(r, candidate))
+    assert s1 in scopes and len(scopes) == 2
+    [s2] = [scope for scope in scopes if scope != s1]
+    second_position = approved_position(r.workspace, r.admin)
+    application_s2 = checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": candidate, "position_id": second_position["position_id"]},
+        ),
+        201,
+    )
+    assert application_s2["application"]["scope_id"] == str(s2)
+    intent_s2 = store_upload(r, application_s2, "d2" * 32)
+    checked(renew(r, candidate, 2, in_minutes(r, 20)))
+    dump_b1 = dump_of(r, tmp_path)
+
+    # Restore B0 (only S1 exists) and erase the person: fences S1 only.
+    with restored(r, monkeypatch, dump_b0) as copy_b0:
+        checked(erase(copy_b0, candidate, 1))
+        [erasure_s1] = fence(copy_b0, "erasure")
+        assert erasure_s1.subject == s1
+
+    # Restore B1 (S1 revoked, S2 current with contact, application, CV and renewal) and replay
+    # erasure(S1): both S1 and S2 must be erased, both pending file keys returned, and both fenced.
+    with restored(r, monkeypatch, dump_b1) as copy_b1:
+        assert renewal_count(copy_b1) == 1
+        with copy_b1.workspace.connect() as db:
+            rows = db.execute(
+                "SELECT id,object_key FROM cv.file_intent WHERE id=ANY(%s)",
+                ([intent_s1, intent_s2],),
+            ).fetchall()
+        key_of = {row[0]: row[1].hex for row in rows}
+        assert set(key_of) == {intent_s1, intent_s2}
+
+        replayed_keys = replay(copy_b1, erasure_s1)
+        assert set(replayed_keys) == {key_of[intent_s1], key_of[intent_s2]}
+        assert len(replayed_keys) == 2
+        assert footprint(copy_b1, candidate) == GONE
+        assert rows_left(copy_b1, [s1, s2]) == {}
+        assert renewal_count(copy_b1) == 0
+        # Unrelated candidate in the same tenant stays intact.
+        assert footprint(copy_b1, str(r.candidate["id"]))["scopes"] == 1
+        assert {row.subject for row in fence(copy_b1, "erasure")} == {s1, s2}
+        assert {row.at for row in fence(copy_b1, "erasure")} == {erasure_s1.at}
+
+        with copy_b1.workspace.connect() as db:
+            requests = db.execute(
+                "SELECT requested_at,replayed_at,status,scope_id FROM cv.erasure_request "
+                "WHERE replayed_at IS NOT NULL"
+            ).fetchall()
+            erasure_files = db.execute("SELECT object_key FROM cv.erasure_file").fetchall()
+        assert len(requests) == 2
+        assert all(
+            requested == erasure_s1.at
+            and replayed > erasure_s1.at
+            and status == "files_pending"
+            and scope is None
+            for requested, replayed, status, scope in requests
+        )
+        assert {row[0].hex for row in erasure_files} == {key_of[intent_s1], key_of[intent_s2]}
+
+        refusal(
+            copy_b1.workspace.client.get(
+                f"{CANDIDATES}/{candidate}", headers=copy_b1.recruiter.headers()
+            ),
+            404,
+            "CANDIDATE_NOT_FOUND",
+        )
+        refusal(
+            renew(copy_b1, candidate, 3, in_minutes(copy_b1, 25)),
+            404,
+            "CANDIDATE_NOT_FOUND",
+        )
+
+        # Replaying S1 again or replaying S2 finds no scope left and changes nothing.
+        assert replay(copy_b1, erasure_s1) == []
+        erasure_s2 = Fence("erasure", erasure_s1.tenant, s2, erasure_s1.at)
+        assert replay(copy_b1, erasure_s2) == []
+        with copy_b1.workspace.connect() as db:
+            assert db.execute("SELECT count(*) FROM cv.erasure_request").fetchone() == (2,)
 
 
 def test_stale_erasure_after_renewal_is_refused_with_conflict(recruitment: Recruitment) -> None:
