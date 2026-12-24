@@ -8,9 +8,14 @@
 # A release build has DevTools turned off, so the application window is driven the way a
 # screen reader sees it, through Windows UI Automation: wait for the first-run screen, fill
 # it, create the administrator, and wait for the signed-in overview. The administrator
-# password is random and never printed.
+# password is random and never printed. installer-upgrade.ps1 passes its own in the
+# environment, then opens the upgraded copy with -SignIn: the same administrator must still
+# be there. -Update also takes the update the application then offers, up to the moment it
+# closes for the installer.
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
+    [switch]$SignIn,
+    [switch]$Update,
     [int]$TimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
@@ -56,16 +61,53 @@ function Set-Field($Window, [string]$Label, [string]$Value) {
     $pattern.SetValue($Value)
 }
 
-$window = Wait-For { $w = Window-Of $ProcessId; if ($w -and (Text-Of $w) -match 'Thiết lập lần đầu') { $w } } 'first-run screen' $TimeoutSeconds
-'first-run screen shown'
+function Press($Window, [string]$Name) {
+    $button = Named $Window $Name ([System.Windows.Automation.ControlType]::Button)
+    Wait-For { $button.Current.IsEnabled } "$Name enabled" 20 | Out-Null
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
 
-$bytes = New-Object byte[] 18
-# Works on Windows PowerShell 5.1 as well as PowerShell 7.
-(New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($bytes)
-$password = [Convert]::ToBase64String($bytes).Replace('+', 'a').Replace('/', 'b')
+function Wait-Overview($Window, [string]$Left) {
+    Wait-For { $t = Text-Of $Window; ($t -match 'Tổng quan') -and ($t -match 'Quản trị viên') -and ($t -notmatch $Left) } 'signed-in overview' 180 | Out-Null
+}
+
+$opening = if ($SignIn) { 'Đăng nhập phần mềm' } else { 'Thiết lập lần đầu' }
+$window = Wait-For {
+    $w = Window-Of $ProcessId
+    if (-not $w) { return }
+    $text = Text-Of $w
+    if ($SignIn -and $text -match 'Thiết lập lần đầu') { throw 'ACCOUNTS_LOST' }
+    if ($text -match $opening) { $w }
+} "screen: $opening" $TimeoutSeconds
+"screen shown: $opening"
+
+$login = 'quantri'
+$password = $env:CV_SMOKE_PASSWORD
+if ($SignIn) {
+    if (-not $password) { throw 'CV_SMOKE_PASSWORD is required with -SignIn' }
+    Set-Field $window 'Tên đăng nhập' $login
+    Set-Field $window 'Mật khẩu' $password
+    Press $window 'Đăng nhập'
+    Wait-Overview $window $opening
+    'INSTALLER_SMOKE: the existing administrator signed in'
+    if ($Update) {
+        Wait-For { (Text-Of $window) -match 'Có phiên bản mới' } 'update offered' 60 | Out-Null
+        Press $window 'Cập nhật ngay'
+        Wait-For { (Text-Of $window) -match 'Đã tải xong phiên bản' } 'update downloaded' 180 | Out-Null
+        Press $window 'Cài và mở lại'
+        'INSTALLER_SMOKE: update accepted'
+    }
+    exit 0
+}
+if (-not $password) {
+    $bytes = New-Object byte[] 18
+    # Works on Windows PowerShell 5.1 as well as PowerShell 7.
+    (New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($bytes)
+    $password = [Convert]::ToBase64String($bytes).Replace('+', 'a').Replace('/', 'b')
+}
 
 Set-Field $window 'Tên cơ quan' 'Cơ quan kiểm thử bộ cài (dữ liệu tổng hợp)'
-Set-Field $window 'Tên đăng nhập của quản trị viên' 'quantri'
+Set-Field $window 'Tên đăng nhập của quản trị viên' $login
 Set-Field $window 'Mật khẩu' $password
 Set-Field $window 'Nhập lại mật khẩu' $password
 $attest = $window.FindFirst($Tree::Descendants,
@@ -73,9 +115,6 @@ $attest = $window.FindFirst($Tree::Descendants,
 if (-not $attest) { throw 'NOT_FOUND: attestation checkbox' }
 $attest.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
 
-$create = Named $window 'Tạo và đăng nhập' ([System.Windows.Automation.ControlType]::Button)
-Wait-For { $create.Current.IsEnabled } 'create button enabled' 20 | Out-Null
-$create.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-
-Wait-For { $t = Text-Of $window; ($t -match 'Tổng quan') -and ($t -match 'Quản trị viên') -and ($t -notmatch 'Thiết lập lần đầu') } 'signed-in overview' 180 | Out-Null
+Press $window 'Tạo và đăng nhập'
+Wait-Overview $window $opening
 'INSTALLER_SMOKE: first run, administrator created, overview signed in'

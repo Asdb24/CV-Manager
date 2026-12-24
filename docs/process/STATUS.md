@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
-Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `a1c97e98`, sau PR #85; head schema:
-`0065_audit_repairs`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `2a6a7d49`, cộng bản 0.1.1; head schema:
+`0066_company_delete`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -44,7 +44,20 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `a1c97e98`, sau PR #85).
+đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `2a6a7d49`; bản 0.1.1 ở nhánh
+`claude/v0.1.1-release`).
+
+- **Bản 0.1.1 (24/12/2026), đang làm:** gom các lỗi và chỗ bất tiện tìm thấy sau khi phát hành 0.1.0.
+  - Từ chối sớm và nói rõ lý do: vị trí đã lưu trữ hiện một thông báo thay cho yêu cầu bị lỗi; nút
+    **Sàng lọc lô** và **Duyệt bộ tiêu chí mới** bị khóa kèm lý do; đồng ý đã hết hạn không còn bị
+    báo là thiếu quyền; trợ lý tiêu chí nói rõ cần điền gì, ở đâu, mỗi việc một dòng.
+  - Xóa vĩnh viễn công ty chưa từng có vị trí nào (migration `0066_company_delete`).
+  - Cập nhật trong ứng dụng: báo có phiên bản mới, người dùng tự bấm cập nhật hoặc để sau; bộ cài
+    được ký bằng khóa của chủ dự án. `release.yml` có bài thử nâng cấp từ 0.1.0 và bài thử tự cập
+    nhật.
+  - Khóa ký: khóa công khai ở `tauri.release.conf.json`, khóa riêng và mật khẩu ở secret của GitHub;
+    bản gốc do chủ dự án giữ.
+  - Còn lại: CI; Codex; merge; chạy `release.yml` trên `main` rồi đăng bản phát hành.
 
 - **Bản phát hành đầu tiên (24/12/2026):** [v0.1.0](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0),
   bộ cài khoảng 70 MB do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51477971377)
@@ -217,8 +230,8 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 ### Các PR đã merge sau 13/12/2026 (PR #60–#78 và #80–#85; 14/12–24/12/2026)
 
-PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0065_audit_repairs`
-(sửa lỗi tìm thấy khi thử khắc nghiệt ngày 22/12/2026, không thêm bảng).
+PR #63 và PR #79 đã đóng, không merge. Head schema hiện tại: `0066_company_delete`
+(xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng, không thêm bảng).
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -405,8 +418,8 @@ thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) đ
 nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0065`,
-   `0065_audit_repairs`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0066`,
+   `0066_company_delete`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua

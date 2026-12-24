@@ -482,6 +482,10 @@ def test_company_archive_positions_history_and_parent_guard(
     body = {"expected_revision": 1}
     denied = workspace.client.post(path, headers=a.headers(), json=body)
     assert denied.status_code == 409 and denied.json()["code"] == "COMPANY_ACTIVE_POSITIONS"
+    assert (
+        denied.json()["message"] == "Công ty còn vị trí đang hoạt động. "
+        "Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty."
+    )
     with workspace.connect() as connection:
         connection.execute(
             "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s", (position,)
@@ -649,3 +653,207 @@ def test_closed_session_is_401_on_every_domain_route(workspace: AuthWorkspace) -
         response = workspace.client.get(path, headers=a.headers())
         assert response.status_code == 401, (path, response.json().get("code"))
         assert response.json()["code"] == "AUTH_DENIED"
+
+
+def test_company_permanent_delete_rules_replay_and_history(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
+    a = authority
+    kept = create(workspace, a, "SYNTHETIC untouched")
+    create_key = str(uuid4())
+    create_body = {
+        "name": "SYNTHETIC delete active",
+        "office_location": "Hà Nội",
+        "contact_email": "delete-me@company.example.invalid",
+        "contact_phone": "+84 24 0000 1111",
+    }
+    created = workspace.client.post(PREFIX, headers=a.headers(create_key), json=create_body)
+    assert created.status_code == 201, created.json().get("code")
+    active = created.json()["company"]
+    active_path = PREFIX + "/" + active["id"]
+    edited = workspace.client.post(
+        active_path,
+        headers=a.headers(),
+        json={"name": "SYNTHETIC delete active edited", "expected_revision": 1},
+    )
+    assert edited.status_code == 200 and edited.json()["company"]["revision"] == 2
+
+    stale = workspace.client.post(
+        active_path + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 1},
+    )
+    assert stale.status_code == 409 and stale.json()["code"] == "COMPANY_REVISION_CONFLICT"
+
+    delete_key = str(uuid4())
+    deleted = workspace.client.post(
+        active_path + "/delete",
+        headers=a.headers(delete_key),
+        json={"expected_revision": 2},
+    )
+    assert deleted.status_code == 200, deleted.json().get("code")
+    assert deleted.json() == {"id": active["id"], "replayed": False}
+    assert workspace.client.get(active_path, headers=a.headers()).status_code == 404
+
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (active["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company_change WHERE company_id=%s", (active["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.audit_event "
+            "WHERE action='company.delete' AND record_id=%s AND scope_id IS NULL",
+            (active["id"],),
+        ).fetchone() == (1,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company_change WHERE company_id=%s", (kept["id"],)
+        ).fetchone() == (1,)
+        connection.execute("SAVEPOINT sp_immutable_delete")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute("DELETE FROM cv.company_change")
+        connection.execute("ROLLBACK TO SAVEPOINT sp_immutable_delete")
+        connection.execute("SAVEPOINT sp_immutable_update")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute(
+                "UPDATE cv.company_change SET action='update' WHERE company_id=%s",
+                (kept["id"],),
+            )
+        connection.execute("ROLLBACK TO SAVEPOINT sp_immutable_update")
+
+    replay = workspace.client.post(
+        active_path + "/delete",
+        headers=a.headers(delete_key),
+        json={"expected_revision": 2},
+    )
+    assert replay.status_code == 200
+    assert replay.json() == {"id": active["id"], "replayed": True}
+
+    conflict_revision = workspace.client.post(
+        active_path + "/delete",
+        headers=a.headers(delete_key),
+        json={"expected_revision": 1},
+    )
+    assert (
+        conflict_revision.status_code == 409
+        and conflict_revision.json()["code"] == "IDEMPOTENCY_CONFLICT"
+    )
+
+    conflict_other = workspace.client.post(
+        PREFIX + "/" + kept["id"] + "/delete",
+        headers=a.headers(delete_key),
+        json={"expected_revision": 2},
+    )
+    assert (
+        conflict_other.status_code == 409
+        and conflict_other.json()["code"] == "IDEMPOTENCY_CONFLICT"
+    )
+
+    gone = workspace.client.post(
+        active_path + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 2},
+    )
+    assert gone.status_code == 404 and gone.json()["code"] == "COMPANY_NOT_FOUND"
+
+    old_create = workspace.client.post(PREFIX, headers=a.headers(create_key), json=create_body)
+    assert old_create.status_code == 404 and old_create.json()["code"] == "COMPANY_NOT_FOUND"
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (active["id"],)
+        ).fetchone() == (0,)
+
+    archived_company = create(workspace, a, "SYNTHETIC delete archived")
+    archived_path = PREFIX + "/" + archived_company["id"]
+    archived_res = workspace.client.post(
+        archived_path + "/archive",
+        headers=a.headers(),
+        json={"expected_revision": 1},
+    )
+    assert archived_res.status_code == 200
+    deleted_archived = workspace.client.post(
+        archived_path + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 2},
+    )
+    assert deleted_archived.status_code == 200
+    assert deleted_archived.json() == {"id": archived_company["id"], "replayed": False}
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (archived_company["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company_change WHERE company_id=%s",
+            (archived_company["id"],),
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.audit_event "
+            "WHERE action='company.delete' AND record_id=%s AND scope_id IS NULL",
+            (archived_company["id"],),
+        ).fetchone() == (1,)
+
+    with_position = create(workspace, a, "SYNTHETIC has position")
+    position_id = uuid4()
+    with workspace.connect() as connection:
+        connection.execute(
+            "INSERT INTO cv.position(tenant_id,id,company_id,title,revision) "
+            "VALUES(%s,%s,%s,'SYNTHETIC position',1)",
+            (a.tenant, position_id, with_position["id"]),
+        )
+    expected_message = (
+        "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
+        "nên không xóa được. Công ty như vậy chỉ lưu trữ được."
+    )
+    refused_active = workspace.client.post(
+        PREFIX + "/" + with_position["id"] + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 1},
+    )
+    assert refused_active.status_code == 409
+    assert refused_active.json()["code"] == "COMPANY_HAS_POSITIONS"
+    assert refused_active.json()["message"] == expected_message
+
+    with workspace.connect() as connection:
+        connection.execute(
+            "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
+            (position_id,),
+        )
+    archived_with_pos = workspace.client.post(
+        PREFIX + "/" + with_position["id"] + "/archive",
+        headers=a.headers(),
+        json={"expected_revision": 1},
+    )
+    assert archived_with_pos.status_code == 200
+    refused_archived = workspace.client.post(
+        PREFIX + "/" + with_position["id"] + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 2},
+    )
+    assert refused_archived.status_code == 409
+    assert refused_archived.json()["code"] == "COMPANY_HAS_POSITIONS"
+    assert refused_archived.json()["message"] == expected_message
+
+    foreign_tenant, foreign_company = uuid4(), uuid4()
+    with workspace.connect() as connection:
+        connection.execute(
+            "INSERT INTO cv.agency(id,realm_key,name) VALUES(%s,%s,'SYNTHETIC foreign delete')",
+            (foreign_tenant, str(foreign_tenant)),
+        )
+        connection.execute(
+            "INSERT INTO cv.company(tenant_id,id,name,revision) "
+            "VALUES(%s,%s,'SYNTHETIC foreign',1)",
+            (foreign_tenant, foreign_company),
+        )
+    foreign_delete = workspace.client.post(
+        PREFIX + "/" + str(foreign_company) + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 1},
+    )
+    assert (
+        foreign_delete.status_code == 404 and foreign_delete.json()["code"] == "COMPANY_NOT_FOUND"
+    )
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (foreign_company,)
+        ).fetchone() == (1,)

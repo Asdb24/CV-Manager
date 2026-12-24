@@ -165,10 +165,14 @@ const { blindAlias, setBlindScoring } =
   await import("../apps/desktop/src/applications/blind.ts");
 const { PositionWorkspace } =
   await import("../apps/desktop/src/positions/workspace.tsx");
+const { positionReadinessReason, readyForApplications } =
+  await import("../apps/desktop/src/positions/readiness.ts");
 const { LivePositionDetails } =
   await import("../apps/desktop/src/positions/reference-details.tsx");
 const { RubricForm, weightTotal } =
   await import("../apps/desktop/src/positions/rubric-form.tsx");
+const { RubricEditorBlock, rubricApprovalBlocker } =
+  await import("../apps/desktop/src/positions/rubric-panel.tsx");
 const { RubricAssistant } =
   await import("../apps/desktop/src/positions/rubric-assistant.tsx");
 const { QuickPositionDialog } =
@@ -748,6 +752,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       positionId: "pos-1",
       positionTitle: "Kỹ sư Backend (mẫu)",
       canIntake: true,
+      readiness: SAMPLE_POSITION.readiness,
     }),
   );
   assert.ok(entryCanIntake.includes('data-cv-screen=""'));
@@ -760,6 +765,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       positionId: "pos-1",
       positionTitle: "Kỹ sư Backend (mẫu)",
       canIntake: false,
+      readiness: SAMPLE_POSITION.readiness,
     }),
   );
   assert.equal(
@@ -1466,5 +1472,436 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       false,
       item.label,
     );
+  }
+});
+
+test("positionReadinessReason and readyForApplications distinguish missing JD vs missing rubric and share one rule", () => {
+  const ready = { authored_requirements: "approved", rubric_id: "rub-1" };
+  const absentJd = { authored_requirements: "absent", rubric_id: null };
+  const draftJd = { authored_requirements: "draft", rubric_id: null };
+  const approvedJdNoRubric = {
+    authored_requirements: "approved",
+    rubric_id: null,
+  };
+
+  assert.equal(positionReadinessReason(ready), null);
+  assert.equal(readyForApplications({ readiness: ready }), true);
+
+  for (const state of [absentJd, draftJd]) {
+    const reason = positionReadinessReason(state);
+    assert.ok(reason);
+    assert.ok(reason.includes("Mô tả"));
+    assert.equal(readyForApplications({ readiness: state }), false);
+  }
+
+  const rubricReason = positionReadinessReason(approvedJdNoRubric);
+  assert.ok(rubricReason);
+  assert.ok(rubricReason.includes("Tiêu chí"));
+  assert.equal(readyForApplications({ readiness: approvedJdNoRubric }), false);
+});
+
+test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earlier runs", async () => {
+  const { ScreeningEntry: HarnessScreeningEntry } = loadTsxModule(
+    "apps/desktop/src/screening/entry.tsx",
+  );
+  const { session } = makeSessionAndAccess([
+    "position.read",
+    "candidate.read",
+    "candidate.write",
+  ]);
+  const calls = [];
+  session.client = () => ({
+    GET: async (apiPath) => {
+      calls.push(apiPath);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              id: "run-old-1",
+              title: "Lô tháng 11",
+              rubric_version: 1,
+              created_at: "2026-11-15T09:00:00Z",
+            },
+          ],
+        },
+      };
+    },
+  });
+
+  // Active position with draft JD: button disabled with Mô tả hint, earlier runs still fetched.
+  const draftView = mount(HarnessScreeningEntry, {
+    session,
+    positionId: "pos-1",
+    positionTitle: "Kỹ sư Backend (mẫu)",
+    canIntake: true,
+    readiness: { authored_requirements: "draft", rubric_id: null },
+  });
+  try {
+    await draftView.waitFor(() => draftView.text().includes("Lô tháng 11"));
+    assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
+    const btn = draftView.find(
+      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
+    );
+    assert.ok(btn);
+    assert.equal(btn.props.disabled, true);
+    assert.ok(draftView.text().includes("Mô tả"));
+  } finally {
+    draftView.unmount();
+  }
+
+  // Active position with approved JD but no current rubric: button disabled with Tiêu chí hint.
+  calls.length = 0;
+  const noRubricView = mount(HarnessScreeningEntry, {
+    session,
+    positionId: "pos-1",
+    positionTitle: "Kỹ sư Backend (mẫu)",
+    canIntake: true,
+    readiness: { authored_requirements: "approved", rubric_id: null },
+  });
+  try {
+    await noRubricView.waitFor(() =>
+      noRubricView.text().includes("Lô tháng 11"),
+    );
+    assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
+    const btn = noRubricView.find(
+      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
+    );
+    assert.ok(btn);
+    assert.equal(btn.props.disabled, true);
+    assert.ok(noRubricView.text().includes("Tiêu chí"));
+  } finally {
+    noRubricView.unmount();
+  }
+});
+
+test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screening or report requests for an archived position", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const archivedPosition = {
+    ...SAMPLE_POSITION,
+    archived_at: "2026-12-05T10:00:00Z",
+  };
+
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+  for (const companyArchived of [false, true]) {
+    const { session, access } = makeSessionAndAccess([
+      "position.read",
+      "position.write",
+      "candidate.read",
+      "candidate.write",
+    ]);
+    const requested = [];
+    session.client = () => ({
+      GET: async (apiPath) => {
+        requested.push(apiPath);
+        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { ...SAMPLE_PAGE, items: [archivedPosition] },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: archivedPosition,
+          };
+        }
+        if (apiPath.endsWith("/jd-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [SAMPLE_JD], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/job-source-versions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [SAMPLE_SOURCE], next_after_version: null },
+          };
+        }
+        if (apiPath.endsWith("/rubric-definitions")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [SAMPLE_RUBRIC],
+              next_after_version: null,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        return {
+          response: { ok: false, status: 404 },
+          error: { code: "NOT_FOUND", message: "unexpected call" },
+        };
+      },
+    });
+
+    const view = mount(HarnessPositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: companyArchived,
+      appearance: "reference",
+      openRequest: { companyId: "comp-1", positionId: archivedPosition.id },
+    });
+    try {
+      await view.waitFor(
+        () =>
+          view.find((n) => n.props?.role === "tab" && n.text() === "Hồ sơ") !==
+            null && !view.text().includes("Đang tải danh sách vị trí"),
+      );
+      const applicantsTab = view.find(
+        (n) => n.props?.role === "tab" && n.text() === "Hồ sơ",
+      );
+      assert.ok(applicantsTab, "Hồ sơ tab trigger must render");
+      const expectedNotice =
+        "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được.";
+      applicantsTab.props.onClick();
+      await view.waitFor(() => view.text().includes(expectedNotice));
+
+      const panel = view.find(
+        (n) =>
+          n.props?.role === "tabpanel" && n.props?.["data-state"] === "active",
+      );
+      assert.ok(panel, "active Hồ sơ tabpanel must render");
+      const text = panel.text();
+      assert.ok(text.includes(expectedNotice));
+      assert.ok(text.includes("Khôi phục vị trí"));
+      if (companyArchived) {
+        assert.ok(text.includes("Khôi phục công ty trước"));
+      }
+      assert.equal(text.includes("Hồ sơ gắn với vị trí"), false);
+      assert.equal(
+        view.find(
+          (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
+        ),
+        null,
+      );
+      assert.equal(
+        requested.some(
+          (apiPath) =>
+            apiPath.includes("screening-runs") || apiPath.includes("reports"),
+        ),
+        false,
+        `must not call screening or reports for archived position: ${JSON.stringify(requested)}`,
+      );
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("RubricEditorBlock blocks only approval when selected JD or cited source is draft, and RubricForm marks current JD", () => {
+  const draftJd = { ...SAMPLE_JD, id: "jd-3", version: 3, status: "draft" };
+  const oldApprovedJd = {
+    ...SAMPLE_JD,
+    id: "jd-0",
+    version: 1,
+    status: "approved",
+  };
+  const draftSource = {
+    ...SAMPLE_SOURCE,
+    id: "src-2",
+    version: 2,
+    status: "draft",
+    title: "Tài liệu phỏng vấn",
+  };
+
+  assert.equal(
+    rubricApprovalBlocker(SAMPLE_DEFINITION, [SAMPLE_JD], [SAMPLE_SOURCE]),
+    null,
+  );
+  // Unloaded historical JD or source IDs are left to the server.
+  assert.equal(
+    rubricApprovalBlocker(
+      {
+        ...SAMPLE_DEFINITION,
+        jd_id: "jd-unloaded",
+        criteria: [
+          {
+            ...SAMPLE_DEFINITION.criteria[0],
+            source_ids: ["src-unloaded"],
+          },
+        ],
+      },
+      [draftJd],
+      [draftSource],
+    ),
+    null,
+  );
+  // Uncited draft source does not block approval.
+  assert.equal(
+    rubricApprovalBlocker(
+      SAMPLE_DEFINITION,
+      [SAMPLE_JD],
+      [SAMPLE_SOURCE, draftSource],
+    ),
+    null,
+  );
+
+  const jdBlocked = rubricApprovalBlocker(
+    { ...SAMPLE_DEFINITION, jd_id: draftJd.id },
+    [oldApprovedJd, draftJd],
+    [SAMPLE_SOURCE],
+  );
+  assert.ok(jdBlocked?.includes("JD bản 3"));
+
+  const srcBlocked = rubricApprovalBlocker(
+    {
+      ...SAMPLE_DEFINITION,
+      criteria: [
+        { ...SAMPLE_DEFINITION.criteria[0], source_ids: [draftSource.id] },
+      ],
+    },
+    [SAMPLE_JD],
+    [SAMPLE_SOURCE, draftSource],
+  );
+  assert.ok(srcBlocked?.includes("Tài liệu phỏng vấn"));
+  assert.ok(srcBlocked?.includes("bản 2"));
+
+  const bothBlocked = rubricApprovalBlocker(
+    {
+      ...SAMPLE_DEFINITION,
+      jd_id: draftJd.id,
+      criteria: [
+        { ...SAMPLE_DEFINITION.criteria[0], source_ids: [draftSource.id] },
+      ],
+    },
+    [draftJd],
+    [draftSource],
+  );
+  assert.ok(bothBlocked?.includes("JD bản 3"));
+  assert.ok(bothBlocked?.includes("Tài liệu phỏng vấn"));
+
+  const blockedHtml = render(
+    h(RubricEditorBlock, {
+      aiDraft: null,
+      definition: { ...SAMPLE_DEFINITION, jd_id: draftJd.id },
+      jds: [oldApprovedJd, draftJd],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: draftJd.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      conflict: false,
+      report: null,
+      reviewed: [],
+      onDefinitionChange: noop,
+      onToggleReviewed: noop,
+      onSave: noop,
+    }),
+  );
+  assert.match(
+    blockedHtml,
+    /<button\b(?![^>]*\sdisabled="")[^>]*>Lưu nháp bộ tiêu chí<\/button>/u,
+  );
+  assert.match(
+    blockedHtml,
+    /<button\b[^>]*\sdisabled=""[^>]*>Duyệt bộ tiêu chí mới<\/button>/u,
+  );
+  // Approving the draft makes a new version, and the position only takes applications with a
+  // rubric on its current JD: an older approved one is not the way out.
+  assert.ok(
+    blockedHtml.includes(
+      "JD bản 3 còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành”",
+    ),
+  );
+
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const formView = mount(HarnessRubricForm, {
+    value: SAMPLE_DEFINITION,
+    change: noop,
+    jds: [oldApprovedJd, SAMPLE_JD],
+    sources: [SAMPLE_SOURCE],
+    currentJdId: SAMPLE_JD.id,
+    bounds: SAMPLE_BOUNDS,
+    disabled: false,
+  });
+  try {
+    const options = formView
+      .findAll((n) => n.props?.role === "option")
+      .map((n) => n.text());
+    assert.ok(options.includes("JD 2 (đã duyệt, hiện hành)"));
+    assert.ok(options.includes("JD 1 (đã duyệt)"));
+  } finally {
+    formView.unmount();
+  }
+});
+
+test("rubric problems are told once each, with the criteria they concern by name", () => {
+  const { qualityErrors, qualityText } = loadTsxModule(
+    "apps/desktop/src/positions/quality.ts",
+  );
+  const [criterion] = SAMPLE_DEFINITION.criteria;
+  const definition = {
+    ...SAMPLE_DEFINITION,
+    criteria: [
+      { ...criterion, key: "python", title: "Lập trình Python" },
+      { ...criterion, key: "sql", title: " " },
+    ],
+  };
+  const issue = (code, key, severity = "error") => ({
+    id: key ? `${code}:${key}` : code,
+    code,
+    criterion_key: key,
+    field: "criteria",
+    severity,
+    message: `Nội dung ${code}.`,
+  });
+  const issues = [
+    issue("SOURCE", "python"),
+    issue("REVIEW", "python", "warning"),
+    issue("SOURCE", "sql"),
+    issue("POLICY", null),
+  ];
+  assert.deepEqual(qualityErrors(issues, definition), [
+    { code: "SOURCE", text: "Nội dung SOURCE. (Lập trình Python; sql)" },
+    { code: "POLICY", text: "Nội dung POLICY." },
+  ]);
+  assert.equal(
+    qualityText([issues[1]], definition),
+    "Nội dung REVIEW. (Lập trình Python)",
+  );
+});
+
+test("the rubric assistant takes in a source approved after it opened", async () => {
+  const { RubricAssistant } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-assistant.tsx",
+  );
+  const { session } = makeSessionAndAccess(["position.write"]);
+  const draft = { ...SAMPLE_SOURCE, id: "src-new", status: "draft" };
+  const props = (sources) => ({
+    session,
+    companyId: "comp-1",
+    positionId: "pos-1",
+    jds: [SAMPLE_JD],
+    sources,
+    defaultJdId: SAMPLE_JD.id,
+    disabled: false,
+    onApply: noop,
+  });
+  const view = mount(RubricAssistant, props([SAMPLE_SOURCE, draft]));
+  const ticked = () =>
+    view
+      .findAll((n) => n.props?.role === "checkbox")
+      .map((n) => n.props["aria-checked"]);
+  try {
+    await view.flush();
+    assert.deepEqual(ticked(), [true, false]);
+    assert.match(view.text(), /, nháp\)/u);
+    view.rerender(props([SAMPLE_SOURCE, { ...draft, status: "approved" }]));
+    await view.flush();
+    assert.deepEqual(ticked(), [true, true]);
+  } finally {
+    view.unmount();
   }
 });

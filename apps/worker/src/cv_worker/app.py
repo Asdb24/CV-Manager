@@ -26,7 +26,7 @@ def create_app(settings: Settings) -> FastAPI:
         finally:
             await worker.stop()
 
-    app = FastAPI(title="Owned document worker", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Owned document worker", version="0.1.1", lifespan=lifespan)
 
     @app.get("/live", response_model=Liveness, operation_id="workerLiveness")
     def live() -> Liveness:

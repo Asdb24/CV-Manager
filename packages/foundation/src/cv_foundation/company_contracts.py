@@ -117,6 +117,11 @@ class CompanyRestoreResult(ClosedModel):
     restore: RestoreSummary
 
 
+class CompanyDeleteResult(ClosedModel):
+    id: UUID
+    replayed: bool
+
+
 class CompanyErrorRecord(ClosedModel):
     code: str
     message: str

@@ -7,6 +7,7 @@ from cv_foundation.company_contracts import (
     CompanyArchive,
     CompanyCommandResult,
     CompanyCreate,
+    CompanyDeleteResult,
     CompanyErrorRecord,
     CompanyOwnerPage,
     CompanyOwnerQuery,
@@ -74,6 +75,14 @@ def router(companies: Companies) -> APIRouter:
         company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
     ) -> CompanyRestoreResult:
         return companies.restore(token, key, company_id, body)
+
+    @routes.post(
+        "/{company_id}/delete", response_model=CompanyDeleteResult, operation_id="deleteCompany"
+    )
+    def delete(
+        company_id: UUID, body: CompanyArchive, token: StaffProof, key: OperationKey
+    ) -> CompanyDeleteResult:
+        return companies.delete(token, key, company_id, body)
 
     return routes
 

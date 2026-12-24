@@ -289,8 +289,9 @@ stop` theo thư mục dữ liệu; không bao giờ giết theo tên ảnh (máy
 - Ô "xóa dữ liệu ứng dụng" có sẵn của trình gỡ xóa đệ quy thư mục dữ liệu (cụm, PDF, mô hình, bản
   sao lưu). Sửa chuỗi của ô đó để cảnh báo rõ; bản sao lưu cho quản trị viên ghi vào thư mục người
   dùng chọn, không nằm trong thư mục dữ liệu.
-- `.github/workflows/release.yml`: chỉ chạy tay, `windows-2025`, `contents: read`, action ghim SHA,
-  không cache, không secrets, `retention-days` đặt rõ. Các bước: công cụ như `ci.yml`, dựng payload,
+- `.github/workflows/release.yml`: chạy tay, và chạy trên PR đụng tới đóng gói; `windows-2025`,
+  `contents: read`, action ghim SHA, không cache, `retention-days` đặt rõ. Hai secret chỉ có ở bước
+  ký bản cập nhật, và bước đó chỉ chạy khi chạy tay trên `main` (mục 11). Các bước: công cụ như `ci.yml`, dựng payload,
   **bài khói không giao diện** trên Python của payload (`run`, bootstrap, đăng nhập, tạo chính sách,
   tạo ứng viên, tải một PDF, tắt, chạy lại, đọc lại PDF), build giao diện ở chế độ phát hành,
   `tauri build`, **bài khói trên bộ cài** (cài im lặng `/S` vào thư mục có dấu và dấu cách, chạy vỏ
@@ -339,6 +340,22 @@ sự kiện (`src-tauri/src/models.rs`, quyền nghe sự kiện cấp riêng ch
 ## 11. Nâng cấp, sao lưu và khôi phục
 
 Hai PR riêng.
+
+**Cập nhật trong ứng dụng** (0.1.1, `apps/desktop/src-tauri/src/updates.rs`, `tauri-plugin-updater`):
+
+- Vỏ đọc `latest.json` ở bản phát hành mới nhất trên GitHub, một lần sau đăng nhập (tắt được) hoặc
+  khi người dùng bấm. Tải và cài chỉ theo lệnh của người dùng. Giao diện không có quyền gọi plugin;
+  nó chỉ gọi sáu lệnh của vỏ, và vỏ kiểm cửa sổ gọi.
+- Khóa công khai nằm trong `tauri.release.conf.json`. `requireSignedVersion` buộc số phiên bản nằm
+  trong phần được ký, nên một `latest.json` bị sửa không thể đưa bản cũ ra làm bản mới.
+- `scripts/sign-update.ps1` ký bộ cài bằng khóa của chủ dự án (secret `TAURI_SIGNING_PRIVATE_KEY` và
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), so mã khóa của chữ ký với khóa công khai, rồi ghi tệp `.sig`
+  và `latest.json`. Mất khóa hoặc mật khẩu thì các bản đã cài không cập nhật được nữa; người dùng
+  phải chạy bộ cài mới một lần.
+- Trước khi chạy bộ cài, vỏ dừng quét mô hình, tắt runtime theo thứ tự và bỏ giới hạn
+  `KILL_ON_JOB_CLOSE` của Job Object, để bộ cài sống tiếp khi vỏ thoát.
+- `tests/installer-upgrade.ps1` chạy trên runner: nâng cấp từ bộ cài 0.1.0 đã phát hành, rồi cho một
+  vỏ cũ hơn tự cập nhật qua một `latest.json` ở máy cục bộ, ký bằng khóa thử.
 
 **Nâng cấp** (STATUS mục 7):
 
@@ -496,7 +513,9 @@ Kiểm định trên máy Windows sạch, ngắt mạng là bước của chủ 
 
 ## 14. Vận hành
 
-- Một nguồn phiên bản duy nhất (`release.json`), hiện ở màn hình đăng nhập và trong tên tệp bộ cài.
+- Số phiên bản lấy từ `infra/config/release-installed.json`; `tests/python/test_packaging_consistency.py`
+  buộc mọi tệp khác mang cùng số. Nó hiện trong **Cài đặt** → **Cập nhật phần mềm** và trong tên tệp
+  bộ cài.
 - Log: `postgresql.log` và `api.log` đổi tệp khi quá 5 MiB, xét lúc cơ sở dữ liệu hay API khởi động;
   log API và log của các lệnh nằm trong `logs\`; không chứa mật khẩu hay câu lệnh SQL (đã kiểm thử
   phần mật khẩu). Mọi dòng log của tiến trình API, lỗi của AI runner và `standalone-error.log` đi

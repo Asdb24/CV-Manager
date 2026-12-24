@@ -39,7 +39,13 @@ from cv_worker.pdf_normalization import Extraction
 from pydantic import ValidationError
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
+    STATUS_MESSAGES,
+    classify,
+    refusal_code,
+    session_lost,
+)
 from cv_api.page_texts import page_texts, withheld_spans
 
 # Missing board rows derived per request; each one reads and validates a stored extraction.
@@ -57,7 +63,7 @@ class IntegrityError(RuntimeError):
 
 ERRORS: dict[str, tuple[int, str]] = {
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ ứng tuyển trong phạm vi được phép."),
-    "APPLICATION_ACCESS_DENIED": (403, "Quyền truy cập hồ sơ không còn hợp lệ."),
+    "APPLICATION_ACCESS_DENIED": APPLICATION_ACCESS_DENIED,
 }
 
 
@@ -146,7 +152,7 @@ class IntegritySignals:
         except PersistenceError as error:
             if session_lost(error):
                 raise IntegrityError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = str(error)
+            code = refusal_code(error)
             if code in errors:
                 status, message = errors[code]
                 raise IntegrityError(code, status, message) from None

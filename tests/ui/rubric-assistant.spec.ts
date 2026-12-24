@@ -77,7 +77,7 @@ const completed: RubricDraftState = {
           criterion_key: null,
           field: "policy",
           severity: "error",
-          message: "Cần chính sách khuyến nghị do nhân viên khai báo.",
+          message: "Thêm các khoảng điểm ở phần Chính sách khuyến nghị.",
         },
         ...definition.criteria.map((c) => ({
           id: `SEMANTIC_REVIEW:${c.key}`,
@@ -212,7 +212,7 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     panel.getByText("Ghi chú của AI: Chưa rõ yêu cầu tiếng Anh."),
   ).toBeVisible();
   await expect(panel.getByRole("alert")).toContainText(
-    "Cần chính sách khuyến nghị do nhân viên khai báo.",
+    "Thêm các khoảng điểm ở phần Chính sách khuyến nghị.",
   );
   await expect(
     panel.getByText("3 cảnh báo cần nhân viên xem lại"),

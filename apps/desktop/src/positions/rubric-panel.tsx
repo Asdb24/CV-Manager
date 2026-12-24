@@ -13,7 +13,7 @@ import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp, recommendationLabel } from "../format";
 import { RubricForm } from "./rubric-form";
-import { qualityMessage } from "./workspace-store";
+import { qualityErrors, qualityText } from "./quality";
 
 export function RubricHistoryDetails({
   rubrics,
@@ -298,11 +298,39 @@ export function RubricHistoryDetails({
   );
 }
 
+/** Why the server would refuse to approve this rubric, and what to do. A version is never
+ * changed: approving a draft JD or source makes a new version, which the rubric must then use. */
+export function rubricApprovalBlocker(
+  definition: Definition,
+  jds: readonly JD[],
+  sources: readonly JobSource[],
+): string | null {
+  const cited = new Set(
+    definition.criteria.flatMap((criterion) => criterion.source_ids),
+  );
+  const steps = [
+    ...jds
+      .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
+      .map(
+        (jd) =>
+          `JD bản ${String(jd.version)} còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành” (chưa có thì duyệt JD ở thẻ Mô tả trước).`,
+      ),
+    ...sources
+      .filter((source) => cited.has(source.id) && source.status !== "approved")
+      .map(
+        (source) =>
+          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: ở từng tiêu chí, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).`,
+      ),
+  ];
+  return steps.length > 0 ? steps.join(" ") : null;
+}
+
 export function RubricEditorBlock({
   aiDraft,
   definition,
   jds,
   sources,
+  currentJdId = null,
   bounds,
   disabled,
   conflict,
@@ -316,6 +344,7 @@ export function RubricEditorBlock({
   definition: Definition;
   jds: JD[];
   sources: JobSource[];
+  currentJdId?: string | null | undefined;
   bounds: Bounds;
   disabled: boolean;
   conflict: boolean;
@@ -326,6 +355,7 @@ export function RubricEditorBlock({
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
+  const approvalBlocker = rubricApprovalBlocker(definition, jds, sources);
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -335,6 +365,7 @@ export function RubricEditorBlock({
         change={onDefinitionChange}
         jds={jds}
         sources={sources}
+        currentJdId={currentJdId}
         bounds={bounds}
         disabled={disabled}
       />
@@ -355,11 +386,18 @@ export function RubricEditorBlock({
             . Kết quả không xác nhận chất lượng AI.
           </p>
           <div className="grid gap-2">
-            {report.issues.map((issue) => {
-              const issueText =
-                qualityMessage(issue) +
-                (issue.criterion_key ? ` (${issue.criterion_key})` : "");
-              if (issue.severity === "warning") {
+            {qualityErrors(report.issues, definition).map(({ code, text }) => (
+              <p
+                key={code}
+                role="alert"
+                className="m-0 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+              >
+                {text}
+              </p>
+            ))}
+            {report.issues
+              .filter((issue) => issue.severity === "warning")
+              .map((issue) => {
                 const checkId = `${idPrefix}-warn-${issue.id}`;
                 return (
                   <div
@@ -378,21 +416,11 @@ export function RubricEditorBlock({
                       htmlFor={checkId}
                       className="cursor-pointer text-sm font-medium text-foreground"
                     >
-                      {issueText}
+                      {qualityText([issue], definition)}
                     </Label>
                   </div>
                 );
-              }
-              return (
-                <p
-                  key={issue.id}
-                  role="alert"
-                  className="m-0 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                >
-                  {issueText}
-                </p>
-              );
-            })}
+              })}
           </div>
         </section>
       )}
@@ -411,13 +439,24 @@ export function RubricEditorBlock({
         <Button
           type="button"
           variant="default"
-          disabled={disabled || conflict}
+          disabled={disabled || conflict || approvalBlocker !== null}
+          aria-describedby={
+            approvalBlocker ? `${idPrefix}-approve-blocker` : undefined
+          }
           onClick={() => {
             onSave("approved");
           }}
         >
           Duyệt bộ tiêu chí mới
         </Button>
+        {approvalBlocker && (
+          <p
+            id={`${idPrefix}-approve-blocker`}
+            className="m-0 text-sm text-muted-foreground"
+          >
+            {approvalBlocker}
+          </p>
+        )}
       </div>
     </div>
   );

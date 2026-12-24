@@ -92,9 +92,32 @@ CODE_MESSAGES = {
     "PASSWORD_UNCHANGED": "Mật khẩu mới phải khác mật khẩu hiện tại.",
 }
 
+# Refusals shared by more than one domain error table.
+SCREENING_NOT_FOUND: tuple[int, str] = (
+    404,
+    "Vị trí hoặc công ty của lượt sàng lọc đã lưu trữ, hoặc đường dẫn không đúng. "
+    "Khôi phục vị trí (và công ty) rồi thử lại.",
+)
+APPLICATION_ACCESS_DENIED: tuple[int, str] = (
+    403,
+    "Ứng viên đã gỡ khỏi danh sách, hoặc đồng ý xử lý dữ liệu đã hết hạn hay đã rút lại. "
+    "Mở hồ sơ ứng viên để kiểm tra.",
+)
+APPLICATION_LIFECYCLE_CONFLICT: tuple[int, str] = (
+    409,
+    "Vị trí, công ty hoặc ứng viên đã lưu trữ. Khôi phục rồi thử lại.",
+)
+
 
 def message(status: int, code: str) -> str:
     return CODE_MESSAGES.get(code, STATUS_MESSAGES[status])
+
+
+def refusal_code(error: PersistenceError) -> str:
+    """Resolve a scope refusal raised under 42501 (`detail='SCOPE_DENIED'`)."""
+    if error.detail == "SCOPE_DENIED":
+        return "APPLICATION_ACCESS_DENIED"
+    return str(error)
 
 
 def session_lost(exc: Exception) -> bool:

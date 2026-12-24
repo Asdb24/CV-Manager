@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0065_audit_repairs"
+SCHEMA_REVISION = "0066_company_delete"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -58,6 +58,7 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P0708": "COMPANY_NOT_FOUND",
         "P0709": "COMPANY_ARCHIVED",
         "P0710": "COMPANY_ACTIVE_POSITIONS",
+        "P0711": "COMPANY_HAS_POSITIONS",
         "P0901": "POSITION_INPUT_INVALID",
         "P0903": "POSITION_REVISION_CONFLICT",
         "P0905": "POSITION_IDEMPOTENCY_CONFLICT",

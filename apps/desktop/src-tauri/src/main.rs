@@ -5,6 +5,7 @@ mod jobs;
 mod models;
 mod native;
 mod runtime;
+mod updates;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
@@ -19,6 +20,8 @@ const APP_WINDOW: &str = "app";
 const SPLASH_WINDOW: &str = "splash";
 /// The splash while a requested restore runs, before the runtime starts.
 const RESTORE_WINDOW: &str = "restore";
+/// The splash while the application closes for the installer of an update.
+const UPDATE_WINDOW: &str = "update";
 /// The first start creates the database and runs every migration.
 const START_WAIT: Duration = Duration::from_secs(600);
 /// The page's own origin; no other page may run in the application window.
@@ -31,6 +34,7 @@ struct Shell {
     scan: Arc<jobs::Job>,
     backups: Arc<jobs::Job>,
     inspections: Arc<backups::Inspections>,
+    updates: updates::Updates,
 }
 
 impl Default for Shell {
@@ -42,16 +46,21 @@ impl Default for Shell {
             scan: Arc::new(jobs::Job::new(models::SCAN)),
             backups: Arc::new(jobs::Job::new(backups::KIND)),
             inspections: Arc::default(),
+            updates: updates::Updates::default(),
         }
     }
 }
 
 impl Shell {
     /// The installed copy's paths, for a request from the application window only. `area`
-    /// prefixes the refusal codes (`MODELS_FORBIDDEN`, `BACKUP_UNAVAILABLE`).
+    /// prefixes the refusal codes (`MODELS_FORBIDDEN`, `BACKUP_UNAVAILABLE`). None once the
+    /// installer of an update is about to replace that copy.
     fn paths_for(&self, window: &WebviewWindow, area: &str) -> Result<Paths, String> {
         if window.label() != APP_WINDOW {
             return Err(format!("{area}_FORBIDDEN"));
+        }
+        if self.updates.installing() {
+            return Err(format!("{area}_UNAVAILABLE"));
         }
         self.paths
             .get()
@@ -261,6 +270,7 @@ fn supervise(app: &tauri::App, paths: Paths) -> Result<(), Box<dyn std::error::E
         );
         std::process::exit(1);
     }
+    app.state::<Shell>().updates.enable(app.handle());
     // The development configuration declares a window of its own; this mode makes its own.
     if let Some(window) = app.get_webview_window("main") {
         window.destroy()?;
@@ -404,7 +414,13 @@ fn main() {
             backups::backup_inspect,
             backups::backup_create,
             backups::backup_cancel,
-            backups::backup_restore
+            backups::backup_restore,
+            updates::update_status,
+            updates::update_automatic,
+            updates::update_check,
+            updates::update_download,
+            updates::update_cancel,
+            updates::update_install
         ])
         .setup(|app| {
             let paths = Paths::find(

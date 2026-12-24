@@ -11,7 +11,9 @@ hiện tại không dành cho CV của người thật, và repository không ch
 ## Dùng như thế nào
 
 1. Chạy bộ cài một lần. Bộ cài tạo lối tắt trên máy.
-2. Mở lối tắt. Ứng dụng là một cửa sổ Windows bình thường, không cần trình duyệt hay Internet.
+2. Mở lối tắt. Ứng dụng là một cửa sổ Windows bình thường, không cần trình duyệt hay Internet. Có
+   mạng thì sau khi đăng nhập, ứng dụng hỏi GitHub xem có phiên bản mới không và cho bạn chọn cập
+   nhật hoặc để sau; việc này không gửi dữ liệu nào và tắt được trong Cài đặt.
 3. Lần mở đầu, ứng dụng hỏi tên cơ quan và tạo tài khoản quản trị viên. Từ lần sau chỉ cần đăng
    nhập.
 4. Ngay sau đó ứng dụng mời thêm hai mô hình AI: tự quét các ổ đĩa xem máy đã có sẵn chưa, rồi cho
@@ -181,7 +183,7 @@ flowchart LR
   lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ tự.
 - API (FastAPI) chỉ nghe ở 127.0.0.1, đọc PDF và xếp hàng các lượt AI.
 - PostgreSQL 18 giữ các quy tắc quan trọng ngay trong cơ sở dữ liệu: ai được xem gì, hồ sơ chuyển
-  giai đoạn ra sao, lịch sử không được sửa. Phần này có 64 migration với khoảng 17.200 dòng SQL (kể
+  giai đoạn ra sao, lịch sử không được sửa. Phần này có 66 migration với khoảng 17.200 dòng SQL (kể
   cả phần hoàn tác) và khoảng 280 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
   sở hữu hàm, nên API không cần quyền đọc ghi trực tiếp vào bảng.
 - llama.cpp chạy mô hình AI trên máy, mỗi lúc một mô hình, và tắt ngay khi xong việc để trả lại bộ
@@ -385,7 +387,8 @@ Yêu cầu:
 - Từ 16 GB RAM nếu dùng AI.
 - Khoảng 6,2 GB ổ đĩa trống cho lần tải hoặc nhập mô hình AI đầu tiên (hai tệp 5,6 GB cộng phần dự
   phòng).
-- Không cần quyền quản trị, không cần Internet, không cần cài riêng Python, PostgreSQL hay Node.
+- Không cần quyền quản trị, không cần cài riêng Python, PostgreSQL hay Node. Không cần Internet để
+  dùng; chỉ cần khi tải mô hình AI hoặc tải bản cập nhật trong ứng dụng.
 
 Tải bộ cài (khoảng 70 MB) và tệp `SHA256SUMS.txt` ở trang
 [Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
@@ -413,12 +416,13 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
   phải tự chép vào.
 - Không tự lấy lại được mật khẩu đã quên: cần một quản trị viên khác đặt lại. Nếu chỉ có một quản
   trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng.
-- Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, doanh nghiệp,
-  vị trí hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới.
+- Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, vị trí hay
+  phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới. Doanh nghiệp chỉ xóa được khi chưa từng
+  có vị trí nào.
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
-- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch, và chưa thử nâng cấp giữa hai bộ
-  cài thật vì mới có phiên bản 0.1.0.
+- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch. Nâng cấp từ bản 0.1.0 và cập nhật
+  trong ứng dụng được thử tự động trên máy ảo của GitHub, không phải trên máy của người dùng thật.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
   dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao
   diện mới) được ghi ở

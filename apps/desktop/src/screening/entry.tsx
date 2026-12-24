@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { IconUpload } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
@@ -7,6 +7,10 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { clientConfiguration } from "../client-configuration";
 import { formatTimestamp } from "../format";
+import {
+  positionReadinessReason,
+  type PositionReadiness,
+} from "../positions/readiness";
 import { SYNTHETIC_ONLY } from "../refresh";
 import { listRuns, type ScreeningRun } from "./client";
 import { IntakeDialog } from "./intake-dialog";
@@ -20,17 +24,22 @@ export function ScreeningEntry({
   positionId,
   positionTitle,
   canIntake,
+  readiness,
 }: {
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
   canIntake: boolean;
+  readiness: PositionReadiness;
 }) {
+  const reasonId = useId();
   const [runs, setRuns] = useState<ScreeningRun[] | null>(null);
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
+  const notReadyReason = positionReadinessReason(readiness);
 
   useEffect(() => {
+    setMessage("");
     const controller = new AbortController();
     void listRuns(session, positionId, controller.signal).then(
       (items) => {
@@ -59,7 +68,7 @@ export function ScreeningEntry({
           aria-labelledby={`screening-${positionId}`}
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="grid min-w-0 flex-1 gap-1">
+            <div className="grid min-w-0 flex-[1_1_18rem] gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3
                   id={`screening-${positionId}`}
@@ -83,15 +92,27 @@ export function ScreeningEntry({
               </p>
             </div>
             {canIntake && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setOpen(true);
-                }}
-              >
-                <IconUpload className="size-4" aria-hidden="true" />
-                Sàng lọc lô
-              </Button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  disabled={notReadyReason !== null}
+                  aria-describedby={notReadyReason ? reasonId : undefined}
+                  onClick={() => {
+                    if (notReadyReason === null) setOpen(true);
+                  }}
+                >
+                  <IconUpload className="size-4" aria-hidden="true" />
+                  Sàng lọc lô
+                </Button>
+                {notReadyReason && (
+                  <p
+                    id={reasonId}
+                    className="m-0 max-w-md text-sm text-muted-foreground"
+                  >
+                    {notReadyReason}
+                  </p>
+                )}
+              </div>
             )}
           </div>
 
@@ -124,7 +145,7 @@ export function ScreeningEntry({
             </ul>
           )}
 
-          {open && (
+          {open && notReadyReason === null && (
             <IntakeDialog
               session={session}
               positionId={positionId}

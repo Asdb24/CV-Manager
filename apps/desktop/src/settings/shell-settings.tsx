@@ -19,6 +19,8 @@ import { backupAvailable } from "./backup";
 import { BackupPanel } from "./backup-panel";
 import { modelsAvailable } from "./models";
 import { ModelsPanel } from "./models-panel";
+import { UpdatePanel } from "./update-panel";
+import { updatesAvailable } from "./updates";
 
 export function SettingsSection({
   access,
@@ -199,6 +201,9 @@ export function SettingsSection({
       {isAdmin && <DefaultPoliciesPanel access={access} />}
       {showModels && <ModelsPanel />}
       {showBackup && <BackupPanel />}
+      {configuration.profile === "standalone" && updatesAvailable() && (
+        <UpdatePanel />
+      )}
       {access.session && (
         <StaffAccounts
           session={access.session}

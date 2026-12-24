@@ -326,7 +326,10 @@ def test_stage_rules_and_every_manual_path(recruitment: Recruitment) -> None:
 
     def denied(stage: str, code: str, *, status: int = 409, reason: str | None = None) -> None:
         before = snapshot(w)
-        refusal(move(r, application_id, revision, stage, reason=reason), status, code)
+        response = move(r, application_id, revision, stage, reason=reason)
+        refusal(response, status, code)
+        if code == "APPLICATION_ACCESS_DENIED":
+            assert "chỉ quản trị viên mở lại được" in response.json()["message"]
         assert snapshot(w) == before
 
     def allowed(stage: str, *, reason: str | None = None, admin: bool = False) -> None:

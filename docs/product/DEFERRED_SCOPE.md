@@ -126,6 +126,10 @@ new interface on every screen. The change is limited to the interface; the API, 
 database stay as they were. Not taken from the redesign: workstation and IP views, several
 machines, live updates, an AI worker, batch assignment and recruiter-only views.
 
+**Exception (2026-12-24), version 0.1.1.** The owner asked for two small features with the fixes
+collected after 0.1.0: deleting a company that never had a position, and an update offered inside the
+installed application, which the person starts or leaves for later.
+
 **Left for later from the account work (PR #72, #80):** asking for the administrator's password again
 before resetting another administrator, listing the accounts whose passwords changed after a backup
 when restoring it, and showing display names in messages, history and the company owner field.

@@ -1365,3 +1365,49 @@ test("runBoardAi scopes retry keys by staffAuthorityKey on a reused MemorySessio
   await runBoardAi(silentSession, "run-1", row);
   assert.notEqual(silentKeys[1], silentKeys[0]);
 });
+
+test("screening client appends shared local-AI unavailability reason with next step when server sends reason", async () => {
+  const row = { application_id: "app-ai-reason", ai_job: null };
+
+  const missingModelSession = fakeSession(async () => ({
+    response: { ok: false, status: 409 },
+    error: {
+      code: "AI_UNAVAILABLE",
+      message: "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.",
+      reason: "LOCAL_AI_MODEL_MISSING",
+    },
+  }));
+  await assert.rejects(
+    () => runBoardAi(missingModelSession, "run-1", row),
+    (error) => {
+      assert.equal(error.code, "AI_UNAVAILABLE");
+      assert.equal(error.refused, true);
+      assert.ok(
+        error.message.includes(
+          "Chưa cài đặt đầy đủ tệp mô hình AI trên máy. Quản trị viên thêm ở Cài đặt > Mô hình AI.",
+        ),
+      );
+      return true;
+    },
+  );
+
+  // Reasons outside LOCAL_AI_UNAVAILABLE_REASONS (such as AI_DISABLED) leave the base message intact.
+  const disabledSession = fakeSession(async () => ({
+    response: { ok: false, status: 409 },
+    error: {
+      code: "AI_UNAVAILABLE",
+      message: "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.",
+      reason: "AI_DISABLED",
+    },
+  }));
+  await assert.rejects(
+    () => runBoardAi(disabledSession, "run-1", row),
+    (error) => {
+      assert.equal(
+        error.message,
+        "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.",
+      );
+      return true;
+    },
+  );
+});

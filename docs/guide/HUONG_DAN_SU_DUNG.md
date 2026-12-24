@@ -72,7 +72,8 @@ trở thành quản trị viên.
 > khi đăng nhập (mục 3 và mục 18), nhưng nếu quên mật khẩu thì cần một quản trị viên khác đặt lại.
 > Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
-Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng.
+Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng. Ứng dụng chỉ
+dùng mạng để tải mô hình AI khi bạn bấm tải, và để hỏi phiên bản mới ([mục 18](#18-cài-đặt)).
 
 1. Mở ứng dụng. Trước hết một cửa sổ nhỏ hiện "Đang mở ứng dụng…". Lần đầu mở có thể mất vài
    phút để chuẩn bị cơ sở dữ liệu. Sau đó cửa sổ chính mở và có thể hiện "Đang mở không gian làm
@@ -185,6 +186,7 @@ vụ. Quản trị viên có thêm quyền quản lý tài khoản, chính sách
 | Việc                                                                 | Nhân viên tuyển dụng | Quản trị viên |
 | -------------------------------------------------------------------- | -------------------- | ------------- |
 | Xem, thêm, sửa, lưu trữ, khôi phục công ty, vị trí, JD               | Có                   | Có            |
+| Xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng                 | Không                | Có            |
 | Soạn và duyệt bộ tiêu chí, dùng trợ lý AI soạn bộ tiêu chí           | Có                   | Có            |
 | Thêm, sửa, gỡ ứng viên, rút lại đồng ý, tải CV                       | Có                   | Có            |
 | Tạo hồ sơ ứng tuyển, chuyển giai đoạn                                | Có                   | Có            |
@@ -321,15 +323,19 @@ từng công ty để bạn kiểm tra.
 Khi hai người cùng sửa, ứng dụng hiện khối "Có bản cập nhật mới". Chọn **Tải lại bản mới** để bỏ
 bản đang sửa, hoặc **Áp dụng bản sửa của tôi** để ghi đè bằng toàn bộ nội dung trong biểu mẫu.
 
-### Lưu trữ và khôi phục
+### Lưu trữ, khôi phục và xóa vĩnh viễn
 
-- Không có chức năng xóa công ty, chỉ có lưu trữ.
 - Lưu trữ: trong trang chi tiết, bấm **Lưu trữ công ty**, rồi **Lưu trữ**. Công ty rời danh sách
   đang hoạt động; lịch sử và liên kết được giữ. Thao tác bị từ chối khi công ty còn vị trí đang
   hoạt động. Hãy lưu trữ các vị trí trước.
 - Công ty đã lưu trữ không sửa được và không tạo được vị trí mới.
 - Khôi phục: mở công ty đã lưu trữ, bấm **Khôi phục công ty**, rồi **Xác nhận khôi phục công
   ty**. Các vị trí không được khôi phục theo; bạn khôi phục từng vị trí.
+- Xóa vĩnh viễn (chỉ quản trị viên): mở công ty đang hoạt động hoặc đã lưu trữ chưa từng có vị trí
+  tuyển dụng nào (kể cả vị trí đã lưu trữ), bấm **Xóa vĩnh viễn**, nhập `XÓA` và xác nhận. Thao
+  tác không thể hoàn tác và xóa luôn lịch sử thay đổi của công ty; các bản sao lưu tạo trước khi
+  xóa vẫn còn công ty này. Nếu công ty đã từng có vị trí tuyển dụng, hệ thống từ chối xóa — hãy
+  dùng **Lưu trữ công ty**.
 
 ---
 
@@ -422,9 +428,9 @@ phải đúng 100. Hệ thống tính tổng điểm từ mức nhân viên đã
 1. Trong tab **Tiêu chí**, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã lưu và
    lịch sử** và bấm **Soạn bản mới từ bộ tiêu chí {n}**.
 2. Nhập **Tên bộ tiêu chí** và chọn **JD được tham chiếu**. Chọn đúng bản JD đang dùng (số JD
-   có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**), và bản đó phải đã duyệt. Danh sách chọn
-   không đánh dấu bản đang dùng. Bộ tiêu chí duyệt theo một JD cũ vẫn được duyệt, nhưng không làm
-   vị trí nhận hồ sơ.
+   có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**, danh sách chọn ghi "hiện hành"), và bản
+   đó phải đã duyệt. Bộ tiêu chí duyệt theo một JD cũ vẫn được duyệt, nhưng không làm vị trí nhận
+   hồ sơ.
 3. Nhập **Mã cấu hình chấm điểm dự kiến**. Ô này chỉ để tham chiếu nhưng bắt buộc để duyệt.
 4. Bấm **Thêm tiêu chí** (tối đa 20). Với mỗi tiêu chí, điền:
    - **Mã tiêu chí ổn định**: chữ thường không dấu, số và dấu gạch dưới; bắt đầu bằng chữ; không
@@ -469,7 +475,10 @@ hiện. Bạn phải tự kiểm tra khi đánh dấu cảnh báo của từng t
    và thuộc tính được bảo vệ.
 3. Đọc từng cảnh báo và đánh dấu đủ mọi ô. Sửa bất kỳ ô nào trong biểu mẫu sẽ bỏ các dấu đã
    đánh; khi đó lưu nháp lại và đánh dấu lại.
-4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay.
+4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi JD
+   được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do. Duyệt bản
+   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại: bản JD ghi "đã duyệt, hiện hành" ở ô
+   **JD được tham chiếu**, hoặc bản nguồn đã duyệt ở từng tiêu chí.
 
 Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục
 được báo bên dưới."
@@ -500,7 +509,8 @@ không duyệt bộ tiêu chí.
 4. Chờ. Ứng dụng hiện vị trí trong hàng đợi, rồi "AI đang soạn bản nháp; việc này có thể mất vài
    phút."
 5. Đọc bản nháp: số tiêu chí, tổng trọng số, ghi chú của AI, các điểm cần bổ sung và số cảnh
-   báo.
+   báo. AI không tự điền chính sách khuyến nghị và mã cấu hình chấm điểm, nên bản nháp nào cũng
+   nhắc hai mục này; bạn điền chúng trong biểu mẫu ở bước 8.
 6. Muốn chỉnh, nhập vào **Yêu cầu chỉnh bản nháp** và bấm **Gửi yêu cầu chỉnh**. Mỗi cuộc trao
    đổi gửi tối đa 6 yêu cầu; sau đó bấm **Bắt đầu cuộc trao đổi mới**.
 7. Bấm **Đưa vào biểu mẫu**. Thao tác này thay toàn bộ nội dung đang soạn trong biểu mẫu.
@@ -692,8 +702,12 @@ và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quy�
 
 ### Mở một lượt sàng lọc
 
-1. Vào **Vị trí tuyển dụng**, chọn công ty, chọn vị trí, mở tab **Hồ sơ**.
-2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí đã duyệt.
+1. Vào **Vị trí tuyển dụng**, chọn công ty, chọn vị trí, mở tab **Hồ sơ**. Nếu vị trí đã lưu trữ,
+   tab **Hồ sơ** không sàng lọc và không hiển thị danh sách hồ sơ hay các lượt sàng lọc cũ; hãy
+   bấm **Khôi phục vị trí** ở trên (nếu công ty cũng đã lưu trữ, khôi phục công ty trước).
+2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí hiện hành đã
+   duyệt; nếu chưa, nút **Sàng lọc lô** bị khóa kèm lý do chỉ rõ cần mở thẻ **Mô tả** hay thẻ
+   **Tiêu chí** để duyệt trước, còn các lượt sàng lọc cũ vẫn xem được.
 3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày}"; sửa nếu
    muốn.
 4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 100 CV mỗi lô. CV chỉ được
@@ -1158,6 +1172,33 @@ Mở **Cài đặt** ở cuối thanh bên, hoặc bấm nút tài khoản ngay 
 - **Tài khoản nhân viên** (chỉ quản trị viên, ở cuối trang): xem
   [mục 5](#5-tài-khoản-nhân-viên-quản-trị-viên).
 
+### Cập nhật phần mềm (bản đã cài)
+
+Sau khi đăng nhập, nếu máy có mạng, ứng dụng hỏi trang Releases của dự án trên GitHub xem có phiên
+bản mới không. Việc này không gửi dữ liệu nào của bạn. Khi có phiên bản mới, đầu trang hiện "Có
+phiên bản mới {số}":
+
+1. Bấm **Cập nhật ngay** để tải (khoảng 70 MB); trong lúc tải bạn vẫn làm việc bình thường và có
+   thể bấm **Dừng tải**. Bấm **Để sau** thì thông báo ẩn đến lần mở ứng dụng sau; phiên bản mới vẫn
+   nằm trong **Cài đặt**.
+2. Tải xong, lưu nội dung đang soạn, nên sao lưu trước, rồi bấm **Cài và mở lại**. Ứng dụng đóng,
+   tự cài phiên bản mới và mở lại. Dữ liệu được giữ nguyên.
+
+Trong **Cài đặt**, phần **Cập nhật phần mềm** ghi phiên bản đang dùng. Bấm **Kiểm tra phiên bản
+mới** để hỏi ngay, hoặc bỏ dấu ở **Tự kiểm tra phiên bản mới sau khi đăng nhập** nếu không muốn ứng
+dụng tự hỏi.
+
+- "Chưa kiểm tra được phiên bản mới…" hoặc "Chưa tải được phiên bản mới…" — kiểm tra kết nối
+  Internet rồi thử lại. Không có mạng thì mọi chức năng khác vẫn dùng được.
+- "Tệp tải về không đúng chữ ký của nhà phát hành…" — ứng dụng đã bỏ tệp đó và không thay đổi gì.
+  Thử lại; nếu vẫn báo như vậy thì đừng cài tệp lấy từ nơi khác, hãy báo người phụ trách dự án.
+- "Chưa chạy được bộ cài…" — kiểm tra ổ đĩa hệ thống còn chỗ trống và phần mềm diệt virus không
+  chặn, rồi bấm **Cài và mở lại** lần nữa. Bản đã tải vẫn còn, không phải tải lại.
+- "Đang sao lưu dữ liệu…" hoặc "Đang tải hoặc nhập mô hình AI…" — chờ việc đó xong rồi bấm lại.
+
+Bản 0.1.0 chưa có chức năng này: cần tải và chạy bộ cài mới một lần (xem
+[Hướng dẫn vận hành](HUONG_DAN_VAN_HANH.md#6-nâng-cấp-lên-phiên-bản-mới)).
+
 ### Mô hình AI (chỉ quản trị viên, bản đã cài)
 
 Phần này chỉ có ở bản cài trên máy, và chỉ quản trị viên thấy. Cách chuẩn bị USB, giấy phép và
@@ -1350,8 +1391,10 @@ việc bạn nên làm.
   hóa. Vô hiệu hóa thêm không giải phóng chỗ. Dùng lại một tài khoản đã vô hiệu hóa: đổi tên hiển
   thị, đặt lại mật khẩu, kích hoạt lại.
 - "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác." — đổi tên đăng nhập.
-- "Công ty còn vị trí đang hoạt động. Kiểm tra vị trí trước khi lưu trữ." — lưu trữ các vị trí
-  trước.
+- "Công ty còn vị trí đang hoạt động. Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công
+  ty." — lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.
+- "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Công ty như
+  vậy chỉ lưu trữ được." — không còn dùng nữa thì lưu trữ công ty.
 - "Cần khôi phục công ty trước khi khôi phục vị trí." — khôi phục công ty trước.
 - "Nhập mã cấu hình chấm điểm dự kiến…" — điền ô **Mã cấu hình chấm điểm dự kiến**.
 - "Tổng trọng số phải đúng 100; hệ thống không tự điều chỉnh." — sửa trọng số.
@@ -1489,10 +1532,10 @@ việc bạn nên làm.
 - Không tự khôi phục được mật khẩu khi quên; quản trị viên đặt lại mật khẩu cho tài khoản khác và
   người đó bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo (mục 5, **Đặt lại mật khẩu**). Mọi tài
   khoản đều tự đổi được mật khẩu khi nhớ mật khẩu hiện tại ở **Cài đặt** → **Phiên làm việc**.
-- Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
-  phiên bản mới.
+- Không xóa được tài khoản, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản
+  mới. Công ty chỉ xóa được khi chưa từng có vị trí nào.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa.
-- Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên luôn ghi "Chưa có dữ liệu phân công".
+- Chưa có phân công hồ sơ cho nhân viên.
 - Không sửa được hồ sơ ứng viên đã có CV. Sửa hồ sơ chưa có CV sẽ ẩn hồ sơ ứng tuyển, điểm chấm và
   đề xuất AI cũ.
 - Đồng ý của ứng viên có hạn tối đa 7 ngày khi ghi nhận. Ứng dụng không tự xóa hồ sơ hết hạn;

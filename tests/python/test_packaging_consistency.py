@@ -4,9 +4,12 @@ workflows (YAML), the pinned ledger and the runtime. Each test fails when one co
 from __future__ import annotations
 
 import ast
+import base64
 import json
 import re
+import tomllib
 from pathlib import Path
+from typing import Any
 
 from cv_api.standalone import cluster, supervisor
 
@@ -81,8 +84,11 @@ def test_the_shell_waits_for_the_longest_orderly_stop() -> None:
     )
     assert shell > orderly
     # The installer check gives a normal close longer than the shell gives its runtime.
-    closing = seconds(r"WaitForExit\((\d+)\)", text(WORKFLOWS / "release.yml"))
-    assert closing / 1000 > shell
+    for pattern, script in (
+        (r"WaitForExit\((\d+)\)", WORKFLOWS / "release.yml"),
+        (r"\$closeMilliseconds = (\d+)", ROOT / "tests/installer-upgrade.ps1"),
+    ):
+        assert seconds(pattern, text(script)) / 1000 > shell
 
 
 def test_ci_and_the_licence_notices_name_the_pinned_downloads() -> None:
@@ -99,6 +105,63 @@ def test_every_file_of_the_payload_starts_an_installer_check() -> None:
     copied = [f"contracts/{name}" for name in standalone_payload.CONTRACTS]
     copied += [f"infra/config/{name}" for name in standalone_payload.CONFIGURATION]
     assert [name for name in copied if name not in paths] == []
+
+
+def test_every_file_carries_the_same_product_version() -> None:
+    def read(path: str) -> dict[str, Any]:
+        source = text(ROOT / path)
+        return tomllib.loads(source) if path.endswith((".toml", ".lock")) else json.loads(source)
+
+    def locked(path: str, name: str) -> str:
+        (found,) = [x["version"] for x in read(path)["package"] if x["name"] == name]
+        return str(found)
+
+    # The installer decides from tauri.conf.json whether it upgrades; backups and the licence
+    # notices record release-installed.json.
+    version = read("apps/desktop/src-tauri/tauri.conf.json")["version"]
+    project = read("pyproject.toml")["project"]
+    shell = read("apps/desktop/src-tauri/Cargo.toml")["package"]
+    versions = {
+        "release-installed.json": read("infra/config/release-installed.json")["manifest_version"],
+        "pyproject.toml": project["version"],
+        "uv.lock": locked("uv.lock", project["name"]),
+        "Cargo.toml": shell["version"],
+        "Cargo.lock": locked("apps/desktop/src-tauri/Cargo.lock", shell["name"]),
+        "staff.openapi.json": read("contracts/generated/staff.openapi.json")["info"]["version"],
+        "licences": release_licenses.product_version(),
+    }
+    packages = read("package-lock.json")["packages"]
+    for folder in ("", "apps/desktop", "apps/web", "packages/api-client", "packages/ui"):
+        manifest = read(f"{folder}/package.json" if folder else "package.json")
+        for name, entry in (("package.json", manifest), ("package-lock.json", packages[folder])):
+            versions[f"{folder}/{name}"] = entry["version"]
+            own = {k: x for k, x in entry.get("dependencies", {}).items() if k.startswith("@cv/")}
+            versions |= {f"{folder}/{name} {k}": x for k, x in own.items()}
+    assert {name: found for name, found in versions.items() if found != version} == {}
+
+
+def test_the_licence_inventory_lists_the_locked_crates() -> None:
+    lock = tomllib.loads(text(ROOT / "apps/desktop/src-tauri/Cargo.lock"))
+    inventory = json.loads(text(ROOT / "docs/architecture/DEPENDENCY_LICENSES.json"))
+    listed = {(item["name"], item["version"]) for item in inventory["rust"]}
+    # Out of date: run scripts/licenses.py.
+    assert listed == {(x["name"], x["version"]) for x in lock["package"] if "source" in x}
+
+
+def test_an_installed_copy_trusts_one_update_key_and_the_signed_version() -> None:
+    release = json.loads(text(ROOT / "apps/desktop/src-tauri/tauri.release.conf.json"))
+    updater = release["plugins"]["updater"]
+    # release.yml makes the installer's address from this one.
+    (endpoint,) = updater["endpoints"]
+    assert re.fullmatch(
+        r"https://github\.com/[\w-]+/[\w-]+/releases/latest/download/latest\.json", endpoint
+    )
+    # Without it, an old signed installer could be offered under a new version number.
+    assert updater["requireSignedVersion"] is True
+    assert not {key for key in updater if key.startswith("dangerous")}
+    comment, key = base64.b64decode(updater["pubkey"], validate=True).decode().split("\n")[:2]
+    assert comment.startswith("untrusted comment: minisign public key")
+    assert len(base64.b64decode(key, validate=True)) == 42
 
 
 def _call_name(call: ast.Call) -> str | None:

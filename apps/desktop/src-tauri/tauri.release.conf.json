@@ -12,5 +12,15 @@
         "languages": ["Vietnamese"]
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/Asdb24/CV-Manager/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY3MzJGMkVERkYwMTI1MUMKUldRY0pRSC83Zkl5OS9nanllUWNzVlRIQU5YbzFUaDhZU0piKy9OS0FETS8ySTh1RVc4czAxbWcK",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
   }
 }
