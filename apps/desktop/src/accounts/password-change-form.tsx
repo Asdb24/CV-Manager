@@ -295,7 +295,7 @@ export function PasswordChangeScreen({
                   className="mt-0.5 size-5 shrink-0 text-[var(--brand-text)]"
                   aria-hidden="true"
                 />
-                <span>Các phiên đăng nhập khác sẽ tự động kết thúc.</span>
+                <span>Các lần đăng nhập khác sẽ tự động đăng xuất.</span>
               </div>
             </div>
           </section>
@@ -328,7 +328,7 @@ export function PasswordChangeScreen({
   );
 }
 
-/** Voluntary self-service password change dialog from Settings → Phiên làm việc. */
+/** Voluntary self-service password change dialog from Settings → Tài khoản của bạn. */
 export function PasswordChangeDialog({
   onClose,
   ...rest
@@ -337,7 +337,7 @@ export function PasswordChangeDialog({
   return (
     <AccountDialog title="Đổi mật khẩu" pending={pending} onClose={onClose}>
       <p className="m-0 text-sm text-muted-foreground">
-        Sau khi đổi mật khẩu, các phiên đăng nhập khác sẽ kết thúc.
+        Sau khi đổi mật khẩu, các lần đăng nhập khác sẽ đăng xuất.
       </p>
       <PasswordChangeFields
         {...rest}

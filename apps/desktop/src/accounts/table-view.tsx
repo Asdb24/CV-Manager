@@ -64,13 +64,9 @@ export function StaffAccountsErrorCard({
   );
 }
 
-export function StaffAccountsStatusCard({ loading }: { loading: boolean }) {
+export function StaffAccountsStatusCard() {
   return (
-    <section
-      data-cv-screen=""
-      role={loading ? "status" : undefined}
-      aria-label="Tài khoản nhân viên"
-    >
+    <section data-cv-screen="" role="status" aria-label="Tài khoản nhân viên">
       <Card>
         <CardHeader>
           <h2 className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground">
@@ -83,9 +79,7 @@ export function StaffAccountsStatusCard({ loading }: { loading: boolean }) {
         </CardHeader>
         <CardContent>
           <p className="m-0 text-sm text-muted-foreground">
-            {loading
-              ? "Đang xác nhận quyền quản lý…"
-              : "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền."}
+            Đang xác nhận quyền quản lý…
           </p>
         </CardContent>
       </Card>
@@ -212,7 +206,9 @@ export function StaffAccountsCard({
           containerLabel="Danh sách tài khoản nhân viên, có thể cuộn ngang"
         >
           <TableCaption>
-            Đã tải {rows.length} tài khoản; đây chưa phải tổng số
+            {more
+              ? `Đang hiện ${String(rows.length)} tài khoản, còn nữa`
+              : `Có ${String(rows.length)} tài khoản`}
           </TableCaption>
           <TableHeader>
             <TableRow>
@@ -227,14 +223,9 @@ export function StaffAccountsCard({
             {rows.map((row) => (
               <TableRow key={row.user_id}>
                 <TableCell>
-                  <div className="flex flex-col gap-0.5">
-                    <strong className="font-semibold text-foreground">
-                      {row.login_name}
-                    </strong>
-                    <small className="text-xs text-muted-foreground">
-                      Phiên bản {row.revision}
-                    </small>
-                  </div>
+                  <strong className="font-semibold text-foreground">
+                    {row.login_name}
+                  </strong>
                 </TableCell>
                 <TableCell>{row.display_name ?? "Chưa đặt"}</TableCell>
                 <TableCell>
@@ -271,13 +262,13 @@ export function StaffAccountsCard({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label={`Xem phiên đăng nhập của ${staffLabel(row)}`}
+                      aria-label={`Xem các lần đăng nhập của ${staffLabel(row)}`}
                       disabled={actionsLocked}
                       onClick={() => {
                         onOpenSessions(row);
                       }}
                     >
-                      Phiên đăng nhập
+                      Các lần đăng nhập
                     </Button>
                     {row.user_id !== ownId && (
                       <Button
@@ -320,14 +311,16 @@ export function StaffAccountsCard({
           >
             Tải lại danh sách
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!more || reading || blocked}
-            onClick={onLoadMore}
-          >
-            Tải thêm tài khoản
-          </Button>
+          {more && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={reading || blocked}
+              onClick={onLoadMore}
+            >
+              Tải thêm tài khoản
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

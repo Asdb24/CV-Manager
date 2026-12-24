@@ -1,7 +1,12 @@
 // Backup and restore of an installed copy, as the settings screen shows them. The work is done
 // by the desktop shell (src-tauri/src/backups.rs) and the standalone runtime; this file only
 // calls the shell and words what it answers.
-import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import {
+  listenJob,
+  pickShellFolder,
+  shellAvailable,
+  shellCaller,
+} from "./shell-bridge";
 import { ToldEnds, type JobEnd } from "./told-ends";
 
 /** A backup just made (the `backup` result line). */
@@ -110,6 +115,7 @@ export const backupClient = {
   cancel: () => call<null>("backup_cancel"),
   /** Asks the shell to confirm, record the request and close the application. */
   restore: (folder: string) => call<unknown>("backup_restore", { folder }),
+  pickFolder: (title: string) => pickShellFolder(title),
   listen: (
     onProgress: (progress: BackupProgress) => void,
     onDone: (done: BackupDone) => void,
@@ -214,6 +220,26 @@ export function changesAfterText(changes: ChangesAfter | undefined): string {
     return "Sau thời điểm này chưa có lần xóa ứng viên, rút đồng ý, thu hồi chính sách, xóa tin nhắn hay xóa thông báo nào.";
   const listed = named.length === 0 ? last : `${named.join(", ")} và ${last}`;
   return `${listed} sau thời điểm này sẽ được làm lại khi khôi phục.`;
+}
+
+/** The most recent known backup by creation time, or null when none exists. */
+export function latestBackup(
+  known: readonly KnownBackup[],
+): KnownBackup | null {
+  let latest: KnownBackup | null = null;
+  let latestAt = -Infinity;
+  for (const item of known) {
+    const at = Date.parse(item.created);
+    if (Number.isFinite(at)) {
+      if (at >= latestAt) {
+        latest = item;
+        latestAt = at;
+      }
+    } else if (latest === null) {
+      latest = item;
+    }
+  }
+  return latest;
 }
 
 /** The folder that holds a backup folder: where the next backup goes by default. */
@@ -390,3 +416,13 @@ export function backupMessage(code: string | null): string {
     `Không hoàn tất được (mã ${code ?? "không rõ"}). Chi tiết trong nhật ký.`
   );
 }
+
+/** Detailed backup and restore notes shown inside the "Chi tiết" fold. */
+export const BACKUP_DETAILS: readonly string[] = [
+  "Bản sao lưu gồm cơ sở dữ liệu, các tệp CV và nhật ký xóa dữ liệu, lưu vào một thư mục bạn chọn. Chỉ khôi phục được tại chỗ: trên đúng máy, đúng tài khoản Windows và đúng thư mục dữ liệu đã tạo ra bản sao lưu.",
+  "Bản sao lưu không được mã hóa. Thư mục sao lưu chứa dữ liệu cá nhân thật (hồ sơ, CV, tài khoản) và mã băm mật khẩu của mọi tài khoản ứng dụng ở dạng đọc được. Ai có thư mục này là đọc được dữ liệu và có thể thử đoán mật khẩu. Hãy cất nó ở nơi chỉ người có trách nhiệm mở được, và tự xóa khi không còn cần; ứng dụng không bao giờ tự xóa bản sao lưu.",
+  "Tốt nhất là thư mục có sẵn trên một ổ đĩa khác, không nằm trong thư mục dữ liệu hay thư mục cài. Mọi người vẫn làm việc bình thường trong lúc sao lưu.",
+  "Khôi phục thay toàn bộ dữ liệu hiện tại (hồ sơ, CV, tài khoản, phiên đăng nhập) bằng dữ liệu lúc sao lưu. Những thay đổi tài khoản sau thời điểm đó (khóa tài khoản, đặt lại mật khẩu, mật khẩu đã tự đổi, tên hiển thị, thêm người dùng) sẽ mất; hãy làm lại sau khi khôi phục. Ứng dụng sẽ đóng, lần mở sau khôi phục rồi mọi người phải đăng nhập lại.",
+  "Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở lại. Ứng dụng không nhắc lại được sau khi khôi phục, nên trước khi khôi phục hãy ghi lại những tài khoản đã đặt lại hoặc tự đổi mật khẩu sau thời điểm sao lưu để đặt lại hoặc đổi lại lần nữa.",
+  "Bản sao lưu cũ vẫn chứa dữ liệu của người đã bị xóa sau thời điểm sao lưu, cùng tin nhắn và thông báo quản trị viên đã xóa sau đó, cho tới khi bạn tự xóa thư mục đó. Khi khôi phục bằng ứng dụng này, những người đó, những tin nhắn và thông báo đó được xóa lại, những lần rút đồng ý và thu hồi chính sách được áp lại trước khi dữ liệu mở ra. Nếu ai đó tự đưa bản sao lưu vào PostgreSQL bằng công cụ khác, bước này không xảy ra. Phần dữ liệu đã xóa có thể còn trên vùng trống của ổ đĩa.",
+];

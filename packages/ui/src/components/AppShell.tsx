@@ -177,17 +177,14 @@ export function AppShell({
       : [STAFF_NAV_LABELS[route]];
 
   const complianceNotice = (
-    <div className="cv-shell-notice inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[var(--radius-badge)] border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+    <div className="cv-shell-notice inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[var(--radius-badge)] border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
       {notice && (
         <>
-          {/* A narrow window keeps the AI statement whole rather than cutting both. */}
-          <span className="hidden truncate xl:inline">{notice}</span>
-          <span aria-hidden="true" className="hidden xl:inline">
-            ·
-          </span>
+          <span>{notice}</span>
+          <span aria-hidden="true">·</span>
         </>
       )}
-      <span className="truncate">AI chưa qua kiểm định độc lập</span>
+      <span>AI chưa kiểm định độc lập</span>
     </div>
   );
 

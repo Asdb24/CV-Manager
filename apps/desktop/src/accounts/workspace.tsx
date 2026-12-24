@@ -400,7 +400,7 @@ export function StaffAccounts({
       setNameProblem("");
       setSuccess(
         done.kind === "create"
-          ? "Đã tạo tài khoản."
+          ? "Đã tạo tài khoản. Nhân viên đăng nhập trên máy này bằng tên và mật khẩu vừa đặt."
           : done.base.user_id === access.identity.user_id
             ? "Đã cập nhật tài khoản. Tên mới hiện trên nút tài khoản từ lần đăng nhập sau."
             : "Đã cập nhật tài khoản.",
@@ -521,8 +521,8 @@ export function StaffAccounts({
       />
     );
   }
-  if (state === "loading") return <StaffAccountsStatusCard loading />;
-  if (!access || !canManage) return <StaffAccountsStatusCard loading={false} />;
+  if (state === "loading") return <StaffAccountsStatusCard />;
+  if (!access || !canManage) return null;
 
   return (
     <section data-cv-screen="" aria-label="Tài khoản nhân viên">
@@ -542,7 +542,16 @@ export function StaffAccounts({
         }
         onCreate={() => {
           if (blocked) return;
-          setEditor({ kind: "create", login: "", role: "", displayName: "" });
+          setEditor({
+            kind: "create",
+            login: "",
+            role: access.assignable_roles.some(
+              (choice) => choice.value === "recruiter",
+            )
+              ? "recruiter"
+              : "",
+            displayName: "",
+          });
           setNameProblem("");
           setPassword("");
           setFormError("");

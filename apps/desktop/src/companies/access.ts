@@ -91,6 +91,14 @@ const SIGN_IN_PROFILES = ["development", "test", "standalone"];
 /** Matches backend `LoginName` contract (`auth_contracts.py`). */
 export const LOGIN_NAME_MAX_LENGTH = 64;
 export const LOGIN_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+/** The `login_pattern` sent by `/staff/v1/access` for `LoginName` (`auth_contracts.py`). */
+export const STAFF_LOGIN_PATTERN = "^[a-z0-9][a-z0-9._\\-]*$";
+
+export function isKnownLoginPattern(pattern: string): boolean {
+  return (
+    pattern === STAFF_LOGIN_PATTERN || pattern === LOGIN_NAME_PATTERN.source
+  );
+}
 
 export function validSetupLoginName(value: string): boolean {
   return LOGIN_NAME_PATTERN.test(value);
@@ -100,7 +108,7 @@ export const SETUP_MESSAGES: Readonly<Record<string, string>> = {
   PASSWORD_POLICY:
     "Mật khẩu chưa đạt yêu cầu: dài từ 15 đến 128 ký tự và không chứa ký tự điều khiển.",
   INPUT_INVALID:
-    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên cơ quan từ 1 đến 200 ký tự.",
+    "Thông tin chưa hợp lệ. Tên đăng nhập dài từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số, phần còn lại chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang; tên công ty dịch vụ từ 1 đến 200 ký tự.",
   BOOTSTRAP_DENIED:
     "Không tạo được quản trị viên: mã thiết lập đã hết hạn hoặc không còn hiệu lực. Bấm tạo lại để thử với mã mới.",
   BOOTSTRAP_CLOSED: "Bản cài này đã có quản trị viên. Hãy đăng nhập.",
