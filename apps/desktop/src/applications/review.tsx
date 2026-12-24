@@ -603,6 +603,10 @@ export function ReviewScreen({
               blindOn={blindOn}
               timelineReport={timelineReport}
               integrityReport={integrityReport}
+              reportsLoading={
+                timeline.state.kind === "loading" ||
+                integrity.state.kind === "loading"
+              }
               onOpenIntegrity={() => {
                 setOpenIntegrity((count) => count + 1);
               }}

@@ -7,6 +7,7 @@ import type { Candidate } from "../../candidates/client";
 import { BLIND_NOTE, blindAlias } from "../blind";
 import { reportCodes, type IntegrityReport } from "../integrity";
 import { IntegrityBadge } from "../integrity-badge";
+import { useSavedAssessmentPrint } from "../print-sheet";
 import type { TimelineReport } from "../timeline";
 import { BlindToggle } from "./blind-pane";
 import { FairnessCheckButton } from "./fairness-dialog";
@@ -22,6 +23,59 @@ export type ReviewHeaderTarget = {
   canWriteBase: boolean;
 };
 
+function ReviewPrintGroup({
+  session,
+  applicationId,
+  candidateName,
+  positionTitle,
+  companyName,
+  stageLabel,
+  blindOn,
+  timelineReport,
+  integrityReport,
+  reportsLoading,
+}: {
+  session: MemorySessionState;
+  applicationId: string;
+  candidateName: string;
+  positionTitle: string;
+  companyName: string;
+  stageLabel: string;
+  blindOn: boolean;
+  timelineReport: TimelineReport | null;
+  integrityReport: IntegrityReport | null;
+  reportsLoading: boolean;
+}) {
+  const print = useSavedAssessmentPrint({
+    session,
+    applicationId,
+    blindOn,
+  });
+  return (
+    <>
+      <InterviewKitButton
+        print={print}
+        candidateName={candidateName}
+        positionTitle={positionTitle}
+        companyName={companyName}
+        stageLabel={stageLabel}
+        blindOn={blindOn}
+        timelineReport={timelineReport}
+        integrityReport={integrityReport}
+        reportsLoading={reportsLoading}
+      />
+      <ReportPrintButton
+        print={print}
+        candidateName={candidateName}
+        positionTitle={positionTitle}
+        companyName={companyName}
+        stageLabel={stageLabel}
+      />
+      {print.portal}
+    </>
+  );
+}
+
 /**
  * Top bar of the application review screen: title, stage, blind toggle, CV check badge,
  * fairness check, print report and the back link.
@@ -34,6 +88,7 @@ export function ReviewHeader({
   blindOn,
   timelineReport,
   integrityReport,
+  reportsLoading = false,
   onOpenIntegrity,
 }: {
   session: MemorySessionState;
@@ -43,6 +98,7 @@ export function ReviewHeader({
   blindOn: boolean;
   timelineReport: TimelineReport | null;
   integrityReport: IntegrityReport | null;
+  reportsLoading?: boolean;
   onOpenIntegrity: () => void;
 }) {
   const backHref = candidateId
@@ -106,27 +162,18 @@ export function ReviewHeader({
           />
         )}
         {loaded && displayName !== null && (
-          <>
-            <InterviewKitButton
-              session={session}
-              applicationId={loaded.application.id}
-              candidateName={displayName}
-              positionTitle={loaded.application.position_title}
-              companyName={loaded.application.company_name}
-              stageLabel={loaded.application.stage_label}
-              blindOn={blindOn}
-              timelineReport={timelineReport}
-              integrityReport={integrityReport}
-            />
-            <ReportPrintButton
-              session={session}
-              applicationId={loaded.application.id}
-              candidateName={displayName}
-              positionTitle={loaded.application.position_title}
-              companyName={loaded.application.company_name}
-              stageLabel={loaded.application.stage_label}
-            />
-          </>
+          <ReviewPrintGroup
+            session={session}
+            applicationId={loaded.application.id}
+            candidateName={displayName}
+            positionTitle={loaded.application.position_title}
+            companyName={loaded.application.company_name}
+            stageLabel={loaded.application.stage_label}
+            blindOn={blindOn}
+            timelineReport={timelineReport}
+            integrityReport={integrityReport}
+            reportsLoading={reportsLoading}
+          />
         )}
         <Button variant="outline" size="sm" asChild>
           <a href={backHref}>

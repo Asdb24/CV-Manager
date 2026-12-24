@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
 import { IconClipboardList } from "@tabler/icons-react";
-import { AssessmentRepository } from "@cv/api-client/assessment";
-import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../../format";
 import type { IntegrityReport } from "../integrity";
+import type { SavedAssessmentPrint } from "../print-sheet";
 import { notesOmittedText, type TimelineReport } from "../timeline";
 import { useRedact } from "./blind-pane";
 import {
@@ -13,21 +11,14 @@ import {
   interviewKitTitle,
   type InterviewKit,
 } from "./interview-kit-model";
-import "../print.css";
-
-type PrintJob = {
-  id: number;
-  kit: InterviewKit;
-};
 
 /**
- * 1-click "Phiếu phỏng vấn" button in the review header: fetches the latest saved assessment
- * context, builds an immutable printable interview sheet (honoring blind mode), and opens
- * the system print / Save-as-PDF dialog without leaving temporary files on disk.
+ * 1-click "Phiếu phỏng vấn" button in the review header: reads the latest saved assessment
+ * through the shared print controller, builds an immutable printable interview sheet
+ * (honoring blind mode), and opens the system print / Save-as-PDF dialog without leaving files.
  */
 export function InterviewKitButton({
-  session,
-  applicationId,
+  print,
   candidateName,
   positionTitle,
   companyName,
@@ -35,9 +26,9 @@ export function InterviewKitButton({
   blindOn,
   timelineReport,
   integrityReport,
+  reportsLoading = false,
 }: {
-  session: MemorySessionState;
-  applicationId: string;
+  print: SavedAssessmentPrint;
   /** The name shown on screen: blind alias while blind scoring is on. */
   candidateName: string;
   positionTitle: string;
@@ -46,12 +37,9 @@ export function InterviewKitButton({
   blindOn: boolean;
   timelineReport: TimelineReport | null;
   integrityReport: IntegrityReport | null;
+  reportsLoading?: boolean;
 }) {
   const redact = useRedact();
-  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
-  const requestRef = useRef<AbortController | null>(null);
-  const jobIdRef = useRef(0);
 
   // Sync latest display/blind context in an effect so an in-flight fetch snapshots
   // the current blind state when it settles, without mutating refs during render.
@@ -87,90 +75,45 @@ export function InterviewKitButton({
     integrityReport,
   ]);
 
-  useEffect(() => {
-    requestRef.current?.abort();
-    requestRef.current = null;
-    setStatus("idle");
-    setPrintJob(null);
-    return () => {
-      requestRef.current?.abort();
-      requestRef.current = null;
-    };
-  }, [applicationId, session]);
-
-  // If blind scoring turns on while a non-blind sheet is still mounted, clear it immediately.
-  useEffect(() => {
-    if (blindOn && printJob && !printJob.kit.blind) {
-      setPrintJob(null);
-    }
-  }, [blindOn, printJob]);
-
-  useEffect(() => {
-    if (!printJob) return;
-    const activeJobId = printJob.id;
-    const previousTitle = document.title;
-    document.title = interviewKitTitle(printJob.kit);
-    let cleaned = false;
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      window.removeEventListener("afterprint", done);
-      document.title = previousTitle;
-    };
-    const done = () => {
-      cleanup();
-      setPrintJob((current) => (current?.id === activeJobId ? null : current));
-    };
-    window.addEventListener("afterprint", done, { once: true });
-    try {
-      window.print();
-    } catch {
-      cleanup();
-      setPrintJob((current) => (current?.id === activeJobId ? null : current));
-    }
-    return cleanup;
-  }, [printJob]);
-
   function startPrint() {
-    if (requestRef.current && !requestRef.current.signal.aborted) return;
-    const controller = new AbortController();
-    requestRef.current = controller;
-    setStatus("loading");
-    new AssessmentRepository(session)
-      .context(applicationId, controller.signal)
-      .then(
-        (context) => {
-          if (requestRef.current === controller) requestRef.current = null;
-          if (controller.signal.aborted) return;
-          const current = latestRef.current;
-          const kit = buildInterviewKit(
-            {
-              candidateName: current.candidateName,
-              positionTitle: current.positionTitle,
-              companyName: current.companyName,
-              stageLabel: current.stageLabel,
-              blind: current.blindOn,
-              context,
-              timeline: current.timelineReport,
-              integrity: current.integrityReport,
-              printedAt: new Date().toISOString(),
-            },
-            {
-              recommendation: recommendationLabel,
-              time: formatTimestamp,
-              redact: current.redact,
-            },
-          );
-          jobIdRef.current += 1;
-          setStatus("idle");
-          setPrintJob({ id: jobIdRef.current, kit });
+    if (reportsLoading) return;
+    print.start((context) => {
+      const current = latestRef.current;
+      const kit = buildInterviewKit(
+        {
+          candidateName: current.candidateName,
+          positionTitle: current.positionTitle,
+          companyName: current.companyName,
+          stageLabel: current.stageLabel,
+          blind: current.blindOn,
+          context,
+          timeline: current.timelineReport,
+          integrity: current.integrityReport,
+          printedAt: new Date().toISOString(),
         },
-        () => {
-          if (requestRef.current === controller) requestRef.current = null;
-          if (!controller.signal.aborted) setStatus("failed");
+        {
+          recommendation: recommendationLabel,
+          time: formatTimestamp,
+          redact: current.redact,
         },
       );
+      return {
+        title: interviewKitTitle(kit),
+        blind: kit.blind,
+        content: <InterviewKitSheet kit={kit} />,
+      };
+    }, "interview-kit");
   }
+
+  const loadingSelf =
+    print.status === "loading" && print.source === "interview-kit";
+  const failedSelf =
+    print.status === "failed" && print.source === "interview-kit";
+  const label = loadingSelf
+    ? "Đang tạo phiếu…"
+    : reportsLoading
+      ? "Đang đọc CV…"
+      : "Phiếu phỏng vấn";
 
   return (
     <>
@@ -178,20 +121,18 @@ export function InterviewKitButton({
         type="button"
         variant="outline"
         size="sm"
-        disabled={status === "loading"}
-        aria-busy={status === "loading"}
+        disabled={print.status === "loading" || reportsLoading}
+        aria-busy={loadingSelf}
         onClick={startPrint}
       >
         <IconClipboardList className="size-4" aria-hidden="true" />
-        {status === "loading" ? "Đang tạo phiếu…" : "Phiếu phỏng vấn"}
+        {label}
       </Button>
-      {status === "failed" && (
+      {failedSelf && (
         <span role="alert" className="report-print-failed">
           Chưa tạo được phiếu phỏng vấn. Thử lại.
         </span>
       )}
-      {printJob &&
-        createPortal(<InterviewKitSheet kit={printJob.kit} />, document.body)}
     </>
   );
 }
@@ -232,6 +173,7 @@ function InterviewKitSheet({ kit }: { kit: InterviewKit }) {
           <dd>{kit.recommendation}</dd>
         </div>
       </dl>
+      <p>{kit.savedNote}</p>
 
       {kit.mandatoryAlerts.length > 0 && (
         <section>
@@ -288,6 +230,10 @@ function InterviewKitSheet({ kit }: { kit: InterviewKit }) {
           </p>
         )}
       </section>
+
+      {kit.missingParts.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
 
       {(kit.timelineNotes.length > 0 || omittedNote !== null) && (
         <section className="print-report-flow">

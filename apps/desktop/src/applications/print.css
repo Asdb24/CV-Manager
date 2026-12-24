@@ -41,6 +41,12 @@
   .print-report .print-notes-col {
     width: 35%;
   }
+  .print-report .print-report-compare {
+    table-layout: fixed;
+  }
+  .print-report .print-criterion-col {
+    width: 24%;
+  }
   .print-report-facts {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -85,7 +91,13 @@
     padding-inline-start: 14pt;
     list-style: disc;
   }
-  .print-report-note {
+  .print-report p {
+    margin: 4pt 0;
+    max-width: none;
+    color: inherit;
+    line-height: inherit;
+  }
+  .print-report .print-report-note {
     margin: 4pt 0 0;
     font-size: 8.5pt;
   }

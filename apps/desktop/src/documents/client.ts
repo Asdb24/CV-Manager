@@ -220,12 +220,10 @@ export async function runPdfExtraction(
   session: MemorySessionState,
   target: PdfTarget,
   documentId: string,
-  signal?: AbortSignal,
 ) {
   return received(
     await session.client().POST(extraction, {
       params: documentParams(target, documentId),
-      signal: signal ?? null,
     }),
   );
 }
@@ -238,7 +236,6 @@ export async function reviewPdfFact(
   item: number,
   key: string,
   body: FactReviewWrite,
-  signal?: AbortSignal,
 ) {
   return received(
     await session.client().POST(`${extraction}/facts/{item}`, {
@@ -252,7 +249,6 @@ export async function reviewPdfFact(
         header: { "Idempotency-Key": key },
       },
       body,
-      signal: signal ?? null,
     }),
   );
 }

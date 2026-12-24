@@ -190,3 +190,55 @@ def test_run_restricted_closes_write_end_when_launch_fails(
     read_handle, write_handle = created_pipe[0]
     assert read_handle in closed_handles
     assert write_handle in closed_handles
+
+
+def test_restricted_token_closes_handle_when_set_dacl_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    advapi, kernel = recovery.libraries()
+    created_tokens: list[int] = []
+    closed_handles: list[int] = []
+
+    class AdvapiFailProxy:
+        def __getattr__(self, name: str) -> Any:
+            target = getattr(advapi, name)
+            if name == "CreateRestrictedToken":
+
+                def wrapped(*args: Any) -> Any:
+                    ok = target(*args)
+                    if ok:
+                        restricted_ref = args[-1]
+                        created_tokens.append(int(restricted_ref._obj.value or 0))
+                    return ok
+
+                return wrapped
+            if name == "SetTokenInformation":
+
+                def fail(*_args: Any) -> int:
+                    ctypes.set_last_error(5)
+                    return 0
+
+                return fail
+            return target
+
+    class KernelTrackProxy:
+        def __getattr__(self, name: str) -> Any:
+            target = getattr(kernel, name)
+            if name == "CloseHandle":
+
+                def wrapped_close(handle: Any) -> Any:
+                    value = handle.value if isinstance(handle, wintypes.HANDLE) else handle
+                    if value:
+                        closed_handles.append(int(value))
+                    return target(handle)
+
+                return wrapped_close
+            return target
+
+    monkeypatch.setattr(recovery, "libraries", lambda: (AdvapiFailProxy(), KernelTrackProxy()))
+    with pytest.raises(recovery.LaunchError) as exc_info:
+        recovery.restricted_token()
+    assert exc_info.value.step == "SetTokenInformation"
+    assert len(created_tokens) == 1
+    assert created_tokens[0] != 0
+    assert created_tokens[0] in closed_handles

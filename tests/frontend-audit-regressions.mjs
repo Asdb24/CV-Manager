@@ -564,7 +564,7 @@ test("ScreeningBoardPage clears stale source board when switching from rescore r
   }
 });
 
-test("PdfFacts stops confirmAll loop immediately on unmount and ignores aborted load responses", async () => {
+test("PdfFacts finishes confirmAll and submit notifications after unmount without issuing further GETs", async () => {
   const factList = (items) => ({
     extraction_id: "ext-1",
     facts: items.map((item) => ({
@@ -582,11 +582,15 @@ test("PdfFacts stops confirmAll loop immediately on unmount and ignores aborted 
 
   const pendingPosts = [];
   const pendingGets = [];
+  let getCount = 0;
+  let changed = 0;
   const session = makeSessionDouble("Pdf", {
-    GET: (_path, options) =>
-      new Promise((resolve) => {
+    GET: (_path, options) => {
+      getCount += 1;
+      return new Promise((resolve) => {
         pendingGets.push({ signal: options?.signal, resolve });
-      }),
+      });
+    },
     POST: (_path, options) =>
       new Promise((resolve) => {
         pendingPosts.push({
@@ -602,6 +606,10 @@ test("PdfFacts stops confirmAll loop immediately on unmount and ignores aborted 
     target: { candidate_id: "cand-1", revision: 1 },
     documentId: "doc-1",
     canWrite: true,
+    goTo: () => {},
+    onChanged: () => {
+      changed += 1;
+    },
     headingLevel: 3,
   });
   await view.waitFor(() => pendingGets.length === 1);
@@ -618,16 +626,81 @@ test("PdfFacts stops confirmAll loop immediately on unmount and ignores aborted 
   confirmAllBtn.props.onClick();
   await view.waitFor(() => pendingPosts.length === 1);
   assert.equal(pendingPosts[0].item, 1);
+  assert.equal(pendingPosts[0].signal, undefined);
 
-  // Unmount mid-loop -> signal aborts and items 2 & 3 MUST NEVER be posted!
+  // Unmount mid-loop: confirmAll keeps posting items 2 & 3, notifies onChanged once, and issues no extra GET.
   view.unmount();
-  assert.equal(pendingPosts[0].signal.aborted, true);
   pendingPosts[0].resolve({ response: { ok: true, status: 200 }, data: {} });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pendingPosts.length, 2);
+  assert.equal(pendingPosts[1].item, 2);
+  assert.equal(pendingPosts[1].signal, undefined);
+
+  pendingPosts[1].resolve({ response: { ok: true, status: 200 }, data: {} });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pendingPosts.length, 3);
+  assert.equal(pendingPosts[2].item, 3);
+  assert.equal(pendingPosts[2].signal, undefined);
+
+  pendingPosts[2].resolve({ response: { ok: true, status: 200 }, data: {} });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(pendingPosts.length, 1);
+  const postedItems = pendingPosts.map((p) => p.item);
+  assert.deepEqual(postedItems, [1, 2, 3]);
+  assert.equal(changed, 1);
+  assert.equal(getCount, 1);
+
+  // Single-fact submit and FACT_REVISION_CONFLICT also notify onChanged even after unmount.
+  for (const outcome of [
+    { response: { ok: true, status: 200 }, data: {} },
+    {
+      response: { ok: false, status: 409 },
+      error: { code: "FACT_REVISION_CONFLICT", message: "Conflict" },
+    },
+  ]) {
+    const startPosts = pendingPosts.length;
+    const startGets = getCount;
+    const startChanged = changed;
+    const singleView = mount(PdfFacts, {
+      session,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-1",
+      canWrite: true,
+      goTo: () => {},
+      onChanged: () => {
+        changed += 1;
+      },
+      headingLevel: 3,
+    });
+    await singleView.waitFor(() => pendingGets.length === 1);
+    pendingGets.shift().resolve({
+      response: { ok: true, status: 200 },
+      data: factList([1]),
+    });
+    await singleView.waitFor(() =>
+      singleView.find(
+        (n) =>
+          n.type === "button" &&
+          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+      ),
+    );
+    singleView
+      .find(
+        (n) =>
+          n.type === "button" &&
+          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+      )
+      .props.onClick();
+    await singleView.waitFor(() => pendingPosts.length === startPosts + 1);
+    assert.equal(pendingPosts[startPosts].signal, undefined);
+    singleView.unmount();
+    pendingPosts[startPosts].resolve(outcome);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(changed, startChanged + 1);
+    assert.equal(getCount, startGets + 1);
+  }
 });
 
-test("RubricAssistant prevents double-submit and aborts in-flight draft POST on position switch or unmount", async () => {
+test("RubricAssistant prevents double-submit and aborts in-flight draft POST on unmount", async () => {
   const postCalls = [];
   const session = makeSessionDouble("Rubric", {
     GET: async () => ({ response: { ok: true, status: 200 }, data: {} }),
@@ -682,8 +755,14 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
   assert.equal(postCalls.length, 1);
   assert.equal(postCalls[0].positionId, "pos-1");
 
-  // Switch positionId while POST is in flight -> signal aborts and stale draft is ignored.
-  view.rerender({
+  // Callers mount RubricAssistant with key={position.id}, so switching positions unmounts & remounts.
+  view.unmount();
+  assert.equal(postCalls[0].signal.aborted, true);
+  postCalls[0].resolve({
+    response: { ok: true, status: 201 },
+    data: { draft_id: "draft-stale" },
+  });
+  const view2 = mount(RubricAssistant, {
     session,
     companyId: "comp-1",
     positionId: "pos-2",
@@ -693,16 +772,9 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
     disabled: false,
     onApply: () => {},
   });
-  await view.flush();
-  assert.equal(postCalls[0].signal.aborted, true);
-  postCalls[0].resolve({
-    response: { ok: true, status: 201 },
-    data: { draft_id: "draft-stale" },
-  });
-  await view.flush();
-  // Text was cleared on switch and no stale turn was appended.
-  assert.equal(view.text().includes("draft-stale"), false);
-  view.unmount();
+  await view2.flush();
+  assert.equal(view2.text().includes("draft-stale"), false);
+  view2.unmount();
 });
 
 test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across applicationId switch", async () => {
@@ -951,8 +1023,9 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     rubricView.text().includes("Yêu cầu vị trí 1"),
   );
 
-  // Switch to pos-2 -> previous turns & jd selection are cleared, and next send uses pos-2's JD with previous_draft_id: null.
-  rubricView.rerender({
+  // Callers mount RubricAssistant with key={position.id}, so switching positions unmounts & remounts.
+  rubricView.unmount();
+  const rubricView2 = mount(RubricAssistant, {
     session: rubricSession,
     companyId: "comp-1",
     positionId: "pos-2",
@@ -962,20 +1035,20 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     disabled: false,
     onApply: () => {},
   });
-  await rubricView.flush();
-  assert.equal(rubricView.text().includes("Yêu cầu vị trí 1"), false);
-  rubricView
+  await rubricView2.flush();
+  assert.equal(rubricView2.text().includes("Yêu cầu vị trí 1"), false);
+  rubricView2
     .find((n) => n.type === "textarea")
     .props.onChange({ target: { value: "Yêu cầu vị trí 2" } });
-  await rubricView.flush();
-  rubricView
+  await rubricView2.flush();
+  rubricView2
     .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
     .props.onClick();
-  await rubricView.waitFor(() => sentBodies.length === 2);
+  await rubricView2.waitFor(() => sentBodies.length === 2);
   assert.equal(sentBodies[1].positionId, "pos-2");
   assert.equal(sentBodies[1].body.jd_id, "jd-pos-2");
   assert.equal(sentBodies[1].body.previous_draft_id, null);
-  rubricView.unmount();
+  rubricView2.unmount();
 });
 
 test("ScreeningBoardPage clears source-A immediately when switching from rescore-A to rescore-B while source-B is pending or blocked", async () => {

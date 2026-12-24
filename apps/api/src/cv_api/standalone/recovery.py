@@ -339,7 +339,11 @@ def _restricted_token(advapi: Any, kernel: Any) -> int:
             "CreateRestrictedToken",
         )
         token = int(restricted.value or 0)
-        _add_user_to_default_dacl(advapi, token)
+        try:
+            _add_user_to_default_dacl(advapi, token)
+        except BaseException:
+            kernel.CloseHandle(token)
+            raise
         return token
     finally:
         for sid in sids:

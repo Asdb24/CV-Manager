@@ -16,6 +16,7 @@ const { blindAlias } =
   await import("../apps/desktop/src/applications/blind.ts");
 const { factText } =
   await import("../apps/desktop/src/applications/review/draft.ts");
+const { UNSCORED_LABEL } = await import("../apps/desktop/src/compare/model.ts");
 const {
   SHORTLIST_ANONYMOUS_NOTE,
   SHORTLIST_NOTES,
@@ -154,7 +155,7 @@ function makeContext(application_id, opts = {}) {
   };
 }
 
-test("builds shortlist dossier with confirmed scores, widest criterion highlight, and follow-up points for Unknown", () => {
+test("builds client proposal list with confirmed scores, Vietnamese labels, and follow-up points for Unknown", () => {
   const c1 = makeContext("app-1", {
     total: "4.60",
     recommendation: "tot",
@@ -194,13 +195,11 @@ test("builds shortlist dossier with confirmed scores, widest criterion highlight
           context: c1,
           realName: "Trần Quốc Bảo",
           fallbackName: "Hồ sơ 1",
-          stageLabel: "Phỏng vấn",
         },
         {
           context: c2,
           realName: "Lê Thị Thu Hà",
           fallbackName: "Hồ sơ 2",
-          stageLabel: "Đang đánh giá",
         },
       ],
     },
@@ -214,10 +213,8 @@ test("builds shortlist dossier with confirmed scores, widest criterion highlight
   assert.equal(dossier.candidates[0].recommendation, "Tuyển");
   assert.equal(dossier.candidates[1].total, "Chưa đủ dữ liệu");
   assert.equal(dossier.candidates[1].recommendation, "Chờ bổ sung");
-
-  // python has spread 5 - 3 = 2 (widest); sql has only one known number so spread is null
-  assert.equal(dossier.criteria[0].widest, true);
-  assert.equal(dossier.criteria[1].widest, false);
+  assert.equal("stageLabel" in dossier.candidates[0], false);
+  assert.equal("widest" in dossier.criteria[0], false);
   assert.equal(dossier.criteria[1].cells[1].level, "Chưa rõ");
 
   // Candidate 2 has Unknown on sql -> surfaced in followUpQuestions
@@ -226,14 +223,19 @@ test("builds shortlist dossier with confirmed scores, widest criterion highlight
   assert.deepEqual(dossier.followUpQuestions[0].unknownCriteria, [
     "Cơ sở dữ liệu PostgreSQL (40%)",
   ]);
-  assert.deepEqual(dossier.notes, SHORTLIST_NOTES);
-  assert.match(
-    shortlistDocumentTitle(dossier),
-    /^Gói Shortlist - Lập trình viên Backend Python/u,
+  assert.equal(
+    SHORTLIST_NOTES[0],
+    "Danh sách chỉ gồm mức điểm và căn cứ nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
   );
+  assert.deepEqual(dossier.notes, SHORTLIST_NOTES);
+  assert.equal(
+    shortlistDocumentTitle(dossier),
+    "Danh sách đề xuất - Lập trình viên Backend Python",
+  );
+  assert.equal(JSON.stringify(dossier).includes("Shortlist"), false);
 });
 
-test("anonymous mode replaces names with blindAlias, scrubs real names everywhere, and adds redaction note", () => {
+test("anonymous mode replaces names with blindAlias, scrubs real names everywhere, and keeps staff warning off the printed notes", () => {
   const c1 = makeContext("app-blind-1", {
     total: null,
     recommendation: "pending",
@@ -275,13 +277,11 @@ test("anonymous mode replaces names with blindAlias, scrubs real names everywher
           context: c1,
           realName: "Trần Quốc Bảo",
           fallbackName: "Hồ sơ 1",
-          stageLabel: "Phỏng vấn",
         },
         {
           context: c2,
           realName: "Nguyễn Minh Anh",
           fallbackName: "Hồ sơ 2",
-          stageLabel: "Đã nhận",
         },
       ],
     },
@@ -291,10 +291,11 @@ test("anonymous mode replaces names with blindAlias, scrubs real names everywher
   assert.equal(dossier.anonymous, true);
   assert.equal(dossier.candidates[0].displayName, blindAlias("app-blind-1"));
   assert.equal(dossier.candidates[1].displayName, blindAlias("app-blind-2"));
-  // Stale-rubric history must render as unassessed
-  assert.equal(dossier.candidates[1].total, "Chưa chấm");
-  assert.equal(dossier.candidates[1].recommendation, "Chưa chấm");
-  assert.equal(dossier.criteria[0].cells[1].level, "Chưa chấm");
+  // Stale-rubric history must render as unassessed with the shared compare constant
+  assert.equal(UNSCORED_LABEL, "Chưa đánh giá");
+  assert.equal(dossier.candidates[1].total, UNSCORED_LABEL);
+  assert.equal(dossier.candidates[1].recommendation, UNSCORED_LABEL);
+  assert.equal(dossier.criteria[0].cells[1].level, UNSCORED_LABEL);
 
   // 3 cited facts -> 2 shown + omittedEvidenceCount = 1
   assert.equal(dossier.criteria[0].cells[0].evidence.length, 2);
@@ -307,13 +308,21 @@ test("anonymous mode replaces names with blindAlias, scrubs real names everywher
     blindAlias("app-blind-1"),
   );
 
-  // Zero real-name leakage anywhere in serialized dossier
+  // Zero real-name leakage anywhere in serialized dossier, and staff-only warning stays off paper
   const serialized = JSON.stringify(dossier);
   assert.ok(serialized.includes("[đã ẩn]"));
   assert.ok(!serialized.includes("Trần Quốc Bảo"));
   assert.ok(!serialized.includes("Nguyễn Minh Anh"));
-  assert.ok(dossier.notes.includes(SHORTLIST_ANONYMOUS_NOTE));
-  assert.match(shortlistDocumentTitle(dossier), /Ẩn danh/u);
+  assert.deepEqual(dossier.notes, SHORTLIST_NOTES);
+  assert.equal(dossier.notes.includes(SHORTLIST_ANONYMOUS_NOTE), false);
+  assert.equal(
+    SHORTLIST_ANONYMOUS_NOTE,
+    "Tên được thay bằng bí danh. Trường học, nơi làm việc hoặc thông tin liên hệ trong căn cứ vẫn có thể cho biết ứng viên là ai; hãy đọc lại bản in trước khi gửi khách hàng.",
+  );
+  assert.equal(
+    shortlistDocumentTitle(dossier),
+    "Danh sách đề xuất - Backend Python - Ẩn danh",
+  );
 });
 
 test("handles 0 criteria, unassessed rows, missing/whitespace companyName, whitespace positionTitle, and blank realName", () => {
@@ -337,13 +346,11 @@ test("handles 0 criteria, unassessed rows, missing/whitespace companyName, white
           context: empty1,
           realName: "   ",
           fallbackName: "Hồ sơ 1",
-          stageLabel: "  ",
         },
         {
           context: empty2,
           realName: null,
           fallbackName: "Hồ sơ 2",
-          stageLabel: "Đã nhận",
         },
       ],
     },
@@ -356,13 +363,12 @@ test("handles 0 criteria, unassessed rows, missing/whitespace companyName, white
   assert.deepEqual(dossier.criteria, []);
   assert.deepEqual(dossier.followUpQuestions, []);
   assert.equal(dossier.candidates[0].displayName, "Hồ sơ 1");
-  assert.equal(dossier.candidates[0].stageLabel, "—");
-  assert.equal(dossier.candidates[0].total, "Chưa chấm");
-  assert.equal(dossier.candidates[0].recommendation, "Chưa chấm");
+  assert.equal(dossier.candidates[0].total, UNSCORED_LABEL);
+  assert.equal(dossier.candidates[0].recommendation, UNSCORED_LABEL);
   assert.equal(dossier.candidates[1].displayName, "Hồ sơ 2");
   assert.equal(
     shortlistDocumentTitle(dossier),
-    "Gói Shortlist - Vị trí tuyển dụng",
+    "Danh sách đề xuất - Vị trí tuyển dụng",
   );
 });
 
@@ -419,13 +425,11 @@ test("anonymous mode scrubs NFD Vietnamese names and regex metacharacter names a
           context: c1,
           realName: nfdName,
           fallbackName: "Hồ sơ 1",
-          stageLabel: "Phỏng vấn",
         },
         {
           context: c2,
           realName: metaName,
           fallbackName: "Hồ sơ 2",
-          stageLabel: "Đang đánh giá",
         },
       ],
     },

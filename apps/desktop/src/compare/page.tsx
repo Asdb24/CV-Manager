@@ -343,13 +343,12 @@ function Comparison({
           {title ? ` · ${title}` : ""}
         </h2>
         <div className="flex flex-wrap items-center gap-3">
-          {readyColumns && rows.kind === "ready" && (
+          {readyColumns && (
             <ShortlistPrintControls
               key={compareHash(positionId, applicationIds)}
               positionTitle={title?.trim() || "Vị trí tuyển dụng"}
               companyName={companyName}
               columns={readyColumns}
-              rows={rows.rows}
               blindOn={blindOn}
             />
           )}

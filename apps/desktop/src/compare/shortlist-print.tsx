@@ -1,105 +1,50 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useId, useState } from "react";
 import { IconPrinter } from "@tabler/icons-react";
-import type { ReportRow } from "@cv/api-client/report";
 import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
-import { stageLabels } from "../applications/commands";
+import { usePrintSheet } from "../applications/print-sheet";
 import { factText } from "../applications/review/draft";
 import { formatTimestamp, recommendationLabel } from "../format";
 import {
+  SHORTLIST_ANONYMOUS_NOTE,
   buildShortlistDossier,
   shortlistDocumentTitle,
   type ShortlistCandidateInput,
   type ShortlistDossier,
 } from "./shortlist-model";
 import type { Column } from "./table";
-import "../applications/print.css";
-
-type PrintJob = { id: number; dossier: ShortlistDossier };
 
 function shortlistCandidatesOf(
   columns: readonly Column[],
-  rows: readonly ReportRow[],
 ): ShortlistCandidateInput[] {
-  return columns.map((column, index) => {
-    const row = rows.find(
-      (item) => item.application_id === column.context.application_id,
-    );
-    return {
-      context: column.context,
-      realName: column.realName,
-      fallbackName: `Hồ sơ ${String(index + 1)}`,
-      stageLabel: row ? stageLabels[row.stage] : "—",
-    };
-  });
+  return columns.map((column, index) => ({
+    context: column.context,
+    realName: column.realName,
+    fallbackName: `Hồ sơ ${String(index + 1)}`,
+  }));
 }
 
 /**
- * 1-click Shortlist print/PDF control on the comparison screen.
+ * 1-click printable proposal list on the comparison screen.
  * Captures an immutable print snapshot on click so toggling options never triggers surprise prints,
- * and clears any lingering unredacted print sheet immediately if global blind scoring turns on.
+ * and clears any lingering unredacted print sheet immediately if anonymity turns on.
  */
 export function ShortlistPrintControls({
   positionTitle,
   companyName,
   columns,
-  rows,
   blindOn,
 }: {
   positionTitle: string;
   companyName: string | null;
   columns: readonly Column[];
-  rows: readonly ReportRow[];
   blindOn: boolean;
 }) {
   const toggleId = useId();
   const [hideNames, setHideNames] = useState(false);
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
-  const nextJobId = useRef(0);
   const anonymous = blindOn || hideNames;
-  const columnsKey = columns
-    .map((column) => column.context.application_id)
-    .join(",");
-
-  // Clear any open print portal if the compared shortlist changes.
-  useEffect(() => {
-    setPrintJob(null);
-  }, [positionTitle, companyName, columnsKey]);
-
-  // Never keep a non-anonymous print portal mounted if anonymity turns on.
-  useEffect(() => {
-    if (anonymous && printJob && !printJob.dossier.anonymous) {
-      setPrintJob(null);
-    }
-  }, [anonymous, printJob]);
-
-  useEffect(() => {
-    if (!printJob) return;
-    const activeJobId = printJob.id;
-    const previousTitle = document.title;
-    document.title = shortlistDocumentTitle(printJob.dossier);
-    let cleaned = false;
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      window.removeEventListener("afterprint", done);
-      document.title = previousTitle;
-    };
-    const done = () => {
-      cleanup();
-      setPrintJob((current) => (current?.id === activeJobId ? null : current));
-    };
-    window.addEventListener("afterprint", done, { once: true });
-    try {
-      window.print();
-    } catch {
-      cleanup();
-      setPrintJob((current) => (current?.id === activeJobId ? null : current));
-    }
-    return cleanup;
-  }, [printJob]);
+  const sheet = usePrintSheet(anonymous);
 
   function startPrint() {
     if (columns.length === 0) return;
@@ -109,7 +54,7 @@ export function ShortlistPrintControls({
         companyName,
         anonymous,
         printedAt: new Date().toISOString(),
-        candidates: shortlistCandidatesOf(columns, rows),
+        candidates: shortlistCandidatesOf(columns),
       },
       {
         factText,
@@ -117,8 +62,11 @@ export function ShortlistPrintControls({
         time: formatTimestamp,
       },
     );
-    nextJobId.current += 1;
-    setPrintJob({ id: nextJobId.current, dossier });
+    sheet.print({
+      title: shortlistDocumentTitle(dossier),
+      blind: dossier.anonymous,
+      content: <ShortlistSheet dossier={dossier} />,
+    });
   }
 
   return (
@@ -151,13 +99,14 @@ export function ShortlistPrintControls({
         onClick={startPrint}
       >
         <IconPrinter className="size-4" aria-hidden="true" />
-        Xuất Shortlist (In / PDF)
+        In danh sách đề xuất
       </Button>
-      {printJob &&
-        createPortal(
-          <ShortlistSheet dossier={printJob.dossier} />,
-          document.body,
-        )}
+      {anonymous && (
+        <p className="m-0 basis-full text-xs text-muted-foreground">
+          {SHORTLIST_ANONYMOUS_NOTE}
+        </p>
+      )}
+      {sheet.portal}
     </div>
   );
 }
@@ -166,8 +115,8 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
   return (
     <article className="print-report" lang="vi">
       <h1>
-        Gói đề xuất ứng viên (Shortlist)
-        {dossier.anonymous ? " — Chế độ ẩn danh" : ""}
+        Danh sách ứng viên đề xuất
+        {dossier.anonymous ? " — Ẩn danh" : ""}
       </h1>
       <dl className="print-report-facts">
         <div>
@@ -187,7 +136,6 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
         <thead>
           <tr>
             <th scope="col">Ứng viên</th>
-            <th scope="col">Giai đoạn</th>
             <th scope="col">Tổng điểm đã xác nhận</th>
             <th scope="col">Khuyến nghị</th>
           </tr>
@@ -196,7 +144,6 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
           {dossier.candidates.map((candidate) => (
             <tr key={candidate.applicationId}>
               <th scope="row">{candidate.displayName}</th>
-              <td>{candidate.stageLabel}</td>
               <td>{candidate.total}</td>
               <td>{candidate.recommendation}</td>
             </tr>
@@ -205,10 +152,12 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
       </table>
 
       {dossier.criteria.length > 0 && (
-        <table>
+        <table className="print-report-compare">
           <thead>
             <tr>
-              <th scope="col">Tiêu chí</th>
+              <th scope="col" className="print-criterion-col">
+                Tiêu chí
+              </th>
               {dossier.candidates.map((candidate) => (
                 <th key={candidate.applicationId} scope="col">
                   {candidate.displayName}
@@ -221,9 +170,6 @@ function ShortlistSheet({ dossier }: { dossier: ShortlistDossier }) {
               <tr key={row.key}>
                 <th scope="row">
                   {row.title} ({row.weight})
-                  {row.widest && (
-                    <small>Chênh lệch lớn nhất giữa ứng viên</small>
-                  )}
                   {row.mandatory && <small>{row.mandatory}</small>}
                 </th>
                 {row.cells.map((cell) => (

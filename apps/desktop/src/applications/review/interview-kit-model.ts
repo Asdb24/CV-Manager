@@ -76,9 +76,11 @@ export type InterviewKit = {
   blind: boolean;
   total: string;
   recommendation: string;
+  savedNote: string;
   printedAt: string;
   unknownCriteria: InterviewUnknownCriterion[];
   mandatoryAlerts: InterviewMandatoryAlert[];
+  missingParts: string[];
   timelineNotes: InterviewTimelinePrompt[];
   timelineNotesOmitted: number;
   integrityHints: InterviewIntegrityHint[];
@@ -192,6 +194,18 @@ export function buildInterviewKit(
       }))
     : [];
 
+  const missingParts: string[] = [];
+  if (timelineReady === null) {
+    missingParts.push(
+      "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
+    );
+  }
+  if (integrityReady === null) {
+    missingParts.push(
+      "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+    );
+  }
+
   const matchedProposal =
     context.proposal &&
     context.rubric_id !== null &&
@@ -220,6 +234,9 @@ export function buildInterviewKit(
   const candidate = input.candidateName.trim();
   const position = input.positionTitle.trim();
   const company = input.companyName.trim();
+  const savedNote = record
+    ? `Theo bản đánh giá đã lưu lúc ${labels.time(record.created_at)}; mức vừa chọn nhưng chưa lưu không có trong phiếu.`
+    : "Chưa có bản đánh giá nào được lưu; mức vừa chọn nhưng chưa lưu không có trong phiếu.";
 
   return {
     candidate: candidate
@@ -237,9 +254,11 @@ export function buildInterviewKit(
     recommendation: record
       ? labels.recommendation(record.recommendation)
       : "Chưa chấm",
+    savedNote,
     printedAt: labels.time(input.printedAt),
     unknownCriteria,
     mandatoryAlerts,
+    missingParts,
     timelineNotes,
     timelineNotesOmitted: timelineReady ? timelineReady.notes_omitted : 0,
     integrityHints,

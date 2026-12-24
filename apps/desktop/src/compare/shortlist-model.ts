@@ -11,10 +11,9 @@ import {
   rubricVersionLabel,
 } from "../applications/review/report-model";
 import {
+  UNSCORED_LABEL,
   confirmedFacts,
   confirmedLevel,
-  levelSpread,
-  widestCriteria,
   type ConfirmedLevel,
 } from "./model";
 
@@ -23,18 +22,17 @@ type Fact = AssessmentContext["facts"][number];
 const MAX_EVIDENCE_PER_CELL = 2;
 
 export const SHORTLIST_NOTES: readonly string[] = [
-  "Gói Shortlist chỉ tổng hợp mức điểm và căn cứ nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
+  "Danh sách chỉ gồm mức điểm và căn cứ nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
   "Đề xuất của AI không xuất hiện như kết quả chính thức; phần mềm không tự tuyển hoặc loại ứng viên.",
 ];
 
 export const SHORTLIST_ANONYMOUS_NOTE =
-  "Chế độ ẩn danh thay tên ứng viên bằng bí danh và ẩn tên trong đoạn trích dẫn; các chi tiết không có nhãn như trường học, nơi làm việc hoặc thông tin liên hệ nằm trong trích dẫn vẫn có thể giúp nhận diện ứng viên — hãy rà lại trước khi gửi khách hàng.";
+  "Tên được thay bằng bí danh. Trường học, nơi làm việc hoặc thông tin liên hệ trong căn cứ vẫn có thể cho biết ứng viên là ai; hãy đọc lại bản in trước khi gửi khách hàng.";
 
 export type ShortlistCandidateInput = {
   context: AssessmentContext;
   realName: string | null;
   fallbackName: string;
-  stageLabel: string;
 };
 
 export type ShortlistLabels = {
@@ -46,7 +44,6 @@ export type ShortlistLabels = {
 export type ShortlistCandidateSummary = {
   applicationId: string;
   displayName: string;
-  stageLabel: string;
   total: string;
   recommendation: string;
 };
@@ -64,7 +61,6 @@ export type ShortlistCriterionRow = {
   title: string;
   weight: string;
   mandatory: string | null;
-  widest: boolean;
   cells: ShortlistCell[];
 };
 
@@ -87,7 +83,7 @@ export type ShortlistDossier = {
 };
 
 function formatConfirmedLevel(level: ConfirmedLevel): string {
-  if (level === "none") return "Chưa chấm";
+  if (level === "none") return UNSCORED_LABEL;
   if (level === null) return "Chưa rõ";
   return `Mức ${String(level)}/5`;
 }
@@ -154,33 +150,23 @@ export function buildShortlistDossier(
       return {
         applicationId: entry.context.application_id,
         displayName,
-        stageLabel: entry.stageLabel.trim() || "—",
         total: record
           ? (totalLabel(record.total) ?? "Chưa đủ dữ liệu")
-          : "Chưa chấm",
+          : UNSCORED_LABEL,
         recommendation: record
           ? labels.recommendation(record.recommendation)
-          : "Chưa chấm",
+          : UNSCORED_LABEL,
       };
     },
   );
 
   const criteriaList = first?.criteria ?? [];
-  const spreads = new Map<string, number | null>();
-  for (const criterion of criteriaList) {
-    const levels = input.candidates.map((entry) =>
-      confirmedLevel(entry.context, criterion.key),
-    );
-    spreads.set(criterion.key, levelSpread(levels));
-  }
-  const widest = widestCriteria(spreads);
 
   const criteria: ShortlistCriterionRow[] = criteriaList.map((criterion) => ({
     key: criterion.key,
     title: scrubIfAnonymous(criterion.title, input.anonymous, realNames),
     weight: formatWeight(criterion.weight),
     mandatory: mandatoryRule(criterion),
-    widest: widest.has(criterion.key),
     cells: input.candidates.map((entry) => {
       const record = confirmedRecord(entry.context);
       const state = record?.mandatory[criterion.key];
@@ -236,13 +222,11 @@ export function buildShortlistDossier(
     candidates,
     criteria,
     followUpQuestions,
-    notes: input.anonymous
-      ? [...SHORTLIST_NOTES, SHORTLIST_ANONYMOUS_NOTE]
-      : SHORTLIST_NOTES,
+    notes: SHORTLIST_NOTES,
   };
 }
 
 export function shortlistDocumentTitle(dossier: ShortlistDossier): string {
   const mode = dossier.anonymous ? " - Ẩn danh" : "";
-  return `Gói Shortlist - ${dossier.positionTitle}${mode}`;
+  return `Danh sách đề xuất - ${dossier.positionTitle}${mode}`;
 }

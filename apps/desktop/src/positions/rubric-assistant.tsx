@@ -173,7 +173,6 @@ export function RubricAssistant({
   const [sending, setSending] = useState(false);
   const sendAbortRef = useRef<AbortController | null>(null);
   const sendingRef = useRef(false);
-  const scopeRef = useRef({ session, companyId, positionId });
   // The turn just sent takes focus: the send button and the text box are disabled while the
   // AI drafts, and the draft and its "Đưa vào biểu mẫu" arrive in that turn.
   const turnItems = useRef<(HTMLLIElement | null)[]>([]);
@@ -257,29 +256,14 @@ export function RubricAssistant({
     };
   }, [waiting, last?.draftId, session, companyId, positionId]);
 
-  useEffect(() => {
-    sendAbortRef.current?.abort();
-    sendAbortRef.current = null;
-    sendingRef.current = false;
-    setSending(false);
-    if (
-      scopeRef.current.session !== session ||
-      scopeRef.current.companyId !== companyId ||
-      scopeRef.current.positionId !== positionId
-    ) {
-      scopeRef.current = { session, companyId, positionId };
-      setTurns([]);
-      setPickedJdId("");
-      setPickedSources({});
-      setText("");
-      focusTurn.current = null;
-    }
-    return () => {
+  useEffect(
+    () => () => {
       sendAbortRef.current?.abort();
       sendAbortRef.current = null;
       sendingRef.current = false;
-    };
-  }, [session, companyId, positionId]);
+    },
+    [],
+  );
 
   async function send() {
     const requirement = text.trim();

@@ -143,16 +143,11 @@ export function usePdfFacts({
     setBusy(true);
     setMessage("");
     try {
-      const status = await runPdfExtraction(
-        session,
-        target,
-        documentId,
-        signal,
-      );
+      const status = await runPdfExtraction(session, target, documentId);
+      onChanged?.();
       if (signal?.aborted) return;
       await load(signal);
       if (signal?.aborted) return;
-      onChanged?.();
       // These runs store no facts, so the list alone would look unchanged.
       if (status.state === "unreadable")
         setMessage(
@@ -203,32 +198,23 @@ export function usePdfFacts({
     setBusy(true);
     setMessage("");
     try {
-      await reviewPdfFact(
-        session,
-        target,
-        documentId,
-        fact.item,
-        key,
-        body,
-        signal,
-      );
+      await reviewPdfFact(session, target, documentId, fact.item, key, body);
+      onChanged?.();
       if (signal?.aborted) return;
       pending.current.settle();
       setDraft(null);
       setValue("");
       setNote("");
       await load(signal);
-      if (signal?.aborted) return;
-      onChanged?.();
     } catch (error) {
-      if (signal?.aborted) return;
       const code = error instanceof PdfRequestError ? error.code : null;
+      if (code === "FACT_REVISION_CONFLICT") onChanged?.();
+      if (signal?.aborted) return;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
       if (code === "FACT_REVISION_CONFLICT") {
         await load(signal);
         if (signal?.aborted) return;
-        onChanged?.();
         setMessage(
           "Dữ kiện vừa được người khác duyệt. Danh sách đã tải lại; kiểm tra rồi duyệt lại nếu cần.",
         );
@@ -261,7 +247,6 @@ export function usePdfFacts({
     let failure: string | null = null;
     try {
       for (const fact of open) {
-        if (signal?.aborted) break;
         await reviewPdfFact(
           session,
           target,
@@ -274,23 +259,19 @@ export function usePdfFacts({
             value: null,
             note: null,
           },
-          signal,
         );
-        if (signal?.aborted) break;
         done += 1;
       }
     } catch (error) {
-      if (!signal?.aborted) {
-        failure =
-          error instanceof PdfRequestError
-            ? error.message
-            : "Chưa nhận được kết quả.";
-      }
+      failure =
+        error instanceof PdfRequestError
+          ? error.message
+          : "Chưa nhận được kết quả.";
     } finally {
+      onChanged?.();
       if (!signal?.aborted) {
         await load(signal);
         if (!signal?.aborted) {
-          onChanged?.();
           if (failure !== null)
             setMessage(
               `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
