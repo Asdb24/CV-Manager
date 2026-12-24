@@ -1,14 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconPrinter } from "@tabler/icons-react";
-import {
-  AssessmentRepository,
-  type AssessmentContext,
-} from "@cv/api-client/assessment";
+import { AssessmentRepository } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../../format";
-import { useRedact } from "./blind-pane";
+import { useBlindScoring, useRedact } from "./blind-pane";
 import { factText } from "./draft";
 import {
   buildReport,
@@ -17,11 +14,11 @@ import {
 } from "./report-model";
 import "../print.css";
 
-type State =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "ready"; context: AssessmentContext; printedAt: string }
-  | { kind: "failed" };
+type PrintJob = {
+  id: number;
+  blind: boolean;
+  report: AssessmentReport;
+};
 
 /**
  * "In hoặc lưu PDF": reads the saved assessment again, lays it out as a report outside the app
@@ -44,74 +41,118 @@ export function ReportPrintButton({
   companyName: string;
   stageLabel: string;
 }) {
-  const [state, setState] = useState<State>({ kind: "idle" });
+  const blindOn = useBlindScoring();
   const redact = useRedact();
-  const request = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      request.current?.abort();
-    },
-    [],
-  );
-  // Built from what the screen shows now: blind scoring may be turned on while the
-  // assessment is read.
-  const report = useMemo(
-    () =>
-      state.kind === "ready"
-        ? buildReport(
+  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
+  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const jobIdRef = useRef(0);
+
+  // Keep latest display/blind context in a ref so an in-flight fetch snapshots
+  // the current blind state when it settles, without triggering surprise re-prints.
+  const latestRef = useRef({
+    candidateName,
+    positionTitle,
+    companyName,
+    stageLabel,
+    blindOn,
+    redact,
+  });
+  useEffect(() => {
+    latestRef.current = {
+      candidateName,
+      positionTitle,
+      companyName,
+      stageLabel,
+      blindOn,
+      redact,
+    };
+  }, [candidateName, positionTitle, companyName, stageLabel, blindOn, redact]);
+
+  useEffect(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setStatus("idle");
+    setPrintJob(null);
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
+  }, [applicationId, session]);
+
+  // If blind scoring turns on while a non-blind sheet is still mounted, unmount it at once.
+  useEffect(() => {
+    if (blindOn && printJob && !printJob.blind) {
+      setPrintJob(null);
+    }
+  }, [blindOn, printJob]);
+
+  // Print once the report is in the page; restore document.title on afterprint, unmount, or error.
+  useEffect(() => {
+    if (!printJob) return;
+    const activeJobId = printJob.id;
+    const previousTitle = document.title;
+    document.title = reportTitle(printJob.report);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      window.removeEventListener("afterprint", done);
+      document.title = previousTitle;
+    };
+    const done = () => {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    };
+    window.addEventListener("afterprint", done, { once: true });
+    try {
+      window.print();
+    } catch {
+      cleanup();
+      setPrintJob((current) => (current?.id === activeJobId ? null : current));
+    }
+    return cleanup;
+  }, [printJob]);
+
+  function open() {
+    if (requestRef.current && !requestRef.current.signal.aborted) return;
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setStatus("loading");
+    new AssessmentRepository(session)
+      .context(applicationId, controller.signal)
+      .then(
+        (context) => {
+          if (requestRef.current === controller) requestRef.current = null;
+          if (controller.signal.aborted) return;
+          const current = latestRef.current;
+          const report = buildReport(
             {
-              candidateName,
-              positionTitle,
-              companyName,
-              stageLabel,
-              context: state.context,
-              printedAt: state.printedAt,
+              candidateName: current.candidateName,
+              positionTitle: current.positionTitle,
+              companyName: current.companyName,
+              stageLabel: current.stageLabel,
+              context,
+              printedAt: new Date().toISOString(),
             },
             {
               factText,
               recommendation: recommendationLabel,
               time: formatTimestamp,
-              redact,
+              redact: current.redact,
             },
-          )
-        : null,
-    [state, candidateName, positionTitle, companyName, stageLabel, redact],
-  );
-  // Print once the report is in the page; the browser restores the title afterwards.
-  useEffect(() => {
-    if (!report) return;
-    const title = document.title;
-    document.title = reportTitle(report);
-    const done = () => {
-      document.title = title;
-      setState({ kind: "idle" });
-    };
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => {
-      window.removeEventListener("afterprint", done);
-      document.title = title;
-    };
-  }, [report]);
-
-  function open() {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setState({ kind: "loading" });
-    new AssessmentRepository(session)
-      .context(applicationId, controller.signal)
-      .then(
-        (context) => {
-          if (controller.signal.aborted) return;
-          setState({
-            kind: "ready",
-            context,
-            printedAt: new Date().toISOString(),
+          );
+          jobIdRef.current += 1;
+          setStatus("idle");
+          setPrintJob({
+            id: jobIdRef.current,
+            blind: current.blindOn,
+            report,
           });
         },
         () => {
-          if (!controller.signal.aborted) setState({ kind: "failed" });
+          if (requestRef.current === controller) requestRef.current = null;
+          if (!controller.signal.aborted) setStatus("failed");
         },
       );
   }
@@ -122,18 +163,20 @@ export function ReportPrintButton({
         type="button"
         variant="outline"
         size="sm"
-        disabled={state.kind === "loading"}
+        disabled={status === "loading"}
+        aria-busy={status === "loading"}
         onClick={open}
       >
         <IconPrinter className="size-4" aria-hidden="true" />
         In hoặc lưu PDF
       </Button>
-      {state.kind === "failed" && (
+      {status === "failed" && (
         <span role="alert" className="report-print-failed">
           Chưa tạo được báo cáo. Thử lại.
         </span>
       )}
-      {report && createPortal(<ReportSheet report={report} />, document.body)}
+      {printJob &&
+        createPortal(<ReportSheet report={printJob.report} />, document.body)}
     </>
   );
 }

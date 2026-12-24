@@ -81,19 +81,21 @@ export function usePdfFacts({
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const pending = useRef(new RetryKey());
+  const lifetimeRef = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
   const { candidate_id: candidateId, revision } = target;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        setList(
-          await pdfFacts(
-            session,
-            { candidate_id: candidateId, revision },
-            documentId,
-            signal,
-          ),
+        const next = await pdfFacts(
+          session,
+          { candidate_id: candidateId, revision },
+          documentId,
+          signal,
         );
+        if (signal?.aborted) return;
+        setList(next);
         setMissing(false);
       } catch (error) {
         if (signal?.aborted) return;
@@ -117,18 +119,39 @@ export function usePdfFacts({
   useEffect(() => {
     pending.current.settle();
     const controller = new AbortController();
+    lifetimeRef.current = controller;
+    busyRef.current = false;
+    setBusy(false);
+    setList(null);
+    setMissing(false);
+    setMessage("");
+    setDraft(null);
+    setValue("");
+    setNote("");
     void load(controller.signal);
     return () => {
       controller.abort();
+      if (lifetimeRef.current === controller) lifetimeRef.current = null;
+      busyRef.current = false;
     };
   }, [load]);
 
   async function extract() {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     try {
-      const status = await runPdfExtraction(session, target, documentId);
-      await load();
+      const status = await runPdfExtraction(
+        session,
+        target,
+        documentId,
+        signal,
+      );
+      if (signal?.aborted) return;
+      await load(signal);
+      if (signal?.aborted) return;
       onChanged?.();
       // These runs store no facts, so the list alone would look unchanged.
       if (status.state === "unreadable")
@@ -140,13 +163,17 @@ export function usePdfFacts({
           "Chưa trích xuất được dữ kiện từ CV này. Bấm Trích xuất dữ kiện để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
         );
     } catch (error) {
+      if (signal?.aborted) return;
       setMessage(
         error instanceof PdfRequestError
           ? error.message
           : "Chưa trích xuất được. Kiểm tra kết nối rồi thử lại.",
       );
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -159,6 +186,8 @@ export function usePdfFacts({
     decision: FactReviewWrite["decision"],
     typed: { note: string; value: string } = { note: "", value: "" },
   ) {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
     const expectedRevision = fact.history[0]?.revision ?? 0;
     const body: FactReviewWrite = {
       expected_revision: expectedRevision,
@@ -170,22 +199,35 @@ export function usePdfFacts({
         (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
     };
     const key = pending.current.for([fact.item, body]);
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     try {
-      await reviewPdfFact(session, target, documentId, fact.item, key, body);
+      await reviewPdfFact(
+        session,
+        target,
+        documentId,
+        fact.item,
+        key,
+        body,
+        signal,
+      );
+      if (signal?.aborted) return;
       pending.current.settle();
       setDraft(null);
       setValue("");
       setNote("");
-      await load();
+      await load(signal);
+      if (signal?.aborted) return;
       onChanged?.();
     } catch (error) {
+      if (signal?.aborted) return;
       const code = error instanceof PdfRequestError ? error.code : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
       if (code === "FACT_REVISION_CONFLICT") {
-        await load();
+        await load(signal);
+        if (signal?.aborted) return;
         onChanged?.();
         setMessage(
           "Dữ kiện vừa được người khác duyệt. Danh sách đã tải lại; kiểm tra rồi duyệt lại nếu cần.",
@@ -197,12 +239,18 @@ export function usePdfFacts({
             : "Chưa nhận được kết quả. Bấm lại để gửi lại cùng thao tác.",
         );
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }
 
   /** Confirms every fact not reviewed yet, one after another, in a single click. */
   async function confirmAll(open: FactView[]) {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     // An open draft is abandoned: its typed text must not reach a later click.
@@ -213,6 +261,7 @@ export function usePdfFacts({
     let failure: string | null = null;
     try {
       for (const fact of open) {
+        if (signal?.aborted) break;
         await reviewPdfFact(
           session,
           target,
@@ -225,22 +274,31 @@ export function usePdfFacts({
             value: null,
             note: null,
           },
+          signal,
         );
+        if (signal?.aborted) break;
         done += 1;
       }
     } catch (error) {
-      failure =
-        error instanceof PdfRequestError
-          ? error.message
-          : "Chưa nhận được kết quả.";
+      if (!signal?.aborted) {
+        failure =
+          error instanceof PdfRequestError
+            ? error.message
+            : "Chưa nhận được kết quả.";
+      }
     } finally {
-      await load();
-      onChanged?.();
-      if (failure !== null)
-        setMessage(
-          `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
-        );
-      setBusy(false);
+      if (!signal?.aborted) {
+        await load(signal);
+        if (!signal?.aborted) {
+          onChanged?.();
+          if (failure !== null)
+            setMessage(
+              `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
+            );
+          busyRef.current = false;
+          setBusy(false);
+        }
+      }
     }
   }
 

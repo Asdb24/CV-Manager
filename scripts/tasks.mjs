@@ -197,6 +197,7 @@ switch (task) {
     run(process.execPath, ["tests/ui-rescore-queue.mjs"]);
     run(process.execPath, ["tests/ui-command-retry.mjs"]);
     run(process.execPath, ["tests/request-retry.mjs"]);
+    run(process.execPath, ["tests/frontend-audit-regressions.mjs"]);
     run(process.execPath, ["scripts/clients.mjs", "check"]);
     break;
   case "auth:check":
