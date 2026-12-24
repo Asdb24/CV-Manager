@@ -6,7 +6,9 @@ import { totalLabel } from "../applications/review/draft";
 import {
   MANDATORY_STATE_LABELS,
   confirmedRecord,
+  formatWeight,
   mandatoryRule,
+  rubricVersionLabel,
 } from "../applications/review/report-model";
 import {
   confirmedFacts,
@@ -84,10 +86,6 @@ export type ShortlistDossier = {
   notes: readonly string[];
 };
 
-function formatWeight(raw: string): string {
-  return `${raw.replace(".", ",")}%`;
-}
-
 function formatConfirmedLevel(level: ConfirmedLevel): string {
   if (level === "none") return "Chưa chấm";
   if (level === null) return "Chưa rõ";
@@ -113,10 +111,7 @@ export function buildShortlistDossier(
   labels: ShortlistLabels,
 ): ShortlistDossier {
   const first = input.candidates[0]?.context;
-  const rubricLabel =
-    first && first.rubric_version !== null
-      ? `Bộ tiêu chí phiên bản ${String(first.rubric_version)}`
-      : "Chưa gắn bộ tiêu chí";
+  const rubricLabel = rubricVersionLabel(first?.rubric_version ?? null);
 
   const candidates: ShortlistCandidateSummary[] = input.candidates.map(
     (entry) => {

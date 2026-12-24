@@ -35,6 +35,12 @@
     margin-top: 10pt;
     break-inside: avoid;
   }
+  .print-report .print-report-flow {
+    break-inside: auto;
+  }
+  .print-report .print-notes-col {
+    width: 35%;
+  }
   .print-report-facts {
     display: grid;
     grid-template-columns: 1fr 1fr;

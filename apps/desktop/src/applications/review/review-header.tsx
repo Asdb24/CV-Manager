@@ -7,8 +7,10 @@ import type { Candidate } from "../../candidates/client";
 import { BLIND_NOTE, blindAlias } from "../blind";
 import { reportCodes, type IntegrityReport } from "../integrity";
 import { IntegrityBadge } from "../integrity-badge";
+import type { TimelineReport } from "../timeline";
 import { BlindToggle } from "./blind-pane";
 import { FairnessCheckButton } from "./fairness-dialog";
+import { InterviewKitButton } from "./interview-kit-print";
 import { ReportPrintButton } from "./report-print";
 
 export type ReviewHeaderTarget = {
@@ -30,6 +32,7 @@ export function ReviewHeader({
   candidateId,
   blocked,
   blindOn,
+  timelineReport,
   integrityReport,
   onOpenIntegrity,
 }: {
@@ -38,6 +41,7 @@ export function ReviewHeader({
   candidateId: string | null;
   blocked: boolean;
   blindOn: boolean;
+  timelineReport: TimelineReport | null;
   integrityReport: IntegrityReport | null;
   onOpenIntegrity: () => void;
 }) {
@@ -102,14 +106,27 @@ export function ReviewHeader({
           />
         )}
         {loaded && displayName !== null && (
-          <ReportPrintButton
-            session={session}
-            applicationId={loaded.application.id}
-            candidateName={displayName}
-            positionTitle={loaded.application.position_title}
-            companyName={loaded.application.company_name}
-            stageLabel={loaded.application.stage_label}
-          />
+          <>
+            <InterviewKitButton
+              session={session}
+              applicationId={loaded.application.id}
+              candidateName={displayName}
+              positionTitle={loaded.application.position_title}
+              companyName={loaded.application.company_name}
+              stageLabel={loaded.application.stage_label}
+              blindOn={blindOn}
+              timelineReport={timelineReport}
+              integrityReport={integrityReport}
+            />
+            <ReportPrintButton
+              session={session}
+              applicationId={loaded.application.id}
+              candidateName={displayName}
+              positionTitle={loaded.application.position_title}
+              companyName={loaded.application.company_name}
+              stageLabel={loaded.application.stage_label}
+            />
+          </>
         )}
         <Button variant="outline" size="sm" asChild>
           <a href={backHref}>

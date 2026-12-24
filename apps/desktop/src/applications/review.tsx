@@ -322,8 +322,19 @@ export function ReviewScreen({
   }, []);
 
   const candidateId = loaded?.candidate.id ?? failure?.candidateId ?? null;
+  const loadedAppId = loaded?.application.id ?? null;
   const integrityReport =
-    integrity.state.kind === "ready" ? integrity.state.report : null;
+    integrity.state.kind === "ready" &&
+    loadedAppId !== null &&
+    integrity.state.report.application_id === loadedAppId
+      ? integrity.state.report
+      : null;
+  const timelineReport =
+    timeline.state.kind === "ready" &&
+    loadedAppId !== null &&
+    timeline.state.report.application_id === loadedAppId
+      ? timeline.state.report
+      : null;
 
   function body() {
     if (failure)
@@ -571,6 +582,7 @@ export function ReviewScreen({
               candidateId={candidateId}
               blocked={blocked}
               blindOn={blindOn}
+              timelineReport={timelineReport}
               integrityReport={integrityReport}
               onOpenIntegrity={() => {
                 setOpenIntegrity((count) => count + 1);
