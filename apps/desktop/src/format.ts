@@ -1,3 +1,6 @@
+import type { AiJobState, AssessmentRecord } from "@cv/api-client/assessment";
+import type { BadgeProps } from "@cv/ui/components/ui/badge";
+
 const calendarDate = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
   month: "2-digit",
@@ -104,6 +107,23 @@ export function recommendationLabel(value: string): string {
   return "Chưa xác định";
 }
 
+export type Recommendation = AssessmentRecord["recommendation"];
+export type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+
+export const RECOMMENDATION_VARIANT: Record<Recommendation, BadgeVariant> = {
+  tot: "success",
+  xem_xet: "accent",
+  loai: "destructive",
+  pending: "warning",
+};
+
+export const AI_JOB_STATE_LABELS: Record<AiJobState, string> = {
+  queued: "AI đang chờ",
+  running: "AI đang chạy",
+  completed: "Có đề xuất AI",
+  failed: "AI lỗi",
+};
+
 /** Privacy-policy ownership labels do not describe staff session authority. */
 export function policyOwnerRoleLabel(value: string): string {
   if (value === "workspace-admin") return "Quản trị viên không gian làm việc";
@@ -117,4 +137,22 @@ export function candidateHistoryReason(action: string, reason: string): string {
   return action === "create" && reason === "staff_entry"
     ? "Nhân viên tạo hồ sơ."
     : reason;
+}
+
+/**
+ * Single-paragraph staff text (reasons, source notes): collapses any run of
+ * whitespace (including line breaks and tabs) into one space and trims both ends.
+ */
+export function normalizeParagraph(value: string): string {
+  return value.replace(/\s+/gu, " ").trim();
+}
+
+/** Characters the server will count: those of the normalized text. */
+export function paragraphLength(value: string): number {
+  return Array.from(normalizeParagraph(value)).length;
+}
+
+/** A label inside a sentence: only its first letter changes, so "Tải CV lên" keeps "CV". */
+export function midSentence(label: string): string {
+  return label.charAt(0).toLocaleLowerCase("vi") + label.slice(1);
 }

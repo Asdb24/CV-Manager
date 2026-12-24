@@ -17,7 +17,9 @@ from uuid import uuid4
 import httpx
 import psycopg
 import pytest
+from cv_api import default_policies
 from cv_foundation.rubric_contracts import RubricDefinition, quality
+from cv_foundation.settings import Component, Profile, load_settings
 from pypdf.generic import FloatObject, NameObject
 
 from scripts import demo_pdf_flatten, demo_seed, demo_snapshot
@@ -101,6 +103,24 @@ def test_snapshot_arguments() -> None:
     assert demo_snapshot.parse_arguments(["restore", "latest"]).yes is False
     with pytest.raises(SystemExit):
         demo_snapshot.parse_arguments([])
+
+
+# ------------------------------------------------------------------------------ policies
+
+
+def test_the_demo_runs_under_the_default_policies_of_the_product() -> None:
+    resources = load_settings(
+        ROOT / "infra/config/test.json", Profile.TEST, Component.API
+    ).resources
+    names = [
+        "public_submission_quota",
+        "max_pdf_bytes",
+        "candidate_max_page_size",
+        "candidate_duplicate_limit",
+        "candidate_search_characters",
+    ]
+    limits = {name: getattr(resources, name) for name in names}
+    assert demo_seed.policy_definitions(limits) == default_policies.definitions(resources)
 
 
 # ------------------------------------------------------------------------------ consent

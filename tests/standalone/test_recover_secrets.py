@@ -52,8 +52,15 @@ def test_recover_secrets_replaces_lost_damaged_and_refused_passwords(
         row = db.execute("SELECT count(*) FROM cv.staff_user").fetchone()
     seen = set(passwords(installation))
 
-    # Readable and accepted: nothing to recover.
+    # Readable and accepted: nothing to recover; a running server stays running.
     assert refused(installation, "recover-secrets") == "SECRETS_READABLE"
+    assert cluster.running_port(layout_of(installation)) is not None
+
+    # Readable and accepted while stopped: the server it started is stopped again.
+    installation.done("stop")
+    assert cluster.running_port(layout_of(installation)) is None
+    assert refused(installation, "recover-secrets") == "SECRETS_READABLE"
+    assert cluster.running_port(layout_of(installation)) is None
 
     # The owner's file is lost.
     (folder / sealed.OWNER).unlink()

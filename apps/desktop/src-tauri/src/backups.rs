@@ -8,9 +8,9 @@
 //! starts (main.rs). The application never deletes a backup: it only remembers the folders it
 //! made, so that Settings can remind the administrator to delete old ones.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Component, Path};
+use std::path::{Component, Path, Prefix};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -34,7 +34,8 @@ pub const KIND: Kind = Kind {
 
 /// Written by `restore --request` in the data folder; its presence at start means "restore".
 const REQUEST: &str = "restore-request.json";
-/// The backup folders this application made, for the reminder to delete old ones.
+/// The backup folders this application made and the volume each is on, for the reminder to
+/// delete old ones.
 const HISTORY: &str = "backup-history.json";
 /// More than anyone keeps; the oldest are forgotten first.
 const HISTORY_LIMIT: usize = 500;
@@ -60,6 +61,8 @@ const RESTORED: &str = "Đã khôi phục dữ liệu như lúc sao lưu. Mọi 
 Những thay đổi tài khoản sau thời điểm sao lưu (tài khoản mới, mật khẩu đã đặt lại, mật khẩu \
 đã tự đổi, tài khoản đã khóa) cần làm lại. Hãy đặt lại hoặc đổi lại lần nữa mật khẩu của những \
 tài khoản đã đặt lại hoặc tự đổi sau thời điểm sao lưu, nhất là mật khẩu từng bị lộ.";
+const RESTORE_ROLLED_BACK: &str = "Lần khôi phục trước dừng giữa chừng nên ứng dụng đã đưa dữ \
+liệu cũ về, chưa khôi phục từ bản sao lưu. Dữ liệu hiện tại được giữ nguyên.";
 
 /// A folder typed in the panel, as the runtime gets it: a full path on a drive or a network
 /// share. A relative path would be read against the installation folder, a device path
@@ -137,30 +140,44 @@ pub fn volume_root(folder: &str) -> Option<String> {
     }
 }
 
-/// The roots among `roots` that answer within `wait`, all asked at once. A drive that is
-/// unplugged, or a share whose server is down, does not hold the caller past `wait`.
-fn reachable(roots: HashSet<String>, wait: Duration) -> HashSet<String> {
+/// Whether a root is a network share, which its name tells for good. A drive letter goes to the
+/// next USB stick.
+fn is_share(root: &str) -> bool {
+    matches!(
+        Path::new(root).components().next(),
+        Some(Component::Prefix(prefix))
+            if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    )
+}
+
+/// The roots among `roots` that answer within `wait`, all asked at once, each with the serial
+/// number of the volume there now. A drive that is unplugged, or a share whose server is down,
+/// does not hold the caller past `wait`.
+fn volumes(roots: HashSet<String>, wait: Duration) -> HashMap<String, Option<u32>> {
     let (sender, receiver) = channel();
     for root in roots {
         let sender = sender.clone();
         thread::spawn(move || {
             if Path::new(&root).is_dir() {
-                let _ = sender.send(root);
+                let serial = native::volume_serial(&root);
+                let _ = sender.send((root, serial));
             }
         });
     }
     drop(sender);
     let deadline = Instant::now() + wait;
-    let mut found = HashSet::new();
-    while let Ok(root) = receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        found.insert(root);
+    let mut found = HashMap::new();
+    while let Ok((root, serial)) =
+        receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+    {
+        found.insert(root, serial);
     }
     found
 }
 
-/// Adds the backup a `backup` result line names to the history: an append, with no look at
-/// any drive, so the end of a backup is never held up and a backup on a drive unplugged now
-/// is not forgotten. The write goes through a `.new` file and a rename.
+/// Adds the backup a `backup` result line names to the history, with the volume it is on.
+/// Only that one is asked, for at most ROOT_WAIT, so the end of a backup is not held up; the
+/// other entries stay as they are. The write goes through a `.new` file and a rename.
 pub fn remember(data: &Path, result: &Value) {
     let (Some(folder), Some(created)) = (
         result["backup"]["folder"].as_str(),
@@ -168,20 +185,34 @@ pub fn remember(data: &Path, result: &Value) {
     ) else {
         return;
     };
+    let volume = volume_root(folder)
+        .and_then(|root| volumes(HashSet::from([root.clone()]), ROOT_WAIT).remove(&root))
+        .flatten();
     let _one = HISTORY_LOCK.lock();
     let mut items: Vec<Value> = read_history(data)
         .into_iter()
         .filter(|item| item["folder"] != folder)
         .collect();
-    items.push(json!({ "folder": folder, "created": created }));
+    items.push(json!({ "folder": folder, "created": created, "volume": volume }));
     let skip = items.len().saturating_sub(HISTORY_LIMIT);
     write_history(data, &items[skip..]);
 }
 
-/// The backups this application made, each with `reachable` and `root`. One whose drive or
-/// share does not answer within `wait` is listed as not reachable, never dropped: only a
-/// folder whose drive answers and whose manifest is gone was deleted, and is forgotten.
+/// The backups this application made, each with `present`, `reachable` and `root`. `present`
+/// is whether `root` answered within `wait`; `reachable` is whether the backup's manifest was
+/// found there. A backup is forgotten when its volume answers and its manifest is gone: when
+/// its recorded volume serial matches, or, with a serial not recorded or not told now, when it
+/// lies on a share or on `data`'s own drive (which cannot be swapped for another). Any other
+/// that is not found is kept as not reachable, since another USB stick may have that letter. An
+/// entry without a volume (made
+/// before volumes were recorded, or when the drive did not tell) gets one when its backup is
+/// seen.
 pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
+    let data_root = volume_root(&data.to_string_lossy());
+    known_with_root(data, data_root.as_deref(), wait)
+}
+
+fn known_with_root(data: &Path, data_root: Option<&str>, wait: Duration) -> Vec<Value> {
     let items = {
         let _one = HISTORY_LOCK.lock();
         read_history(data)
@@ -190,32 +221,51 @@ pub fn known_within(data: &Path, wait: Duration) -> Vec<Value> {
         .iter()
         .filter_map(|item| item["folder"].as_str().and_then(volume_root))
         .collect();
-    let up = reachable(roots, wait);
+    let up = volumes(roots, wait);
     let mut listed = Vec::new();
     let mut gone = HashSet::new();
+    let mut seen = HashMap::new();
     for item in items {
         let folder = item["folder"].as_str().unwrap_or_default().to_string();
         let Some(root) = volume_root(&folder) else {
             gone.insert(folder);
             continue;
         };
-        let reachable = up.contains(&root);
-        if reachable && !Path::new(&folder).join("manifest.json").is_file() {
+        let answered = up.get(&root);
+        let present = answered.is_some();
+        let serial = answered.copied().flatten();
+        let reachable = present && Path::new(&folder).join("manifest.json").is_file();
+        let recorded = item["volume"].as_u64();
+        let same_volume = match (recorded, serial) {
+            (Some(before), Some(now)) => before == u64::from(now),
+            _ => is_share(&root) || data_root.is_some_and(|here| root.eq_ignore_ascii_case(here)),
+        };
+        if present && !reachable && same_volume {
             gone.insert(folder);
             continue;
+        }
+        if let Some(id) = serial.filter(|&s| reachable && recorded != Some(u64::from(s))) {
+            seen.insert(folder.clone(), id);
         }
         listed.push(json!({
             "folder": folder,
             "created": item["created"],
+            "present": present,
             "reachable": reachable,
             "root": root,
         }));
     }
-    if !gone.is_empty() {
+    if !gone.is_empty() || !seen.is_empty() {
         let _one = HISTORY_LOCK.lock();
         let kept: Vec<Value> = read_history(data)
             .into_iter()
             .filter(|item| !item["folder"].as_str().is_some_and(|f| gone.contains(f)))
+            .map(|mut item| {
+                if let Some(serial) = item["folder"].as_str().and_then(|f| seen.get(f)) {
+                    item["volume"] = json!(serial);
+                }
+                item
+            })
             .collect();
         write_history(data, &kept);
     }
@@ -266,6 +316,11 @@ pub fn restore_failure_lead(code: &str) -> &'static str {
 /// What the person is told after the restore that ran at this open.
 pub fn restored_text() -> &'static str {
     RESTORED
+}
+
+/// What the person is told when an interrupted restore was undone at this start.
+pub fn restore_rolled_back_text() -> &'static str {
+    RESTORE_ROLLED_BACK
 }
 
 /// The check of a backup folder (`backup-inspect --verify`, minutes on a large backup): one at
@@ -497,7 +552,7 @@ mod tests {
         backup_arguments, checked_folder, inspect_arguments, known_within, remember,
         request_arguments, request_restore, volume_root, Inspections, HISTORY,
     };
-    use serde_json::json;
+    use serde_json::{json, Value};
     use std::cell::Cell;
     use std::fs;
     use std::path::Path;
@@ -609,9 +664,11 @@ mod tests {
         let listed = known_within(&data, WAIT);
         assert_eq!(listed.len(), 3);
         assert_eq!(listed[0]["folder"], unplugged.as_str());
+        assert_eq!(listed[0]["present"], false);
         assert_eq!(listed[0]["reachable"], false);
         assert_eq!(listed[0]["root"], absent_drive().as_str());
         assert_eq!(listed[1]["folder"], first.as_str());
+        assert_eq!(listed[1]["present"], true);
         assert_eq!(listed[1]["reachable"], true);
         assert_eq!(listed[1]["created"], "2026-10-01T08:00:00+00:00");
         // Deleted by the administrator, on a drive that answers: forgotten. Unplugged: kept,
@@ -625,12 +682,133 @@ mod tests {
             folders,
             [unplugged.as_str(), second.as_str(), third.as_str()]
         );
+        assert_eq!(listed[0]["present"], false);
+        assert_eq!(listed[0]["reachable"], false);
+        assert_eq!(listed[1]["present"], true);
+        assert_eq!(listed[1]["reachable"], true);
+        assert_eq!(listed[2]["present"], true);
+        assert_eq!(listed[2]["reachable"], true);
         let text = fs::read_to_string(data.join(HISTORY)).unwrap();
         assert!(!text.contains("cv-backup-1"));
         assert!(text.contains("cv-backup-0"));
         // A damaged history is read as empty, not as an error.
         fs::write(data.join(HISTORY), b"{not json").unwrap();
         assert!(known_within(&data, WAIT).is_empty());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The entries of the history file, as they are stored.
+    fn stored(data: &Path) -> Vec<Value> {
+        let text = fs::read_to_string(data.join(HISTORY)).unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        value["backups"].as_array().unwrap().clone()
+    }
+
+    fn store(data: &Path, items: &[Value]) {
+        fs::write(data.join(HISTORY), json!({ "backups": items }).to_string()).unwrap();
+    }
+
+    /// (folder, present, reachable) of each backup listed.
+    fn summary(listed: &[Value]) -> Vec<(String, bool, bool)> {
+        listed
+            .iter()
+            .map(|item| {
+                (
+                    item["folder"].as_str().unwrap().to_string(),
+                    item["present"].as_bool().unwrap(),
+                    item["reachable"].as_bool().unwrap(),
+                )
+            })
+            .collect()
+    }
+
+    fn seen(data: &Path) -> Vec<(String, bool, bool)> {
+        summary(&known_within(data, WAIT))
+    }
+
+    fn seen_with_root(data: &Path, data_root: Option<&str>) -> Vec<(String, bool, bool)> {
+        summary(&super::known_with_root(data, data_root, WAIT))
+    }
+
+    #[test]
+    fn a_backup_is_forgotten_only_from_the_drive_that_held_it() {
+        let root = std::env::temp_dir().join(format!("cv-backup-volume-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let data = root.join("data");
+        fs::create_dir_all(&data).unwrap();
+        let make = |name: &str| {
+            let path = root.join(name);
+            fs::create_dir_all(&path).unwrap();
+            fs::write(path.join("manifest.json"), b"{}").unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let backup = make("cv-backup-1");
+        remember(
+            &data,
+            &json!({ "backup": { "folder": backup, "created": "2026-10-01T08:00:00+00:00" } }),
+        );
+        let recorded = stored(&data);
+        // Another stick now answers under the letter of the one that holds the backup.
+        let mut elsewhere = recorded.clone();
+        elsewhere[0]["volume"] = json!(elsewhere[0]["volume"].as_u64().unwrap_or(0) ^ 1);
+        store(&data, &elsewhere);
+        fs::remove_dir_all(&backup).unwrap();
+        assert_eq!(seen(&data), [(backup.clone(), true, false)]);
+        assert_eq!(stored(&data), elsewhere);
+        // Its own stick answers and the folder is gone: the administrator deleted it.
+        store(&data, &recorded);
+        assert!(seen(&data).is_empty());
+        assert!(stored(&data).is_empty());
+
+        // An unplugged drive does not answer: kept with present=false, reachable=false.
+        let other_root = absent_drive();
+        let unplugged = format!("{other_root}Sao lưu\\cv-backup-0");
+        let old =
+            |folder: &str| json!({ "folder": folder, "created": "2026-09-01T08:00:00+00:00" });
+        store(&data, &[old(&unplugged)]);
+        assert_eq!(seen(&data), [(unplugged.clone(), false, false)]);
+        assert_eq!(stored(&data), [old(&unplugged)]);
+
+        // Entries of a version that did not record the drive, on another drive that answers:
+        // one that is not there is kept as present but not reachable, and one that is there
+        // gets its drive recorded, so its deletion is noticed later.
+        let (kept, away) = (make("cv-backup-2"), root.join("cv-backup-3"));
+        let away = away.to_string_lossy().into_owned();
+        store(&data, &[old(&kept), old(&away)]);
+        assert_eq!(
+            seen_with_root(&data, Some(&other_root)),
+            [(kept.clone(), true, true), (away.clone(), true, false)]
+        );
+        assert!(stored(&data)[0]["volume"].as_u64().is_some());
+        fs::remove_dir_all(&kept).unwrap();
+        assert_eq!(
+            seen_with_root(&data, Some(&other_root)),
+            [(away.clone(), true, false)]
+        );
+        assert_eq!(stored(&data), [old(&away)]);
+
+        // Entries without a volume on data's own drive (missing field or null): the data drive
+        // cannot be unplugged, so one whose manifest is gone is forgotten, while one that is
+        // still there gets its volume recorded.
+        let on_data = make("cv-backup-4");
+        let missing_null = root.join("cv-backup-5").to_string_lossy().into_owned();
+        let gone_null = json!({
+            "folder": missing_null,
+            "created": "2026-09-01T08:00:00+00:00",
+            "volume": null,
+        });
+        store(&data, &[old(&on_data), old(&away), gone_null]);
+        assert_eq!(seen(&data), [(on_data.clone(), true, true)]);
+        let after = stored(&data);
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0]["folder"], on_data.as_str());
+        assert!(after[0]["volume"].as_u64().is_some());
+        // ASCII case difference on the drive root still matches data's drive.
+        let data_root = volume_root(&data.to_string_lossy()).unwrap();
+        let lower_root = data_root.to_ascii_lowercase();
+        store(&data, &[old(&away)]);
+        assert!(seen_with_root(&data, Some(&lower_root)).is_empty());
+        assert!(stored(&data).is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -707,6 +885,14 @@ mod tests {
             Ok(json!({ "requested": {} }))
         );
         assert_eq!((asked.get(), requested.get()), (3, 1));
+    }
+
+    #[test]
+    fn a_share_is_told_by_its_name_and_a_drive_is_not() {
+        assert!(super::is_share(r"\\server\share\"));
+        assert!(super::is_share(r"\\?\UNC\server\share\"));
+        assert!(!super::is_share(r"E:\"));
+        assert!(!super::is_share(r"\\?\E:\"));
     }
 
     #[test]

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
@@ -8,7 +9,7 @@ import { CandidateDialog } from "../candidates/dialog";
 import {
   readCv,
   rescoreRun,
-  runAi,
+  runBoardAi,
   type BoardRow,
   type ScreeningBoard,
 } from "./client";
@@ -17,6 +18,7 @@ import {
   needsRunAi,
   readableNow,
   rescoreTitle,
+  RUN_TITLE_CHARACTERS,
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
@@ -94,6 +96,7 @@ function RescoreDialog({
   const [locked, setLocked] = useState(false);
 
   async function start() {
+    if (pending || title.trim() === "") return;
     setPending(true);
     setMessage("");
     try {
@@ -122,6 +125,7 @@ function RescoreDialog({
   return (
     <CandidateDialog
       title={`Chấm lại theo bộ tiêu chí phiên bản ${String(version)}`}
+      pending={pending}
       onClose={onClose}
     >
       <form
@@ -160,7 +164,7 @@ function RescoreDialog({
               required
               value={title}
               disabled={locked}
-              maxLength={120}
+              maxLength={RUN_TITLE_CHARACTERS}
               aria-describedby={locked ? hintId : undefined}
               onChange={(event) => {
                 setTitle(event.target.value);
@@ -177,7 +181,12 @@ function RescoreDialog({
           <UiStateNotice kind="error" className="my-0" title={message} />
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onClose}
+          >
             Đóng
           </Button>
           <Button
@@ -193,9 +202,17 @@ function RescoreDialog({
   );
 }
 
-// Keys by run and application, kept while the app runs: after an unknown outcome
-// the same request is resent with the same key and never queues a second job.
-const keys = new Map<string, string>();
+type QueueStep = "ai" | "read";
+
+function stepOpen(
+  item: BoardRow,
+  step: QueueStep,
+  rereading: ReadonlySet<string>,
+): boolean {
+  return step === "ai"
+    ? needsRunAi(item)
+    : readableNow(item, rereading.has(item.application_id));
+}
 
 /**
  * A rescore run asks the AI for each of its applications on the run's rubric, one
@@ -210,11 +227,14 @@ export function useRunAiQueue({
   session,
   board,
   active,
+  working = null,
   onQueued,
 }: {
   session: MemorySessionState;
   board: ScreeningBoard | null;
   active: boolean;
+  /** An application staff are acting on directly; the queue leaves it alone until done. */
+  working?: string | null;
   onQueued: () => void;
 }): {
   waiting: number;
@@ -222,29 +242,55 @@ export function useRunAiQueue({
   paused: string | null;
   failures: ReadonlyMap<string, string>;
   resume: () => void;
-  /** Try one set-aside row again; a CV whose reading failed is read again. */
-  retry: (row: BoardRow) => void;
+  /** Record that staff read this row's CV directly, without unpausing the queue. */
+  noteRead: (applicationId: string) => void;
 } {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
+  // Counts up to look for the next row when nothing else changed.
+  const [turn, setTurn] = useState(0);
   const parked = useRef(new Map<string, number>());
-  const read = useRef(new Set<string>());
+  // Remembers each application whose last queued step ("read" or "ai") succeeded,
+  // until a reloaded board reflects that result (or the run/session changes).
+  const sent = useRef(new Map<string, QueueStep>());
   const rereading = useRef(new Set<string>());
   const unknown = useRef(0);
   const sending = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
   const queued = useRef(onQueued);
   queued.current = onQueued;
+  const authority = staffAuthorityKey(session);
+  const boardRunId = board?.run.id ?? null;
 
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    parked.current.clear();
+    sent.current.clear();
+    rereading.current.clear();
+    unknown.current = 0;
+    sending.current = false;
+    setPaused(null);
+    setFailures((previous) => (previous.size === 0 ? previous : new Map()));
     return () => {
       controller.abort();
+      sending.current = false;
     };
-  }, []);
+  }, [session, authority, boardRunId]);
+
+  useEffect(() => {
+    if (!board || sent.current.size === 0) return;
+    const byId = new Map<string, BoardRow>();
+    for (const item of board.items) byId.set(item.application_id, item);
+    for (const [applicationId, step] of sent.current) {
+      const item = byId.get(applicationId);
+      if (!item || !stepOpen(item, step, rereading.current)) {
+        sent.current.delete(applicationId);
+      }
+    }
+  }, [board]);
 
   useEffect(() => {
     const signal = lifetime.current?.signal;
@@ -252,68 +298,79 @@ export function useRunAiQueue({
       return;
     }
     const now = Date.now();
-    const free = (id: string) =>
-      !failures.has(id) && (parked.current.get(id) ?? 0) <= now;
-    const ask = board.items.find(
-      (item) => needsRunAi(item) && free(item.application_id),
+    const parkedUntil = (item: BoardRow) =>
+      parked.current.get(item.application_id) ?? 0;
+    const pendingStep = (item: BoardRow, step: QueueStep) =>
+      sent.current.get(item.application_id) !== step &&
+      stepOpen(item, step, rereading.current);
+    const open = board.items.filter(
+      (item) =>
+        item.application_id !== working &&
+        !failures.has(item.application_id) &&
+        (pendingStep(item, "ai") || pendingStep(item, "read")),
     );
-    const unread = ask
-      ? undefined
-      : board.items.find(
-          (item) =>
-            readableNow(item, rereading.current.has(item.application_id)) &&
-            !read.current.has(item.application_id) &&
-            free(item.application_id),
-        );
-    const row = ask ?? unread;
-    if (!row) return;
+    const ready = open.filter((item) => parkedUntil(item) <= now);
+    const ask = ready.find((item) => pendingStep(item, "ai"));
+    const row = ask ?? ready[0];
+    if (!row) {
+      if (open.length === 0) return;
+      // Every row left was busy: go on when the first of them may be tried again. The board
+      // itself may not change until then, and is not read at all while the window is hidden.
+      const timer = setTimeout(
+        () => {
+          setTurn((value) => value + 1);
+        },
+        Math.min(...open.map(parkedUntil)) - now,
+      );
+      return () => {
+        clearTimeout(timer);
+      };
+    }
     const runId = board.run.id;
     const applicationId = row.application_id;
-    const id = `${runId}:${applicationId}`;
+    const step: QueueStep = ask ? "ai" : "read";
     sending.current = true;
     const settle = (error: unknown) => {
-      sending.current = false;
       if (signal.aborted) return;
-      const outcome = ask
-        ? runAiOutcome(error, unknown.current)
-        : readCvOutcome(error, unknown.current);
+      sending.current = false;
+      const outcome =
+        step === "ai"
+          ? runAiOutcome(error, unknown.current)
+          : readCvOutcome(error, unknown.current);
       const busy =
         outcome.kind === "park" &&
         error instanceof IntakeError &&
         (error.code === "AI_BUSY" ||
-          (!ask && error.refused) ||
+          (step === "read" && error.refused) ||
           error.code.endsWith("_BUSY"));
       unknown.current =
         outcome.kind === "park" && !busy ? unknown.current + 1 : 0;
       switch (outcome.kind) {
         case "queued":
-          if (ask) keys.delete(id);
-          else {
-            read.current.add(applicationId);
-            rereading.current.delete(applicationId);
-          }
+          parked.current.delete(applicationId);
+          sent.current.set(applicationId, step);
+          if (step === "read") rereading.current.delete(applicationId);
           queued.current();
           break;
         case "park":
           parked.current.set(applicationId, Date.now() + outcome.ms);
-          if (!ask) rereading.current.add(applicationId);
+          if (step === "read") rereading.current.add(applicationId);
+          setTurn((value) => value + 1);
           break;
         case "pause":
           setPaused(outcome.message);
           break;
         case "fail":
-          if (ask) keys.delete(id);
-          else rereading.current.delete(applicationId);
+          parked.current.delete(applicationId);
+          if (step === "read") rereading.current.delete(applicationId);
           setFailures((previous) =>
             new Map(previous).set(applicationId, outcome.message),
           );
           break;
       }
     };
-    if (ask) {
-      const key = keys.get(id) ?? crypto.randomUUID();
-      keys.set(id, key);
-      void runAi(session, runId, applicationId, key, signal).then(() => {
+    if (step === "ai") {
+      void runBoardAi(session, runId, row, signal).then(() => {
         settle(null);
       }, settle);
     } else {
@@ -326,7 +383,7 @@ export function useRunAiQueue({
         settle(null);
       }, settle);
     }
-  }, [session, board, active, paused, failures]);
+  }, [session, authority, board, active, working, paused, failures, turn]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board
@@ -344,20 +401,18 @@ export function useRunAiQueue({
     failures,
     resume: () => {
       parked.current.clear();
-      read.current.clear();
+      sent.current.clear();
       rereading.current.clear();
       unknown.current = 0;
       setFailures(new Map());
       setPaused(null);
     },
-    retry: (row) => {
-      const applicationId = row.application_id;
+    noteRead: (applicationId) => {
       parked.current.delete(applicationId);
-      read.current.delete(applicationId);
-      if (awaitsReading(row) || row.document.extraction === "failed") {
-        rereading.current.add(applicationId);
-      }
+      sent.current.set(applicationId, "read");
+      rereading.current.delete(applicationId);
       setFailures((previous) => {
+        if (!previous.has(applicationId)) return previous;
         const next = new Map(previous);
         next.delete(applicationId);
         return next;

@@ -130,6 +130,7 @@ export class ReportRepository {
   async csv(
     scope: ReportScope,
     sort: ReportSort = "total_desc",
+    signal?: AbortSignal,
   ): Promise<{ blob: Blob; fileName: string }> {
     let result;
     try {
@@ -138,8 +139,10 @@ export class ReportRepository {
         .GET("/staff/v1/reports/applications.csv", {
           params: { query: { ...scopeQuery(scope), sort } },
           parseAs: "blob",
+          signal: signal ?? null,
         });
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       throw new ReportRequestError(0, "REPORT_CONNECTION_LOST", LOST);
     }
     if (!result.response.ok || !result.data)

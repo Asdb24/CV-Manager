@@ -1,4 +1,6 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { staffAuthorityKey } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState, SessionTicket } from "@cv/api-client/session";
 import { displayNameDraft } from "./view";
 
@@ -41,31 +43,13 @@ export type PendingAccount = {
   outcome: Outcome | null;
 };
 
-/** No token, password or selected-purpose value is part of a cache key. */
-export function authorityScope(session: MemorySessionState): string | null {
-  const identity = session.identity();
-  return identity
-    ? JSON.stringify([
-        session.context.realmKey,
-        session.context.mode,
-        session.context.origin,
-        session.context.instanceId,
-        session.ticket().generation,
-        identity.tenant_id,
-        identity.user_id,
-        identity.session_id,
-        identity.role,
-      ])
-    : null;
-}
-
 export function subscribeAuthorityScope(
   session: MemorySessionState,
   handlers: { onSameScope: () => void; onScopeLost: () => void },
 ): () => void {
-  const scope = authorityScope(session);
+  const scope = staffAuthorityKey(session);
   return session.subscribe(() => {
-    if (scope !== null && scope === authorityScope(session))
+    if (scope !== null && scope === staffAuthorityKey(session))
       handlers.onSameScope();
     else handlers.onScopeLost();
   });
@@ -90,7 +74,7 @@ export class AccountCommands {
   #listeners = new Set<() => void>();
   constructor(readonly session: MemorySessionState) {
     session.subscribe(() => {
-      if (this.command && this.command.scope !== authorityScope(session))
+      if (this.command && this.command.scope !== staffAuthorityKey(session))
         this.purge();
     });
   }
@@ -111,11 +95,11 @@ export class AccountCommands {
     return (
       this.command === command &&
       this.session.isCurrent(command.ticket) &&
-      command.scope === authorityScope(this.session)
+      command.scope === staffAuthorityKey(this.session)
     );
   }
   begin(editor: Editor, password: string): PendingAccount | null {
-    const scope = authorityScope(this.session);
+    const scope = staffAuthorityKey(this.session);
     if (!scope || this.command) return null;
     if ((editor.kind === "create" || editor.kind === "edit") && !editor.role)
       return null;
@@ -218,7 +202,7 @@ export class AccountCommands {
         command.request = null;
       } else if (
         result.response.status >= 400 &&
-        result.response.status < 500
+        !outcomeUnknown(result.response.status)
       ) {
         command.outcome = {
           kind: "rejected",

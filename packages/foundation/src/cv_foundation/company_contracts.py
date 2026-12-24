@@ -124,23 +124,10 @@ class CompanyErrorRecord(ClosedModel):
     action: str | None = None
 
 
-class CompanyPurpose(ClosedModel):
-    id: UUID
-    version: str
-    expires_at: datetime
-
-
 class CompanyOwner(ClosedModel):
     id: UUID
     login_name: str
     role: Literal["admin", "recruiter"]
-
-
-class CompanyPurposePage(ClosedModel):
-    items: list[CompanyPurpose]
-    limit: int
-    next_after: UUID | None
-    max_items: int
 
 
 class CompanyOwnerPage(ClosedModel):

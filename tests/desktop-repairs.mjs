@@ -4,9 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DesktopAccess } from "../apps/desktop/src/companies/access.ts";
 import {
   authorityLost,
-  dataRefreshMs,
   developmentProfile,
-  DEFAULT_DATA_REFRESH_MS,
 } from "../apps/desktop/src/refresh.ts";
 import {
   localDateTimeOf,
@@ -22,24 +20,6 @@ import {
   StaffAccessUnavailable,
 } from "../packages/api-client/src/company.ts";
 import { previewAllowed } from "../packages/ui/src/presentation.ts";
-
-// Data refresh is separate from the 1 s session recheck.
-const base = { company_ui: { session_recheck_ms: 1000 } };
-assert.equal(dataRefreshMs(base), DEFAULT_DATA_REFRESH_MS);
-assert.equal(DEFAULT_DATA_REFRESH_MS, 30_000);
-assert.equal(
-  dataRefreshMs({
-    company_ui: { session_recheck_ms: 1000, data_refresh_ms: 45_000 },
-  }),
-  45_000,
-);
-for (const invalid of [0, 999, 1.5, "30000", null, 2_147_483_648])
-  assert.equal(
-    dataRefreshMs({
-      company_ui: { session_recheck_ms: 1000, data_refresh_ms: invalid },
-    }),
-    DEFAULT_DATA_REFRESH_MS,
-  );
 
 // Synthetic attestation only for development and test builds.
 for (const profile of ["development", "test"])
@@ -115,6 +95,7 @@ const identity = {
 };
 let sessionStatus = 200;
 let loginStatus = 200;
+let loginError = { code: "LOGIN_REFUSED" };
 let accessStatus = 200;
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "application/json");
@@ -134,7 +115,7 @@ const server = createServer((request, response) => {
       JSON.stringify(
         loginStatus === 200
           ? { token: "synthetic-owned-http-token", identity }
-          : { code: "LOGIN_REFUSED" },
+          : loginError,
       ),
     );
   } else if (request.url === "/auth/v1/session") {
@@ -185,13 +166,73 @@ try {
   const access = new DesktopAccess(configuration);
   try {
     await access.initialize();
+    const loginPwd = "synthetic-unit-password-only";
+    const credentialHint = /mật khẩu|tên đăng nhập|nhập sai/iu;
+
     // Wrong credentials (401) still explain themselves.
     loginStatus = 401;
+    loginError = { code: "AUTH_DENIED" };
     await access.login("synthetic-employee", "wrong-password");
+    const wrongPasswordMessage = access.snapshot().message;
     assert.equal(access.snapshot().state, "login");
-    assert.match(access.snapshot().message, /Không đăng nhập được/u);
+    assert.match(wrongPasswordMessage, /Không đăng nhập được/u);
+    assert.match(wrongPasswordMessage, /mật khẩu/u);
+
+    // AUTH_BUSY (503) shows its own message and never blames credentials.
+    loginStatus = 503;
+    loginError = { code: "AUTH_BUSY" };
+    const busyKeep = await access.login("synthetic-employee", loginPwd);
+    assert.equal(busyKeep, false);
+    const busyMessage = access.snapshot().message;
+    assert.equal(access.snapshot().state, "login");
+    assert.equal(access.snapshot().sessionLimit, false);
+    assert.notEqual(busyMessage, wrongPasswordMessage);
+    assert.doesNotMatch(busyMessage, credentialHint);
+
+    // Other 5xx failures show a service outage distinct from 401 and AUTH_BUSY.
+    let serviceErrorMessage = "";
+    for (const [status, code] of [
+      [503, "DATABASE_UNAVAILABLE"],
+      [500, "INTERNAL_ERROR"],
+    ]) {
+      loginStatus = status;
+      loginError = { code };
+      const kept = await access.login("synthetic-employee", loginPwd);
+      assert.equal(kept, false);
+      serviceErrorMessage = access.snapshot().message;
+      assert.equal(access.snapshot().state, "login");
+      assert.equal(access.snapshot().sessionLimit, false);
+      assert.notEqual(serviceErrorMessage, wrongPasswordMessage);
+      assert.notEqual(serviceErrorMessage, busyMessage);
+      assert.doesNotMatch(serviceErrorMessage, credentialHint);
+    }
+
+    // HTTP 429 rate limiting shows its own distinct message.
+    loginStatus = 429;
+    loginError = { code: "RATE_LIMITED" };
+    const rateLimitKeep = await access.login("synthetic-employee", loginPwd);
+    assert.equal(rateLimitKeep, false);
+    const rateLimitMessage = access.snapshot().message;
+    assert.equal(access.snapshot().state, "login");
+    assert.equal(access.snapshot().sessionLimit, false);
+    assert.notEqual(rateLimitMessage, wrongPasswordMessage);
+    assert.notEqual(rateLimitMessage, busyMessage);
+    assert.notEqual(rateLimitMessage, serviceErrorMessage);
+    assert.doesNotMatch(rateLimitMessage, credentialHint);
+
+    // AUTH_SESSION_LIMIT preserves sessionLimit=true for retry.
+    loginStatus = 409;
+    loginError = {
+      code: "AUTH_SESSION_LIMIT",
+      message: "Tài khoản đã mở đủ số phiên cho phép.",
+    };
+    const limitKeep = await access.login("synthetic-employee", loginPwd);
+    assert.equal(limitKeep, true);
+    assert.equal(access.snapshot().state, "login");
+    assert.equal(access.snapshot().sessionLimit, true);
+
     loginStatus = 200;
-    await access.login("synthetic-employee", "synthetic-unit-password-only");
+    await access.login("synthetic-employee", loginPwd);
     assert.equal(access.snapshot().state, "active");
 
     // 503 and 429 keep the session and show a non-fatal message.

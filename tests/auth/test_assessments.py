@@ -12,6 +12,7 @@ import psycopg
 import pytest
 from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
+from test_ai_proposal_sql import document_of, store_upload
 from test_applications import (
     APPLICATIONS,
     Recruitment,
@@ -448,6 +449,7 @@ def test_runtime_cannot_bypass_the_evidence_rule_through_v1(recruitment: Recruit
 def reviewed_fact(r: Recruitment, application: dict[str, Any], decision: str = "confirmed") -> str:
     """A reviewed CV fact in the application's privacy scope, as Phase 16 would store it."""
     review = uuid4()
+    document = document_of(r, store_upload(r, application, "a" * 64))
     with r.workspace.connect() as db:
         db.execute(
             "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
@@ -455,7 +457,7 @@ def reviewed_fact(r: Recruitment, application: dict[str, Any], decision: str = "
             "SELECT tenant_id,scope_id,%s,%s,%s,%s,1,1,%s,%s,%s FROM cv.application WHERE id=%s",
             (
                 review,
-                uuid4(),
+                document,
                 "a" * 64,
                 "b" * 64,
                 decision,
@@ -535,7 +537,17 @@ def test_unreviewed_extracted_facts_block_the_attestation(recruitment: Recruitme
     """A CV with extracted facts must be reviewed first; attestation is only for a CV with none."""
     r = recruitment
     application = r.create()
+    intent = store_upload(r, application, "c" * 64)
     with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.staff_pdf_parse_attempt(tenant_id,scope_id,instance_id,id,"
+            "document_id,document_revision,actor_id,session_id,definition_digest,deadline,"
+            "state,error_code,closed_at) "
+            "SELECT i.tenant_id,i.scope_id,i.storage_instance_id,%s,i.storage_document_id,"
+            "i.revision,%s,%s,%s,now()+interval '1 minute','ready',NULL,now() "
+            "FROM cv.file_intent i WHERE i.id=%s",
+            (uuid4(), r.recruiter.user, uuid4(), "d" * 64, intent),
+        )
         db.execute(
             "INSERT INTO cv.staff_pdf_extraction(tenant_id,scope_id,instance_id,content_digest,"
             "definition_digest,result_digest,result) "

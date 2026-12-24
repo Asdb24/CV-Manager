@@ -5,7 +5,9 @@ import {
   type AiCriterionProposal,
   type AiProposal,
   type AssessmentContext,
+  type AssessmentWrite,
 } from "@cv/api-client/assessment";
+import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   applyProposal,
@@ -19,11 +21,6 @@ import {
   type Draft,
 } from "./draft";
 
-/** The outcome is unknown: the same key may be resent and the server replays it. */
-function outcomeUnknown(status: number): boolean {
-  return status === 0 || status === 408 || status === 429 || status >= 500;
-}
-
 function without(record: Record<string, string>, key: string) {
   if (!(key in record)) return record;
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
@@ -34,6 +31,13 @@ function without(record: Record<string, string>, key: string) {
  * panel, so switching tabs never loses it. The server computes every total and
  * recommendation; saving appends a revision and never edits one.
  */
+/** Refusals that a fact withdrawn, reviewed again or newly read since the panel opened explains. */
+const FACTS_CHANGED: ReadonlySet<string> = new Set([
+  "ASSESSMENT_EVIDENCE_INVALID",
+  "ASSESSMENT_EVIDENCE_REQUIRED",
+  "ASSESSMENT_LEVEL_ABOVE_EVIDENCE",
+]);
+
 export function useAssessmentDraft(
   session: MemorySessionState,
   applicationId: string,
@@ -58,28 +62,32 @@ export function useAssessmentDraft(
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const [hints, setHints] = useState<Record<string, string>>({});
   // Reused after a lost response so a retry cannot create a second revision.
-  const pendingKey = useRef<string | null>(null);
+  const pendingKey = useRef(new RetryKey());
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal): Promise<boolean> => {
       try {
         const value = await repository.current.context(applicationId, signal);
+        if (signal?.aborted) return false;
         setContext(value);
         setDraft(draftFrom(value));
         setMessage(null);
+        return true;
       } catch (error) {
-        if (signal?.aborted) return;
+        if (signal?.aborted) return false;
         setMessage(
           error instanceof AssessmentRequestError
             ? error.detail
             : "Chưa đọc được đánh giá.",
         );
+        return false;
       }
     },
     [applicationId],
   );
 
   useEffect(() => {
+    pendingKey.current.settle();
     const controller = new AbortController();
     void load(controller.signal);
     return () => {
@@ -87,25 +95,31 @@ export function useAssessmentDraft(
     };
   }, [load]);
 
-  // Facts reviewed beside the panel: read the context again but keep the unsaved draft.
+  /** Reads the facts that can be cited now but keeps the unsaved draft, without what is gone. */
+  const reloadFacts = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const value = await repository.current.context(applicationId, signal);
+        setContext(value);
+        setDraft((previous) => keepDraft(value, previous));
+      } catch {
+        // The panel keeps what it shows; saving or opening it again reads the facts anew.
+      }
+    },
+    [applicationId],
+  );
+
+  // Facts were reviewed beside the panel.
   const refreshedFor = useRef(refreshKey);
   useEffect(() => {
     if (refreshedFor.current === refreshKey) return;
     refreshedFor.current = refreshKey;
     const controller = new AbortController();
-    void repository.current
-      .context(applicationId, controller.signal)
-      .then((value) => {
-        setContext(value);
-        setDraft((previous) => keepDraft(value, previous));
-      })
-      .catch(() => {
-        // The panel keeps what it shows; saving or opening it again reads the facts anew.
-      });
+    void reloadFacts(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [refreshKey, applicationId]);
+  }, [refreshKey, reloadFacts]);
 
   /** Every manual change of a criterion drops its AI hint and the override error. */
   function change(key: string, next: (entry: Draft[string]) => Draft[string]) {
@@ -164,40 +178,53 @@ export function useAssessmentDraft(
   }
 
   async function save() {
-    if (!context) return;
+    if (!context || saving) return;
     const revising = context.current_revision > 0;
+    const body: AssessmentWrite = {
+      expected_revision: context.current_revision,
+      ai_proposal_id: appliedProposal ? appliedProposal.id : null,
+      ratings: ratingsFor(
+        context,
+        draft,
+        appliedProposal,
+        overrideReasons,
+        reason,
+      ),
+      reason: revising ? reason.trim() || null : null,
+    };
     setOverrideError(null);
     setSaving(true);
     setMessage(null);
-    pendingKey.current ??= crypto.randomUUID();
     try {
-      await repository.current.write(applicationId, pendingKey.current, {
-        expected_revision: context.current_revision,
-        ai_proposal_id: appliedProposal ? appliedProposal.id : null,
-        ratings: ratingsFor(
-          context,
-          draft,
-          appliedProposal,
-          overrideReasons,
-          reason,
-        ),
-        reason: revising ? reason.trim() || null : null,
-      });
-      pendingKey.current = null;
+      await repository.current.write(
+        applicationId,
+        pendingKey.current.for(body),
+        body,
+      );
+      pendingKey.current.settle();
       setReason("");
       clearApplied();
-      await load();
-      setMessage("Đã lưu đánh giá.");
+      const loaded = await load();
+      setMessage(
+        loaded
+          ? "Đã lưu đánh giá."
+          : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
+      );
     } catch (error) {
       const failure = error instanceof AssessmentRequestError ? error : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (!failure || !outcomeUnknown(failure.status))
-        pendingKey.current = null;
+        pendingKey.current.settle();
       if (failure?.code === "ASSESSMENT_REVISION_CONFLICT") {
+        // Drop any bound AI proposal and reason before loading the newer revision.
+        clearApplied();
+        setReason("");
         // load() replaces the draft and clears the message, so explain afterwards.
-        await load();
+        const loaded = await load();
         setMessage(
-          "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
+          loaded
+            ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
+            : "Đánh giá vừa được người khác lưu phiên bản mới, nhưng chưa đọc lại được phiên bản đó. Hãy tải lại màn hình trước khi lưu lại.",
         );
       } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
         setOverrideError(
@@ -211,6 +238,8 @@ export function useAssessmentDraft(
           "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI.",
         );
       } else {
+        if (failure?.code && FACTS_CHANGED.has(failure.code))
+          await reloadFacts();
         setMessage(failure?.detail ?? "Chưa lưu được đánh giá.");
       }
     } finally {

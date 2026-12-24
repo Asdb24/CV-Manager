@@ -463,6 +463,28 @@ async function signIn(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+/** Confirms the facts of the seeded CV that nobody has reviewed: a proposal cites reviewed ones. */
+async function reviewSeededFacts(page: Page) {
+  await page.evaluate((id) => {
+    location.hash = `review/${id}`;
+  }, applicationId);
+  const panel = page.getByRole("region", {
+    name: "Đánh giá hồ sơ",
+    exact: true,
+  });
+  await showTab(panel, "Dữ kiện");
+  await expect(
+    panel.getByRole("radio", { name: "Tất cả", exact: true }),
+  ).toBeVisible();
+  const confirmAll = panel.getByRole("button", {
+    name: /^Xác nhận tất cả \d+ dữ kiện chưa duyệt$/u,
+  });
+  if (await confirmAll.isVisible()) {
+    await confirmAll.click();
+    await expect(confirmAll).toBeHidden();
+  }
+}
+
 async function openApplicationAssessment(page: Page) {
   // Switch away first so returning mounts ApplicationsWorkspace and AssessmentPanel cleanly.
   await page.evaluate(() => {
@@ -565,6 +587,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
     sharedPage = await context.newPage();
     await signIn(sharedPage);
+    await reviewSeededFacts(sharedPage);
   });
 
   test.afterEach(async () => {

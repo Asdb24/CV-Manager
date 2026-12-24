@@ -45,12 +45,30 @@ def write(layout: Layout, api_port: int) -> Settings:
             layout.contracts / "rubric-assistant-manifest.json"
         )
         Settings.model_validate(raw)
-        pending = layout.api_configuration.with_name("api.json.new")
-        pending.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(pending, layout.api_configuration)
-        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
+        rendered = json.dumps(raw, ensure_ascii=False, indent=2) + "\n"
     except (OSError, ValueError, KeyError, TypeError):
         raise StandaloneError("CONFIGURATION_INVALID") from None
+    pending = layout.api_configuration.with_name("api.json.new")
+    try:
+        pending.write_text(rendered, encoding="utf-8")
+        os.replace(pending, layout.api_configuration)
+        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
+    except OSError:
+        try:
+            pending.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
+    except ValueError:
+        raise StandaloneError("CONFIGURATION_INVALID") from None
+
+
+def settings_of(layout: Layout) -> Settings:
+    """The configuration the last `prepare` wrote."""
+    try:
+        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
+    except (OSError, ValueError):
+        raise StandaloneError("NOT_PREPARED") from None
 
 
 def check_documents(settings: Settings) -> LocalFileStorage:

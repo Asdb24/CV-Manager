@@ -31,15 +31,12 @@ interface ResolvedNavBadge {
 }
 
 function resolveNavBadge(item: AppNavItem): ResolvedNavBadge | null {
-  const raw = item.badge ?? item.badgeCount;
+  const raw = item.badge;
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) {
     return null;
   }
   const count = Math.floor(raw);
-  const isUnread =
-    item.badgeFormat === "unread" ||
-    item.id === "support" ||
-    item.id === "announcements";
+  const isUnread = item.badgeFormat === "unread";
   const unreadText = isUnread ? formatUnreadBadge(count) : null;
   const displayText = unreadText ?? (count > 999 ? "999+" : String(count));
   const compactText = unreadText ?? (count > 99 ? "99+" : String(count));
@@ -49,9 +46,7 @@ function resolveNavBadge(item: AppNavItem): ResolvedNavBadge | null {
     ? customLabel
     : isUnread
       ? `${String(count)} chưa đọc`
-      : item.id === "review"
-        ? `${String(count)} hồ sơ chờ chấm`
-        : `${String(count)} mục`;
+      : `${String(count)} mục`;
   return {
     count,
     displayText,

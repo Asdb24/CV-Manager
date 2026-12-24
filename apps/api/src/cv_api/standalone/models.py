@@ -24,12 +24,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cv_api.standalone.errors import StandaloneError
+from cv_api.standalone.errors import StandaloneError, no_room
 from cv_api.standalone.layout import Layout
 
 CHUNK = 1024 * 1024
@@ -96,9 +96,20 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
     items = []
     for model in manifest(layout):
         path = layout.models / model.file
-        present = path.is_file() and not path.is_symlink() and path.stat().st_size == model.bytes
-        valid = present and (not verify or digest(path) == model.sha256)
+        info: os.stat_result | None = None
+        try:
+            if path.is_file() and not path.is_symlink():
+                info = path.stat()
+        except OSError:
+            info = None
+        present = info is not None
+        sized = info is not None and info.st_size == model.bytes
+        valid = sized and (not verify or digest(path) == model.sha256)
         partial = layout.models / (model.file + ".part")
+        try:
+            partial_bytes = partial.stat().st_size if partial.is_file() else 0
+        except OSError:
+            partial_bytes = 0
         items.append(
             {
                 "role": model.role,
@@ -108,7 +119,8 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
                 "revision": model.revision,
                 "license": model.license,
                 "state": "ready" if valid else ("damaged" if present else "missing"),
-                "partial_bytes": partial.stat().st_size if partial.is_file() else 0,
+                "partial_bytes": partial_bytes,
+                "modified_ns": str(info.st_mtime_ns) if info is not None else None,
             }
         )
     return {"models": items, "folder": str(layout.models)}
@@ -125,6 +137,46 @@ def _room(layout: Layout, needed: int) -> None:
     layout.models.mkdir(parents=True, exist_ok=True)
     if shutil.disk_usage(layout.models).free < needed + FREE_MARGIN:
         raise StandaloneError("MODEL_DISK_FULL")
+
+
+def _source(path: Path) -> Iterator[bytes]:
+    """The blocks of a file being imported. A stick pulled out, a bad sector or a file another
+    program holds is a fault of the source, told apart from one of the data drive."""
+    try:
+        with path.open("rb") as stream:
+            while block := stream.read(CHUNK):
+                yield block
+    except OSError:
+        raise StandaloneError("MODEL_SOURCE_UNREADABLE") from None
+
+
+def _received(response: Any, missing: int) -> Iterator[bytes]:
+    """The blocks of a download, which may bring no more than the `missing` bytes."""
+    try:
+        while block := response.read(CHUNK):
+            missing -= len(block)
+            if missing < 0:
+                raise StandaloneError("MODEL_DIGEST_MISMATCH")
+            yield block
+    except (OSError, http.client.HTTPException):
+        raise StandaloneError("MODEL_DOWNLOAD_FAILED") from None
+
+
+def _store(blocks: Iterable[bytes], model: Model, pending: Path, have: int = 0) -> int:
+    """Write the blocks after the `have` bytes already there, and return the size reached.
+    `blocks` names its own failures, so an OSError here is one of the data drive."""
+    done = have
+    try:
+        with pending.open("ab" if have else "wb") as output:
+            for block in blocks:
+                output.write(block)
+                done += len(block)
+                if done % REPORT_EVERY < CHUNK:
+                    report(file=model.file, done=done, total=model.bytes)
+    except OSError as error:
+        code = "MODEL_DISK_FULL" if no_room(error) else "MODEL_WRITE_FAILED"
+        raise StandaloneError(code) from None
+    return done
 
 
 def _finish(model: Model, pending: Path, target: Path) -> None:
@@ -195,13 +247,12 @@ def _import_sources(
     mismatched = False
     for model in wanted:
         pending = layout.models / (model.file + ".import")
-        done = 0
-        with sources[model.role].open("rb") as stream, pending.open("wb") as copy:
-            while block := stream.read(CHUNK):
-                copy.write(block)
-                done += len(block)
-                if done % REPORT_EVERY < CHUNK:
-                    report(file=model.file, done=done, total=model.bytes)
+        try:
+            _store(_source(sources[model.role]), model, pending)
+        except StandaloneError:
+            # Unlike a download, a copy is not taken up again where it stopped.
+            _discard_imports(layout, [model])
+            raise
         report(file=model.file, done=model.bytes, total=model.bytes)
         try:
             _finish(model, pending, layout.models / model.file)
@@ -319,20 +370,9 @@ def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
             with response:
                 if have and response.status != 206:
                     have = 0  # the server ignored the range: start again
-                done = have
-                with pending.open("ab" if have else "wb") as out:
-                    try:
-                        while block := response.read(CHUNK):
-                            done += len(block)
-                            if done > model.bytes:
-                                raise StandaloneError("MODEL_DIGEST_MISMATCH")
-                            out.write(block)
-                            if done % REPORT_EVERY < CHUNK:
-                                report(file=model.file, done=done, total=model.bytes)
-                    except (OSError, http.client.HTTPException):
-                        # The file so far stays under .part; the next download resumes it.
-                        raise StandaloneError("MODEL_DOWNLOAD_FAILED") from None
-                if done < model.bytes:
+                # When it fails, the file so far stays under .part; the next download resumes it.
+                blocks = _received(response, model.bytes - have)
+                if _store(blocks, model, pending, have) < model.bytes:
                     # A connection that closed early reads as a short end, not an error.
                     raise StandaloneError("MODEL_DOWNLOAD_FAILED")
         report(file=model.file, done=model.bytes, total=model.bytes)

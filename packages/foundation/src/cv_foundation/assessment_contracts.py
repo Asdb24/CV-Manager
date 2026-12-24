@@ -15,17 +15,21 @@ from cv_foundation.rubric_contracts import (
     Key,
     LevelAnchor,
     LevelNumber,
+    MandatoryState,
     MinimumLevel,
+    Outcome,
+    text_identity,
 )
 from cv_foundation.settings import ClosedModel
 
-Outcome = Literal["tot", "xem_xet", "loai", "pending"]
-MandatoryState = Literal["pass", "fail", "unknown", "not_required"]
 RatingSource = Literal["staff", "ai_confirmed", "ai_overridden"]
 
 
 # Extraction kinds that describe work actually done, as opposed to a listed skill or degree.
 EXPERIENCE_KINDS = ("quantity", "work_period", "job_text")
+# Maximum reviewed CV facts a single criterion rating may cite.
+EVIDENCE_PER_CRITERION_MAX = 20
+EvidenceIds = Annotated[list[UUID], Field(max_length=EVIDENCE_PER_CRITERION_MAX)]
 
 
 class EvidencePolicy(ClosedModel):
@@ -36,14 +40,16 @@ class EvidencePolicy(ClosedModel):
     experience_kinds: list[str]
 
 
-def level_cap(kinds: Sequence[str | None], policy: EvidencePolicy) -> int:
+def level_cap(cited: Sequence[EvidenceFact], policy: EvidencePolicy) -> int:
     """Highest level the cited facts support. With no citation (the staff attestation for a
     CV without reviewable facts) nothing caps the level beyond the 1-5 scale."""
-    if not kinds:
+    if not cited:
         return 5
     levels = policy.levels_by_citations
-    cap = levels[min(len(kinds), len(levels)) - 1]
-    if not any(kind in policy.experience_kinds for kind in kinds):
+    # The same line in two uploads of a CV, or twice in one, is one piece of evidence.
+    distinct = {fact.statement() for fact in cited}
+    cap = levels[min(len(distinct), len(levels)) - 1]
+    if not any(fact.kind in policy.experience_kinds for fact in cited):
         cap = min(cap, policy.skill_only_max_level)
     return cap
 
@@ -56,7 +62,7 @@ class RatingInput(ClosedModel):
     evidence_confirmed: StrictBool = False
     # Reviewed CV facts (fact review ids) the rating rests on. When the candidate has any
     # usable reviewed fact, a 1-5 level must cite at least one.
-    evidence: Annotated[list[UUID], Field(max_length=20)] = Field(default_factory=list)
+    evidence: EvidenceIds = Field(default_factory=list)
     # Why the rater left the AI level. Required exactly when a proposal is given and this
     # level differs from it; the database derives the rating's source and enforces this.
     override_reason: str | None = None
@@ -95,6 +101,12 @@ class EvidenceFact(ClosedModel):
     alias: str | None
     quote: str | None
     page: int | None
+
+    def statement(self) -> tuple[str | None, str | None, str]:
+        """What the fact says, whichever upload or line it was read from. One whose text is no
+        longer stored cannot be compared and stands for itself."""
+        text = self.value if self.value is not None else self.quote
+        return self.kind, self.alias, str(self.review_id) if text is None else text_identity(text)
 
 
 class RatingRecord(ClosedModel):
@@ -157,8 +169,9 @@ class AssessmentContext(ClosedModel):
     history: list[AssessmentRecord]
     # Reviewed facts of this candidate that a rating may cite.
     facts: list[EvidenceFact]
-    # Reviewable facts in the candidate's extracted CVs. Above 0, a level must cite a
-    # reviewed fact; only at 0 (nothing extracted) does the staff attestation apply.
+    # Reviewable facts in the candidate's extracted CVs, those removed or invalidated since
+    # left out. Above 0, a level must cite a reviewed fact; only at 0 (nothing extracted) does
+    # the staff attestation apply.
     reviewable_facts: int
     # The level ceiling each set of cited facts allows; the server enforces the same rule.
     evidence_policy: EvidencePolicy

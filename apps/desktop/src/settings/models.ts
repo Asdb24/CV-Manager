@@ -1,6 +1,8 @@
 // The AI model pack of an installed copy, as the settings screen shows it. The work is done by
 // the desktop shell (src-tauri/src/models.rs) and the standalone runtime; this file only calls
-// the shell and words what it answers. Type-only imports, so Node runs it in tests.
+// the shell and words what it answers.
+import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import { ToldEnds, type JobEnd } from "./told-ends";
 
 export type ModelState = "ready" | "missing" | "damaged";
 
@@ -13,13 +15,20 @@ export type ModelItem = {
   license: string;
   state: ModelState;
   partial_bytes: number;
+  modified_ns?: string | null;
 };
 
-/** `busy`: an import or a download started earlier is still running in the shell. */
+/**
+ * `busy`: an import or a download started earlier is still running in the shell, `progress`
+ * its last reported progress. `last`: how the last job ended, for a screen that was away when
+ * it did.
+ */
 export type ModelsStatus = {
   models: ModelItem[];
   folder: string;
   busy?: boolean;
+  progress?: ModelsProgress | null;
+  last?: ModelsDone | null;
 };
 
 /** `stage` "verify": a file already in place is being checked before it is kept. */
@@ -30,7 +39,7 @@ export type ModelsProgress = {
   stage?: "verify";
 };
 
-export type ModelsDone = {
+export type ModelsDone = JobEnd & {
   ok: boolean;
   code: string | null;
   result: ModelsStatus | null;
@@ -53,64 +62,18 @@ export type ScanDone = {
   result: { found: ModelsFound[]; folders: number } | null;
 };
 
-type TauriCore = {
-  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-};
-type TauriEvent = {
-  listen: (
-    name: string,
-    handler: (event: { payload: unknown }) => void,
-  ) => Promise<() => void>;
-};
-type TauriGlobal = { core?: TauriCore; event?: TauriEvent };
-
-function tauri(): Required<TauriGlobal> | null {
-  const global = (globalThis as { __TAURI__?: TauriGlobal }).__TAURI__;
-  return global?.core && global.event
-    ? { core: global.core, event: global.event }
-    : null;
-}
-
 /** The model pack is managed only by an installed copy's own shell. */
 export function modelsAvailable(): boolean {
-  return tauri() !== null;
+  return shellAvailable();
 }
 
-async function call<T>(
-  command: string,
-  args?: Record<string, unknown>,
-): Promise<T> {
-  const shell = tauri();
-  if (!shell) throw new Error("MODELS_UNAVAILABLE");
-  try {
-    return (await shell.core.invoke(command, args)) as T;
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : "MODELS_FAILED");
-  }
-}
+const call = shellCaller({
+  unavailable: "MODELS_UNAVAILABLE",
+  failed: "MODELS_FAILED",
+});
 
-async function listenPair(
-  progressEvent: string,
-  doneEvent: string,
-  onProgress: (payload: unknown) => void,
-  onDone: (payload: unknown) => void,
-): Promise<() => void> {
-  const shell = tauri();
-  if (!shell) return () => undefined;
-  const stops = await Promise.all([
-    shell.event.listen(progressEvent, (event) => {
-      onProgress(event.payload);
-    }),
-    shell.event.listen(doneEvent, (event) => {
-      onDone(event.payload);
-    }),
-  ]);
-  return () => {
-    stops.forEach((stop) => {
-      stop();
-    });
-  };
-}
+/** The imports and downloads whose end was shown. */
+export const toldModelEnds = new ToldEnds();
 
 export const modelsClient = {
   status: (verify = false) => call<ModelsStatus>("models_status", { verify }),
@@ -128,9 +91,8 @@ export const modelsClient = {
     onProgress: (progress: ModelsProgress) => void,
     onDone: (done: ModelsDone) => void,
   ): Promise<() => void> =>
-    listenPair(
-      "models-progress",
-      "models-done",
+    listenJob(
+      "models",
       (payload) => {
         onProgress(payload as ModelsProgress);
       },
@@ -142,9 +104,8 @@ export const modelsClient = {
     onProgress: (progress: ScanProgress) => void,
     onDone: (done: ScanDone) => void,
   ): Promise<() => void> =>
-    listenPair(
-      "models-scan-progress",
-      "models-scan-done",
+    listenJob(
+      "models-scan",
       (payload) => {
         onProgress(payload as ScanProgress);
       },
@@ -183,52 +144,75 @@ export function percent(done: number, total: number): number {
     : 0;
 }
 
-// Files a check found damaged. The quick status compares sizes only, so it would call such a
-// file ready again; what a check found holds until a download or an import succeeds.
-const knownDamaged = new Set<string>();
+// Files a check found damaged, keyed by file name to their modification timestamp. The quick
+// status compares sizes only, so it would call an unchanged damaged file ready again; once
+// replaced on disk its modification timestamp changes and the file is no longer marked damaged.
+const knownDamaged = new Map<string, string | null>();
 
-/** A status as the screen shows it: a file a check found damaged stays damaged. */
+/** A status as the screen shows it: an unchanged file a check found damaged stays damaged. */
 export function withKnownDamage(
   status: ModelsStatus,
   verified: boolean,
 ): ModelsStatus {
   if (verified) {
     knownDamaged.clear();
-    for (const item of status.models)
-      if (item.state === "damaged") knownDamaged.add(item.file);
+    for (const item of status.models) {
+      if (item.state === "damaged")
+        knownDamaged.set(item.file, item.modified_ns ?? null);
+    }
     return status;
   }
   return {
     ...status,
-    models: status.models.map((item) =>
-      item.state === "ready" && knownDamaged.has(item.file)
-        ? { ...item, state: "damaged" }
-        : item,
-    ),
+    models: status.models.map((item): ModelItem => {
+      if (!knownDamaged.has(item.file)) return item;
+      const recorded = knownDamaged.get(item.file) ?? null;
+      const current = item.modified_ns ?? null;
+      if (item.state === "missing") {
+        knownDamaged.delete(item.file);
+        return item;
+      }
+      if (item.state === "ready") {
+        if (current === recorded) return { ...item, state: "damaged" };
+        knownDamaged.delete(item.file);
+        return item;
+      }
+      if (current !== recorded) knownDamaged.set(item.file, current);
+      return item;
+    }),
   };
 }
 
-/**
- * After a job that succeeded. A download or a pack import checked and replaced every file; an
- * import of files found on the machine replaced only `files`.
- */
-export function forgetDamage(files?: readonly string[]): void {
-  if (files) for (const file of files) knownDamaged.delete(file);
-  else knownDamaged.clear();
+// Whether the current or most recent job is an import of files found on the machine (rather
+// than a download or a folder import). Kept here, not in the panel: the job goes on when the
+// panel closes, and a panel reopened later still needs to word its failure as one of a found
+// file.
+let lastJobWasFoundImport = false;
+
+/** Records whether the job about to start imports files found on the machine, returning the previous value. */
+export function markFoundImport(active: boolean): boolean {
+  const before = lastJobWasFoundImport;
+  lastJobWasFoundImport = active;
+  return before;
 }
 
-// The files the running import takes from a scan's results; null for a download or a pack import.
-// Kept here, not in the panel: the import goes on when the panel closes, and the panel that
-// hears its end must still know which files it covered.
-let foundImport: readonly string[] | null = null;
+/** Whether the current or most recent job imported files found on the machine. */
+export function wasFoundImport(): boolean {
+  return lastJobWasFoundImport;
+}
 
-/** Says what the job about to start covers, and answers what was said before. */
-export function coverFoundImport(
-  files: readonly string[] | null,
-): readonly string[] | null {
-  const before = foundImport;
-  foundImport = files;
-  return before;
+/** What a job's end leaves on the screen: the message, and whether found files were unusable. */
+export function doneOutcome(
+  done: ModelsDone,
+  status: ModelsStatus | null,
+  fromFoundImport: boolean,
+): { message: string; dropFound: boolean } {
+  if (done.ok) return { message: doneMessage(status), dropFound: false };
+  const unusable = fromFoundImport ? foundFileMessage(done.code) : null;
+  return {
+    message: unusable ?? modelMessage(done.code),
+    dropFound: unusable !== null,
+  };
 }
 
 /** After a job that succeeded: AI needs both models, and a file import may bring only one. */
@@ -288,6 +272,8 @@ export function remainingBytes(status: ModelsStatus): number {
 export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_DISK_FULL:
     "Ổ đĩa không đủ chỗ cho mô hình. Hãy giải phóng thêm dung lượng rồi thử lại.",
+  MODEL_WRITE_FAILED:
+    "Không ghi được tệp mô hình vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra ổ đĩa rồi thử lại.",
   MODEL_NOT_AVAILABLE:
     "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác.",
   MODEL_DOWNLOAD_FAILED:
@@ -296,16 +282,27 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
     "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại.",
   MODEL_REDIRECT_REFUSED:
     "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải.",
+  MODEL_SOURCE_INVALID:
+    "Hãy gõ đủ đường dẫn thư mục chứa gói mô hình, ví dụ E:\\CV-Manager-models.",
   MODEL_SOURCE_NOT_FOUND:
     "Thư mục này không có đủ hai tệp mô hình (đúng tên tệp).",
   MODEL_SOURCE_WRONG_SIZE:
     "Tệp mô hình trong thư mục này không đúng kích thước, có thể chưa chép xong.",
+  MODEL_SOURCE_UNREADABLE:
+    "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ tệp. Hãy kiểm tra rồi thử lại.",
   MODEL_FILE_IN_USE:
     "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
   MODELS_SCAN_BUSY: "Đang quét máy rồi.",
   MODELS_SCAN_CANCELLED: "Đã dừng quét.",
+  MODELS_FORBIDDEN: "Chỉ cửa sổ chính của ứng dụng quản lý được gói AI.",
+  MODELS_UNAVAILABLE:
+    "Chưa quản lý được gói AI lúc này. Hãy đóng và mở lại ứng dụng.",
+  MODELS_FAILED: "Không hoàn tất được. Chi tiết trong nhật ký.",
+  PAYLOAD_INCOMPLETE: "Bản cài thiếu tệp. Hãy cài lại ứng dụng.",
+  INTERNAL_ERROR:
+    "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu.",
 };
 
 /** Why files found on this machine could not be taken; null when the general message fits. */

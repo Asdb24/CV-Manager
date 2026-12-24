@@ -50,7 +50,7 @@ from pydantic import Field, model_validator
 from cv_worker.local_ai.devices import (
     GPU_LAYERS,
     GPU_ORDER,
-    PROBE_PATH,
+    SYSTEMONE_PATH,
     Backend,
     Device,
     GpuKind,
@@ -117,6 +117,9 @@ MESSAGES_VI = {
     "AI_CV_TEXT_MISSING": "CV chưa có chữ trích xuất được; chạy trích xuất PDF hoặc chấm tay.",
     "AI_CV_TEXT_INVALID": "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
     "AI_INPUT_INVALID": "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
+    "AI_JOB_WITHDRAWN": (
+        "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại."
+    ),
     "AI_RUNNER_FAILED": "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
     "AI_DEVICE_UNAVAILABLE": (
         "Không dùng được GPU đã chọn cho AI; hãy kiểm tra GPU hoặc chọn chạy bằng CPU."
@@ -888,10 +891,10 @@ class Supervisor:
         deadline = time.monotonic() + settings.startup_timeout_ms / 1000 + 3 * timeout_s
         target = _Target(gpu.kind, gpu.paths, gpu.preflight, device, gpu)
         with self._run(ModelRole.AI2, target, deadline) as client:
-            client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
-            before = client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
+            client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
+            before = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
             started = time.monotonic()
-            body = client.post(PROBE_PATH, dict(gpu.probe_request), timeout_s)
+            body = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
             probe_ms = round((time.monotonic() - started) * 1000)
         repeated = body.get("answers") == before.get("answers")
         return body, probe_ms, repeated

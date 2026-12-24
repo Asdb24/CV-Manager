@@ -30,6 +30,8 @@ from email.parser import HeaderParser
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
+# The CPython contracts/release-payload.json pins, as the notices name it.
+PYTHON_VERSION = "3.13.15"
 NOTICE = re.compile(
     r"^(licen[cs]e|copying|notice|copyright|authors|patents|third[_-]?party|.*_licen[cs]e)"
     r"([._-].*)?$",
@@ -122,7 +124,7 @@ def python_packages(payload: Path, out: Path) -> list[Entry]:
 def python_runtime(payload: Path, out: Path) -> Entry:
     base = payload / "python"
     files = [p for p in notice_files(base, depth=1)] + notice_files(base / "licenses", depth=2)
-    return keep(out, Entry("python", "CPython", "3.13.15", "PSF-2.0"), files, base)
+    return keep(out, Entry("python", "CPython", PYTHON_VERSION, "PSF-2.0"), files, base)
 
 
 def from_archive(archive: Path, out: Path, entry: Entry, inside: str | None = None) -> Entry:

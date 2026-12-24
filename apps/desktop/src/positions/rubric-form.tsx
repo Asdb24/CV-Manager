@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { IconArrowUp, IconPlus, IconTrash } from "@tabler/icons-react";
 import type {
   Bounds,
@@ -24,19 +24,34 @@ import {
   PolicyIntervalRow,
 } from "./rubric-criterion";
 
-function sumWeights(criteria: readonly Definition["criteria"][number][]): {
-  valid: boolean;
-  total: number;
-} {
-  let total = 0;
-  for (const criterion of criteria) {
-    const raw = criterion.weight.trim();
-    if (raw === "") return { valid: false, total };
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed < 0) return { valid: false, total };
-    total += parsed;
-  }
-  return { valid: true, total };
+/** The decimal syntax the server accepts: no sign, spaces, exponent or spare leading zero. */
+const EXACT_DECIMAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
+
+/** The exact total of the weights, or null while one of them is not an accepted decimal. */
+export function weightTotal(
+  criteria: readonly Definition["criteria"][number][],
+  decimalCharacters: number,
+): string | null {
+  const weights = criteria.map((criterion) => criterion.weight);
+  if (
+    weights.some(
+      (weight) =>
+        weight.length > decimalCharacters || !EXACT_DECIMAL.test(weight),
+    )
+  )
+    return null;
+  const scale = Math.max(
+    0,
+    ...weights.map((weight) => (weight.split(".")[1] ?? "").length),
+  );
+  const total = weights.reduce((sum, weight) => {
+    const [whole = "", fraction = ""] = weight.split(".");
+    return sum + BigInt(whole + fraction.padEnd(scale, "0"));
+  }, 0n);
+  const digits = total.toString().padStart(scale + 1, "0");
+  const fraction = digits.slice(digits.length - scale).replace(/0+$/u, "");
+  const whole = digits.slice(0, digits.length - scale);
+  return scale === 0 || fraction === "" ? whole : `${whole}.${fraction}`;
 }
 
 export function RubricForm({
@@ -59,15 +74,42 @@ export function RubricForm({
   initialDefinition?: Definition | null;
 }) {
   const idPrefix = useId();
+  const criterionRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const addCriterionButton = useRef<HTMLButtonElement>(null);
+  const focusCriterionIndex = useRef<number | null>(null);
+  const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const intervalLowerInput = useRef<HTMLInputElement>(null);
+  const focusIntervalIndex = useRef<number | null>(null);
   const update = (patch: Partial<Definition>) => {
     change({ ...value, ...patch });
   };
 
-  const weightSummary = sumWeights(value.criteria);
-  const weightExact =
-    weightSummary.valid && Math.abs(weightSummary.total - 100) < 1e-9;
-  // Nine digits hide float noise and still tell 99.999 from 100.
-  const formattedWeightTotal = String(Number(weightSummary.total.toFixed(9)));
+  useEffect(() => {
+    const target = focusCriterionIndex.current;
+    if (target === null) return;
+    focusCriterionIndex.current = null;
+    const node =
+      target >= 0
+        ? (criterionRemoveButtons.current.get(target) ??
+          addCriterionButton.current)
+        : addCriterionButton.current;
+    node?.focus();
+  }, [value.criteria.length]);
+
+  const intervalCount = value.policy?.intervals.length ?? 0;
+  useEffect(() => {
+    const target = focusIntervalIndex.current;
+    if (target === null) return;
+    focusIntervalIndex.current = null;
+    const node =
+      target >= 0
+        ? (intervalRemoveButtons.current.get(target) ??
+          intervalLowerInput.current)
+        : intervalLowerInput.current;
+    node?.focus();
+  }, [intervalCount]);
+
+  const total = weightTotal(value.criteria, bounds.decimal_characters);
 
   return (
     <fieldset
@@ -156,75 +198,96 @@ export function RubricForm({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
-        <p className="m-0 text-sm text-muted-foreground">
-          Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
-          tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm
-          tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức nhân
-          viên đã chấm.
-        </p>
-        <Badge variant={weightExact ? "success" : "warning"}>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="m-0 text-sm text-muted-foreground">
+            Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
+            tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm
+            tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức
+            nhân viên đã chấm.
+          </p>
+          {total === null && (
+            <p className="m-0 text-xs text-muted-foreground">
+              Trọng số phải là số thập phân chính xác không âm, không chứa
+              khoảng trắng hay số 0 đứng đầu thừa (tối đa{" "}
+              {String(bounds.decimal_characters)} ký tự).
+            </p>
+          )}
+        </div>
+        <Badge variant={total === "100" ? "success" : "warning"}>
           Tổng trọng số:{" "}
-          <span className="font-mono tabular-nums">
-            {weightSummary.valid ? `${formattedWeightTotal}/100` : "—/100"}
-          </span>
+          <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
         </Badge>
       </div>
 
       <div className="grid min-w-0 gap-4">
-        {value.criteria.map((criterion, index) => (
-          <section key={index} className="grid min-w-0 gap-2">
-            <CriterionAuthor
-              value={criterion}
-              change={(next) => {
-                update({
-                  criteria: value.criteria.map((item, at) =>
-                    at === index ? next : item,
-                  ),
-                });
-              }}
-              sources={sources}
-              bounds={bounds}
-              disabled={disabled}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled || index === 0}
-                onClick={() => {
-                  const next = [...value.criteria];
-                  const previous = next[index - 1];
-                  const current = next[index];
-                  if (!previous || !current) return;
-                  [next[index - 1], next[index]] = [current, previous];
-                  update({ criteria: next });
-                }}
-              >
-                <IconArrowUp className="size-4" aria-hidden="true" />
-                Đưa lên
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={() => {
+        {value.criteria.map((criterion, index) => {
+          const criterionName =
+            criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
+          return (
+            <section key={index} className="grid min-w-0 gap-2">
+              <CriterionAuthor
+                value={criterion}
+                change={(next) => {
                   update({
-                    criteria: value.criteria.filter((_, at) => at !== index),
+                    criteria: value.criteria.map((item, at) =>
+                      at === index ? next : item,
+                    ),
                   });
                 }}
-              >
-                <IconTrash className="size-4" aria-hidden="true" />
-                Bỏ tiêu chí
-              </Button>
-            </div>
-          </section>
-        ))}
+                sources={sources}
+                bounds={bounds}
+                disabled={disabled}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Đưa lên — ${criterionName}`}
+                  disabled={disabled || index === 0}
+                  onClick={() => {
+                    const next = [...value.criteria];
+                    const previous = next[index - 1];
+                    const current = next[index];
+                    if (!previous || !current) return;
+                    [next[index - 1], next[index]] = [current, previous];
+                    update({ criteria: next });
+                  }}
+                >
+                  <IconArrowUp className="size-4" aria-hidden="true" />
+                  Đưa lên
+                </Button>
+                <Button
+                  ref={(node) => {
+                    if (node) criterionRemoveButtons.current.set(index, node);
+                    else criterionRemoveButtons.current.delete(index);
+                  }}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Bỏ tiêu chí — ${criterionName}`}
+                  disabled={disabled}
+                  onClick={() => {
+                    const nextCount = value.criteria.length - 1;
+                    focusCriterionIndex.current =
+                      nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
+                    update({
+                      criteria: value.criteria.filter((_, at) => at !== index),
+                    });
+                  }}
+                >
+                  <IconTrash className="size-4" aria-hidden="true" />
+                  Bỏ tiêu chí
+                </Button>
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       <div>
         <Button
+          ref={addCriterionButton}
           type="button"
           variant="outline"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
@@ -310,8 +373,15 @@ export function RubricForm({
                     interval={interval}
                     index={index}
                     disabled={disabled}
+                    removeRef={(node) => {
+                      if (node) intervalRemoveButtons.current.set(index, node);
+                      else intervalRemoveButtons.current.delete(index);
+                    }}
                     onRemove={() => {
                       if (value.policy) {
+                        const nextCount = value.policy.intervals.length - 1;
+                        focusIntervalIndex.current =
+                          nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
                         update({
                           policy: {
                             ...value.policy,
@@ -328,6 +398,7 @@ export function RubricForm({
             )}
             <IntervalAuthor
               decimalCharacters={bounds.decimal_characters}
+              lowerInputRef={intervalLowerInput}
               disabled={
                 disabled ||
                 value.policy.intervals.length >= bounds.interval_limit

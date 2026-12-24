@@ -28,6 +28,7 @@ from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.like import like_pattern
 
 ACTIVE_PAGE_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
  WHERE c.tenant_id=%s AND c.removed_at IS NULL
@@ -236,10 +237,8 @@ class Companies:
                     raise CompanyError(
                         "COMPANY_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", field="q"
                     )
-                value = (
-                    str(normalized[0]).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                )
-                parameters.extend(["%" + value + "%", "%" + value + "%"])
+                pattern = like_pattern(str(normalized[0]))
+                parameters.extend([pattern, pattern])
             parameters.append(limit + 1)
             statement = (
                 (ALL_SEARCH_SQL if query.include_archived else ACTIVE_SEARCH_SQL)

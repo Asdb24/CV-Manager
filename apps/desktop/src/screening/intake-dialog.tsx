@@ -15,7 +15,7 @@ import {
   type CandidateDraft,
 } from "../candidates/form";
 import { neighbourAfterRemoval } from "../focus";
-import { formatDate, localDateOf } from "../format";
+import { formatDate, localDateOf, paragraphLength } from "../format";
 import {
   createRun,
   findDuplicates,
@@ -31,6 +31,7 @@ import {
   fileProblem,
   refusesFile,
   rowProblem,
+  RUN_TITLE_CHARACTERS,
   withPerson,
   type DraftRow,
 } from "./matching";
@@ -316,7 +317,9 @@ export function IntakeDialog({
   }
 
   async function start() {
+    if (phase === "reading" || phase === "starting" || !metadata) return;
     const latest = drafts.rows();
+    if (latest.length === 0) return;
     const conflicts = batchConflicts(latest);
     const problem = (row: DraftRow) =>
       rowProblem(row, conflicts.get(row.id) ?? null);
@@ -330,10 +333,17 @@ export function IntakeDialog({
       { ...draft, display_name: "-", email: "-", phone: "" },
       syntheticAttestation,
     );
-    if (missing.length > 0 || !shared || !draft.source_description.trim()) {
+    const sourceLength = paragraphLength(draft.source_description);
+    if (missing.length > 0 || !shared || sourceLength === 0) {
       setMessage(
         missing[0]?.message ??
           "Chọn loại nguồn, ghi nhận nguồn và xác nhận đồng ý cho cả lô.",
+      );
+      return;
+    }
+    if (sourceLength > metadata.constraints.source_characters) {
+      setMessage(
+        `Nội dung ghi nhận nguồn tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
       );
       return;
     }
@@ -388,10 +398,15 @@ export function IntakeDialog({
     }
   }
 
-  const busy = phase === "reading" || phase === "starting";
+  const starting = phase === "starting";
+  const busy = phase === "reading" || starting;
 
   return (
-    <CandidateDialog title={`Sàng lọc lô · ${positionTitle}`} onClose={onClose}>
+    <CandidateDialog
+      title={`Sàng lọc lô · ${positionTitle}`}
+      pending={starting}
+      onClose={onClose}
+    >
       <form
         className="grid min-w-0 gap-4"
         aria-label="Sàng lọc lô"
@@ -421,7 +436,7 @@ export function IntakeDialog({
               required
               value={title}
               disabled={titleLocked}
-              maxLength={120}
+              maxLength={RUN_TITLE_CHARACTERS}
               aria-describedby={titleLocked ? titleHintId : undefined}
               onChange={(event) => {
                 setTitle(event.target.value);
@@ -557,7 +572,12 @@ export function IntakeDialog({
         )}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={starting}
+            onClick={onClose}
+          >
             Đóng
           </Button>
           <Button

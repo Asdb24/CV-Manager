@@ -1711,6 +1711,7 @@ test("Item #6: AppShell renders statusLabel when account is null, defaults to si
     role: "Tuyển dụng",
     connection: "Dữ liệu lưu trên máy này",
     notice: null,
+    navGroups: [],
     hasOwnMain: true,
   };
 
@@ -2626,7 +2627,7 @@ test("Round2 Item #1: unconfirmed mandatory password change still notifies when 
     path.join(ROOT, "apps/desktop/src/main.tsx"),
     "utf8",
   );
-  const sessionEffectIdx = mainSource.indexOf("}, [sessionId]);");
+  const sessionEffectIdx = mainSource.indexOf("}, [sessionId, replaceRoute]);");
   const requiredEffectIdx = mainSource.indexOf("}, [passwordChangeRequired]);");
   const mandatoryEffectIdx = mainSource.indexOf("didMandatoryChangeComplete(");
   assert.ok(sessionEffectIdx !== -1 && requiredEffectIdx !== -1);

@@ -47,6 +47,8 @@ SERVER_SETTINGS = {
     "log_error_verbosity": "terse",
 }
 START_SECONDS, STOP_SECONDS = 120, 60
+# How long a client waits for the server to take its connection.
+CONNECT_SECONDS = 10
 # How long a server still replaying its log after an unclean stop is waited for when a start
 # must tell recovery apart from damage (recover-secrets, restore).
 RECOVERY_SECONDS = 3600
@@ -55,21 +57,47 @@ LOG_BYTES = 5 * 1024 * 1024
 RUNNING = 0
 
 
+def _environment(command: list[str]) -> dict[str, str]:
+    """The environment in which `command` means what it says. These tools start `postgres`
+    through cmd.exe, which replaces %NAME% in a path by the variable of that name, quoted or
+    not, and leaves a name it does not know: so the names the paths spell are left out."""
+    line = " ".join(command).upper()
+    return {k: v for k, v in os.environ.items() if f"%{k.upper()}%" not in line}
+
+
 def _run(layout: Layout, tool: str, arguments: list[str], failure: str) -> None:
     # The long-lived server inherits pg_ctl's handles, so output goes to a file: a pipe would
     # keep its reader waiting until the server exits.
     command = [ansi_safe(layout.tool(tool)), *arguments]
-    with (layout.logs / f"{tool}.log").open("w", encoding="utf-8") as output:
+    try:
+        output = (layout.logs / f"{tool}.log").open("w", encoding="utf-8")
+    except OSError:
+        raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
+    try:
         result = subprocess.run(  # noqa: S603 - a program of this installation, no shell
             command,
             check=False,
             stdin=subprocess.DEVNULL,
             stdout=output,
             stderr=subprocess.STDOUT,
+            env=_environment(command),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
+    except OSError:
+        raise StandaloneError(failure) from None
+    finally:
+        output.close()
     if result.returncode != 0:
         raise StandaloneError(failure)
+
+
+def forget_client_settings() -> None:
+    """Drop the PG* variables of the Windows account from this process, and so from every
+    program it starts. libpq (psycopg, pg_dump, pg_restore) takes from them each setting a
+    caller does not give, and what the account set for another PostgreSQL (PGSSLMODE,
+    PGSERVICE, PGOPTIONS, PGCLIENTENCODING...) is wrong for this one."""
+    for name in [name for name in os.environ if name.upper().startswith("PG")]:
+        del os.environ[name]
 
 
 def initialized(layout: Layout) -> bool:
@@ -128,6 +156,11 @@ def initialize(layout: Layout, password: str) -> None:
         secret.unlink(missing_ok=True)
 
 
+def _pid_lines(layout: Layout) -> list[str]:
+    """postmaster.pid by lines: the data folder in the ANSI code page, all else ASCII."""
+    return (layout.cluster / "postmaster.pid").read_text(encoding="mbcs").splitlines()
+
+
 def running_port(layout: Layout) -> int | None:
     """The port of this cluster's server when one is running, from its own pid file."""
     status = subprocess.run(  # noqa: S603
@@ -141,7 +174,7 @@ def running_port(layout: Layout) -> int | None:
     if status.returncode != RUNNING:
         return None
     try:
-        lines = (layout.cluster / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+        lines = _pid_lines(layout)
         return int(lines[3])
     except (OSError, ValueError, IndexError):
         raise StandaloneError("CLUSTER_STATE_UNREADABLE") from None
@@ -184,7 +217,7 @@ def _ready(layout: Layout) -> bool:
     """Whether the running server accepts connections: the status line of postmaster.pid
     says "ready" (it says "starting" while the log is replayed)."""
     try:
-        lines = (layout.cluster / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+        lines = _pid_lines(layout)
     except OSError:
         return False
     return len(lines) > 7 and lines[7].strip() == "ready"
@@ -234,7 +267,7 @@ def connect(
             dbname=database,
             user=user,
             password=password,
-            connect_timeout=10,
+            connect_timeout=CONNECT_SECONDS,
             # Never answer a server on this port that asks for the password in clear.
             require_auth="scram-sha-256",
             autocommit=True,

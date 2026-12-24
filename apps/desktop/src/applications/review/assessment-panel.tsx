@@ -12,6 +12,7 @@ import {
 import { TooltipProvider } from "@cv/ui/components/ui/tooltip";
 import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
+import { useRegisterUnsavedDraft } from "../../unsaved-guard";
 import { AiQuoteViewer, AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
 import { citingFacts, unreviewedText } from "./draft";
@@ -216,7 +217,6 @@ export function AssessmentPanel({
   integrityCount = 0,
   openIntegrity = 0,
   shownFacts = null,
-  onDirtyChange,
 }: {
   session: MemorySessionState;
   applicationId: string;
@@ -235,12 +235,11 @@ export function AssessmentPanel({
   openIntegrity?: number;
   /** How many facts the "Dữ kiện" tab lists (the CV the host shows); null: unknown. */
   shownFacts?: number | null;
-  /** Notifies the host screen when the manual scoring draft has unsaved changes. */
-  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
   const editable = canWrite && !!context && !context.archived;
+  useRegisterUnsavedDraft(review.dirty);
   const ai = useAiProposal({
     session,
     repository: review.repository,
@@ -248,22 +247,17 @@ export function AssessmentPanel({
     context,
     editable,
   });
-  const [tab, setTab] = useState<Tab>("score");
+  const [chosenTab, setTab] = useState<Tab>("score");
   const factsPanel = useRef<HTMLDivElement>(null);
   const integrityPanel = useRef<HTMLDivElement>(null);
   const inner = deeper(headingLevel);
   const hasIntegrity = !!integrity;
-
-  useEffect(() => {
-    onDirtyChange?.(review.dirty);
-  }, [onDirtyChange, review.dirty]);
-  // The draft goes with this panel, so nothing is left to warn about.
-  useEffect(
-    () => () => {
-      onDirtyChange?.(false);
-    },
-    [onDirtyChange],
-  );
+  // The host takes the CV's tabs away with the CV; the scoring tab is always there.
+  const tab =
+    (chosenTab === "facts" && !facts) ||
+    (chosenTab === "integrity" && !integrity)
+      ? "score"
+      : chosenTab;
 
   useEffect(() => {
     if (openIntegrity === 0 || !hasIntegrity) return;

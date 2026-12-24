@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type RefObject } from "react";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import type {
   Bounds,
@@ -26,10 +26,12 @@ export function IntervalAuthor({
   onAdd,
   disabled,
   decimalCharacters,
+  lowerInputRef,
 }: {
   onAdd: (value: PolicyInterval) => void;
   disabled: boolean;
   decimalCharacters: number;
+  lowerInputRef?: RefObject<HTMLInputElement | null> | undefined;
 }) {
   const idPrefix = useId();
   const [lower, setLower] = useState("");
@@ -57,6 +59,7 @@ export function IntervalAuthor({
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-lower`}>Cận dưới chính xác</Label>
           <Input
+            ref={lowerInputRef}
             id={`${idPrefix}-lower`}
             value={lower}
             maxLength={decimalCharacters}
@@ -555,11 +558,13 @@ export function PolicyIntervalRow({
   index,
   disabled,
   onRemove,
+  removeRef,
 }: {
   interval: PolicyInterval;
   index: number;
   disabled: boolean;
   onRemove: () => void;
+  removeRef?: ((node: HTMLButtonElement | null) => void) | undefined;
 }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-sm">
@@ -572,6 +577,7 @@ export function PolicyIntervalRow({
         : {recommendationLabel(interval.recommendation)}
       </span>
       <Button
+        ref={removeRef}
         type="button"
         variant="outline"
         size="sm"

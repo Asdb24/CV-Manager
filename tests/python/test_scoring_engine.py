@@ -5,12 +5,18 @@ from __future__ import annotations
 import random
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
+from cv_api.app import create_app
+from cv_foundation.assessment_contracts import EVIDENCE_PER_CRITERION_MAX, RatingInput
 from cv_foundation.rubric_contracts import RubricDefinition
 from cv_foundation.scoring import PRECEDENCE, ScoringError, known_criteria, score
+from cv_foundation.settings import Component, Profile, load_settings
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 POLICY: dict[str, Any] = {
     "intervals": [
@@ -386,3 +392,76 @@ def test_score_is_unchanged_by_the_shared_checks() -> None:
         if not known.unknown:
             # With nothing Unknown the mean on the known criteria is the exact total.
             assert known.exact_mean == result.exact_total
+
+
+def test_rating_input_enforces_evidence_per_criterion_max() -> None:
+    accepted = RatingInput.model_validate(
+        {
+            "criterion_key": "practice",
+            "level": 4,
+            "evidence_confirmed": True,
+            "evidence": [str(uuid4()) for _ in range(EVIDENCE_PER_CRITERION_MAX)],
+        }
+    )
+    assert len(accepted.evidence) == EVIDENCE_PER_CRITERION_MAX
+
+    with pytest.raises(ValidationError) as exc_info:
+        RatingInput.model_validate(
+            {
+                "criterion_key": "practice",
+                "level": 4,
+                "evidence_confirmed": True,
+                "evidence": [str(uuid4()) for _ in range(EVIDENCE_PER_CRITERION_MAX + 1)],
+            }
+        )
+    assert any(
+        err["type"] == "too_long" and err["loc"] == ("evidence",) for err in exc_info.value.errors()
+    )
+
+
+def test_write_assessment_422_explains_evidence_limit() -> None:
+    root = Path(__file__).resolve().parents[2]
+    config = load_settings(root / "infra/config/test.json", Profile.TEST, Component.API)
+    cited = [str(uuid4()) for _ in range(EVIDENCE_PER_CRITERION_MAX + 1)]
+    expected_message = (
+        f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} dữ kiện làm căn cứ."
+    )
+    with TestClient(create_app(config)) as client:
+        response = client.post(
+            f"/staff/v1/applications/{uuid4()}/assessments",
+            headers={
+                "Authorization": "Bearer synthetic-untrusted",
+                "Idempotency-Key": str(uuid4()),
+            },
+            json={
+                "expected_revision": 0,
+                "ratings": [
+                    {
+                        "criterion_key": "practice",
+                        "level": 3,
+                        "evidence_confirmed": True,
+                        "evidence": cited,
+                    }
+                ],
+            },
+        )
+        assert response.status_code == 422
+        body = response.json()
+        assert body == {"code": "ASSESSMENT_INPUT_INVALID", "message": expected_message}
+        assert str(EVIDENCE_PER_CRITERION_MAX) in body["message"]
+        assert all(review_id not in response.text for review_id in cited)
+
+        # Unrelated validation errors on writeAssessment keep the generic safe message.
+        other = client.post(
+            f"/staff/v1/applications/{uuid4()}/assessments",
+            headers={
+                "Authorization": "Bearer synthetic-untrusted",
+                "Idempotency-Key": str(uuid4()),
+            },
+            json={
+                "expected_revision": 0,
+                "ratings": [{"criterion_key": "practice", "level": 6}],
+            },
+        )
+        assert other.status_code == 422
+        assert other.json()["code"] == "INPUT_INVALID"

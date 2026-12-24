@@ -95,10 +95,12 @@ ngoài đó:
 **Đường dẫn có dấu.** Đã đo trên PostgreSQL 18.6 ở máy này (code page 1252): `initdb` nhận đối số
 qua code page ANSI, nên một thư mục tên "Người dùng" đến tay nó thành "Ng??i d?ng" và hỏng; một
 `initdb.exe` nằm trong thư mục có dấu không tìm thấy `postgres.exe` cạnh nó. Cả hai chạy được qua
-tên ngắn 8.3 (ASCII). Python và `llama-server` dùng API Unicode nên không bị. Vì vậy mọi đường dẫn
-đưa cho chương trình PostgreSQL đi qua `ansi.ansi_safe`. Khi ổ đĩa tắt tên 8.3 thì `prepare` báo
-`PATH_NOT_SUPPORTED_BY_POSTGRESQL`; phương án dự phòng (đặt cụm và một bản `pgsql` dưới một gốc
-ASCII riêng theo SID người dùng, khóa ACL) là việc của PR vỏ.
+tên ngắn 8.3 (ASCII), và chạy được với tên mà code page chứa đủ (đo với "Hà" ngày 23/12/2026).
+Python và `llama-server` dùng API Unicode nên không bị. Vì vậy mọi đường dẫn đưa cho chương trình
+PostgreSQL đi qua `ansi.ansi_safe`; không có tên nào dùng được thì `prepare` báo
+`PATH_NOT_SUPPORTED_BY_POSTGRESQL`. Ổ đĩa ngoài ổ hệ thống thường không có tên 8.3, mà trang chọn
+thư mục của bộ cài luôn nối thêm tên sản phẩm có dấu, nên `installer-hooks.nsh` kiểm cùng quy tắc
+đó và cài vào thư mục `CV Manager` ở cùng chỗ khi tên kia không dùng được.
 
 ## 4. Vòng đời
 

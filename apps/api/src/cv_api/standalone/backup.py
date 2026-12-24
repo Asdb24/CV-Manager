@@ -27,9 +27,10 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import ExitStack, contextmanager
 from ctypes import wintypes
 from dataclasses import dataclass
@@ -41,16 +42,25 @@ from uuid import UUID
 import psycopg
 from alembic.script import ScriptDirectory
 from cv_foundation.document_storage import LocalFileStorage, StorageError
-from cv_foundation.settings import Component, Profile, Settings, load_settings
+from cv_foundation.settings import Settings
 from cv_foundation.windows_privacy import private, protect_directory
 
-from cv_api.standalone import cluster, installation, journal, ports, secrets, startup, upgrade
+from cv_api.standalone import (
+    cluster,
+    installation,
+    journal,
+    ports,
+    runtime,
+    secrets,
+    startup,
+    upgrade,
+)
 from cv_api.standalone.ansi import ansi_safe
-from cv_api.standalone.errors import StandaloneError
+from cv_api.standalone.errors import StandaloneError, no_room
 from cv_api.standalone.events import checkpoint, report
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import ENGLISH, tool_log
+from cv_api.standalone.tool_log import tool_environment, tool_log
 
 FORMAT = "cv-manager-backup/1"
 PREFIX = "cv-backup-"
@@ -185,24 +195,20 @@ def stored_revision(connection: Connection) -> str | None:
     return str(row[0]) if row and row[0] is not None else None
 
 
-def settings_of(layout: Layout) -> Settings:
-    try:
-        return load_settings(layout.api_configuration, Profile.STANDALONE, Component.API)
-    except (OSError, ValueError):
-        raise StandaloneError("NOT_PREPARED") from None
-
-
-def open_store(settings: Settings, seconds: float = STORE_WAIT_SECONDS) -> LocalFileStorage:
+def open_store(
+    settings: Settings, seconds: float = STORE_WAIT_SECONDS, *, root: Path | None = None
+) -> LocalFileStorage:
     """The document store as the API opens it. While the running application's maintenance
     holds it, opening is tried again for up to `seconds`."""
-    policy, root = settings.dependencies.document_storage, settings.dependencies.document_root
-    if policy is None or root is None:
+    policy = settings.dependencies.document_storage
+    target = settings.dependencies.document_root if root is None else root
+    if policy is None or target is None:
         raise StandaloneError("CONFIGURATION_INVALID")
     deadline, pause = time.monotonic() + seconds, 0.2
     while True:
         try:
             return LocalFileStorage(
-                Path(root),
+                Path(target),
                 settings.realm_key,
                 max_bytes=settings.resources.max_pdf_bytes,
                 staging_capacity_bytes=policy.staging_capacity_bytes,
@@ -242,18 +248,41 @@ def _fields(value: object, names: set[str]) -> dict[str, Any]:
     return value
 
 
+def _dir_exists(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _read_error(folder: Path, error: OSError) -> StandaloneError:
+    if isinstance(error, IsADirectoryError):
+        return StandaloneError("BACKUP_DAMAGED")
+    if isinstance(error, FileNotFoundError) and _dir_exists(folder):
+        return StandaloneError("BACKUP_DAMAGED")
+    return StandaloneError("BACKUP_SOURCE_UNREADABLE")
+
+
 def read_manifest(folder: Path) -> Manifest:
     """BACKUP_NOT_FOUND without a manifest, BACKUP_UNSUPPORTED_FORMAT for another format,
-    BACKUP_DAMAGED for anything else that is not exactly a manifest of this format."""
+    BACKUP_SOURCE_UNREADABLE when the drive cannot be read, BACKUP_DAMAGED for anything else
+    that is not exactly a manifest of this format."""
     path = folder / MANIFEST
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
         raise StandaloneError("BACKUP_NOT_FOUND") from None
-    except OSError:
-        if not folder.is_dir():
-            raise StandaloneError("BACKUP_NOT_FOUND") from None
+    except IsADirectoryError:
         raise StandaloneError("BACKUP_DAMAGED") from None
+    except OSError:
+        try:
+            if not folder.is_dir():
+                raise StandaloneError("BACKUP_NOT_FOUND") from None
+            if path.is_dir():
+                raise StandaloneError("BACKUP_DAMAGED") from None
+        except OSError:
+            pass
+        raise StandaloneError("BACKUP_SOURCE_UNREADABLE") from None
     try:
         value = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
@@ -346,18 +375,19 @@ def check_sizes(manifest: Manifest) -> None:
     ]
     try:
         for path, size in expected:
-            if not path.is_file() or path.stat().st_size != size:
+            info = path.stat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size != size:
                 raise StandaloneError("BACKUP_DAMAGED")
-    except OSError:
-        raise StandaloneError("BACKUP_DAMAGED") from None
+    except OSError as error:
+        raise _read_error(manifest.folder, error) from None
 
 
 def journal_copy(manifest: Manifest) -> tuple[journal.Record, ...]:
     """The records of the backup's journal copy; every line must be exactly one."""
     try:
         data = (manifest.folder / JOURNAL_COPY).read_bytes()
-    except OSError:
-        raise StandaloneError("BACKUP_DAMAGED") from None
+    except OSError as error:
+        raise _read_error(manifest.folder, error) from None
     lines = data.split(b"\n")
     if lines.pop() != b"":
         raise StandaloneError("BACKUP_DAMAGED")
@@ -382,8 +412,8 @@ def verify(manifest: Manifest, *, progress: bool = False) -> tuple[journal.Recor
         try:
             if digest(path) != (size, sha256):
                 raise StandaloneError("BACKUP_DAMAGED")
-        except OSError:
-            raise StandaloneError("BACKUP_DAMAGED") from None
+        except OSError as error:
+            raise _read_error(manifest.folder, error) from None
         if progress:
             report("verify", done, len(expected))
     return journal_copy(manifest)
@@ -408,8 +438,8 @@ def _destination(layout: Layout, destination: Path | None) -> Path:
     try:
         probe.write_bytes(b"")
         probe.unlink()
-    except OSError:
-        raise StandaloneError("BACKUP_DESTINATION_INVALID") from None
+    except OSError as error:
+        raise _write_failed(error) from None
     return target
 
 
@@ -506,23 +536,8 @@ def _one(connection: Connection, query: str) -> object:
     return row[0]
 
 
-def _environment(password: str) -> dict[str, str]:
-    # Never on the command line, where other programs of this user could read it.
-    return {
-        **os.environ,
-        **ENGLISH,
-        "PGPASSWORD": password,
-        "PGREQUIREAUTH": "scram-sha-256",
-        "PGCONNECT_TIMEOUT": "10",
-    }
-
-
 def _write_failed(error: OSError) -> StandaloneError:
-    return StandaloneError(
-        "BACKUP_NO_ROOM"
-        if getattr(error, "winerror", None) in (39, 112)
-        else "BACKUP_DESTINATION_INVALID"
-    )
+    return StandaloneError("BACKUP_NO_ROOM" if no_room(error) else "BACKUP_DESTINATION_INVALID")
 
 
 def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path) -> tuple[int, str]:
@@ -548,7 +563,7 @@ def _dump(layout: Layout, port: int, password: str, snapshot: str, target: Path)
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=log,
-            env=_environment(password),
+            env=tool_environment(password),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         stream = process.stdout
@@ -582,6 +597,7 @@ def listable(layout: Layout, archive: Path) -> bool:
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=log,
+            env=tool_environment(),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         sink = process.stdin
@@ -707,7 +723,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
         _sweep(target)
         report("journal")
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
-        store = open_store(settings_of(layout))
+        store = open_store(runtime.settings_of(layout))
         created = datetime.now(UTC)
         final = _final_name(target, created)
         partial = final.with_name(final.name + PARTIAL)
@@ -722,8 +738,8 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
             try:
                 partial.mkdir()
                 (partial / MARKER).write_bytes(b"")
-            except OSError:
-                raise StandaloneError("BACKUP_DESTINATION_INVALID") from None
+            except OSError as error:
+                raise _write_failed(error) from None
             try:
                 return _fill(
                     layout,
@@ -913,11 +929,12 @@ def _fill(
 # Looking at backups (the Settings panel's list).
 
 
-def _changes_after(records: tuple[journal.Record, ...], created: datetime) -> dict[str, int]:
+def _changes_after(
+    live: Iterable[journal.Record], copied: Iterable[journal.Record]
+) -> dict[str, int]:
     counts = dict.fromkeys(journal.KINDS, 0)
-    for record in records:
-        if record.at > created:
-            counts[record.kind] += 1
+    for record in journal.missing(live, copied):
+        counts[record.kind] += 1
     return counts
 
 
@@ -936,17 +953,91 @@ def _current_instance(layout: Layout) -> UUID | None:
     return UUID(str(row[0])) if row else None
 
 
-def _candidates(folder: Path) -> list[Path]:
-    if (folder / MANIFEST).exists():
-        return [folder]
+def _current_storage_binding(layout: Layout) -> str | None:
+    """This installation's document store identity; None when the store does not
+    exist yet or cannot be read."""
     try:
-        return sorted(
-            path
-            for path in folder.glob(PREFIX + "*")
-            if path.is_dir() and not path.name.endswith(PARTIAL) and (path / MANIFEST).exists()
-        )
+        settings = runtime.settings_of(layout)
+        if not LocalFileStorage.made_at(layout.documents, settings.realm_key):
+            return None
+        return open_store(settings, root=layout.documents).root_binding()
+    except (StandaloneError, OSError):
+        return None
+
+
+@dataclass(frozen=True)
+class Place:
+    known: frozenset[str]
+    head: str
+    instance_id: UUID | None
+    storage_binding: str | None
+
+
+def current_place(layout: Layout) -> Place:
+    known, head = revisions(layout)
+    return Place(known, head, _current_instance(layout), _current_storage_binding(layout))
+
+
+def compatibility(
+    schema: str,
+    postgresql_major: str,
+    instance_id: UUID | None,
+    storage_binding: str | None,
+    place: Place,
+) -> str:
+    if schema not in place.known:
+        return "newer"
+    if postgresql_major != cluster.MAJOR:
+        return "unsupported"
+    if (
+        place.instance_id is not None
+        and instance_id is not None
+        and instance_id != place.instance_id
+    ):
+        return "other_installation"
+    if (
+        place.storage_binding is not None
+        and storage_binding is not None
+        and storage_binding != place.storage_binding
+    ):
+        return "other_installation"
+    return "same" if schema == place.head else "older"
+
+
+def require_compatible(
+    schema: str,
+    postgresql_major: str,
+    instance_id: UUID | None,
+    storage_binding: str | None,
+    place: Place,
+) -> str:
+    verdict = compatibility(schema, postgresql_major, instance_id, storage_binding, place)
+    if verdict == "newer":
+        raise StandaloneError("BACKUP_NEWER_THAN_APPLICATION")
+    if verdict == "unsupported":
+        raise StandaloneError("CLUSTER_VERSION_UNSUPPORTED")
+    if verdict == "other_installation":
+        raise StandaloneError("BACKUP_FROM_OTHER_INSTALLATION")
+    return verdict
+
+
+def _is_backup(path: Path) -> bool:
+    name = path.name.lower()
+    return (
+        name.startswith(PREFIX)
+        and not name.endswith(PARTIAL)
+        and path.is_dir()
+        and (path / MANIFEST).exists()
+    )
+
+
+def _candidates(folder: Path) -> list[Path]:
+    try:
+        if (folder / MANIFEST).exists():
+            return [folder]
+        return sorted(path for path in folder.iterdir() if _is_backup(path))
     except OSError:
-        return []
+        raise StandaloneError("BACKUP_SOURCE_UNREADABLE") from None
 
 
 def inspect(
@@ -954,33 +1045,45 @@ def inspect(
 ) -> dict[str, Any]:
     """The backups in `folder` (a backup folder or a folder holding several), what restoring
     each would mean here, and with `pre_upgrade` the copy made before the last upgrade."""
-    known, head = revisions(layout)
     result: dict[str, Any] = {"backups": []}
     if folder is not None:
-        if not folder.is_dir():
+        try:
+            info = folder.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            raise StandaloneError("BACKUP_NOT_FOUND") from None
+        except OSError:
+            raise StandaloneError("BACKUP_SOURCE_UNREADABLE") from None
+        if not stat.S_ISDIR(info.st_mode):
             raise StandaloneError("BACKUP_NOT_FOUND")
-        instance = _current_instance(layout)
+        place = current_place(layout)
+        head = place.head
         live = journal.read(layout).records
         for candidate in _candidates(folder):
             item: dict[str, Any] = {"folder": str(candidate)}
             try:
                 manifest = read_manifest(candidate)
                 if check:
-                    verify(manifest)
+                    copied = verify(manifest)
                 else:
                     check_sizes(manifest)
+                    copied = journal_copy(manifest)
             except StandaloneError as error:
+                if error.code == "BACKUP_SOURCE_UNREADABLE":
+                    raise
+                if error.code == "BACKUP_NOT_FOUND" and not _dir_exists(folder):
+                    raise StandaloneError("BACKUP_SOURCE_UNREADABLE") from None
                 item["compatible"] = (
                     "unsupported" if error.code == "BACKUP_UNSUPPORTED_FORMAT" else "damaged"
                 )
                 result["backups"].append(item)
                 continue
-            if manifest.schema not in known:
-                compatible = "newer"
-            elif instance is not None and instance != manifest.instance_id:
-                compatible = "other_installation"
-            else:
-                compatible = "same" if manifest.schema == head else "older"
+            compatible = compatibility(
+                manifest.schema,
+                manifest.postgresql_major,
+                manifest.instance_id,
+                manifest.storage_binding,
+                place,
+            )
             try:
                 protected = private(candidate)
             except OSError:
@@ -991,10 +1094,12 @@ def inspect(
                 compatible=compatible,
                 documents=len(manifest.documents),
                 bytes=manifest.dump_bytes + manifest.documents_bytes + manifest.journal_bytes,
-                changes_after=_changes_after(live, manifest.created),
+                changes_after=_changes_after(live, copied),
                 protected=protected,
             )
             result["backups"].append(item)
+    else:
+        _, head = revisions(layout)
     if pre_upgrade:
         facts = upgrade.read(layout)
         result["pre_upgrade"] = (

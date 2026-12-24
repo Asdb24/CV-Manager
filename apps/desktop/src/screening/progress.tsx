@@ -12,6 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import { blindAlias } from "../applications/blind";
+import { useBlindScoring } from "../applications/review/blind-pane";
+import { midSentence } from "../format";
 import {
   intakeSteps,
   parked,
@@ -40,7 +43,7 @@ function statusText(row: IntakeRow): string {
     case "done":
       return "Xong";
     case "running":
-      return `Đang ${stepLabels[row.step].toLocaleLowerCase("vi")}…`;
+      return `Đang ${midSentence(stepLabels[row.step])}…`;
     case "failed":
       return row.failure?.message ?? "Chưa xong";
     case "waiting":
@@ -48,7 +51,7 @@ function statusText(row: IntakeRow): string {
         return "Chờ lượt AI cũ của hồ sơ này chạy xong, các CV khác vẫn tiếp tục";
       }
       return row.failure === null && row.step !== "candidate"
-        ? `Chờ ${stepLabels[row.step].toLocaleLowerCase("vi")}`
+        ? `Chờ ${midSentence(stepLabels[row.step])}`
         : "Đang chờ";
   }
 }
@@ -117,6 +120,7 @@ export function IntakeProgress({
   /** The AI queue order line (queue-note.ts), above the table; null when off. */
   note: string | null;
 }) {
+  const blindOn = useBlindScoring();
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
   const failed = rows.filter((row) => rowState(row) === "failed").length;
@@ -178,16 +182,24 @@ export function IntakeProgress({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const state = rowState(row);
+            const fileLabel = blindOn
+              ? `Tệp CV #${String(index + 1)} (đã ẩn tên tệp)`
+              : row.file.name;
+            const candidateLabel = blindOn
+              ? row.applicationId
+                ? blindAlias(row.applicationId)
+                : `Hồ sơ đang nạp #${String(index + 1)}`
+              : row.person.display_name;
             return (
               <TableRow key={row.id}>
                 <TableCell className="px-3 py-2 font-medium text-foreground">
-                  {row.file.name}
+                  {fileLabel}
                 </TableCell>
                 <TableCell className="px-3 py-2">
                   <span className="font-medium text-foreground">
-                    {row.person.display_name}
+                    {candidateLabel}
                   </span>
                   {row.existing && (
                     <small className="block text-xs text-muted-foreground">
@@ -224,15 +236,22 @@ export function IntakeProgress({
                         </Button>
                       )}
                     </div>
-                    {state === "failed" && personEditable(row) && (
-                      <PersonFix
-                        row={row}
-                        onRetry={(person) => {
-                          intakeFor(session, runId)?.edit(row.id, person);
-                          retryIntake(session, runId, row.id);
-                        }}
-                      />
-                    )}
+                    {state === "failed" &&
+                      personEditable(row) &&
+                      (blindOn ? (
+                        <p className="m-0 text-xs text-muted-foreground">
+                          Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ; tắt chấm
+                          ẩn danh để chỉnh sửa họ tên, email hoặc số điện thoại.
+                        </p>
+                      ) : (
+                        <PersonFix
+                          row={row}
+                          onRetry={(person) => {
+                            intakeFor(session, runId)?.edit(row.id, person);
+                            retryIntake(session, runId, row.id);
+                          }}
+                        />
+                      ))}
                   </div>
                 </TableCell>
               </TableRow>

@@ -353,6 +353,29 @@ test("an uncertain reset is retried with the same key and body", () =>
     assert.equal(commands.command, null);
   }));
 
+test("a 408 timeout on account commands stays uncertain and retries with the same key and body", () =>
+  staffServer(async ({ commands, seen, answers }) => {
+    const password = "SYNTHETIC mật khẩu quá hạn";
+    const command = commands.begin({ kind: "reset", base }, password);
+    assert(command);
+    answers.push([408, { code: "REQUEST_TIMEOUT" }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, { kind: "uncertain" });
+    assert.notEqual(command.request, null);
+    answers.push([200, { ...base, revision: 4 }]);
+    await commands.send(command);
+    assert.deepEqual(command.outcome, {
+      kind: "committed",
+      record: { ...base, revision: 4 },
+      revoked: null,
+    });
+    assert.equal(seen.length, 2);
+    assert.equal(seen[1].key, seen[0].key);
+    assert.deepEqual(seen[1].body, seen[0].body);
+    assert.equal(command.request, null);
+    commands.acknowledge(command);
+  }));
+
 test("revoke-all sends no body and reads the count back", () =>
   staffServer(async ({ commands, seen, answers }) => {
     const command = commands.begin({ kind: "revoke-all", base }, "");
@@ -451,6 +474,21 @@ test("an emptied display name is sent as null, a new one normalised", () =>
     );
     assert.equal(seen.length, 2);
   }));
+
+test("the browser accepts the login name rule the server hands to the account form", () => {
+  const contract = JSON.parse(
+    readFileSync(
+      new URL("../contracts/generated/staff.openapi.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const { pattern } =
+    contract.components.schemas.StaffCreate.properties.login_name;
+  // An input's pattern is compiled with "v"; one it cannot compile is silently ignored.
+  const rule = new RegExp(pattern, "v");
+  for (const name of ["nhan-vien.1", "a_b", "0a"]) assert.match(name, rule);
+  for (const name of ["-a", "Nhân", "a b", ""]) assert.doesNotMatch(name, rule);
+});
 
 test("mounted StaffAccounts refreshes on same-scope updateIdentity and clears on logout", async () => {
   const { StaffAccounts } = loadTsxModule(
@@ -1120,6 +1158,968 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
     );
   } finally {
     view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("V19: STAFF_LIMIT refusal explains deactivated accounts count toward the limit and guides reusing one", () => {
+  const { saveRefusalMessage } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const message = saveRefusalMessage(
+    { kind: "create", login: "new.staff", role: "recruiter", displayName: "" },
+    409,
+    "STAFF_LIMIT",
+  );
+  assert.match(message, /tính cả tài khoản đã ngừng/u);
+  assert.match(message, /không xóa tài khoản/u);
+  assert.match(message, /dùng lại/u);
+  assert.match(message, /đổi tên hiển thị/u);
+  assert.match(message, /đặt lại mật khẩu/u);
+  assert.match(message, /kích hoạt lại/u);
+  assert.doesNotMatch(
+    message,
+    /Ngừng kích hoạt tài khoản không dùng trước khi thêm mới/u,
+  );
+});
+
+test("L14: AccountEditorDialog display-name help accurately names where display_name appears", () => {
+  const { AccountEditorDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/editor-dialog.tsx",
+  );
+  const noop = () => {};
+  const view = mount(AccountEditorDialog, {
+    editor: {
+      kind: "create",
+      login: "",
+      role: "recruiter",
+      displayName: "",
+    },
+    access: {
+      identity: {
+        instance_id: randomUUID(),
+        tenant_id: randomUUID(),
+        user_id: randomUUID(),
+        session_id: randomUUID(),
+        login_name: "synthetic-admin",
+        role: "admin",
+        expires_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+      permissions: ["staff.manage"],
+      assignable_roles: [
+        { value: "admin", label: "Quản trị viên" },
+        { value: "recruiter", label: "Tuyển dụng" },
+      ],
+      constraints: {
+        password_min_characters: 15,
+        password_max_characters: 128,
+        login_min_characters: 3,
+        login_max_characters: 64,
+        login_pattern: "^[a-z0-9._-]+$",
+        page_size: 50,
+        staff_limit: 200,
+      },
+    },
+    own: false,
+    locked: false,
+    password: "",
+    visible: false,
+    nameProblem: "",
+    formError: "",
+    conflict: false,
+    confirmedDisable: false,
+    command: null,
+    reading: false,
+    error: "",
+    more: false,
+    latest: undefined,
+    onEditorChange: noop,
+    onPasswordChange: noop,
+    onToggleVisible: noop,
+    onNameProblemChange: noop,
+    onConfirmedDisableChange: noop,
+    onSubmit: noop,
+    onRetryCommand: noop,
+    onReloadList: noop,
+    onLoadMore: noop,
+    onUseLatest: noop,
+    onClose: noop,
+  });
+  try {
+    const text = view.text();
+    assert.equal(
+      text.includes("Tên mọi người thấy trên màn hình"),
+      false,
+      "help text must not falsely claim display_name appears everywhere",
+    );
+    assert.match(text, /nút tài khoản/u);
+    assert.match(text, /Cài đặt/u);
+    assert.match(text, /quản lý tài khoản/u);
+    assert.match(text, /Nhắn cho nhân viên/u);
+    assert.match(text, /tên đăng nhập/u);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("V20: StaffAccounts preserves open dialogs and drafts on transient 503 and blocked toggles, locks buttons when blocked, and clears on 401/403/permission loss", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const { staleRefreshNotice } = loadTsxModule("apps/desktop/src/refresh.ts");
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiterId = randomUUID();
+  let recruiterRevision = 3;
+  let recruiterDisplayName = "Nguyễn Lan";
+  let accessMode = "ok";
+  let accessCalls = 0;
+  const editPosts = [];
+
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      const url = new URL(request.url, "http://127.0.0.1");
+      if (request.method === "GET" && url.pathname === "/auth/v1/session") {
+        response.end(JSON.stringify(identity));
+        return;
+      }
+      if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+        accessCalls += 1;
+        if (accessMode === "503") {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ code: "SERVICE_UNAVAILABLE" }));
+          return;
+        }
+        if (accessMode === "401") {
+          response.statusCode = 401;
+          response.end(JSON.stringify({ code: "AUTH_DENIED" }));
+          return;
+        }
+        if (accessMode === "403") {
+          response.statusCode = 403;
+          response.end(JSON.stringify({ code: "ACCESS_DENIED" }));
+          return;
+        }
+        response.end(
+          JSON.stringify({
+            identity,
+            permissions:
+              accessMode === "no-manage" ? ["company.read"] : ["staff.manage"],
+            assignable_roles: [
+              { value: "admin", label: "Quản trị viên" },
+              { value: "recruiter", label: "Tuyển dụng" },
+            ],
+            constraints: {
+              password_min_characters: 15,
+              password_max_characters: 128,
+              login_min_characters: 3,
+              login_max_characters: 64,
+              login_pattern: "^[a-z0-9._-]+$",
+              page_size: 50,
+              staff_limit: 200,
+            },
+          }),
+        );
+        return;
+      }
+      if (request.method === "GET" && url.pathname === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiterId,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: recruiterRevision,
+              display_name: recruiterDisplayName,
+            },
+          ]),
+        );
+        return;
+      }
+      if (
+        request.method === "POST" &&
+        url.pathname === `/staff/v1/users/${recruiterId}`
+      ) {
+        const body = text ? JSON.parse(text) : null;
+        editPosts.push(body);
+        recruiterRevision += 1;
+        recruiterDisplayName = body?.display_name ?? null;
+        response.end(
+          JSON.stringify({
+            user_id: recruiterId,
+            login_name: "lan.nguyen",
+            role: body?.role ?? "recruiter",
+            active: body?.active ?? true,
+            revision: recruiterRevision,
+            display_name: recruiterDisplayName,
+          }),
+        );
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-workspace-v20",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-v20-token",
+      identity,
+    }),
+    true,
+  );
+  const view = mount(StaffAccounts, {
+    session,
+    blocked: false,
+    recheckMs: 60_000,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+
+    // Scenario A: Transient 503 on background /staff/v1/access keeps Create dialog and all typed drafts intact.
+    view
+      .find((n) => n.type === "button" && n.text() === "Thêm tài khoản")
+      .props.onClick();
+    await view.flush();
+    const typed = ["hoa.le", "Lê Hoa Nháp", "SYNTHETIC mật khẩu tạo mới 20"];
+    assert.equal(view.findAll((n) => n.type === "input").length, typed.length);
+    for (const [index, value] of typed.entries()) {
+      view
+        .findAll((n) => n.type === "input")
+        [index].props.onChange({ target: { value } });
+      await view.flush();
+    }
+
+    accessMode = "503";
+    const callsBefore503 = accessCalls;
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() => view.text().includes(staleRefreshNotice));
+    assert.ok(accessCalls > callsBefore503);
+    assert.ok(
+      view.find((n) => n.props.role === "dialog"),
+      "Create dialog must stay open after transient 503",
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "transient 503 must not replace screen with error alert",
+    );
+    const keptCreateInputs = view.findAll((n) => n.type === "input");
+    assert.equal(keptCreateInputs[0].props.value, "hoa.le");
+    assert.equal(keptCreateInputs[1].props.value, "Lê Hoa Nháp");
+    assert.equal(
+      keptCreateInputs[2].props.value,
+      "SYNTHETIC mật khẩu tạo mới 20",
+    );
+    assert.ok(view.text().includes("lan.nguyen"));
+
+    accessMode = "ok";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() => !view.text().includes(staleRefreshNotice));
+    view
+      .find((n) => n.type === "button" && n.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Scenario B1: blocked false -> true -> false keeps open Edit dialog and draft, locks buttons while blocked, then unlocks for submit.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nguyễn Lan Nháp V20" } });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      false,
+    );
+
+    view.rerender({ session, blocked: true, recheckMs: 60_000 });
+    await view.flush();
+    assert.ok(
+      view.find((n) => n.props.role === "dialog"),
+      "Edit dialog must stay open when blocked becomes true",
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+      "blocked after load must not wipe screen to error alert",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Nguyễn Lan Nháp V20",
+    );
+    assert.ok(view.text().includes("Chưa xác nhận được phiên"));
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Thêm tài khoản")
+        .props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      ).props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Tải lại danh sách")
+        .props.disabled,
+      true,
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text() === "Đóng").props
+        .disabled,
+      false,
+    );
+    // Attempting to submit while blocked must not send any request.
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.flush();
+    assert.equal(editPosts.length, 0);
+
+    const callsBeforeUnblock = accessCalls;
+    view.rerender({ session, blocked: false, recheckMs: 60_000 });
+    await view.waitFor(
+      () =>
+        accessCalls > callsBeforeUnblock &&
+        view.find((n) => n.type === "button" && n.props.type === "submit")
+          ?.props.disabled === false,
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "Nguyễn Lan Nháp V20",
+    );
+    view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "dialog") === null &&
+        view.text().includes("Đã cập nhật tài khoản."),
+    );
+    assert.equal(editPosts.length, 1);
+    assert.equal(editPosts[0].display_name, "Nguyễn Lan Nháp V20");
+
+    // Scenario B2 + C1: ResetDialog keeps typed passwords across blocked toggle, then 403 closes dialog and clears screen.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          typeof n.props["aria-label"] === "string" &&
+          n.props["aria-label"].startsWith("Đặt lại mật khẩu cho "),
+      )
+      .props.onClick();
+    await view.flush();
+    const resetInputs = view.findAll((n) => n.type === "input");
+    resetInputs[0].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu giữ V20" },
+    });
+    resetInputs[1].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu giữ V20" },
+    });
+    await view.flush();
+
+    view.rerender({ session, blocked: true, recheckMs: 60_000 });
+    await view.flush();
+    assert.ok(view.find((n) => n.props.role === "dialog"));
+    assert.equal(
+      view.findAll((n) => n.type === "input")[0].props.value,
+      "SYNTHETIC mật khẩu giữ V20",
+    );
+    assert.equal(
+      view.findAll((n) => n.type === "input")[1].props.value,
+      "SYNTHETIC mật khẩu giữ V20",
+    );
+    assert.equal(
+      view.find((n) => n.type === "button" && n.props.type === "submit").props
+        .disabled,
+      true,
+    );
+
+    const callsBeforeUnblock2 = accessCalls;
+    view.rerender({ session, blocked: false, recheckMs: 60_000 });
+    await view.waitFor(
+      () =>
+        accessCalls > callsBeforeUnblock2 &&
+        view.find((n) => n.type === "button" && n.props.type === "submit")
+          ?.props.disabled === false,
+    );
+
+    accessMode = "403";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+      "403 authority loss must close open ResetDialog",
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+      "403 authority loss must clear account table",
+    );
+
+    // Scenario C2: 401 authority loss closes open Edit dialog and clears screen.
+    accessMode = "ok";
+    view
+      .find((n) => n.type === "button" && n.text() === "Kiểm tra lại quyền")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nháp trước 401" } });
+    await view.flush();
+
+    accessMode = "401";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+
+    // Scenario C3: 200 without staff.manage closes open Edit dialog and switches to denied view.
+    // 401 cleared MemorySessionState, so re-accept the session before testing permission loss.
+    accessMode = "ok";
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-v20-token-2",
+        identity,
+      }),
+      true,
+    );
+    view
+      .find((n) => n.type === "button" && n.text() === "Kiểm tra lại quyền")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("lan.nguyen"));
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Chỉnh sửa tài khoản lan.nguyen",
+      )
+      .props.onClick();
+    await view.flush();
+    view
+      .findAll((n) => n.type === "input")[1]
+      .props.onChange({ target: { value: "Nháp trước thu quyền" } });
+    await view.flush();
+
+    accessMode = "no-manage";
+    globalThis.window.dispatchEvent({ type: "focus" });
+    await view.waitFor(() =>
+      view.text().includes("Bạn chưa có quyền quản lý tài khoản nhân viên"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      view.find((n) => n.type === "tbody"),
+      null,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("R22: StaffAccounts reloads users after blocked interrupts initial fetch or after 503 without wiping list error", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+    password_change_required: false,
+  };
+  const recruiterId = randomUUID();
+  let usersMode = "ok";
+  let usersCalls = 0;
+  let holdUsers = null;
+
+  const server = createServer((request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    const url = new URL(request.url, "http://127.0.0.1");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity,
+          permissions: ["staff.manage"],
+          assignable_roles: [
+            { value: "admin", label: "Quản trị viên" },
+            { value: "recruiter", label: "Tuyển dụng" },
+          ],
+          constraints: {
+            password_min_characters: 15,
+            password_max_characters: 128,
+            login_min_characters: 3,
+            login_max_characters: 64,
+            login_pattern: "^[a-z0-9._-]+$",
+            page_size: 50,
+            staff_limit: 200,
+          },
+        }),
+      );
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/users") {
+      usersCalls += 1;
+      const sendUsers = () => {
+        if (response.destroyed || response.writableEnded) return;
+        if (usersMode === "503") {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ code: "SERVICE_UNAVAILABLE" }));
+          return;
+        }
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: identity.login_name,
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị viên",
+            },
+            {
+              user_id: recruiterId,
+              login_name: "lan.nguyen",
+              role: "recruiter",
+              active: true,
+              revision: 3,
+              display_name: "Nguyễn Lan",
+            },
+          ]),
+        );
+      };
+      if (holdUsers) {
+        const gate = holdUsers;
+        holdUsers = null;
+        gate.arrived();
+        gate.promise.then(sendUsers, sendUsers);
+        return;
+      }
+      sendUsers();
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const makeSession = (realmKey) => {
+    const session = new MemorySessionState({
+      instanceId: identity.instance_id,
+      realmKey,
+      mode: "standalone",
+      origin,
+      timeoutMs: 1000,
+    });
+    assert.equal(
+      session.accept(session.ticket(), {
+        token: "synthetic-r22-token",
+        identity,
+      }),
+      true,
+    );
+    return session;
+  };
+
+  try {
+    // Case A: access returns 200, users fetch is aborted by blocked -> unblocking must reload users.
+    {
+      const session = makeSession("synthetic-r22-case-a");
+      let arrivedResolve;
+      const arrived = new Promise((r) => {
+        arrivedResolve = r;
+      });
+      let releaseUsers;
+      const release = new Promise((r) => {
+        releaseUsers = r;
+      });
+      holdUsers = { arrived: arrivedResolve, promise: release };
+      usersMode = "ok";
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await waitWithin(arrived, 2000, "initial /staff/v1/users");
+        await view.flush();
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        releaseUsers();
+        await view.flush();
+        assert.equal(view.text().includes("lan.nguyen"), false);
+
+        const usersBeforeUnblock = usersCalls;
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await view.waitFor(() => view.text().includes("lan.nguyen"));
+        assert.ok(
+          usersCalls > usersBeforeUnblock,
+          "unblocking after an aborted initial list fetch must reload /staff/v1/users",
+        );
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+      } finally {
+        holdUsers = null;
+        releaseUsers?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+
+    // Case B: users returns 503 -> blocked toggle retries /staff/v1/users without access check wiping list error.
+    {
+      const session = makeSession("synthetic-r22-case-b");
+      let releaseRetryUsers;
+      usersMode = "503";
+      holdUsers = null;
+      const view = mount(StaffAccounts, {
+        session,
+        blocked: false,
+        recheckMs: 60_000,
+      });
+      try {
+        await view.waitFor(() =>
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "list load error must stay visible while blocked",
+        );
+
+        let retryArrivedResolve;
+        const retryArrived = new Promise((r) => {
+          retryArrivedResolve = r;
+        });
+        const retryRelease = new Promise((r) => {
+          releaseRetryUsers = r;
+        });
+        holdUsers = { arrived: retryArrivedResolve, promise: retryRelease };
+        const usersBeforeRetry = usersCalls;
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await waitWithin(
+          retryArrived,
+          2000,
+          "retry /staff/v1/users after 503 and unblock",
+        );
+        await view.flush();
+        assert.ok(
+          usersCalls > usersBeforeRetry,
+          "unblocking after a 503 list failure must automatically retry /staff/v1/users",
+        );
+        assert.ok(
+          view.text().includes("Đang tải danh sách tài khoản"),
+          "list reload indicator should be visible while retry is in flight",
+        );
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "access check completing before list load must not wipe the list error banner",
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        releaseRetryUsers();
+        await view.waitFor(
+          () => !view.text().includes("Đang tải danh sách tài khoản"),
+        );
+        assert.ok(
+          view.text().includes("Chưa tải được danh sách tài khoản."),
+          "repeated 503 must keep showing the list load error",
+        );
+        assert.equal(
+          view.text().includes("Trang hiện tại chưa có tài khoản."),
+          false,
+        );
+
+        // Once the server recovers, unblocking reloads rows and clears the error.
+        usersMode = "ok";
+        view.rerender({ session, blocked: true, recheckMs: 60_000 });
+        await view.flush();
+        view.rerender({ session, blocked: false, recheckMs: 60_000 });
+        await view.waitFor(() => view.text().includes("lan.nguyen"));
+        assert.equal(
+          view.find((n) => n.props.role === "alert"),
+          null,
+        );
+      } finally {
+        holdUsers = null;
+        releaseRetryUsers?.();
+        view.unmount();
+        session.clear();
+      }
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne finishes while blocked", async () => {
+  const { SessionsDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/sessions-dialog.tsx",
+  );
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const targetStaff = {
+    user_id: randomUUID(),
+    login_name: "lan.nguyen",
+    display_name: "Nguyễn Lan",
+    role: "recruiter",
+    active: true,
+    revision: 3,
+  };
+  const sessId = randomUUID();
+  let revoked = false;
+  let sessionGetCalls = 0;
+  const revokeBodies = [];
+  let holdRevoke = null;
+
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => {
+      text += chunk;
+    });
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      const url = new URL(request.url, "http://127.0.0.1");
+      if (
+        request.method === "GET" &&
+        url.pathname === `/staff/v1/users/${targetStaff.user_id}/sessions`
+      ) {
+        sessionGetCalls += 1;
+        response.end(
+          JSON.stringify({
+            user_id: targetStaff.user_id,
+            as_of: "2026-12-20T09:00:00Z",
+            sessions: [
+              {
+                session_id: sessId,
+                created_at: "2026-12-20T08:00:00Z",
+                expires_at: "2026-12-20T16:00:00Z",
+                state: revoked ? "ended" : "active",
+                end_reason: revoked ? "revoked" : null,
+                ended_at: revoked ? "2026-12-20T08:30:00Z" : null,
+                current: false,
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      if (request.method === "POST" && url.pathname === "/auth/v1/revoke") {
+        revokeBodies.push(text ? JSON.parse(text) : null);
+        const finishRevoke = () => {
+          if (response.destroyed || response.writableEnded) return;
+          revoked = true;
+          response.statusCode = 200;
+          response.end("{}");
+        };
+        if (holdRevoke) {
+          const gate = holdRevoke;
+          holdRevoke = null;
+          gate.arrived();
+          gate.promise.then(finishRevoke, finishRevoke);
+          return;
+        }
+        finishRevoke();
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-r30-sessions",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), {
+      token: "synthetic-r30-token",
+      identity,
+    }),
+    true,
+  );
+  const noop = () => {};
+  const makeProps = (blocked) => ({
+    session,
+    base: targetStaff,
+    own: false,
+    command: null,
+    blocked,
+    stale: false,
+    reloadToken: 0,
+    notice: null,
+    onRevokeAll: noop,
+    onRetry: noop,
+    onClose: noop,
+  });
+
+  try {
+    let releaseRevoke;
+    const view = mount(SessionsDialog, makeProps(false));
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Đang mở") &&
+          view.text().includes("Thu hồi phiên"),
+      );
+      assert.equal(
+        sessionGetCalls,
+        1,
+        "initial mount must fetch sessions once",
+      );
+
+      let revokeArrivedResolve;
+      const revokeArrived = new Promise((r) => {
+        revokeArrivedResolve = r;
+      });
+      const revokeRelease = new Promise((r) => {
+        releaseRevoke = r;
+      });
+      holdRevoke = { arrived: revokeArrivedResolve, promise: revokeRelease };
+
+      const revokeBtn = view.find(
+        (n) => n.type === "button" && n.text() === "Thu hồi phiên",
+      );
+      assert.ok(revokeBtn);
+      revokeBtn.props.onClick();
+      await waitWithin(revokeArrived, 2000, "in-flight /auth/v1/revoke");
+      assert.deepEqual(revokeBodies, [{ session_id: sessId }]);
+
+      // blocked turns true before POST /auth/v1/revoke finishes, skipping the post-revoke reload.
+      view.rerender(makeProps(true));
+      await view.flush();
+      releaseRevoke();
+      await view.waitFor(() => view.text().includes("Đã thu hồi phiên."));
+      await view.flush();
+      assert.equal(sessionGetCalls, 1);
+
+      // Once blocked clears, SessionsDialog must reload the list and show the revoked state.
+      view.rerender(makeProps(false));
+      await view.waitFor(() =>
+        view.text().includes("Đã kết thúc · Đã thu hồi"),
+      );
+      assert.equal(
+        sessionGetCalls,
+        2,
+        "clearing blocked must reload the session list once",
+      );
+      assert.equal(view.text().includes("Đang mở"), false);
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text() === "Thu hồi phiên"),
+        null,
+      );
+      assert.ok(view.text().includes("Đã thu hồi phiên."));
+    } finally {
+      holdRevoke = null;
+      releaseRevoke?.();
+      view.unmount();
+    }
+
+    // Opening while blocked must defer the read until blocked clears.
+    revoked = false;
+    const getsBeforeBlockedMount = sessionGetCalls;
+    const blockedView = mount(SessionsDialog, makeProps(true));
+    try {
+      await blockedView.flush();
+      assert.equal(sessionGetCalls, getsBeforeBlockedMount);
+      blockedView.rerender(makeProps(false));
+      await blockedView.waitFor(() => blockedView.text().includes("Đang mở"));
+      assert.equal(sessionGetCalls, getsBeforeBlockedMount + 1);
+    } finally {
+      blockedView.unmount();
+    }
+  } finally {
     session.clear();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

@@ -508,19 +508,30 @@ def _note(layout: Layout, **fields: object) -> None:
         pass
 
 
-def _logins_accepted(layout: Layout) -> bool:
+def _start_if_stopped(layout: Layout) -> tuple[int, bool]:
+    """Ensure the cluster is running and return `(port, started)`.
+
+    Started once by the ordinary server, which needs no password: a cluster stopped uncleanly
+    replays its log there and keeps the progress, where single-user mode would start the
+    replay again at every attempt. A cluster that does not start is damaged:
+    CLUSTER_START_FAILED, and the way back is a restore (--accept-unsynced-journal)."""
+    cluster.require_supported(layout)
+    port = cluster.running_port(layout)
+    if port is not None:
+        return port, False
+    port = ports.choose(startup.read_ports(layout).postgres)
+    cluster.start_patiently(layout, port)
+    return port, True
+
+
+def _logins_accepted(layout: Layout, port: int) -> bool:
     """True when both files unseal and the server accepts all three passwords; False when a
-    file is missing or unreadable or a password is refused. Starts the cluster if needed."""
+    file is missing or unreadable or a password is refused."""
     try:
         owner = sealed.owner(layout.secrets)
         runtime = sealed.runtime(layout.secrets)
     except StandaloneError:
         return False
-    cluster.require_supported(layout)
-    port = cluster.running_port(layout)
-    if port is None:
-        port = ports.choose(startup.read_ports(layout).postgres)
-        cluster.start(layout, port)
     try:
         cluster.verify_logins(
             port,
@@ -542,15 +553,17 @@ def recover(layout: Layout) -> dict[str, Any]:
     with startup.owning(layout), startup.serving(layout):
         if not cluster.initialized(layout):
             raise StandaloneError("NOT_PREPARED")
-        if _logins_accepted(layout):
-            raise StandaloneError("SECRETS_READABLE")
-        # Started once by the ordinary server, which needs no password: a cluster stopped
-        # uncleanly replays its log there and keeps the progress, where single-user mode would
-        # start the replay again at every attempt. A cluster that does not start is damaged:
-        # CLUSTER_START_FAILED, and the way back is a restore (--accept-unsynced-journal).
-        if cluster.running_port(layout) is None:
-            cluster.require_supported(layout)
-            cluster.start_patiently(layout, ports.choose(startup.read_ports(layout).postgres))
+        port, started = _start_if_stopped(layout)
+        try:
+            if _logins_accepted(layout, port):
+                raise StandaloneError("SECRETS_READABLE")
+        except BaseException:
+            if started:
+                try:
+                    cluster.stop(layout)
+                except StandaloneError:
+                    pass
+            raise
         cluster.stop(layout)
         if cluster.running_port(layout) is not None:
             raise StandaloneError("CLUSTER_STOP_FAILED")

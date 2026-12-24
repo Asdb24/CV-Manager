@@ -62,10 +62,10 @@ from cv_worker.local_ai.backends import gpu_backends, manifest_provenance
 from cv_worker.local_ai.citations import (
     HIDDEN_KINDS,
     Locator,
+    Span,
     hidden_spans,
     redact_pages,
     redacted_span,
-    unclassified_lines,
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
@@ -85,12 +85,14 @@ from cv_worker.local_ai.supervisor import (
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
+from cv_worker.person_names import NAME_WORDS, labelled_name, name_spans, recorded_names
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.ai_queue_order import GroupKey, Queued, cohort_order
 from cv_api.assessments import Assessments, fail
 from cv_api.authentication import Authentication, AuthenticationError
+from cv_api.page_texts import page_texts, withheld_spans
 
 logger = logging.getLogger(__name__)
 
@@ -238,37 +240,46 @@ def manifest_digest(settings: Settings) -> str:
     return hashlib.sha256(Path(settings.dependencies.model_manifest).read_bytes()).hexdigest()
 
 
-def _pages(extraction: Extraction) -> list[str]:
-    """Page texts by page number (index i holds page i + 1); a page without text is empty."""
-    count = max((page["page"] for page in extraction.pages), default=0)
-    texts = [""] * count
-    for page in extraction.pages:
-        if page["page"] >= 1 and page["state"] == "extracted":
-            texts[page["page"] - 1] = page["text"]
-    return texts
+def candidate_name(
+    value: Callable[[Transaction, str, tuple[Any, ...]], Any], tx: Transaction, application: UUID
+) -> str | None:
+    """The name staff recorded for the application's candidate, read with the caller's `value`."""
+    row = value(tx, "SELECT cv.application_get_v1(%s)", (application,))
+    candidate = value(tx, "SELECT cv.candidate_get_v2(%s)", (row["candidate_id"],))
+    name: str | None = candidate.get("display_name")
+    return name
 
 
-def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator], list[str]] | str:
+def redacted_pages(
+    source: Mapping[str, Any], recorded: str | None
+) -> tuple[Extraction, list[Locator], list[str]] | str:
     """The source's extraction with its page texts redacted as AI 1 is given them, or the code
-    a job fails with. The blind view (cv_api.blind) shows these same pages."""
+    a job fails with. The blind view (cv_api.blind) shows these same pages. `recorded` is the
+    candidate's name as staff recorded it (candidate_name)."""
     if source.get("extraction") is None:
         return CV_TEXT_MISSING
     try:
         extraction = Extraction.model_validate(source["extraction"])
     except ValidationError:
         return CV_TEXT_INVALID
-    texts = _pages(extraction)
+    texts = page_texts(extraction)
     if not any(text.strip() for text in texts):
         return CV_TEXT_MISSING
-    hidden: list[Locator] = hidden_spans(extraction.assertions)
-    coverage = extraction.coverage
-    if coverage.omitted_assertion_lines or coverage.assertion_limit_reached:
-        # Lines the parser withheld were never checked for contact or private text and hold no
-        # assertion. With any withheld, every line without an assertion is hidden, headings too,
-        # and so is the line the assertion limit cut, whose later assertions were dropped.
-        hidden += unclassified_lines(
-            texts, extraction.assertions, limit_reached=coverage.assertion_limit_reached
-        )
+    # The parser hides a labelled name on its own line; the CV may repeat it anywhere. The name
+    # staff recorded is hidden wherever the CV has it, also one that no rule about the opening
+    # lines knows ("John Smith"), except a single word ("An", "Mai"), which is also an ordinary one.
+    names = [labelled_name(texts[0]), *recorded_names(recorded)]
+    hidden: list[Locator] = [
+        *hidden_spans(extraction.assertions),
+        *withheld_spans(extraction, texts),
+        *(
+            Span(page=page, start=start, end=end)
+            for page, text in enumerate(texts, start=1)
+            for name in names
+            if name and len(name.split()) >= NAME_WORDS[0]
+            for start, end in name_spans(text, name)
+        ),
+    ]
     try:
         return extraction, hidden, redact_pages(texts, hidden)
     except ValueError:
@@ -276,9 +287,10 @@ def redacted_pages(source: Mapping[str, Any]) -> tuple[Extraction, list[Locator]
         return CV_TEXT_INVALID
 
 
-def evaluation_input(source: Mapping[str, Any]) -> EvaluationInput | str:
-    """AI 1's input from cv.ai_assessment_source_v1, or the code the job fails with."""
-    redacted = redacted_pages(source)
+def evaluation_input(source: Mapping[str, Any], recorded: str | None) -> EvaluationInput | str:
+    """AI 1's input from cv.ai_assessment_source_v1, or the code the job fails with. `recorded`
+    as in redacted_pages."""
+    redacted = redacted_pages(source, recorded)
     if isinstance(redacted, str):
         return redacted
     extraction, hidden, pages = redacted
@@ -1068,7 +1080,9 @@ class AiAssessments:
                 "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
                 (job.id, self.definition),
             )
-            built = evaluation_input(source)
+            built = evaluation_input(
+                source, candidate_name(self.assessments.value, tx, application)
+            )
             if isinstance(built, str):
                 # Nothing to read: the job is recorded as failed, never left queued.
                 return AiJob.model_validate(

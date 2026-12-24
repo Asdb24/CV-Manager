@@ -5,7 +5,7 @@ before, `prepare` writes one `pg_dump` archive into the data folder's backups di
 
     backups/before-upgrade.dump   custom-format archive of the database as the old version left it
     backups/before-upgrade.json   {"from": revision, "to": revision, "created": ISO time,
-                                   "bytes": size, "sha256": digest}
+                                   "bytes": size, "sha256": digest, "erasures": count}
 
 Only one is kept: the next upgrade replaces it. It is for going back on this computer after an
 upgrade that turned out wrong, and it holds personal data, so it does not stay: it is removed
@@ -35,13 +35,14 @@ from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.secrets import OwnerPasswords
-from cv_api.standalone.tool_log import ENGLISH, tool_log
+from cv_api.standalone.tool_log import tool_environment, tool_log
 
 ARCHIVE, RECORD = "before-upgrade.dump", "before-upgrade.json"
 KEEP = timedelta(days=7)
 # Room kept free besides the archive itself, which is never larger than the database.
 FREE_MARGIN = 64 * 1024 * 1024
 CHUNK = 1024 * 1024
+FENCE_KINDS = ("erasure", "message_deletion", "announcement_deletion")
 
 
 def pending(layout: Layout, port: int, migrator_password: str) -> tuple[str, str] | None:
@@ -64,12 +65,6 @@ def pending(layout: Layout, port: int, migrator_password: str) -> tuple[str, str
 
 
 def _tool(layout: Layout, name: str, arguments: list[str], password: str | None = None) -> bool:
-    environment = {**os.environ, **ENGLISH}
-    if password is not None:
-        # Never on the command line, where other programs of this user could read it.
-        environment.update(
-            PGPASSWORD=password, PGREQUIREAUTH="scram-sha-256", PGCONNECT_TIMEOUT="10"
-        )
     # Only the exit code is used: pg_dump writes to --file and pg_restore's listing is not
     # needed. stderr reaches logs/<name>.log without the server's DETAIL lines (tool_log).
     with tool_log(layout, name) as log:
@@ -79,7 +74,7 @@ def _tool(layout: Layout, name: str, arguments: list[str], password: str | None 
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=log,
-            env=environment,
+            env=tool_environment(password),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
     return result.returncode == 0
@@ -111,6 +106,7 @@ def before_migration(
         protect_directory(folder)
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             row = connection.execute("SELECT pg_database_size(%s)", (cluster.DATABASE,)).fetchone()
+            erasures = erasure_count(connection)
         size = int(str(row[0])) if row else 0
         if shutil.disk_usage(folder).free < size + FREE_MARGIN:
             raise StandaloneError("UPGRADE_BACKUP_NO_ROOM")
@@ -147,6 +143,7 @@ def before_migration(
             "created": (now or datetime.now(UTC)).isoformat(),
             "bytes": archive.stat().st_size,
             "sha256": _digest(archive),
+            "erasures": erasures,
         }
         record.write_text(json.dumps(facts) + "\n", encoding="utf-8")
         # The old record goes first: an archive is only read through a record that names its
@@ -164,26 +161,49 @@ def read(layout: Layout) -> dict[str, Any] | None:
     try:
         facts = json.loads((layout.backups / RECORD).read_text(encoding="utf-8"))
         archive = layout.backups / ARCHIVE
-        if (
-            isinstance(facts, dict)
-            and isinstance(facts.get("from"), str)
-            and isinstance(facts.get("to"), str)
-            and datetime.fromisoformat(facts["created"]).tzinfo is not None
-            and archive.is_file()
-            and archive.stat().st_size == facts.get("bytes")
-        ):
-            return facts
+        if isinstance(facts, dict):
+            erasures: object = facts.get("erasures")
+            if (
+                isinstance(facts.get("from"), str)
+                and isinstance(facts.get("to"), str)
+                and datetime.fromisoformat(facts["created"]).tzinfo is not None
+                and archive.is_file()
+                and archive.stat().st_size == facts.get("bytes")
+                and (erasures is None or (type(erasures) is int and erasures >= 0))
+            ):
+                return facts
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return None
 
 
-def outdated(facts: dict[str, Any] | None, now: datetime, last_erasure: datetime | None) -> bool:
-    """Whether the archive must go: unusable, a week old, or older than an erasure."""
+def outdated(
+    facts: dict[str, Any] | None,
+    now: datetime,
+    last_erasure: datetime | None,
+    erasures: int | None = None,
+) -> bool:
+    """Whether the archive must go: unusable, a week away from creation, or older than an
+    erasure."""
     if facts is None:
         return True
     created = datetime.fromisoformat(facts["created"])
-    return now - created >= KEEP or (last_erasure is not None and last_erasure >= created)
+    if abs(now - created) >= KEEP:
+        return True
+    recorded: object = facts.get("erasures")
+    if type(recorded) is int and erasures is not None:
+        return erasures != recorded
+    return last_erasure is not None and last_erasure >= created
+
+
+def _fence_support(connection: psycopg.Connection[tuple[object, ...]]) -> tuple[bool, bool]:
+    """Whether this database has the privacy fence (0059) and `replayed_at` on requests."""
+    fence = connection.execute(
+        "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
+        "EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='cv.erasure_request'::regclass "
+        "AND attname='replayed_at' AND NOT attisdropped)"
+    ).fetchone()
+    return (bool(fence[0]), bool(fence[1])) if fence else (False, False)
 
 
 def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime | None:
@@ -197,25 +217,43 @@ def last_erasure(connection: psycopg.Connection[tuple[object, ...]]) -> datetime
     An administrator's delete of a message or an announcement (0061) counts too: a payload
     before 0061 cannot read a fence that holds one, so a copy it would be offered must go at
     the first such delete, as after an erasure."""
+    has_fence, has_replayed = _fence_support(connection)
     times = [connection.execute("SELECT max(requested_at) FROM cv.erasure_request").fetchone()]
-    fence = connection.execute(
-        "SELECT to_regclass('cv.privacy_fence') IS NOT NULL,"
-        "EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='cv.erasure_request'::regclass "
-        "AND attname='replayed_at' AND NOT attisdropped)"
-    ).fetchone()
-    if fence and fence[0]:
+    if has_fence:
         times.append(
             connection.execute(
-                "SELECT max(at) FROM cv.privacy_fence WHERE kind IN "
-                "('erasure','message_deletion','announcement_deletion')"
+                "SELECT max(at) FROM cv.privacy_fence WHERE kind = ANY(%s)",
+                (list(FENCE_KINDS),),
             ).fetchone()
         )
-    if fence and fence[1]:
+    if has_replayed:
         times.append(
             connection.execute("SELECT max(replayed_at) FROM cv.erasure_request").fetchone()
         )
     found = [row[0] for row in times if row and isinstance(row[0], datetime)]
     return max(found) if found else None
+
+
+def erasure_count(connection: psycopg.Connection[tuple[object, ...]]) -> int:
+    """How many erasures and fenced message or announcement deletions the database knows.
+
+    Comparing this count against `before-upgrade.json` detects any erasure, replayed erasure,
+    or administrator message or announcement deletion after the copy was made even when the
+    system clock moved backward."""
+    has_fence, has_replayed = _fence_support(connection)
+    counts = [connection.execute("SELECT count(*) FROM cv.erasure_request").fetchone()]
+    if has_fence:
+        counts.append(
+            connection.execute(
+                "SELECT count(*) FROM cv.privacy_fence WHERE kind = ANY(%s)",
+                (list(FENCE_KINDS),),
+            ).fetchone()
+        )
+    if has_replayed:
+        counts.append(
+            connection.execute("SELECT count(replayed_at) FROM cv.erasure_request").fetchone()
+        )
+    return sum(row[0] for row in counts if row and isinstance(row[0], int))
 
 
 def retire(layout: Layout, port: int, owner: OwnerPasswords, now: datetime | None = None) -> bool:
@@ -231,7 +269,8 @@ def retire(layout: Layout, port: int, owner: OwnerPasswords, now: datetime | Non
             return False
         with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
             last = last_erasure(connection)
-        if not outdated(read(layout), now or datetime.now(UTC), last):
+            count = erasure_count(connection)
+        if not outdated(read(layout), now or datetime.now(UTC), last, count):
             return False
         (folder / RECORD).unlink(missing_ok=True)
         (folder / ARCHIVE).unlink(missing_ok=True)

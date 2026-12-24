@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import { staffRoleLabel } from "../format";
+import { AccessNotice } from "./access-notice";
 import type { PendingAccount, StaffAccess, StaffRecord } from "./commands";
 import { staffLabel } from "./view";
 
@@ -99,6 +100,8 @@ export function StaffAccountsCard({
   more,
   reading,
   locked,
+  blocked,
+  stale,
   success,
   error,
   pendingCommand,
@@ -116,6 +119,8 @@ export function StaffAccountsCard({
   more: boolean;
   reading: boolean;
   locked: boolean;
+  blocked: boolean;
+  stale: boolean;
   success: string;
   error: string;
   pendingCommand: PendingAccount | null;
@@ -127,6 +132,8 @@ export function StaffAccountsCard({
   onReload: () => void;
   onLoadMore: () => void;
 }) {
+  const actionsLocked = locked || blocked;
+
   return (
     <Card>
       <CardHeader>
@@ -145,7 +152,7 @@ export function StaffAccountsCard({
           </div>
           <Button
             type="button"
-            disabled={locked || !access.assignable_roles.length}
+            disabled={actionsLocked || !access.assignable_roles.length}
             onClick={onCreate}
           >
             Thêm tài khoản
@@ -154,6 +161,7 @@ export function StaffAccountsCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
+        <AccessNotice blocked={blocked} stale={stale} />
         {success && (
           <p
             role="status"
@@ -187,9 +195,10 @@ export function StaffAccountsCard({
               <Button
                 type="button"
                 variant="outline"
-                aria-disabled={pendingCommand.active}
+                disabled={blocked}
+                aria-disabled={pendingCommand.active || blocked}
                 onClick={() => {
-                  if (!pendingCommand.active) onRetryCommand();
+                  if (!pendingCommand.active && !blocked) onRetryCommand();
                 }}
               >
                 {pendingCommand.active ? "Đang lưu…" : "Thử lại thao tác"}
@@ -251,7 +260,7 @@ export function StaffAccountsCard({
                       variant="ghost"
                       size="sm"
                       aria-label={`Chỉnh sửa tài khoản ${row.login_name}`}
-                      disabled={locked}
+                      disabled={actionsLocked}
                       onClick={() => {
                         onEdit(row);
                       }}
@@ -263,7 +272,7 @@ export function StaffAccountsCard({
                       variant="ghost"
                       size="sm"
                       aria-label={`Xem phiên đăng nhập của ${staffLabel(row)}`}
-                      disabled={locked}
+                      disabled={actionsLocked}
                       onClick={() => {
                         onOpenSessions(row);
                       }}
@@ -276,7 +285,7 @@ export function StaffAccountsCard({
                         variant="ghost"
                         size="sm"
                         aria-label={`Đặt lại mật khẩu cho ${staffLabel(row)}`}
-                        disabled={locked}
+                        disabled={actionsLocked}
                         onClick={() => {
                           onOpenReset(row);
                         }}
@@ -306,7 +315,7 @@ export function StaffAccountsCard({
           <Button
             type="button"
             variant="outline"
-            disabled={reading}
+            disabled={reading || blocked}
             onClick={onReload}
           >
             Tải lại danh sách
@@ -314,7 +323,7 @@ export function StaffAccountsCard({
           <Button
             type="button"
             variant="outline"
-            disabled={!more || reading}
+            disabled={!more || reading || blocked}
             onClick={onLoadMore}
           >
             Tải thêm tài khoản

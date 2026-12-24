@@ -15,11 +15,11 @@ import {
   type CompanyRestoreCommand,
   type StaffAccess,
 } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import type { DesktopAccess } from "./access";
 import { describeRestore } from "../restore-summary";
 import { draftOf, type CompanyDraft } from "./form";
-import { authorityLost, dataRefreshMs } from "../refresh";
+import { authorityLost, DATA_REFRESH_MS } from "../refresh";
 import {
   companyCommands,
   executeCompanyCommand,
@@ -32,13 +32,11 @@ import type { CompanyListQuery } from "./list-view";
 
 export function useCompanyWorkspace({
   session,
-  access,
   selectedId,
   onSelect,
   blocked,
 }: {
   session: MemorySessionState;
-  access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   blocked: boolean;
@@ -319,7 +317,7 @@ export function useCompanyWorkspace({
     };
     const timer = setInterval(() => {
       void refresh();
-    }, dataRefreshMs(access.configuration));
+    }, DATA_REFRESH_MS);
     const focus = () => {
       void refresh();
     };
@@ -336,7 +334,6 @@ export function useCompanyWorkspace({
     blocked,
     selectedId,
     query,
-    access,
     session,
     repository,
     scope,
@@ -524,7 +521,8 @@ export function useCompanyWorkspace({
       if (!isCurrent()) return;
       const failure = companyFailure(error);
       setFormError(failure.record);
-      if (failure.status > 0 && failure.status < 500) setUncertain(false);
+      const unknown = outcomeUnknown(failure.status);
+      if (!unknown) setUncertain(false);
       if (failure.status === 409 && operation.id) {
         const companyId = operation.id;
         try {
@@ -533,8 +531,12 @@ export function useCompanyWorkspace({
             (signal) => repository.get(companyId, signal),
           );
           if (current && isCurrent()) {
-            setConflict(current);
             setCompany(current);
+            if (
+              operation.revision !== null &&
+              current.revision !== operation.revision
+            )
+              setConflict(current);
           }
         } catch (refreshError) {
           if (isCurrent()) setFormError(companyFailure(refreshError).record);
@@ -544,7 +546,7 @@ export function useCompanyWorkspace({
         if (command.current === operation) command.current = null;
         if (remembered.get(operation.target) === operation)
           remembered.delete(operation.target);
-      } else if (failure.status === 0 || failure.status >= 500) {
+      } else if (unknown) {
         setUncertain(true);
       } else {
         command.current = null;
@@ -603,7 +605,7 @@ export function useCompanyWorkspace({
     }
   }
 
-  function reloadRestoreConflict() {
+  function reloadConflict() {
     if (!editor || !conflict) return;
     setEditor({ ...editor, base: conflict });
     setCompany(conflict);
@@ -615,11 +617,8 @@ export function useCompanyWorkspace({
 
   function reloadEditConflict() {
     if (!editor || !conflict) return;
-    setEditor({ ...editor, base: conflict });
+    reloadConflict();
     setDraft(draftOf(conflict));
-    setConflict(null);
-    setFormError(null);
-    command.current = null;
   }
 
   const resumeWaiting =
@@ -667,7 +666,7 @@ export function useCompanyWorkspace({
     open,
     submit,
     moreOwners,
-    reloadRestoreConflict,
+    reloadConflict,
     reloadEditConflict,
   };
 }

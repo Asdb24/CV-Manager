@@ -19,6 +19,9 @@ from uuid import UUID
 
 from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
 from cv_foundation.support_contracts import (
+    ANNOUNCEMENT_BODY_CHARACTERS,
+    ANNOUNCEMENT_TITLE_CHARACTERS,
+    MESSAGE_CHARACTERS,
     AnnouncementCreate,
     AnnouncementDeletion,
     AnnouncementList,
@@ -45,8 +48,8 @@ ANNOUNCEMENT_FORBIDDEN = "ANNOUNCEMENT_ACCESS_DENIED"
 ERRORS: dict[str, tuple[int, str]] = {
     "SUPPORT_INPUT_INVALID": (
         422,
-        "Kiểm tra tin nhắn (từ 1 đến 2000 ký tự, không có ký tự điều khiển) và các trường "
-        "bắt buộc.",
+        f"Kiểm tra tin nhắn (từ 1 đến {MESSAGE_CHARACTERS} ký tự, không có ký tự điều khiển) "
+        "và các trường bắt buộc.",
     ),
     "SUPPORT_THREAD_NOT_FOUND": (404, "Không tìm thấy hộp thư của nhân viên này."),
     "SUPPORT_MESSAGE_NOT_FOUND": (404, "Không tìm thấy tin nhắn, hoặc tin nhắn đã bị xóa."),
@@ -56,7 +59,8 @@ ERRORS: dict[str, tuple[int, str]] = {
     ),
     "ANNOUNCEMENT_INPUT_INVALID": (
         422,
-        "Thông báo cần tiêu đề (tối đa 160 ký tự, một dòng) và nội dung (tối đa 4000 ký tự).",
+        f"Thông báo cần tiêu đề (tối đa {ANNOUNCEMENT_TITLE_CHARACTERS} ký tự, một dòng) "
+        f"và nội dung (tối đa {ANNOUNCEMENT_BODY_CHARACTERS} ký tự).",
     ),
     "ANNOUNCEMENT_NOT_FOUND": (404, "Không tìm thấy thông báo, hoặc thông báo đã bị xóa."),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác."),

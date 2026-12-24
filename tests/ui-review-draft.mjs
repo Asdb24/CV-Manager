@@ -104,6 +104,39 @@ test("the cap follows the number of citations and needs experience above the ski
   assert.equal(capText(c, ["w1", "w2", "s1"]), null);
 });
 
+test("the same line cited from two uploads of a CV is one piece of evidence", () => {
+  const line = { quote: "Kế toán  kho tại Công ty Minh An" };
+  const c = context({
+    facts: [
+      { ...fact("w1", "work_period"), ...line },
+      // Another upload of the CV: other ids, other spacing, case and Unicode form.
+      {
+        ...fact("w2", "work_period"),
+        document_id: "again",
+        quote: "kế toán kho tại Công ty Minh An ".normalize("NFD"),
+      },
+      { ...fact("s1", "skill"), ...line },
+      { ...fact("s2", "skill"), ...line, alias: "excel" },
+    ],
+  });
+  assert.equal(levelCap(c, ["w1", "w2"]), 3);
+  assert.match(
+    capText(c, ["w1", "w2"]),
+    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+  );
+  // Two skills read from one line, and a line read as a skill too, are different facts.
+  assert.equal(levelCap(c, ["w1", "w2", "s1"]), 4);
+  assert.equal(levelCap(c, ["w1", "s1", "s2"]), 5);
+  // A corrected value is what the fact says now.
+  const corrected = context({
+    facts: [
+      { ...fact("w1", "work_period"), ...line, value: "3 năm" },
+      { ...fact("w2", "work_period"), ...line },
+    ],
+  });
+  assert.equal(levelCap(corrected, ["w1", "w2"]), 4);
+});
+
 test("the saved revision keeps only usable citations and returns a level without basis to Unknown", () => {
   const c = context({
     current_revision: 1,
@@ -296,4 +329,47 @@ test("the notice before scoring is numbered only by the CV the screen shows", ()
   // Unknown or not read yet: no number, rather than the scope-wide total.
   for (const count of [null, 0])
     assert.equal(unreviewedText(count), "CV có dữ kiện chưa được duyệt.");
+});
+
+test("the level cap compares facts without their case as the server does, PDF ligatures too", () => {
+  const c = context({
+    facts: [
+      {
+        ...fact("w-lig", "job_text"),
+        quote: "Xây dựng Work\uFB02ow và Pro\uFB01le",
+      },
+      {
+        ...fact("w-ascii", "job_text"),
+        document_id: "doc-2",
+        quote: "xây dựng workflow và profile",
+      },
+      {
+        ...fact("w-sharp", "work_period"),
+        quote: "Gro\u00DFprojekt 2024",
+      },
+      {
+        ...fact("w-ss", "work_period"),
+        document_id: "doc-2",
+        quote: "GROSSPROJEKT 2024",
+      },
+      {
+        ...fact("w-sigma", "work_period"),
+        quote: "\u03C3\u03C2",
+      },
+      {
+        ...fact("w-sigma-eq", "work_period"),
+        document_id: "doc-2",
+        quote: "\u03A3\u03A3",
+      },
+    ],
+  });
+  assert.equal(levelCap(c, ["w-lig", "w-ascii"]), 3);
+  assert.match(
+    capText(c, ["w-lig", "w-ascii"]),
+    /Tối đa mức 3 với 1 dữ kiện \(dữ kiện trùng nội dung chỉ tính một lần\)/u,
+  );
+  assert.equal(levelCap(c, ["w-sharp", "w-ss"]), 3);
+  assert.equal(levelCap(c, ["w-sigma", "w-sigma-eq"]), 3);
+  // Two genuinely distinct experience statements still unlock level 4.
+  assert.equal(levelCap(c, ["w-lig", "w-sharp"]), 4);
 });

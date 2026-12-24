@@ -22,12 +22,14 @@ on:
       - apps/desktop/src-tauri/**
       - apps/desktop/src/companies/**
       - apps/desktop/vite.config.ts
-      - tests/installer-smoke.mjs
       - tests/installer-smoke.ps1
       - uv.lock
       - pyproject.toml
       - package-lock.json
       - contracts/model-manifest.json
+      - contracts/model-manifest-cuda.json
+      - contracts/model-manifest-vulkan.json
+      - contracts/rubric-assistant-manifest.json
       - infra/config/release-installed.json
       - apps/api/migrations/**
       - packages/**
@@ -142,6 +144,19 @@ jobs:
           if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
           if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
           'INSTALLER_CHECKED'
+      - name: Install where the product name has no short form
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # As on most drives other than the system one; the runner is thrown away afterwards.
+          fsutil 8dot3name set 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $parent = Join-Path $env:RUNNER_TEMP 'cv-install'
+          $chosen = "$parent\Quản lý hồ sơ tuyển dụng"
+          Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$chosen"
+          & "$parent\CV Manager\payload\pgsql\bin\postgres.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'INSTALL_FOLDER_NOT_CHOSEN' }
+          if (Test-Path $chosen) { throw 'UNUSABLE_FOLDER_LEFT' }
+          Start-Process -Wait -FilePath "$parent\CV Manager\uninstall.exe" -ArgumentList '/S'
       - name: Installer checksum
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -175,8 +190,6 @@ jobs:
             $api = (Get-Content (Join-Path $data 'state.json') | ConvertFrom-Json).api
             (Invoke-WebRequest -UseBasicParsing -NoProxy "http://127.0.0.1:$api/ready").Content
           } catch { "no answer: $_" }
-          '--- DevTools pages'
-          try { (Invoke-WebRequest -UseBasicParsing -NoProxy 'http://127.0.0.1:29333/json/list').Content } catch { "no answer: $_" }
           '--- windows of the shell, with their text'
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
           $shell = Get-Process agency-cv-shell -ErrorAction SilentlyContinue

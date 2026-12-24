@@ -11,6 +11,12 @@ export function neighbourAfterRemoval<T>(ids: readonly T[], id: T): T | null {
   return ids[at + 1] ?? ids[at - 1] ?? null;
 }
 
+/** The control that has focus now, to give focus back to after what it opens is closed. */
+export function focusedControl(): HTMLElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement ? active : null;
+}
+
 /** Whether focus was lost: the focused control left the page and focus fell to the body. */
 export function focusLost(
   active: Element | null,

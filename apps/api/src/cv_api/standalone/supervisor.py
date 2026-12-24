@@ -31,8 +31,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import IO, Any
 
-from cv_api.standalone import cluster, installation, journal, secrets, upgrade
-from cv_api.standalone.cli import OPTIONS, prepare, settings_of
+from cv_api.standalone import cluster, installation, journal, runtime, secrets, upgrade
+from cv_api.standalone.cli import OPTIONS, prepare
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
 from cv_api.standalone.startup import owning_to_run
@@ -41,6 +41,8 @@ BOUND_SECONDS = 120
 READY_SECONDS = 120
 # The API's own graceful stop is bounded by shutdown_timeout_ms plus the AI runner's stop.
 STOP_MARGIN_SECONDS = 20
+# How long an API that did not stop in time may take to be gone once it is killed.
+KILL_SECONDS = 10
 WATCH_SECONDS = 5.0
 # How often, while the application is open, the copy made before an upgrade is checked and
 # the privacy fence journal is completed (the latter also at once on each notification).
@@ -75,7 +77,10 @@ class _Api:
         # Appended to across starts; past LOG_BYTES at a start it becomes api.log.1, so a long
         # session can still grow it.
         cluster.rotate(layout.logs / "api.log")
-        log = (layout.logs / "api.log").open("ab")
+        try:
+            log = (layout.logs / "api.log").open("ab")
+        except OSError:
+            raise StandaloneError("DATA_DIRECTORY_UNAVAILABLE") from None
         try:
             self.process = subprocess.Popen(  # noqa: S603 - this interpreter and package
                 [
@@ -119,7 +124,7 @@ class _Api:
                 self.process.wait(timeout=seconds)
             except subprocess.TimeoutExpired:
                 self.process.kill()
-                self.process.wait(timeout=10)
+                self.process.wait(timeout=KILL_SECONDS)
 
 
 # Never route a loopback call through a proxy taken from the environment or the Windows
@@ -263,7 +268,8 @@ class Run:
                 port = cluster.running_port(self.layout)
                 if port is None:
                     raise StandaloneError("DATABASE_STOPPED")
-                startup = installation.proof(self.layout, port, owner, settings_of(self.layout))
+                settings = runtime.settings_of(self.layout)
+                startup = installation.proof(self.layout, port, owner, settings)
             except StandaloneError as error:
                 self.out.event("refused", code=error.code)
             except Exception:  # noqa: BLE001 - a failed proof must not end the running copy
@@ -285,9 +291,8 @@ class Run:
         try:
             prepared = prepare(self.layout)
             self.origin = prepared["api_origin"]
-            self.stop_seconds = settings_of(self.layout).network.shutdown_timeout_ms / 1000 + (
-                STOP_MARGIN_SECONDS
-            )
+            network = runtime.settings_of(self.layout).network
+            self.stop_seconds = network.shutdown_timeout_ms / 1000 + STOP_MARGIN_SECONDS
             self.out.event("prepared", **prepared)
             for code in prepared["warnings"]:
                 self._warn(code)

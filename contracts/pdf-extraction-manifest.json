@@ -11,8 +11,8 @@
     "layout": "pypdf-layout-nfc-v1",
     "max_pages": 100,
     "max_text_characters": 500000,
-    "normalization": "pdf-normalization-v2",
-    "ontology": "pdf-ontology-v2",
+    "normalization": "pdf-normalization-v3",
+    "ontology": "pdf-ontology-v3",
     "parser": "pypdf-7.0.1",
     "python": [
       3,
@@ -22,13 +22,15 @@
     "reference_date": null,
     "source": {
       "cv_api.pdf_validation": "be10adfb3b52750f8056ec1abe92f29de30551ef86c72c949c13651f96024a18",
-      "cv_worker.pdf_extract": "b7f12fc83d08f4c385860ccff15da56ebda474c592ecf7be9a949e3521274489",
-      "cv_worker.pdf_normalization": "f6bb8679ed37f047d90b210d29700dc3eec2f293f63154751b39e675d1f813f3",
-      "cv_worker.pdf_ontology": "ad723051f80843f712eeaf48c7447d89cd79feffd51852a34ffc204906ec1e29",
-      "cv_worker.pdf_text": "4d918706c8fd5128d66808d8bcca1672b4caa48b178dd82b4f526920e3fa6136"
+      "cv_worker.contact_values": "3f36f58ae1b34d766467c14d68c7b06ee98adb63d4770461c3172a2c4aad7a15",
+      "cv_worker.pdf_extract": "66de492e9f4419de2789499b980e075c2e41a85bd61a9cf4fd232d8b8295b9e5",
+      "cv_worker.pdf_normalization": "1a13ea38edabfad19582b4842e47184115e09bc98b14f30cff8bca7c915f782d",
+      "cv_worker.pdf_ontology": "fa52b237c4c9509cbf3598f00b73d5ffb899dd4831fdeb3ec605c37cb5eef3a9",
+      "cv_worker.pdf_text": "4b0254fa13096781dcd9f8dc4b2c6f17111d40b18743776453fd4abf366b6979",
+      "cv_worker.person_names": "300f9e5f3ed7cadee581c352a1143186447d01bf95c8a15ae1f0cb5c66617ad9"
     },
     "unicode": "15.1.0"
   },
-  "test_profile_definition_sha256": "ae3056c6766088fdaf45adff8720b9b113ee6b06748015a72d4bc821797d92cc",
+  "test_profile_definition_sha256": "e401fa5ed1e80464e5632de5043035c0d2d3a78757214b4e39bee29fcb0eb5e6",
   "verification_profile": "test"
 }

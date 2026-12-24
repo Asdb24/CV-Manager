@@ -1,23 +1,7 @@
 import type { ClientConfiguration } from "@cv/api-client/configuration";
 
-/** Background data refresh. `session_recheck_ms` stays for session checks. */
-export const DEFAULT_DATA_REFRESH_MS = 30_000;
-
-/**
- * Data refresh interval. Uses `company_ui.data_refresh_ms` when the central
- * configuration projects one, otherwise the 30 s default.
- */
-export function dataRefreshMs(configuration: ClientConfiguration): number {
-  const value: unknown = (configuration.company_ui as Record<string, unknown>)[
-    "data_refresh_ms"
-  ];
-  return typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value >= 1_000 &&
-    value <= 2_147_483_647
-    ? value
-    : DEFAULT_DATA_REFRESH_MS;
-}
+/** How often a screen reads its data again; `session_recheck_ms` is for session checks. */
+export const DATA_REFRESH_MS = 30_000;
 
 /**
  * Every configuration is synthetic-only: settings.py refuses any other data class

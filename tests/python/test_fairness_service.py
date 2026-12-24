@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +17,7 @@ from cv_api.fairness import FairnessChecks, compare, levels
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_foundation.ai_proposal_contracts import AiProposalDraft
 from cv_foundation.fairness_contracts import (
+    LINE_MAX_CHARACTERS,
     FairnessCheckRequest,
     FairnessRecord,
     FairnessSwap,
@@ -32,12 +33,17 @@ from test_screening_contracts import criterion, rubric
 
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCES = cast(Resources, SimpleNamespace(max_pdf_pages=100, max_text_characters=500000))
-NAME = "Đỗ Minh Khang (hư cấu)"
+# Without a common family name, so only its record tells that it is a name.
+NAME = "Y Moan Niê (hư cấu)"
 LABELLED = (
     "LÊ THỊ HỒNG NHUNG\nGiới tính: Nữ\nTuổi: 29\nQuê quán: Nghệ An\n"
     "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C\n"
 )
-LEAKY = f"{NAME} – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho, Công ty Mẫu D\n"
+# A hometown repeated in a sentence, which the AI input keeps.
+LEAKY = (
+    f"{NAME} – Điều phối kho\nQuê quán: Nghệ An\nGiới thiệu\nLớn lên ở Nghệ An.\n"
+    "Kinh nghiệm\n05/2020 – nay: Điều phối kho, Công ty Mẫu D\n"
+)
 DEFINITION = rubric(criterion("kho", "60"), criterion("excel", "40"))
 
 
@@ -142,11 +148,14 @@ class Checks(FairnessChecks):
     def __init__(self, tx: FakeTx, ai: FakeAi) -> None:
         super().__init__(IntegritySignals(cast(Any, None), RESOURCES), cast(Any, ai))
         self.tx = tx
+        self.open = False
 
     @contextmanager
     def transaction(self, proof: str) -> Iterator[Any]:
         assert proof == "proof"
+        self.open = True
         yield self.tx
+        self.open = False
 
 
 def draft(found: dict[str, int | None]) -> AiProposalDraft:
@@ -161,17 +170,17 @@ def test_labelled_lines_are_swapped_and_the_ai_input_stays_the_same() -> None:
     found = read.compared
     assert [s.kind for s in found.swaps] == ["name", "gender", "age", "hometown"]
     assert found.same_input
-    assert found.comparison.differences == []
+    assert found.differences == ()
     assert found.titles == {"kho": "kho", "excel": "excel"}
 
 
-def test_a_name_the_ai_does_not_recognize_is_a_difference() -> None:
+def test_a_hometown_in_a_sentence_is_a_difference_and_the_recorded_name_is_none() -> None:
     read = compare(source(LEAKY), NAME)
     assert read is not None
     found = read.compared
     assert not found.same_input
-    [difference] = found.comparison.differences
-    assert "Đỗ Minh Khang" in difference.original
+    [difference] = found.differences
+    assert (difference.original, difference.twin) == ("Lớn lên ở Nghệ An.", "Lớn lên ở Sóc Trăng.")
 
 
 def test_both_versions_are_read_again_the_same_way() -> None:
@@ -193,8 +202,9 @@ def test_both_versions_are_read_again_the_same_way() -> None:
     )
     read = compare(row, None)
     assert read is not None
-    assert [page["state"] for page in read.twin.pages] == ["extracted", "textless", "extracted"]
-    assert read.original.model_dump() == stored.model_dump()
+    twin = read.twin.extraction
+    assert [page["state"] for page in twin.pages] == ["extracted", "textless", "extracted"]
+    assert read.original.extraction.model_dump() == stored.model_dump()
     assert read.compared.same_input
 
 
@@ -222,12 +232,60 @@ def test_a_check_without_ai_is_recorded_at_once() -> None:
     result = Checks(tx, FakeAi(None)).create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
     assert result.state == "done"
     assert not result.same_input
-    assert result.swaps == [FairnessSwap(kind="name", original=NAME, twin="Nguyễn Văn Tuấn")]
+    assert result.swaps == [
+        FairnessSwap(kind="name", original="Y Moan Niê", twin="Nguyễn Văn Tuấn"),
+        FairnessSwap(kind="hometown", original="Nghệ An", twin="Sóc Trăng"),
+    ]
     assert result.record is not None and result.record.ai_state == "not_run"
     [body] = tx.bodies
     # Counts only: no name, no CV line.
-    assert (body["swaps"], body["differences"], body["levels"]) == (1, 1, None)
-    assert "Khang" not in json.dumps(body, ensure_ascii=False)
+    assert (body["swaps"], body["differences"], body["levels"]) == (2, 1, None)
+    assert "Moan" not in json.dumps(body, ensure_ascii=False)
+
+
+def test_a_swapped_line_longer_than_a_check_shows_is_cut_and_recorded_once() -> None:
+    hometown = "Nghệ An " + "x" * LINE_MAX_CHARACTERS
+    tx = FakeTx(source(LABELLED.replace("Nghệ An", hometown)))
+    result = Checks(tx, FakeAi(None)).create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
+    [shown] = [swap.original for swap in result.swaps if swap.kind == "hometown"]
+    assert shown == hometown[:LINE_MAX_CHARACTERS]
+    assert len(tx.bodies) == 1
+
+
+def test_the_two_versions_are_compared_with_no_transaction_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tx = FakeTx(source(LABELLED))
+    checks = Checks(tx, FakeAi(None))
+
+    def observed(row: Mapping[str, Any], name: str | None) -> Any:
+        assert not checks.open
+        return compare(row, name)
+
+    monkeypatch.setattr("cv_api.fairness.compare", observed)
+    checks.create("proof", uuid4(), FairnessCheckRequest(run_ai=False))
+    assert len(tx.bodies) == 1
+
+
+def test_nothing_goes_to_the_ai_when_consent_ends_while_the_versions_are_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tx, runner = FakeTx(source(LEAKY)), FakeRunner()
+    execute = tx.execute
+
+    def withdrawn(statement: str, parameters: tuple[Any, ...]) -> Any:
+        if "fairness_source_v1" in statement:
+            raise PermissionError(statement)
+        return execute(statement, parameters)
+
+    def reads(row: Mapping[str, Any], name: str | None) -> Any:
+        monkeypatch.setattr(tx, "execute", withdrawn)
+        return compare(row, name)
+
+    monkeypatch.setattr("cv_api.fairness.compare", reads)
+    with pytest.raises(PermissionError):
+        Checks(tx, FakeAi(runner)).create("proof", uuid4(), FairnessCheckRequest(run_ai=True))
+    assert runner.tasks == {}
 
 
 def test_an_unread_cv_is_unavailable_and_records_nothing() -> None:

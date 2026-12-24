@@ -308,7 +308,9 @@ class ApiServer:
     def stop(self) -> None:
         if self.server is not None and self.thread is not None and self.thread.is_alive():
             self.server.should_exit = True
-            self.thread.join(self.settings.network.shutdown_timeout_ms / 1000)
+            # The server closes what is still open only once its own shutdown time is over.
+            network = self.settings.network
+            self.thread.join((network.shutdown_timeout_ms + network.request_timeout_ms) / 1000)
             if self.thread.is_alive():
                 raise RuntimeError("OWNED_UI_API_STOP_FAILED")
             self.events.append({"event": "api-stopped", "at": datetime.now(UTC).isoformat()})

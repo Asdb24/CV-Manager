@@ -111,6 +111,9 @@ export function spanLabel(
   return `${SPAN_LABELS[span.kind]}, ${spanRange(span)}, ${length}, trang ${String(span.page)}: ${show(span.quote)}`;
 }
 
+/** Percent of the strip: after it a year would run past the strip's end at the pane's narrowest. */
+const LAST_TICK = 90;
+
 export type Placed<T> = { item: T; left: number; width: number };
 /** A span on its row; spans sharing a month go on separate lanes so none hides another. */
 export type PlacedSpan = Placed<TimelineSpan> & { lane: number };
@@ -186,14 +189,16 @@ export function layout(report: TimelineReport): Layout | null {
         ]
       : [],
   );
-  // A tick at each January inside the strip, thinned to at most eight. The start month is
-  // printed under the strip, so a strip opening in September has no tick crowding 2020.
+  // A tick at each January inside the strip, thinned to at most eight, where its year has room
+  // to be written. The first and last months are printed under the strip in any case.
   const firstYear = Math.ceil(origin / 12);
   const lastYear = Math.floor(end / 12);
   const step = Math.max(1, Math.ceil((lastYear - firstYear + 1) / 8));
   const years: { year: number; left: number }[] = [];
-  for (let year = firstYear; year <= lastYear; year += step)
-    years.push({ year, left: ((year * 12 - origin) / total) * 100 });
+  for (let year = firstYear; year <= lastYear; year += step) {
+    const left = ((year * 12 - origin) / total) * 100;
+    if (left <= LAST_TICK) years.push({ year, left });
+  }
   return {
     first: { year: Math.floor(origin / 12), month: (origin % 12) + 1 },
     last: { year: Math.floor(end / 12), month: (end % 12) + 1 },

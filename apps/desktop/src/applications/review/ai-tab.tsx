@@ -18,6 +18,7 @@ import { PdfFacts } from "../../documents/facts";
 import { PdfViewer } from "../../documents/viewer";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
+import { LOCAL_AI_UNAVAILABLE_REASONS } from "../../local-ai-reasons";
 import type { QuoteViewer } from "./quote-pdf";
 import type { AiProposalState } from "./use-ai-proposal";
 import { useRedact } from "./blind-pane";
@@ -25,23 +26,21 @@ import { useRedact } from "./blind-pane";
 const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 
 const UNAVAILABLE_REASONS: Record<string, string> = {
-  AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
-  LOCAL_AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI trên máy.",
-  LOCAL_AI_MODEL_MISSING: "Chưa cài đặt đầy đủ tệp mô hình AI trên máy.",
-  LOCAL_AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
-  LOCAL_AI_PROMPT_MISMATCH:
-    "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
+  ...LOCAL_AI_UNAVAILABLE_REASONS,
   LOCAL_AI_CHECKING:
     "Hệ thống đang kiểm tra tệp mô hình AI; trang sẽ tự cập nhật khi kiểm tra xong.",
-  LOCAL_AI_RUNNER_STOPPED:
-    "Trình chạy AI cục bộ đang dừng hoạt động. Cần khởi động lại dịch vụ: đóng ứng dụng rồi mở lại bằng lệnh khởi động dịch vụ và ứng dụng.",
+  AI_DISABLED: "Tính năng đề xuất AI đang tắt trong cấu hình hệ thống.",
+  LOCAL_AI_PROMPT_MISMATCH:
+    "Cấu hình chỉ thị AI chưa khớp bản kiểm định hiện tại.",
 };
 
 // Mirrors MESSAGES_VI from apps/worker/src/cv_worker/local_ai/supervisor.py.
-const JOB_ERROR_MESSAGES: Record<string, string> = {
+export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
   AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
   AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
+  AI_DEVICE_UNAVAILABLE:
+    "Không dùng được GPU đã chọn cho AI. Kiểm tra GPU hoặc chọn chạy bằng CPU, rồi bấm “Chạy lại”.",
   AI_MEMORY_UNAVAILABLE:
     "Máy không còn đủ RAM trống để nạp mô hình AI. Đóng bớt ứng dụng khác rồi bấm “Chạy lại”.",
   AI_MEMORY_LIMIT:
@@ -58,6 +57,8 @@ const JOB_ERROR_MESSAGES: Record<string, string> = {
     "Lượt chạy AI bị ngắt trước khi xong. Bấm “Chạy lại” hoặc chấm tay.",
   AI_INPUT_TOO_LONG:
     "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
+  AI_JOB_WITHDRAWN:
+    "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
   AI_CV_TEXT_MISSING:
     "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:
@@ -548,6 +549,7 @@ export function QuotePdfDialog({
       record={viewer.record}
       close={close}
       onPreview={noopPreview}
+      returnFocusTo={viewer.opener}
       aside={(goTo) => (
         <QuotePdfAside
           initialPage={viewer.page}

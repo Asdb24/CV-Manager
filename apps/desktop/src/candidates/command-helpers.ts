@@ -1,9 +1,12 @@
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { midSentence, normalizeParagraph, paragraphLength } from "../format";
 import { describeRestore } from "../restore-summary";
 import {
   hasRestoreSummary,
   type Candidate,
   type CandidateClient,
+  type CandidateConstraints,
   type CandidateFailure,
   type CandidateMutationResult,
   type CandidateRequestError,
@@ -59,6 +62,48 @@ export function executeCandidateCommand(
   }
 }
 
+type FieldError = NonNullable<CandidateFailure["errors"]>[number];
+
+/** The required one-paragraph fields the server would refuse: empty ones and long ones. */
+function refuseParagraphs(
+  fields: readonly {
+    field: FieldError["field"];
+    label: string;
+    text: string;
+    limit: number;
+  }[],
+): CandidateFailure | null {
+  const errors = fields.flatMap(
+    ({ field, label, text, limit }): FieldError[] => {
+      const length = paragraphLength(text);
+      if (length === 0)
+        return [
+          { field, code: "FIELD_REQUIRED", message: `${label} còn trống.` },
+        ];
+      if (length > limit)
+        return [
+          {
+            field,
+            code: "VALUE_INVALID",
+            message: `${label} tối đa ${String(limit)} ký tự.`,
+          },
+        ];
+      return [];
+    },
+  );
+  const [first, ...others] = errors;
+  if (!first) return null;
+  return {
+    code: "CANDIDATE_INPUT_INVALID",
+    message: others.length
+      ? "Chưa lưu được. Kiểm tra lại các ô báo lỗi rồi lưu lại."
+      : first.message,
+    field: others.length ? null : first.field,
+    action: null,
+    errors,
+  };
+}
+
 export type BuildCandidateCommandResult =
   | { ok: true; operation: CandidateCommand }
   | { ok: false; failure: CandidateFailure | null };
@@ -70,6 +115,7 @@ export function buildCandidateCommand({
   session,
   authority,
   syntheticAttestation,
+  constraints,
 }: {
   editor: CandidateEditor;
   draft: CandidateDraft;
@@ -77,6 +123,7 @@ export function buildCandidateCommand({
   session: MemorySessionState;
   authority: string;
   syntheticAttestation: boolean;
+  constraints: CandidateConstraints;
 }): BuildCandidateCommandResult {
   const key = crypto.randomUUID();
   const common = {
@@ -132,6 +179,25 @@ export function buildCandidateCommand({
         },
       };
     }
+    const refused = refuseParagraphs([
+      {
+        field: "source_description",
+        label: "Nội dung ghi nhận nguồn",
+        text: draft.source_description,
+        limit: constraints.source_characters,
+      },
+      ...(editor.kind === "edit"
+        ? [
+            {
+              field: "correction_reason" as const,
+              label: "Lý do hiệu chỉnh",
+              text: draft.correction_reason,
+              limit: constraints.reason_characters,
+            },
+          ]
+        : []),
+    ]);
+    if (refused) return { ok: false, failure: refused };
     if (editor.kind === "edit") {
       if (!editor.base) return { ok: false, failure: null };
       return {
@@ -143,7 +209,7 @@ export function buildCandidateCommand({
           body: {
             ...body,
             expected_revision: editor.base.revision,
-            correction_reason: draft.correction_reason,
+            correction_reason: normalizeParagraph(draft.correction_reason),
           },
         },
       };
@@ -155,6 +221,15 @@ export function buildCandidateCommand({
   }
 
   if (!editor.base) return { ok: false, failure: null };
+  const refused = refuseParagraphs([
+    {
+      field: "reason",
+      label: "Lý do thao tác",
+      text: reason,
+      limit: constraints.reason_characters,
+    },
+  ]);
+  if (refused) return { ok: false, failure: refused };
   return {
     ok: true,
     operation: {
@@ -163,7 +238,7 @@ export function buildCandidateCommand({
       id: editor.base.id,
       body: {
         expected_revision: editor.base.revision,
-        reason,
+        reason: normalizeParagraph(reason),
       },
     },
   };
@@ -181,17 +256,13 @@ export function describeCandidateSuccess(
   }
   if (kind === "create") return "Đã tạo ứng viên.";
   if (kind === "edit") return "Đã lưu hiệu chỉnh ứng viên.";
-  return `Đã ghi nhận: ${actionLabels[kind].toLocaleLowerCase("vi")}.`;
+  return `Đã ghi nhận: ${midSentence(actionLabels[kind])}.`;
 }
 
 export function isRetryableCandidateError(
   error: CandidateRequestError,
 ): boolean {
   return (
-    error.status === 0 ||
-    error.status >= 500 ||
-    error.status === 408 ||
-    error.status === 429 ||
-    error.record.action === "retry_same_command"
+    outcomeUnknown(error.status) || error.record.action === "retry_same_command"
   );
 }

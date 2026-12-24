@@ -1,4 +1,4 @@
-// Pure rules of the comparison. Type imports only, so Node can run this file in tests.
+// Pure rules of the comparison.
 import type {
   AiCriterionProposal,
   AiQuote,
@@ -6,6 +6,8 @@ import type {
   AssessmentRecord,
 } from "@cv/api-client/assessment";
 import type { ReportRow } from "@cv/api-client/report";
+import { confirmedRecord } from "../applications/review/report-model";
+import { midSentence } from "../format";
 
 export const MIN_COMPARED = 2;
 export const MAX_COMPARED = 4;
@@ -74,7 +76,7 @@ export function selectionBlock(
 
 /** What the comparison bar says when a row that cannot join is ticked: the reason in view. */
 export function refusalText(block: string): string {
-  return `Không chọn được hồ sơ này: ${block.charAt(0).toLocaleLowerCase("vi")}${block.slice(1)}.`;
+  return `Không chọn được hồ sơ này: ${midSentence(block)}.`;
 }
 
 /** Applications grouped by the rubric version their assessment context is pinned to. */
@@ -107,16 +109,6 @@ export function sameRubric(contexts: readonly AssessmentContext[]): boolean {
   return (
     first !== null && contexts.every((context) => context.rubric_id === first)
   );
-}
-
-/** The newest staff assessment made against the rubric the context is pinned to. */
-export function confirmedRecord(
-  context: AssessmentContext,
-): AssessmentRecord | null {
-  const latest = context.history[0];
-  return latest && latest.rubric_definition_id === context.rubric_id
-    ? latest
-    : null;
 }
 
 /**

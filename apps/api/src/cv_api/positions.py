@@ -31,6 +31,7 @@ from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.like import like_pattern
 
 ACTIVE_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
  WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
@@ -192,10 +193,7 @@ class Positions:
                 ).fetchone()
                 if normalized is None:
                     raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
-                literal = (
-                    str(normalized[0]).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-                )
-                parameters.append("%" + literal + "%")
+                parameters.append(like_pattern(str(normalized[0])))
             parameters.append(limit + 1)
             statement = (
                 (ALL_SEARCH_SQL if query.include_archived else ACTIVE_SEARCH_SQL)

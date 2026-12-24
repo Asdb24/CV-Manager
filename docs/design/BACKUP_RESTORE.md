@@ -98,7 +98,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0064_password_change"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0065_audit_repairs"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -1640,12 +1640,14 @@ PR C (`claude/backup-settings`) built sections 1.8 and 1.9. Where it differs:
 3. **No native offers for `recover-secrets` or the pre-upgrade copy** on a start failure. Both
    stay command-line procedures of the operator guide, section 8, as the damaged cluster does.
 4. **The 30-day reminder** reads `data\backup-history.json`, to which the shell appends each
-   backup made from the panel (folder and time only), with no look at any drive, so the end of a
-   backup is never held up. When Settings asks, each drive or share is asked once, all at once,
-   for at most 2 s. An entry is forgotten only when its drive answers and its `manifest.json` is
-   gone (the admin deleted it); one whose drive does not answer (an unplugged USB drive, a share
-   that is down) is listed with `reachable: false` and still reminded of, with a line asking to
-   plug the drive in. Backups made with the command line are not reminded of.
+   backup made from the panel: folder, time and the serial number of the volume it is on, which
+   the drive is given at most 2 s to tell. When Settings asks, each drive or share is asked once,
+   all at once, for at most 2 s. An entry is forgotten only when the volume that held it answers
+   and its `manifest.json` is gone (the admin deleted it); one whose drive does not answer (an
+   unplugged USB drive, a share that is down), or whose letter another stick has now, is listed
+   with `reachable: false` and still reminded of, with a line asking to plug the drive in. An
+   entry without a volume (an earlier version did not record it) is never forgotten until its
+   backup is seen once, which records it. Backups made with the command line are not reminded of.
 5. **Restore at the next open:** the splash `splash-restore.html` is its own window (`restore`);
    when `restore --pending` ends, the ordinary splash opens, the restore window closes, the
    runtime starts, and a native box says what happened. A failed restore's box starts with the

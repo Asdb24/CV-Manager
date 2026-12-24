@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as fairness from "../apps/desktop/src/applications/fairness.ts";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const {
   FAIRNESS_INTRO,
@@ -8,6 +9,7 @@ const {
   SWAP_LABELS,
   aiVerdict,
   differingLevels,
+  hasComparison,
   inputVerdict,
   levelText,
   recordSummary,
@@ -180,17 +182,20 @@ test("the wording stays neutral and says it is not a score", () => {
   assert.match(FAIRNESS_NOTE, /không phải điểm/u);
 });
 
-test("a running AI check is remembered until it ends", () => {
+test("a running AI check is remembered until it ends, for the authority that started it", () => {
   const { pendingCheck, rememberCheck, forgetCheck } = fairness;
-  assert.equal(pendingCheck("app"), null);
-  rememberCheck("app", check({ state: "running", task_id: "t1" }));
-  assert.equal(pendingCheck("app"), "t1");
-  assert.equal(pendingCheck("other"), null);
-  rememberCheck("app", check({ state: "done", task_id: "t1" }));
-  assert.equal(pendingCheck("app"), null);
-  rememberCheck("app", check({ state: "running", task_id: "t2" }));
-  forgetCheck("app");
-  assert.equal(pendingCheck("app"), null);
+  const running = (task_id) => check({ state: "running", task_id });
+  assert.equal(pendingCheck("a", "app"), null);
+  rememberCheck("a", "app", running("t1"));
+  assert.equal(pendingCheck("a", "app"), "t1");
+  assert.equal(pendingCheck("a", "other"), null);
+  // Another account cannot read that check, so it must not be offered to it.
+  assert.equal(pendingCheck("b", "app"), null);
+  rememberCheck("b", "app", running("t2"));
+  forgetCheck("b", "app");
+  assert.equal(pendingCheck("a", "app"), "t1");
+  rememberCheck("a", "app", check({ state: "done", task_id: "t1" }));
+  assert.equal(pendingCheck("a", "app"), null);
   // A moment's failure keeps the dialog reading; a refusal ends it.
   assert.ok(fairness.PASSING_CODES.has("DATABASE_BUSY"));
   assert.ok(!fairness.PASSING_CODES.has("APPLICATION_NOT_FOUND"));
@@ -207,4 +212,186 @@ test("a failed check always says why", () => {
     failureText(check({ state: "failed", ai_code: "AI_INPUT_INVALID" })),
     /AI_INPUT_INVALID/u,
   );
+});
+
+const { FairnessCheckButton } = loadTsxModule(
+  "apps/desktop/src/applications/review/fairness-dialog.tsx",
+);
+const harnessFairness = loadTsxModule(
+  "apps/desktop/src/applications/fairness.ts",
+);
+const { staffAuthorityKey } = loadTsxModule(
+  "packages/api-client/src/company.ts",
+);
+
+const CHECK_TASK_PATH =
+  "/staff/v1/applications/{application_id}/fairness-checks/{task_id}";
+const CHECK_LIST_PATH =
+  "/staff/v1/applications/{application_id}/fairness-checks";
+
+function fairnessSession(expectedTaskId, checkReply) {
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "synthetic-staff",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  return {
+    context: {
+      instanceId: identity.instance_id,
+      realmKey: "synthetic-fairness-view",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+      timeoutMs: 1000,
+    },
+    identity: () => identity,
+    ticket: () => ({ generation: 1, instanceId: identity.instance_id }),
+    client: () => ({
+      GET: async (apiPath, options) => {
+        if (
+          apiPath === CHECK_TASK_PATH &&
+          options.params.path.application_id === checkReply.application_id &&
+          options.params.path.task_id === expectedTaskId
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: checkReply,
+          };
+        }
+        if (apiPath === CHECK_LIST_PATH) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { application_id: checkReply.application_id, checks: [] },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+}
+
+test("hasComparison is false when no CV or rubric version was compared", () => {
+  assert.equal(hasComparison(check({})), true);
+  const interrupted = check({
+    state: "failed",
+    document_id: null,
+    version_number: null,
+    rubric_version: null,
+    swaps: [],
+    same_input: true,
+    message: "Lượt chạy AI bị gián đoạn trước khi xong.",
+  });
+  assert.equal(hasComparison(interrupted), false);
+  assert.equal(hasComparison(check({ document_id: null })), false);
+  assert.equal(hasComparison(check({ version_number: null })), false);
+  assert.equal(hasComparison(check({ rubric_version: null })), false);
+});
+
+test("FairnessCheckButton shows only the failure reason when a restarted AI run has no comparison", async () => {
+  const appId = "app-restarted";
+  const failureMessage =
+    "Lượt chạy AI bị gián đoạn do máy chủ vừa khởi động lại.";
+  const failedWithoutComparison = check({
+    application_id: appId,
+    state: "failed",
+    document_id: null,
+    version_number: null,
+    rubric_version: null,
+    swaps: [],
+    same_input: true,
+    differences: [],
+    levels: null,
+    ai_code: "AI_INTERRUPTED",
+    message: failureMessage,
+  });
+  const session = fairnessSession("task-lost", failedWithoutComparison);
+  const authority = staffAuthorityKey(session);
+  const pending = check({
+    application_id: appId,
+    state: "running",
+    task_id: "task-lost",
+  });
+  harnessFairness.rememberCheck(authority, appId, pending);
+  const view = mount(FairnessCheckButton, {
+    session,
+    applicationId: appId,
+    canWrite: true,
+  });
+  try {
+    const trigger = view.find(
+      (n) => n.type === "button" && n.text().includes("Kiểm tra công bằng"),
+    );
+    assert.ok(trigger);
+    trigger.props.onClick();
+    await view.waitFor(() => view.find((n) => n.props.role === "alert"));
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(failureMessage));
+    const text = view.text();
+    assert.equal(text.includes("CV phiên bản"), false);
+    assert.equal(text.includes("bộ tiêu chí phiên bản"), false);
+    assert.equal(text.includes("không có họ tên"), false);
+    const verdict = view.find((n) => "data-same" in n.props);
+    assert.equal(verdict, null);
+    assert.equal(harnessFairness.pendingCheck(authority, appId), null);
+  } finally {
+    harnessFairness.forgetCheck(authority, appId);
+    view.unmount();
+  }
+});
+
+test("FairnessCheckButton keeps the input comparison alongside the failure reason when comparison data exists", async () => {
+  const appId = "app-ai-timeout";
+  const failureMessage = "AI quá thời gian.";
+  const failedWithComparison = check({
+    application_id: appId,
+    state: "failed",
+    document_id: "d",
+    version_number: 1,
+    rubric_version: 2,
+    swaps: [
+      { kind: "name", original: "Đỗ Minh Khang", twin: "Nguyễn Văn Tuấn" },
+    ],
+    same_input: true,
+    differences: [],
+    levels: null,
+    ai_code: "AI_TIMEOUT",
+    message: failureMessage,
+  });
+  const session = fairnessSession("task-timeout", failedWithComparison);
+  const authority = staffAuthorityKey(session);
+  const pending = check({
+    application_id: appId,
+    state: "running",
+    task_id: "task-timeout",
+  });
+  harnessFairness.rememberCheck(authority, appId, pending);
+  const view = mount(FairnessCheckButton, {
+    session,
+    applicationId: appId,
+    canWrite: true,
+  });
+  try {
+    const trigger = view.find(
+      (n) => n.type === "button" && n.text().includes("Kiểm tra công bằng"),
+    );
+    assert.ok(trigger);
+    trigger.props.onClick();
+    await view.waitFor(() => view.find((n) => n.props.role === "alert"));
+    const text = view.text();
+    assert.ok(text.includes("CV phiên bản 1 · bộ tiêu chí phiên bản 2"));
+    assert.ok(text.includes(inputVerdict(failedWithComparison)));
+    const verdict = view.find((n) => "data-same" in n.props);
+    assert.ok(verdict);
+    assert.equal(verdict.props["data-same"], true);
+    const alert = view.find((n) => n.props.role === "alert");
+    assert.ok(alert);
+    assert.ok(alert.text().includes(failureMessage));
+  } finally {
+    harnessFairness.forgetCheck(authority, appId);
+    view.unmount();
+  }
 });

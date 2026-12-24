@@ -1033,6 +1033,28 @@ test.describe.serial("Review split screen", () => {
         .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
         .getByRole("radio", { name: "Mức 1" }),
     ).toBeEnabled();
+
+    // The citation is a draft now: leaving asks first, and staying keeps it.
+    const leave = page.getByRole("dialog", {
+      name: "Bản nháp đánh giá chưa lưu",
+    });
+    const openOverview = () =>
+      page.evaluate(() => {
+        location.hash = "overview";
+      });
+    await openOverview();
+    await leave.getByRole("button", { name: "Ở lại tiếp tục chấm" }).click();
+    await expect(leave).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`#review/${APPLICATION_ID}$`, "u"));
+    await expect(
+      panel
+        .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
+        .getByRole("radio", { name: "Mức 1" }),
+    ).toBeEnabled();
+    await openOverview();
+    await leave.getByRole("button", { name: "Rời màn hình" }).click();
+    await expect(page).toHaveURL(/#overview$/u);
+    await expect(panel).toBeHidden();
   });
 
   test("12. A refused CV list leaves the assessment usable and says why", async () => {
@@ -1263,6 +1285,17 @@ test.describe.serial("Review split screen", () => {
     await expect(
       strip.getByRole("list", { name: "Điểm có thể hỏi thêm" }),
     ).toContainText("Khoảng 7 tháng (11/2022–05/2023) CV chưa ghi hoạt động.");
+    // Every bar stays inside its row, so none covers the row or the dates below it.
+    const spill = await strip.locator("button[data-kind]").evaluateAll((bars) =>
+      bars.map((bar) => {
+        const row = bar.closest("ul")?.getBoundingClientRect();
+        return row
+          ? bar.getBoundingClientRect().bottom > row.bottom + 0.5
+          : true;
+      }),
+    );
+    expect(spill.length).toBeGreaterThan(0);
+    expect(spill).not.toContain(true);
     // Never a judgement of the candidate.
     await expect(strip).not.toContainText(/nhảy việc|gian lận|cảnh báo/u);
     await strip

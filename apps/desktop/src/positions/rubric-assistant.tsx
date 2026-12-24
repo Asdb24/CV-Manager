@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   Definition,
@@ -27,23 +28,21 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
 
 const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
 // longer requirement against its own setting.
-const REQUIREMENT_MAX = 1500;
+export const REQUIREMENT_MAX = 1500;
 
 // Why the assistant cannot run now (the `reason` of RUBRIC_ASSIST_UNAVAILABLE).
 const REASONS: Record<string, string> = {
+  ...LOCAL_AI_UNAVAILABLE_REASONS,
+  LOCAL_AI_CHECKING: "Đang kiểm tra tệp mô hình AI; thử lại sau ít phút.",
   RUBRIC_ASSIST_DISABLED: "Trợ lý AI đang tắt trên máy này.",
   RUBRIC_ASSIST_PROMPT_MISMATCH:
     "Cấu hình trợ lý AI chưa được kiểm định; liên hệ người quản trị.",
-  LOCAL_AI_CHECKING: "Đang kiểm tra tệp mô hình AI; thử lại sau ít phút.",
-  LOCAL_AI_RUNTIME_MISSING: "Thiếu chương trình chạy mô hình AI.",
-  LOCAL_AI_MODEL_MISSING: "Thiếu tệp mô hình AI.",
-  LOCAL_AI_MODEL_CORRUPT: "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
-  LOCAL_AI_RUNNER_STOPPED: "Bộ chạy AI chưa sẵn sàng; khởi động lại ứng dụng.",
 };
 
 type Turn = AssistantTurn;
@@ -161,7 +160,9 @@ export function RubricAssistant({
   onApply: (definition: Definition, result: RubricDraftResult) => void;
 }) {
   const idPrefix = useId();
-  const [jdId, setJdId] = useState(defaultJdId);
+  // Until staff pick one, the position's current description, also one written after this opened.
+  const [pickedJdId, setPickedJdId] = useState("");
+  const jdId = pickedJdId || defaultJdId;
   const [sourceIds, setSourceIds] = useState<string[]>(() =>
     sources
       .filter((source) => source.status === "approved")
@@ -227,7 +228,7 @@ export function RubricAssistant({
             ),
           );
           if (state.state !== "queued" && state.state !== "running") return;
-        } else if (result.response.status < 500) {
+        } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
           const error = failure(result.error);
           setTurns((old) =>
@@ -332,7 +333,7 @@ export function RubricAssistant({
             <Select
               value={jdId}
               disabled={disabled || turns.length > 0}
-              onValueChange={setJdId}
+              onValueChange={setPickedJdId}
             >
               <SelectTrigger id={`${idPrefix}-jd`}>
                 <SelectValue placeholder="Chọn một bản JD" />

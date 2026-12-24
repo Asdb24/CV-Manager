@@ -371,6 +371,37 @@ def test_removed_restorable_pdf_still_requires_duplicate_confirmation(
         assert db.execute("SELECT count(*) FROM cv.document_version").fetchone() == (1,)
 
 
+def test_pdf_upload_returns_503_when_staging_capacity_is_exceeded(
+    scenario: Scenario, client: TestClient
+) -> None:
+    data = pdf()
+    key = uuid4()
+    auth = headers(scenario.business.recruiter)
+    upload = {**auth, "Content-Type": "application/pdf"}
+    assert reserve(client, scenario, key, data) == 200
+    [namespace] = [path for path in scenario.root.iterdir() if path.is_dir()]
+    filler = namespace / "staging" / f"{uuid4().hex}.part"
+    try:
+        with filler.open("wb") as handle:
+            handle.truncate(scenario.workspace.settings.resources.max_pdf_bytes)
+        rejected = client.put(body_url(scenario, key), headers=upload, content=data)
+        assert rejected.status_code == 503, rejected.text
+        body = rejected.json()
+        assert body["code"] == "STORAGE_CAPACITY_EXCEEDED"
+        assert "vùng tạm" in body["message"].lower() and "đầy" in body["message"].lower()
+        assert str(scenario.root) not in rejected.text
+        with scenario.workspace.connect() as db:
+            assert db.execute("SELECT count(*) FROM cv.document_version").fetchone() == (0,)
+            assert db.execute(
+                "SELECT state FROM cv.file_intent WHERE storage_operation_key=%s", (key,)
+            ).fetchone() == ("reserved",)
+    finally:
+        filler.unlink(missing_ok=True)
+    # Once staging space is freed, retrying the same reservation succeeds.
+    accepted = client.put(body_url(scenario, key), headers=upload, content=data)
+    assert accepted.status_code == 200, accepted.text
+
+
 def test_pdf_migration_empty_down_up_and_runtime_privileges(workspace: AuthWorkspace) -> None:
     head = "0044_staff_pdf_upload"
     migrate(workspace, "downgrade", head)

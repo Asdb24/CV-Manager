@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IconAlertTriangle,
-  IconCheck,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconMenu2,
@@ -15,11 +14,10 @@ import { cn } from "../lib/utils";
 import { staffLabels } from "../reference/StaffFrame";
 import { skipToContent } from "../reference/skip-to-content";
 import { BrandLogo } from "./BrandLogo";
-import { STAFF_NAV_ICONS } from "./app-shell/icons";
 import { QuickSearchDialog } from "./app-shell/quick-search";
+import { OPEN_MODAL } from "./open-modal";
 import { SidebarNavContent } from "./app-shell/sidebar";
 import type {
-  AppNavGroup,
   AppQuickRoute,
   AppShellProps,
   StaffRoute,
@@ -65,10 +63,6 @@ export type {
 
 export const STAFF_NAV_LABELS: Record<StaffRoute, string> = staffLabels;
 
-/** Any open modal surface: the native dialogs and the Radix ones, not a popover. */
-const OPEN_MODAL =
-  'dialog[open], [data-slot="cv-dialog-content"][data-state="open"], [data-slot="cv-alert-dialog-content"][data-state="open"], [data-slot="cv-sheet-content"][data-state="open"]';
-
 export function AppShell({
   route,
   breadcrumbTrail,
@@ -84,15 +78,13 @@ export function AppShell({
   connection,
   connectionLost = false,
   notice = null,
-  unassessedCount = 0,
-  statusMessage = "",
   searchHits = [],
   searchLoading = false,
   searchFailed = false,
   onSearchTermChange,
   onOpenSearch,
   onCloseSearch,
-  navGroups: customNavGroups,
+  navGroups: rawNavGroups,
   mainId = "workspace-main",
   hasOwnMain = false,
   children,
@@ -152,90 +144,9 @@ export function AppShell({
     };
   }, [isAuthGate]);
 
-  const defaultNavGroups: readonly AppNavGroup[] = useMemo(
-    () => [
-      {
-        title: "Trang chủ",
-        items: [
-          {
-            id: "overview",
-            label: STAFF_NAV_LABELS.overview,
-            icon: STAFF_NAV_ICONS.overview,
-          },
-        ],
-      },
-      {
-        title: "Tuyển dụng",
-        items: [
-          {
-            id: "companies",
-            label: STAFF_NAV_LABELS.companies,
-            icon: STAFF_NAV_ICONS.companies,
-          },
-          {
-            id: "positions",
-            label: STAFF_NAV_LABELS.positions,
-            icon: STAFF_NAV_ICONS.positions,
-          },
-        ],
-      },
-      {
-        title: "Xử lý hồ sơ",
-        items: [
-          {
-            id: "candidates",
-            label: STAFF_NAV_LABELS.candidates,
-            icon: STAFF_NAV_ICONS.candidates,
-          },
-          {
-            id: "review",
-            label: STAFF_NAV_LABELS.review,
-            icon: STAFF_NAV_ICONS.review,
-            ...(unassessedCount > 0
-              ? {
-                  badge: unassessedCount,
-                  badgeFormat: "count" as const,
-                  badgeLabel: `${String(unassessedCount)} hồ sơ chờ chấm`,
-                }
-              : {}),
-          },
-          {
-            id: "compare",
-            label: STAFF_NAV_LABELS.compare,
-            icon: STAFF_NAV_ICONS.compare,
-          },
-          {
-            id: "reports",
-            label: STAFF_NAV_LABELS.reports,
-            icon: STAFF_NAV_ICONS.reports,
-          },
-        ],
-      },
-      {
-        title: "Trao đổi",
-        items: [
-          {
-            id: "support",
-            label: STAFF_NAV_LABELS.support,
-            icon: STAFF_NAV_ICONS.support,
-          },
-          {
-            id: "announcements",
-            label: STAFF_NAV_LABELS.announcements,
-            icon: STAFF_NAV_ICONS.announcements,
-          },
-        ],
-      },
-    ],
-    [unassessedCount],
-  );
-
   const navGroups = useMemo(
-    () =>
-      (customNavGroups ?? defaultNavGroups).filter(
-        (group) => group.items.length > 0,
-      ),
-    [customNavGroups, defaultNavGroups],
+    () => rawNavGroups.filter((group) => group.items.length > 0),
+    [rawNavGroups],
   );
 
   const quickRoutes = useMemo<readonly AppQuickRoute[]>(() => {
@@ -256,9 +167,7 @@ export function AppShell({
 
   const hasUnread = navGroups.some((group) =>
     group.items.some(
-      (item) =>
-        (item.id === "support" || item.id === "announcements") &&
-        (item.badge ?? item.badgeCount ?? 0) > 0,
+      (item) => item.badgeFormat === "unread" && (item.badge ?? 0) > 0,
     ),
   );
 
@@ -544,27 +453,6 @@ export function AppShell({
               </div>
             </main>
           </div>
-        </div>
-
-        {/* Live polite status announcer */}
-        <div
-          role="status"
-          aria-live="polite"
-          className={cn(
-            "pointer-events-none fixed bottom-5 left-4 z-40 w-max max-w-[calc(100vw-2rem)] transition-[opacity,left] duration-180 lg:max-w-[min(30rem,calc(100vw-18rem))]",
-            collapsed ? "lg:left-[104px]" : "lg:left-[264px]",
-            statusMessage ? "opacity-100" : "opacity-0",
-          )}
-        >
-          {statusMessage && (
-            <div className="flex items-center gap-2 rounded-[var(--radius-card)] border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-[var(--shadow-dialog)]">
-              <IconCheck
-                className="size-4 shrink-0 text-success"
-                aria-hidden="true"
-              />
-              <span>{statusMessage}</span>
-            </div>
-          )}
         </div>
 
         {/* Mobile Sidebar Drawer */}

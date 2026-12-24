@@ -20,17 +20,21 @@ ErasureStatus = Literal["requested", "database_purged", "files_pending", "verifi
 
 
 class ErasureDueItem(ClosedModel):
-    """A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)
-    a policy pinned on the record no longer in force, in which case there is no end date. No
-    name or contact: those close with the record."""
+    """A candidate due for admin erasure: consent expired or withdrawn, a policy pinned on the
+    record no longer in force (`policy_ended`), or one that has not started because the PC clock
+    is behind (`policy_not_started`); the last two have no end date. `openable` is true only while
+    every pinned policy is still live, matching `candidate_profile_guard_v2`. No name or contact:
+    those close with the record."""
 
     candidate_id: UUID
-    consent_status: Literal["expired", "withdrawn", "policy_ended"]
+    consent_status: Literal["expired", "withdrawn", "policy_ended", "policy_not_started"]
     consent_ended_at: datetime | None
     applications: Annotated[StrictInt, Field(ge=0)]
     positions: list[StrictStr]
     # The candidate's erasure policy allows an erasure.
     erasure_allowed: StrictBool
+    # Whether staff can still open the candidate's page (all pinned policies are live).
+    openable: StrictBool
 
 
 class ErasureDue(ClosedModel):

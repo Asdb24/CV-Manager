@@ -6,6 +6,11 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 // Node test-only TypeScript/TSX/CSS/Vite-query hook to import and SSR-render
 // the real Batch 3 screens without a browser or login stack.
@@ -76,7 +81,7 @@ const { ReviewScreen } =
   await import("../apps/desktop/src/applications/review.tsx");
 const { ReviewHeader } =
   await import("../apps/desktop/src/applications/review/review-header.tsx");
-const { AiTab } =
+const { AiTab, JOB_ERROR_MESSAGES } =
   await import("../apps/desktop/src/applications/review/ai-tab.tsx");
 const { BlindNameProvider } =
   await import("../apps/desktop/src/applications/review/blind-pane.tsx");
@@ -138,6 +143,21 @@ function makeSession(role = "recruiter") {
     timeoutMs: 1000,
   });
   session.accept(session.ticket(), { token: "synthetic-token", identity });
+  return session;
+}
+
+function makeMockSession(handlers, role = "recruiter") {
+  const session = makeSession(role);
+  session.client = () => ({
+    GET: async (apiPath, options) =>
+      handlers.GET
+        ? handlers.GET(apiPath, options)
+        : { response: { ok: false, status: 404 }, error: {} },
+    POST: async (apiPath, options) =>
+      handlers.POST
+        ? handlers.POST(apiPath, options)
+        : { response: { ok: false, status: 404 }, error: {} },
+  });
   return session;
 }
 
@@ -727,7 +747,6 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
         blocked: false,
         blindOn: true,
         integrityReport: null,
-        dirty: true,
         onOpenIntegrity() {},
       }),
     );
@@ -864,6 +883,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/reports/table.tsx",
     "apps/desktop/src/reports/use-rows.ts",
     "apps/desktop/src/unavailable-views.tsx",
+    "apps/desktop/src/unsaved-guard.tsx",
   ];
 
   const forbidden = [
@@ -934,4 +954,2804 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "utf8",
   );
   assert.ok(draftSrc.includes("beforeunload"));
+
+  // Only one shared unsaved-draft confirmation dialog exists (in unsaved-guard.tsx, not duplicated in review-header.tsx).
+  const headerSrc = readFileSync(
+    path.join(
+      REPO_ROOT,
+      "apps/desktop/src/applications/review/review-header.tsx",
+    ),
+    "utf8",
+  );
+  assert.equal(headerSrc.includes("<Dialog"), false);
+});
+
+test("JOB_ERROR_MESSAGES covers every MESSAGES_VI code in supervisor.py except rubric-assistant-only codes", () => {
+  const supervisorSrc = readFileSync(
+    path.join(REPO_ROOT, "apps/worker/src/cv_worker/local_ai/supervisor.py"),
+    "utf8",
+  );
+  const blockMatch = supervisorSrc.match(
+    /MESSAGES_VI\s*=\s*\{([\s\S]*?)\r?\n\}/u,
+  );
+  assert.ok(blockMatch, "MESSAGES_VI dictionary must exist in supervisor.py");
+  const excluded = new Set(["AI_TASK_BUSY", "RUBRIC_DRAFT_INPUT_TOO_LONG"]);
+  const codes = [...blockMatch[1].matchAll(/^\s*"([A-Z0-9_]+)"\s*:/gmu)].map(
+    (match) => match[1],
+  );
+  assert.ok(codes.length >= 16, "Expected MESSAGES_VI error codes");
+  for (const code of codes) {
+    if (excluded.has(code)) continue;
+    assert.equal(
+      typeof JOB_ERROR_MESSAGES[code],
+      "string",
+      `JOB_ERROR_MESSAGES missing ${code}`,
+    );
+    assert.ok(
+      JOB_ERROR_MESSAGES[code].trim().length > 0,
+      `JOB_ERROR_MESSAGES[${code}] must be non-empty`,
+    );
+  }
+  assert.equal(
+    JOB_ERROR_MESSAGES.AI_DEVICE_UNAVAILABLE,
+    "Không dùng được GPU đã chọn cho AI. Kiểm tra GPU hoặc chọn chạy bằng CPU, rồi bấm “Chạy lại”.",
+  );
+});
+
+test("TimelineSection redacts candidate name inside UNDATED and UNORDERED notes while blind scoring is ON", () => {
+  try {
+    setBlindScoring(true);
+    const html = renderWithUi(
+      React.createElement(
+        BlindNameProvider,
+        { value: REAL_NAME },
+        React.createElement(TimelineSection, {
+          state: {
+            kind: "ready",
+            report: {
+              application_id: APP_1,
+              state: "ready",
+              document_id: "doc-1",
+              version_number: 1,
+              version: "tl-v1",
+              as_of: { year: 2026, month: 12 },
+              spans: [],
+              work_months: 0,
+              omitted: 0,
+              notes_omitted: 0,
+              notes: [
+                {
+                  code: "UNDATED",
+                  start: null,
+                  end: null,
+                  months: null,
+                  text: "Chưa đọc được mốc thời gian của: «03.2020 – 11.2025: Nguyễn Minh Anh quản lý đội ngũ».",
+                },
+              ],
+            },
+          },
+          retry: () => {},
+          shownDocumentId: "doc-1",
+          goTo: () => {},
+          headingLevel: 3,
+        }),
+      ),
+    );
+    assert.equal(html.includes("Nguyễn Minh Anh"), false);
+    assert.ok(html.includes("[đã ẩn] quản lý đội ngũ"));
+  } finally {
+    setBlindScoring(false);
+  }
+});
+
+test("FactsTab keeps a fact that names the candidate from being corrected while blind scoring is ON", async () => {
+  const { FactsTab: HarnessFactsTab } = loadTsxModule(
+    "apps/desktop/src/applications/review/facts-tab.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const session = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              document_id: "doc-1",
+              version_number: 1,
+              facts: [
+                {
+                  item: 1,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 0,
+                      end: 42,
+                      quote_digest: "q",
+                    },
+                    quote: "Nguyễn Minh Anh xây dựng dịch vụ Python",
+                    alias: null,
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+              ],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessFactsTab, {
+        session,
+        target: { candidate_id: "cand-1", revision: 1 },
+        documentId: "doc-1",
+        canWrite: true,
+        goTo: () => {},
+        onChanged: () => {},
+        headingLevel: 3,
+      }),
+    );
+  }
+
+  setHarnessBlind(true);
+  const view = mount(Wrapper, {});
+  try {
+    await view.waitFor(() =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          String(n.props["aria-label"] ?? "").startsWith("Sửa:"),
+      ),
+    );
+    const editBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Sửa:"),
+    );
+    editBtn.props.onClick();
+    await view.flush();
+
+    // The field would hold the name, or store the marker in its place.
+    assert.equal(editBtn.props["aria-disabled"], true);
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+
+    // Blind scoring turned on in the middle of a correction hides the form and keeps its text.
+    setHarnessBlind(false);
+    await view.flush();
+    const openEditBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Sửa:"),
+    );
+    openEditBtn.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input")?.props.value,
+      "Nguyễn Minh Anh xây dựng dịch vụ Python",
+    );
+
+    setHarnessBlind(true);
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+    setHarnessBlind(false);
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input")?.props.value,
+      "Nguyễn Minh Anh xây dựng dịch vụ Python",
+    );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ComparePage waits for rows before rendering CompareTable and never leaks unredacted quotes while rows load or fail", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+
+  let resolveRows;
+  let rowsCalls = 0;
+  let failRows = false;
+  const ctx1 = sampleContext({
+    application_id: APP_1,
+    proposal: {
+      id: "prop-1",
+      job_id: "job-1",
+      rubric_definition_id: RUBRIC_1,
+      created_at: "2026-12-10T08:00:00Z",
+      rejected_quotes: 0,
+      summary_vi: "",
+      verify_items_vi: [],
+      interview_questions_vi: [],
+      source: {
+        state: "current",
+        document_id: "doc-1",
+        version_number: 1,
+      },
+      criteria: [
+        {
+          criterion_key: "python",
+          level: 4,
+          status: "MATCH",
+          reason: "supported",
+          explanation_vi: "",
+          missing_vi: "",
+          jd_keywords: [],
+          suggested_review_ids: [],
+          probabilities: null,
+          quotes: [
+            {
+              page: 1,
+              start: 0,
+              end: 36,
+              kind: "SUPPORTED",
+              text: "Nguyễn Minh Anh triển khai API Python",
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const ctx2 = sampleContext({ application_id: APP_2 });
+  const rowItems = [
+    {
+      application_id: APP_1,
+      application_revision: 1,
+      candidate_id: "cand-1",
+      candidate_name: REAL_NAME,
+      company_id: "comp-1",
+      company_name: "Công ty Mẫu",
+      position_id: POS_1,
+      position_title: "Kỹ sư Backend",
+      stage: "evaluating",
+      stage_label: "Đang đánh giá",
+      rubric_version: 2,
+      score_group: "scored",
+      ai_job_state: "completed",
+      assessment: null,
+    },
+    {
+      application_id: APP_2,
+      application_revision: 1,
+      candidate_id: "cand-2",
+      candidate_name: "Trần Quốc Bảo (giả định)",
+      company_id: "comp-1",
+      company_name: "Công ty Mẫu",
+      position_id: POS_1,
+      position_title: "Kỹ sư Backend",
+      stage: "evaluating",
+      stage_label: "Đang đánh giá",
+      rubric_version: 2,
+      score_group: "scored",
+      ai_job_state: null,
+      assessment: null,
+    },
+  ];
+  const session = {
+    client: () => ({
+      GET: (apiPath, options) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          const appId = options.params.path.application_id;
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: appId === APP_1 ? ctx1 : ctx2,
+          });
+        }
+        if (apiPath === "/staff/v1/reports/applications") {
+          rowsCalls += 1;
+          if (failRows) {
+            return Promise.resolve({
+              response: { ok: false, status: 503 },
+              error: {
+                code: "REPORT_UNAVAILABLE",
+                message: "Không đọc được danh sách vị trí.",
+              },
+            });
+          }
+          return new Promise((resolve) => {
+            resolveRows = () =>
+              resolve({
+                response: { ok: true, status: 200 },
+                data: {
+                  as_of: "2026-12-22T02:00:00Z",
+                  sort: "total_desc",
+                  limit: 25,
+                  next_after: null,
+                  constraints: { page_size: 25, max_page_size: 100 },
+                  items: rowItems,
+                },
+              });
+          });
+        }
+        return Promise.resolve({ response: { ok: false, status: 404 } });
+      },
+    }),
+  };
+
+  setHarnessBlind(true);
+  const view = mount(HarnessComparePage, {
+    session,
+    positionId: POS_1,
+    applicationIds: [APP_1, APP_2],
+  });
+  try {
+    await view.flush();
+    // Contexts already resolved while rows are still pending -> table must NOT render unredacted quotes.
+    assert.equal(
+      view.find((n) => n.type === "table"),
+      null,
+    );
+    assert.ok(view.text().includes("Đang tải bản đánh giá của các hồ sơ"));
+    assert.equal(view.text().includes("Nguyễn Minh Anh"), false);
+
+    resolveRows();
+    await view.waitFor(() => view.find((n) => n.type === "table"));
+    assert.ok(view.text().includes(harnessAlias(APP_1)));
+    assert.ok(view.text().includes("[đã ẩn] triển khai API Python"));
+    assert.equal(view.text().includes("Nguyễn Minh Anh"), false);
+  } finally {
+    view.unmount();
+  }
+
+  // When rows fail, ComparePage shows Failure + Retry instead of bypassing foreignRows or leaking names.
+  failRows = true;
+  const failedView = mount(HarnessComparePage, {
+    session,
+    positionId: POS_1,
+    applicationIds: [APP_1, APP_2],
+  });
+  try {
+    await failedView.waitFor(() =>
+      failedView.text().includes("Không đọc được danh sách vị trí."),
+    );
+    assert.equal(
+      failedView.find((n) => n.type === "table"),
+      null,
+    );
+    assert.equal(failedView.text().includes("Nguyễn Minh Anh"), false);
+    assert.ok(rowsCalls >= 2);
+  } finally {
+    failedView.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReportsPage says the CSV file holds real names while blind scoring is ON", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const session = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/companies") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/summary") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              filter: {
+                company_id: null,
+                company_name: null,
+                position_id: null,
+                position_title: null,
+              },
+              applications: 0,
+              rubric_versions: [],
+              stages: {
+                received: 0,
+                evaluating: 0,
+                interview: 0,
+                hired: 0,
+                not_continuing: 0,
+              },
+              assessments: {
+                scored: 0,
+                not_assessed: 0,
+                total_unknown: 0,
+                ai_assisted: 0,
+              },
+              recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+              mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
+              ai_jobs: {
+                completed: 0,
+                queued: 0,
+                running: 0,
+                none: 0,
+                failed: 0,
+              },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              constraints: { page_size: 25, max_page_size: 100 },
+              items: [],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  setHarnessBlind(true);
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Chưa có hồ sơ ứng tuyển trong phạm vi đã chọn."),
+    );
+    const csvBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Tải CSV"),
+    );
+    assert.ok(csvBtn);
+    const note = view.find(
+      (n) => n.props.id === csvBtn.props["aria-describedby"],
+    );
+    assert.ok(note?.text().includes("tệp CSV vẫn ghi tên thật của ứng viên"));
+    setHarnessBlind(false);
+    await view.flush();
+    assert.equal(view.text().includes("tên thật của ứng viên"), false);
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReportPrintButton uses the latest blind alias if blind scoring turns ON while fetching assessment context", async () => {
+  const { ReportPrintButton: HarnessPrintButton } = loadTsxModule(
+    "apps/desktop/src/applications/review/report-print.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+
+  let resolveContext;
+  const session = {
+    client: () => ({
+      GET: () =>
+        new Promise((resolve) => {
+          resolveContext = () =>
+            resolve({
+              response: { ok: true, status: 200 },
+              data: sampleContext({ application_id: APP_1 }),
+            });
+        }),
+    }),
+  };
+
+  function Wrapper({ name }) {
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessPrintButton, {
+        session,
+        applicationId: APP_1,
+        candidateName: name,
+        positionTitle: "Kỹ sư Backend",
+        companyName: "Công ty Mẫu",
+        stageLabel: "Đang đánh giá",
+      }),
+    );
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, { name: REAL_NAME });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  const printedTitles = [];
+  const printedTexts = [];
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "Đánh giá — Hồ sơ tuyển dụng";
+  globalThis.window.print = () => {
+    printedTitles.push(globalThis.document.title);
+    printedTexts.push(view.text());
+    globalThis.window.dispatchEvent({ type: "afterprint" });
+  };
+  try {
+    const printBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("In hoặc lưu PDF"),
+    );
+    assert.ok(printBtn);
+    printBtn.props.onClick();
+    await view.flush();
+
+    // Toggle blind scoring ON before the assessment fetch settles.
+    setHarnessBlind(true);
+    view.rerender({ name: harnessAlias(APP_1) });
+    await view.flush();
+
+    resolveContext();
+    await view.waitFor(() => printedTitles.length === 1);
+    assert.ok(printedTitles[0].includes(harnessAlias(APP_1)));
+    assert.equal(printedTitles[0].includes("Nguyễn Minh Anh"), false);
+    assert.ok(printedTexts[0].includes("Cần hỏi thêm [đã ẩn]"));
+    assert.equal(printedTexts[0].includes("Nguyễn Minh Anh"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ tuyển dụng");
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips removal, PdfViewer close, and removed AssessmentPanel tabs", async () => {
+  const { ReviewHeader: HarnessReviewHeader } = loadTsxModule(
+    "apps/desktop/src/applications/review/review-header.tsx",
+  );
+  const {
+    UnsavedDraftProvider: HarnessUnsavedDraftProvider,
+    useRegisterUnsavedDraft: useHarnessRegisterUnsavedDraft,
+    useGuardedRoute: useHarnessGuardedRoute,
+  } = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
+  const { FactChips: HarnessFactChips } = loadTsxModule(
+    "apps/desktop/src/applications/review/fact-chips.tsx",
+  );
+  const { PdfViewer: HarnessPdfViewer } = loadTsxModule(
+    "apps/desktop/src/documents/viewer.tsx",
+  );
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+
+  // 1. The header's back link: staying gives the link the focus again, leaving goes.
+  function DirtyHeader() {
+    useHarnessRegisterUnsavedDraft(true);
+    const { route } = useHarnessGuardedRoute((hash) => hash);
+    return HarnessReact.createElement(
+      "div",
+      { "data-route": route },
+      HarnessReact.createElement(HarnessReviewHeader, {
+        session: makeSession(),
+        loaded: {
+          application: {
+            id: APP_1,
+            position_title: "Kỹ sư Backend",
+            company_name: "Công ty Mẫu",
+            stage_label: "Đang đánh giá",
+          },
+          candidate: { id: "cand-1", display_name: REAL_NAME },
+          canWriteBase: true,
+        },
+        candidateId: "cand-1",
+        blocked: false,
+        blindOn: false,
+        integrityReport: null,
+        onOpenIntegrity: () => {},
+      }),
+    );
+  }
+  const headerView = mount(
+    () =>
+      HarnessReact.createElement(
+        HarnessUnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(DirtyHeader, null),
+      ),
+    {},
+  );
+  try {
+    const backLink = headerView.find(
+      (n) => n.type === "a" && n.text().includes("Về hồ sơ ứng viên"),
+    );
+    const follow = async () => {
+      backLink.focus();
+      window.location.hash = backLink.props.href;
+      await headerView.flush();
+    };
+    const press = async (label) => {
+      headerView
+        .find((n) => n.type === "button" && n.text().includes(label))
+        .props.onClick();
+      await headerView.flush();
+    };
+    const route = () =>
+      headerView.find((n) => n.props["data-route"] !== undefined).props[
+        "data-route"
+      ];
+    await follow();
+    const dialog = headerView.find((n) => n.props.role === "dialog");
+    globalThis.document.activeElement = null;
+    dialog.props.onCloseAutoFocus({ preventDefault() {} });
+    assert.equal(globalThis.document.activeElement, backLink);
+    await press("Ở lại tiếp tục chấm");
+    assert.equal(route(), "");
+    await follow();
+    await press("Rời màn hình");
+    assert.equal(route(), "#candidates/cand-1");
+  } finally {
+    headerView.unmount();
+  }
+
+  // 2. FactChips moves focus to next chip remove button, then to picker button when last chip is removed.
+  const chipFacts = [
+    {
+      review_id: "rev-1",
+      document_id: "doc-1",
+      item: 1,
+      kind: "skill",
+      alias: "Python",
+      decision: "confirmed",
+      page: 1,
+      quote: "Python",
+      value: null,
+    },
+    {
+      review_id: "rev-2",
+      document_id: "doc-1",
+      item: 2,
+      kind: "skill",
+      alias: "SQL",
+      decision: "confirmed",
+      page: 1,
+      quote: "SQL",
+      value: null,
+    },
+  ];
+  const chipContext = sampleContext({ facts: chipFacts });
+  function ChipWrapper() {
+    const [cited, setCited] = HarnessReact.useState(["rev-1", "rev-2"]);
+    return HarnessReact.createElement(HarnessFactChips, {
+      context: chipContext,
+      title: "Kinh nghiệm Python",
+      cited,
+      disabled: false,
+      onChange: setCited,
+    });
+  }
+  const chipView = mount(ChipWrapper, {});
+  try {
+    const remove1 = chipView.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").includes("Python"),
+    );
+    assert.ok(remove1);
+    remove1.props.onClick();
+    await chipView.flush();
+    assert.ok(
+      String(globalThis.document.activeElement?.props["aria-label"]).includes(
+        "SQL",
+      ),
+    );
+
+    const remove2 = chipView.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").includes("SQL"),
+    );
+    assert.ok(remove2);
+    remove2.props.onClick();
+    await chipView.flush();
+    assert.ok(
+      globalThis.document.activeElement
+        ?.text()
+        .includes("Chọn dữ kiện làm căn cứ"),
+    );
+  } finally {
+    chipView.unmount();
+  }
+
+  // 3. PdfViewer falls back to returnFocusTo when #pdf-preview-<id> is absent (ComparePage / QuotePdfDialog).
+  const fakeTrigger = {
+    isConnected: true,
+    focused: false,
+    focus() {
+      this.focused = true;
+      globalThis.document.activeElement = this;
+    },
+  };
+  const pendingPdfSession = {
+    ticket: () => 1,
+    isCurrent: () => true,
+    client: () => ({
+      GET: () => new Promise(() => {}),
+    }),
+  };
+  const viewerView = mount(HarnessPdfViewer, {
+    session: pendingPdfSession,
+    target: { candidate_id: "cand-1", revision: 1 },
+    record: {
+      id: "doc-compare-1",
+      file_name: "cv-mau.pdf",
+      version_number: 1,
+      page_count: 2,
+      revision: 1,
+      removed_at: null,
+      invalidated_at: null,
+      security_state: "not_required",
+    },
+    close: () => {},
+    onPreview: () => {},
+    returnFocusTo: fakeTrigger,
+  });
+  try {
+    const dialog = viewerView.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    let prevented = false;
+    dialog.props.onCloseAutoFocus({
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.equal(prevented, true);
+    assert.equal(fakeTrigger.focused, true);
+  } finally {
+    viewerView.unmount();
+  }
+
+  // 4. AssessmentPanel falls back to "score" when an active optional tab is removed.
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  const panelSession = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({ application_id: APP_1 }),
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, proposal: null, busy: null },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+  const panelView = mount(HarnessAssessmentPanel, {
+    session: panelSession,
+    applicationId: APP_1,
+    canWrite: true,
+    integrity: () =>
+      HarnessReact.createElement("p", null, "Nội dung kiểm tra CV"),
+    openIntegrity: 1,
+  });
+  try {
+    await panelView.waitFor(() =>
+      panelView.find(
+        (n) =>
+          n.props.role === "tab" &&
+          n.text().includes("Kiểm tra CV") &&
+          n.props["aria-selected"] === true,
+      ),
+    );
+    panelView.rerender({
+      session: panelSession,
+      applicationId: APP_1,
+      canWrite: true,
+      integrity: undefined,
+      openIntegrity: 1,
+    });
+    await panelView.flush();
+    const scoreTab = panelView.find(
+      (n) => n.props.role === "tab" && n.text().includes("Chấm điểm"),
+    );
+    assert.equal(scoreTab?.props["aria-selected"], true);
+  } finally {
+    panelView.unmount();
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test("ApplicationsWorkspace prompts through UnsavedDraftProvider when switching inline application while dirty, and switching AssessmentPanel tabs never prompts", async () => {
+  const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
+    "apps/desktop/src/applications/workspace.tsx",
+  );
+  const { UnsavedDraftProvider: HarnessUnsavedDraftProvider } = loadTsxModule(
+    "apps/desktop/src/unsaved-guard.tsx",
+  );
+
+  const app1 = {
+    id: APP_1,
+    candidate_id: "cand-1",
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: POS_1,
+    position_title: "Kỹ sư Backend",
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 2,
+    score: null,
+  };
+  const app2 = {
+    ...app1,
+    id: APP_2,
+    position_id: "22222222-2222-4222-8222-222222222202",
+    position_title: "Kỹ sư Frontend",
+  };
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [app1, app2],
+            next_after: null,
+            constraints: { reason_characters: 500 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        const id = options.params.path.application_id;
+        return {
+          response: { ok: true, status: 200 },
+          data: id === APP_1 ? app1 : app2,
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/history") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_revision: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        const id = options.params.path.application_id;
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: id,
+            current_revision: 0,
+            history: [],
+            facts: [],
+            reviewable_facts: 0,
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const candidate = {
+    id: "cand-1",
+    display_name: REAL_NAME,
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-1",
+    privacy_epoch: "epoch-1",
+    revision: 1,
+  };
+  const access = {
+    identity: session.identity(),
+    permissions: ["candidate.read", "candidate.write"],
+    constraints: { reason_characters: 500 },
+  };
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessUnsavedDraftProvider,
+      null,
+      HarnessReact.createElement(HarnessApplicationsWorkspace, {
+        session,
+        candidate,
+        access,
+        blocked: false,
+        onOpenCandidate: () => {},
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    await view.waitFor(() =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
+      ),
+    );
+    const selectApp1 = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
+    );
+    selectApp1.props.onClick();
+    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
+
+    // Make the inline assessment draft dirty.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.waitFor(() => view.text().includes("Bản đang sửa"));
+
+    // Switching tabs inside AssessmentPanel while dirty must NOT prompt.
+    const historyTab = view.find(
+      (n) => n.props.role === "tab" && n.text().includes("Lịch sử"),
+    );
+    assert.ok(historyTab);
+    historyTab.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    const scoreTab = view.find(
+      (n) => n.props.role === "tab" && n.text().includes("Chấm điểm"),
+    );
+    scoreTab.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+
+    // Switching to application 2 opens the shared confirmation dialog.
+    const selectApp2 = () =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Frontend",
+      );
+    selectApp2().props.onClick();
+    await view.flush();
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Bản nháp đánh giá chưa lưu"));
+
+    // Staying keeps application 1 and its unsaved draft.
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Ở lại tiếp tục chấm"),
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
+      )?.props["aria-pressed"],
+      true,
+    );
+    assert.ok(view.text().includes("Bản đang sửa"));
+
+    // Confirming switches to application 2.
+    selectApp2().props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Rời màn hình"))
+      .props.onClick();
+    await view.waitFor(() =>
+      view.find((n) => n.type === "h4" && n.text() === "Kỹ sư Frontend"),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(selectApp2()?.props["aria-pressed"], true);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AssessmentPanel clears applied AI proposal, override reasons, revision reason, and dirty state on 409 ASSESSMENT_REVISION_CONFLICT", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+
+  const proposal = {
+    id: "prop-conflict-1",
+    job_id: "job-1",
+    rubric_definition_id: RUBRIC_1,
+    created_at: "2026-12-10T10:00:00+07:00",
+    rejected_quotes: 0,
+    source: { document_id: "doc-1", version_number: 1, state: "current" },
+    summary_vi: "Khớp tốt",
+    verify_items_vi: [],
+    interview_questions_vi: [],
+    criteria: [
+      {
+        criterion_key: "python",
+        level: 5,
+        status: "MATCH",
+        reason: "ok",
+        explanation_vi: "Tốt",
+        missing_vi: "",
+        jd_keywords: ["Python"],
+        quotes: [],
+        suggested_review_ids: [],
+        probabilities: null,
+      },
+      {
+        criterion_key: "sql",
+        level: 4,
+        status: "MATCH",
+        reason: "ok",
+        explanation_vi: "Tốt",
+        missing_vi: "",
+        jd_keywords: ["SQL"],
+        quotes: [],
+        suggested_review_ids: [],
+        probabilities: null,
+      },
+    ],
+  };
+
+  const rev1 = sampleContext({
+    application_id: APP_1,
+    current_revision: 1,
+    facts: [],
+    reviewable_facts: 0,
+  });
+  const rev2 = sampleContext({
+    application_id: APP_1,
+    current_revision: 2,
+    facts: [],
+    reviewable_facts: 0,
+    history: [
+      {
+        ...rev1.history[0],
+        id: "rev-2",
+        revision: 2,
+        previous_id: "rev-1",
+        ratings: [
+          {
+            criterion_key: "python",
+            level: 3,
+            source: "staff",
+            evidence_confirmed: true,
+            override_reason: null,
+            evidence: [],
+          },
+          {
+            criterion_key: "sql",
+            level: 4,
+            source: "staff",
+            evidence_confirmed: true,
+            override_reason: null,
+            evidence: [],
+          },
+        ],
+      },
+      ...rev1.history,
+    ],
+  });
+
+  let getCount = 0;
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCount += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data: getCount === 1 ? rev1 : rev2,
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            job: {
+              id: "job-1",
+              application_id: APP_1,
+              state: "completed",
+              error_code: null,
+              created_at: "2026-12-10T09:55:00+07:00",
+              finished_at: "2026-12-10T10:00:00+07:00",
+            },
+            proposal,
+            busy: null,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Đánh giá đã có phiên bản mới hơn.",
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+  });
+  try {
+    await view.waitFor(() =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
+      ),
+    );
+    // Apply AI proposal, then diverge on python so override reason box appears.
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
+      )
+      .props.onClick();
+    await view.flush();
+    assert.ok(
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Bỏ gắn đề xuất AI"),
+      ),
+    );
+
+    // Unchecking python's attestation sets its level to null (!== AI's 5), exposing override textarea.
+    const checkboxes = view.findAll((n) => n.props.role === "checkbox");
+    assert.ok(checkboxes.length >= 1);
+    checkboxes[0].props.onClick();
+    await view.waitFor(() => view.find((n) => n.type === "textarea"));
+    view
+      .find((n) => n.type === "textarea")
+      .props.onChange({ target: { value: "Thiếu bằng chứng Python" } });
+    const reasonInput = view.find((n) => n.type === "input");
+    assert.ok(reasonInput);
+    reasonInput.props.onChange({ target: { value: "Cập nhật sau trao đổi" } });
+    await view.flush();
+
+    // Save -> 409 conflict -> reloads rev2 and drops bound AI proposal, override reasons, and reason.
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Lưu phiên bản mới"),
+      )
+      .props.onClick();
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần.",
+        ),
+    );
+
+    assert.equal(
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Bỏ gắn đề xuất AI"),
+      ),
+      null,
+      "409 conflict must unbind applied AI proposal",
+    );
+    assert.equal(
+      view.find((n) => n.type === "textarea"),
+      null,
+      "409 conflict must remove stale AI override reason input",
+    );
+    assert.equal(
+      view.find((n) => n.type === "input")?.props.value,
+      "",
+      "409 conflict must clear revision reason",
+    );
+    assert.equal(
+      view.text().includes("Bản đang sửa"),
+      false,
+      "409 conflict must leave draft clean once new revision loads",
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AssessmentPanel tells both save/conflict outcome and reload failure when reload fails after 201 or 409", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+
+  // 1. POST 201 succeeds, but immediate GET reload fails with 503.
+  let getCalls1 = 0;
+  const sessionAfterSaveFail = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCalls1 += 1;
+        if (getCalls1 === 1) {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              current_revision: 0,
+              history: [],
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "SERVICE_UNAVAILABLE",
+            message: "Dịch vụ tạm gián đoạn.",
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 201 },
+          data: { assessment: { id: "rev-1", revision: 1 } },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view1 = mount(HarnessAssessmentPanel, {
+    session: sessionAfterSaveFail,
+    applicationId: APP_1,
+    canWrite: true,
+  });
+  try {
+    await view1.waitFor(() =>
+      view1.find(
+        (n) => n.type === "button" && n.text().includes("Lưu đánh giá"),
+      ),
+    );
+    view1
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view1.waitFor(() =>
+      view1.text().includes("chưa đọc lại được phiên bản mới"),
+    );
+    const statusText = view1
+      .findAll((n) => n.props.role === "status")
+      .map((n) => n.text())
+      .join(" ");
+    assert.ok(statusText.includes("Đã lưu đánh giá"));
+    assert.ok(statusText.includes("chưa đọc lại được phiên bản mới"));
+    assert.notEqual(statusText.trim(), "Đã lưu đánh giá.");
+  } finally {
+    view1.unmount();
+  }
+
+  // 2. POST 409 conflict, and immediate GET reload fails with 503.
+  let getCalls2 = 0;
+  const sessionAfterConflictFail = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCalls2 += 1;
+        if (getCalls2 === 1) {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              current_revision: 1,
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "SERVICE_UNAVAILABLE",
+            message: "Dịch vụ tạm gián đoạn.",
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Xung đột phiên bản.",
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view2 = mount(HarnessAssessmentPanel, {
+    session: sessionAfterConflictFail,
+    applicationId: APP_1,
+    canWrite: true,
+  });
+  try {
+    await view2.waitFor(() => view2.find((n) => n.type === "input"));
+    view2
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "Cập nhật điểm" } });
+    await view2.flush();
+    view2
+      .find(
+        (n) => n.type === "button" && n.text().includes("Lưu phiên bản mới"),
+      )
+      .props.onClick();
+    await view2.waitFor(() =>
+      view2.text().includes("chưa đọc lại được phiên bản đó"),
+    );
+    assert.equal(view2.text().includes("Bảng đang hiện phiên bản đó"), false);
+    assert.equal(view2.find((n) => n.type === "input")?.props.value, "");
+  } finally {
+    view2.unmount();
+  }
+});
+
+test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, and shownFacts with the CV shown in BlindPane", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const factsRequestedFor = [];
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+            constraints: { reason_characters: 500 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "doc-2",
+                file_name: "cv-v2.pdf",
+                version_number: 2,
+                page_count: 2,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+              {
+                id: "doc-1",
+                file_name: "cv-v1.pdf",
+                version_number: 1,
+                page_count: 1,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            job: null,
+            busy: null,
+            proposal: {
+              id: "prop-v1",
+              job_id: "job-v1",
+              rubric_definition_id: RUBRIC_1,
+              created_at: "2026-12-10T10:00:00+07:00",
+              rejected_quotes: 0,
+              source: {
+                document_id: "doc-1",
+                version_number: 1,
+                state: "replaced",
+              },
+              summary_vi: "",
+              verify_items_vi: [],
+              interview_questions_vi: [],
+              criteria: [],
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 0,
+          }),
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/blind-pages") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "ready",
+            document_id: "doc-2",
+            version_number: 2,
+            marker: "[đã ẩn]",
+            pages: [{ page: 1, text: "Bản chữ CV phiên bản 2: Rust và Go" }],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "ready",
+            document_id: "doc-2",
+            version_number: 2,
+            version: "tl-v1",
+            as_of: { year: 2026, month: 12 },
+            work_months: 12,
+            omitted: 0,
+            notes_omitted: 0,
+            spans: [
+              {
+                kind: "work",
+                start: { year: 2025, month: 1 },
+                end: { year: 2025, month: 12 },
+                open_ended: false,
+                approximate: false,
+                quote: "2025: Kỹ sư hệ thống bản 2",
+                page: 1,
+              },
+            ],
+            notes: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "ready",
+            document_id: "doc-2",
+            version_number: 2,
+            version: "ig-v1",
+            items: [
+              {
+                code: "KEYWORD_STUFFING",
+                page: 1,
+                detail: "Nên xem lại phần liệt kê kỹ năng.",
+                excerpt: "Rust Rust Rust",
+              },
+            ],
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+      ) {
+        const docId = options.params.path.document_id;
+        factsRequestedFor.push(docId);
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: docId,
+            version_number: docId === "doc-2" ? 2 : 1,
+            facts: [
+              {
+                item: 1,
+                assertion: {
+                  section: "work",
+                  kind: "job_text",
+                  polarity: "asserted",
+                  locator: {
+                    namespace: "candidate_pdf",
+                    content_digest: "d",
+                    page: 1,
+                    start: 0,
+                    end: 24,
+                    quote_digest: "q",
+                  },
+                  quote:
+                    docId === "doc-2"
+                      ? "Kinh nghiệm Rust bản 2"
+                      : "Kinh nghiệm PHP bản 1",
+                  alias: docId === "doc-2" ? "Rust" : "PHP",
+                  quantity: null,
+                  period: null,
+                  normalized_value: null,
+                },
+                history: [],
+              },
+            ],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  setHarnessBlind(true);
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Bản chữ CV phiên bản 2") &&
+        view.text().includes("Kinh nghiệm Rust bản 2") &&
+        view.text().includes("Thời gian đi làm theo các mốc trong CV") &&
+        view.text().includes("Rust Rust Rust") &&
+        view.find(
+          (n) => n.props.role === "tab" && n.text().includes("Dữ kiện (1)"),
+        ) !== null,
+    );
+    assert.ok(factsRequestedFor.includes("doc-2"));
+    assert.equal(
+      factsRequestedFor.includes("doc-1"),
+      false,
+      "blind mode must load facts for doc-2 (shown by BlindPane), not AI's older doc-1",
+    );
+    assert.equal(view.text().includes("Kinh nghiệm PHP bản 1"), false);
+    assert.equal(
+      view.text().includes("khác bản đang xem"),
+      false,
+      "TimelineSection and IntegrityTab must agree with BlindPane's doc-2",
+    );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReviewScreen distinguishes 500/503 service errors (with Retry) from 403/404 errors (without Retry)", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+
+  // 1. A service error says so and can be tried again.
+  let appAttempts = 0;
+  const outageSession = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: outageSession.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+            constraints: { reason_characters: 500 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        appAttempts += 1;
+        if (appAttempts === 1) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "SERVICE_UNAVAILABLE" },
+          };
+        }
+        return {
+          response: { ok: false, status: 500 },
+          error: {},
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const outageView = mount(HarnessReviewScreen, {
+    session: outageSession,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  try {
+    await outageView.waitFor(() =>
+      outageView.text().includes("Chưa đọc được hồ sơ ứng tuyển."),
+    );
+    assert.equal(
+      outageView
+        .text()
+        .includes(
+          "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+        ),
+      false,
+    );
+    const retryBtn = outageView.find(
+      (n) => n.type === "button" && n.text().includes("Thử lại"),
+    );
+    assert.ok(retryBtn, "503 service error must show Thử lại button");
+
+    retryBtn.props.onClick();
+    await outageView.waitFor(
+      () =>
+        appAttempts === 2 &&
+        outageView.text().includes("Chưa đọc được hồ sơ ứng tuyển."),
+    );
+    assert.ok(
+      outageView.find(
+        (n) => n.type === "button" && n.text().includes("Thử lại"),
+      ),
+      "500 service error must also show Thử lại button",
+    );
+  } finally {
+    outageView.unmount();
+  }
+
+  // 2. 403 and 404 show missing/forbidden message and NO Retry button.
+  for (const status of [403, 404]) {
+    const deniedSession = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: deniedSession.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+              constraints: { reason_characters: 500 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/applications/{application_id}") {
+          return {
+            response: { ok: false, status },
+            error: { code: "DENIED", message: "Từ chối." },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const deniedView = mount(HarnessReviewScreen, {
+      session: deniedSession,
+      applicationId: APP_1,
+      blocked: false,
+    });
+    try {
+      await deniedView.waitFor(() =>
+        deniedView
+          .text()
+          .includes(
+            "Không tìm thấy hồ sơ ứng tuyển này hoặc bạn không có quyền xem.",
+          ),
+      );
+      assert.equal(
+        deniedView.find(
+          (n) => n.type === "button" && n.text().includes("Thử lại"),
+        ),
+        null,
+        `${String(status)} must not offer Thử lại button`,
+      );
+    } finally {
+      deniedView.unmount();
+    }
+  }
+});
+
+test("ReportRepository.csv forwards AbortSignal and rethrows abort errors without wrapping", async () => {
+  const { ReportRepository: HarnessReportRepository, ReportRequestError } =
+    loadTsxModule("packages/api-client/src/report.ts");
+  const seen = [];
+  const abortError = new DOMException("Aborted", "AbortError");
+  let mode = "ok";
+  const session = {
+    client: () => ({
+      GET: async (apiPath, options) => {
+        seen.push({ apiPath, options });
+        if (mode === "abort") throw abortError;
+        if (mode === "network") throw new TypeError("Failed to fetch");
+        return {
+          response: {
+            ok: true,
+            status: 200,
+            headers: new Headers({
+              "Content-Disposition": 'attachment; filename="company-a.csv"',
+            }),
+          },
+          data: new Blob(["a,b\n"]),
+        };
+      },
+    }),
+  };
+  const repo = new HarnessReportRepository(session);
+  const scope = { companyId: "comp-a", positionId: null };
+
+  const okResult = await repo.csv(scope);
+  assert.equal(okResult.fileName, "company-a.csv");
+  assert.equal(seen[0].apiPath, "/staff/v1/reports/applications.csv");
+  assert.equal(seen[0].options.parseAs, "blob");
+  assert.equal(seen[0].options.signal, null);
+
+  mode = "abort";
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    () => repo.csv(scope, "total_desc", controller.signal),
+    (err) => err === abortError && !(err instanceof ReportRequestError),
+  );
+  assert.equal(seen[1].options.signal, controller.signal);
+
+  mode = "network";
+  const liveController = new AbortController();
+  await assert.rejects(
+    () => repo.csv(scope, "total_desc", liveController.signal),
+    (err) =>
+      err instanceof ReportRequestError &&
+      err.status === 0 &&
+      err.code === "REPORT_CONNECTION_LOST",
+  );
+  assert.equal(seen[2].options.signal, liveController.signal);
+});
+
+test("ReportsPage clears stale CSV status on filter change and aborts pending CSV exports on filter change or unmount", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const COMP_A = "comp-a";
+  const COMP_B = "comp-b";
+  const POS_A1 = "pos-a1";
+  const csvCalls = [];
+  let csvHandler = async () => ({
+    response: {
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        "Content-Disposition": 'attachment; filename="cong-ty-a.csv"',
+      }),
+    },
+    data: new Blob(["id\n1\n"]),
+  });
+
+  const session = {
+    client: () => ({
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/companies") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                { id: COMP_A, name: "Công ty A" },
+                { id: COMP_B, name: "Công ty B" },
+              ],
+              next_after: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+          const companyId = options?.params?.path?.company_id;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items:
+                companyId === COMP_A
+                  ? [{ id: POS_A1, title: "Vị trí A1" }]
+                  : [],
+              next_after: null,
+            },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              id: options?.params?.path?.position_id ?? POS_A1,
+              readiness: { rubric_id: null },
+            },
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after_version: null },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/summary") {
+          const query = options?.params?.query ?? {};
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              filter: {
+                company_id: query.company_id ?? null,
+                company_name: null,
+                position_id: query.position_id ?? null,
+                position_title: null,
+              },
+              applications: 0,
+              rubric_versions: [],
+              stages: {
+                received: 0,
+                evaluating: 0,
+                interview: 0,
+                hired: 0,
+                not_continuing: 0,
+              },
+              assessments: {
+                scored: 0,
+                not_assessed: 0,
+                total_unknown: 0,
+                ai_assisted: 0,
+              },
+              recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+              mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
+              ai_jobs: {
+                completed: 0,
+                queued: 0,
+                running: 0,
+                none: 0,
+                failed: 0,
+              },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              constraints: { page_size: 25, max_page_size: 100 },
+              items: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/applications.csv") {
+          csvCalls.push({
+            query: options?.params?.query ?? {},
+            signal: options?.signal ?? null,
+          });
+          return csvHandler(options);
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  const createdUrls = [];
+  const clickedDownloads = [];
+  const prevCreateElement = globalThis.document.createElement;
+  const prevBody = globalThis.document.body;
+  const prevCreateObjectURL = URL.createObjectURL;
+  const prevRevokeObjectURL = URL.revokeObjectURL;
+  globalThis.document.createElement = (tag) => ({
+    tag,
+    href: "",
+    download: "",
+    click() {
+      clickedDownloads.push({ href: this.href, download: this.download });
+    },
+    remove() {},
+  });
+  globalThis.document.body = { append() {} };
+  URL.createObjectURL = () => {
+    const url = `blob:test-csv-${String(createdUrls.length + 1)}`;
+    createdUrls.push(url);
+    return url;
+  };
+  URL.revokeObjectURL = () => {};
+
+  const csvButton = () =>
+    view.find((n) => n.type === "button" && n.text().includes("Tải CSV"));
+  const option = (value) =>
+    view.find(
+      (n) => n.props.role === "option" && n.props["data-value"] === value,
+    );
+
+  try {
+    await view.waitFor(
+      () =>
+        option(COMP_A) !== null &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+
+    // Select Company A and wait for its positions and report data.
+    option(COMP_A).props.onClick();
+    await view.waitFor(
+      () =>
+        option(POS_A1) !== null &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+
+    // 1a. Completed CSV status clears when the Position filter changes.
+    csvButton().props.onClick();
+    await view.waitFor(() => view.text().includes("cong-ty-a.csv"));
+    assert.equal(clickedDownloads.length, 1);
+    assert.equal(clickedDownloads[0].download, "cong-ty-a.csv");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    option(POS_A1).props.onClick();
+    await view.waitFor(
+      () =>
+        !view.text().includes("cong-ty-a.csv") &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+    assert.equal(view.text().includes("Đã tạo tệp"), false);
+
+    // 1b. Failed CSV 409 error clears when the Company filter changes.
+    csvHandler = async () => ({
+      response: { ok: false, status: 409, headers: new Headers() },
+      error: {
+        code: "REPORT_CSV_TOO_LARGE",
+        message: "Vượt quá 5.000 hồ sơ trong phạm vi.",
+      },
+    });
+    csvButton().props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Vượt quá 5.000 hồ sơ trong phạm vi."),
+    );
+
+    option(COMP_B).props.onClick();
+    await view.waitFor(
+      () =>
+        !view.text().includes("Vượt quá 5.000 hồ sơ trong phạm vi.") &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // 2a. Pending CSV aborts on filter change; late resolve neither downloads nor shows notice.
+    let resolveStale;
+    csvHandler = () =>
+      new Promise((resolve) => {
+        resolveStale = resolve;
+      });
+    csvButton().props.onClick();
+    await view.waitFor(
+      () => csvCalls.length === 3 && view.text().includes("Đang tạo tệp…"),
+    );
+    const staleSignal = csvCalls[2].signal;
+    assert.ok(staleSignal);
+    assert.equal(staleSignal.aborted, false);
+
+    option(COMP_A).props.onClick();
+    await view.waitFor(
+      () =>
+        staleSignal.aborted &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+    resolveStale({
+      response: {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          "Content-Disposition": 'attachment; filename="stale-b.csv"',
+        }),
+      },
+      data: new Blob(["stale\n"]),
+    });
+    await view.flush();
+    assert.equal(clickedDownloads.length, 1);
+    assert.equal(createdUrls.length, 1);
+    assert.equal(view.text().includes("stale-b.csv"), false);
+    assert.equal(view.text().includes("Đã tạo tệp"), false);
+
+    // 2b. Late abort rejection after filter change does not render a spurious error alert.
+    let rejectStale;
+    csvHandler = () =>
+      new Promise((_, reject) => {
+        rejectStale = reject;
+      });
+    csvButton().props.onClick();
+    await view.waitFor(
+      () => csvCalls.length === 4 && view.text().includes("Đang tạo tệp…"),
+    );
+    const rejectedSignal = csvCalls[3].signal;
+    assert.ok(rejectedSignal);
+    assert.equal(rejectedSignal.aborted, false);
+
+    option(COMP_B).props.onClick();
+    await view.waitFor(
+      () =>
+        rejectedSignal.aborted &&
+        csvButton() !== null &&
+        !csvButton().props.disabled,
+    );
+    rejectStale(new DOMException("Aborted", "AbortError"));
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // 3. Unmounting while CSV is pending aborts it and ignores any late resolution.
+    let resolveAfterUnmount;
+    csvHandler = () =>
+      new Promise((resolve) => {
+        resolveAfterUnmount = resolve;
+      });
+    csvButton().props.onClick();
+    await view.waitFor(
+      () => csvCalls.length === 5 && view.text().includes("Đang tạo tệp…"),
+    );
+    const unmountSignal = csvCalls[4].signal;
+    assert.ok(unmountSignal);
+    assert.equal(unmountSignal.aborted, false);
+
+    view.unmount();
+    assert.equal(unmountSignal.aborted, true);
+
+    resolveAfterUnmount({
+      response: {
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          "Content-Disposition": 'attachment; filename="after-unmount.csv"',
+        }),
+      },
+      data: new Blob(["late\n"]),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(clickedDownloads.length, 1);
+    assert.equal(createdUrls.length, 1);
+  } finally {
+    if (globalThis.document) {
+      globalThis.document.createElement = prevCreateElement;
+      globalThis.document.body = prevBody;
+    }
+    URL.createObjectURL = prevCreateObjectURL;
+    URL.revokeObjectURL = prevRevokeObjectURL;
+    view.unmount();
+  }
+});
+
+test("StageDialog normalizes single-paragraph reason, counts normalized characters, and sends null for optional blank text", async () => {
+  const selectMod = loadTsxModule("packages/ui/src/components/ui/select.tsx");
+  const origSelect = selectMod.Select;
+  const origSelectTrigger = selectMod.SelectTrigger;
+  const origSelectItem = selectMod.SelectItem;
+  const SelectCtx = HarnessReact.createContext({
+    value: "",
+    disabled: false,
+    onValueChange: undefined,
+  });
+  selectMod.Select = function MockSelect({
+    value,
+    disabled,
+    onValueChange,
+    children,
+  }) {
+    return HarnessReact.createElement(
+      SelectCtx.Provider,
+      { value: { value, disabled: Boolean(disabled), onValueChange } },
+      children,
+    );
+  };
+  selectMod.SelectTrigger = function MockSelectTrigger({ children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      { type: "button", role: "combobox", disabled: ctx.disabled, ...rest },
+      children,
+    );
+  };
+  selectMod.SelectItem = function MockSelectItem({ value, children, ...rest }) {
+    const ctx = HarnessReact.useContext(SelectCtx);
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        role: "option",
+        "data-select-value": value,
+        "aria-selected": ctx.value === value,
+        disabled: ctx.disabled,
+        ...rest,
+        onClick: () => {
+          if (!ctx.disabled) ctx.onValueChange?.(value);
+        },
+      },
+      children,
+    );
+  };
+
+  const { StageDialog: HarnessStageDialog } = loadTsxModule(
+    "apps/desktop/src/applications/stage-dialog.tsx",
+  );
+  const submitted = [];
+  const view = mount(HarnessStageDialog, {
+    record: {
+      id: APP_1,
+      candidate_id: "cand-1",
+      company_id: "comp-1",
+      company_name: "Công ty Mẫu Phương Đông",
+      position_id: POS_1,
+      position_title: "Kỹ sư Backend",
+      revision: 4,
+      scope_id: "scope-1",
+      score: null,
+      stage: "evaluating",
+      stage_label: "Đang đánh giá",
+      jd_id: "jd-1",
+      jd_version: 1,
+      rubric_definition_id: RUBRIC_1,
+      rubric_version: 2,
+    },
+    constraints: {
+      max_page_size: 100,
+      page_size: 25,
+      reason_characters: 20,
+    },
+    role: "recruiter",
+    pending: false,
+    locked: false,
+    error: null,
+    onClose: () => {},
+    onReload: () => {},
+    onRetry: () => {},
+    onSubmit: (body) => {
+      submitted.push(body);
+    },
+    onRestoreFocus: () => {},
+  });
+
+  const selectStage = async (stage) => {
+    const option = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-select-value"] === stage,
+    );
+    assert.ok(option, `Missing stage option ${stage}`);
+    option.props.onClick();
+    await view.flush();
+  };
+  const setReason = async (value) => {
+    const area = view.find((n) => n.type === "textarea");
+    assert.ok(area);
+    area.props.onChange({ target: { value } });
+    await view.flush();
+  };
+  const counterText = () => {
+    const area = view.find((n) => n.type === "textarea");
+    const limit = view.find(
+      (n) => n.props.id === area.props["aria-describedby"],
+    );
+    return limit?.text() ?? "";
+  };
+  const submitBtn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xác nhận chuyển giai đoạn"),
+    );
+  const submitForm = async () => {
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+    await view.flush();
+  };
+
+  try {
+    // Optional stage move ("evaluating" -> "interview").
+    await selectStage("interview");
+
+    await setReason("   \n\t  ");
+    assert.ok(counterText().startsWith("0/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: null,
+    });
+
+    await setReason("  Dòng 1\r\n\n   Dòng 2  ");
+    assert.ok(counterText().startsWith("13/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: "Dòng 1 Dòng 2",
+    });
+
+    // Raw text > 20 chars because of extra newlines/spaces, normalized ("a b") is 3 <= 20.
+    await setReason("   a\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n   b   ");
+    assert.ok(counterText().startsWith("3/20 ký tự."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      undefined,
+    );
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "interview",
+      reason: "a b",
+    });
+
+    // Normalized text > 20 chars disables submit and refuses submission.
+    await setReason("123456789012345678901");
+    assert.ok(counterText().startsWith("21/20 ký tự."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props["aria-invalid"],
+      true,
+    );
+    assert.equal(submitBtn()?.props.disabled, true);
+    const beforeOverLimit = submitted.length;
+    await submitForm();
+    assert.equal(submitted.length, beforeOverLimit);
+
+    // Required stage move ("evaluating" -> "received").
+    await selectStage("received");
+
+    await setReason("   \n  ");
+    assert.ok(counterText().startsWith("0/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, true);
+    const beforeBlankRequired = submitted.length;
+    await submitForm();
+    assert.equal(submitted.length, beforeBlankRequired);
+
+    await setReason("  Quay lại\n  xem xét  ");
+    assert.ok(counterText().startsWith("16/20 ký tự."));
+    assert.equal(submitBtn()?.props.disabled, false);
+    await submitForm();
+    assert.deepEqual(submitted.at(-1), {
+      expected_revision: 4,
+      target_stage: "received",
+      reason: "Quay lại xem xét",
+    });
+  } finally {
+    view.unmount();
+    selectMod.Select = origSelect;
+    selectMod.SelectTrigger = origSelectTrigger;
+    selectMod.SelectItem = origSelectItem;
+  }
+});
+
+test("AssessmentPanel keeps its unsaved draft registered when canWrite turns false mid-edit (R19)", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const {
+    UnsavedDraftProvider: HarnessUnsavedDraftProvider,
+    useUnsavedDraft: useHarnessUnsavedDraft,
+  } = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
+
+  const makePanelSession = (archived = false) =>
+    makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              archived,
+              current_revision: 0,
+              history: [],
+              facts: [],
+              reviewable_facts: 0,
+            }),
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, proposal: null, busy: null },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+  let guard = null;
+  function GuardProbe() {
+    guard = useHarnessUnsavedDraft();
+    return null;
+  }
+
+  const session = makePanelSession(false);
+  function Wrapper({ canWrite }) {
+    return HarnessReact.createElement(
+      HarnessUnsavedDraftProvider,
+      null,
+      HarnessReact.createElement(GuardProbe, null),
+      HarnessReact.createElement(HarnessAssessmentPanel, {
+        session,
+        applicationId: APP_1,
+        canWrite,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, { canWrite: true });
+  try {
+    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
+    assert.equal(guard.isDirty(), false);
+
+    // Edit scoring draft so review.dirty becomes true.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.waitFor(() => view.text().includes("Bản đang sửa"));
+    assert.equal(guard.isDirty(), true);
+
+    // Simulate a transient disconnect (blocked = true -> canWrite = false -> editable = false).
+    view.rerender({ canWrite: false });
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "checkbox")?.props.disabled,
+      true,
+    );
+    assert.equal(
+      guard.isDirty(),
+      true,
+      "unsaved draft must stay registered while editable temporarily drops to false",
+    );
+
+    let left = 0;
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    assert.equal(left, 0);
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Bản nháp đánh giá chưa lưu"));
+
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Ở lại tiếp tục chấm"),
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(left, 0);
+    assert.equal(guard.isDirty(), true);
+
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Rời màn hình"))
+      .props.onClick();
+    await view.flush();
+    assert.equal(left, 1);
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
+
+  // Read-only / archived from the start never marks the draft dirty.
+  let archivedGuard = null;
+  function ArchivedProbe() {
+    archivedGuard = useHarnessUnsavedDraft();
+    return null;
+  }
+  const archivedSession = makePanelSession(true);
+  const archivedView = mount(
+    () =>
+      HarnessReact.createElement(
+        HarnessUnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(ArchivedProbe, null),
+        HarnessReact.createElement(HarnessAssessmentPanel, {
+          session: archivedSession,
+          applicationId: APP_1,
+          canWrite: false,
+        }),
+      ),
+    {},
+  );
+  try {
+    await archivedView.waitFor(() =>
+      archivedView.text().includes("Hồ sơ ứng tuyển đã lưu trữ."),
+    );
+    assert.equal(archivedGuard.isDirty(), false);
+    let archivedLeft = 0;
+    archivedGuard.confirmLeave(() => {
+      archivedLeft += 1;
+    });
+    await archivedView.flush();
+    assert.equal(archivedLeft, 1);
+    assert.equal(
+      archivedView.find((n) => n.props.role === "dialog"),
+      null,
+    );
+  } finally {
+    archivedView.unmount();
+  }
+});
+
+test("FactsTab allows correcting NFD facts when blind scoring is OFF and still locks candidate-naming facts when ON", async () => {
+  const { FactsTab: HarnessFactsTab } = loadTsxModule(
+    "apps/desktop/src/applications/review/facts-tab.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const nfdNoName = "Kỹ năng thiết kế hệ thống".normalize("NFD");
+  const nfdWithName = "Nguyễn Minh Anh thiết kế hệ thống".normalize("NFD");
+  assert.notEqual(nfdNoName, nfdNoName.normalize("NFC"));
+  assert.notEqual(nfdWithName, nfdWithName.normalize("NFC"));
+
+  const session = {
+    client: () => ({
+      GET: async (apiPath) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              document_id: "doc-nfd-1",
+              version_number: 1,
+              facts: [
+                {
+                  item: 1,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 0,
+                      end: 25,
+                      quote_digest: "q1",
+                    },
+                    quote: nfdNoName,
+                    alias: "Python",
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+                {
+                  item: 2,
+                  assertion: {
+                    section: "work",
+                    kind: "job_text",
+                    polarity: "asserted",
+                    locator: {
+                      namespace: "candidate_pdf",
+                      content_digest: "d",
+                      page: 1,
+                      start: 30,
+                      end: 65,
+                      quote_digest: "q2",
+                    },
+                    quote: nfdWithName,
+                    alias: "Backend",
+                    quantity: null,
+                    period: null,
+                    normalized_value: null,
+                  },
+                  history: [],
+                },
+              ],
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  function Wrapper({ candidateName }) {
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: candidateName },
+      HarnessReact.createElement(HarnessFactsTab, {
+        session,
+        target: { candidate_id: "cand-1", revision: 1 },
+        documentId: "doc-nfd-1",
+        canWrite: true,
+        goTo: () => {},
+        onChanged: () => {},
+        headingLevel: 3,
+      }),
+    );
+  }
+
+  const findEdit = (mounted, alias) =>
+    mounted.find(
+      (n) =>
+        n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Sửa:") &&
+        String(n.props["aria-label"] ?? "").includes(alias),
+    );
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, { candidateName: REAL_NAME });
+  try {
+    await view.waitFor(() => findEdit(view, "Python") !== null);
+
+    // Blind scoring OFF: NFD strings must NOT lock Sửa or show the blind-mode tooltip.
+    const offEditNoName = findEdit(view, "Python");
+    const offEditWithName = findEdit(view, "Backend");
+    assert.ok(offEditNoName);
+    assert.ok(offEditWithName);
+    assert.equal(offEditNoName.props["aria-disabled"], undefined);
+    assert.equal(offEditWithName.props["aria-disabled"], undefined);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      false,
+    );
+
+    offEditNoName.props.onClick();
+    await view.flush();
+    assert.equal(view.find((n) => n.type === "input")?.props.value, nfdNoName);
+    view.find((n) => n.type === "button" && n.text() === "Hủy").props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+
+    // Blind scoring ON: NFD fact naming the candidate is locked; NFD fact without the name stays editable.
+    setHarnessBlind(true);
+    await view.flush();
+    const onEditNoName = findEdit(view, "Python");
+    const onEditWithName = findEdit(view, "Backend");
+    assert.equal(onEditNoName?.props["aria-disabled"], undefined);
+    assert.equal(onEditWithName?.props["aria-disabled"], true);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      true,
+    );
+
+    onEditWithName.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+
+    onEditNoName.props.onClick();
+    await view.flush();
+    assert.equal(view.find((n) => n.type === "input")?.props.value, nfdNoName);
+    view.find((n) => n.type === "button" && n.text() === "Hủy").props.onClick();
+    await view.flush();
+
+    // Blind scoring ON without a candidate name in context: NFD facts are not falsely locked.
+    view.rerender({ candidateName: null });
+    await view.flush();
+    assert.equal(findEdit(view, "Python")?.props["aria-disabled"], undefined);
+    assert.equal(findEdit(view, "Backend")?.props["aria-disabled"], undefined);
+    assert.equal(
+      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      false,
+    );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("PdfViewer prioritizes connected returnFocusTo over #pdf-preview-<id> and falls back when absent or detached", () => {
+  const { PdfViewer: HarnessPdfViewer } = loadTsxModule(
+    "apps/desktop/src/documents/viewer.tsx",
+  );
+  const makeTarget = (isConnected = true) => ({
+    isConnected,
+    focused: false,
+    focus() {
+      this.focused = true;
+      globalThis.document.activeElement = this;
+    },
+  });
+  const pendingPdfSession = {
+    ticket: () => 1,
+    isCurrent: () => true,
+    client: () => ({
+      GET: () => new Promise(() => {}),
+    }),
+  };
+  const record = {
+    id: "doc-inline-1",
+    file_name: "cv-mau.pdf",
+    version_number: 1,
+    page_count: 2,
+    revision: 1,
+    removed_at: null,
+    invalidated_at: null,
+    security_state: "not_required",
+  };
+  const baseProps = {
+    session: pendingPdfSession,
+    target: { candidate_id: "cand-1", revision: 1 },
+    record,
+    close: () => {},
+    onPreview: () => {},
+  };
+
+  const quoteBtn = makeTarget(true);
+  const previewBtn = makeTarget(true);
+  const view = mount(HarnessPdfViewer, {
+    ...baseProps,
+    returnFocusTo: quoteBtn,
+  });
+  const prevGetElementById = window.document.getElementById;
+  try {
+    window.document.getElementById = (id) =>
+      id === `pdf-preview-${record.id}` ? previewBtn : null;
+
+    const triggerCloseAutoFocus = () => {
+      const dialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(dialog);
+      let prevented = false;
+      dialog.props.onCloseAutoFocus({
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      return prevented;
+    };
+
+    // 1. Both returnFocusTo (connected) and #pdf-preview-<id> exist -> focus goes to returnFocusTo.
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(quoteBtn.focused, true);
+    assert.equal(previewBtn.focused, false);
+    assert.equal(globalThis.document.activeElement, quoteBtn);
+
+    // 2. returnFocusTo is detached (isConnected = false) -> falls back to #pdf-preview-<id>.
+    const detachedQuoteBtn = makeTarget(false);
+    previewBtn.focused = false;
+    globalThis.document.activeElement = null;
+    view.rerender({ ...baseProps, returnFocusTo: detachedQuoteBtn });
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(detachedQuoteBtn.focused, false);
+    assert.equal(previewBtn.focused, true);
+    assert.equal(globalThis.document.activeElement, previewBtn);
+
+    // 3. returnFocusTo omitted -> falls back to #pdf-preview-<id>.
+    previewBtn.focused = false;
+    globalThis.document.activeElement = null;
+    view.rerender({ ...baseProps, returnFocusTo: undefined });
+    assert.equal(triggerCloseAutoFocus(), true);
+    assert.equal(previewBtn.focused, true);
+    assert.equal(globalThis.document.activeElement, previewBtn);
+
+    // 4. Both detached / missing -> does not prevent default focus handling.
+    window.document.getElementById = () => null;
+    view.rerender({ ...baseProps, returnFocusTo: detachedQuoteBtn });
+    assert.equal(triggerCloseAutoFocus(), false);
+    assert.equal(detachedQuoteBtn.focused, false);
+  } finally {
+    window.document.getElementById = prevGetElementById;
+    view.unmount();
+  }
 });

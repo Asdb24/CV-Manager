@@ -2,6 +2,7 @@ import type { AiProposalSource } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   listPdfs,
+  viewablePdf,
   type PdfRecord,
   type PdfTarget,
 } from "../../documents/client";
@@ -11,15 +12,9 @@ export type QuoteViewer = {
   target: PdfTarget;
   record: PdfRecord;
   page: number;
+  /** The control that opened it, which gets focus back when it closes. */
+  opener: HTMLElement | null;
 };
-
-export function viewablePdf(record: PdfRecord): boolean {
-  return (
-    !record.removed_at &&
-    !record.invalidated_at &&
-    record.security_state === "not_required"
-  );
-}
 
 export function missingSourceText(source: AiProposalSource): string {
   return `Không mở được phiên bản ${String(source.version_number)} của CV mà AI đã đọc: tệp đã bị gỡ hoặc không còn được phép mở. Hệ thống không mở phiên bản khác vì số trang của trích dẫn có thể không khớp.`;

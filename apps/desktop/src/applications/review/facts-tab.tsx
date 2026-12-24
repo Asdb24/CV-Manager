@@ -22,12 +22,12 @@ import {
   TooltipTrigger,
 } from "@cv/ui/components/ui/tooltip";
 import type { FactView, PdfTarget } from "../../documents/client";
-import { DECISION, KIND, months, usePdfFacts } from "../../documents/facts";
+import { DECISION, months, usePdfFacts } from "../../documents/facts";
 import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
-import { useRedact } from "./blind-pane";
-import { factActionLabel } from "./draft";
+import { useBlindScoring, useRedact } from "./blind-pane";
+import { FACT_VALUE_MAX_CHARS, factActionLabel, kindLabel } from "./draft";
 
 type Decision = "confirmed" | "corrected" | "rejected";
 
@@ -69,6 +69,7 @@ export function FactsTab({
   onChanged: () => void;
   headingLevel: HeadingLevel;
 }) {
+  const blindOn = useBlindScoring();
   const redact = useRedact();
   const facts = usePdfFacts({ session, target, documentId, onChanged });
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -210,7 +211,7 @@ export function FactsTab({
                 <SelectItem value={ALL_KINDS}>Mọi loại</SelectItem>
                 {kinds.map((value) => (
                   <SelectItem key={value} value={value}>
-                    {KIND[value] ?? value}
+                    {kindLabel(value)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -259,9 +260,15 @@ export function FactsTab({
         {shown.map((fact) => {
           const latest = fact.history[0];
           const a = fact.assertion;
-          const editing = draft?.item === fact.item;
+          // A correction starts from the fact's own words, and saving it with the hidden name
+          // replaced would lose them: such a fact is corrected with blind scoring off.
+          const current = latest?.value ?? a.quote;
+          const namesCandidate =
+            blindOn &&
+            redact(current).normalize("NFC") !== current.normalize("NFC");
+          const editing = draft?.item === fact.item && !namesCandidate;
           const state = redact(stateText(fact));
-          const kindText = KIND[a.kind] ?? a.kind;
+          const kindText = kindLabel(a.kind);
           // The line that takes focus if this one leaves the filtered list.
           const next = () =>
             neighbourAfterRemoval(
@@ -308,7 +315,8 @@ export function FactsTab({
                       // correction whose value can still be edited, is done. Unavailable
                       // is aria-disabled, not disabled: the button pressed keeps focus.
                       const unavailable =
-                        busy || (chosen && decision !== "corrected");
+                        busy ||
+                        (decision === "corrected" ? namesCandidate : chosen);
                       return (
                         <Tooltip key={decision}>
                           <TooltipTrigger asChild>
@@ -358,7 +366,11 @@ export function FactsTab({
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent data-cv-screen="">
-                            {chosen ? (DECISION[decision] ?? label) : label}
+                            {decision === "corrected" && namesCandidate
+                              ? "Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"
+                              : chosen
+                                ? (DECISION[decision] ?? label)
+                                : label}
                           </TooltipContent>
                         </Tooltip>
                       );
@@ -390,7 +402,7 @@ export function FactsTab({
                       // The form replaces the buttons that opened it: its field takes focus.
                       autoFocus
                       value={facts.value}
-                      maxLength={2000}
+                      maxLength={FACT_VALUE_MAX_CHARS}
                       onChange={(event) => {
                         facts.setValue(event.target.value);
                       }}

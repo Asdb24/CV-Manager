@@ -12,6 +12,7 @@ from pydantic_core import PydanticCustomError
 
 from cv_foundation.application_contracts import RestoreSummary
 from cv_foundation.company_contracts import DisplayText
+from cv_foundation.instants import utc_instant
 from cv_foundation.position_contracts import Revision
 from cv_foundation.settings import ClosedModel, Resources
 
@@ -38,9 +39,10 @@ def consent_instant(value: object) -> datetime:
             raise PydanticCustomError("datetime_format", "TIMESTAMP_INVALID") from None
     else:
         raise PydanticCustomError("datetime_format", "TIMESTAMP_INVALID")
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise PydanticCustomError("datetime_format", "TIMESTAMP_INVALID")
-    return parsed
+    try:
+        return utc_instant(parsed)
+    except ValueError:
+        raise PydanticCustomError("datetime_format", "TIMESTAMP_INVALID") from None
 
 
 ExplicitTrue = Annotated[Literal[True], BeforeValidator(explicit_true)]
@@ -261,12 +263,6 @@ class CandidateDuplicates(ClosedModel):
     items: list[CandidateDuplicate]
     limit: int
     automatic_merge: Literal[False]
-
-
-class CandidatePurpose(ClosedModel):
-    id: UUID
-    version: str
-    expires_at: datetime
 
 
 class CandidateMetadata(ClosedModel):

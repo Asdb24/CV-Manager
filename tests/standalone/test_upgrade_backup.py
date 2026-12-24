@@ -102,6 +102,7 @@ def test_an_upgrade_copies_the_database_first_and_the_copy_does_not_stay(
     facts = json.loads(record.read_text(encoding="utf-8"))
     assert (facts["from"], facts["to"]) == (older, newer)
     assert facts["bytes"] == archive.stat().st_size > 0
+    assert facts["erasures"] == 0
     listing = subprocess.run(  # noqa: S603 - PostgreSQL's own program
         # PostgreSQL's programs read a Vietnamese folder name only through its short form.
         [str(installation.postgres_bin / "pg_restore.exe"), "--list", ansi_safe(archive)],
@@ -151,4 +152,76 @@ def test_an_upgrade_copies_the_database_first_and_the_copy_does_not_stay(
         assert run.process.wait(timeout=60) == 0
     finally:
         run.process.kill()
+    assert not archive.exists() and not record.exists()
+
+
+def test_clock_skew_does_not_keep_a_copy_past_a_deletion_or_a_week(
+    installation: Installation,
+) -> None:
+    installation.done("prepare")
+    backups = installation.data / "backups"
+    backups.mkdir(exist_ok=True)
+    archive, record = backups / upgrade.ARCHIVE, backups / upgrade.RECORD
+    owner = sealed.owner(installation.data / "secrets")
+    port = json.loads((installation.data / "state.json").read_text(encoding="utf-8"))["postgres"]
+    current = stored_revision(installation)
+    payload = b"dump"
+
+    def place(created: datetime, erasures: int) -> None:
+        archive.write_bytes(payload)
+        data = {
+            "from": current,
+            "to": current,
+            "created": created.isoformat(),
+            "bytes": len(payload),
+            "sha256": "0" * 64,
+            "erasures": erasures,
+        }
+        record.write_text(json.dumps(data), encoding="utf-8")
+
+    # Clock moved backward by an hour: kept while no deletion happens...
+    place(datetime.now(UTC) + timedelta(hours=1), erasures=0)
+    installation.done("prepare")
+    assert archive.exists() and record.exists()
+
+    # ...retired as soon as an erasure is recorded at real time (< created)...
+    with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
+        db.execute("SET session_replication_role = replica")
+        db.execute(
+            "INSERT INTO cv.erasure_request(tenant_id,id,actor_id,status) "
+            "VALUES (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'verified')"
+        )
+        assert upgrade.erasure_count(db) == 1
+    installation.done("prepare")
+    assert not archive.exists() and not record.exists()
+
+    # ...and as soon as an administrator's message or announcement delete (or a fenced erasure)
+    # is recorded at real time (< created)...
+    count = 1
+    for kind in ("message_deletion", "announcement_deletion", "erasure"):
+        place(datetime.now(UTC) + timedelta(hours=1), erasures=count)
+        with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
+            db.execute(
+                "INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at) "
+                "VALUES (%s,gen_random_uuid(),gen_random_uuid(),clock_timestamp())",
+                (kind,),
+            )
+            count += 1
+            assert upgrade.erasure_count(db) == count
+        installation.done("prepare")
+        assert not archive.exists() and not record.exists()
+
+    # ...and when a replayed erasure updates replayed_at at real time (< created)...
+    place(datetime.now(UTC) + timedelta(hours=1), erasures=count)
+    with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as db:
+        db.execute("SET session_replication_role = replica")
+        db.execute("UPDATE cv.erasure_request SET replayed_at = clock_timestamp()")
+        count += 1
+        assert upgrade.erasure_count(db) == count
+    installation.done("prepare")
+    assert not archive.exists() and not record.exists()
+
+    # ...and once `created` is more than a week in the future, even with no new deletions.
+    place(datetime.now(UTC) + upgrade.KEEP + timedelta(minutes=1), erasures=count)
+    installation.done("prepare")
     assert not archive.exists() and not record.exists()

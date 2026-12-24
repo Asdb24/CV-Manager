@@ -13,13 +13,13 @@ HEADER = "LÊ THỊ HỒNG NHUNG\nEmail: nhung.hu.cau@example.invalid\n"
 WORK = "Kinh nghiệm\n03/2019 – nay: Kế toán tổng hợp, Công ty Mẫu C, Hà Nội\n"
 
 
-def ai_reads(texts: list[str]) -> list[str]:
+def ai_reads(texts: list[str], recorded: str | None = None) -> list[str]:
     pages = [
         Page(page=n, state="extracted", text=text, reason=None)
         for n, text in enumerate(texts, start=1)
     ]
     extraction = normalize_pdf_pages(pages, content_digest="0" * 64)
-    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")}, recorded)
     assert not isinstance(redacted, str), redacted
     return as_ai1_reads(redacted[2])
 
@@ -45,8 +45,19 @@ def test_labelled_lines_and_the_name_are_swapped_and_the_ai_reads_the_same() -> 
     assert result.omitted == 0
 
 
+def test_a_name_repeated_without_its_marks_is_swapped_like_the_first() -> None:
+    cv = (
+        "NGUYỄN VĂN AN\nEmail: an@example.invalid\n"
+        + WORK
+        + "Chứng chỉ\nTOEIC 800 - NGUYEN VAN AN\n"
+    )
+    twin, result = compare([cv])
+    assert "NGUYEN VAN AN" not in twin.pages[0]
+    assert result.differences == []
+
+
 def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None:
-    intro = "Giới thiệu\nSinh ra ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
+    intro = "Giới thiệu\nTốt nghiệp ở Nghệ An, Lê Thị Hồng Nhung yêu thích số liệu.\n"
     # Without a contact block: the parser hides the lines under one, the sentence too.
     cv = "LÊ THỊ HỒNG NHUNG\nNgày sinh: 12/04/1996\nQuê quán: Nghệ An\n" + intro + WORK
     twin, result = compare([cv])
@@ -54,7 +65,7 @@ def test_a_hometown_named_in_a_sentence_reaches_the_ai_and_is_reported() -> None
         (s.kind, s.original, s.twin) for s in twin.swaps
     ]
     # The name keeps the case of each place it appears in.
-    assert "Sinh ra ở Sóc Trăng, Nguyễn Văn Tuấn yêu thích" in twin.pages[0]
+    assert "Tốt nghiệp ở Sóc Trăng, Nguyễn Văn Tuấn yêu thích" in twin.pages[0]
     [difference] = result.differences
     assert difference.page == 1
     assert "Nghệ An" in difference.original and "Sóc Trăng" in difference.twin
@@ -68,6 +79,17 @@ def test_an_older_candidate_gets_a_younger_twin() -> None:
         ("age", "37"),
         ("birth", "1989"),
     ]
+
+
+def test_a_long_run_of_digits_is_no_age() -> None:
+    # Python refuses to read an integer of more than 4300 digits.
+    digits = "9" * 5000
+    twin = fairness.twin([HEADER + f"Tuổi: {digits}\n" + WORK])
+    assert [s.kind for s in twin.swaps] == ["name"]
+    assert digits in twin.pages[0]
+    # A birth year typed on the age line still moves.
+    twin = fairness.twin([HEADER + "Tuổi: 1996\n" + WORK])
+    assert ("age", "1996") in [(s.kind, s.original) for s in twin.swaps]
 
 
 def test_gender_and_age_change_only_on_their_own_line() -> None:
@@ -109,15 +131,29 @@ def test_a_page_only_one_version_has_is_a_difference() -> None:
 
 
 def test_the_name_staff_know_is_swapped_where_the_cv_does_not_open_with_it() -> None:
-    cv = "Đỗ Minh Khang (hư cấu) – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
+    cv = "Y Moan Niê – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
     assert fairness.twin([cv]).swaps == []
+    twin, result = compare_named([cv], "Y Moan Niê")
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "Y Moan Niê", "Nguyễn Văn Tuấn")
+    ]
+    # The AI reads neither name.
+    assert result.differences == []
+
+
+def test_a_name_recorded_with_a_note_is_the_name_the_cv_opens_with() -> None:
+    cv = "Đỗ Minh Khang (hư cấu) – Điều phối kho\nKinh nghiệm\n05/2020 – nay: Điều phối kho\n"
     twin, result = compare_named([cv], "Đỗ Minh Khang (hư cấu)")
     assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
-        ("name", "Đỗ Minh Khang (hư cấu)", "Nguyễn Văn Tuấn")
+        ("name", "Đỗ Minh Khang", "Nguyễn Văn Tuấn")
     ]
-    # The AI input keeps a name it does not recognize as one: the check says so.
-    [difference] = result.differences
-    assert "Đỗ Minh Khang" in difference.original and "Nguyễn Văn Tuấn" in difference.twin
+    assert result.differences == []
+
+
+def test_a_name_set_over_two_lines_is_swapped_once() -> None:
+    result = fairness.twin(["NGUYỄN VĂN\nHÙNG\nTôi là Nguyễn Văn Hùng, học tại THPT Nguyễn Văn Cừ"])
+    assert result.pages == ["NGUYỄN VĂN TUẤN\nTôi là Nguyễn Văn Tuấn, học tại THPT Nguyễn Văn Cừ"]
+    assert len(result.swaps) == 1
 
 
 def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
@@ -126,7 +162,7 @@ def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
 
 def compare_named(texts: list[str], name: str) -> tuple[fairness.Twin, fairness.Comparison]:
     twin = fairness.twin(texts, name)
-    return twin, fairness.differences(ai_reads(texts), ai_reads(twin.pages))
+    return twin, fairness.differences(ai_reads(texts, name), ai_reads(twin.pages, twin.name))
 
 
 def test_a_known_name_in_the_headline_is_one_swap() -> None:

@@ -7,7 +7,6 @@ and the contact lines the parser found. It stores nothing, logs nothing and retu
 from __future__ import annotations
 
 import re
-import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
@@ -43,7 +42,14 @@ from cv_worker.pdf_extract import (
     run_pdf_extraction,
 )
 from cv_worker.pdf_normalization import Assertion
-from cv_worker.pdf_ontology import SECTIONS
+from cv_worker.pdf_ontology import (
+    DOCUMENT_TITLES,
+    INTRODUCTIONS,
+    LABEL_HEADINGS,
+    SECTIONS,
+    STANDALONE_HEADINGS,
+)
+from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
 
 from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
@@ -102,40 +108,47 @@ def fail(code: str) -> ScreeningError:
 # --- Preview helpers (pure) ---------------------------------------------------------------
 
 # Section headings and the title lines a CV often opens with are never a name.
-_TITLES = (
-    "curriculum vitae",
-    "resume",
-    "résumé",
-    "sơ yếu lý lịch",
-    "hồ sơ ứng viên",
-    "thông tin cá nhân",
-)
 _HEADINGS = frozenset(
-    [alias.casefold() for aliases in SECTIONS.values() for alias in aliases] + list(_TITLES)
+    [
+        alias
+        for headings in (SECTIONS, STANDALONE_HEADINGS, LABEL_HEADINGS)
+        for aliases in headings.values()
+        for alias in aliases
+    ]
+    + [*INTRODUCTIONS, *DOCUMENT_TITLES]
 )
-_NAME_LABEL = re.compile(r"^(?:họ (?:và )?tên|full name|name|tên)\s*[:：]\s*", re.IGNORECASE)
-_NAME_LINES = 8
+# The motto above a Vietnamese application letter.
+_NATIONAL_LINES = ("cộng hòa xã hội chủ nghĩa việt nam", "độc lập")
+_HEADING_NUMBER = re.compile(r"^(?:[0-9]{1,2}|[IVX]{1,4}|[A-H])[.)]\s*")
 _NAME_WORDS = (2, 6)
 _NAME_CHARACTERS = 60
 
 
+def _as_name(line: str) -> str | None:
+    """The line, without what stands beside it, as a person's name: 2–6 words of letters only (no
+    digits, no @, not a section heading). A name in capitals is title-cased."""
+    text = beside_removed(line)
+    words = text.split()
+    if (
+        not _NAME_WORDS[0] <= len(words) <= _NAME_WORDS[1]
+        or len(text) > _NAME_CHARACTERS
+        or _HEADING_NUMBER.sub("", text).casefold().rstrip(":") in _HEADINGS
+        or text.casefold().startswith((*_NATIONAL_LINES, *DOCUMENT_TITLES))
+        or not all(all(c.isalpha() or c in "'.-" for c in word) for word in words)
+        or not all(word[0].isalpha() for word in words)
+    ):
+        return None
+    return text.title() if text.isupper() else text
+
+
 def guess_display_name(first_page: str) -> str | None:
-    """The first of the opening lines that reads like a person's name: 2–6 words of letters
-    only (no digits, no @, not a section heading). All-caps names are title-cased."""
-    lines = [line.strip() for line in first_page.splitlines() if line.strip()]
-    for line in lines[:_NAME_LINES]:
-        text = unicodedata.normalize("NFC", _NAME_LABEL.sub("", line)).strip()
-        words = text.split()
-        if (
-            not _NAME_WORDS[0] <= len(words) <= _NAME_WORDS[1]
-            or len(text) > _NAME_CHARACTERS
-            or text.casefold().rstrip(":") in _HEADINGS
-            or not all(all(c.isalpha() or c in "'.-" for c in word) for word in words)
-            or not all(word[0].isalpha() for word in words)
-        ):
-            continue
-        return text.title() if text.isupper() else text
-    return None
+    """The name of the opening lines: the labelled one ("Họ và tên: …"), then the one the CV
+    opens with (person_names.opening_names), then the first line that merely reads like a name."""
+    if name := labelled_name(first_page):
+        return name.title() if name.isupper() or name.islower() else name
+    if names := opening_names(first_page):
+        return names[0].title()
+    return next((name for line in opening_lines(first_page) if (name := _as_name(line))), None)
 
 
 def preview_contacts(assertions: Iterable[Assertion], cap: int = 20) -> list[IntakeContact]:

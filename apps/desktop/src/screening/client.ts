@@ -1,4 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { CandidateCreate } from "../candidates/client";
@@ -59,9 +60,8 @@ function received<T>(result: Result<T>): T {
         ? `${record.message} ${detail}`
         : record.message
       : lost;
-  // A 4xx answer stored nothing; a timeout, throttle or 5xx leaves it unknown.
   const status = result.response.status;
-  const refused = status >= 400 && status < 500 && ![408, 429].includes(status);
+  const refused = status >= 400 && !outcomeUnknown(status);
   throw new IntakeError(code, message, refused);
 }
 
@@ -212,6 +212,75 @@ export async function runAi(
         },
       ),
   );
+}
+
+type BoardRunScope = {
+  authority: string;
+  keys: Map<string, RetryKey>;
+};
+
+/**
+ * Retry keys of AI requests from the board, by session authority, run and application.
+ * Each key belongs to the job shown on the board when the request was sent.
+ */
+const boardRunKeys = new WeakMap<MemorySessionState, BoardRunScope>();
+const boardKeySubscribers = new WeakSet<MemorySessionState>();
+
+function boardKeyScope(session: MemorySessionState): BoardRunScope | null {
+  const authority = staffAuthorityKey(session);
+  if (!authority) {
+    boardRunKeys.delete(session);
+    return null;
+  }
+  const existing = boardRunKeys.get(session);
+  if (existing?.authority === authority) return existing;
+  const scope: BoardRunScope = { authority, keys: new Map() };
+  boardRunKeys.set(session, scope);
+  if (!boardKeySubscribers.has(session)) {
+    boardKeySubscribers.add(session);
+    session.subscribe(() => {
+      const current = boardRunKeys.get(session);
+      if (current && current.authority !== staffAuthorityKey(session)) {
+        boardRunKeys.delete(session);
+      }
+    });
+  }
+  return scope;
+}
+
+/**
+ * Ask the AI for one row of the board. The board's button and its queue both send this
+ * request, so they share its retry key: after an unknown outcome it is resent under the
+ * same key while the board still shows the same job (also after leaving the board and
+ * coming back). If the board now shows a different job, the next request gets a new key.
+ */
+export async function runBoardAi(
+  session: MemorySessionState,
+  runId: string,
+  row: Pick<BoardRow, "application_id" | "ai_job">,
+  signal?: AbortSignal,
+): Promise<void> {
+  const scope = boardKeyScope(session);
+  const id = JSON.stringify([runId, row.application_id]);
+  const retry = scope?.keys.get(id) ?? new RetryKey();
+  scope?.keys.set(id, retry);
+  const key = retry.for(row.ai_job?.id ?? null);
+  const settle = () => {
+    retry.settle();
+    if (scope && scope.keys.get(id) === retry) {
+      scope.keys.delete(id);
+      if (scope.keys.size === 0 && boardRunKeys.get(session) === scope) {
+        boardRunKeys.delete(session);
+      }
+    }
+  };
+  try {
+    await runAi(session, runId, row.application_id, key, signal);
+    settle();
+  } catch (error) {
+    if (error instanceof IntakeError && error.refused) settle();
+    throw error;
+  }
 }
 
 /** The largest PDF an upload accepts. */

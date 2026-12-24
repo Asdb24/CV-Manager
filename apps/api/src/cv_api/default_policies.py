@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from cv_foundation.auth_contracts import PolicyActivate, PolicyRecord
+from cv_foundation.auth_contracts import ListedPolicy, PolicyActivate
 from cv_foundation.settings import ClosedModel, Resources
 
 Kind = Literal["source", "consent", "retention", "erasure", "resource"]
@@ -72,18 +72,19 @@ def activation(kind: Kind, extra: dict[str, Any], now: datetime) -> PolicyActiva
     )
 
 
-def usable(record: PolicyRecord, kind: Kind, now: datetime) -> bool:
+def usable(record: ListedPolicy, kind: Kind, now: datetime) -> bool:
     return (
         record.kind == kind
         and not record.revoked
+        and record.activated_at <= now
         and record.expires_at > now + RENEW_BEFORE
         and getattr(record.definition, "candidate_policy_format", None) == "candidate-role-v2"
     )
 
 
-def choose(records: list[PolicyRecord], now: datetime) -> dict[Kind, UUID]:
+def choose(records: list[ListedPolicy], now: datetime) -> dict[Kind, UUID]:
     """For each kind, the live policy that lasts longest, if one lasts long enough."""
-    chosen: dict[Kind, PolicyRecord] = {}
+    chosen: dict[Kind, ListedPolicy] = {}
     for record in records:
         for kind in KINDS:
             if usable(record, kind, now) and (

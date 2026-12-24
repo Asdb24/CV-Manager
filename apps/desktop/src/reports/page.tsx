@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { IconDownload, IconInfoCircle } from "@tabler/icons-react";
 import {
   ReportRepository,
@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { stageLabels } from "../applications/commands";
+import { useBlindScoring } from "../applications/review/blind-pane";
 import { formatTimestamp } from "../format";
 import { RubricHealthPanel } from "./rubric-health";
 import { ReportTable } from "./table";
@@ -205,6 +206,7 @@ export function ReportsPage({
   blocked: boolean;
 }) {
   const id = useId();
+  const blindOn = useBlindScoring();
   const repository = useMemo(() => new ReportRepository(session), [session]);
   const [companies, setCompanies] = useState<Choice[]>([]);
   const [positions, setPositions] = useState<Choice[]>([]);
@@ -219,6 +221,7 @@ export function ReportsPage({
     | { kind: "busy" }
     | { kind: "done" | "failed"; text: string }
   >({ kind: "idle" });
+  const csvRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -236,9 +239,14 @@ export function ReportsPage({
         })),
         next: result.data.next_after,
       };
-    }).then(setCompanies, () => {
-      if (!controller.signal.aborted) setCompanies([]);
-    });
+    }).then(
+      (items) => {
+        if (!controller.signal.aborted) setCompanies(items);
+      },
+      () => {
+        if (!controller.signal.aborted) setCompanies([]);
+      },
+    );
     return () => {
       controller.abort();
     };
@@ -269,9 +277,14 @@ export function ReportsPage({
         })),
         next: result.data.next_after,
       };
-    }).then(setPositions, () => {
-      if (!controller.signal.aborted) setPositions([]);
-    });
+    }).then(
+      (items) => {
+        if (!controller.signal.aborted) setPositions(items);
+      },
+      () => {
+        if (!controller.signal.aborted) setPositions([]);
+      },
+    );
     return () => {
       controller.abort();
     };
@@ -285,7 +298,8 @@ export function ReportsPage({
       repository.rows(scope, { signal: controller.signal }),
     ]).then(
       ([summary, rows]) => {
-        setLoaded({ kind: "ready", summary, rows });
+        if (!controller.signal.aborted)
+          setLoaded({ kind: "ready", summary, rows });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -303,10 +317,29 @@ export function ReportsPage({
     };
   }, [repository, scope, attempt]);
 
+  useEffect(() => {
+    csvRequest.current?.abort();
+    csvRequest.current = null;
+    setDownload({ kind: "idle" });
+    return () => {
+      csvRequest.current?.abort();
+      csvRequest.current = null;
+    };
+  }, [repository, scope.companyId, scope.positionId]);
+
   async function saveCsv() {
+    csvRequest.current?.abort();
+    const controller = new AbortController();
+    csvRequest.current = controller;
     setDownload({ kind: "busy" });
     try {
-      const { blob, fileName } = await repository.csv(scope);
+      const { blob, fileName } = await repository.csv(
+        scope,
+        "total_desc",
+        controller.signal,
+      );
+      if (controller.signal.aborted || csvRequest.current !== controller)
+        return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -322,10 +355,14 @@ export function ReportsPage({
         text: `Đã tạo tệp ${fileName} trong thư mục Tải xuống của máy. Mở tệp bằng Excel để xem.`,
       });
     } catch (error) {
+      if (controller.signal.aborted || csvRequest.current !== controller)
+        return;
       setDownload({
         kind: "failed",
         text: message(error, "Chưa tạo được tệp CSV. Thử lại sau."),
       });
+    } finally {
+      if (csvRequest.current === controller) csvRequest.current = null;
     }
   }
 
@@ -413,6 +450,7 @@ export function ReportsPage({
               onClick={() => {
                 void saveCsv();
               }}
+              aria-describedby={blindOn ? `${id}-csv-names` : undefined}
               disabled={
                 blocked || download.kind === "busy" || loaded.kind !== "ready"
               }
@@ -421,6 +459,14 @@ export function ReportsPage({
               {download.kind === "busy" ? "Đang tạo tệp…" : "Tải CSV"}
             </Button>
           </div>
+          {blindOn && (
+            <p
+              id={`${id}-csv-names`}
+              className="m-0 text-xs text-muted-foreground md:text-right"
+            >
+              Đang chấm ẩn danh, nhưng tệp CSV vẫn ghi tên thật của ứng viên.
+            </p>
+          )}
           {(download.kind === "done" || download.kind === "failed") && (
             <p
               role={download.kind === "failed" ? "alert" : "status"}

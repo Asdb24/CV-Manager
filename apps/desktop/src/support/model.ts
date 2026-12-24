@@ -13,6 +13,31 @@ export type SupportReadState = components["schemas"]["SupportReadState"];
 export type SupportDeletion = components["schemas"]["SupportDeletion"];
 export type SupportUnread = components["schemas"]["SupportUnread"];
 export type SupportMessageReference = SupportMessageRecord["reference"];
+export type LoadStatus = "idle" | "loading" | "ready" | "error";
+export type SupportThreadActivityStatus = "active" | "inactive" | "unknown";
+
+export function resolveSupportThreadActivityStatus(
+  args: Readonly<{
+    canManage: boolean;
+    activeThreadId: string | null;
+    activeSummary: Pick<SupportThreadSummary, "active"> | null;
+    threadsStatus: LoadStatus;
+    messagesStatus: LoadStatus;
+  }>,
+): SupportThreadActivityStatus {
+  if (!args.canManage) return "active";
+  if (args.activeSummary) {
+    return args.activeSummary.active ? "active" : "inactive";
+  }
+  if (
+    args.activeThreadId !== null &&
+    args.threadsStatus === "ready" &&
+    args.messagesStatus === "ready"
+  ) {
+    return "active";
+  }
+  return "unknown";
+}
 
 export const SUPPORT_BODY_MAX_CHARS = 2000;
 export const SUPPORT_DEFAULT_PAGE = 50;
@@ -275,6 +300,13 @@ export type FormattedReference =
 
 export function formatReferenceDisplay(
   reference: SupportMessageReference,
+  /** The name the screen shows for the candidate: an alias while blind scoring is on. */
+  shownName: (
+    reference: Extract<
+      NonNullable<SupportMessageReference>,
+      { state: "visible" }
+    >,
+  ) => string,
 ): FormattedReference | null {
   if (!reference) return null;
   if (reference.state === "unavailable") {
@@ -285,7 +317,7 @@ export function formatReferenceDisplay(
   }
   return {
     state: "visible",
-    candidateName: reference.candidate_name ?? "Ứng viên (không hiện tên)",
+    candidateName: shownName(reference),
     positionTitle: reference.position_title,
     href: `#review/${encodeURIComponent(reference.application_id)}`,
   };

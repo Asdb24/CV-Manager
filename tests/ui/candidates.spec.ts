@@ -28,6 +28,11 @@ import {
   evidencePrivatePath,
 } from "../../scripts/evidence.mjs";
 
+/** The text a date and time field holds: the browser drops seconds that are zero. */
+function fieldDateTime(instant: string): string {
+  return localDateTimeOf(instant).replace(/(:\d{2}):00$/u, "$1");
+}
+
 // This is an explicit synthetic fixture configuration, not a fabricated API reply.
 type Fixture = {
   api_origin: string;
@@ -595,7 +600,7 @@ test("real create form keeps source and consent explicit, then supports search a
     .fill("SYNTHETIC explicit source assertion, not external verification");
   await page
     .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
-    .fill(localDateTimeOf(fixture.create.consent_expires_at));
+    .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
       name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
@@ -743,8 +748,13 @@ test("actual committed response loss preserves exact key/body across area dispos
       .click();
     await accepted;
     await persisted(first.id, first.revision + 1, changed);
+    // The dialog stays while the outcome is open; the area can still go away under it.
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Tổng quan", exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.evaluate(() => {
+      location.hash = "overview";
+    });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.evaluate(() => {
       location.hash = "candidates";
     });
@@ -1009,7 +1019,7 @@ async function explicitCreateAuthority(page: Page) {
     .fill(fixture.create.source_description);
   await page
     .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
-    .fill(localDateTimeOf(fixture.create.consent_expires_at));
+    .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
       name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",

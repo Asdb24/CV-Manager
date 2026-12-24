@@ -6,8 +6,10 @@ import {
   mergeOlderMessages,
   newIdempotencyKey as defaultNewIdempotencyKey,
   resolveSendOperation,
+  resolveSupportThreadActivityStatus,
   sortAndDedupeMessages,
   validateChatBody,
+  type LoadStatus,
   type PendingSendOperation,
   type SupportDeletion,
   type SupportMessagePage,
@@ -18,7 +20,7 @@ import {
   type SupportThreadSummary,
 } from "./model";
 
-export type LoadStatus = "idle" | "loading" | "ready" | "error";
+export type { LoadStatus };
 
 export interface SupportThreadsViewState {
   readonly status: LoadStatus;
@@ -256,10 +258,17 @@ export class SupportController {
   }
 
   private isThreadActive(staffUserId: string): boolean {
-    const summary = this.threads.items.find(
-      (t) => t.staff_user_id === staffUserId,
+    const summary =
+      this.threads.items.find((t) => t.staff_user_id === staffUserId) ?? null;
+    return (
+      resolveSupportThreadActivityStatus({
+        canManage: this.ctx.canManage,
+        activeThreadId: staffUserId,
+        activeSummary: summary,
+        threadsStatus: this.threads.status,
+        messagesStatus: this.messages.status,
+      }) === "active"
     );
-    return summary ? summary.active : true;
   }
 
   private getVisibilityState(): string {

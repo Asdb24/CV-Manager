@@ -1,6 +1,8 @@
 // Backup and restore of an installed copy, as the settings screen shows them. The work is done
 // by the desktop shell (src-tauri/src/backups.rs) and the standalone runtime; this file only
-// calls the shell and words what it answers. Type-only imports, so Node runs it in tests.
+// calls the shell and words what it answers.
+import { listenJob, shellAvailable, shellCaller } from "./shell-bridge";
+import { ToldEnds, type JobEnd } from "./told-ends";
 
 /** A backup just made (the `backup` result line). */
 export type BackupResult = {
@@ -22,19 +24,21 @@ export type BackupProgress = {
   total?: number;
 };
 
-export type BackupDone = {
+export type BackupDone = JobEnd & {
   ok: boolean;
   code: string | null;
   result: { backup?: BackupResult } | null;
 };
 
 /**
- * A backup folder this application made and has not seen deleted. `reachable` is false while
- * its drive or network share (`root`) does not answer, for example an unplugged USB drive.
+ * A backup folder this application made and has not seen deleted. `present` is whether its
+ * drive or network share (`root`) answered; `reachable` is whether this backup was found
+ * there (false when `root` did not answer, or when another drive now uses that letter).
  */
 export type KnownBackup = {
   folder: string;
   created: string;
+  present: boolean;
   reachable: boolean;
   root: string;
 };
@@ -85,41 +89,18 @@ export type FoundBackup = {
 
 export type Inspection = { backups: FoundBackup[] };
 
-type TauriCore = {
-  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-};
-type TauriEvent = {
-  listen: (
-    name: string,
-    handler: (event: { payload: unknown }) => void,
-  ) => Promise<() => void>;
-};
-type TauriGlobal = { core?: TauriCore; event?: TauriEvent };
-
-function tauri(): Required<TauriGlobal> | null {
-  const global = (globalThis as { __TAURI__?: TauriGlobal }).__TAURI__;
-  return global?.core && global.event
-    ? { core: global.core, event: global.event }
-    : null;
-}
-
 /** Backups are made and restored only by an installed copy's own shell. */
 export function backupAvailable(): boolean {
-  return tauri() !== null;
+  return shellAvailable();
 }
 
-async function call<T>(
-  command: string,
-  args?: Record<string, unknown>,
-): Promise<T> {
-  const shell = tauri();
-  if (!shell) throw new Error("BACKUP_UNAVAILABLE");
-  try {
-    return (await shell.core.invoke(command, args)) as T;
-  } catch (error) {
-    throw new Error(typeof error === "string" ? error : "BACKUP_FAILED");
-  }
-}
+const call = shellCaller({
+  unavailable: "BACKUP_UNAVAILABLE",
+  failed: "BACKUP_FAILED",
+});
+
+/** The backups whose end was shown. */
+export const toldBackupEnds = new ToldEnds();
 
 export const backupClient = {
   status: () => call<BackupStatus>("backup_status"),
@@ -129,26 +110,19 @@ export const backupClient = {
   cancel: () => call<null>("backup_cancel"),
   /** Asks the shell to confirm, record the request and close the application. */
   restore: (folder: string) => call<unknown>("backup_restore", { folder }),
-  async listen(
+  listen: (
     onProgress: (progress: BackupProgress) => void,
     onDone: (done: BackupDone) => void,
-  ): Promise<() => void> {
-    const shell = tauri();
-    if (!shell) return () => undefined;
-    const stops = await Promise.all([
-      shell.event.listen("backup-progress", (event) => {
-        onProgress(event.payload as BackupProgress);
-      }),
-      shell.event.listen("backup-done", (event) => {
-        onDone(event.payload as BackupDone);
-      }),
-    ]);
-    return () => {
-      stops.forEach((stop) => {
-        stop();
-      });
-    };
-  },
+  ): Promise<() => void> =>
+    listenJob(
+      "backup",
+      (payload) => {
+        onProgress(payload as BackupProgress);
+      },
+      (payload) => {
+        onDone(payload as BackupDone);
+      },
+    ),
 };
 
 const count = new Intl.NumberFormat("vi-VN");
@@ -209,7 +183,8 @@ const COMPATIBILITY: Readonly<Record<Compatibility, string>> = {
   other_installation:
     "Của một bản cài khác; chỉ khôi phục được trên đúng máy và tài khoản đã tạo nó",
   damaged: "Hỏng hoặc thiếu tệp, không khôi phục được",
-  unsupported: "Định dạng mà phiên bản này không đọc được",
+  unsupported:
+    "Định dạng hoặc phiên bản cơ sở dữ liệu mà phiên bản này không đọc được",
 };
 
 export function compatibilityLabel(value: Compatibility): string {
@@ -306,9 +281,10 @@ export function reminderText(stale: readonly KnownBackup[]): string {
 
 /** The line under an old backup in the reminder. */
 export function staleNote(item: KnownBackup, created: string): string {
-  return item.reachable
-    ? `Tạo lúc ${created}`
-    : `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
+  if (item.reachable) return `Tạo lúc ${created}`;
+  if (item.present)
+    return `Tạo lúc ${created}. Không thấy bản này trên ổ đang dùng tên ${item.root}. Nếu bạn đã xóa nó thì không cần làm gì; nếu nó nằm trên ổ khác, hãy cắm ổ đó để kiểm tra.`;
+  return `Tạo lúc ${created}. Chưa truy cập được ${item.root}: hãy cắm ổ hoặc kết nối lại thư mục chia sẻ đó để kiểm tra hoặc xóa bản này.`;
 }
 
 export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
@@ -335,6 +311,8 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   BACKUP_NOT_FOUND: "Không tìm thấy bản sao lưu trong thư mục này.",
   BACKUP_SOURCE_INVALID:
     "Hãy gõ đủ đường dẫn thư mục chứa bản sao lưu, ví dụ E:\\Sao lưu CV Manager.",
+  BACKUP_SOURCE_UNREADABLE:
+    "Không đọc được bản sao lưu (ổ đĩa có thể đã bị rút ra hoặc đọc lỗi). Bản sao lưu không bị coi là hỏng; hãy cắm lại ổ đĩa rồi kiểm tra lại.",
   BACKUP_CHECK_BUSY:
     "Đang kiểm tra một bản sao lưu khác. Hãy chờ lần kiểm tra đó xong.",
   BACKUP_UNSUPPORTED_FORMAT:
@@ -379,7 +357,7 @@ export const BACKUP_MESSAGES: Readonly<Record<string, string>> = {
   POSTGRESQL_TOOL_MISSING:
     "Bản cài thiếu công cụ sao lưu của PostgreSQL. Hãy cài lại ứng dụng.",
   PATH_NOT_SUPPORTED_BY_POSTGRESQL:
-    "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này.",
+    "Thư mục cài đặt hoặc thư mục dữ liệu có tên mà cơ sở dữ liệu không đọc được trên máy này. Hãy cài lại ứng dụng vào thư mục tên không dấu.",
   CONFIGURATION_INVALID:
     "Cấu hình của ứng dụng không đọc được. Hãy đóng và mở lại ứng dụng.",
   DOCUMENT_STORAGE_ROOT_UNAVAILABLE:

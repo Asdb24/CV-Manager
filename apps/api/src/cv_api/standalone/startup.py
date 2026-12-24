@@ -43,8 +43,15 @@ def read_ports(layout: Layout) -> Ports:
 
 def write_ports(layout: Layout, value: Ports) -> None:
     pending = layout.state.with_name("state.json.new")
-    pending.write_text(json.dumps(asdict(value)) + "\n", encoding="utf-8")
-    os.replace(pending, layout.state)
+    try:
+        pending.write_text(json.dumps(asdict(value)) + "\n", encoding="utf-8")
+        os.replace(pending, layout.state)
+    except OSError:
+        # Failing to persist the port preference only loses the preference for next time.
+        try:
+            pending.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 @contextmanager

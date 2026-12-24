@@ -2138,7 +2138,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },
@@ -4688,7 +4688,7 @@
       },
       "ErasureDueItem": {
         "additionalProperties": false,
-        "description": "A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)\na policy pinned on the record no longer in force, in which case there is no end date. No\nname or contact: those close with the record.",
+        "description": "A candidate due for admin erasure: consent expired or withdrawn, a policy pinned on the\nrecord no longer in force (`policy_ended`), or one that has not started because the PC clock\nis behind (`policy_not_started`); the last two have no end date. `openable` is true only while\nevery pinned policy is still live, matching `candidate_profile_guard_v2`. No name or contact:\nthose close with the record.",
         "properties": {
           "applications": {
             "minimum": 0.0,
@@ -4716,13 +4716,18 @@
             "enum": [
               "expired",
               "withdrawn",
-              "policy_ended"
+              "policy_ended",
+              "policy_not_started"
             ],
             "title": "Consent Status",
             "type": "string"
           },
           "erasure_allowed": {
             "title": "Erasure Allowed",
+            "type": "boolean"
+          },
+          "openable": {
+            "title": "Openable",
             "type": "boolean"
           },
           "positions": {
@@ -4739,7 +4744,8 @@
           "consent_ended_at",
           "applications",
           "positions",
-          "erasure_allowed"
+          "erasure_allowed",
+          "openable"
         ],
         "title": "ErasureDueItem",
         "type": "object"
@@ -6621,6 +6627,72 @@
         "title": "LevelAnchor",
         "type": "object"
       },
+      "ListedPolicy": {
+        "additionalProperties": false,
+        "description": "A stored policy; it confers nothing before activated_at (the PC clock may be set back).",
+        "properties": {
+          "activated_at": {
+            "format": "date-time",
+            "title": "Activated At",
+            "type": "string"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyDefinition"
+              },
+              {
+                "$ref": "#/components/schemas/LegacyPolicyDefinition"
+              }
+            ],
+            "title": "Definition"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_role": {
+            "title": "Owner Role",
+            "type": "string"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "revoked": {
+            "title": "Revoked",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "kind",
+          "version",
+          "owner_user_id",
+          "owner_role",
+          "expires_at",
+          "revoked",
+          "definition",
+          "activated_at"
+        ],
+        "title": "ListedPolicy",
+        "type": "object"
+      },
       "Liveness": {
         "additionalProperties": false,
         "properties": {
@@ -6655,7 +6727,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },
@@ -10651,7 +10723,7 @@
           "login_name": {
             "maxLength": 64,
             "minLength": 1,
-            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "pattern": "^[a-z0-9][a-z0-9._\\-]*$",
             "title": "Login Name",
             "type": "string"
           },
@@ -10777,6 +10849,7 @@
         "properties": {
           "expected_revision": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
             "title": "Expected Revision",
             "type": "integer"
           },
@@ -11016,6 +11089,7 @@
           },
           "expected_revision": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
             "title": "Expected Revision",
             "type": "integer"
           },
@@ -21148,7 +21222,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/PolicyRecord"
+                    "$ref": "#/components/schemas/ListedPolicy"
                   },
                   "title": "Response Listpolicies",
                   "type": "array"
@@ -21508,7 +21582,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
+                  "maxLength": 130,
                   "pattern": "^[0-9]+(\\.[0-9]+)?$",
                   "type": "string"
                 },

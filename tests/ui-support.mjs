@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 import {
   SUPPORT_BODY_MAX_CHARS,
   applyMessagePageArrival,
@@ -21,6 +22,7 @@ import {
   nextFocusTargetAfterDelete,
   reconcileLatestMessages,
   resolveSendOperation,
+  resolveSupportThreadActivityStatus,
   scrollTopAfterPrepend,
   senderDisplayName,
   shouldAutoScrollOnArrival,
@@ -133,6 +135,8 @@ const { SupportWorkspaceView } =
   await import("../apps/desktop/src/support/workspace.tsx");
 const { createSupportController } =
   await import("../apps/desktop/src/support/controller.ts");
+const { blindAlias, setBlindScoring } =
+  await import("../apps/desktop/src/applications/blind.ts");
 const { UIProvider } = await import("@cv/ui");
 
 function makeMsg(overrides = {}) {
@@ -259,16 +263,19 @@ test("senderDisplayName and formatReferenceDisplay render safe fallbacks without
     text: "Hồ sơ không còn trong phạm vi của bạn",
   });
   assert.deepEqual(
-    formatReferenceDisplay({
-      state: "visible",
-      application_id: "app/1",
-      candidate_id: "cand-1",
-      candidate_name: null,
-      position_title: "Kỹ sư QA",
-    }),
+    formatReferenceDisplay(
+      {
+        state: "visible",
+        application_id: "app/1",
+        candidate_id: "cand-1",
+        candidate_name: null,
+        position_title: "Kỹ sư QA",
+      },
+      (reference) => `Tên trên màn hình: ${String(reference.candidate_name)}`,
+    ),
     {
       state: "visible",
-      candidateName: "Ứng viên (không hiện tên)",
+      candidateName: "Tên trên màn hình: null",
       positionTitle: "Kỹ sư QA",
       href: "#review/app%2F1",
     },
@@ -585,7 +592,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-other",
     activeThreadId: null,
     activePartnerLoginName: null,
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "idle", items: [] },
     messages: {
@@ -610,7 +617,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-staff",
     activeThreadId: "u-staff",
     activePartnerLoginName: "Hỗ trợ quản trị viên",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "idle", items: [] },
     messages: {
@@ -659,7 +666,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-admin",
     activeThreadId: "u-staff",
     activePartnerLoginName: "recruiter.one",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "ready", items: [makeThread()] },
     messages: {
@@ -692,7 +699,7 @@ test("SupportWorkspaceView renders recruiter, admin, permissions, focusable disa
     viewerUserId: "u-admin",
     activeThreadId: "u-staff",
     activePartnerLoginName: "recruiter.one",
-    activeThreadIsActive: true,
+    activeThreadStatus: "active",
     blocked: false,
     threads: { status: "ready", items: [makeThread()] },
     messages: {
@@ -2132,4 +2139,851 @@ test("gap detection measures the history read without a break, not a sent messag
     true,
   );
   assert.equal(hasNonContiguousLatestGap([], emptyPage.items, true), true);
+});
+
+test("SupportWorkspaceView masks candidate names on application reference links while blind scoring is ON", () => {
+  const props = {
+    accessState: "ready",
+    canManage: false,
+    canWrite: true,
+    canPickNewStaff: false,
+    viewerUserId: "u-staff",
+    activeThreadId: "u-staff",
+    activePartnerLoginName: "Hỗ trợ quản trị viên",
+    activeThreadStatus: "active",
+    blocked: false,
+    threads: { status: "idle", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [
+        makeMsg({
+          reference: {
+            state: "visible",
+            application_id: "app-blind-ref-1",
+            candidate_id: "cand-1",
+            candidate_name: "Nguyễn Minh Anh (giả định)",
+            position_title: "Kỹ sư QA",
+          },
+        }),
+      ],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  };
+  try {
+    setBlindScoring(true);
+    const blindHtml = renderView(props);
+    assert.ok(blindHtml.includes(blindAlias("app-blind-ref-1")));
+    assert.ok(blindHtml.includes("Kỹ sư QA"));
+    assert.equal(blindHtml.includes("Nguyễn Minh Anh"), false);
+
+    setBlindScoring(false);
+    const openHtml = renderView(props);
+    assert.ok(openHtml.includes("Nguyễn Minh Anh (giả định)"));
+  } finally {
+    setBlindScoring(false);
+  }
+});
+
+test("V22-UI / R21: resolveSupportThreadActivityStatus and SupportController require confirmed activity via thread summary or ready empty-thread read", async () => {
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: false,
+      activeThreadId: "u-recruiter",
+      activeSummary: null,
+      threadsStatus: "idle",
+      messagesStatus: "idle",
+    }),
+    "active",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: null,
+      activeSummary: null,
+      threadsStatus: "ready",
+      messagesStatus: "ready",
+    }),
+    "unknown",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-lan",
+      activeSummary: null,
+      threadsStatus: "ready",
+      messagesStatus: "ready",
+    }),
+    "active",
+  );
+  for (const messagesStatus of ["idle", "loading", "error"]) {
+    assert.equal(
+      resolveSupportThreadActivityStatus({
+        canManage: true,
+        activeThreadId: "u-lan",
+        activeSummary: null,
+        threadsStatus: "ready",
+        messagesStatus,
+      }),
+      "unknown",
+      `must stay unknown when messagesStatus is ${messagesStatus}`,
+    );
+  }
+  for (const threadsStatus of ["idle", "loading", "error"]) {
+    assert.equal(
+      resolveSupportThreadActivityStatus({
+        canManage: true,
+        activeThreadId: "u-lan",
+        activeSummary: null,
+        threadsStatus,
+        messagesStatus: "ready",
+      }),
+      "unknown",
+      `must stay unknown when threadsStatus is ${threadsStatus}`,
+    );
+  }
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-active",
+      activeSummary: { active: true },
+      threadsStatus: "ready",
+      messagesStatus: "loading",
+    }),
+    "active",
+  );
+  assert.equal(
+    resolveSupportThreadActivityStatus({
+      canManage: true,
+      activeThreadId: "u-off",
+      activeSummary: { active: false },
+      threadsStatus: "ready",
+      messagesStatus: "ready",
+    }),
+    "inactive",
+  );
+
+  const sent = [];
+  const threadsDeferred = createDeferred();
+  const pickedMessagesDeferred = createDeferred();
+  let failThreads = false;
+  const client = {
+    async listThreads() {
+      if (failThreads) {
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      return threadsDeferred.promise;
+    },
+    async listMessages(staffUserId) {
+      if (staffUserId === "T-missing") {
+        throw Object.assign(new Error("not found"), {
+          status: 404,
+          code: "SUPPORT_THREAD_NOT_FOUND",
+        });
+      }
+      if (staffUserId === "T-picked") {
+        return pickedMessagesDeferred.promise;
+      }
+      return { items: [], has_more: false, next_before: null };
+    },
+    async sendMessage(staffUserId, body, idempotencyKey) {
+      sent.push({ staffUserId, body, idempotencyKey });
+      return {
+        message: makeMsg({
+          id: `m-v22-${sent.length}`,
+          seq: sent.length,
+          author_id: "u-admin",
+          author_login_name: "admin",
+          author_side: "admin",
+          body,
+        }),
+      };
+    },
+    async markRead(staffUserId, throughSeq) {
+      return { staff_user_id: staffUserId, read_seq: throughSeq, unread: 0 };
+    },
+    async deleteMessage() {
+      return { deleted: true, message_id: "m-1" };
+    },
+  };
+
+  // 1. Admin opens #support/T-new while threads are still loading (even after messages resolve) -> send() does nothing.
+  const ctrl = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-new",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrl.setDraft("Tin gửi khi chưa biết trạng thái");
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    0,
+    "must not send while thread list is still loading",
+  );
+
+  // 2. Threads load without T-new while its messages are ready -> server confirmed active, so send() succeeds.
+  threadsDeferred.resolve({
+    items: [
+      makeThread({ staff_user_id: "T-inactive", active: false }),
+      makeThread({ staff_user_id: "T-active", active: true }),
+    ],
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    1,
+    "unlisted thread with ready threads and ready messages is confirmed active",
+  );
+  assert.equal(sent[0].staffUserId, "T-new");
+
+  // 3. Unlisted thread whose messages return 404 (inactive/unknown user with no thread) -> send() stays blocked.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-missing",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrl.setDraft("Tin gửi tới tài khoản không hợp lệ");
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    1,
+    "must not send when messages failed to load for an unlisted thread",
+  );
+
+  // 4. Known inactive thread -> send() stays blocked even though reading its existing history succeeds.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-inactive",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrl.setDraft("Tin gửi tới tài khoản đã ngừng");
+  await ctrl.send();
+  assert.equal(sent.length, 1, "must not send to an inactive thread");
+
+  // 5. Unlisted active recruiter T-picked: blocked while messages are loading, allowed once messages are ready.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-picked",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin mở đầu cho nhân viên mới");
+  await ctrl.send();
+  assert.equal(
+    sent.length,
+    1,
+    "must not send to an unlisted thread while its messages are still loading",
+  );
+  pickedMessagesDeferred.resolve({
+    items: [],
+    has_more: false,
+    next_before: null,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  await ctrl.send();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].staffUserId, "T-picked");
+
+  // 6. Known active thread in threads.items -> send() works.
+  ctrl.syncContext({
+    authority: "auth-v22",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-active",
+    blocked: false,
+  });
+  ctrl.setDraft("Tin gửi tài khoản đang hoạt động");
+  await ctrl.send();
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].staffUserId, "T-active");
+  ctrl.dispose();
+
+  // 7. Thread list load failure -> admin send() stays blocked even if messages are ready.
+  failThreads = true;
+  const ctrlErr = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrlErr.syncContext({
+    authority: "auth-v22-err",
+    viewerUserId: "u-admin",
+    accessState: "ready",
+    canManage: true,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: "T-err",
+    blocked: false,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  ctrlErr.setDraft("Tin gửi khi danh sách lỗi");
+  await ctrlErr.send();
+  assert.equal(sent.length, 3, "must not send when thread list failed to load");
+  ctrlErr.dispose();
+
+  // 8. Recruiter (canManage: false) does not require threads.items to send.
+  const ctrlRecruiter = createSupportController({
+    client,
+    onStateChange: () => {},
+  });
+  ctrlRecruiter.syncContext({
+    authority: "auth-v22-recruiter",
+    viewerUserId: "u-recruiter",
+    accessState: "ready",
+    canManage: false,
+    canRead: true,
+    canWrite: true,
+    selectedThreadId: null,
+    blocked: false,
+  });
+  ctrlRecruiter.setDraft("Nhân viên gửi hỗ trợ");
+  await ctrlRecruiter.send();
+  assert.equal(sent.length, 4);
+  assert.equal(sent[3].staffUserId, "u-recruiter");
+  ctrlRecruiter.dispose();
+});
+
+test("V22-UI: SupportWorkspaceView keeps composer closed when activeThreadStatus is unknown without falsely marking account inactive", () => {
+  const loadingUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-direct",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "loading", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.doesNotMatch(
+    loadingUnknownHtml,
+    /<textarea/u,
+    "must not render composer textarea while active status is unknown",
+  );
+  assert.match(loadingUnknownHtml, /Đang xác nhận trạng thái tài khoản/u);
+  assert.doesNotMatch(
+    loadingUnknownHtml,
+    /đã ngừng hoạt động/u,
+    "must not falsely label unknown account as deactivated",
+  );
+
+  const errorUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-direct",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "error", items: [] },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+    actions: { onRetryThreads: () => {} },
+  });
+  assert.doesNotMatch(errorUnknownHtml, /<textarea/u);
+  assert.match(errorUnknownHtml, /Chưa xác nhận được tài khoản còn hoạt động/u);
+  assert.doesNotMatch(errorUnknownHtml, /đã ngừng hoạt động/u);
+  assert.match(errorUnknownHtml, /Tải lại danh sách/u);
+
+  const loadingMessagesUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-lan",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "ready", items: [] },
+    messages: {
+      status: "loading",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.doesNotMatch(loadingMessagesUnknownHtml, /<textarea/u);
+  assert.match(
+    loadingMessagesUnknownHtml,
+    /Đang xác nhận trạng thái tài khoản/u,
+  );
+  assert.doesNotMatch(
+    loadingMessagesUnknownHtml,
+    /Chưa xác nhận được tài khoản còn hoạt động/u,
+  );
+
+  const errorMessagesUnknownHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-missing",
+    activePartnerLoginName: null,
+    activeThreadStatus: "unknown",
+    blocked: false,
+    threads: { status: "ready", items: [] },
+    messages: {
+      status: "error",
+      error: "Không tìm thấy cuộc trò chuyện hoặc tài khoản không hợp lệ.",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.doesNotMatch(errorMessagesUnknownHtml, /<textarea/u);
+  assert.match(
+    errorMessagesUnknownHtml,
+    /Chưa xác nhận được tài khoản còn hoạt động/u,
+  );
+
+  const inactiveHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: "u-off",
+    activePartnerLoginName: "recruiter.off",
+    activeThreadStatus: "inactive",
+    blocked: false,
+    threads: {
+      status: "ready",
+      items: [makeThread({ staff_user_id: "u-off", active: false })],
+    },
+    messages: {
+      status: "ready",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.match(inactiveHtml, /Tài khoản đã ngừng hoạt động/u);
+  assert.match(inactiveHtml, /readonly/iu);
+});
+
+test("L14: SupportPickerDialog shows display_name alongside login_name when set and falls back cleanly to login_name", () => {
+  const { SupportPickerDialog } = loadTsxModule(
+    "apps/desktop/src/support/dialogs.tsx",
+  );
+  const picked = [];
+  const noop = () => {};
+  const view = mount(SupportPickerDialog, {
+    open: true,
+    status: "ready",
+    withoutThread: [
+      {
+        user_id: "u-lan",
+        login_name: "lan.nguyen",
+        display_name: "Nguyễn Minh Lan",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-two",
+        login_name: "recruiter.two",
+        display_name: null,
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+    ],
+    withThread: [
+      {
+        user: {
+          user_id: "u-same",
+          login_name: "recruiter.same",
+          display_name: "recruiter.same",
+          role: "recruiter",
+          active: true,
+          revision: 1,
+        },
+        thread: makeThread({
+          staff_user_id: "u-same",
+          login_name: "recruiter.same",
+        }),
+      },
+    ],
+    onRetry: noop,
+    onPick: (row) => picked.push(row),
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const items = view.findAll((n) => n.type === "li");
+    assert.equal(items.length, 3);
+    const buttons = items.map((li) =>
+      li.children.find((child) => child.type === "button"),
+    );
+    assert.ok(buttons[0].text().includes("Nguyễn Minh Lan"));
+    assert.ok(buttons[0].text().includes("(lan.nguyen)"));
+    assert.ok(buttons[1].text().includes("recruiter.two"));
+    assert.equal(buttons[1].text().includes("(recruiter.two)"), false);
+    assert.ok(buttons[2].text().includes("recruiter.same"));
+    assert.equal(buttons[2].text().includes("(recruiter.same)"), false);
+
+    buttons[0].props.onClick();
+    assert.deepEqual(picked, [
+      { userId: "u-lan", loginName: "lan.nguyen", isNew: true },
+    ]);
+  } finally {
+    view.unmount();
+  }
+});
+
+function fakeSupportSession(handlers) {
+  const identity = {
+    instance_id: "inst-1",
+    tenant_id: "tenant-1",
+    user_id: "u-admin",
+    session_id: "sess-support",
+    login_name: "admin",
+    role: "admin",
+    expires_at: "2099-01-01T00:00:00Z",
+    password_change_required: false,
+  };
+  const ticket = { generation: 1, instanceId: "inst-1" };
+  return {
+    context: {
+      realmKey: "local",
+      mode: "standalone",
+      origin: "http://127.0.0.1:8000",
+      instanceId: "inst-1",
+      timeoutMs: 5000,
+    },
+    identity: () => identity,
+    ticket: () => ticket,
+    isCurrent: (candidate) => candidate === ticket,
+    client: () => ({
+      GET: (apiPath, options) => handlers.GET(apiPath, options),
+      POST: (apiPath, options) => handlers.POST(apiPath, options),
+    }),
+  };
+}
+
+function withVisibleDocument(run) {
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    visibilityState: "visible",
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    documentElement: {
+      dataset: {},
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+      style: { colorScheme: "" },
+    },
+  };
+  return Promise.resolve()
+    .then(run)
+    .finally(() => {
+      if (prevDocument === undefined) delete globalThis.document;
+      else globalThis.document = prevDocument;
+    });
+}
+
+test("R21: SupportWorkspace unlocks composer and sends on direct #support/<lan_id> reload without draftPartner, and stays blocked on 404", async () => {
+  const { SupportWorkspace } = loadTsxModule(
+    "apps/desktop/src/support/workspace.tsx",
+  );
+  const accessSnapshot = {
+    identity: {
+      instance_id: "inst-1",
+      tenant_id: "tenant-1",
+      user_id: "u-admin",
+      session_id: "sess-support",
+      login_name: "admin",
+      role: "admin",
+      expires_at: "2099-01-01T00:00:00Z",
+      password_change_required: false,
+    },
+    permissions: [
+      "support.manage",
+      "support.read",
+      "support.write",
+      "staff.manage",
+    ],
+    constraints: { page_size: 50, staff_limit: 500 },
+  };
+
+  await withVisibleDocument(async () => {
+    const sentRequests = [];
+    const session = fakeSupportSession({
+      async GET(apiPath, options) {
+        if (apiPath === "/staff/v1/support/threads") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                makeThread({
+                  staff_user_id: "u-other",
+                  login_name: "nv.khac",
+                }),
+              ],
+            },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/support/threads/{staff_user_id}/messages" &&
+          options?.params?.path?.staff_user_id === "u-lan"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              staff_user_id: "u-lan",
+              items: [],
+              has_more: false,
+              next_before: null,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      async POST(apiPath, options) {
+        if (apiPath === "/staff/v1/support/threads/{staff_user_id}/messages") {
+          const staffUserId = options.params.path.staff_user_id;
+          const body = options.body.body;
+          sentRequests.push({ staffUserId, body });
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              replayed: false,
+              message: makeMsg({
+                id: "m-lan-1",
+                seq: 1,
+                author_id: "u-admin",
+                author_login_name: "admin",
+                author_side: "admin",
+                body,
+              }),
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    const view = mount(SupportWorkspace, {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      selectedThreadId: "u-lan",
+      onSelectThread: () => {},
+      blocked: false,
+      onAccessRecheck: async () => true,
+    });
+    try {
+      await view.waitFor(() =>
+        Boolean(view.find((n) => n.type === "textarea")),
+      );
+      assert.doesNotMatch(
+        view.text(),
+        /Chưa xác nhận được tài khoản còn hoạt động/u,
+      );
+      const textarea = view.find((n) => n.type === "textarea");
+      assert.ok(textarea);
+      assert.equal(Boolean(textarea.props.readOnly), false);
+
+      textarea.props.onChange({
+        target: { value: "Chào Lan, nhờ xem hồ sơ." },
+      });
+      await view.flush();
+
+      const form = view.find((n) => n.type === "form");
+      assert.ok(form);
+      form.props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          sentRequests.length === 1 &&
+          view.text().includes("Chào Lan, nhờ xem hồ sơ."),
+      );
+      assert.deepEqual(sentRequests, [
+        { staffUserId: "u-lan", body: "Chào Lan, nhờ xem hồ sơ." },
+      ]);
+      assert.equal(view.find((n) => n.type === "textarea")?.props.value, "");
+    } finally {
+      view.unmount();
+    }
+
+    const inactiveSession = fakeSupportSession({
+      async GET(apiPath) {
+        if (apiPath === "/staff/v1/support/threads") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [] },
+          };
+        }
+        if (apiPath === "/staff/v1/support/threads/{staff_user_id}/messages") {
+          return {
+            response: { ok: false, status: 404 },
+            error: { code: "SUPPORT_THREAD_NOT_FOUND" },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      async POST() {
+        throw new Error("must not send when thread read returned 404");
+      },
+    });
+
+    const deniedView = mount(SupportWorkspace, {
+      session: inactiveSession,
+      accessSnapshot,
+      accessState: "ready",
+      selectedThreadId: "u-inactive-no-thread",
+      onSelectThread: () => {},
+      blocked: false,
+      onAccessRecheck: async () => true,
+    });
+    try {
+      await deniedView.waitFor(() =>
+        deniedView
+          .text()
+          .includes(
+            "Không tìm thấy cuộc trò chuyện hoặc tài khoản không hợp lệ.",
+          ),
+      );
+      assert.equal(
+        deniedView.find((n) => n.type === "textarea"),
+        null,
+        "must keep composer closed when server rejects reading an unlisted thread",
+      );
+      assert.match(
+        deniedView.text(),
+        /Chưa xác nhận được tài khoản còn hoạt động/u,
+      );
+    } finally {
+      deniedView.unmount();
+    }
+  });
+});
+
+test("3.1.11: SupportPickerDialog trims whitespace display_name and falls back through staffLabel and senderDisplayName", () => {
+  const { SupportPickerDialog } = loadTsxModule(
+    "apps/desktop/src/support/dialogs.tsx",
+  );
+  const noop = () => {};
+  const view = mount(SupportPickerDialog, {
+    open: true,
+    status: "ready",
+    withoutThread: [
+      {
+        user_id: "u-trimmed",
+        login_name: "  lan.nguyen  ",
+        display_name: "  Nguyễn Minh Lan  ",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-blank-display",
+        login_name: "recruiter.three",
+        display_name: "   ",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+      {
+        user_id: "u-blank-both",
+        login_name: "   ",
+        display_name: "   ",
+        role: "recruiter",
+        active: true,
+        revision: 1,
+      },
+    ],
+    withThread: [],
+    onRetry: noop,
+    onPick: noop,
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    const buttons = view
+      .findAll((n) => n.type === "li")
+      .map((li) => li.children.find((child) => child.type === "button"));
+    assert.equal(buttons.length, 3);
+    assert.ok(buttons[0].text().includes("Nguyễn Minh Lan (lan.nguyen)"));
+    assert.ok(buttons[1].text().includes("recruiter.three"));
+    assert.equal(buttons[1].text().includes("(recruiter.three)"), false);
+    assert.ok(buttons[2].text().includes("Tài khoản chưa đặt tên"));
+    assert.equal(buttons[2].text().includes("("), false);
+  } finally {
+    view.unmount();
+  }
 });

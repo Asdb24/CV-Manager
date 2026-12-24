@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
+import { staffLabel } from "../accounts/view";
 import type { LoadStatus } from "./controller";
 import {
   senderDisplayName,
@@ -91,6 +92,17 @@ export function SupportDeleteDialog({
   );
 }
 
+function pickerDisplayLabel(
+  user: Pick<StaffRecord, "login_name" | "display_name">,
+): { primary: string; secondary: string | null } {
+  const primary = senderDisplayName(staffLabel(user));
+  const trimmedLogin = user.login_name.trim();
+  return {
+    primary,
+    secondary: trimmedLogin && trimmedLogin !== primary ? trimmedLogin : null,
+  };
+}
+
 export function SupportPickerDialog({
   open,
   status,
@@ -122,6 +134,7 @@ export function SupportPickerDialog({
       rows: withoutThread.map((u) => ({
         userId: u.user_id,
         loginName: u.login_name,
+        label: pickerDisplayLabel(u),
         isNew: true,
       })),
     },
@@ -133,6 +146,7 @@ export function SupportPickerDialog({
       rows: withThread.map(({ user, thread }) => ({
         userId: thread.staff_user_id,
         loginName: user.login_name,
+        label: pickerDisplayLabel(user),
         isNew: false,
       })),
     },
@@ -194,11 +208,21 @@ export function SupportPickerDialog({
                         type="button"
                         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-card px-3.5 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
                         onClick={() => {
-                          onPick(row);
+                          onPick({
+                            userId: row.userId,
+                            loginName: row.loginName,
+                            isNew: row.isNew,
+                          });
                         }}
                       >
                         <span className="min-w-0 truncate">
-                          {senderDisplayName(row.loginName)}
+                          {row.label.primary}
+                          {row.label.secondary && (
+                            <span className="font-normal text-muted-foreground">
+                              {" "}
+                              ({row.label.secondary})
+                            </span>
+                          )}
                         </span>
                         <Badge variant={group.variant} size="sm">
                           {group.badge}

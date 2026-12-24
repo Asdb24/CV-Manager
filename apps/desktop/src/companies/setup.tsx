@@ -7,7 +7,12 @@ import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { DEFAULT_PASSWORD_LIMITS } from "../accounts/password-change";
-import type { AccessSnapshot, DesktopAccess } from "./access";
+import {
+  LOGIN_NAME_MAX_LENGTH,
+  validSetupLoginName,
+  type AccessSnapshot,
+  type DesktopAccess,
+} from "./access";
 
 /**
  * First run of an installed copy: name the agency and create its first administrator. The
@@ -28,11 +33,15 @@ export function FirstRunSetup({
   const [repeat, setRepeat] = useState("");
   const [synthetic, setSynthetic] = useState(false);
   // Errors are told once the person leaves a field, never while they type: an invalid
-  // password length after leaving it, and two passwords that differ after leaving either
-  // once both are typed. A fix clears the message at once.
+  // login format or password length after leaving it, and two passwords that differ after
+  // leaving either once both are typed. A fix clears the message at once.
+  const [loginLeft, setLoginLeft] = useState(false);
   const [passwordLeft, setPasswordLeft] = useState(false);
   const [mismatchShown, setMismatchShown] = useState(false);
   const id = useId();
+
+  const loginValid = validSetupLoginName(login);
+  const loginInvalid = loginLeft && login !== "" && !loginValid;
 
   const limits = access.passwordLimits ?? DEFAULT_PASSWORD_LIMITS;
   const minChars = limits.password_min_characters;
@@ -49,7 +58,7 @@ export function FirstRunSetup({
 
   const missing = [
     agency.trim() === "" && "tên cơ quan",
-    login === "" && "tên đăng nhập",
+    login === "" ? "tên đăng nhập" : !loginValid && "tên đăng nhập hợp lệ",
     tooShort && `mật khẩu từ ${String(minChars)} ký tự`,
     tooLong && `mật khẩu tối đa ${String(maxChars)} ký tự`,
     (repeat === "" || repeat !== password) && "nhập lại đúng mật khẩu",
@@ -59,7 +68,7 @@ export function FirstRunSetup({
   const ready =
     !snapshot.pending &&
     agency.trim() !== "" &&
-    login !== "" &&
+    loginValid &&
     !tooShort &&
     !tooLong &&
     repeat === password &&
@@ -165,21 +174,28 @@ export function FirstRunSetup({
                 <Input
                   id={`${id}-user`}
                   value={login}
+                  maxLength={LOGIN_NAME_MAX_LENGTH}
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-describedby={`${id}-user-help`}
+                  aria-invalid={loginInvalid}
                   required
                   disabled={snapshot.pending}
                   onChange={(event) => {
                     setLogin(event.target.value.toLowerCase());
+                  }}
+                  onBlur={() => {
+                    setLoginLeft(true);
                   }}
                 />
                 <p
                   id={`${id}-user-help`}
                   className="m-0 text-xs text-muted-foreground"
                 >
-                  Chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.
+                  Từ 1 đến {LOGIN_NAME_MAX_LENGTH} ký tự, bắt đầu bằng chữ
+                  thường không dấu hoặc số; phần còn lại chỉ gồm chữ thường
+                  không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.
                 </p>
               </div>
 

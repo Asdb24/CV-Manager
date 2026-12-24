@@ -387,8 +387,9 @@ Yêu cầu:
   phòng).
 - Không cần quyền quản trị, không cần Internet, không cần cài riêng Python, PostgreSQL hay Node.
 
-Bộ cài khoảng 70 MB. Hiện chưa có bản để tải về: bộ cài được dựng khi chạy tay quy trình
-[Release](.github/workflows/release.yml), kèm tệp `SHA256SUMS.txt`. Bộ cài chưa có chữ ký số, nên
+Tải bộ cài (khoảng 70 MB) và tệp `SHA256SUMS.txt` ở trang
+[Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
+[Release](.github/workflows/release.yml) dựng trên GitHub Actions. Bộ cài chưa có chữ ký số, nên
 Windows SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**
 để cài.
 

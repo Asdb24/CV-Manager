@@ -1,0 +1,1367 @@
+// Mounted tests for useRunAiQueue and runBoardAi: advancing past busy rows without
+// waiting for a poll, waking up after backoff, cleaning up on unmount, and binding
+// board AI Idempotency-Keys to the board row's current ai_job.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const hadWindow = "window" in globalThis;
+if (!hadWindow) {
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+}
+const { MemorySessionState } = loadTsxModule(
+  "packages/api-client/src/session.ts",
+);
+const { ScreeningBoardPage } = loadTsxModule(
+  "apps/desktop/src/screening/board.tsx",
+);
+const { runBoardAi } = loadTsxModule("apps/desktop/src/screening/client.ts");
+const { useRunAiQueue } = loadTsxModule(
+  "apps/desktop/src/screening/rescore.tsx",
+);
+const { RUN_AI_BUSY_RETRY_MS, RUN_AI_RETRY_MS } = loadTsxModule(
+  "apps/desktop/src/screening/orchestrator.ts",
+);
+if (!hadWindow) {
+  delete globalThis.window;
+}
+
+function boardRow(applicationId) {
+  return {
+    application_id: applicationId,
+    candidate_id: `cand-${applicationId}`,
+    ai_job: null,
+    pinned_job: null,
+    document: {
+      document_id: `doc-${applicationId}`,
+      upload: "ready",
+      extraction: "complete",
+    },
+  };
+}
+
+function makeBoard(applicationIds) {
+  return {
+    run: { id: "run-rescore-1", title: "Lượt chấm lại" },
+    items: applicationIds.map(boardRow),
+  };
+}
+
+function fakeBoardSession({ getHandler, postHandler }) {
+  const listeners = new Set();
+  const identity = {
+    instance_id: "inst-1",
+    tenant_id: "tenant-1",
+    user_id: "user-1",
+    session_id: "sess-1",
+    role: "recruiter",
+    login_name: "synthetic-staff",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const ticket = { generation: 1 };
+  return {
+    context: {
+      realmKey: "synthetic-test",
+      mode: "standalone",
+      origin: "http://127.0.0.1:0",
+      instanceId: identity.instance_id,
+    },
+    identity: () => identity,
+    ticket: () => ticket,
+    isCurrent: (value) => value === ticket,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    clear() {
+      for (const listener of listeners) listener();
+    },
+    client: () => ({
+      GET: (apiPath, options) => getHandler(apiPath, options, identity),
+      POST: (apiPath, options) => postHandler(apiPath, options),
+    }),
+  };
+}
+
+function fakeSession(postHandler) {
+  return fakeBoardSession({
+    getHandler: async () => ({
+      response: { ok: false, status: 404 },
+      error: {},
+    }),
+    postHandler,
+  });
+}
+
+function QueueHarness({ session, board, active, working = null, onQueued }) {
+  useRunAiQueue({ session, board, active, working, onQueued });
+  return HarnessReact.createElement("div", null, "queue");
+}
+
+test("useRunAiQueue immediately advances to the next ready row after AI_BUSY without waiting for a board reload", async () => {
+  const sent = [];
+  let queuedCount = 0;
+  let resolveQueued;
+  const queuedDone = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Timed out waiting for second row to be queued"));
+    }, 2000);
+    resolveQueued = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+
+  const session = fakeSession(async (_apiPath, options) => {
+    const appId = options.params.path.application_id;
+    sent.push(appId);
+    if (appId === "app-1") {
+      return {
+        response: { ok: false, status: 409 },
+        error: { code: "AI_BUSY", message: "Hồ sơ đang chạy lượt AI khác." },
+      };
+    }
+    return { response: { ok: true, status: 200 }, data: {} };
+  });
+
+  const board = makeBoard(["app-1", "app-2"]);
+  const view = mount(QueueHarness, {
+    session,
+    board,
+    active: true,
+    onQueued: () => {
+      queuedCount += 1;
+      resolveQueued();
+    },
+  });
+  try {
+    await queuedDone;
+    assert.deepEqual(sent, ["app-1", "app-2"]);
+    assert.equal(queuedCount, 1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("useRunAiQueue schedules a wake-up timer when all remaining rows are parked and clears it on unmount", async () => {
+  const realDateNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
+
+  let fakeNow = 1_000_000;
+  const scheduled = [];
+  Date.now = () => fakeNow;
+  globalThis.setTimeout = (fn, delay) => {
+    const entry = { fn, delay, cleared: false };
+    scheduled.push(entry);
+    return entry;
+  };
+  globalThis.clearTimeout = (entry) => {
+    if (entry && typeof entry === "object") entry.cleared = true;
+  };
+
+  let view;
+  let view2;
+  try {
+    const sent = [];
+    let queuedCount = 0;
+    const session = fakeSession(async (_apiPath, options) => {
+      const appId = options.params.path.application_id;
+      sent.push(appId);
+      if (sent.length === 1) {
+        return {
+          response: { ok: false, status: 409 },
+          error: { code: "AI_BUSY", message: "Hồ sơ đang chạy lượt AI khác." },
+        };
+      }
+      return { response: { ok: true, status: 200 }, data: {} };
+    });
+
+    // Keep the exact same board reference (simulating a hidden window where polling paused).
+    const board = makeBoard(["app-1"]);
+    view = mount(QueueHarness, {
+      session,
+      board,
+      active: true,
+      onQueued: () => {
+        queuedCount += 1;
+      },
+    });
+    await drain();
+
+    assert.deepEqual(sent, ["app-1"]);
+    assert.equal(queuedCount, 0);
+    const activeTimers = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(activeTimers.length, 1);
+    assert.equal(activeTimers[0].delay, RUN_AI_BUSY_RETRY_MS);
+
+    // Advance the clock to the end of the park window and trigger the wake-up timer.
+    fakeNow += RUN_AI_BUSY_RETRY_MS;
+    activeTimers[0].fn();
+    await drain();
+
+    assert.deepEqual(sent, ["app-1", "app-1"]);
+    assert.equal(queuedCount, 1);
+
+    // Verify unmount cleans up a pending wake-up timer.
+    scheduled.length = 0;
+    const alwaysBusy = fakeSession(async () => ({
+      response: { ok: false, status: 409 },
+      error: { code: "AI_BUSY", message: "Hồ sơ đang chạy lượt AI khác." },
+    }));
+    view2 = mount(QueueHarness, {
+      session: alwaysBusy,
+      board: makeBoard(["app-3"]),
+      active: true,
+      onQueued: () => {},
+    });
+    await drain();
+    const pendingBeforeUnmount = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(pendingBeforeUnmount.length, 1);
+    view2.unmount();
+    view2 = undefined;
+    assert.equal(pendingBeforeUnmount[0].cleared, true);
+  } finally {
+    view?.unmount();
+    view2?.unmount();
+    Date.now = realDateNow;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+});
+
+test("runBoardAi binds its Idempotency-Key to the board row's ai_job and rotates on new job, refusal, or success", async () => {
+  const keys = [];
+  const outcomes = [
+    () => Promise.reject(new Error("connection lost")),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    () => Promise.reject(new Error("connection lost")),
+    async () => ({
+      response: { ok: false, status: 409 },
+      error: { code: "CONFLICT", message: "Chưa xếp hàng được." },
+    }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  ];
+  const session = fakeSession(async (_apiPath, options) => {
+    keys.push(options.params.header["Idempotency-Key"]);
+    return outcomes.shift()();
+  });
+
+  const noJob = { application_id: "app-1", ai_job: null };
+  const job1 = {
+    application_id: "app-1",
+    ai_job: { id: "job-1", state: "failed" },
+  };
+  const job2 = {
+    application_id: "app-1",
+    ai_job: { id: "job-2", state: "failed" },
+  };
+  const send = (row) => runBoardAi(session, "run-1", row);
+  const unknownError = { name: "IntakeError", refused: false };
+  const refusedError = { name: "IntakeError", refused: true };
+
+  await assert.rejects(() => send(noJob), unknownError);
+  await assert.rejects(() => send(noJob), unknownError);
+  await assert.rejects(() => send(job1), unknownError);
+  await assert.rejects(() => send(job1), unknownError);
+  await assert.rejects(() => send(job2), refusedError);
+  await send(job2);
+  await send(job2);
+
+  assert.equal(keys.length, 7);
+  for (const key of keys) {
+    assert.equal(typeof key, "string");
+    assert.ok(key.length > 0);
+  }
+  assert.equal(
+    keys[1],
+    keys[0],
+    "lost reply with unchanged ai_job: null must reuse Idempotency-Key",
+  );
+  assert.notEqual(
+    keys[2],
+    keys[1],
+    "board showing new failed job must rotate Idempotency-Key",
+  );
+  assert.equal(
+    keys[3],
+    keys[2],
+    "lost reply with unchanged failed job must reuse Idempotency-Key",
+  );
+  assert.notEqual(
+    keys[4],
+    keys[3],
+    "board showing different failed job must rotate Idempotency-Key",
+  );
+  assert.notEqual(
+    keys[5],
+    keys[4],
+    "4xx refusal must settle and rotate Idempotency-Key",
+  );
+  assert.notEqual(
+    keys[6],
+    keys[5],
+    "200 success must settle and rotate Idempotency-Key",
+  );
+});
+
+test("useRunAiQueue reuses Idempotency-Key after a 503 while ai_job is unchanged, then rotates once the board shows a failed job", async () => {
+  const realDateNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
+
+  let fakeNow = 2_000_000;
+  const scheduled = [];
+  Date.now = () => fakeNow;
+  globalThis.setTimeout = (fn, delay) => {
+    const entry = { fn, delay, cleared: false };
+    scheduled.push(entry);
+    return entry;
+  };
+  globalThis.clearTimeout = (entry) => {
+    if (entry && typeof entry === "object") entry.cleared = true;
+  };
+
+  let view;
+  try {
+    const sent = [];
+    const session = fakeSession(async (_apiPath, options) => {
+      sent.push({
+        appId: options.params.path.application_id,
+        key: options.params.header["Idempotency-Key"],
+      });
+      if (sent.length <= 2) {
+        return { response: { ok: false, status: 503 }, error: {} };
+      }
+      return { response: { ok: true, status: 200 }, data: {} };
+    });
+
+    const board = makeBoard(["app-1"]);
+    view = mount(QueueHarness, {
+      session,
+      board,
+      active: true,
+      onQueued: () => {},
+    });
+    await drain();
+
+    assert.equal(sent.length, 1);
+    const activeTimers = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(activeTimers.length, 1);
+    assert.equal(activeTimers[0].delay, RUN_AI_RETRY_MS[0]);
+
+    // Retry while the board row still shows ai_job: null -> exact same key.
+    fakeNow += RUN_AI_RETRY_MS[0];
+    activeTimers[0].fn();
+    await drain();
+
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1].key, sent[0].key);
+
+    // Server actually stored job-1 from the lost-reply request and job-1 failed.
+    const failedRow = {
+      ...boardRow("app-1"),
+      ai_job: { id: "job-1", state: "failed" },
+    };
+    view.rerender({
+      session,
+      board: { ...board, items: [failedRow] },
+      active: true,
+      onQueued: () => {},
+    });
+    await drain();
+
+    // Clicking "Chạy lại AI" on the updated row sends a new Idempotency-Key.
+    await runBoardAi(session, board.run.id, failedRow);
+    assert.equal(sent.length, 3);
+    assert.notEqual(sent[2].key, sent[0].key);
+  } finally {
+    view?.unmount();
+    Date.now = realDateNow;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+});
+
+test("ScreeningBoardPage resends the same Idempotency-Key after a lost reply, then rotates once the board shows a failed job", async () => {
+  let currentJob = null;
+  const sentKeys = [];
+  const postOutcomes = [
+    () => Promise.reject(new Error("connection lost")),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  ];
+  const makeFullBoard = () => ({
+    run: {
+      id: "run-1",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm thử",
+      rubric_version: 1,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [
+      {
+        application_id: "app-1",
+        candidate_id: "cand-1",
+        candidate_name: "Nguyễn Văn Mẫu",
+        added_at: "2026-12-10T08:00:00Z",
+        stage: "received",
+        integrity: { count: 0, codes: [] },
+        rubric_version: 1,
+        rubric_matches_run: true,
+        document: {
+          upload: "ready",
+          document_id: "doc-1",
+          extraction: "complete",
+        },
+        confirmed: null,
+        confirmed_elsewhere: null,
+        ai_job: currentJob,
+        pinned_job: null,
+        ai_proposal: null,
+        ai_estimate: null,
+        ai_partial_estimate: null,
+        ai_coverage: null,
+      },
+    ],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const session = fakeBoardSession({
+    getHandler: async (apiPath, _options, identity) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        return { response: { ok: true, status: 200 }, data: makeFullBoard() };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async (_apiPath, options) => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      sentKeys.push(options.params.header["Idempotency-Key"]);
+      return postOutcomes.shift()();
+    },
+  });
+
+  const visibilityListeners = new Set();
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.delete(fn);
+    },
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  };
+
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-1",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  const findBtn = (label) =>
+    view.find((n) => n.type === "button" && n.text() === label);
+  const click = async (label, expectedCount) => {
+    const btn = findBtn(label);
+    assert.ok(btn);
+    btn.props.onClick();
+    await view.waitFor(() => {
+      const current = findBtn(label);
+      return (
+        sentKeys.length === expectedCount &&
+        current !== null &&
+        !current.props.disabled
+      );
+    });
+  };
+
+  try {
+    const runLabel = "Chạy AI theo bộ tiêu chí này";
+    const rerunLabel = "Chạy lại AI";
+    await view.waitFor(() => findBtn(runLabel) !== null);
+
+    await click(runLabel, 1);
+    await click(runLabel, 2);
+    assert.equal(
+      sentKeys[1],
+      sentKeys[0],
+      "retrying with unchanged ai_job: null must reuse Idempotency-Key",
+    );
+
+    // Server had stored job-1 from the lost-reply request and job-1 later failed.
+    currentJob = {
+      id: "job-1",
+      state: "failed",
+      created_at: "2026-12-10T08:00:00Z",
+      started_at: "2026-12-10T08:00:00Z",
+      finished_at: "2026-12-10T08:01:00Z",
+      step: null,
+      step_started_at: null,
+      error_code: "AI_TIMEOUT",
+      source_document_id: "doc-1",
+    };
+    for (const listener of visibilityListeners) listener();
+    await view.waitFor(() => findBtn(rerunLabel) !== null);
+
+    await click(rerunLabel, 3);
+    assert.notEqual(
+      sentKeys[2],
+      sentKeys[0],
+      "clicking Chạy lại AI after job-1 fails must rotate Idempotency-Key",
+    );
+
+    await click(rerunLabel, 4);
+    assert.equal(
+      sentKeys[3],
+      sentKeys[2],
+      "retrying with unchanged failed job-1 must reuse Idempotency-Key",
+    );
+
+    await click(rerunLabel, 5);
+    assert.notEqual(
+      sentKeys[4],
+      sentKeys[3],
+      "successful 200 reply must settle and rotate Idempotency-Key",
+    );
+  } finally {
+    view.unmount();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+function fullBoardRow({
+  applicationId,
+  candidateId,
+  candidateName,
+  documentId,
+  extraction,
+  aiJob = null,
+}) {
+  return {
+    application_id: applicationId,
+    candidate_id: candidateId,
+    candidate_name: candidateName,
+    added_at: "2026-12-10T08:00:00Z",
+    stage: "received",
+    integrity: { count: 0, codes: [] },
+    rubric_version: 2,
+    rubric_matches_run: true,
+    document: {
+      upload: "ready",
+      document_id: documentId,
+      extraction,
+    },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: aiJob,
+    pinned_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+    ai_partial_estimate: null,
+    ai_coverage: null,
+  };
+}
+
+function makeBoardDocument() {
+  return {
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  };
+}
+
+test("ScreeningBoardPage reads a failed CV immediately with feedback while the rescore AI queue stays paused", async () => {
+  let row2Extraction = "failed";
+  let rescoreBoardLoads = 0;
+  const aiRequests = [];
+  const extractionRequests = [];
+  let extractionTimer;
+  let markExtractionArrived;
+  const extractionArrived = new Promise((resolve, reject) => {
+    extractionTimer = setTimeout(() => {
+      reject(new Error("Timed out waiting for CV extraction request"));
+    }, 2000);
+    markExtractionArrived = () => {
+      clearTimeout(extractionTimer);
+      resolve();
+    };
+  });
+  let releaseExtraction;
+  const extractionGate = new Promise((resolve) => {
+    releaseExtraction = resolve;
+  });
+
+  const makeRescoreBoard = () => ({
+    run: {
+      id: "run-rescore-2",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm thử · chấm lại theo phiên bản 2",
+      rubric_version: 2,
+      created_at: "2026-12-10T09:00:00Z",
+      source: {
+        id: "run-source-1",
+        title: "Lô kiểm thử",
+        rubric_version: 1,
+      },
+    },
+    items: [
+      fullBoardRow({
+        applicationId: "app-1",
+        candidateId: "cand-1",
+        candidateName: "Nguyễn Văn Một",
+        documentId: "doc-1",
+        extraction: "complete",
+      }),
+      fullBoardRow({
+        applicationId: "app-2",
+        candidateId: "cand-2",
+        candidateName: "Trần Thị Hai",
+        documentId: "doc-2",
+        extraction: row2Extraction,
+      }),
+    ],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const makeSourceBoard = () => ({
+    run: {
+      id: "run-source-1",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm thử",
+      rubric_version: 1,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const session = fakeBoardSession({
+    getHandler: async (apiPath, options, identity) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        if (options.params.path.run_id === "run-rescore-2") {
+          rescoreBoardLoads += 1;
+          return {
+            response: { ok: true, status: 200 },
+            data: makeRescoreBoard(),
+          };
+        }
+        if (options.params.path.run_id === "run-source-1") {
+          return {
+            response: { ok: true, status: 200 },
+            data: makeSourceBoard(),
+          };
+        }
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { id: options.params.path.candidate_id, revision: 3 },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async (apiPath, options) => {
+      if (
+        apiPath ===
+        "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments"
+      ) {
+        aiRequests.push(options.params.path.application_id);
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "AI_UNAVAILABLE",
+            message: "Dịch vụ AI hiện chưa sẵn sàng.",
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+      ) {
+        extractionRequests.push({
+          candidateId: options.params.path.candidate_id,
+          documentId: options.params.path.document_id,
+          revision: options.params.query.revision,
+        });
+        markExtractionArrived();
+        await extractionGate;
+        row2Extraction = "complete";
+        return {
+          response: { ok: true, status: 200 },
+          data: { state: "complete" },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const prevDocument = globalThis.document;
+  globalThis.document = makeBoardDocument();
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-rescore-2",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  const findReadBtn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Đọc lại CV của Trần Thị Hai",
+    );
+  const hasStatus = (snippet) => {
+    const nodes = view.findAll((n) => n.props.role === "status");
+    return nodes.some((n) => n.text().includes(snippet));
+  };
+  const pauseText =
+    "Tạm dừng gửi hồ sơ cho AI của lượt chấm lại: Dịch vụ AI hiện chưa sẵn sàng.";
+
+  try {
+    await view.waitFor(
+      () => view.text().includes(pauseText) && findReadBtn() !== null,
+    );
+    assert.deepEqual(aiRequests, ["app-1"]);
+    assert.equal(extractionRequests.length, 0);
+    const loadsBeforeClick = rescoreBoardLoads;
+
+    const readBtn = findReadBtn();
+    assert.ok(readBtn);
+    assert.equal(readBtn.text(), "Đọc lại CV");
+    readBtn.props.onClick();
+
+    await extractionArrived;
+    await view.flush();
+    assert.equal(findReadBtn()?.text(), "Đang đọc…");
+    assert.equal(findReadBtn()?.props.disabled, true);
+    assert.ok(hasStatus("Đang đọc CV của Trần Thị Hai"));
+
+    releaseExtraction();
+    await view.waitFor(
+      () => rescoreBoardLoads > loadsBeforeClick && findReadBtn() === null,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await view.flush();
+
+    assert.deepEqual(extractionRequests, [
+      { candidateId: "cand-2", documentId: "doc-2", revision: 3 },
+    ]);
+    assert.ok(
+      hasStatus("Đã đọc CV của Trần Thị Hai"),
+      "status line must report successful CV reading",
+    );
+    assert.equal(rescoreBoardLoads, loadsBeforeClick + 1);
+    assert.ok(
+      view.text().includes(pauseText),
+      "AI queue pause notice must stay visible after manual CV reading",
+    );
+    assert.deepEqual(
+      aiRequests,
+      ["app-1"],
+      "manual CV reading must not unpause the queue or send more AI requests",
+    );
+  } finally {
+    clearTimeout(extractionTimer);
+    releaseExtraction();
+    view.unmount();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV without duplicate extraction and queues AI once", async () => {
+  let rowExtraction = "pending";
+  let rowAiJob = null;
+  const aiRequests = [];
+  const extractionRequests = [];
+
+  const makeRescoreBoard = () => ({
+    run: {
+      id: "run-rescore-3",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm thử · chấm lại theo phiên bản 2",
+      rubric_version: 2,
+      created_at: "2026-12-10T09:00:00Z",
+      source: {
+        id: "run-source-2",
+        title: "Lô kiểm thử",
+        rubric_version: 1,
+      },
+    },
+    items: [
+      fullBoardRow({
+        applicationId: "app-2",
+        candidateId: "cand-2",
+        candidateName: "Trần Thị Hai",
+        documentId: "doc-2",
+        extraction: rowExtraction,
+        aiJob: rowAiJob,
+      }),
+    ],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const makeSourceBoard = () => ({
+    run: {
+      id: "run-source-2",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm thử",
+      rubric_version: 1,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const session = fakeBoardSession({
+    getHandler: async (apiPath, options, identity) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        if (options.params.path.run_id === "run-rescore-3") {
+          return {
+            response: { ok: true, status: 200 },
+            data: makeRescoreBoard(),
+          };
+        }
+        if (options.params.path.run_id === "run-source-2") {
+          return {
+            response: { ok: true, status: 200 },
+            data: makeSourceBoard(),
+          };
+        }
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { id: options.params.path.candidate_id, revision: 4 },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async (apiPath, options) => {
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+      ) {
+        extractionRequests.push({
+          candidateId: options.params.path.candidate_id,
+          documentId: options.params.path.document_id,
+          revision: options.params.query.revision,
+        });
+        if (extractionRequests.length === 1) {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "PDF_CORRUPT",
+              message: "Tệp PDF lỗi.",
+            },
+          };
+        }
+        rowExtraction = "complete";
+        return {
+          response: { ok: true, status: 200 },
+          data: { state: "complete" },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments"
+      ) {
+        aiRequests.push(options.params.path.application_id);
+        rowAiJob = {
+          id: "job-2",
+          state: "queued",
+          created_at: "2026-12-10T09:05:00Z",
+          started_at: null,
+          finished_at: null,
+          step: null,
+          step_started_at: null,
+          error_code: null,
+          source_document_id: "doc-2",
+        };
+        return { response: { ok: true, status: 200 }, data: {} };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const prevDocument = globalThis.document;
+  globalThis.document = makeBoardDocument();
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-rescore-3",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  const findReadBtn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Đọc lại CV của Trần Thị Hai",
+    );
+  const hasStatus = (snippet) => {
+    const nodes = view.findAll((n) => n.props.role === "status");
+    return nodes.some((n) => n.text().includes(snippet));
+  };
+
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Chưa gửi được cho AI: Tệp PDF lỗi.") &&
+        findReadBtn() !== null,
+    );
+    assert.equal(extractionRequests.length, 1);
+    assert.equal(aiRequests.length, 0);
+
+    const readBtn = findReadBtn();
+    assert.ok(readBtn);
+    readBtn.props.onClick();
+
+    await view.waitFor(() => view.text().includes("Chờ AI đọc"));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await view.flush();
+
+    assert.deepEqual(extractionRequests, [
+      { candidateId: "cand-2", documentId: "doc-2", revision: 4 },
+      { candidateId: "cand-2", documentId: "doc-2", revision: 4 },
+    ]);
+    assert.deepEqual(aiRequests, ["app-2"]);
+    assert.ok(
+      hasStatus("Đã đọc CV của Trần Thị Hai"),
+      "status line must report successful CV reading",
+    );
+    assert.equal(
+      view.text().includes("Chưa gửi được cho AI"),
+      false,
+      "cleared row failure must disappear after manual CV reading succeeds",
+    );
+  } finally {
+    view.unmount();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+test("useRunAiQueue remembers AI-queued rows until the board shows ai_job across working and park-timer reruns", async () => {
+  const realDateNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const drain = () => new Promise((resolve) => realSetTimeout(resolve, 25));
+
+  let fakeNow = 3_000_000;
+  const scheduled = [];
+  Date.now = () => fakeNow;
+  globalThis.setTimeout = (fn, delay) => {
+    const entry = { fn, delay, cleared: false };
+    scheduled.push(entry);
+    return entry;
+  };
+  globalThis.clearTimeout = (entry) => {
+    if (entry && typeof entry === "object") entry.cleared = true;
+  };
+
+  let view;
+  try {
+    const sent = [];
+    let queuedCount = 0;
+    let app2BusyOnce = true;
+    const session = fakeSession(async (_apiPath, options) => {
+      const runId = options.params.path.run_id;
+      const appId = options.params.path.application_id;
+      sent.push({
+        runId,
+        appId,
+        key: options.params.header["Idempotency-Key"],
+      });
+      if (appId === "app-2" && app2BusyOnce) {
+        app2BusyOnce = false;
+        return {
+          response: { ok: false, status: 409 },
+          error: { code: "AI_BUSY", message: "Hồ sơ đang chạy lượt AI khác." },
+        };
+      }
+      return { response: { ok: true, status: 200 }, data: {} };
+    });
+
+    const staleBoard = makeBoard(["app-1", "app-2"]);
+    const onQueued = () => {
+      queuedCount += 1;
+    };
+    view = mount(QueueHarness, {
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1"],
+    );
+    assert.equal(queuedCount, 1);
+
+    // Before the reloaded board arrives (app-1.ai_job is still null), staff act on
+    // another row: app-1 must NOT be sent a second time; the queue moves on to app-2.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: "app-3",
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2"],
+      "remembered AI-queued row must not be re-sent while board is stale",
+    );
+    assert.equal(queuedCount, 1);
+
+    // Finishing the manual action on app-3 (working -> null) still keeps app-1 suppressed.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2"],
+    );
+    const activeTimers = scheduled.filter((entry) => !entry.cleared);
+    assert.equal(activeTimers.length, 1);
+    assert.equal(activeTimers[0].delay, RUN_AI_BUSY_RETRY_MS);
+
+    // Park timer wakes up on the same stale board: must retry app-2, never re-send app-1.
+    fakeNow += RUN_AI_BUSY_RETRY_MS;
+    activeTimers[0].fn();
+    await drain();
+
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2", "app-2"],
+    );
+    assert.equal(queuedCount, 2);
+
+    // Both rows are now remembered: further working changes on the stale board send nothing.
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: "app-3",
+      onQueued,
+    });
+    await drain();
+    view.rerender({
+      session,
+      board: staleBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 3);
+
+    // Reloaded board reflects ai_job for both rows -> memory is pruned.
+    const reloadedBoard = {
+      ...staleBoard,
+      items: [
+        {
+          ...boardRow("app-1"),
+          ai_job: { id: "job-1", state: "queued" },
+        },
+        {
+          ...boardRow("app-2"),
+          ai_job: { id: "job-2", state: "queued" },
+        },
+      ],
+    };
+    view.rerender({
+      session,
+      board: reloadedBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 3);
+
+    // Because reloadedBoard pruned app-1 from memory, a later board where app-1 needs AI
+    // again is not permanently stuck.
+    const reopenedBoard = {
+      ...staleBoard,
+      items: [
+        boardRow("app-1"),
+        {
+          ...boardRow("app-2"),
+          ai_job: { id: "job-2", state: "queued" },
+        },
+      ],
+    };
+    view.rerender({
+      session,
+      board: reopenedBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.deepEqual(
+      sent.map((item) => item.appId),
+      ["app-1", "app-2", "app-2", "app-1"],
+    );
+
+    // Switching to another run resets memory even when the previous run's board never updated.
+    const nextRunBoard = {
+      run: { id: "run-rescore-2", title: "Lượt chấm lại 2" },
+      items: [boardRow("app-1")],
+    };
+    view.rerender({
+      session,
+      board: nextRunBoard,
+      active: true,
+      working: null,
+      onQueued,
+    });
+    await drain();
+    assert.equal(sent.length, 5);
+    assert.equal(sent[4].runId, "run-rescore-2");
+    assert.equal(sent[4].appId, "app-1");
+  } finally {
+    view?.unmount();
+    Date.now = realDateNow;
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+});
+
+test("runBoardAi scopes retry keys by staffAuthorityKey on a reused MemorySessionState and drops settled entries", async () => {
+  const instanceId = "00000000-0000-4000-8000-000000000001";
+  const session = new MemorySessionState({
+    instanceId,
+    realmKey: "synthetic-rescore-authority",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  const sent = [];
+  const outcomes = [
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    () => Promise.reject(new Error("connection lost")),
+    async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+    async () => ({ response: { ok: false, status: 503 }, error: {} }),
+  ];
+  session.client = () => ({
+    POST: async (_apiPath, options) => {
+      sent.push({
+        userId: session.identity()?.user_id ?? null,
+        sessionId: session.identity()?.session_id ?? null,
+        key: options.params.header["Idempotency-Key"],
+      });
+      return outcomes.shift()();
+    },
+  });
+
+  const signIn = (userId, sessionId) => {
+    const accepted = session.accept(session.ticket(), {
+      token: `tok-${sessionId}`,
+      identity: {
+        instance_id: instanceId,
+        tenant_id: "tenant-1",
+        user_id: userId,
+        session_id: sessionId,
+        role: "recruiter",
+        login_name: userId,
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+    });
+    assert.equal(accepted, true);
+  };
+
+  const row = { application_id: "app-1", ai_job: null };
+  const unknownError = { name: "IntakeError", refused: false };
+
+  // Account A gets transient 503s -> reuses its retry key within the same authority.
+  signIn("user-a", "sess-a1");
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.equal(sent[1].key, sent[0].key);
+
+  // Account A signs out and Account B signs in on the SAME MemorySessionState instance:
+  // Account B must NEVER reuse Account A's unsettled Idempotency-Key.
+  session.clear();
+  signIn("user-b", "sess-b1");
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.notEqual(
+    sent[2].key,
+    sent[0].key,
+    "different staffAuthorityKey on the same session must not reuse the prior account's key",
+  );
+
+  // Account B retries its own 503 with the same key, then 200 OK settles and drops the entry.
+  await runBoardAi(session, "run-1", row);
+  assert.equal(sent[3].key, sent[2].key);
+
+  // A subsequent request on the same ai_job gets a fresh key because settled entries are dropped.
+  await runBoardAi(session, "run-1", row);
+  assert.notEqual(sent[4].key, sent[3].key);
+
+  // Even for the same user, a renewed session (new session_id / generation) rotates the key.
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  session.clear();
+  signIn("user-b", "sess-b2");
+  await runBoardAi(session, "run-1", row);
+  assert.notEqual(
+    sent[6].key,
+    sent[5].key,
+    "renewed session authority must not reuse the previous session's unsettled key",
+  );
+
+  // A signed-out session clears prior keys and never caches retry keys.
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  session.clear();
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  await assert.rejects(() => runBoardAi(session, "run-1", row), unknownError);
+  assert.notEqual(sent[8].key, sent[7].key);
+  assert.notEqual(sent[9].key, sent[8].key);
+
+  // Even without a subscribe notification, a changed authority never reuses a prior key.
+  let activeUser = "user-c";
+  const silentKeys = [];
+  const silentSession = {
+    context: {
+      realmKey: "synthetic-rescore-authority",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+      instanceId,
+    },
+    identity: () => ({
+      instance_id: instanceId,
+      tenant_id: "tenant-1",
+      user_id: activeUser,
+      session_id: "sess-silent",
+      role: "recruiter",
+      login_name: activeUser,
+      expires_at: "2099-01-01T00:00:00Z",
+    }),
+    ticket: () => ({ generation: 1, instanceId }),
+    subscribe: () => () => {},
+    client: () => ({
+      POST: async (_apiPath, options) => {
+        silentKeys.push(options.params.header["Idempotency-Key"]);
+        return silentKeys.length === 1
+          ? { response: { ok: false, status: 503 }, error: {} }
+          : { response: { ok: true, status: 200 }, data: {} };
+      },
+    }),
+  };
+  await assert.rejects(
+    () => runBoardAi(silentSession, "run-1", row),
+    unknownError,
+  );
+  activeUser = "user-d";
+  await runBoardAi(silentSession, "run-1", row);
+  assert.notEqual(silentKeys[1], silentKeys[0]);
+});

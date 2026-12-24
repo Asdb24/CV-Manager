@@ -2,9 +2,17 @@
 // evidence each level rests on and where the numbers come from. It shows saved data only: the
 // server's total and recommendation, never a client calculation, and no AI proposal as a score.
 // Type imports only, so Node can run this file in tests.
-import type { AssessmentContext } from "@cv/api-client/assessment";
+import type {
+  AssessmentContext,
+  AssessmentRecord,
+} from "@cv/api-client/assessment";
+import type { ReportAssessment } from "@cv/api-client/report";
 
 type Fact = AssessmentContext["facts"][number];
+type Criterion = AssessmentContext["criteria"][number];
+
+export type MandatoryState = ReportAssessment["mandatory"];
+export type MandatoryRuleKind = NonNullable<Criterion["mandatory"]>["kind"];
 
 export type ReportLabels = {
   /** A cited fact as the review screen words it, with its page. */
@@ -60,10 +68,16 @@ export type AssessmentReport = {
   notes: string[];
 };
 
-const MANDATORY_STATE: Record<string, string> = {
+export const MANDATORY_STATE_LABELS: Record<MandatoryState, string> = {
   pass: "Đạt",
   fail: "Chưa đạt",
   unknown: "Chưa rõ",
+  not_required: "Không yêu cầu",
+};
+
+export const MANDATORY_RULE_LABELS: Record<MandatoryRuleKind, string> = {
+  minimum_level: "Bắt buộc đạt mức tối thiểu",
+  evidence_present: "Bắt buộc có căn cứ trong CV",
 };
 
 const SOURCE: Record<string, string> = {
@@ -77,13 +91,24 @@ export const REPORT_NOTES = [
   "Đề xuất của AI không phải điểm và không xuất hiện trong báo cáo này như một kết quả.",
 ];
 
-function mandatoryRule(
-  criterion: AssessmentContext["criteria"][number],
+/** The mandatory rule of a criterion in words, or null when it has none. */
+export function mandatoryRule(
+  criterion: Pick<Criterion, "mandatory">,
 ): string | null {
   if (!criterion.mandatory) return null;
   return criterion.mandatory.kind === "minimum_level"
     ? `Bắt buộc tối thiểu mức ${String(criterion.mandatory.level)}`
-    : "Bắt buộc có căn cứ trong CV";
+    : MANDATORY_RULE_LABELS[criterion.mandatory.kind];
+}
+
+/** The newest staff assessment made against the rubric the context is pinned to. */
+export function confirmedRecord(
+  context: AssessmentContext,
+): AssessmentRecord | null {
+  const latest = context.history[0];
+  return latest && latest.rubric_definition_id === context.rubric_id
+    ? latest
+    : null;
 }
 
 export function buildReport(
@@ -91,10 +116,7 @@ export function buildReport(
   labels: ReportLabels,
 ): AssessmentReport {
   const { context } = input;
-  const latest = context.history[0];
-  // Only an assessment saved against the rubric the application is pinned to counts.
-  const record =
-    latest && latest.rubric_definition_id === context.rubric_id ? latest : null;
+  const record = confirmedRecord(context);
   return {
     candidate: input.candidateName,
     position: input.positionTitle,
@@ -128,7 +150,9 @@ export function buildReport(
         weight: `${criterion.weight.replace(".", ",")}%`,
         mandatory: mandatoryRule(criterion),
         mandatoryState:
-          typeof state === "string" ? (MANDATORY_STATE[state] ?? null) : null,
+          state && state !== "not_required"
+            ? MANDATORY_STATE_LABELS[state]
+            : null,
         level: !rating
           ? "Chưa chấm"
           : rating.level === null

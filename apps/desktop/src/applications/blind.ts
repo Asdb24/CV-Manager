@@ -74,27 +74,70 @@ export function candidateName(
 /** The marker the blind text and redacted quotes use for a hidden part. */
 export const HIDDEN = "[đã ẩn]";
 
+/** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
+function unmarked(text: string): string {
+  return text.replace(/\p{L}/gu, (letter) => {
+    const base = letter
+      .toLowerCase()
+      .replace("đ", "d")
+      .normalize("NFD")
+      .charAt(0);
+    return base.length === letter.length ? base : letter;
+  });
+}
+
+/** Whether a text is written without marks at all. */
+function isPlain(text: string): boolean {
+  return unmarked(text) === text.toLowerCase();
+}
+
+/**
+ * Whether a word of the text carries the marks of the name's, wherever the tone stands
+ * ("Thuý", "Thúy"), or none at all: "Trưởng phòng" is not the name "Trương Phong".
+ */
+function sameMarks(found: string, word: string): boolean {
+  const letters = (text: string) =>
+    Array.from(text.toLowerCase().normalize("NFD")).sort().join("");
+  return isPlain(found) || letters(found) === letters(word);
+}
+
 /**
  * The text with every occurrence of the candidate's name (any case, any spacing between its
- * words, whole words only) replaced by the marker. Quotes and facts are the CV's own words:
- * while blind scoring is on, they must not bring back the name the alias stands for.
+ * words, whole words only) replaced by the marker, as the server does
+ * (person_names.name_spans). A name of several words is also hidden where it is written
+ * without its marks, and one recorded without marks where it is written with them. Quotes and
+ * facts are the CV's own words: while blind scoring is on, they must not bring back the name
+ * the alias stands for.
  */
 export function withoutName(
   text: string,
   name: string | null | undefined,
 ): string {
-  let out = text;
+  let out = text.normalize("NFC");
   for (const form of nameForms(name)) {
-    const escaped = form
-      .split(/\s+/u)
-      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-    out = out.replace(
-      new RegExp(
-        `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
-        "giu",
-      ),
-      HIDDEN,
+    const words = form.split(" ");
+    const fold = words.length > 1 ? unmarked : (part: string) => part;
+    const written = words.map((word) =>
+      fold(word).replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
     );
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}\\p{M}])${written.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
+      "giu",
+    );
+    let shown = "";
+    let last = 0;
+    for (const match of fold(out).matchAll(pattern)) {
+      const end = match.index + match[0].length;
+      const found = out.slice(match.index, end).split(/\s+/u);
+      if (
+        isPlain(form) ||
+        found.every((part, at) => sameMarks(part, words[at] ?? ""))
+      ) {
+        shown += out.slice(last, match.index) + HIDDEN;
+        last = end;
+      }
+    }
+    out = shown + out.slice(last);
   }
   return out;
 }
@@ -102,7 +145,12 @@ export function withoutName(
 /** The name as recorded and, if it ends with a note in brackets ("(giả định)"), without it:
  * a CV names the person without the note. The longer form first. */
 function nameForms(name: string | null | undefined): string[] {
-  const full = (name ?? "").trim().split(/\s+/u).filter(Boolean).join(" ");
+  const full = (name ?? "")
+    .normalize("NFC")
+    .trim()
+    .split(/\s+/u)
+    .filter(Boolean)
+    .join(" ");
   const bare = full.replace(/\s*\([^()]*\)$/u, "").trim();
   return [full, bare].filter(
     (form, index, all) => form !== "" && all.indexOf(form) === index,
@@ -153,19 +201,34 @@ function findQuote(
   text: string,
   quote: string,
 ): { start: number; end: number } | null {
-  const words = quote.trim().split(/\s+/).filter(Boolean);
+  const words = quote.normalize("NFC").trim().split(/\s+/u).filter(Boolean);
   if (words.length === 0) return null;
   const escaped = words.map((word) =>
-    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    word.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
   );
   // Whole words only, as the server places a quote: "Java" is not inside "JavaScript".
-  const match = new RegExp(
-    `(?<![\\p{L}\\p{N}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}])`,
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}])${escaped.join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`,
     "u",
-  ).exec(text);
-  return match
-    ? { start: match.index, end: match.index + match[0].length }
-    : null;
+  );
+  let folded = "";
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (const cluster of text.matchAll(/(?:\P{M}\p{M}*|\p{M}+)/gu)) {
+    const piece = cluster[0].normalize("NFC");
+    const from = cluster.index;
+    const to = from + cluster[0].length;
+    for (let i = 0; i < piece.length; i += 1) {
+      starts.push(from);
+      ends.push(to);
+    }
+    folded += piece;
+  }
+  const match = pattern.exec(folded);
+  if (!match) return null;
+  const start = starts[match.index];
+  const end = ends[match.index + match[0].length - 1];
+  return start !== undefined && end !== undefined ? { start, end } : null;
 }
 
 export class BlindRequestError extends Error {

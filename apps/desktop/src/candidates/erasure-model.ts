@@ -30,6 +30,8 @@ export function shortCandidateId(id: string): string {
 export function dueStatusText(item: ErasureDueItem): string {
   if (item.consent_status === "withdrawn") return "Đã rút lại đồng ý";
   if (item.consent_status === "expired") return "Hết hạn đồng ý";
+  if (item.consent_status === "policy_not_started")
+    return "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa";
   return "Chính sách của hồ sơ đã hết hiệu lực";
 }
 

@@ -17,8 +17,6 @@ export interface AppNavItem {
   icon?: AppNavIcon | undefined;
   /** Optional positive count rendered as a badge in both expanded and collapsed modes. */
   badge?: number | undefined;
-  /** Legacy alias for `badge` retained for backward compatibility. */
-  badgeCount?: number | undefined;
   /** Badge formatting strategy (`"unread"` caps at `"99+"` via `formatUnreadBadge`). */
   badgeFormat?: AppNavBadgeFormat | undefined;
   /** Visual and semantic badge tone (`"default" | "success" | "warning"`). */
@@ -64,8 +62,6 @@ export interface AppShellProps {
   /** An outage: the line turns into a warning and shows on the compact sidebar too. */
   connectionLost?: boolean | undefined;
   notice?: string | null | undefined;
-  unassessedCount?: number | undefined;
-  statusMessage?: string | undefined;
   searchHits?: readonly AppSearchHit[] | undefined;
   searchLoading?: boolean | undefined;
   /** Part of the records could not be read: the dialog says so and offers a retry. */
@@ -73,7 +69,7 @@ export interface AppShellProps {
   onSearchTermChange?: ((term: string) => void) | undefined;
   onOpenSearch?: (() => void) | undefined;
   onCloseSearch?: (() => void) | undefined;
-  navGroups?: readonly AppNavGroup[] | undefined;
+  navGroups: readonly AppNavGroup[];
   mainId?: string | undefined;
   /** Set when login/gate content renders its own `<main id={mainId}>` landmark. */
   hasOwnMain?: boolean | undefined;

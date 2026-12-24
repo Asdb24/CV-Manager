@@ -6,9 +6,8 @@
 //! standalone); this side starts it, reads it, asks it for a proof, and stops it.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -17,9 +16,14 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use crate::jobs;
+
 const PROOF_WAIT: Duration = Duration::from_secs(60);
-const STOP_WAIT: Duration = Duration::from_secs(90);
+/// How long `run` has to stop before it is killed, which would cut the database off. Longer
+/// than its own steps may take together (supervisor.py: shutdown_timeout_ms and
+/// STOP_MARGIN_SECONDS, KILL_SECONDS, the last journal pass; cluster.py: STOP_SECONDS), as
+/// tests/python/test_packaging_consistency.py checks.
+pub const STOP_WAIT: Duration = Duration::from_secs(150);
 
 /// Where the installed copy's parts are. Development runs of the shell point at a payload
 /// built from the repository through environment variables; an installed copy finds its
@@ -91,10 +95,22 @@ pub fn plain(path: PathBuf) -> PathBuf {
     }
 }
 
+/// An interrupted restore that `prepare` finished or undid at this start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Restored {
+    Completed,
+    RolledBack,
+}
+
 /// What the shell waits for while the splash window shows.
+#[derive(Debug, PartialEq, Eq)]
 pub enum Startup {
     /// The API answers; `client` is the client configuration to inject.
-    Ready { client: String, origin: String },
+    Ready {
+        client: String,
+        origin: String,
+        restore: Option<Restored>,
+    },
     /// `run` ended or refused; the code is what it printed on stderr.
     Failed(String),
 }
@@ -117,34 +133,12 @@ pub struct Runtime {
     logs: PathBuf,
 }
 
-fn arguments(paths: &Paths) -> Vec<std::ffi::OsString> {
-    let mut list: Vec<std::ffi::OsString> = vec![
-        "-I".into(),
-        "-m".into(),
-        "cv_api.standalone".into(),
-        "run".into(),
-        "--payload".into(),
-        paths.payload.clone().into_os_string(),
-        "--data".into(),
-        paths.data.clone().into_os_string(),
-    ];
-    if let Some(bin) = &paths.postgres_bin {
-        list.push("--postgres-bin".into());
-        list.push(bin.clone().into_os_string());
-    }
-    list
-}
-
 impl Runtime {
     /// Starts `run`; the receiver gets the startup outcome once.
     pub fn start(paths: &Paths) -> Result<(Arc<Runtime>, Receiver<Startup>), String> {
-        let mut child = Command::new(&paths.python)
-            .args(arguments(paths))
-            .current_dir(&paths.payload)
+        let mut child = jobs::command(paths, &["run".to_string()])
+            // Its commands go here; closing it stops `run`.
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW)
             .spawn()
             .map_err(|_| "RUNTIME_START_FAILED".to_string())?;
         let stdout = child.stdout.take().ok_or("RUNTIME_START_FAILED")?;
@@ -170,31 +164,12 @@ impl Runtime {
     }
 
     fn read(&self, stdout: impl Read, startup: &Sender<Startup>, code: JoinHandle<String>) {
-        let mut prepared: Option<(String, String)> = None;
-        let mut started = false;
-        for line in BufReader::new(stdout).lines() {
-            let Ok(line) = line else { break };
-            let Ok(event) = serde_json::from_str::<Value>(&line) else {
-                continue;
-            };
-            match event["event"].as_str() {
-                Some("prepared") => {
-                    let origin = event["api_origin"].as_str().unwrap_or("").to_string();
-                    prepared = Some((event["client"].to_string(), origin));
-                }
-                Some("ready") if !started => {
-                    if let Some((client, origin)) = prepared.take() {
-                        started = true;
-                        let _ = startup.send(Startup::Ready { client, origin });
-                    }
-                }
-                Some("proof") => self.answer(Ok(event["startup"].as_str().unwrap_or("").into())),
-                Some("refused") => self.answer(Err(event["code"].as_str().unwrap_or("").into())),
-                // Nothing in the window shows these yet; the log keeps them for support.
-                Some("warning") => record_warning(&self.logs, event["code"].as_str().unwrap_or("")),
-                _ => {}
-            }
-        }
+        read_events(
+            stdout,
+            startup,
+            |value| self.answer(value),
+            |warning| record_warning(&self.logs, warning),
+        );
         // End of output: `run` has finished; its last stderr line is the reason.
         let reason = code.join().unwrap_or_default();
         self.answer_stopped();
@@ -283,6 +258,52 @@ impl Runtime {
     }
 }
 
+fn parse_restore(value: Option<&str>) -> Option<Restored> {
+    match value {
+        Some("completed") => Some(Restored::Completed),
+        Some("rolled_back") => Some(Restored::RolledBack),
+        _ => None,
+    }
+}
+
+fn read_events(
+    stdout: impl Read,
+    startup: &Sender<Startup>,
+    mut on_proof: impl FnMut(Result<String, String>),
+    mut on_warning: impl FnMut(&str),
+) {
+    let mut prepared: Option<(String, String, Option<Restored>)> = None;
+    let mut started = false;
+    for line in BufReader::new(stdout).lines() {
+        let Ok(line) = line else { break };
+        let Ok(event) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        match event["event"].as_str() {
+            Some("prepared") => {
+                let origin = event["api_origin"].as_str().unwrap_or("").to_string();
+                let restore = parse_restore(event["restore"].as_str());
+                prepared = Some((event["client"].to_string(), origin, restore));
+            }
+            Some("ready") if !started => {
+                if let Some((client, origin, restore)) = prepared.take() {
+                    started = true;
+                    let _ = startup.send(Startup::Ready {
+                        client,
+                        origin,
+                        restore,
+                    });
+                }
+            }
+            Some("proof") => on_proof(Ok(event["startup"].as_str().unwrap_or("").into())),
+            Some("refused") => on_proof(Err(event["code"].as_str().unwrap_or("").into())),
+            // Nothing in the window shows these yet; the log keeps them for support.
+            Some("warning") => on_warning(event["code"].as_str().unwrap_or("")),
+            _ => {}
+        }
+    }
+}
+
 /// A warning of `run` (the privacy fence journal repaired, or not written), one line in
 /// `logs/desktop-shell.log` with the time in seconds since 1970. Only a code is written.
 fn record_warning(logs: &Path, code: &str) {
@@ -307,9 +328,37 @@ fn record_warning(logs: &Path, code: &str) {
     }
 }
 
+const STARTUP_LEAD: &str = "Không mở được ứng dụng.";
+const STOPPED_LEAD: &str = "Ứng dụng đang chạy thì dừng và phải đóng lại.";
+
+/// A failure box with its own opening line (startup failed, stopped while running, or a
+/// restore at open that did not complete), the code's sentence when it has one, and the
+/// code and log path.
+pub fn failure_message(lead: &str, code: &str, logs: &Path) -> String {
+    let mut parts = vec![lead.to_string()];
+    parts.extend(failure_reason(code).map(str::to_string));
+    parts.push(failure_reference(code, logs));
+    parts.join("\n\n")
+}
+
 /// The text shown when the installed copy cannot start.
 pub fn failure_text(code: &str, logs: &Path) -> String {
-    let reason = match code {
+    failure_message(STARTUP_LEAD, code, logs)
+}
+
+/// The text shown when the installed copy stops while running and must close.
+pub fn stopped_text(code: &str, logs: &Path) -> String {
+    failure_message(STOPPED_LEAD, code, logs)
+}
+
+/// What the person quotes to whoever helps them.
+pub fn failure_reference(code: &str, logs: &Path) -> String {
+    format!("Mã lỗi: {code}\nNhật ký: {}", logs.display())
+}
+
+/// Why a start or a restore failed, for the codes that have their own sentence.
+pub fn failure_reason(code: &str) -> Option<&'static str> {
+    Some(match code {
         "ALREADY_RUNNING" | "API_ALREADY_RUNNING" => {
             "Ứng dụng đang chạy trong một cửa sổ khác của tài khoản này."
         }
@@ -329,7 +378,7 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
             "Đang sao lưu hoặc khôi phục dữ liệu bằng lệnh. Chờ lệnh chạy xong rồi mở lại ứng dụng."
         }
         "RESTORE_UNFINISHED" => {
-            "Đã khôi phục dữ liệu nhưng chưa đưa xong tệp hồ sơ vào kho tài liệu. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; cắm lại ổ chứa bản sao lưu rồi mở lại ứng dụng. Nếu ổ mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8)."
+            "Đã thay dữ liệu bằng bản sao lưu nhưng các bước hoàn tất cuối (nhật ký xóa, kho tài liệu hoặc dọn bản tạm) chưa xong. Đừng xóa tệp restore-state.json hay thư mục restore trong thư mục dữ liệu; kiểm tra ổ dữ liệu và ổ chứa bản sao lưu rồi mở lại ứng dụng để hoàn tất. Nếu ổ sao lưu mang tên khác lần trước, chạy lệnh restore --from với thư mục bản sao lưu đó (hướng dẫn vận hành mục 8)."
         }
         "RESTORE_FAILED" => {
             "Không khôi phục được. Dữ liệu hiện tại được giữ nguyên. Chi tiết trong nhật ký (restore.log)."
@@ -374,7 +423,7 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
             "Bản sao lưu hoặc dữ liệu dùng một phiên bản PostgreSQL mà bản cài này không chạy được."
         }
         "PATH_NOT_SUPPORTED_BY_POSTGRESQL" => {
-            "Đường dẫn thư mục dữ liệu có ký tự mà cơ sở dữ liệu không đọc được trên máy này."
+            "Thư mục cài đặt hoặc thư mục dữ liệu có tên mà cơ sở dữ liệu không đọc được trên máy này. Hãy cài lại ứng dụng vào thư mục tên không dấu."
         }
         "DOCUMENT_STORAGE_ROOT_UNAVAILABLE" => {
             "Thư mục dữ liệu phải nằm trên ổ NTFS cố định của máy, không qua liên kết thư mục."
@@ -412,14 +461,98 @@ pub fn failure_text(code: &str, logs: &Path) -> String {
         "PAYLOAD_INCOMPLETE" | "RUNTIME_START_FAILED" => {
             "Bản cài thiếu tệp. Hãy cài lại ứng dụng."
         }
-        _ => "Không khởi động được các dịch vụ của ứng dụng.",
-    };
-    format!("{reason}\n\nMã lỗi: {code}\nNhật ký: {}", logs.display())
+        "DATA_DIRECTORY_UNAVAILABLE" => {
+            "Không ghi được vào thư mục dữ liệu của ứng dụng. Hãy kiểm tra dung lượng ổ đĩa và quyền ghi rồi thử lại."
+        }
+        "CLUSTER_DAMAGED" => {
+            "Cơ sở dữ liệu của ứng dụng có thể đã hỏng. Xem hướng dẫn vận hành mục 8, phần khi cơ sở dữ liệu hỏng hẳn."
+        }
+        "CLUSTER_INITIALIZATION_FAILED" => {
+            "Không tạo được cơ sở dữ liệu mới của ứng dụng. Hãy kiểm tra dung lượng ổ đĩa, quyền ghi thư mục dữ liệu và phần mềm diệt virus rồi mở lại ứng dụng."
+        }
+        "CLUSTER_START_FAILED" => {
+            "Cơ sở dữ liệu của ứng dụng không khởi động được. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (postgresql.log) hoặc hướng dẫn vận hành mục 8."
+        }
+        "CLUSTER_STOP_FAILED" => {
+            "Cơ sở dữ liệu của ứng dụng không dừng lại đúng cách. Hãy chờ một lát rồi mở lại ứng dụng, hoặc khởi động lại máy nếu lỗi lặp lại."
+        }
+        "CLUSTER_STATE_UNREADABLE" => {
+            "Không đọc được trạng thái cơ sở dữ liệu của ứng dụng. Hãy chờ một lát rồi mở lại ứng dụng, hoặc khởi động lại máy nếu lỗi lặp lại."
+        }
+        "CLUSTER_CONNECTION_FAILED" => {
+            "Không kết nối được với cơ sở dữ liệu của ứng dụng. Hãy mở lại ứng dụng; nếu vẫn lỗi, kiểm tra tường lửa nội bộ (127.0.0.1) hoặc xem nhật ký."
+        }
+        "POSTGRESQL_TOOL_MISSING" => {
+            "Bản cài thiếu công cụ cơ sở dữ liệu PostgreSQL. Hãy cài lại ứng dụng."
+        }
+        "DATABASE_MIGRATION_FAILED" => {
+            "Không cập nhật được cấu trúc cơ sở dữ liệu cho phiên bản này. Dữ liệu hiện tại được giữ nguyên (hoặc có bản sao trước khi nâng cấp trong thư mục backups); hãy xem nhật ký hoặc liên hệ người hỗ trợ."
+        }
+        "INSTALLATION_CONFIGURATION_FAILED" => {
+            "Không thiết lập được cấu hình bản cài trong cơ sở dữ liệu. Hãy mở lại ứng dụng; nếu vẫn lỗi, gửi nhật ký cho người hỗ trợ."
+        }
+        "INSTALLATION_STATE_INVALID" => {
+            "Trạng thái bản cài trong cơ sở dữ liệu không hợp lệ. Hãy gửi nhật ký cho người hỗ trợ."
+        }
+        "INSTALLATION_REALM_MISMATCH" => {
+            "Thư mục dữ liệu này thuộc một môi trường ứng dụng khác nên phiên bản này không mở được."
+        }
+        "START_TIMEOUT" => {
+            "Ứng dụng mất quá lâu để khởi động (lần mở đầu hoặc nâng cấp dữ liệu lớn có thể cần thêm thời gian). Hãy mở lại ứng dụng; nếu vẫn quá thời gian, xem nhật ký."
+        }
+        "LOOPBACK_PORT_UNAVAILABLE" => {
+            "Không tìm được cổng mạng nội bộ (127.0.0.1) còn trống để chạy dịch vụ. Hãy đóng bớt ứng dụng khác hoặc khởi động lại máy rồi mở lại ứng dụng."
+        }
+        "SECRET_PROTECTION_FAILED" => {
+            "Windows không bảo vệ được khóa dữ liệu cho tài khoản này (DPAPI). Hãy khởi động lại máy hoặc liên hệ người hỗ trợ."
+        }
+        "CONFIGURATION_INVALID" => {
+            "Cấu hình của ứng dụng không đọc hoặc không ghi được. Hãy mở lại ứng dụng; nếu vẫn lỗi, hãy cài lại ứng dụng."
+        }
+        "NOT_PREPARED" => {
+            "Dữ liệu của ứng dụng chưa được chuẩn bị xong cho phiên bản này. Hãy mở lại ứng dụng."
+        }
+        "API_EXITED" => {
+            "Dịch vụ xử lý nội bộ (API) dừng đột ngột trong lúc khởi động. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (api.log)."
+        }
+        "API_START_TIMEOUT" => {
+            "Dịch vụ xử lý nội bộ (API) không mở cổng đúng hạn. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (api.log)."
+        }
+        "API_NOT_READY" => {
+            "Dịch vụ xử lý nội bộ (API) chưa sẵn sàng nhận yêu cầu. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (api.log)."
+        }
+        "API_FAILED" => {
+            "Dịch vụ xử lý nội bộ (API) bị dừng nhiều lần liên tiếp nên ứng dụng phải đóng. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (api.log)."
+        }
+        "DATABASE_STOPPED" => {
+            "Cơ sở dữ liệu của ứng dụng đã dừng đột ngột. Hãy mở lại ứng dụng; nếu lỗi lặp lại, xem nhật ký (postgresql.log)."
+        }
+        "DATABASE_UNAVAILABLE" => {
+            "Dịch vụ xử lý nội bộ (API) không truy cập được cơ sở dữ liệu. Hãy mở lại ứng dụng; nếu vẫn lỗi, xem nhật ký (api.log và postgresql.log)."
+        }
+        "RUNTIME_STOPPED" => {
+            "Tiến trình nền của ứng dụng đã dừng ngoài dự kiến. Hãy mở lại ứng dụng; nếu lỗi lặp lại, xem nhật ký."
+        }
+        "JOB_OBJECT_UNAVAILABLE" => {
+            "Windows không cấp được nhóm tiến trình (Job Object) để ứng dụng quản lý các dịch vụ nền. Hãy mở lại ứng dụng hoặc khởi động lại máy."
+        }
+        "WINDOW_UNAVAILABLE" => {
+            "Không tạo được cửa sổ ứng dụng (WebView2). Hãy mở lại ứng dụng; nếu vẫn lỗi, cài lại Microsoft Edge WebView2 Runtime."
+        }
+        "INTERNAL_ERROR" => {
+            "Có lỗi không lường trước. Chi tiết trong tệp logs\\standalone-error.log của thư mục dữ liệu."
+        }
+        "BACKUP_SOURCE_UNREADABLE" => {
+            "Không đọc được bản sao lưu (ổ chứa bản sao lưu có thể đã bị rút ra hoặc đọc lỗi). Bản sao lưu không bị coi là hỏng; hãy cắm lại ổ đĩa rồi thử lại."
+        }
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{failure_text, record_warning};
+    use super::{failure_reason, failure_text, record_warning, stopped_text};
+    use super::{read_events, Restored, Startup};
     use std::path::Path;
 
     #[test]
@@ -439,8 +572,6 @@ mod tests {
     #[test]
     fn privacy_fence_and_restore_codes_have_their_own_text() {
         let logs = Path::new("logs");
-        let fallback = failure_text("SOMETHING_ELSE", logs);
-        let fallback = fallback.split("\n\n").next().unwrap_or_default();
         for code in [
             "ERASURE_JOURNAL_BUSY",
             "ERASURE_JOURNAL_DAMAGED",
@@ -466,12 +597,115 @@ mod tests {
             "PRE_UPGRADE_NOT_FOR_THIS_VERSION",
             "CLUSTER_VERSION_UNSUPPORTED",
         ] {
+            let reason = failure_reason(code).expect(code);
             let text = failure_text(code, logs);
-            assert!(
-                !text.starts_with(fallback),
-                "{code} falls back to the generic text"
-            );
+            assert!(text.starts_with("Không mở được ứng dụng.\n\n"));
+            assert!(text.contains(reason));
             assert!(text.contains(&format!("Mã lỗi: {code}")));
         }
+    }
+
+    #[test]
+    fn startup_and_stopped_leads_differ_and_cover_runtime_codes() {
+        let logs = Path::new("logs");
+        let started = failure_text("UNKNOWN_TEST_CODE", logs);
+        let stopped = stopped_text("UNKNOWN_TEST_CODE", logs);
+        assert_ne!(started, stopped);
+        let started_parts: Vec<&str> = started.split("\n\n").collect();
+        let stopped_parts: Vec<&str> = stopped.split("\n\n").collect();
+        let expected_stopped = "Ứng dụng đang chạy thì dừng và phải đóng lại.";
+        assert_eq!(started_parts.len(), 2);
+        assert_eq!(stopped_parts.len(), 2);
+        assert_eq!(started_parts[0], "Không mở được ứng dụng.");
+        assert_eq!(stopped_parts[0], expected_stopped);
+        assert!(started_parts[1].contains("Mã lỗi: UNKNOWN_TEST_CODE"));
+        assert!(stopped_parts[1].contains("Mã lỗi: UNKNOWN_TEST_CODE"));
+        for code in [
+            "DATA_DIRECTORY_UNAVAILABLE",
+            "CLUSTER_DAMAGED",
+            "CLUSTER_INITIALIZATION_FAILED",
+            "CLUSTER_START_FAILED",
+            "CLUSTER_STOP_FAILED",
+            "CLUSTER_STATE_UNREADABLE",
+            "CLUSTER_CONNECTION_FAILED",
+            "POSTGRESQL_TOOL_MISSING",
+            "DATABASE_MIGRATION_FAILED",
+            "INSTALLATION_CONFIGURATION_FAILED",
+            "INSTALLATION_STATE_INVALID",
+            "INSTALLATION_REALM_MISMATCH",
+            "START_TIMEOUT",
+            "LOOPBACK_PORT_UNAVAILABLE",
+            "SECRET_PROTECTION_FAILED",
+            "CONFIGURATION_INVALID",
+            "NOT_PREPARED",
+            "API_EXITED",
+            "API_START_TIMEOUT",
+            "API_NOT_READY",
+            "API_FAILED",
+            "DATABASE_STOPPED",
+            "DATABASE_UNAVAILABLE",
+            "RUNTIME_STOPPED",
+            "JOB_OBJECT_UNAVAILABLE",
+            "WINDOW_UNAVAILABLE",
+            "INTERNAL_ERROR",
+            "BACKUP_SOURCE_UNREADABLE",
+        ] {
+            let reason = failure_reason(code).expect(code);
+            assert!(failure_text(code, logs).contains(reason), "{code}");
+            assert!(stopped_text(code, logs).contains(reason), "{code}");
+        }
+    }
+
+    #[test]
+    fn prepared_restore_status_reaches_startup_ready() {
+        let origin = "http://127.0.0.1:20001";
+        let run_stream = |restore: Option<&str>| {
+            let mut prepared = serde_json::json!({
+                "event": "prepared",
+                "api_origin": origin,
+                "client": {},
+            });
+            if let Some(value) = restore {
+                prepared["restore"] = serde_json::json!(value);
+            }
+            let stream = format!("{prepared}\n{{\"event\":\"ready\"}}\n{{\"event\":\"ready\"}}\n");
+            let (tx, rx) = std::sync::mpsc::channel();
+            read_events(stream.as_bytes(), &tx, |_| {}, |_| {});
+            let first = rx.try_recv().ok();
+            assert!(rx.try_recv().is_err());
+            first
+        };
+        assert_eq!(
+            run_stream(Some("completed")),
+            Some(Startup::Ready {
+                client: "{}".into(),
+                origin: origin.into(),
+                restore: Some(Restored::Completed),
+            })
+        );
+        assert_eq!(
+            run_stream(Some("rolled_back")),
+            Some(Startup::Ready {
+                client: "{}".into(),
+                origin: origin.into(),
+                restore: Some(Restored::RolledBack),
+            })
+        );
+        assert_eq!(
+            run_stream(None),
+            Some(Startup::Ready {
+                client: "{}".into(),
+                origin: origin.into(),
+                restore: None,
+            })
+        );
+        assert_eq!(
+            run_stream(Some("unknown")),
+            Some(Startup::Ready {
+                client: "{}".into(),
+                origin: origin.into(),
+                restore: None,
+            })
+        );
     }
 }

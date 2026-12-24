@@ -51,6 +51,7 @@ from cv_foundation.settings import LocalAISettings
 
 from cv_worker.local_ai.ai1 import (
     OUTPUT_INVALID,
+    SENTENCE_BREAK,
     Ai1Criterion,
     Ai1Output,
     CriterionBrief,
@@ -401,7 +402,6 @@ APPLIED_VI = "Các đoạn trích kể việc đã làm có liên quan tới ti�
 # the sentence meant for a criterion without quotes.
 LISTED_TALK = re.compile(r"(?<!\w)chỉ\s+(?:liệt\s+kê|nêu\s+tên|ghi\s+tên|nhắc\s+tên)(?!\w)", re.I)
 NOT_SHOWN_TALK = re.compile(r"(?<!\w)CV\s+chưa\s+thể\s+hiện\s+tiêu\s+chí\s+này(?!\w)", re.I)
-_SENTENCES = re.compile(r"(?<=[.!?…])\s+")
 
 
 def consistent(text: str, quotes: Sequence[Quote]) -> str:
@@ -415,7 +415,7 @@ def consistent(text: str, quotes: Sequence[Quote]) -> str:
     listed = all(quote.kind == "DECLARED" for quote in quotes)
     kept = [
         sentence
-        for sentence in _SENTENCES.split(text)
+        for sentence in SENTENCE_BREAK.split(text)
         if sentence
         and not NOT_SHOWN_TALK.search(sentence)
         and (listed or not LISTED_TALK.search(sentence))

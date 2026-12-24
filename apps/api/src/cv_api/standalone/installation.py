@@ -35,8 +35,13 @@ State = Literal["new", "initialized"]
 def alembic_config(layout: Layout) -> Config:
     config = Config(str(layout.alembic))
     # alembic.ini puts its working directory on sys.path; here that is the read-only payload,
-    # never whatever folder the shell happened to start in.
-    config.set_main_option("prepend_sys_path", str(layout.app))
+    # never whatever folder the shell happened to start in. Both options are set from the layout,
+    # because the values go through ConfigParser, where a % in the folder's name must be doubled.
+    for option, folder in (
+        ("prepend_sys_path", layout.app),
+        ("script_location", layout.alembic.parent / "migrations"),
+    ):
+        config.set_main_option(option, str(folder).replace("%", "%%"))
     return config
 
 

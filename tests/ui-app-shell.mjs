@@ -1,6 +1,8 @@
 // AppShell, permission-filtered nav groups, Ctrl+K quick search, blind redaction,
 // sidebar collapse persistence, data-cv-screen placement, and Light/Dark theme persistence.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import {
   React as HarnessReact,
@@ -30,6 +32,12 @@ const {
   saveSidebarCollapsed,
 } = loadTsxModule("apps/desktop/src/shell-preferences.ts");
 const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
+const {
+  UnsavedDraftProvider,
+  useGuardedRoute,
+  useRegisterUnsavedDraft,
+  useUnsavedDraft,
+} = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
 
 function createMemoryStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
@@ -153,6 +161,11 @@ function defaultShellProps(overrides = {}) {
     role: "Quản trị",
     connection: "OK",
     notice: null,
+    navGroups: buildNavGroups(["support.read", "announcement.read"], {
+      unassessedCount: 0,
+      unreadSupportMessages: 0,
+      unreadAnnouncements: 0,
+    }),
     ...overrides,
   };
 }
@@ -812,6 +825,541 @@ test("Light/Dark toggle persists and applies via presentation.ts", async () => {
     assert.equal(classes.has("dark"), false);
     assert.equal(fakeDoc.documentElement.dataset.theme, "light");
     assert.equal(loadDisplayPreferences(storage, defaults).theme, "light");
+  } finally {
+    view.unmount();
+  }
+});
+
+/** Resolves the selectors used by AppShell, QuickSearchDialog, and UnsavedDraftProvider against the mounted tree. */
+function queryShellTree(view, selector) {
+  if (selector.includes("cv-dialog-content")) {
+    return view.find(
+      (n) =>
+        (n.props["data-slot"] === "cv-dialog-content" ||
+          n.props["data-slot"] === "cv-alert-dialog-content" ||
+          n.props["data-slot"] === "cv-sheet-content") &&
+        n.props["data-state"] === "open",
+    );
+  }
+  if (selector === "#workspace-main h1" || selector === "main h1") {
+    const main = view.find(
+      (n) =>
+        n.type === "main" &&
+        (selector === "main h1" || n.props.id === "workspace-main"),
+    );
+    if (!main) return null;
+    const pathToH1 = findPathTo(main.children, (n) => n.type === "h1");
+    return pathToH1 ? pathToH1.at(-1) : null;
+  }
+  return null;
+}
+
+/** The shell around one screen that can hold a draft, routed by the address bar. */
+function mountGuardedShell() {
+  const opened = [];
+  let replaceRoute = () => {};
+  const routeOf = (hash) => hash.replace(/^#/u, "") || "overview";
+  function Screen({ dirty }) {
+    useRegisterUnsavedDraft(dirty);
+    return null;
+  }
+  function Shell({ dirty }) {
+    const { route, open, replace } = useGuardedRoute(routeOf);
+    replaceRoute = replace;
+    return HarnessReact.createElement(
+      AppShell,
+      defaultShellProps({
+        route: route.split("/")[0],
+        onNavigate: (next) => {
+          open(next);
+        },
+        searchHits: [
+          {
+            id: "hit-pos-1",
+            title: "Kỹ sư Backend",
+            subtitle: "Công ty Alpha",
+            group: "Vị trí",
+            onSelect: () => {
+              open("positions/comp-1", () => {
+                opened.push("pos-1");
+              });
+            },
+          },
+        ],
+      }),
+      HarnessReact.createElement(
+        "h1",
+        { key: route, tabIndex: -1, "data-testid": "heading" },
+        route,
+      ),
+      HarnessReact.createElement("span", { "data-testid": "route" }, route),
+      route.startsWith("review/") &&
+        HarnessReact.createElement(Screen, { dirty }),
+    );
+  }
+  const view = mount(
+    ({ dirty }) =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        HarnessReact.createElement(Shell, { dirty }),
+      ),
+    { dirty: false },
+  );
+  return {
+    view,
+    opened,
+    route: () => view.find((n) => n.props["data-testid"] === "route").text(),
+    heading: () => view.find((n) => n.props["data-testid"] === "heading"),
+    dialogs: () => view.findAll((n) => n.props.role === "dialog"),
+    async press(label) {
+      const button = view.find(
+        (n) => n.type === "button" && n.text().trim() === label,
+      );
+      assert.ok(button, label);
+      button.props.onClick();
+      await view.flush();
+    },
+    async activate(label) {
+      const button = view.find(
+        (n) => n.type === "button" && n.text().trim() === label,
+      );
+      assert.ok(button, label);
+      button.focus();
+      button.props.onClick();
+      await view.flush();
+      return button;
+    },
+    async follow(hash) {
+      window.location.hash = hash;
+      await view.flush();
+    },
+    async replace(next) {
+      replaceRoute(next);
+      await view.flush();
+    },
+    async back() {
+      window.history.back();
+      await view.flush();
+    },
+  };
+}
+
+test("Every way out of a screen with an unsaved draft asks first, in one dialog", async () => {
+  const shell = mountGuardedShell();
+  const { view, opened, route, dialogs, press, follow } = shell;
+  const stayed = () => {
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "review/app-1");
+    assert.equal(window.location.hash, "#review/app-1");
+  };
+  const asked = () => {
+    assert.equal(dialogs().length, 1);
+    assert.match(dialogs()[0].text(), /Bản nháp đánh giá chưa lưu/u);
+    assert.equal(route(), "review/app-1");
+    // The address stays the open screen's, whichever way out was tried.
+    assert.equal(window.location.hash, "#review/app-1");
+  };
+  try {
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    // The sidebar.
+    await press("Báo cáo");
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+
+    // The breadcrumb, refused with Escape.
+    await press("Trang chủ");
+    asked();
+    const key = (name, ctrlKey = false) => {
+      window.dispatchEvent({
+        type: "keydown",
+        key: name,
+        ctrlKey,
+        metaKey: false,
+        preventDefault: () => {},
+      });
+      return view.flush();
+    };
+    await key("Escape");
+    stayed();
+
+    // Quick search: what the result opens waits for the answer too.
+    await key("k", true);
+    view
+      .find(
+        (n) => n.props.role === "option" && n.text().includes("Kỹ sư Backend"),
+      )
+      .props.onClick();
+    await view.flush();
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+    assert.deepEqual(opened, []);
+
+    // A link or a typed address.
+    await follow("#candidates/cand-2");
+    asked();
+    await press("Ở lại tiếp tục chấm");
+    stayed();
+
+    // Agreeing goes there, once.
+    await follow("#candidates/cand-2");
+    asked();
+    await press("Rời màn hình");
+    await view.flush();
+    assert.equal(route(), "candidates/cand-2");
+    assert.equal(window.location.hash, "#candidates/cand-2");
+    assert.equal(dialogs().length, 0);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Without a draft every way out goes at once", async () => {
+  const { view, opened, route, dialogs, press, follow } = mountGuardedShell();
+  try {
+    await follow("#review/app-1");
+    await press("Báo cáo");
+    assert.equal(route(), "reports");
+    assert.equal(window.location.hash, "#reports");
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+    assert.equal(dialogs().length, 0);
+    assert.deepEqual(opened, []);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("The question closes by itself once there is nothing left to lose", async () => {
+  function Draft({ dirty }) {
+    useRegisterUnsavedDraft(dirty);
+    return null;
+  }
+  let left = 0;
+  function Leave() {
+    const { confirmLeave } = useUnsavedDraft();
+    return HarnessReact.createElement(
+      "button",
+      {
+        type: "button",
+        onClick: () => {
+          confirmLeave(() => {
+            left += 1;
+          });
+        },
+      },
+      "Rời đi",
+    );
+  }
+  const view = mount(
+    ({ screen, dirty }) =>
+      HarnessReact.createElement(
+        UnsavedDraftProvider,
+        null,
+        screen && HarnessReact.createElement(Draft, { dirty }),
+        HarnessReact.createElement(Leave, null),
+      ),
+    { screen: true, dirty: true },
+  );
+  const leave = async () => {
+    view
+      .find((n) => n.type === "button" && n.text() === "Rời đi")
+      .props.onClick();
+    await view.flush();
+  };
+  const asking = () => view.find((n) => n.props.role === "dialog") !== null;
+  try {
+    await leave();
+    assert.equal(asking(), true);
+    // Saved, or the permission to write went.
+    view.rerender({ screen: true, dirty: false });
+    await view.flush();
+    assert.equal(asking(), false);
+
+    view.rerender({ screen: true, dirty: true });
+    await leave();
+    assert.equal(asking(), true);
+    // The session ended: the screen is gone.
+    view.rerender({ screen: false, dirty: true });
+    await view.flush();
+    assert.equal(asking(), false);
+    assert.equal(left, 0);
+    await leave();
+    assert.equal(left, 1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("R23: leaving an unsaved draft focuses the new screen heading instead of pulling focus back to the trigger", async () => {
+  const { view, route, heading, dialogs, activate, follow } =
+    mountGuardedShell();
+  const previousQuery = document.querySelector;
+  document.querySelector = (selector) => queryShellTree(view, selector);
+  try {
+    await follow("#review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    // Leaving from a sidebar button: onCloseAutoFocus prevents Radix from returning focus to it.
+    const reviewHeading = heading();
+    const reportsBtn = await activate("Báo cáo");
+    assert.equal(dialogs().length, 1);
+    assert.match(dialogs()[0].text(), /Bản nháp đánh giá chưa lưu/u);
+
+    await activate("Rời màn hình");
+    await view.flush();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "reports");
+    assert.notEqual(heading(), reviewHeading);
+    assert.equal(document.activeElement, heading());
+    assert.notEqual(document.activeElement, reportsBtn);
+    assert.equal(document.activeElement.text(), "reports");
+    assert.equal(document.activeElement.isConnected, true);
+
+    // Leaving via hashchange/link without an explicit focus callback also focuses the new heading.
+    await follow("#review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+    const secondReviewHeading = heading();
+    await follow("#candidates/cand-2");
+    assert.equal(dialogs().length, 1);
+    await activate("Rời màn hình");
+    await view.flush();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "candidates/cand-2");
+    assert.notEqual(heading(), secondReviewHeading);
+    assert.equal(document.activeElement, heading());
+    assert.equal(document.activeElement.text(), "candidates/cand-2");
+  } finally {
+    document.querySelector = previousQuery;
+    view.unmount();
+  }
+});
+
+test("R23: staying returns focus to a connected opener, or to main h1 when opened from QuickSearchDialog", async () => {
+  const { view, opened, route, heading, dialogs, activate, follow } =
+    mountGuardedShell();
+  const previousQuery = document.querySelector;
+  document.querySelector = (selector) => queryShellTree(view, selector);
+  const key = (name, ctrlKey = false) => {
+    window.dispatchEvent({
+      type: "keydown",
+      key: name,
+      ctrlKey,
+      metaKey: false,
+      preventDefault: () => {},
+    });
+    return view.flush();
+  };
+  try {
+    await follow("#review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    // Staying from a live sidebar button puts focus back on that button.
+    const reportsBtn = await activate("Báo cáo");
+    assert.equal(dialogs().length, 1);
+    await activate("Ở lại tiếp tục chấm");
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "review/app-1");
+    assert.equal(document.activeElement, reportsBtn);
+
+    // Picking a QuickSearch hit while dirty: QuickSearch closes without stealing focus to h1
+    // while the unsaved-draft dialog is open; staying then falls back to current main h1.
+    await key("k", true);
+    const option = view.find(
+      (n) => n.props.role === "option" && n.text().includes("Kỹ sư Backend"),
+    );
+    assert.ok(option);
+    option.focus();
+    assert.equal(document.activeElement, option);
+    option.props.onClick();
+    await view.flush();
+
+    assert.equal(dialogs().length, 1);
+    assert.match(dialogs()[0].text(), /Bản nháp đánh giá chưa lưu/u);
+    assert.equal(option.isConnected, false);
+    assert.notEqual(
+      document.activeElement,
+      heading(),
+      "QuickSearchDialog must not pull focus onto main h1 while the guard dialog is open",
+    );
+
+    await activate("Ở lại tiếp tục chấm");
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "review/app-1");
+    assert.deepEqual(opened, []);
+    assert.equal(document.activeElement, heading());
+    assert.equal(document.activeElement.isConnected, true);
+    assert.equal(document.activeElement.text(), "review/app-1");
+
+    // Picking a QuickSearch hit while dirty and leaving puts focus on the new screen's main h1.
+    const beforeHeading = heading();
+    await key("k", true);
+    const leaveOption = view.find(
+      (n) => n.props.role === "option" && n.text().includes("Kỹ sư Backend"),
+    );
+    assert.ok(leaveOption);
+    leaveOption.focus();
+    leaveOption.props.onClick();
+    await view.flush();
+    assert.equal(dialogs().length, 1);
+
+    await activate("Rời màn hình");
+    await view.flush();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "positions/comp-1");
+    assert.deepEqual(opened, ["pos-1"]);
+    assert.notEqual(heading(), beforeHeading);
+    assert.equal(document.activeElement, heading());
+    assert.equal(document.activeElement.isConnected, true);
+    assert.equal(document.activeElement.text(), "positions/comp-1");
+
+    // Without a draft: Escape restores focus to the trigger, and selecting a hit focuses main h1.
+    view.rerender({ dirty: false });
+    await view.flush();
+    await follow("#review/app-1");
+    reportsBtn.focus();
+    await key("k", true);
+    await key("Escape");
+    assert.equal(dialogs().length, 0);
+    assert.equal(document.activeElement, reportsBtn);
+
+    await key("k", true);
+    const cleanOption = view.find(
+      (n) => n.props.role === "option" && n.text().includes("Kỹ sư Backend"),
+    );
+    assert.ok(cleanOption);
+    cleanOption.focus();
+    cleanOption.props.onClick();
+    await view.flush();
+    await view.flush();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "positions/comp-1");
+    assert.equal(document.activeElement, heading());
+    assert.equal(document.activeElement.text(), "positions/comp-1");
+
+    // All 4 quick-search navigation handlers in desktop main.tsx pass focusHeading.
+    const mainSource = readFileSync(
+      path.resolve(import.meta.dirname, "../apps/desktop/src/main.tsx"),
+      "utf8",
+    );
+    const navMatch =
+      /useQuickSearch\(\{[\s\S]*?navigation:\s*\{([\s\S]*?)\n\s*\},\s*\n\s*\}\);/u.exec(
+        mainSource,
+      );
+    assert.ok(
+      navMatch,
+      "useQuickSearch navigation block must exist in main.tsx",
+    );
+    const navBlock = navMatch[1];
+    assert.match(
+      navBlock,
+      /openCandidate:\s*\(candidateId\)\s*=>\s*\{\s*go\(candidateHash\(candidateId\),\s*focusHeading\);/u,
+    );
+    assert.match(
+      navBlock,
+      /openPosition:\s*\(companyId,\s*positionId\)\s*=>\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
+    );
+    assert.match(
+      navBlock,
+      /openCompany:\s*\(companyId\)\s*=>\s*\{\s*go\(companyHash\("companies",\s*companyId\),\s*focusHeading\);/u,
+    );
+    assert.match(
+      navBlock,
+      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(`review\/\$\{encodeURIComponent\(applicationId\)\}`,\s*focusHeading\);/u,
+    );
+  } finally {
+    document.querySelector = previousQuery;
+    view.unmount();
+  }
+});
+
+test("R24: refusing a Back navigation uses pushState so the previous history entry stays intact for Back after saving", async () => {
+  const { view, route, dialogs, press, follow, replace, back } =
+    mountGuardedShell();
+  try {
+    // History: [#overview, #review/app-1] (overview at index 0).
+    await replace("overview");
+    assert.equal(route(), "overview");
+    assert.equal(window.location.hash, "#overview");
+    const baseLength = window.history.length;
+
+    await follow("#review/app-1");
+    assert.equal(route(), "review/app-1");
+    assert.equal(window.location.hash, "#review/app-1");
+    assert.equal(window.history.length, baseLength + 1);
+
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    // Press Back while dirty: dialog opens and pushState restores #review/app-1 without overwriting #overview.
+    await back();
+    assert.equal(dialogs().length, 1);
+    assert.match(dialogs()[0].text(), /Bản nháp đánh giá chưa lưu/u);
+    assert.equal(route(), "review/app-1");
+    assert.equal(window.location.hash, "#review/app-1");
+
+    // Stay on the review screen, then mark the draft saved (dirty = false).
+    await press("Ở lại tiếp tục chấm");
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "review/app-1");
+    assert.equal(window.location.hash, "#review/app-1");
+
+    view.rerender({ dirty: false });
+    await view.flush();
+
+    // Pressing Back after saving returns cleanly to #overview.
+    await back();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "overview");
+    assert.equal(window.location.hash, "#overview");
+
+    // Multi-step history: [#overview, #candidates, #review/app-1] preserves #candidates.
+    await follow("#candidates");
+    await follow("#review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+
+    await back();
+    assert.equal(dialogs().length, 1);
+    assert.equal(window.location.hash, "#review/app-1");
+    await press("Ở lại tiếp tục chấm");
+    view.rerender({ dirty: false });
+    await view.flush();
+
+    await back();
+    assert.equal(route(), "candidates");
+    assert.equal(window.location.hash, "#candidates");
+    await back();
+    assert.equal(route(), "overview");
+    assert.equal(window.location.hash, "#overview");
+
+    // Pressing Back while dirty and choosing to leave navigates to the previous screen.
+    await follow("#review/app-1");
+    view.rerender({ dirty: true });
+    await view.flush();
+    await back();
+    assert.equal(dialogs().length, 1);
+    await press("Rời màn hình");
+    await view.flush();
+    assert.equal(dialogs().length, 0);
+    assert.equal(route(), "overview");
+    assert.equal(window.location.hash, "#overview");
+
+    // replace() still replaces in-place without adding a history step.
+    const lengthBeforeReplace = window.history.length;
+    await replace("support/thread-1");
+    assert.equal(window.history.length, lengthBeforeReplace);
+    assert.equal(route(), "support/thread-1");
+    assert.equal(window.location.hash, "#support/thread-1");
   } finally {
     view.unmount();
   }

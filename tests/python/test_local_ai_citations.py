@@ -9,18 +9,23 @@ from cv_worker.local_ai.citations import (
     REDACTED,
     Span,
     as_ai1_reads,
-    headline_name,
+    headline_names,
     hidden_spans,
     locate,
     normalize,
     redact_pages,
     redacted_span,
-    unclassified_lines,
+    unchecked_lines,
     unread_spans,
     without_attributes,
     without_name,
 )
-from cv_worker.pdf_normalization import MAX_ASSERTIONS, Assertion, normalize_pdf_pages
+from cv_worker.pdf_normalization import (
+    MAX_ASSERTION_LINE,
+    MAX_ASSERTIONS,
+    Assertion,
+    normalize_pdf_pages,
+)
 from cv_worker.pdf_normalization import Span as ExtractionSpan
 from test_rubric_definitions import definition_data
 
@@ -340,17 +345,8 @@ def test_hidden_spans_takes_only_contact_and_private_assertions() -> None:
 LONG_CONTACT = "Mô tả " + "x" * 2100 + " Email: nguyen.van.a@example.invalid, ĐT: 0901234567"
 
 
-@pytest.mark.parametrize(
-    "withheld",
-    [
-        # A contact heading beside another column: the parser gives up on the columns.
-        "Liên hệ        Email: tran.b@example.invalid",
-        # Longer than a classified line may be.
-        LONG_CONTACT,
-    ],
-)
-def test_unclassified_lines_hide_what_the_parser_withheld(withheld: str) -> None:
-    text = f"Kinh nghiệm\n3 năm Python tại Công ty Mẫu\n{withheld}\nKỹ năng: SQL"
+def test_unchecked_lines_hide_a_line_too_long_to_classify() -> None:
+    text = f"Kinh nghiệm\n3 năm Python tại Công ty Mẫu\n{LONG_CONTACT}\nKỹ năng: SQL"
     extraction = normalize_pdf_pages(
         [{"page": 1, "state": "extracted", "text": text, "reason": None}],
         content_digest="0" * 64,
@@ -359,7 +355,7 @@ def test_unclassified_lines_hide_what_the_parser_withheld(withheld: str) -> None
     contact = hidden_spans(extraction.assertions)
     # Contact spans alone leave the withheld line readable.
     assert "example.invalid" in redact_pages([text], contact)[0]
-    spans = unclassified_lines(
+    spans = unchecked_lines(
         [text], extraction.assertions, limit_reached=extraction.coverage.assertion_limit_reached
     )
     [page] = redact_pages([text], [*contact, *spans])
@@ -385,7 +381,7 @@ def capped_cv(before: int, *, cut: str, after: str = "Điện thoại: 090123456
         MAX_ASSERTIONS,
     ],
 )
-def test_unclassified_lines_hide_the_line_cut_by_the_assertion_limit(before: int) -> None:
+def test_unchecked_lines_hide_the_line_cut_by_the_assertion_limit(before: int) -> None:
     pages = capped_cv(before, cut="Kỹ năng: SQL | Email: cut.line@example.invalid")
     extraction = normalize_pdf_pages(
         [
@@ -397,7 +393,7 @@ def test_unclassified_lines_hide_the_line_cut_by_the_assertion_limit(before: int
     assert extraction.coverage.assertion_limit_reached
     assert len(extraction.assertions) == MAX_ASSERTIONS
     contact = hidden_spans(extraction.assertions)
-    spans = unclassified_lines(pages, extraction.assertions, limit_reached=True)
+    spans = unchecked_lines(pages, extraction.assertions, limit_reached=True)
     redacted = redact_pages(pages, [*contact, *spans])
     text = "\n".join(redacted)
     # Neither the cut line, the lines after it nor the next page reach AI 1.
@@ -424,7 +420,8 @@ def test_ai1_input_hides_the_contact_the_assertion_limit_dropped() -> None:
             "definition": definition_data(),
             "position_title": "Lập trình viên Python",
             "jd_text": "Cần kinh nghiệm Python.",
-        }
+        },
+        None,
     )
     assert isinstance(inp, EvaluationInput)
     [page] = inp.pages
@@ -432,19 +429,17 @@ def test_ai1_input_hides_the_contact_the_assertion_limit_dropped() -> None:
     assert page.splitlines()[-2:] == [REDACTED, REDACTED]
 
 
-def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
-    text = "  Python, SQL  \n\nTóm tắt không có dữ kiện\r\nKỹ năng: Git"
-    found = unclassified_lines(
+def test_unchecked_lines_keep_every_line_the_parser_checked() -> None:
+    summary = "Tóm tắt " + "x" * MAX_ASSERTION_LINE
+    text = f"  Python, SQL  \n\nKhông có dữ kiện\n  {summary} \r\nKỹ năng: Git"
+    found = unchecked_lines(
         [text, "trang hai"],
         [assertion("skill", hidden(1, text, "Python")), assertion("skill", hidden(1, text, "Git"))],
         limit_reached=False,
     )
-    summary = text.index("Tóm tắt")
-    # Only the lines without an assertion, without their outer space; a blank line is skipped.
-    assert found == [
-        Span(page=1, start=summary, end=summary + len("Tóm tắt không có dữ kiện")),
-        Span(page=2, start=0, end=len("trang hai")),
-    ]
+    start = text.index(summary)
+    # Only the line too long to classify, without its outer space.
+    assert found == [Span(page=1, start=start, end=start + len(summary))]
 
 
 @pytest.mark.parametrize(
@@ -457,11 +452,26 @@ def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
         # A name written without its marks is still one.
         ("NGUYEN VAN AN\nBackend", "NGUYEN VAN AN"),
         ("ĐỖ MINH ĐỨC\nBackend", "ĐỖ MINH ĐỨC"),
-        # An English job title, a heading that is not a name, a labelled or long line.
-        ("Senior Backend Engineer\nTRẦN QUỐC BẢO", None),
+        # A family name tells a name after another line, beside something else or longer.
+        ("Senior Backend Engineer\nTRẦN QUỐC BẢO", "TRẦN QUỐC BẢO"),
+        ("SENIOR BACKEND ENGINEER\nTRẦN QUỐC BẢO", "TRẦN QUỐC BẢO"),
+        ("Vị trí: Backend Developer\nTRẦN QUỐC BẢO", "TRẦN QUỐC BẢO"),
+        ("CV ỨNG TUYỂN\nTRẦN QUỐC BẢO", "TRẦN QUỐC BẢO"),
+        ("NGUYỄN THỊ MINH KHAI ANH THƯ", "NGUYỄN THỊ MINH KHAI ANH THƯ"),
+        ("PHẠM HOÀNG NAM - KỸ SƯ QA/QC", "PHẠM HOÀNG NAM"),
+        ("Phạm Hoàng Nam (giả định) | Kỹ sư", "Phạm Hoàng Nam"),
+        ("ThS. PHẠM THỊ THU TRANG\nGiáo viên", "PHẠM THỊ THU TRANG"),
+        ("NGUYỄN Quốc Việt\nTư vấn", "NGUYỄN Quốc Việt"),
+        ("Nguyen Minh Khoi\nEngineer", "Nguyen Minh Khoi"),
+        ("DAVID NGUYEN\nProduct Manager", "DAVID NGUYEN"),
+        # The first word of a job title or a place is no family name.
+        ("LỄ TÂN KHÁCH SẠN\nTRẦN QUỐC BẢO", "TRẦN QUỐC BẢO"),
+        ("Trình Dược Viên\nTrần Quốc Bảo", "Trần Quốc Bảo"),
+        ("Hà Giang\nTrần Quốc Bảo", "Trần Quốc Bảo"),
+        ("How To", None),
+        ("Hà Nội", None),
         # In capitals, a job title or a section heading is no name either (review of m2-v9:
         # hidden, it took the role and seniority evidence with it).
-        ("SENIOR BACKEND ENGINEER\nTRẦN QUỐC BẢO", None),
         ("DATA ANALYST", None),
         ("KINH NGHIỆM\n5 năm Python", None),
         ("KỸ NĂNG CHUYÊN MÔN", None),
@@ -469,18 +479,17 @@ def test_unclassified_lines_keep_every_line_with_an_assertion() -> None:
         ("Kỹ Sư Phần Mềm", None),
         ("KỸ SƯ BACKEND", None),
         ("MỤC TIÊU NGHỀ NGHIỆP", None),
-        ("Vị trí: Backend Developer\nTRẦN QUỐC BẢO", None),
         ("Ứng viên mẫu\nKinh nghiệm", None),
         ("Họ tên: Trần Quốc Bảo", None),
         ("AN", None),
-        ("NGUYỄN THỊ MINH KHAI ANH THƯ", None),
         ("", None),
     ],
 )
 def test_the_name_heading_of_a_cv_is_found(first_lines: str, name: str | None) -> None:
     """The bare name a CV opens with, which no assertion hides (r3: the name in seven AI 1
     summaries; AI_CV_Intelligence_PRD_Chi_Tiet.md, 19.3, 20.2)."""
-    assert headline_name([first_lines + "\nKinh nghiệm\n3 năm Python"]) == name
+    names = headline_names([first_lines + "\nKinh nghiệm\n3 năm Python"])
+    assert names == ([] if name is None else [name])
 
 
 def test_ai1_reads_the_pages_without_the_name() -> None:

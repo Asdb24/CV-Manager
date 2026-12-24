@@ -74,11 +74,10 @@ export function CompanyWorkspace({
     open,
     submit,
     moreOwners,
-    reloadRestoreConflict,
+    reloadConflict,
     reloadEditConflict,
   } = useCompanyWorkspace({
     session,
-    access,
     selectedId,
     onSelect,
     blocked,
@@ -252,7 +251,7 @@ export function CompanyWorkspace({
             closeEditor();
             void load();
           }}
-          onReloadRestoreConflict={reloadRestoreConflict}
+          onReloadConflict={reloadConflict}
           onReloadEditConflict={reloadEditConflict}
           onMoreOwners={() => {
             void moreOwners();

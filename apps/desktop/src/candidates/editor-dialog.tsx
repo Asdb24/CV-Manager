@@ -3,6 +3,8 @@ import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { paragraphLength } from "../format";
+import { ParagraphCount } from "../paragraph-count";
 import { staleRefreshNotice } from "../refresh";
 import type { CandidateFailure, CandidateMetadata } from "./client";
 import type { CandidateEditor } from "./command-helpers";
@@ -51,6 +53,10 @@ export function CandidateEditorDialog({
 }) {
   const idPrefix = useId();
   const reasonTextareaId = `${idPrefix}-action-reason`;
+  const reasonLimitId = `${idPrefix}-action-reason-limit`;
+  const reasonLength = paragraphLength(reason);
+  const reasonTooLong = reasonLength > metadata.constraints.reason_characters;
+  const reasonValid = reasonLength > 0 && !reasonTooLong;
 
   return (
     <CandidateDialog
@@ -61,6 +67,7 @@ export function CandidateEditorDialog({
             ? "Hiệu chỉnh ứng viên"
             : actionLabels[editor.kind]
       }
+      pending={pending}
       onClose={onClose}
     >
       {blocked ? (
@@ -91,6 +98,7 @@ export function CandidateEditorDialog({
           editing={editor.kind === "edit"}
           syntheticAttestation={syntheticAttestation}
           busy={formBusy}
+          pending={pending}
           failure={formFailure}
           onSubmit={onSubmit}
           onPoliciesMore={onPoliciesMore}
@@ -103,7 +111,7 @@ export function CandidateEditorDialog({
           aria-label="Thay đổi trạng thái ứng viên"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit();
+            if (!formBusy && reasonValid) onSubmit();
           }}
         >
           {editor.kind === "withdraw" ? (
@@ -131,20 +139,35 @@ export function CandidateEditorDialog({
               id={reasonTextareaId}
               aria-label="Lý do thao tác"
               aria-required="true"
+              aria-invalid={
+                reasonTooLong || formFailure?.field === "reason"
+                  ? true
+                  : undefined
+              }
+              aria-describedby={reasonLimitId}
               value={reason}
               disabled={formBusy}
-              maxLength={metadata.constraints.reason_characters}
               onChange={(event) => {
                 onReasonChange(event.target.value);
               }}
               className="resize-y text-base sm:text-base"
+            />
+            <ParagraphCount
+              id={reasonLimitId}
+              text={reason}
+              limit={metadata.constraints.reason_characters}
             />
           </div>
           {formFailure && (
             <UiStateNotice kind="error" title={formFailure.message} />
           )}
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={onClose}
+            >
               Đóng
             </Button>
             {editor.kind === "withdraw" ? (
@@ -152,12 +175,16 @@ export function CandidateEditorDialog({
                 variant="destructive"
                 size="lg"
                 type="submit"
-                disabled={formBusy}
+                disabled={formBusy || !reasonValid}
               >
                 {pending ? "Đang lưu…" : "Rút lại đồng ý vĩnh viễn"}
               </Button>
             ) : (
-              <Button variant="default" type="submit" disabled={formBusy}>
+              <Button
+                variant="default"
+                type="submit"
+                disabled={formBusy || !reasonValid}
+              >
                 {pending ? "Đang lưu…" : "Xác nhận"}
               </Button>
             )}

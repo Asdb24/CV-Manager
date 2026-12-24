@@ -4,6 +4,12 @@ export const DEFAULT_JD_SOURCE = "Nhân viên nhập trực tiếp";
 
 export const QUICK_POSITION_HANDOFF_TTL_MS = 15_000;
 
+export const QUICK_CREATE_POSITION_ERROR =
+  "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục.";
+
+export const QUICK_CREATE_JD_ERROR =
+  "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.";
+
 export type PermissionCollection = readonly string[] | ReadonlySet<string>;
 
 export type QuickCreateStep = "company" | "position" | "jd";
@@ -111,10 +117,23 @@ export type QuickCreateOutcome =
     };
 
 /**
+ * Thrown by a transport when the server returned a structured API error
+ * message that may be shown to staff directly.
+ */
+export class QuickCreateApiError extends Error {
+  readonly record: { message: string };
+
+  constructor(message: string) {
+    super(message);
+    this.record = { message };
+  }
+}
+
+/**
  * Thrown by a transport when the step's target was archived, removed or changed
  * since it was created, so the same request with the same key keeps failing.
  */
-export class QuickCreateStaleError extends Error {}
+export class QuickCreateStaleError extends QuickCreateApiError {}
 
 const STALE_CONFLICT_CODES = new Set([
   "POSITION_REVISION_CONFLICT",
@@ -413,18 +432,6 @@ export function readQuickCreateErrorMessage(
       if (recordMessage !== "") return recordMessage;
     }
   }
-  if (error instanceof Error && error.message.trim() !== "") {
-    return error.message.trim();
-  }
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "message" in error &&
-    typeof (error as { message?: unknown }).message === "string"
-  ) {
-    const message = (error as { message: string }).message.trim();
-    if (message !== "") return message;
-  }
   return fallback;
 }
 
@@ -700,7 +707,7 @@ export async function runQuickCreateFlow(
         step: "position",
         message: readQuickCreateErrorMessage(
           error,
-          "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục.",
+          QUICK_CREATE_POSITION_ERROR,
         ),
         checkpoint: next,
       };
@@ -746,10 +753,7 @@ export async function runQuickCreateFlow(
       return {
         ok: false,
         step: "jd",
-        message: readQuickCreateErrorMessage(
-          error,
-          "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.",
-        ),
+        message: readQuickCreateErrorMessage(error, QUICK_CREATE_JD_ERROR),
         ...(error instanceof QuickCreateStaleError ? { stale: true } : {}),
         checkpoint: next,
       };

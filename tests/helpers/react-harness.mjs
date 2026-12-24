@@ -49,9 +49,16 @@ class HostNode {
   }
   showModal() {}
   close() {}
+  querySelector() {
+    return null;
+  }
   querySelectorAll() {
     return [];
   }
+  closest() {
+    return null;
+  }
+  scrollTo() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
   }
@@ -78,6 +85,67 @@ function createClassList() {
   };
 }
 
+/** The address bar and history stack: hash changes and steps announce; pushState/replaceState do not. */
+function createAddress(announce) {
+  const entries = [""];
+  let index = 0;
+  const asHash = (value) => {
+    const name = String(value).replace(/^#/u, "");
+    return name ? `#${name}` : "";
+  };
+  const hashFromUrl = (url) => {
+    const [, name = ""] = String(url ?? "").split("#");
+    return asHash(name);
+  };
+  const step = (delta) => {
+    const nextIndex = index + delta;
+    if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index)
+      return;
+    const before = entries[index];
+    index = nextIndex;
+    if (entries[index] !== before) queueMicrotask(announce);
+  };
+  return {
+    location: {
+      pathname: "/",
+      search: "",
+      get hash() {
+        return entries[index];
+      },
+      set hash(value) {
+        const next = asHash(value);
+        if (next === entries[index]) return;
+        entries.splice(index + 1);
+        entries.push(next);
+        index = entries.length - 1;
+        queueMicrotask(announce);
+      },
+    },
+    history: {
+      get length() {
+        return entries.length;
+      },
+      replaceState(_state, _title, url) {
+        entries[index] = hashFromUrl(url);
+      },
+      pushState(_state, _title, url) {
+        entries.splice(index + 1);
+        entries.push(hashFromUrl(url));
+        index = entries.length - 1;
+      },
+      back() {
+        step(-1);
+      },
+      forward() {
+        step(1);
+      },
+      go(delta = 0) {
+        step(delta);
+      },
+    },
+  };
+}
+
 function toggleGlobals(install) {
   if (install) {
     if (mountedRoots++ > 0) return;
@@ -86,6 +154,12 @@ function toggleGlobals(install) {
       window: globalThis.window,
       document: globalThis.document,
       HTMLElement: globalThis.HTMLElement,
+      ResizeObserver: globalThis.ResizeObserver,
+    };
+    // Nothing is laid out here, so no size ever changes.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      disconnect() {}
     };
     globalThis.HTMLElement ??= HostNode;
     globalThis.document ??= {
@@ -99,10 +173,16 @@ function toggleGlobals(install) {
       getElementById: () => null,
     };
     globalThis.window ??= {
+      document: globalThis.document,
       addEventListener: (t, fn) =>
         (listeners.get(t) ?? listeners.set(t, new Set()).get(t)).add(fn),
       removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
       dispatchEvent: (e) => listeners.get(e.type)?.forEach((fn) => fn(e)),
+      ...createAddress(() =>
+        listeners
+          .get("hashchange")
+          ?.forEach((fn) => fn({ type: "hashchange" })),
+      ),
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
     };
@@ -276,6 +356,15 @@ const AlertDialogContext = createContext({
   open: false,
   onOpenChange: undefined,
 });
+const TabsContext = createContext({
+  value: undefined,
+  onValueChange: undefined,
+});
+const SelectContext = createContext({
+  value: undefined,
+  onValueChange: undefined,
+  disabled: false,
+});
 
 function createRadixMock() {
   return {
@@ -338,6 +427,94 @@ function createRadixMock() {
       Portal: ({ children }) => jsx(Fragment, { children }),
       Content: ({ children, ...rest }) => jsx("div", { ...rest, children }),
     },
+    Tabs: {
+      Root: ({ children, value, onValueChange, ...rest }) =>
+        jsx(TabsContext.Provider, {
+          value: { value, onValueChange },
+          children: jsx("div", { ...rest, children }),
+        }),
+      List: ({ children, ...rest }) =>
+        jsx("div", { role: "tablist", ...rest, children }),
+      Trigger: function TabsTrigger({ children, value, ...rest }) {
+        const ctx = useContext(TabsContext);
+        const active = ctx.value === value;
+        return jsx("button", {
+          type: "button",
+          role: "tab",
+          "aria-selected": active,
+          "data-state": active ? "active" : "inactive",
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            ctx.onValueChange?.(value);
+          },
+          children,
+        });
+      },
+      Content: function TabsContent({ children, value, forceMount, ...rest }) {
+        const ctx = useContext(TabsContext);
+        const active = ctx.value === value;
+        if (!active && !forceMount) return null;
+        return jsx("div", {
+          role: "tabpanel",
+          "data-state": active ? "active" : "inactive",
+          ...rest,
+          children,
+        });
+      },
+    },
+    Select: {
+      Root: ({ children, value, onValueChange, disabled }) =>
+        jsx(SelectContext.Provider, {
+          value: { value, onValueChange, disabled: Boolean(disabled) },
+          children,
+        }),
+      Group: ({ children, ...rest }) =>
+        jsx("div", { role: "group", ...rest, children }),
+      Value: ({ children, placeholder, ...rest }) =>
+        jsx("span", { ...rest, children: children ?? placeholder ?? null }),
+      Trigger: function SelectTrigger({ children, disabled, ...rest }) {
+        const ctx = useContext(SelectContext);
+        return jsx("button", {
+          type: "button",
+          role: "combobox",
+          disabled: Boolean(disabled || ctx.disabled),
+          ...rest,
+          children,
+        });
+      },
+      Icon: ({ children, asChild, ...rest }) =>
+        asChild ? children : jsx("span", { ...rest, children }),
+      Portal: ({ children }) => jsx(Fragment, { children }),
+      Content: ({ children, ...rest }) =>
+        jsx("div", { role: "listbox", ...rest, children }),
+      Viewport: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+      Label: ({ children, ...rest }) => jsx("div", { ...rest, children }),
+      Item: function SelectItem({ children, value, disabled, ...rest }) {
+        const ctx = useContext(SelectContext);
+        const isDisabled = Boolean(disabled || ctx.disabled);
+        const selected = ctx.value === value;
+        return jsx("div", {
+          role: "option",
+          "aria-selected": selected,
+          "data-value": value,
+          "data-disabled": isDisabled ? "" : undefined,
+          ...rest,
+          onClick: (event) => {
+            rest.onClick?.(event);
+            if (!isDisabled) ctx.onValueChange?.(value);
+          },
+          children,
+        });
+      },
+      ItemText: ({ children, ...rest }) => jsx("span", { ...rest, children }),
+      ItemIndicator: ({ children }) => jsx(Fragment, { children }),
+      ScrollUpButton: ({ children, ...rest }) =>
+        jsx("div", { ...rest, children }),
+      ScrollDownButton: ({ children, ...rest }) =>
+        jsx("div", { ...rest, children }),
+      Separator: ({ ...rest }) => jsx("div", { role: "separator", ...rest }),
+    },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {
         useEffect(() => {
@@ -385,8 +562,46 @@ function createRadixMock() {
       },
       Portal: ({ children }) => jsx(Fragment, { children }),
       Overlay: ({ ...rest }) => jsx("div", { ...rest }),
-      Content: ({ children, ...rest }) =>
-        jsx("div", { role: "dialog", ...rest, children }),
+      Content: function DialogContent({ children, onCloseAutoFocus, ...rest }) {
+        const openerRef = useRef(undefined);
+        if (openerRef.current === undefined) {
+          openerRef.current =
+            typeof document === "undefined" ? null : document.activeElement;
+        }
+        const onCloseRef = useRef(onCloseAutoFocus);
+        onCloseRef.current = onCloseAutoFocus;
+        useEffect(
+          () => () => {
+            if (typeof document === "undefined") return;
+            let prevented = false;
+            const event = {
+              get defaultPrevented() {
+                return prevented;
+              },
+              preventDefault() {
+                prevented = true;
+              },
+            };
+            onCloseRef.current?.(event);
+            if (
+              !prevented &&
+              openerRef.current &&
+              typeof openerRef.current.focus === "function" &&
+              openerRef.current.isConnected
+            ) {
+              openerRef.current.focus();
+            }
+          },
+          [],
+        );
+        return jsx("div", {
+          role: "dialog",
+          "data-state": "open",
+          ...rest,
+          ...(onCloseAutoFocus !== undefined ? { onCloseAutoFocus } : {}),
+          children,
+        });
+      },
       Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
       Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
     },
@@ -418,7 +633,12 @@ function createRadixMock() {
       Portal: ({ children }) => jsx(Fragment, { children }),
       Overlay: ({ ...rest }) => jsx("div", { ...rest }),
       Content: ({ children, ...rest }) =>
-        jsx("div", { role: "alertdialog", ...rest, children }),
+        jsx("div", {
+          role: "alertdialog",
+          "data-state": "open",
+          ...rest,
+          children,
+        }),
       Title: ({ children, ...rest }) => jsx("h2", { ...rest, children }),
       Description: ({ children, ...rest }) => jsx("p", { ...rest, children }),
       Action: ({ children, ...rest }) =>
@@ -488,10 +708,12 @@ export function loadTsxModule(relOrAbsPath) {
   const req = createRequire(pathToFileURL(abs));
   const customReq = (spec) => {
     if (spec === "react") return ReactShim;
+    if (spec === "react-dom") return { createPortal: (children) => children };
     if (spec === "react/jsx-runtime" || spec === "react/jsx-dev-runtime")
       return JsxRuntime;
     if (spec === "radix-ui") return radixMock;
     if (spec.endsWith(".css")) return {};
+    if (spec.includes("?worker") || spec.includes("?url")) return "";
     const local = resolveTsFile(abs, spec);
     return local ? loadTsxModule(local) : req(spec);
   };
@@ -559,8 +781,15 @@ export function mount(Component, initialProps = {}) {
   function renderNode(node, loc, seenInst, seenHost, effects) {
     if (node == null || typeof node === "boolean") return [];
     if (Array.isArray(node))
+      // As in React, a keyed child keeps its identity when its position changes.
       return node.flatMap((c, i) =>
-        renderNode(c, `${loc}.${i}`, seenInst, seenHost, effects),
+        renderNode(
+          c,
+          c?.key == null ? `${loc}.${i}` : loc,
+          seenInst,
+          seenHost,
+          effects,
+        ),
       );
     if (typeof node === "string" || typeof node === "number")
       return [String(node)];

@@ -513,6 +513,107 @@ def wait_for(readiness: LocalAIReadiness) -> Verification:
         time.sleep(0.05)
 
 
+def replace_file(path: Path, data: bytes) -> None:
+    """Atomically replace `path` with `data` and a strictly newer timestamp."""
+    mtime_ns = path.stat().st_mtime_ns if path.exists() else time.time_ns()
+    replacement = path.with_suffix(".replacement")
+    replacement.write_bytes(data)
+    os.replace(replacement, path)
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, max(stat.st_mtime_ns, mtime_ns) + 1_000_000_000))
+
+
+def test_readiness_discards_stale_corrupt_result_when_model_is_replaced(
+    tmp_path: Path, roots: tuple[Path, Path]
+) -> None:
+    """Replacing a same-size corrupt model with the valid file reports CHECKING right away
+    rather than keeping the stale MODEL_CORRUPT result while the new file is hashed."""
+    writer = roots[1] / "writer.gguf"
+    valid = FILES["ai1"]["writer.gguf"]
+    writer.write_bytes(valid.upper())
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = SlowCache()
+    cache.release.set()
+    readiness = LocalAIReadiness(settings, manifest, PROMPTS, cache=cache)
+    assert wait_for(readiness).code == "LOCAL_AI_MODEL_CORRUPT"
+
+    cache.release.clear()
+    replace_file(writer, valid)
+    assert readiness.current().code == "LOCAL_AI_CHECKING"
+    cache.release.set()
+    assert wait_for(readiness).code == "LOCAL_AI_READY"
+
+
+@pytest.mark.parametrize(
+    ("action", "cheap_code"),
+    [
+        ("delete", "LOCAL_AI_MODEL_MISSING"),
+        ("truncate", "LOCAL_AI_MODEL_CORRUPT"),
+    ],
+)
+def test_readiness_clears_cached_hash_on_cheap_failure(
+    tmp_path: Path, roots: tuple[Path, Path], action: str, cheap_code: str
+) -> None:
+    """A cheap failure (missing or wrong size) drops the earlier hash result so restoring the
+    valid file reports CHECKING until the fresh hash completes."""
+    writer = roots[1] / "writer.gguf"
+    valid = FILES["ai1"]["writer.gguf"]
+    writer.write_bytes(valid.upper())
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = SlowCache()
+    cache.release.set()
+    readiness = LocalAIReadiness(settings, manifest, PROMPTS, cache=cache)
+    assert wait_for(readiness).code == "LOCAL_AI_MODEL_CORRUPT"
+
+    cache.release.clear()
+    if action == "delete":
+        writer.unlink()
+    else:
+        writer.write_bytes(b"short")
+    assert readiness.current().code == cheap_code
+
+    replace_file(writer, valid)
+    assert readiness.current().code == "LOCAL_AI_CHECKING"
+    cache.release.set()
+    assert wait_for(readiness).code == "LOCAL_AI_READY"
+
+
+class SwapDuringHashCache(HashCache):
+    def __init__(self, target: Path, replacement: bytes) -> None:
+        super().__init__()
+        self._target = target.resolve()
+        self._replacement = replacement
+        self.swapped = threading.Event()
+
+    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
+        digest = super().sha256(path, rehash=rehash)
+        if not self.swapped.is_set() and path.resolve() == self._target:
+            replace_file(self._target, self._replacement)
+            self.swapped.set()
+        return digest
+
+
+def test_readiness_ignores_hash_result_when_file_changes_mid_hash(
+    tmp_path: Path, roots: tuple[Path, Path]
+) -> None:
+    """If a corrupt model is replaced with the valid file while background hashing reads the old
+    file, the old MODEL_CORRUPT result is not stored for the new file and readiness becomes
+    READY."""
+    writer = roots[1] / "writer.gguf"
+    valid = FILES["ai1"]["writer.gguf"]
+    writer.write_bytes(valid.upper())
+    settings = enabled_settings(tmp_path, roots, enabled=True)
+    manifest = LocalAIManifest.model_validate(manifest_document())
+    cache = SwapDuringHashCache(writer, valid)
+    readiness = LocalAIReadiness(settings, manifest, PROMPTS, cache=cache)
+
+    assert readiness.current().code == "LOCAL_AI_CHECKING"
+    assert cache.swapped.wait(10)
+    assert wait_for(readiness).code == "LOCAL_AI_READY"
+
+
 def test_readiness_reports_local_ai_outside_the_aggregate(
     tmp_path: Path, roots: tuple[Path, Path]
 ) -> None:

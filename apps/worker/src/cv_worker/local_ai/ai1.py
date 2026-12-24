@@ -29,6 +29,7 @@ from cv_worker.local_ai.citations import (
 )
 from cv_worker.local_ai.prompts import neutralized, restored
 from cv_worker.local_ai.supervisor import INPUT_TOO_LONG, LocalAIError, ModelClient
+from cv_worker.person_names import SYLLABLE
 
 CHAT_PATH = "/v1/chat/completions"
 OUTPUT_INVALID = "AI_OUTPUT_INVALID"
@@ -1008,11 +1009,6 @@ def parse_closing(content: str, keys: Sequence[str], settings: LocalAISettings) 
     return _tidy_closing(output)
 
 
-def parse_output(content: str, inp: EvaluationInput, settings: LocalAISettings) -> Ai1Output:
-    """A single answer for every criterion and the closing part."""
-    return parse_closing(content, [criterion.key for criterion in inp.criteria], settings)
-
-
 class CheckedQuotes(NamedTuple):
     """AI 1's quote claims for one criterion as citations.locate finds them."""
 
@@ -1113,12 +1109,9 @@ def holds_term(text: str, term: str) -> bool:
 # capital after its first letter or a digit ("PostgreSQL", "OAuth2", "JWT", "CI/CD"), or one
 # that starts with a capital in mid-sentence ("Python", "Redis") and is no Vietnamese syllable
 # written without marks: "Tham gia review code" starts a sentence, "Kinh nghiệm" may be a title
-# named in a description (_SYLLABLE: an initial consonant, one to three vowels and a final).
+# named in a description.
 _TERM = re.compile(r"(?<!\w)[A-Za-z][A-Za-z0-9+#./-]*[A-Za-z0-9+#](?!\w)")
 _SENTENCE_START = re.compile(r"(?:^|[.!?])\s*$")
-_SYLLABLE = re.compile(
-    r"(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?"
-)
 
 
 def _named_terms(text: str) -> list[str]:
@@ -1129,7 +1122,7 @@ def _named_terms(text: str) -> list[str]:
         mid_sentence = (
             word[0].isupper()
             and not _SENTENCE_START.search(text[: match.start()])
-            and not _SYLLABLE.fullmatch(word.casefold())
+            and not SYLLABLE.fullmatch(word.casefold())
         )
         if capital_inside or any(char.isdigit() for char in word) or mid_sentence:
             terms.append(word)
@@ -1288,7 +1281,7 @@ def _phrases_of(texts: Sequence[str]) -> list[str]:
             and word.isalpha()
             and len(word) >= 4
             and word not in _FUNCTION_WORDS
-            and not _SYLLABLE.fullmatch(word)
+            and not SYLLABLE.fullmatch(word)
         ]
         for phrase in [*pairs, *single]:
             if phrase not in _GENERIC_PHRASES and phrase not in out:
@@ -1327,7 +1320,7 @@ class Passage(NamedTuple):
 
 
 _BULLET = re.compile(r"[-•*·–—+>]+\s*")
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?…])\s+")
+SENTENCE_BREAK = re.compile(r"(?<=[.!?…])\s+")
 
 
 def _clipped(text: str, limit: int) -> str:
@@ -1353,7 +1346,7 @@ def passages(pages: Sequence[str]) -> list[Passage]:
             lead = len(body) - len(body.lstrip())
             bullet = _BULLET.match(body, lead)
             first = bullet.end() if bullet else lead
-            cuts = [first, *(m.end() for m in _SENTENCE_BREAK.finditer(body, first)), len(body)]
+            cuts = [first, *(m.end() for m in SENTENCE_BREAK.finditer(body, first)), len(body)]
             for begin, finish in zip(cuts, cuts[1:], strict=False):
                 chunk = body[begin:finish]
                 sentence = _clipped(chunk.strip(), limit)
@@ -1496,7 +1489,7 @@ def recall_rules() -> dict[str, object]:
                 _PHRASE_WORD,
                 _CLAUSE_BREAK,
                 _BULLET,
-                _SENTENCE_BREAK,
+                SENTENCE_BREAK,
                 _LIST_SEPARATOR,
                 _LIST_LABEL,
                 INSTRUCTION,

@@ -3246,9 +3246,11 @@ export interface components {
         };
         /**
          * ErasureDueItem
-         * @description A candidate staff can no longer open: consent expired or withdrawn, or (`policy_ended`)
-         *     a policy pinned on the record no longer in force, in which case there is no end date. No
-         *     name or contact: those close with the record.
+         * @description A candidate due for admin erasure: consent expired or withdrawn, a policy pinned on the
+         *     record no longer in force (`policy_ended`), or one that has not started because the PC clock
+         *     is behind (`policy_not_started`); the last two have no end date. `openable` is true only while
+         *     every pinned policy is still live, matching `candidate_profile_guard_v2`. No name or contact:
+         *     those close with the record.
          */
         ErasureDueItem: {
             /** Applications */
@@ -3264,9 +3266,11 @@ export interface components {
              * Consent Status
              * @enum {string}
              */
-            consent_status: "expired" | "withdrawn" | "policy_ended";
+            consent_status: "expired" | "withdrawn" | "policy_ended" | "policy_not_started";
             /** Erasure Allowed */
             erasure_allowed: boolean;
+            /** Openable */
+            openable: boolean;
             /** Positions */
             positions: string[];
         };
@@ -3901,6 +3905,42 @@ export interface components {
             duration: components["schemas"]["DurationRange"] | null;
             /** Level */
             level: number;
+        };
+        /**
+         * ListedPolicy
+         * @description A stored policy; it confers nothing before activated_at (the PC clock may be set back).
+         */
+        ListedPolicy: {
+            /**
+             * Activated At
+             * Format: date-time
+             */
+            activated_at: string;
+            /** Definition */
+            definition: components["schemas"]["PolicyDefinition"] | components["schemas"]["LegacyPolicyDefinition"];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Kind */
+            kind: string;
+            /** Owner Role */
+            owner_role: string;
+            /**
+             * Owner User Id
+             * Format: uuid
+             */
+            owner_user_id: string;
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Revoked */
+            revoked: boolean;
+            /** Version */
+            version: string;
         };
         /** Liveness */
         Liveness: {
@@ -12076,7 +12116,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PolicyRecord"][];
+                    "application/json": components["schemas"]["ListedPolicy"][];
                 };
             };
             /** @description Unauthorized */

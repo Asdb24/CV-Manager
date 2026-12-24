@@ -3,6 +3,7 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   PdfRequestError,
@@ -17,16 +18,13 @@ import {
 import { formatTimestamp } from "../format";
 import { LevelHeading, type HeadingLevel } from "../heading-level";
 import { focusLost } from "../focus";
-import { factActionLabel } from "../applications/review/draft";
+import {
+  FACT_VALUE_MAX_CHARS,
+  factActionLabel,
+  kindLabel,
+} from "../applications/review/draft";
 import "./style.css";
 
-export const KIND: Record<string, string> = {
-  skill: "Kỹ năng",
-  quantity: "Số lượng",
-  work_period: "Thời gian làm việc",
-  education: "Học vấn",
-  job_text: "Mô tả công việc",
-};
 export const DECISION: Record<string, string> = {
   confirmed: "Đã xác nhận",
   corrected: "Đã sửa",
@@ -82,7 +80,7 @@ export function usePdfFacts({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
-  const pending = useRef<{ item: number; key: string } | null>(null);
+  const pending = useRef(new RetryKey());
   const { candidate_id: candidateId, revision } = target;
 
   const load = useCallback(
@@ -117,6 +115,7 @@ export function usePdfFacts({
   );
 
   useEffect(() => {
+    pending.current.settle();
     const controller = new AbortController();
     void load(controller.signal);
     return () => {
@@ -160,29 +159,22 @@ export function usePdfFacts({
     decision: FactReviewWrite["decision"],
     typed: { note: string; value: string } = { note: "", value: "" },
   ) {
-    const revision = fact.history[0]?.revision ?? 0;
-    if (pending.current?.item !== fact.item)
-      pending.current = { item: fact.item, key: crypto.randomUUID() };
+    const expectedRevision = fact.history[0]?.revision ?? 0;
+    const body: FactReviewWrite = {
+      expected_revision: expectedRevision,
+      decision,
+      value: decision === "corrected" ? typed.value.trim() : null,
+      // The service records why a reviewed fact changed; typing it is optional.
+      note:
+        typed.note.trim() ||
+        (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
+    };
+    const key = pending.current.for([fact.item, body]);
     setBusy(true);
     setMessage("");
     try {
-      await reviewPdfFact(
-        session,
-        target,
-        documentId,
-        fact.item,
-        pending.current.key,
-        {
-          expected_revision: revision,
-          decision,
-          value: decision === "corrected" ? typed.value.trim() : null,
-          // The service records why a reviewed fact changed; typing it is optional.
-          note:
-            typed.note.trim() ||
-            (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
-        },
-      );
-      pending.current = null;
+      await reviewPdfFact(session, target, documentId, fact.item, key, body);
+      pending.current.settle();
       setDraft(null);
       setValue("");
       setNote("");
@@ -191,7 +183,7 @@ export function usePdfFacts({
     } catch (error) {
       const code = error instanceof PdfRequestError ? error.code : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
-      if (code !== null && !RETRYABLE.has(code)) pending.current = null;
+      if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
       if (code === "FACT_REVISION_CONFLICT") {
         await load();
         onChanged?.();
@@ -456,7 +448,7 @@ export function PdfFactsView({
             >
               <div className="pdf-fact-head">
                 <span className="text-xs font-semibold text-foreground">
-                  {KIND[a.kind] ?? a.kind}
+                  {kindLabel(a.kind)}
                   {a.alias ? ` · ${a.alias}` : ""}
                   {months(a) ? ` · ${months(a)}` : ""}
                 </span>
@@ -504,7 +496,7 @@ export function PdfFactsView({
                           // focus.
                           autoFocus
                           value={value}
-                          maxLength={2000}
+                          maxLength={FACT_VALUE_MAX_CHARS}
                           onChange={(event) => {
                             setValue(event.target.value);
                           }}
@@ -570,7 +562,7 @@ export function PdfFactsView({
                             // three buttons are told apart.
                             aria-label={factActionLabel(
                               label,
-                              KIND[a.kind] ?? a.kind,
+                              kindLabel(a.kind),
                               a.alias ?? a.quote,
                             )}
                             aria-pressed={chosen}

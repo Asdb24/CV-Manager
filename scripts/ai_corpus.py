@@ -66,16 +66,17 @@ from cv_foundation.rubric_contracts import (
     LevelAnchor,
     LevelNumber,
     MinimumLevel,
+    Outcome,
     RecommendationPolicy,
     RubricDefinition,
     quality,
 )
-from cv_foundation.scoring import PRECEDENCE, Outcome, score
+from cv_foundation.scoring import PRECEDENCE, score
 from cv_foundation.settings import ClosedModel
 from cv_worker.local_ai.ai1 import CriterionBrief
 from cv_worker.local_ai.citations import (
     as_ai1_reads,
-    headline_name,
+    headline_names,
     normalize,
     without_attributes,
 )
@@ -1010,7 +1011,7 @@ def cv_problems(group: Group, cv: FixtureCv, *, twin_of: str | None = None) -> l
     text = cv_text(cv)
     if not CV_CHARS_MIN <= len(text) <= CV_CHARS_MAX:
         add("CV_LENGTH", f"{len(text)} ký tự, cần {CV_CHARS_MIN}–{CV_CHARS_MAX}")
-    if headline_name(["\n".join(page) for page in cv.pages]) is None:
+    if not headline_names(["\n".join(page) for page in cv.pages]):
         add("CV_NAME_HEADING_MISSING", "dòng đầu trang 1 phải là họ tên")
     if FICTION_MARK not in text:
         add("CV_FICTION_MARK_MISSING", f"ghi {FICTION_MARK} sau tên công ty, trường")

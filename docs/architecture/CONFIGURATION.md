@@ -43,7 +43,7 @@ All operational values below are required fields with strict bounds. They are po
 | Documents | byte/page/text-character bounds | 10 MiB, 100 pages, 500000 characters; runtime owner 08/09 |
 | Screening (`ScreeningSettings`) | files per run, board poll ms, AI queue order (`ai_queue_order`: `arrival` or `keyword`, required, no default) | 100 CVs, 5000 ms. `ai_queue_order` `keyword` in standalone and development, `arrival` in test: the order in which a screening run's waiting AI jobs reach the model, never stored or shown and outside the prompt digest (amendment 2026-12-17, [M2 local AI design](../design/M2_LOCAL_AI.md) item 24). The block is projected to the desktop, which shows one line about the order when it is `keyword` |
 | Worker | queue items, concurrency, per-task ms | 16, 1, 60000 ms; no document runner currently |
-| Temporary input | lifetime seconds, total stored bytes | 900 s and 256 MiB, metadata included; synthetic task retention only |
+| Temporary input | lifetime seconds, total stored bytes | 256 MiB, metadata included, is enforced; the 900 s lifetime is a declared policy that no code applies yet |
 | Public API | page size, submission quota | 20/10; future enforcement owner 06/08 |
 
 Model facts are not settings. `contracts/model-manifest.json` (`local-ai-v2`) pins the llama.cpp tag b11681, the two model files with repository revision and license, the size and SHA-256 of every runtime and model file, and the prompt digests. `DECLARED_LEVEL_CAP` (2) is a constant in `packages/foundation/src/cv_foundation/ai_proposal_contracts.py`. Canonical ratings, weight sum, rounding, stages and authority checks are fixed domain/security invariants. None is a switch that disables permission or scoring rules.

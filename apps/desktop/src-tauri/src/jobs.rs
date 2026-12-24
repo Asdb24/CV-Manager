@@ -20,7 +20,7 @@ use crate::runtime::Paths;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The arguments of one runtime command, the installation's paths included.
-pub fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
+fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
     let mut list: Vec<OsString> = vec!["-I".into(), "-m".into(), "cv_api.standalone".into()];
     list.extend(command.iter().map(OsString::from));
     list.push("--payload".into());
@@ -34,6 +34,7 @@ pub fn arguments(paths: &Paths, command: &[String]) -> Vec<OsString> {
     list
 }
 
+/// A runtime command ready to start: no console window, its output read, nothing on its input.
 pub fn command(paths: &Paths, arguments_of_command: &[String]) -> Command {
     let mut command = Command::new(&paths.python);
     command
@@ -81,9 +82,11 @@ pub struct Kind {
 /// What a screen that opens while a job runs, or after it ended, needs to show.
 #[derive(Default)]
 struct Seen {
+    /// The number of the last job started, so that a screen tells each end once.
+    run: u64,
     /// The last progress line of the running job.
     progress: Option<Value>,
-    /// The end of the last job, as its `done` event told it: {ok, code, result}.
+    /// The end of the last job, as its `done` event told it: {run, ok, code, result}.
     last: Option<Value>,
 }
 
@@ -109,6 +112,7 @@ impl Job {
             kind,
             slot: Mutex::new(None),
             seen: Mutex::new(Seen {
+                run: 0,
                 progress: None,
                 last: None,
             }),
@@ -138,7 +142,12 @@ impl Job {
         let stdout = child.stdout.take().ok_or(unavailable)?;
         let mut stderr = child.stderr.take().ok_or(unavailable)?;
         *slot = Some(child);
-        self.see(|seen| *seen = Seen::default());
+        self.see(|seen| {
+            *seen = Seen {
+                run: seen.run + 1,
+                ..Seen::default()
+            }
+        });
         drop(slot);
         let job = Arc::clone(self);
         thread::spawn(move || {
@@ -186,9 +195,10 @@ impl Job {
             }
             // The slot is freed with the end told, under one lock: a start that waits on it
             // comes after this end, and one refused as busy always has an end still to come.
-            let end = json!({ "ok": ok, "code": code, "result": result });
+            let mut end = json!({ "ok": ok, "code": code, "result": result });
             let mut slot = job.slot.lock().ok();
             job.see(|seen| {
+                end["run"] = seen.run.into();
                 seen.progress = None;
                 seen.last = Some(end.clone());
             });
@@ -439,13 +449,15 @@ mod tests {
         let ended = job.snapshot();
         assert!(!ended.running);
         assert!(ended.progress.is_none());
-        assert_eq!(ended.last.unwrap()["code"], "TEST_CANCELLED");
+        let last = ended.last.unwrap();
+        assert_eq!(last["code"], "TEST_CANCELLED");
+        assert_eq!(last["run"], 1);
         // A new job forgets how the one before ended.
         let (again, heard, _) = start(&job, long());
         again.unwrap();
         assert!(job.snapshot().last.is_none());
         job.cancel();
-        done(&heard);
+        assert_eq!(done(&heard)["run"], 2);
     }
 
     #[test]

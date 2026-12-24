@@ -41,6 +41,7 @@ import {
   classifyComposerKeyDown,
   filterRecruitersForNewChat,
   nextFocusTargetAfterDelete,
+  resolveSupportThreadActivityStatus,
   scrollTopAfterPrepend,
   type DeleteFocusTarget,
   type StaffAccess,
@@ -388,7 +389,13 @@ export function SupportWorkspace({
   const activePartnerLoginName =
     activeSummary?.login_name ??
     (draftPartner?.userId === activeThreadId ? draftPartner.loginName : null);
-  const activeThreadIsActive = activeSummary ? activeSummary.active : true;
+  const activeThreadStatus = resolveSupportThreadActivityStatus({
+    canManage,
+    activeThreadId,
+    activeSummary,
+    threadsStatus: ctrlState.threads.status,
+    messagesStatus: ctrlState.messages.status,
+  });
 
   const handleConfirmDelete = async () => {
     const target = deleteDialog.target;
@@ -494,7 +501,7 @@ export function SupportWorkspace({
         viewerUserId={viewerUserId}
         activeThreadId={activeThreadId}
         activePartnerLoginName={activePartnerLoginName}
-        activeThreadIsActive={activeThreadIsActive}
+        activeThreadStatus={activeThreadStatus}
         blocked={blocked}
         threads={ctrlState.threads}
         messages={ctrlState.messages}

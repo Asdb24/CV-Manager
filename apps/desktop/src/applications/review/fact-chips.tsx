@@ -1,4 +1,4 @@
-import { useContext, useId, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { IconPlus, IconX } from "@tabler/icons-react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import { Button } from "@cv/ui/components/ui/button";
@@ -17,16 +17,28 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { CvPageTarget } from "../../documents/page-target";
-import { factText, kindLabel, type Fact } from "./draft";
+import { neighbourAfterRemoval } from "../../focus";
+import {
+  EVIDENCE_PER_CRITERION_MAX,
+  factText,
+  kindLabel,
+  type Fact,
+} from "./draft";
 import { useRedact } from "./blind-pane";
 
 const ALL_KINDS = "all";
 
-function matches(fact: Fact, query: string, kind: string): boolean {
+function matches(
+  fact: Fact,
+  shownText: string,
+  query: string,
+  kind: string,
+): boolean {
   if (kind !== ALL_KINDS && (fact.kind ?? "") !== kind) return false;
-  const words = query.trim().toLocaleLowerCase("vi-VN");
+  const words = query.normalize("NFC").trim().toLocaleLowerCase("vi-VN");
   return (
-    words === "" || factText(fact).toLocaleLowerCase("vi-VN").includes(words)
+    words === "" ||
+    shownText.normalize("NFC").toLocaleLowerCase("vi-VN").includes(words)
   );
 }
 
@@ -57,15 +69,32 @@ export function FactChips({
   const [kind, setKind] = useState(ALL_KINDS);
   const showCvPage = useContext(CvPageTarget);
   const searchId = useId();
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const pickerButton = useRef<HTMLButtonElement>(null);
+  // Set by a removal: the fact whose button gets focus next, null for the picker.
+  const focusAfter = useRef<{ fact: string | null } | null>(null);
   const chosen = cited
     .map((id) => pool.find((fact) => fact.review_id === id))
     .filter((fact): fact is Fact => fact !== undefined);
+
+  useEffect(() => {
+    const next = focusAfter.current;
+    if (next === null) return;
+    focusAfter.current = null;
+    const button =
+      next.fact === null ? undefined : removeButtons.current.get(next.fact);
+    (button ?? pickerButton.current)?.focus();
+  }, [cited]);
   const kinds = Array.from(
     new Set(context.facts.map((fact) => fact.kind ?? "")),
   ).filter((value) => value !== "");
-  const shown = context.facts.filter((fact) => matches(fact, query, kind));
+  const shown = context.facts.filter((fact) =>
+    matches(fact, redact(factText(fact)), query, kind),
+  );
+  const atLimit = cited.length >= EVIDENCE_PER_CRITERION_MAX;
 
   function toggle(id: string, on: boolean) {
+    if (on && (cited.includes(id) || atLimit)) return;
     onChange?.(on ? [...cited, id] : cited.filter((item) => item !== id));
   }
 
@@ -111,12 +140,22 @@ export function FactChips({
                 )}
                 {onChange && (
                   <Button
+                    ref={(node) => {
+                      if (node) removeButtons.current.set(fact.review_id, node);
+                      else removeButtons.current.delete(fact.review_id);
+                    }}
                     type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={`Bỏ căn cứ: ${text}`}
                     disabled={disabled}
                     onClick={() => {
+                      focusAfter.current = {
+                        fact: neighbourAfterRemoval(
+                          chosen.map((item) => item.review_id),
+                          fact.review_id,
+                        ),
+                      };
                       toggle(fact.review_id, false);
                     }}
                   >
@@ -139,6 +178,7 @@ export function FactChips({
         >
           <PopoverTrigger asChild>
             <Button
+              ref={pickerButton}
               type="button"
               variant="outline"
               size="sm"
@@ -187,22 +227,44 @@ export function FactChips({
                 </Select>
               )}
             </div>
+            {atLimit && (
+              <p role="status" className="m-0 text-xs font-medium text-warning">
+                Đã chọn tối đa {EVIDENCE_PER_CRITERION_MAX} căn cứ cho tiêu chí
+                này. Bỏ bớt để chọn dữ kiện khác.
+              </p>
+            )}
+            {!atLimit && context.facts.length > EVIDENCE_PER_CRITERION_MAX && (
+              <p className="m-0 text-xs text-muted-foreground tabular-nums">
+                Đã chọn {cited.length}/{EVIDENCE_PER_CRITERION_MAX} căn cứ.
+              </p>
+            )}
             {shown.length > 0 ? (
               <ul className="m-0 grid max-h-64 list-none gap-0.5 overflow-y-auto p-0">
-                {shown.map((fact) => (
-                  <li key={fact.review_id}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground hover:bg-accent">
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={cited.includes(fact.review_id)}
-                        onCheckedChange={(checked) => {
-                          toggle(fact.review_id, checked === true);
-                        }}
-                      />
-                      <span>{redact(factText(fact))}</span>
-                    </label>
-                  </li>
-                ))}
+                {shown.map((fact) => {
+                  const selected = cited.includes(fact.review_id);
+                  const blocked = disabled || (!selected && atLimit);
+                  return (
+                    <li key={fact.review_id}>
+                      <label
+                        className={
+                          blocked
+                            ? "flex min-h-11 cursor-not-allowed items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground opacity-60"
+                            : "flex min-h-11 cursor-pointer items-center gap-2 rounded-[var(--radius)] px-2 py-1.5 leading-[1.4] text-popover-foreground hover:bg-accent"
+                        }
+                      >
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={selected}
+                          disabled={blocked}
+                          onCheckedChange={(checked) => {
+                            toggle(fact.review_id, checked === true);
+                          }}
+                        />
+                        <span>{redact(factText(fact))}</span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="m-0 text-muted-foreground">

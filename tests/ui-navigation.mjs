@@ -29,9 +29,7 @@ const labels = declaration(
 );
 const parser = declaration(
   "apps/desktop/src/main.tsx",
-  (node) =>
-    ts.isFunctionDeclaration(node) &&
-    ["parseRoute", "readRoute"].includes(node.name?.text ?? ""),
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === "parseRoute",
 );
 // parseRoute reads the comparison deep link with the comparison's own parser.
 const compareParser = declaration(
@@ -48,18 +46,15 @@ assert(
   labels && parser && compareParser,
   "Actual route definitions must remain discoverable",
 );
-const context = vm.createContext({ window: { location: { hash: "" } } });
+const context = vm.createContext({});
 vm.runInContext(
   ts.transpileModule(
-    `${labels}\n${compareParser}\n${parser}\nglobalThis.read = readRoute; globalThis.labels = staffLabels;`,
+    `${labels}\n${compareParser}\n${parser}\nglobalThis.read = parseRoute; globalThis.labels = staffLabels;`,
     { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
   ).outputText,
   context,
 );
-function read(hash) {
-  context.window.location.hash = hash;
-  return context.read();
-}
+const { read } = context;
 test("all declared routes and the connection alias remain usable", () => {
   for (const route of Object.keys(context.labels)) {
     assert.equal(read(`#${route}`).page, route);

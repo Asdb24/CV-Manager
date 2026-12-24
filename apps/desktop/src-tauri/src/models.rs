@@ -12,7 +12,8 @@ use std::sync::Arc;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
-use crate::jobs::{self, Job, Kind};
+use crate::backups;
+use crate::jobs::{self, Job, Kind, Snapshot};
 use crate::runtime::Paths;
 
 /// The one import or download that may run at a time.
@@ -32,6 +33,24 @@ pub const SCAN: Kind = Kind {
     unavailable: "MODELS_UNAVAILABLE",
     cancelled: "MODELS_SCAN_CANCELLED",
 };
+
+/// Attaches the background job's state (`busy`, `progress`, `last`) to a `models-status` answer.
+pub fn attach_job(mut status: Value, job: Snapshot) -> Value {
+    status["busy"] = Value::Bool(job.running);
+    status["progress"] = job.progress.unwrap_or(Value::Null);
+    status["last"] = job.last.unwrap_or(Value::Null);
+    status
+}
+
+/// Command arguments for importing the model pack from a folder typed in the panel.
+pub fn import_arguments(folder: &str) -> Result<Vec<String>, String> {
+    let folder = backups::checked_folder(folder, "MODEL_SOURCE_INVALID")?;
+    Ok(vec![
+        "models-import".to_string(),
+        "--from".to_string(),
+        folder,
+    ])
+}
 
 /// Command arguments for importing individual model files (`--file role=path`).
 pub fn import_files_arguments(files: &BTreeMap<String, String>) -> Vec<String> {
@@ -71,8 +90,102 @@ pub fn start(
 
 #[cfg(test)]
 mod tests {
-    use super::import_files_arguments;
+    use super::{attach_job, import_arguments, import_files_arguments};
+    use crate::jobs::Snapshot;
+    use serde_json::json;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn attach_job_records_running_progress_and_last_outcome() {
+        let base = || json!({ "folder": r"C:\data\models", "models": [] });
+
+        let running = attach_job(
+            base(),
+            Snapshot {
+                running: true,
+                progress: Some(json!({
+                    "event": "progress",
+                    "file": "a.gguf",
+                    "done": 64,
+                    "total": 128,
+                })),
+                last: None,
+            },
+        );
+        assert_eq!(running["folder"], r"C:\data\models");
+        assert_eq!(running["busy"], true);
+        assert_eq!(running["progress"]["file"], "a.gguf");
+        assert_eq!(running["progress"]["done"], 64);
+        assert!(running["last"].is_null());
+
+        let finished = attach_job(
+            base(),
+            Snapshot {
+                running: false,
+                progress: None,
+                last: Some(json!({
+                    "ok": false,
+                    "code": "MODEL_DOWNLOAD_FAILED",
+                    "result": null,
+                })),
+            },
+        );
+        assert_eq!(finished["busy"], false);
+        assert!(finished["progress"].is_null());
+        assert_eq!(finished["last"]["ok"], false);
+        assert_eq!(finished["last"]["code"], "MODEL_DOWNLOAD_FAILED");
+
+        let idle = attach_job(
+            base(),
+            Snapshot {
+                running: false,
+                progress: None,
+                last: None,
+            },
+        );
+        assert_eq!(idle["busy"], false);
+        assert!(idle["progress"].is_null());
+        assert!(idle["last"].is_null());
+    }
+
+    #[test]
+    fn import_arguments_accepts_full_paths_and_rejects_options_or_relative_paths() {
+        for good in [
+            r"E:\CV-Manager-models",
+            r"  E:\CV-Manager-models  ",
+            "E:/CV-Manager-models",
+            r"\\máy-chủ\chia sẻ\CV-Manager-models",
+        ] {
+            assert_eq!(
+                import_arguments(good),
+                Ok(vec![
+                    "models-import".to_string(),
+                    "--from".to_string(),
+                    good.trim().to_string(),
+                ]),
+                "{good}"
+            );
+        }
+        for bad in [
+            "",
+            "   ",
+            r"- E:\CV-Manager-models",
+            "--verify",
+            "CV-Manager-models",
+            r"..\models",
+            r"\CV-Manager-models",
+            "E:CV-Manager-models",
+            r"\\?\E:\CV-Manager-models",
+            r"\\.\PhysicalDrive0",
+            "E:\\CV-Manager\nmodels",
+        ] {
+            assert_eq!(
+                import_arguments(bad),
+                Err("MODEL_SOURCE_INVALID".to_string()),
+                "unexpected result for {bad:?}"
+            );
+        }
+    }
 
     #[test]
     fn import_files_arguments_emit_one_flag_per_role_in_order() {

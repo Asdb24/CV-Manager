@@ -521,3 +521,110 @@ test("the AI tab never says there is no finished proposal when the summary count
     }
   }
 });
+
+test("PendingQueueCard computes clean initials in normal & blind modes, wraps long names, and gives each Chấm điểm link a distinct accessible name", async () => {
+  const longName =
+    "Nguyễn Thị Công Tằng Tôn Nữ Hoàng Hậu Minh Nguyệt Ánh Tuyết Bạch Dương (giả định)";
+  const customRows = [
+    {
+      ...sampleRows()[1],
+      application_id: "app-paren-1",
+      candidate_name: "Nguyễn Minh Anh (giả định)",
+    },
+    {
+      ...sampleRows()[2],
+      application_id: "app-long-2",
+      candidate_name: longName,
+    },
+  ];
+  const session = fakeSession(async (apiPath) =>
+    apiPath === "/staff/v1/reports/summary"
+      ? { response: { ok: true, status: 200 }, data: sampleSummary() }
+      : {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: customRows,
+          },
+        },
+  );
+
+  setBlindScoring(false);
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Nguyễn Minh Anh (giả định)"),
+    );
+    const avatars = view
+      .findAll(
+        (n) =>
+          n.type === "span" &&
+          n.props["aria-hidden"] === "true" &&
+          String(n.props.className ?? "").includes("size-8"),
+      )
+      .map((n) => n.text().trim());
+    assert.equal(avatars[0], "NA");
+    assert.equal(avatars.includes("(Đ"), false);
+
+    const longNameParagraph = view.find(
+      (n) => n.type === "p" && n.text().includes(longName),
+    );
+    assert.ok(longNameParagraph);
+    assert.equal(
+      String(longNameParagraph.props.className ?? "").includes(
+        "whitespace-nowrap",
+      ),
+      false,
+    );
+
+    const links = view.findAll(
+      (n) => n.type === "a" && n.text().includes("Chấm điểm"),
+    );
+    assert.equal(links.length, 2);
+    assert.equal(
+      links[0].props["aria-label"],
+      "Chấm điểm — Mở màn hình đánh giá hồ sơ của Nguyễn Minh Anh (giả định)",
+    );
+    assert.equal(
+      links[1].props["aria-label"],
+      `Chấm điểm — Mở màn hình đánh giá hồ sơ của ${longName}`,
+    );
+
+    setBlindScoring(true);
+    await view.flush();
+    const blindAvatars = view
+      .findAll(
+        (n) =>
+          n.type === "span" &&
+          n.props["aria-hidden"] === "true" &&
+          String(n.props.className ?? "").includes("size-8"),
+      )
+      .map((n) => n.text().trim());
+    assert.deepEqual(blindAvatars, ["UV", "UV"]);
+    assert.equal(blindAvatars.includes("V#"), false);
+
+    const blindLinks = view.findAll(
+      (n) => n.type === "a" && n.text().includes("Chấm điểm"),
+    );
+    assert.equal(
+      blindLinks[0].props["aria-label"],
+      `Chấm điểm — Mở màn hình đánh giá hồ sơ của ${blindAlias("app-paren-1")}`,
+    );
+    assert.equal(
+      blindLinks[1].props["aria-label"],
+      `Chấm điểm — Mở màn hình đánh giá hồ sơ của ${blindAlias("app-long-2")}`,
+    );
+    assert.equal(view.text().includes("Nguyễn Minh Anh"), false);
+  } finally {
+    view.unmount();
+    setBlindScoring(false);
+  }
+});

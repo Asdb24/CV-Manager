@@ -7,9 +7,11 @@ import {
   type AssessmentContext,
   type AssessmentRepository,
 } from "@cv/api-client/assessment";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { PdfRecord, PdfTarget } from "../../documents/client";
 import { CvAiSource, CvPageTarget } from "../../documents/page-target";
+import { focusedControl } from "../../focus";
 import {
   findApplicationPdf,
   missingSourceText,
@@ -26,10 +28,6 @@ function readinessReason(context: AssessmentContext): string | null {
   return context.ai === "unavailable"
     ? (context.ai_reason ?? "AI_DISABLED")
     : null;
-}
-
-function outcomeUnknown(status: number): boolean {
-  return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 export type AiRunState = "unavailable" | "running" | "failed" | "idle";
@@ -316,9 +314,10 @@ export function useAiProposal({
       setQuoteNotice(missing);
       return;
     }
+    const opener = focusedControl();
     const cached = pdfCache.current;
     if (cached?.record.id === source.document_id) {
-      setViewer({ ...cached, page });
+      setViewer({ ...cached, page, opener });
       return;
     }
     pdfAbort.current?.abort();
@@ -339,7 +338,7 @@ export function useAiProposal({
         return;
       }
       pdfCache.current = { target: found.target, record: found.record };
-      setViewer({ target: found.target, record: found.record, page });
+      setViewer({ target: found.target, record: found.record, page, opener });
     } catch {
       if (!controller.signal.aborted) {
         setQuoteNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");

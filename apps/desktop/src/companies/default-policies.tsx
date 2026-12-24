@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { IconCheck, IconShieldCheck } from "@tabler/icons-react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -34,9 +34,13 @@ const POLICY_KINDS = [
  * end. The server reuses live ones and creates only the missing kinds.
  */
 export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
-  const [state, setState] = useState<"idle" | "pending" | "done" | "failed">(
-    access.policiesPending ? "failed" : "idle",
+  const failed = useSyncExternalStore(
+    access.subscribe,
+    () => access.policiesPending,
+    () => access.policiesPending,
   );
+  const [running, setRunning] = useState(false);
+  const [made, setMade] = useState(false);
 
   return (
     <section data-cv-screen="" aria-labelledby="default-policies">
@@ -81,7 +85,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
             ))}
           </div>
 
-          {state === "failed" && (
+          {failed && !running && (
             <p
               role="alert"
               className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
@@ -91,7 +95,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
             </p>
           )}
 
-          {state === "done" && (
+          {made && !failed && !running && (
             <p
               role="status"
               className="m-0 flex items-center gap-2 rounded-[var(--radius)] border border-success/35 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
@@ -105,17 +109,16 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
             <Button
               type="button"
               variant="outline"
-              disabled={state === "pending"}
+              disabled={running}
               onClick={() => {
-                setState("pending");
+                setRunning(true);
                 void access.ensureDefaultPolicies().then((ok) => {
-                  setState(ok ? "done" : "failed");
+                  setMade(ok);
+                  setRunning(false);
                 });
               }}
             >
-              {state === "pending"
-                ? "Đang tạo…"
-                : "Tạo hoặc gia hạn chính sách"}
+              {running ? "Đang tạo…" : "Tạo hoặc gia hạn chính sách"}
             </Button>
           </div>
         </CardContent>

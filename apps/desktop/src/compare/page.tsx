@@ -4,6 +4,7 @@ import {
   AssessmentRequestError,
   type AssessmentContext,
 } from "@cv/api-client/assessment";
+import type { ReportRow } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { candidateName } from "../applications/blind";
@@ -14,8 +15,9 @@ import {
   type QuoteViewer,
 } from "../applications/review/quote-pdf";
 import type { CvPageRequest } from "../documents/page-target";
+import { focusedControl } from "../focus";
 import { ReportTable } from "../reports/table";
-import { useReportRows, type ReportRows } from "../reports/use-rows";
+import { useReportRows } from "../reports/use-rows";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
 import { CompareBar, useCompareSelection } from "./selection";
 import { CompareTable, RubricMismatch, type Column } from "./table";
@@ -138,7 +140,7 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
       key.split(",").map((id) => repository.context(id, controller.signal)),
     ).then(
       (contexts) => {
-        setState({ kind: "ready", contexts });
+        if (!controller.signal.aborted) setState({ kind: "ready", contexts });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -165,19 +167,16 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
   };
 }
 
-/** Candidate names from the position's list; a missing list leaves numbered names. */
+/** Candidate names from the position's rows; falls back to numbered names. */
 function columnsOf(
   contexts: AssessmentContext[],
-  rows: ReportRows,
+  rows: readonly ReportRow[],
   blindOn: boolean,
 ): Column[] {
   return contexts.map((context, index) => {
-    const row =
-      rows.kind === "ready"
-        ? rows.rows.find(
-            (item) => item.application_id === context.application_id,
-          )
-        : undefined;
+    const row = rows.find(
+      (item) => item.application_id === context.application_id,
+    );
     return {
       context,
       name: candidateName(
@@ -193,11 +192,13 @@ function columnsOf(
   });
 }
 
-function foreignRows(contexts: AssessmentContext[], rows: ReportRows): boolean {
-  if (rows.kind !== "ready") return false;
+function foreignRows(
+  contexts: AssessmentContext[],
+  rows: readonly ReportRow[],
+): boolean {
   return contexts.some(
     (context) =>
-      !rows.rows.some((row) => row.application_id === context.application_id),
+      !rows.some((row) => row.application_id === context.application_id),
   );
 }
 
@@ -213,6 +214,12 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
     },
     [],
   );
+  useEffect(() => {
+    if (!blindOn) return;
+    pending.current?.abort();
+    setOpening(false);
+    setViewer(null);
+  }, [blindOn]);
   const open = useCallback(
     (applicationId: string, request: CvPageRequest, missing: string) => {
       pending.current?.abort();
@@ -223,6 +230,7 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
         );
         return;
       }
+      const opener = focusedControl();
       const controller = new AbortController();
       pending.current = controller;
       setNotice(null);
@@ -241,6 +249,7 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
               target: found.target,
               record: found.record,
               page: request.page,
+              opener,
             });
           else setNotice(found.message);
         })
@@ -276,7 +285,7 @@ function Comparison({
   applicationIds: string[];
 }) {
   const { state, retry } = useContexts(session, applicationIds);
-  const { state: rows } = useReportRows(session, positionId);
+  const { state: rows, retry: retryRows } = useReportRows(session, positionId);
   const blindOn = useBlindScoring();
   const pdf = usePdfDialog(session, blindOn);
   const title =
@@ -305,17 +314,24 @@ function Comparison({
           Đường dẫn chưa nêu vị trí tuyển dụng. Chọn lại hồ sơ từ danh sách.
         </p>
       )}
-      {positionId && state.kind === "loading" && (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Đang tải bản đánh giá của các hồ sơ…
-        </p>
-      )}
       {positionId && state.kind === "failed" && (
         <Failure message={state.message} retry={retry} />
       )}
+      {positionId && state.kind !== "failed" && rows.kind === "failed" && (
+        <Failure message={rows.message} retry={retryRows} />
+      )}
+      {positionId &&
+        state.kind !== "failed" &&
+        rows.kind !== "failed" &&
+        (state.kind === "loading" || rows.kind === "loading") && (
+          <p role="status" className="m-0 text-sm text-muted-foreground">
+            Đang tải bản đánh giá của các hồ sơ…
+          </p>
+        )}
       {positionId &&
         state.kind === "ready" &&
-        (foreignRows(state.contexts, rows) ? (
+        rows.kind === "ready" &&
+        (foreignRows(state.contexts, rows.rows) ? (
           <p
             role="alert"
             className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-3 text-sm font-medium text-destructive-soft-fg"
@@ -325,13 +341,13 @@ function Comparison({
           </p>
         ) : sameRubric(state.contexts) ? (
           <CompareTable
-            columns={columnsOf(state.contexts, rows, blindOn)}
+            columns={columnsOf(state.contexts, rows.rows, blindOn)}
             pdf={pdf}
           />
         ) : (
           <RubricMismatch
             positionId={positionId}
-            columns={columnsOf(state.contexts, rows, blindOn)}
+            columns={columnsOf(state.contexts, rows.rows, blindOn)}
           />
         ))}
       {pdf.notice && (

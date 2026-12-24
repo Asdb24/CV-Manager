@@ -17,10 +17,10 @@ from cv_api.integrity import (
     IntegritySignals,
     SummaryCache,
     entry,
-    page_texts,
     review_signals,
     summary,
 )
+from cv_api.page_texts import page_texts
 from cv_foundation.database import Transaction
 from cv_foundation.integrity_contracts import IntegritySummary
 from cv_foundation.report_contracts import CSV_COLUMNS, ReportRow
@@ -78,13 +78,13 @@ def test_an_unclassified_long_line_never_shows_its_text() -> None:
     found = review_signals(extraction)
     stuffing = [s for s in found if s.code == "KEYWORD_STUFFING"]
     assert stuffing and all(s.excerpt is None for s in stuffing)
-    # The same extraction without the parser's flag would show it: the flag is what hides it.
-    plain = with_coverage(extraction, omitted_assertion_lines=0, assertion_limit_reached=False)
-    shown = [s for s in review_signals(plain) if s.code == "KEYWORD_STUFFING"]
+    # Without the lines the parser never checked, the excerpt would show it.
+    plain = integrity.signals(extraction.pages, extraction.assertions)
+    shown = [s for s in plain if s.code == "KEYWORD_STUFFING"]
     assert any(s.excerpt is not None and "Địa chỉ" in s.excerpt for s in shown)
     # Hiding changes the excerpt only, never which signals there are.
     assert [(s.code, s.page, s.detail) for s in found] == [
-        (s.code, s.page, s.detail) for s in review_signals(plain)
+        (s.code, s.page, s.detail) for s in plain
     ]
 
 

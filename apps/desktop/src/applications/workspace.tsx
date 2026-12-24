@@ -13,11 +13,13 @@ import {
   staffAuthorityKey,
   type StaffAccess,
 } from "@cv/api-client/company";
+import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import { CandidateReadSlot } from "../candidates/lifecycle";
+import { useUnsavedDraft } from "../unsaved-guard";
 import {
   applicationCommands,
   currentApplicationCommand,
@@ -45,6 +47,7 @@ export function ApplicationsWorkspace({
   blocked: boolean;
   onOpenCandidate: (id: string) => void;
 }) {
+  const unsaved = useUnsavedDraft();
   const authority = staffAuthorityKey(session);
   const canRead =
     !blocked &&
@@ -261,7 +264,8 @@ export function ApplicationsWorkspace({
     }
     const result = await operation.completion;
     const finished = currentView();
-    if (watched.current === operation) watched.current = null;
+    const stillWatching = watched.current === operation;
+    if (stillWatching) watched.current = null;
     if (
       !alive.current ||
       applicationCommands.current(session) !== operation ||
@@ -272,8 +276,10 @@ export function ApplicationsWorkspace({
       finished.candidate.id !== operation.candidateId ||
       finished.candidate.scope_id !== operation.scopeId ||
       finished.candidate.privacy_epoch !== operation.privacyEpoch
-    )
+    ) {
+      if (alive.current && stillWatching) setWorking(false);
       return;
+    }
     setWorking(false);
     if (result.ok) {
       applicationCommands.complete(session, operation.candidateId, operation);
@@ -291,12 +297,7 @@ export function ApplicationsWorkspace({
       return;
     }
     const error = applicationFailure(result.error);
-    if (
-      error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 408 ||
-      error.status === 429
-    ) {
+    if (outcomeUnknown(error.status)) {
       operation.completion = null;
       setCommand(operation);
       setFailure(error);
@@ -310,16 +311,17 @@ export function ApplicationsWorkspace({
   useEffect(() => {
     const previous = currentApplicationCommand(session, candidate);
     setCommand(previous);
-    if (!canRead) {
-      setWorking(false);
+    if (
+      canRead &&
+      canWrite &&
+      previous?.candidateId === candidate.id &&
+      previous.completion
+    ) {
+      if (watched.current === previous) setWorking(true);
+      else void observe(previous);
       return;
     }
-    if (
-      previous?.candidateId === candidate.id &&
-      previous.completion &&
-      canWrite
-    )
-      void observe(previous);
+    setWorking(false);
   }, [
     session,
     authority,
@@ -387,7 +389,7 @@ export function ApplicationsWorkspace({
     void observe(previous);
   }
 
-  function select(id: string) {
+  function performSelect(id: string) {
     const unchangedSelection = current.current.selected === id;
     current.current.selected = id;
     detailReads.clear();
@@ -398,6 +400,12 @@ export function ApplicationsWorkspace({
     if (unchangedSelection) setRefresh((value) => value + 1);
     setFailure(null);
     setSuccess("");
+  }
+
+  function select(id: string) {
+    unsaved.confirmLeave(() => {
+      performSelect(id);
+    });
   }
 
   function reload() {
@@ -490,7 +498,9 @@ export function ApplicationsWorkspace({
             variant="outline"
             size="sm"
             disabled={working || loadingList}
-            onClick={reload}
+            onClick={() => {
+              unsaved.confirmLeave(reload);
+            }}
           >
             <IconRefresh className="size-4" aria-hidden="true" />
             Tải lại ứng tuyển

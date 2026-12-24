@@ -11,10 +11,12 @@ export function CandidateDialog({
   title,
   children,
   onClose,
+  pending = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  pending?: boolean | undefined;
 }) {
   const opener = useRef(
     typeof document === "undefined" ? null : document.activeElement,
@@ -23,13 +25,16 @@ export function CandidateDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !pending) onClose();
       }}
     >
       <DialogContent
         data-cv-screen=""
         showCloseButton={false}
         className="candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
+        onEscapeKeyDown={(event) => {
+          if (pending) event.preventDefault();
+        }}
         // A click beside the form must not drop what was typed; Esc and Hủy still close.
         onInteractOutside={(event) => {
           event.preventDefault();

@@ -109,6 +109,23 @@ test("CV text hides the candidate's name in any case or spacing, whole words onl
     withoutName("Lê Thị (hư cấu) viết", "Lê Thị (hư cấu)"),
     `${HIDDEN} viết`,
   );
+  // Also written without its marks; a name of one word is then an ordinary word.
+  assert.equal(
+    withoutName("NGUYEN VAN AN, Nguyen Van Anh 🙂 Nguyen Van An", name),
+    `${HIDDEN}, Nguyen Van Anh 🙂 ${HIDDEN}`,
+  );
+  assert.equal(withoutName("Đỗ, do đó", "Đỗ"), `${HIDDEN}, do đó`);
+  // Words that only look like the name without their marks are not the name; the place of the
+  // tone is no difference, nor are the marks when the name is recorded without them.
+  for (const [recorded, line, shown] of [
+    ["Trương Phong", "Trưởng phòng kinh doanh", "Trưởng phòng kinh doanh"],
+    ["Lê Tân", "Lễ tân khách sạn", "Lễ tân khách sạn"],
+    ["Lê Thị Thuý Hoà", "LÊ THỊ THÚY HÒA ký", `${HIDDEN} ký`],
+    ["Lê Thị Thuý Hoà", "Le Thi Thuy Hoa ký", `${HIDDEN} ký`],
+    ["Le Thi Thuy Hoa", "Lê Thị Thuý Hoà ký", `${HIDDEN} ký`],
+    [name, "CV_Nguyễn Văn An_Kế toán", `CV_${HIDDEN}_Kế toán`],
+  ])
+    assert.equal(withoutName(line, recorded), shown);
   // A redacted quote still marks its place in the blind text.
   const page = `${HIDDEN} dẫn dắt dự án`;
   assert.ok(
@@ -127,4 +144,31 @@ test("a name recorded with a note in brackets is hidden without it too", () => {
     ),
     `${HIDDEN} và ${HIDDEN}`,
   );
+});
+
+test("decomposed Vietnamese diacritics (NFD) still redact names and highlight quotes", () => {
+  const { withoutName, HIDDEN } = blind;
+  const nfcName = "Nguyễn Văn An";
+  const nfdName = nfcName.normalize("NFD");
+  assert.equal(
+    withoutName(`Dự án do ${nfdName} dẫn dắt.`, nfcName),
+    `Dự án do ${HIDDEN} dẫn dắt.`,
+  );
+  assert.equal(
+    withoutName(`Dự án do ${nfcName} dẫn dắt.`, nfdName),
+    `Dự án do ${HIDDEN} dẫn dắt.`,
+  );
+  // A combining mark attached to the last letter is part of a different word.
+  assert.equal(
+    withoutName("Nguyễn Văn A\u0301", "Nguyễn Văn A"),
+    "Nguyễn Văn Á",
+  );
+  // Quote highlighting matches NFC quote inside NFD text while keeping original text intact.
+  const nfdLine = "Kế toán tổng hợp, Công ty Mẫu C".normalize("NFD");
+  const nfdPage = `${MARKER}\n${nfdLine}`;
+  const pieces = blindPieces(nfdPage, MARKER, "Kế toán tổng hợp");
+  assert.equal(pieces.map((piece) => piece.text).join(""), nfdPage);
+  const quoted = pieces.filter((piece) => piece.kind === "quote");
+  assert.equal(quoted.length, 1);
+  assert.equal(quoted[0].text.normalize("NFC"), "Kế toán tổng hợp");
 });

@@ -189,6 +189,10 @@ switch (task) {
     run(process.execPath, ["tests/ui-people-screens.mjs"]);
     run(process.execPath, ["tests/ui-settings-screens.mjs"]);
     run(process.execPath, ["tests/ui-positions-screens.mjs"]);
+    run(process.execPath, ["tests/ui-input-limits.mjs"]);
+    run(process.execPath, ["tests/ui-rescore-queue.mjs"]);
+    run(process.execPath, ["tests/ui-command-retry.mjs"]);
+    run(process.execPath, ["tests/request-retry.mjs"]);
     run(process.execPath, ["scripts/clients.mjs", "check"]);
     break;
   case "auth:check":
@@ -346,15 +350,7 @@ switch (task) {
     appEnvironment("desktop");
     js(
       "@playwright/test/cli.js",
-      [
-        "test",
-        "-c",
-        task === "verify:ui"
-          ? "tests/ui/playwright.config.ts"
-          : task === "verify:ui:dev"
-            ? "tests/ui/playwright.dev.config.ts"
-            : "tests/ui/playwright.audit.config.ts",
-      ],
+      ["test", "-c", "tests/ui/playwright.audit.config.ts"],
       root,
       appEnvironment("web"),
     );

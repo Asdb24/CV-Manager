@@ -106,10 +106,10 @@ from cv_worker.local_ai.ai1 import (
     validated_quotes,
     with_repair,
 )
-from cv_worker.local_ai.ai2 import SYSTEMONE_PATH, ai2_request
+from cv_worker.local_ai.ai2 import ai2_request
 from cv_worker.local_ai.backends import gpu_backends
 from cv_worker.local_ai.citations import Span, redact_pages
-from cv_worker.local_ai.devices import Provenance
+from cv_worker.local_ai.devices import SYSTEMONE_PATH, Provenance
 from cv_worker.local_ai.manifest import VerificationState, check, load_manifest
 from cv_worker.local_ai.pipeline import Outcome, evaluate, evaluate_batch
 from cv_worker.local_ai.qualification import prompt_digests

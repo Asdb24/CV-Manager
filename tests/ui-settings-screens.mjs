@@ -131,6 +131,8 @@ const TEST_CONFIG = {
 
 const { SettingsSection } =
   await import("../apps/desktop/src/settings/shell-settings.tsx");
+const { DefaultPoliciesPanel } =
+  await import("../apps/desktop/src/companies/default-policies.tsx");
 const { ModelsPanel } =
   await import("../apps/desktop/src/settings/models-panel.tsx");
 const { BackupPanel } =
@@ -188,7 +190,11 @@ function makeSession(overrides = {}) {
   return { session, identity };
 }
 
-function makeAccess({ identityOverrides = {}, message = "" } = {}) {
+function makeAccess({
+  identityOverrides = {},
+  message = "",
+  policiesPending = false,
+} = {}) {
   const { session, identity } = makeSession(identityOverrides);
   const snapshot = Object.freeze({
     state: "active",
@@ -199,7 +205,7 @@ function makeAccess({ identityOverrides = {}, message = "" } = {}) {
   return {
     configuration: TEST_CONFIG,
     session,
-    policiesPending: false,
+    policiesPending,
     passwordLimits: null,
     snapshot: () => snapshot,
     subscribe: () => noop,
@@ -318,6 +324,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
               {
                 folder: "E:\\Sao lưu cũ\\cv-backup-20250101-080000",
                 created: "2025-01-01T08:00:00Z",
+                present: false,
                 reachable: false,
                 root: "E:\\",
               },
@@ -651,7 +658,7 @@ test("Support and Announcements views and dialogs preserve data-cv-screen, respo
         viewerUserId: "u-staff",
         activeThreadId: null,
         activePartnerLoginName: null,
-        activeThreadIsActive: true,
+        activeThreadStatus: "active",
         blocked: false,
         threads: { status: "idle", items: [] },
         messages: {
@@ -679,7 +686,7 @@ test("Support and Announcements views and dialogs preserve data-cv-screen, respo
       viewerUserId: "u-admin",
       activeThreadId: "u-staff",
       activePartnerLoginName: "recruiter.one",
-      activeThreadIsActive: true,
+      activeThreadStatus: "active",
       blocked: false,
       mobileShowList: false,
       threads: { status: "ready", items: [sampleThread] },
@@ -1014,4 +1021,484 @@ test("Wave 4b AST invariants: <= 700 lines, portals, focus return, no legacy CSS
     false,
     "first-run-models.tsx must not wrap migrated ModelsPanel in data-cv-legacy",
   );
+});
+
+test("FirstRunSetup enforces login format and 64-char limit", async () => {
+  const { FirstRunSetup } = loadTsxModule(
+    "apps/desktop/src/companies/setup.tsx",
+  );
+  const { SETUP_MESSAGES } = loadTsxModule(
+    "apps/desktop/src/companies/access.ts",
+  );
+  assert.match(SETUP_MESSAGES.INPUT_INVALID, /1 đến 64 ký tự/u);
+  assert.match(
+    SETUP_MESSAGES.INPUT_INVALID,
+    /bắt đầu bằng chữ thường không dấu hoặc số/u,
+  );
+
+  const view = mount(FirstRunSetup, {
+    access: { setup: async () => true },
+    snapshot: { state: "setup", message: "", pending: false },
+  });
+  try {
+    const initialInputs = view.findAll((n) => n.type === "input");
+    assert.equal(initialInputs.length, 4);
+    assert.equal(initialInputs[1].props.maxLength, 64);
+    assert.match(
+      view.text(),
+      /Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số/u,
+    );
+
+    initialInputs[0].props.onChange({ target: { value: "Cơ quan thử" } });
+    initialInputs[2].props.onChange({
+      target: { value: "mật-khẩu-đủ-dài-15-ký-tự" },
+    });
+    initialInputs[3].props.onChange({
+      target: { value: "mật-khẩu-đủ-dài-15-ký-tự" },
+    });
+    await view.flush();
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.flush();
+
+    for (const bad of ["_quantri", ".admin", "-admin", "a".repeat(65)]) {
+      const loginInput = view.findAll((n) => n.type === "input")[1];
+      loginInput.props.onChange({ target: { value: bad } });
+      await view.flush();
+      const submit = view.find(
+        (n) => n.type === "button" && n.props.type === "submit",
+      );
+      assert.equal(submit.props.disabled, true, `submit disabled for ${bad}`);
+      assert.match(view.text(), /tên đăng nhập hợp lệ/u);
+      view.findAll((n) => n.type === "input")[1].props.onBlur();
+      await view.flush();
+      assert.equal(
+        view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
+        true,
+        `aria-invalid true after blur for ${bad}`,
+      );
+    }
+
+    for (const good of ["quantri", "0admin", "a.b_c-1", "a".repeat(64)]) {
+      const loginInput = view.findAll((n) => n.type === "input")[1];
+      loginInput.props.onChange({ target: { value: good } });
+      await view.flush();
+      const submit = view.find(
+        (n) => n.type === "button" && n.props.type === "submit",
+      );
+      assert.equal(submit.props.disabled, false, `submit enabled for ${good}`);
+      assert.equal(
+        view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
+        false,
+        `aria-invalid false for ${good}`,
+      );
+    }
+  } finally {
+    view.unmount();
+  }
+});
+
+test("DefaultPoliciesPanel syncs live with policiesPending", async () => {
+  // SSR preserves pending vs idle alert behavior.
+  const pendingAccess = makeAccess({ policiesPending: true });
+  const pendingHtml = render(
+    h(DefaultPoliciesPanel, { access: pendingAccess }),
+  );
+  assert.ok(pendingHtml.includes("Chưa tạo được chính sách mặc định"));
+  const idleAccess = makeAccess({ policiesPending: false });
+  const idleHtml = render(h(DefaultPoliciesPanel, { access: idleAccess }));
+  assert.equal(idleHtml.includes("Chưa tạo được chính sách mặc định"), false);
+
+  const { DefaultPoliciesPanel: MountedDefaultPoliciesPanel } = loadTsxModule(
+    "apps/desktop/src/companies/default-policies.tsx",
+  );
+  const listeners = new Set();
+  let ensureResult = true;
+  const { session } = makeSession();
+  const liveAccess = {
+    policiesPending: false,
+    session,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    notify() {
+      for (const listener of [...listeners]) listener();
+    },
+    async ensureDefaultPolicies() {
+      return ensureResult;
+    },
+  };
+
+  const readyText = "Chính sách mặc định đã sẵn sàng.";
+  const view = mount(MountedDefaultPoliciesPanel, { access: liveAccess });
+  try {
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // Background failure while Settings is open shows the alert immediately.
+    liveAccess.policiesPending = true;
+    liveAccess.notify();
+    await view.flush();
+    const alertAfterFail = view.find((n) => n.props.role === "alert");
+    assert.ok(alertAfterFail);
+    assert.match(alertAfterFail.text(), /Chưa tạo được chính sách mặc định/u);
+
+    // Clearing policiesPending removes the alert immediately.
+    liveAccess.policiesPending = false;
+    liveAccess.notify();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+
+    // A later background failure clears stale "done" status and shows the alert.
+    const actionBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tạo hoặc gia hạn chính sách",
+    );
+    assert.ok(actionBtn);
+    actionBtn.props.onClick();
+    await view.waitFor(() => view.text().includes(readyText));
+    liveAccess.policiesPending = true;
+    liveAccess.notify();
+    await view.flush();
+    assert.ok(view.find((n) => n.props.role === "alert"));
+    assert.equal(view.text().includes(readyText), false);
+
+    // A retry that fails keeps the alert and never says the policies are ready.
+    ensureResult = false;
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Tạo hoặc gia hạn chính sách",
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "alert") !== null,
+    );
+    assert.equal(view.text().includes(readyText), false);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("ModelsPanel ignores late listen and listenScan events after unmount", async () => {
+  const { ModelsPanel: MountedModelsPanel } = loadTsxModule(
+    "apps/desktop/src/settings/models-panel.tsx",
+  );
+  const { markFoundImport, withKnownDamage } = loadTsxModule(
+    "apps/desktop/src/settings/models.ts",
+  );
+
+  const makeModel = (overrides = {}) => ({
+    role: "ai1",
+    file: "Qwen3.5-4B-Q4_K_M.gguf",
+    bytes: 2_740_937_888,
+    repo: "unsloth/Qwen3.5-4B-GGUF",
+    revision: "e87f1764",
+    license: "Apache-2.0",
+    state: "missing",
+    partial_bytes: 0,
+    ...overrides,
+  });
+
+  const makeStatus = (overrides = {}) => ({
+    folder: "C:\\data\\models",
+    busy: false,
+    models: [
+      makeModel({ role: "ai1", state: "missing" }),
+      makeModel({
+        role: "ai2",
+        file: "d1-3B-Q8_0.gguf",
+        bytes: 2_874_781_280,
+        repo: "LiquidAI/d1-3B-GGUF",
+        revision: "bb1e436e",
+        license: "lfm1.0",
+        state: "missing",
+      }),
+    ],
+    ...overrides,
+  });
+
+  const resetModels = () => {
+    withKnownDamage({ folder: "", models: [] }, true);
+    markFoundImport(false);
+  };
+
+  // Scenario 1: mounted panel processes live progress/done events, then ignores late events after unmount.
+  resetModels();
+  const captured = new Map();
+  let statusCalls = 0;
+  let currentStatus = makeStatus({ busy: true, progress: null });
+  const onStateCalls = [];
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") {
+          statusCalls += 1;
+          return currentStatus;
+        }
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        // Retain the handler even after unlisten() to simulate a late IPC event already in flight.
+        captured.set(name, handler);
+        return () => {};
+      },
+    },
+  };
+
+  const view = mount(MountedModelsPanel, {
+    onState: (next) => {
+      onStateCalls.push(next);
+    },
+  });
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    assert.equal(statusCalls, 1);
+
+    // While mounted, listen progress and done callbacks update the UI normally.
+    captured.get("models-progress")({
+      payload: { file: "Qwen3.5-4B-Q4_K_M.gguf", done: 1, total: 4 },
+    });
+    await view.waitFor(() => view.text().includes("25%"));
+    assert.match(view.text(), /Đang nhận tệp Qwen3\.5-4B-Q4_K_M\.gguf…/u);
+
+    currentStatus = makeStatus({ busy: false });
+    captured.get("models-done")({
+      payload: { ok: true, code: null, result: currentStatus },
+    });
+    await view.waitFor(() => view.text().includes("còn thiếu 2"));
+
+    // While mounted, listenScan progress and done callbacks update the UI normally.
+    const scanBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Quét máy tìm mô hình",
+    );
+    assert.ok(scanBtn);
+    scanBtn.props.onClick();
+    await view.waitFor(() => view.text().includes("Đang quét các ổ đĩa…"));
+
+    captured.get("models-scan-progress")({
+      payload: { place: "D:\\", folders: 12, found: 0 },
+    });
+    await view.waitFor(() => view.text().includes("Đang quét ổ D:…"));
+
+    captured.get("models-scan-done")({
+      payload: { ok: true, code: null, result: { found: [], folders: 12 } },
+    });
+    await view.waitFor(() =>
+      view.text().includes("Không thấy mô hình nào trên các ổ đĩa của máy."),
+    );
+
+    // Seed knownDamage so an unguarded late models-done with a newer modified_ns would clear it.
+    withKnownDamage(
+      makeStatus({
+        models: [
+          makeModel({
+            role: "ai1",
+            file: "a.gguf",
+            state: "damaged",
+            modified_ns: "100",
+          }),
+        ],
+      }),
+      true,
+    );
+
+    view.unmount();
+    onStateCalls.length = 0;
+    const statusCallsBefore = statusCalls;
+
+    // Emit late events for all 4 listeners after unmount.
+    captured.get("models-progress")({
+      payload: { file: "late.gguf", done: 3, total: 4 },
+    });
+    captured.get("models-done")({
+      payload: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+
+    let donePayloadRead = false;
+    captured.get("models-done")({
+      payload: {
+        get ok() {
+          donePayloadRead = true;
+          return true;
+        },
+        get code() {
+          donePayloadRead = true;
+          return null;
+        },
+        get result() {
+          donePayloadRead = true;
+          return makeStatus({
+            models: [
+              makeModel({
+                role: "ai1",
+                file: "a.gguf",
+                state: "ready",
+                modified_ns: "200",
+              }),
+            ],
+          });
+        },
+      },
+    });
+
+    captured.get("models-scan-progress")({
+      payload: { place: "E:\\", folders: 5, found: 1 },
+    });
+
+    let scanDonePayloadRead = false;
+    captured.get("models-scan-done")({
+      payload: {
+        get ok() {
+          scanDonePayloadRead = true;
+          return true;
+        },
+        get code() {
+          scanDonePayloadRead = true;
+          return null;
+        },
+        get result() {
+          scanDonePayloadRead = true;
+          return {
+            found: [{ role: "ai1", path: "E:\\a.gguf" }],
+            folders: 5,
+          };
+        },
+      },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(statusCalls, statusCallsBefore);
+    assert.equal(donePayloadRead, false);
+    assert.equal(scanDonePayloadRead, false);
+    assert.deepEqual(onStateCalls, []);
+    assert.equal(
+      withKnownDamage(
+        makeStatus({
+          models: [
+            makeModel({
+              role: "ai1",
+              file: "a.gguf",
+              state: "ready",
+              modified_ns: "100",
+            }),
+          ],
+        }),
+        false,
+      ).models[0].state,
+      "damaged",
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+    resetModels();
+  }
+
+  // Scenario 2: panel unmounts while event.listen promises are still pending.
+  resetModels();
+  const pendingListeners = [];
+  const pendingCaptured = new Map();
+  let pendingStatusCalls = 0;
+  let unlistens = 0;
+  const pendingStateCalls = [];
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") {
+          pendingStatusCalls += 1;
+          return makeStatus();
+        }
+        return null;
+      },
+    },
+    event: {
+      listen: (name, handler) =>
+        new Promise((resolve) => {
+          pendingCaptured.set(name, handler);
+          pendingListeners.push(() => {
+            resolve(() => {
+              unlistens += 1;
+            });
+          });
+        }),
+    },
+  };
+
+  const pendingView = mount(MountedModelsPanel, {
+    onState: (next) => {
+      pendingStateCalls.push(next);
+    },
+  });
+  try {
+    assert.equal(pendingCaptured.size, 4);
+    pendingView.unmount();
+    pendingStateCalls.length = 0;
+
+    let earlyDoneRead = false;
+    let earlyScanDoneRead = false;
+    pendingCaptured.get("models-progress")({
+      payload: { file: "a.gguf", done: 1, total: 2 },
+    });
+    pendingCaptured.get("models-done")({
+      payload: { ok: false, code: "MODEL_DOWNLOAD_FAILED", result: null },
+    });
+    pendingCaptured.get("models-done")({
+      payload: {
+        get ok() {
+          earlyDoneRead = true;
+          return true;
+        },
+        get code() {
+          earlyDoneRead = true;
+          return null;
+        },
+        get result() {
+          earlyDoneRead = true;
+          return null;
+        },
+      },
+    });
+    pendingCaptured.get("models-scan-progress")({
+      payload: { place: "D:\\", folders: 1, found: 0 },
+    });
+    pendingCaptured.get("models-scan-done")({
+      payload: {
+        get ok() {
+          earlyScanDoneRead = true;
+          return true;
+        },
+        get code() {
+          earlyScanDoneRead = true;
+          return null;
+        },
+        get result() {
+          earlyScanDoneRead = true;
+          return { found: [], folders: 1 };
+        },
+      },
+    });
+
+    for (const resolveListen of pendingListeners) resolveListen();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(unlistens, 4);
+    assert.equal(pendingStatusCalls, 0);
+    assert.equal(earlyDoneRead, false);
+    assert.equal(earlyScanDoneRead, false);
+    assert.deepEqual(pendingStateCalls, []);
+  } finally {
+    pendingView.unmount();
+    delete globalThis.__TAURI__;
+    resetModels();
+  }
 });

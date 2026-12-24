@@ -18,15 +18,16 @@ from pydantic import BeforeValidator, Field, StrictStr, model_validator
 
 from cv_foundation.ai_proposal_contracts import AiJobState
 from cv_foundation.application_contracts import ApplicationStage
+from cv_foundation.rubric_contracts import EXACT_TOTAL_CHARACTERS, MandatoryState, Outcome
 from cv_foundation.settings import ClosedModel
 
-Recommendation = Literal["tot", "xem_xet", "loai", "pending"]
-MandatoryState = Literal["pass", "fail", "unknown", "not_required"]
 ReportSort = Literal["total_desc", "total_asc"]
 ScoreGroup = Literal["scored", "insufficient"]
 Count = Annotated[int, Field(strict=True, ge=0)]
 # The exact total of the last row on a page, as the server printed it.
-CursorTotal = Annotated[StrictStr, Field(pattern=r"^[0-9]+(\.[0-9]+)?$", max_length=64)]
+CursorTotal = Annotated[
+    StrictStr, Field(pattern=r"^[0-9]+(\.[0-9]+)?$", max_length=EXACT_TOTAL_CHARACTERS)
+]
 
 
 def query_integer(value: object) -> object:
@@ -144,7 +145,7 @@ class ReportAssessment(ClosedModel):
     revision: int
     total: str | None
     exact_total: str | None
-    recommendation: Recommendation
+    recommendation: Outcome
     mandatory: MandatoryState
     rubric_version: int | None
     assessed_at: datetime

@@ -88,6 +88,7 @@ export function BlindPane({
   aiSource,
   clearQuote,
   actions,
+  onDocument,
 }: {
   session: MemorySessionState;
   applicationId: string;
@@ -102,16 +103,24 @@ export function BlindPane({
   aiSource: { documentId: string; version: number } | null;
   clearQuote: () => void;
   actions?: ReactNode;
+  /** Reports which CV document this pane currently renders (null when unavailable/failed). */
+  onDocument?: ((documentId: string | null) => void) | undefined;
 }) {
   const [state, setState] = useState<BlindState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const pages = useRef<HTMLDivElement>(null);
   const placed = useRef<string | null>(null);
+  const shownFor = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    setState((previous) =>
-      previous.kind === "ready" ? previous : { kind: "loading" },
-    );
+    if (shownFor.current !== applicationId) {
+      shownFor.current = applicationId;
+      setState({ kind: "loading" });
+    } else {
+      setState((previous) =>
+        previous.kind === "ready" ? previous : { kind: "loading" },
+      );
+    }
     getBlindPages(session, applicationId, controller.signal).then(
       (report) => {
         if (!controller.signal.aborted) setState({ kind: "ready", report });
@@ -129,6 +138,14 @@ export function BlindPane({
       controller.abort();
     };
   }, [session, applicationId, refreshKey, attempt]);
+  useEffect(() => {
+    if (state.kind === "loading") return;
+    onDocument?.(
+      state.kind === "ready" && state.report.state === "ready"
+        ? state.report.document_id
+        : null,
+    );
+  }, [state, onDocument]);
   const retry = useCallback(() => {
     setAttempt((value) => value + 1);
   }, []);

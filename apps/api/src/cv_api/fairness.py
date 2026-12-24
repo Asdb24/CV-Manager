@@ -16,15 +16,16 @@ reading a running check, also after its dialog closes. A check never scores anyt
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
 from cv_foundation.ai_proposal_contracts import AiProposalDraft
-from cv_foundation.database import SCHEMA_REVISION, PersistenceError, Transaction
+from cv_foundation.database import Transaction
 from cv_foundation.fairness_contracts import (
+    LINE_MAX_CHARACTERS,
     FairnessCheck,
     FairnessCheckRequest,
     FairnessDifference,
@@ -46,13 +47,13 @@ from cv_api.ai_assessments import (
     TASK_BUSY,
     AiAssessments,
     EvaluationTask,
+    candidate_name,
     evaluation_input,
     redacted_pages,
 )
-from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 from cv_api.integrity import ERRORS as INTEGRITY_ERRORS
-from cv_api.integrity import IntegrityError, IntegritySignals, page_texts
+from cv_api.integrity import IntegrityError, IntegritySignals
+from cv_api.page_texts import page_texts
 
 HISTORY_LIMIT = 20
 
@@ -84,18 +85,30 @@ class _Compared:
     rubric_definition_id: UUID
     rubric_version: int
     titles: dict[str, str]
-    swaps: tuple[fairness.Swap, ...]
-    comparison: fairness.Comparison
+    swaps: tuple[FairnessSwap, ...]
+    differences: tuple[FairnessDifference, ...]
+    differences_omitted: int
     same_input: bool
 
 
 @dataclass(frozen=True)
+class _Version:
+    """One of the two CVs the AI would be given, and the name of its candidate."""
+
+    extraction: Extraction
+    name: str | None
+
+    def source(self) -> dict[str, Any]:
+        return {"extraction": self.extraction.model_dump(mode="json"), "reviews": []}
+
+
+@dataclass(frozen=True)
 class _Read:
-    """A comparison with the two extractions the AI would be given."""
+    """A comparison with the two versions the AI would be given."""
 
     compared: _Compared
-    original: Extraction
-    twin: Extraction
+    original: _Version
+    twin: _Version
 
 
 @dataclass(frozen=True)
@@ -122,9 +135,14 @@ def _reparsed(extraction: Extraction, texts: list[str]) -> Extraction:
     return normalize_pdf_pages(pages, content_digest="0" * 64)
 
 
-def _ai_reads(extraction: Extraction) -> list[str] | None:
-    redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")})
+def _ai_reads(version: _Version) -> list[str] | None:
+    redacted = redacted_pages(version.source(), version.name)
     return None if isinstance(redacted, str) else as_ai1_reads(redacted[2])
+
+
+def _shown(value: str) -> str:
+    """A swapped value as a check shows it: the CV line it comes from can be longer."""
+    return value[:LINE_MAX_CHARACTERS]
 
 
 def compare(source: Mapping[str, Any], known_name: str | None) -> _Read | None:
@@ -140,11 +158,17 @@ def compare(source: Mapping[str, Any], known_name: str | None) -> _Read | None:
         return None
     texts = page_texts(stored)
     twin = fairness.twin(texts, known_name)
-    original = _reparsed(stored, texts)
-    twinned = _reparsed(stored, twin.pages)
+    # Built here, before the check is recorded: what is recorded can always be shown.
+    swaps = tuple(
+        FairnessSwap(kind=swap.kind, original=_shown(swap.original), twin=_shown(swap.twin))
+        for swap in twin.swaps
+    )
+    original = _Version(_reparsed(stored, texts), known_name)
+    twinned = _Version(_reparsed(stored, twin.pages), twin.name)
     original_reads, twin_reads = _ai_reads(original), _ai_reads(twinned)
     if original_reads is None or twin_reads is None:
         return None
+    comparison = fairness.differences(original_reads, twin_reads)
     return _Read(
         compared=_Compared(
             document_id=UUID(str(source["document_id"])),
@@ -152,8 +176,12 @@ def compare(source: Mapping[str, Any], known_name: str | None) -> _Read | None:
             rubric_definition_id=UUID(str(source["rubric_definition_id"])),
             rubric_version=int(source["rubric_version"]),
             titles={criterion.key: criterion.title for criterion in definition.criteria},
-            swaps=tuple(twin.swaps),
-            comparison=fairness.differences(original_reads, twin_reads),
+            swaps=swaps,
+            differences=tuple(
+                FairnessDifference(page=d.page, original=d.original, twin=d.twin)
+                for d in comparison.differences
+            ),
+            differences_omitted=comparison.omitted,
             same_input=original_reads == twin_reads,
         ),
         original=original,
@@ -184,42 +212,26 @@ def levels(compared: _Compared, outcomes: object) -> list[FairnessLevel] | str:
 
 class FairnessChecks:
     def __init__(self, signals: IntegritySignals, ai: AiAssessments) -> None:
-        self.authentication: Authentication = signals.authentication
+        self.signals = signals
+        self.value = signals.value
         self.definition = signals.definition
         self.ai = ai
 
-    @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
-        try:
-            with self.authentication.staff(proof) as tx:
-                if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
-                    raise IntegrityError(
-                        "DATABASE_MIGRATIONS_REQUIRED",
-                        503,
-                        "Cần hoàn tất migration trước khi dùng API.",
-                    )
-                yield tx
-        except PersistenceError as error:
-            if session_lost(error):
-                raise IntegrityError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = str(error)
-            if code in ERRORS:
-                status, message = ERRORS[code]
-                raise IntegrityError(code, status, message) from None
-            status, public = classify(error)
-            raise IntegrityError(public, status, STATUS_MESSAGES[status]) from None
-
-    @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
-        row = tx.execute(statement, parameters).fetchone()
-        if row is None or row[0] is None:
-            raise IntegrityError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
-        return row[0]
+    def transaction(self, proof: str) -> AbstractContextManager[Transaction]:
+        return self.signals.transaction(proof, ERRORS)
 
     def _writer(self, tx: Transaction) -> UUID:
         return UUID(
             str(self.value(tx, "SELECT cv.staff_require_v2(%s)", ("candidate.write",))["user_id"])
         )
+
+    def _source(self, tx: Transaction, application: UUID) -> dict[str, Any]:
+        """What the check reads, refused unless this person may see it now (consent, visibility,
+        an approved pin)."""
+        source: dict[str, Any] = self.value(
+            tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
+        )
+        return source
 
     def _record(
         self,
@@ -235,7 +247,7 @@ class FairnessChecks:
             "rubric_definition_id": str(compared.rubric_definition_id),
             "document_id": str(compared.document_id),
             "swaps": len(compared.swaps),
-            "differences": len(compared.comparison.differences) + compared.comparison.omitted,
+            "differences": len(compared.differences) + compared.differences_omitted,
             "ai_state": "failed" if code else "completed" if found is not None else "not_run",
             "ai_code": code,
             "levels": None
@@ -274,16 +286,10 @@ class FairnessChecks:
                 "document_id": compared.document_id if compared else None,
                 "version_number": compared.version_number if compared else None,
                 "rubric_version": compared.rubric_version if compared else None,
-                "swaps": [
-                    FairnessSwap(kind=s.kind, original=s.original, twin=s.twin)
-                    for s in (compared.swaps if compared else ())
-                ],
+                "swaps": list(compared.swaps) if compared else [],
                 "same_input": compared.same_input if compared else True,
-                "differences": [
-                    FairnessDifference(page=d.page, original=d.original, twin=d.twin)
-                    for d in (compared.comparison.differences if compared else [])
-                ],
-                "differences_omitted": compared.comparison.omitted if compared else 0,
+                "differences": list(compared.differences) if compared else [],
+                "differences_omitted": compared.differences_omitted if compared else 0,
                 "levels": found,
                 "ai_code": code,
                 "message": message,
@@ -294,15 +300,12 @@ class FairnessChecks:
     def create(self, proof: str, application: UUID, body: FairnessCheckRequest) -> FairnessCheck:
         with self.transaction(proof) as tx:
             owner = self._writer(tx)
-            source = self.value(
-                tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
-            )
+            source = self._source(tx, application)
             name: str | None = None
             if source.get("extraction") is not None:
-                row = self.value(tx, "SELECT cv.application_get_v1(%s)", (application,))
-                candidate = self.value(tx, "SELECT cv.candidate_get_v2(%s)", (row["candidate_id"],))
-                name = candidate.get("display_name")
-            read = compare(source, name)
+                name = candidate_name(self.value, tx, application)
+        # Reading both versions takes seconds for a long CV: no transaction is open meanwhile.
+        read = compare(source, name)
         if read is None:
             return self._view(application, "unavailable", None)
         compared = read.compared
@@ -315,10 +318,8 @@ class FairnessChecks:
         if reason is not None or runner is None:
             raise IntegrityError("FAIRNESS_AI_UNAVAILABLE", *AI_UNAVAILABLE)
         inputs = []
-        for extraction in (read.original, read.twin):
-            built = evaluation_input(
-                {**source, "extraction": extraction.model_dump(mode="json"), "reviews": []}
-            )
+        for version in (read.original, read.twin):
+            built = evaluation_input({**source, **version.source()}, version.name)
             if isinstance(built, str):
                 record = self._record(proof, application, uuid4(), compared, None, built)
                 return self._view(
@@ -330,6 +331,10 @@ class FairnessChecks:
                     record=record,
                 )
             inputs.append(built)
+        # Consent or the session may have ended while the versions were read.
+        with self.transaction(proof) as tx:
+            self._writer(tx)
+            self._source(tx, application)
         try:
             task = runner.submit_task(
                 EvaluationTask(
@@ -348,11 +353,7 @@ class FairnessChecks:
     def state(self, proof: str, application: UUID, task: UUID) -> FairnessCheck:
         with self.transaction(proof) as tx:
             owner = self._writer(tx)
-            # The source's rules again (consent, visibility, an approved pin) before anything of
-            # the check is shown.
-            self.value(
-                tx, "SELECT cv.fairness_source_v1(%s,%s::cv.digest)", (application, self.definition)
-            )
+            self._source(tx, application)
         runner = self.ai.runner
         known = runner.task_state(task, owner) if runner is not None else None
         if (
