@@ -283,10 +283,15 @@ pub async fn update_check(
         .on_before_exit(move || close_for_installer(&closing))
         .build()
         .map_err(|_| "UPDATE_UNAVAILABLE".to_string())?;
-    let update = updater
+    let mut update = updater
         .check()
         .await
         .map_err(|_| "UPDATE_CHECK_FAILED".to_string())?;
+    if let Some(update) = &mut update {
+        // The time a whole request may take is for the question only: the installer comes as
+        // slowly as the connection is, and a download that stalls ends by STALL_WAIT.
+        update.timeout = None;
+    }
     shell
         .updates
         .with(|machine| machine.found(update.map(|update| (update.version.clone(), update))))?;
