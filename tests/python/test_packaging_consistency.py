@@ -84,8 +84,11 @@ def test_the_shell_waits_for_the_longest_orderly_stop() -> None:
     )
     assert shell > orderly
     # The installer check gives a normal close longer than the shell gives its runtime.
-    closing = seconds(r"WaitForExit\((\d+)\)", text(WORKFLOWS / "release.yml"))
-    assert closing / 1000 > shell
+    for pattern, script in (
+        (r"WaitForExit\((\d+)\)", WORKFLOWS / "release.yml"),
+        (r"\$closeMilliseconds = (\d+)", ROOT / "tests/installer-upgrade.ps1"),
+    ):
+        assert seconds(pattern, text(script)) / 1000 > shell
 
 
 def test_ci_and_the_licence_notices_name_the_pinned_downloads() -> None:
@@ -137,10 +140,22 @@ def test_every_file_carries_the_same_product_version() -> None:
     assert {name: found for name, found in versions.items() if found != version} == {}
 
 
+def test_the_licence_inventory_lists_the_locked_crates() -> None:
+    lock = tomllib.loads(text(ROOT / "apps/desktop/src-tauri/Cargo.lock"))
+    inventory = json.loads(text(ROOT / "docs/architecture/DEPENDENCY_LICENSES.json"))
+    listed = {(item["name"], item["version"]) for item in inventory["rust"]}
+    # Out of date: run scripts/licenses.py.
+    assert listed == {(x["name"], x["version"]) for x in lock["package"] if "source" in x}
+
+
 def test_an_installed_copy_trusts_one_update_key_and_the_signed_version() -> None:
     release = json.loads(text(ROOT / "apps/desktop/src-tauri/tauri.release.conf.json"))
     updater = release["plugins"]["updater"]
-    assert [url for url in updater["endpoints"] if not url.startswith("https://")] == []
+    # release.yml makes the installer's address from this one.
+    (endpoint,) = updater["endpoints"]
+    assert re.fullmatch(
+        r"https://github\.com/[\w-]+/[\w-]+/releases/latest/download/latest\.json", endpoint
+    )
     # Without it, an old signed installer could be offered under a new version number.
     assert updater["requireSignedVersion"] is True
     assert not {key for key in updater if key.startswith("dangerous")}

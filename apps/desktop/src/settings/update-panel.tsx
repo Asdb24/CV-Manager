@@ -12,6 +12,7 @@ import {
   updateText,
   updateTitle,
   type UpdatePhase,
+  type UpdateState,
   type UpdateStatus,
 } from "./updates";
 
@@ -26,15 +27,18 @@ function useUpdate() {
 
   useEffect(() => {
     let live = true;
-    // Listen first: a change between the two would otherwise be missed.
+    // Listen first, and keep what was heard: a change while the first answer is on its way
+    // would otherwise be missed.
+    let heard: UpdateState | null = null;
     const listening = updateClient.listen((update) => {
+      heard = update;
       setStatus((before) => before && { ...before, update });
     });
     void listening
       .then(() => updateClient.status())
       .then(
         (found) => {
-          if (live) setStatus(found);
+          if (live) setStatus(heard ? { ...found, update: heard } : found);
         },
         () => undefined,
       );
@@ -58,7 +62,12 @@ function useUpdate() {
     }
   }
 
-  return { status, setStatus, message, run };
+  async function setAutomatic(automatic: boolean) {
+    if (await run(() => updateClient.setAutomatic(automatic)))
+      setStatus((before) => before && { ...before, automatic });
+  }
+
+  return { status, message, run, setAutomatic };
 }
 
 function UpdateChoices({
@@ -164,7 +173,7 @@ export function UpdateNotice() {
 
 export function UpdatePanel() {
   const id = useId();
-  const { status, setStatus, message, run } = useUpdate();
+  const { status, message, run, setAutomatic } = useUpdate();
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
   if (!status) return null;
@@ -219,14 +228,7 @@ export function UpdatePanel() {
               id={`${id}-automatic`}
               checked={status.automatic}
               aria-describedby={`${id}-automatic-help`}
-              onCheckedChange={(value) => {
-                const automatic = value === true;
-                void run(() => updateClient.setAutomatic(automatic)).then(
-                  (saved) => {
-                    if (saved) setStatus({ ...status, automatic });
-                  },
-                );
-              }}
+              onCheckedChange={(value) => void setAutomatic(value === true)}
             />
             <div className="min-w-0 space-y-1">
               <Label htmlFor={`${id}-automatic`} className="cursor-pointer">

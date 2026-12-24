@@ -591,7 +591,8 @@ Từ bản 0.1.1, ứng dụng tự báo khi có phiên bản mới và cài gi�
    (migration). Thư mục dữ liệu được giữ nguyên.
 
 Quy trình phát hành thử cả hai cách trên một máy ảo Windows của GitHub: cài bản 0.1.0 đã phát hành,
-nhập dữ liệu, nâng cấp, rồi so lại dữ liệu trước và sau.
+nhập một công ty, một vị trí có bộ tiêu chí, hai ứng viên và CV (dữ liệu tổng hợp), nâng cấp, rồi so
+lại các bản ghi và từng tệp CV trước và sau.
 
 ### Bản sao trước nâng cấp
 

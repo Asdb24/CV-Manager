@@ -947,7 +947,7 @@ await withDeleteWorkspace(
         JSON.stringify({
           code: "COMPANY_HAS_POSITIONS",
           message:
-            "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ công ty.",
+            "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Công ty như vậy chỉ lưu trữ được.",
           field: null,
           action: null,
         }),
@@ -996,7 +996,7 @@ await withDeleteWorkspace(
       alert
         .text()
         .includes(
-          "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ công ty.",
+          "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Công ty như vậy chỉ lưu trữ được.",
         ),
     );
     assert.equal(selectedId(), "comp-1");

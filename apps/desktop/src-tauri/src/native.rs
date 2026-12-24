@@ -9,20 +9,21 @@ use std::time::{Duration, Instant};
 
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
-    GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0,
-    WAIT_TIMEOUT,
+    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, WAIT_ABANDONED,
+    WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JobObjectBasicProcessIdList,
+    JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 use windows_sys::Win32::System::Registry::{
     RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, WaitForSingleObject,
+    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, TerminateProcess,
+    WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
@@ -52,6 +53,8 @@ pub enum Instance {
 const CLOSING_WAIT: Duration = Duration::from_secs(STOP_WAIT.as_secs() + 30);
 /// How often a waiting copy checks for the other copy's window while the mutex stays held.
 const POLL_WAIT: Duration = Duration::from_millis(100);
+/// How long the processes that are ended before an update may take to be gone.
+const END_WAIT: Duration = Duration::from_secs(20);
 
 enum WaitOutcome {
     Acquired,
@@ -206,8 +209,78 @@ pub fn kill_children_with_me() -> bool {
     }
 }
 
+/// The processes in `job`, as many as fit: a caller that ends them asks again.
+fn job_members(job: HANDLE) -> Vec<u32> {
+    // JOBOBJECT_BASIC_PROCESS_ID_LIST: two u32 counts (one usize on 64-bit Windows, the second
+    // is the length of the list), then the process ids as usize.
+    let mut list = [0usize; 257];
+    let size = u32::try_from(std::mem::size_of_val(&list)).unwrap_or(u32::MAX);
+    // SAFETY: the buffer is as large as said and aligned like the structure; a list that does
+    // not fit is cut, with its length set.
+    unsafe {
+        QueryInformationJobObject(
+            job,
+            JobObjectBasicProcessIdList,
+            list.as_mut_ptr().cast(),
+            size,
+            null_mut(),
+        );
+    }
+    let listed = (list[0] >> 32).min(list.len() - 1);
+    list[1..=listed]
+        .iter()
+        .filter_map(|id| u32::try_from(*id).ok())
+        .collect()
+}
+
+/// Ends every process in `job` but this one, and waits until they are gone.
+fn end_job_members(job: HANDLE) -> bool {
+    let deadline = Instant::now() + END_WAIT;
+    loop {
+        // SAFETY: no arguments.
+        let own = unsafe { GetCurrentProcessId() };
+        let others: Vec<u32> = job_members(job)
+            .into_iter()
+            .filter(|id| *id != own)
+            .collect();
+        if others.is_empty() {
+            return true;
+        }
+        if Instant::now() > deadline {
+            return false;
+        }
+        for id in others {
+            // SAFETY: the handle is checked, used and closed here. The number may belong to a
+            // new process by now, so its membership is asked again on the handle.
+            unsafe {
+                let process = OpenProcess(
+                    PROCESS_TERMINATE | PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+                    0,
+                    id,
+                );
+                if process.is_null() {
+                    continue;
+                }
+                let mut member: BOOL = 0;
+                if IsProcessInJob(process, job, &raw mut member) != 0 && member != 0 {
+                    TerminateProcess(process, 1);
+                    WaitForSingleObject(process, 1000);
+                }
+                CloseHandle(process);
+            }
+        }
+        std::thread::sleep(POLL_WAIT);
+    }
+}
+
+/// Ends whatever this process started and is still running, as Windows would at its end. The
+/// runtime stops in order before; this is for one-shot commands and the windows' WebView2.
+pub fn end_my_children() -> bool {
+    end_job_members(JOB.load(Ordering::SeqCst))
+}
+
 /// Undoes `kill_children_with_me` for the installer of an update, which must run on after this
-/// process. Only once the runtime has stopped: anything else still running would stay too.
+/// process. Only after `end_my_children`: anything still running would stay too.
 pub fn let_children_outlive_me() -> bool {
     limit_job(JOB.load(Ordering::SeqCst), 0)
 }
@@ -328,9 +401,42 @@ pub fn webview2_installed() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{wait_for_other, Instance, WaitOutcome};
+    use super::{end_job_members, job_members, wait_for_other, Instance, WaitOutcome};
     use std::cell::Cell;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::{Command, Stdio};
+    use std::ptr::null;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn every_member_of_a_job_is_ended_and_waited_for() {
+        // SAFETY: a job of this test's own, closed with the test process.
+        let job = unsafe { super::CreateJobObjectW(null(), null()) };
+        let mut children: Vec<_> = (0..2)
+            .map(|_| {
+                let child = Command::new("ping")
+                    .args(["-n", "60", "127.0.0.1"])
+                    .stdout(Stdio::null())
+                    .spawn()
+                    .unwrap();
+                // SAFETY: the child's handle is open for as long as `child` lives.
+                let joined =
+                    unsafe { super::AssignProcessToJobObject(job, child.as_raw_handle().cast()) };
+                assert_ne!(joined, 0);
+                child
+            })
+            .collect();
+        let mut expected: Vec<u32> = children.iter().map(std::process::Child::id).collect();
+        let mut members = job_members(job);
+        expected.sort_unstable();
+        members.sort_unstable();
+        assert_eq!(members, expected);
+        assert!(end_job_members(job));
+        for child in &mut children {
+            assert!(child.try_wait().unwrap().is_some());
+        }
+        assert!(job_members(job).is_empty());
+    }
 
     #[test]
     fn shows_another_copy_whose_window_appears_while_waiting() {

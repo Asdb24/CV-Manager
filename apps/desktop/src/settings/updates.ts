@@ -12,7 +12,7 @@ export type UpdateState = {
   version: string | null;
   done: number | null;
   total: number | null;
-  /** Why the last download ended without a package. */
+  /** Why the last download or installation came to nothing. */
   code: string | null;
 };
 
@@ -97,6 +97,8 @@ const UPDATE_MESSAGES: Readonly<Record<string, string>> = {
   UPDATE_CANCELLED: "Đã dừng tải.",
   UPDATE_BUSY: "Đang có một lần cập nhật khác. Hãy chờ nó xong.",
   UPDATE_NOT_READY: "Chưa tải xong phiên bản mới. Hãy tải lại.",
+  UPDATE_INSTALL_FAILED:
+    "Chưa chạy được bộ cài. Hãy kiểm tra ổ đĩa hệ thống còn chỗ trống và phần mềm diệt virus không chặn, rồi thử lại.",
   UPDATE_PREFERENCE_NOT_SAVED:
     "Chưa lưu được lựa chọn này. Hãy kiểm tra dung lượng ổ đĩa rồi thử lại.",
   UPDATE_UNAVAILABLE: "Bản cài này không tự cập nhật được.",

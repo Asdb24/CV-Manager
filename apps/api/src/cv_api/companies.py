@@ -118,7 +118,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
             code,
             409,
             "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
-            "nên không xóa được. Hãy lưu trữ công ty.",
+            "nên không xóa được. Công ty như vậy chỉ lưu trữ được.",
         )
     if code == "APPLICATION_LIFECYCLE_CONFLICT":
         return CompanyError("COMPANY_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục công ty đã lưu trữ.")

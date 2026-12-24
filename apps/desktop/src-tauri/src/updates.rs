@@ -11,6 +11,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -50,7 +51,7 @@ struct Machine<T> {
     phase: Phase<T>,
     /// The version `phase` is about.
     version: Option<String>,
-    /// Why the last download ended without a package.
+    /// Why the last download or installation came to nothing.
     code: Option<&'static str>,
     /// The number of the last download: one that was stopped must not report later.
     run: u64,
@@ -136,6 +137,12 @@ impl<T: Clone> Machine<T> {
         }
     }
 
+    /// An installation that did not begin: the package can be installed later.
+    fn not_installed(&mut self, item: T, package: Vec<u8>, code: Option<&'static str>) {
+        self.phase = Phase::Ready { item, package };
+        self.code = code;
+    }
+
     fn status(&self) -> Value {
         let (phase, done, total) = match &self.phase {
             Phase::None => ("none", None, None),
@@ -159,6 +166,8 @@ pub struct Updates {
     enabled: OnceLock<()>,
     machine: Mutex<Machine<Update>>,
     download: Mutex<Option<JoinHandle<()>>>,
+    /// Set once the runtime was stopped for the installer: this process cannot go on.
+    closed: AtomicBool,
 }
 
 impl Default for Updates {
@@ -167,6 +176,7 @@ impl Default for Updates {
             enabled: OnceLock::new(),
             machine: Mutex::new(Machine::new()),
             download: Mutex::new(None),
+            closed: AtomicBool::new(false),
         }
     }
 }
@@ -189,6 +199,11 @@ impl Updates {
             .lock()
             .map(|mut machine| act(&mut machine))
             .map_err(|_| "UPDATE_UNAVAILABLE".to_string())
+    }
+
+    /// From the installation's start on, the window may not ask the shell for anything new.
+    pub fn installing(&self) -> bool {
+        self.with(|machine| matches!(machine.phase, Phase::Installing)) != Ok(false)
     }
 
     fn tell(&self, app: &AppHandle) {
@@ -333,46 +348,69 @@ pub fn update_cancel(
 }
 
 /// Closes the application, runs the downloaded installer and lets it open the new version.
+/// `async`: a window made from a synchronous command would deadlock WebView2.
 #[tauri::command]
-pub fn update_install(
+pub async fn update_install(
     window: WebviewWindow,
     shell: State<'_, Shell>,
     app: AppHandle,
 ) -> Result<(), String> {
     shell.paths_for(&window, "UPDATE")?;
-    // Closing the application would stop either job half-way.
-    if shell.backups.running() {
-        return Err("BACKUP_BUSY".into());
-    }
-    if shell.models.running() {
-        return Err("MODELS_BUSY".into());
-    }
+    // First, so that no job can start between the question and the closing.
     let (update, package) = shell.updates.with(Machine::install)??;
+    // Closing the application would stop either job half-way.
+    let busy = if shell.backups.running() {
+        Some("BACKUP_BUSY")
+    } else if shell.models.running() {
+        Some("MODELS_BUSY")
+    } else {
+        None
+    };
+    if let Some(code) = busy {
+        shell
+            .updates
+            .with(|machine| machine.not_installed(update, package, None))?;
+        return Err(code.into());
+    }
     let _ = crate::open_splash(&app, crate::UPDATE_WINDOW, "splash-update.html");
     let _ = window.hide();
-    // Off the main thread: the splash must paint while the runtime stops.
+    // A thread of its own: stopping the runtime takes long, and the splash must paint meanwhile.
     std::thread::spawn(move || {
         // Returns only when the installer did not start: otherwise the process ends in it.
-        let _ = update.install(package);
-        let failed = app.clone();
-        let _ = app.run_on_main_thread(move || {
-            native::error_box(TITLE, INSTALL_FAILED);
-            failed.exit(1);
-        });
+        let _ = update.install(&package);
+        let updates = &app.state::<Shell>().updates;
+        if updates.closed.load(Ordering::SeqCst) {
+            let failed = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                native::error_box(TITLE, INSTALL_FAILED);
+                failed.exit(1);
+            });
+            return;
+        }
+        // The installer could not even be written to disk, and nothing was closed for it.
+        let _ = updates
+            .with(|machine| machine.not_installed(update, package, Some("UPDATE_INSTALL_FAILED")));
+        updates.tell(&app);
+        let _ = window.show();
+        if let Some(splash) = app.get_webview_window(crate::UPDATE_WINDOW) {
+            let _ = splash.close();
+        }
     });
     Ok(())
 }
 
-/// The last thing before the installer starts: the same order as an ordinary close, then the
-/// installer must be able to outlive this process.
+/// The last thing before the installer starts: the same order as an ordinary close, then
+/// whatever else this process started ends, as its job would end it, so that no file of the
+/// installation is in use. The installer itself must be able to outlive this process.
 fn close_for_installer(app: &AppHandle) {
     let shell = app.state::<Shell>();
-    shell.scan.cancel();
+    shell.updates.closed.store(true, Ordering::SeqCst);
     if let Some(runtime) = shell.runtime.get() {
         runtime.stop();
     }
-    native::let_children_outlive_me();
     app.cleanup_before_exit();
+    native::end_my_children();
+    native::let_children_outlive_me();
 }
 
 #[cfg(test)]
@@ -406,6 +444,20 @@ mod tests {
         assert_eq!(machine.install(), Ok((7, vec![1])));
         assert_eq!(machine.status()["phase"], "installing");
         assert_eq!(machine.install(), Err("UPDATE_NOT_READY"));
+    }
+
+    #[test]
+    fn an_installation_that_did_not_begin_keeps_the_package() {
+        let mut machine = offered();
+        let (run, _) = machine.download().unwrap();
+        machine.finished(run, Ok(vec![1]));
+        let (item, package) = machine.install().unwrap();
+        machine.not_installed(item, package, Some("UPDATE_INSTALL_FAILED"));
+        let status = machine.status();
+        assert_eq!(status["phase"], "ready");
+        assert_eq!(status["code"], "UPDATE_INSTALL_FAILED");
+        assert_eq!(status["version"], "0.2.0");
+        assert_eq!(machine.install(), Ok((7, vec![1])));
     }
 
     #[test]

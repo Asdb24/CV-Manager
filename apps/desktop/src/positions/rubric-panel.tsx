@@ -298,34 +298,31 @@ export function RubricHistoryDetails({
   );
 }
 
+/** Why the server would refuse to approve this rubric, and what to do. A version is never
+ * changed: approving a draft JD or source makes a new version, which the rubric must then use. */
 export function rubricApprovalBlocker(
   definition: Definition,
   jds: readonly JD[],
   sources: readonly JobSource[],
 ): string | null {
-  const selectedJd = jds.find((jd) => jd.id === definition.jd_id);
-  const jdUnapproved =
-    selectedJd && selectedJd.status !== "approved" ? selectedJd : null;
-  const citedIds = new Set(
+  const cited = new Set(
     definition.criteria.flatMap((criterion) => criterion.source_ids),
   );
-  const draftSources = sources.filter(
-    (source) => citedIds.has(source.id) && source.status !== "approved",
-  );
-  if (!jdUnapproved && draftSources.length === 0) return null;
-  const sourceNames = draftSources.map(
-    (source) => `“${source.title}” (bản ${String(source.version)})`,
-  );
-  if (jdUnapproved && sourceNames.length > 0) {
-    return `Duyệt JD bản ${String(jdUnapproved.version)} và nguồn ${sourceNames.join(", ")} trước khi duyệt bộ tiêu chí.`;
-  }
-  if (jdUnapproved) {
-    return `Duyệt JD bản ${String(jdUnapproved.version)} trước khi duyệt bộ tiêu chí.`;
-  }
-  const [singleSource] = sourceNames;
-  return singleSource !== undefined && sourceNames.length === 1
-    ? `Nguồn ${singleSource} còn là bản nháp; duyệt trước khi duyệt bộ tiêu chí.`
-    : `Các nguồn ${sourceNames.join(", ")} còn là bản nháp; duyệt trước khi duyệt bộ tiêu chí.`;
+  const steps = [
+    ...jds
+      .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
+      .map(
+        (jd) =>
+          `JD bản ${String(jd.version)} còn là bản nháp: chọn một bản JD đã duyệt ở ô “JD được tham chiếu” (chưa có thì duyệt JD ở thẻ Mô tả trước).`,
+      ),
+    ...sources
+      .filter((source) => cited.has(source.id) && source.status !== "approved")
+      .map(
+        (source) =>
+          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: ở từng tiêu chí, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).`,
+      ),
+  ];
+  return steps.length > 0 ? steps.join(" ") : null;
 }
 
 export function RubricEditorBlock({

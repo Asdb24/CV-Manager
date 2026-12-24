@@ -31,7 +31,7 @@ function installShell({ update = NONE, automatic = true, answers = {} } = {}) {
     core: {
       invoke: async (command, args) => {
         calls.push(args ? [command, args] : [command]);
-        if (command in answers) return answers[command]();
+        if (command in answers) return answers[command](handlers);
         if (command === "update_status")
           return { current: "0.1.1", automatic, update: state };
         return null;
@@ -54,6 +54,13 @@ function installShell({ update = NONE, automatic = true, answers = {} } = {}) {
     },
   };
 }
+
+const CLICK = {
+  isPropagationStopped: () => false,
+  isDefaultPrevented: () => false,
+  preventDefault() {},
+  stopPropagation() {},
+};
 
 const button = (view, label) =>
   view.find((node) => node.type === "button" && node.text() === label);
@@ -163,6 +170,43 @@ test("a refusal and a failed download are told", async () => {
   );
 });
 
+test("an update that moves on while the shell answers is not lost", async () => {
+  const say = (handlers, state) => {
+    for (const handler of handlers) handler({ payload: state });
+  };
+  const ready = { ...OFFERED, phase: "ready" };
+  await withShell(
+    UpdatePanel,
+    {
+      answers: {
+        update_status: async (handlers) => {
+          const answer = { current: "0.1.1", automatic: true, update: OFFERED };
+          say(handlers, {
+            ...OFFERED,
+            phase: "downloading",
+            done: 1,
+            total: 4,
+          });
+          return answer;
+        },
+        update_automatic: async (handlers) => say(handlers, ready),
+      },
+    },
+    async (_, view) => {
+      await view.waitFor(() => button(view, "Dừng tải"));
+      const choice = view.find((node) => node.props.role === "checkbox");
+      choice.props.onClick(CLICK);
+      await view.waitFor(
+        () =>
+          view.find((node) => node.props.role === "checkbox").props[
+            "aria-checked"
+          ] === false,
+      );
+      assert.ok(button(view, "Cài và mở lại"));
+    },
+  );
+});
+
 test("“Để sau” hides the offer until the application opens again or the update moves on", async () => {
   await withShell(UpdateNotice, { update: OFFERED }, async (_, view) => {
     button(view, "Để sau").props.onClick();
@@ -182,12 +226,7 @@ test("Settings checks on request, says so, and keeps the choice of checking by i
     await view.waitFor(() => view.text().includes("phiên bản mới nhất"));
     const choice = view.find((node) => node.props.role === "checkbox");
     assert.equal(choice.props["aria-checked"], true);
-    choice.props.onClick({
-      isPropagationStopped: () => false,
-      isDefaultPrevented: () => false,
-      preventDefault() {},
-      stopPropagation() {},
-    });
+    choice.props.onClick(CLICK);
     await view.waitFor(
       () =>
         view.find((node) => node.props.role === "checkbox").props[

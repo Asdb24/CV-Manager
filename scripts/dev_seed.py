@@ -20,7 +20,7 @@ from uuid import uuid4
 
 import httpx
 from cv_api import default_policies
-from cv_foundation.settings import Settings
+from cv_foundation.settings import Resources, Settings
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -236,18 +236,18 @@ def main() -> None:
     instance = api.call("GET", "/auth/v1/instance")["instance_id"]
     api.login(instance, admin["login_name"], admin["password"])
     try:
-        seed(api, settings, marker)
+        seed(api, settings.resources, marker)
     finally:
         # Free the session: the policy limits how many one account may hold.
         api.call("POST", "/auth/v1/logout")
 
 
-def seed(api: Api, settings: Settings, marker: Path) -> None:
+def seed(api: Api, resources: Resources, marker: Path) -> None:
     now = datetime.now(UTC)
     until = (now + timedelta(days=30)).isoformat()
     consent = (now + timedelta(days=6)).isoformat()
     pins: dict[str, str] = {}
-    for kind, extra in default_policies.definitions(settings.resources).items():
+    for kind, extra in default_policies.definitions(resources).items():
         body = {
             "kind": kind,
             "version": f"{MARK.lower()}-dev-{uuid4().hex[:8]}",

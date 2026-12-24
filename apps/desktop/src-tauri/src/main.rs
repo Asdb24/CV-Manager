@@ -53,10 +53,14 @@ impl Default for Shell {
 
 impl Shell {
     /// The installed copy's paths, for a request from the application window only. `area`
-    /// prefixes the refusal codes (`MODELS_FORBIDDEN`, `BACKUP_UNAVAILABLE`).
+    /// prefixes the refusal codes (`MODELS_FORBIDDEN`, `BACKUP_UNAVAILABLE`). None once the
+    /// installer of an update is about to replace that copy.
     fn paths_for(&self, window: &WebviewWindow, area: &str) -> Result<Paths, String> {
         if window.label() != APP_WINDOW {
             return Err(format!("{area}_FORBIDDEN"));
+        }
+        if self.updates.installing() {
+            return Err(format!("{area}_UNAVAILABLE"));
         }
         self.paths
             .get()

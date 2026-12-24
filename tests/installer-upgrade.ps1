@@ -3,12 +3,14 @@
 #     pwsh tests/installer-upgrade.ps1 -Installer <new setup.exe> -Payload <its built payload> `
 #         -OlderShell <agency-cv-shell.exe> -PublicKey <the key OlderShell trusts>
 #
-# Installs the published 0.1.0, creates its administrator, runs the new installer over it, and
-# shows that the program was replaced whole while the database, the document store and the
-# administrator stayed. Then OlderShell takes the place of the installed program, offers the
-# same installer as an update from this runner, and must end up replaced by it. It deletes the data folder first: never run it on a computer in use.
-# Not covered: CV files, real AI models (a marker file stands in for them) and the pages of
-# the installer window, which a silent install skips.
+# Installs the published 0.1.0, creates its administrator, enters synthetic data with CV files
+# (scripts/upgrade_data.py), runs the new installer over it, and shows that the program was
+# replaced whole while all of that stayed. Then OlderShell takes the place of the installed
+# program, offers the same installer as an update from this runner, and must end up replaced
+# by it, with the data still there.
+# It deletes the data folder first: never run it on a computer in use.
+# Not covered: real AI models (a marker file stands in for them) and the pages of the
+# installer window, which a silent install skips.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
     [Parameter(Mandatory = $true)][string]$Payload,
@@ -36,10 +38,18 @@ function Sha256([string]$Path) { (Get-FileHash -Algorithm SHA256 $Path).Hash.ToL
 
 function Installed-Version { (Get-Content -Raw "$target\payload\release.json" | ConvertFrom-Json).manifest_version }
 
-function Open-And-Close([string[]]$Arguments) {
+# What the open application holds, through its API: `create` enters and records it, `check`
+# compares it with the record.
+function Confirm-Data([string]$Action) {
+    uv run --frozen python -m scripts.upgrade_data $Action --data $data --record "$work\record.json"
+    Assert ($LASTEXITCODE -eq 0) "DATA_NOT_CONFIRMED: $Action"
+}
+
+function Open-And-Close([string[]]$Arguments, [string]$Action) {
     $app = Start-Process -PassThru -FilePath "$target\agency-cv-shell.exe"
     pwsh -NoProfile -File "$PSScriptRoot\installer-smoke.ps1" -ProcessId $app.Id @Arguments
     Assert ($LASTEXITCODE -eq 0) 'INSTALLER_SMOKE_FAILED'
+    Confirm-Data $Action
     taskkill /PID $app.Id | Out-Null
     Assert ($app.WaitForExit($closeMilliseconds)) 'SHELL_DID_NOT_EXIT'
     Assert (-not (Test-Path "$data\pg\postmaster.pid")) 'DATABASE_LEFT_RUNNING'
@@ -68,7 +78,7 @@ Invoke-WebRequest -UseBasicParsing -Uri $oldUrl -OutFile $old
 Assert ((Sha256 $old) -eq $oldSha256) 'OLD_INSTALLER_CHANGED'
 Start-Process -Wait -FilePath $old -ArgumentList '/S', "/D=$target"
 Assert ((Installed-Version) -eq '0.1.0') 'OLD_VERSION_NOT_INSTALLED'
-Open-And-Close @()
+Open-And-Close @() 'create'
 $before = Read-Installation 'before'
 New-Item -ItemType File "$target\payload\left-by-0.1.0.txt" | Out-Null
 New-Item -ItemType Directory -Force "$data\models" | Out-Null
@@ -85,7 +95,7 @@ Assert ((Sha256 "$target\payload\payload-manifest.json") -eq (Sha256 "$Payload\p
 Assert (-not (Test-Path "$target\payload\left-by-0.1.0.txt")) 'OLD_PAYLOAD_LEFT'
 Assert (Test-Path "$data\models\kept.txt") 'MODELS_REMOVED'
 
-Open-And-Close @('-SignIn')
+Open-And-Close @('-SignIn') 'check'
 $after = Read-Installation 'after'
 Assert ($after.installation.instance_id -eq $before.installation.instance_id) 'DATABASE_REPLACED'
 Assert ($after.installation.storage_binding -eq $before.installation.storage_binding) 'DOCUMENT_STORE_REPLACED'
@@ -125,6 +135,7 @@ try {
     Assert ((Sha256 $shell) -eq $released) 'UPDATE_NOT_INSTALLED'
     pwsh -NoProfile -File "$PSScriptRoot\installer-smoke.ps1" -ProcessId $app.Id -SignIn
     Assert ($LASTEXITCODE -eq 0) 'UPDATED_COPY_DID_NOT_SIGN_IN'
+    Confirm-Data 'check'
     taskkill /PID $app.Id | Out-Null
     Assert ($app.WaitForExit($closeMilliseconds)) 'SHELL_DID_NOT_EXIT'
 } finally {

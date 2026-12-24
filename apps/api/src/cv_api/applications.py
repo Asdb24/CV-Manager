@@ -61,6 +61,14 @@ APPLICATION_ERRORS: dict[str, tuple[int, str, str | None]] = {
     ),
 }
 
+# The database refuses with one code both a member of staff who reopens a closed application
+# and a candidate whose data may no longer be processed.
+RETURN_TO_RECEIVED_DENIED = (
+    "Chưa chuyển được về giai đoạn Đã nhận. Hồ sơ đã tuyển hoặc không tiếp tục thì chỉ quản trị "
+    "viên mở lại được. Với hồ sơ khác, mở hồ sơ ứng viên để kiểm tra: ứng viên đã gỡ khỏi danh "
+    "sách, hoặc đồng ý xử lý dữ liệu đã hết hạn hay đã rút lại."
+)
+
 
 class Applications:
     def __init__(self, authentication: Authentication, resources: Resources) -> None:
@@ -157,6 +165,18 @@ class Applications:
             )
 
     def move(
+        self, proof: str, key: UUID, application: UUID, body: ApplicationMove
+    ) -> ApplicationResult:
+        try:
+            return self._move(proof, key, application, body)
+        except ApplicationError as error:
+            if (error.record.code, body.target_stage) == ("APPLICATION_ACCESS_DENIED", "received"):
+                raise ApplicationError(
+                    error.record.code, error.status, RETURN_TO_RECEIVED_DENIED
+                ) from None
+            raise
+
+    def _move(
         self, proof: str, key: UUID, application: UUID, body: ApplicationMove
     ) -> ApplicationResult:
         cap = self.constraints.reason_characters

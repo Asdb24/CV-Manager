@@ -803,7 +803,7 @@ def test_company_permanent_delete_rules_replay_and_history(
         )
     expected_message = (
         "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
-        "nên không xóa được. Hãy lưu trữ công ty."
+        "nên không xóa được. Công ty như vậy chỉ lưu trữ được."
     )
     refused_active = workspace.client.post(
         PREFIX + "/" + with_position["id"] + "/delete",

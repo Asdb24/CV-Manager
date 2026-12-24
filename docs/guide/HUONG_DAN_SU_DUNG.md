@@ -476,8 +476,9 @@ hiện. Bạn phải tự kiểm tra khi đánh dấu cảnh báo của từng t
 3. Đọc từng cảnh báo và đánh dấu đủ mọi ô. Sửa bất kỳ ô nào trong biểu mẫu sẽ bỏ các dấu đã
    đánh; khi đó lưu nháp lại và đánh dấu lại.
 4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi JD
-   được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do; duyệt bản nháp
-   đó trước.
+   được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do. Duyệt bản
+   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại phiên bản đã duyệt ở ô **JD được
+   tham chiếu** hoặc ở phần nguồn của từng tiêu chí.
 
 Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục
 được báo bên dưới."
@@ -1191,6 +1192,8 @@ dụng tự hỏi.
   Internet rồi thử lại. Không có mạng thì mọi chức năng khác vẫn dùng được.
 - "Tệp tải về không đúng chữ ký của nhà phát hành…" — ứng dụng đã bỏ tệp đó và không thay đổi gì.
   Thử lại; nếu vẫn báo như vậy thì đừng cài tệp lấy từ nơi khác, hãy báo người phụ trách dự án.
+- "Chưa chạy được bộ cài…" — kiểm tra ổ đĩa hệ thống còn chỗ trống và phần mềm diệt virus không
+  chặn, rồi bấm **Cài và mở lại** lần nữa. Bản đã tải vẫn còn, không phải tải lại.
 - "Đang sao lưu dữ liệu…" hoặc "Đang tải hoặc nhập mô hình AI…" — chờ việc đó xong rồi bấm lại.
 
 Bản 0.1.0 chưa có chức năng này: cần tải và chạy bộ cài mới một lần (xem
@@ -1390,8 +1393,8 @@ việc bạn nên làm.
 - "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác." — đổi tên đăng nhập.
 - "Công ty còn vị trí đang hoạt động. Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công
   ty." — lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.
-- "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ
-  công ty." — công ty đã có vị trí thì chỉ lưu trữ được, không xóa vĩnh viễn được.
+- "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Công ty như
+  vậy chỉ lưu trữ được." — không còn dùng nữa thì lưu trữ công ty.
 - "Cần khôi phục công ty trước khi khôi phục vị trí." — khôi phục công ty trước.
 - "Nhập mã cấu hình chấm điểm dự kiến…" — điền ô **Mã cấu hình chấm điểm dự kiến**.
 - "Tổng trọng số phải đúng 100; hệ thống không tự điều chỉnh." — sửa trọng số.
@@ -1529,8 +1532,8 @@ việc bạn nên làm.
 - Không tự khôi phục được mật khẩu khi quên; quản trị viên đặt lại mật khẩu cho tài khoản khác và
   người đó bắt buộc đổi mật khẩu ở lần đăng nhập tiếp theo (mục 5, **Đặt lại mật khẩu**). Mọi tài
   khoản đều tự đổi được mật khẩu khi nhớ mật khẩu hiện tại ở **Cài đặt** → **Phiên làm việc**.
-- Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
-  phiên bản mới.
+- Không xóa được tài khoản, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản
+  mới. Công ty chỉ xóa được khi chưa từng có vị trí nào.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa.
 - Chưa có phân công hồ sơ cho nhân viên.
 - Không sửa được hồ sơ ứng viên đã có CV. Sửa hồ sơ chưa có CV sẽ ẩn hồ sơ ứng tuyển, điểm chấm và
