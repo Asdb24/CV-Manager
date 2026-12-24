@@ -14,6 +14,7 @@ from uuid import uuid4
 
 import pytest
 from cv_api import rubric_assist
+from cv_foundation.rubric_contracts import DEFAULT_ENGINE, DEFAULT_POLICY
 from cv_worker.local_ai.supervisor import ModelRole
 from network_fixture import network_workspace
 from psycopg import sql
@@ -34,6 +35,7 @@ from test_applications import (
     checked,
     setup_recruitment,
 )
+from test_rubrics import setup_job
 
 
 def criterion(title: str, weight: int) -> dict[str, Any]:
@@ -207,6 +209,31 @@ def test_a_draft_is_normalised_for_staff_and_writes_nothing(ai: AiCase) -> None:
         },
     )
     assert checked(saved, 201)["rubric"]["status"] == "draft"
+
+
+def test_first_draft_on_position_without_rubric_carries_both_defaults(ai: AiCase) -> None:
+    r = ai.r
+    company, position, jd, source = setup_job(r.workspace, r.admin)
+    fresh = replace(
+        r,
+        position={
+            "company_id": company,
+            "position_id": position["id"],
+            "position_revision": position["revision"],
+            "jd_id": jd["id"],
+        },
+    )
+    accepted = checked(ask(fresh, sources=[source["id"]], jd=jd["id"]), 202)
+    done = finished(fresh, accepted["draft_id"])
+    assert (done["state"], done["error_code"], done["queue_ahead"]) == ("completed", None, 0)
+    result = done["result"]
+    definition = result["definition"]
+    assert definition["policy"] == DEFAULT_POLICY.model_dump(mode="json")
+    assert definition["declared_engine"] == DEFAULT_ENGINE.model_dump(mode="json")
+    codes = {issue["code"] for issue in result["quality"]["issues"]}
+    assert "POLICY_MISSING" not in codes
+    assert "ENGINE_REFERENCE_MISSING" not in codes
+    assert not [issue for issue in result["quality"]["issues"] if issue["severity"] == "error"]
 
 
 def test_a_draft_waits_for_the_running_batch_and_no_batch_starts_before_it(ai: AiCase) -> None:
