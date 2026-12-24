@@ -55,8 +55,9 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
   - Cập nhật trong ứng dụng: báo có phiên bản mới, người dùng tự bấm cập nhật hoặc để sau; bộ cài
     được ký bằng khóa của chủ dự án. `release.yml` có bài thử nâng cấp từ 0.1.0 và bài thử tự cập
     nhật.
-  - Còn lại: khóa công khai của chủ dự án trong `tauri.release.conf.json` và hai secret ký trên
-    GitHub; CI; Codex; merge; chạy `release.yml` trên `main` rồi đăng bản phát hành.
+  - Khóa ký: khóa công khai ở `tauri.release.conf.json`, khóa riêng và mật khẩu ở secret của GitHub;
+    bản gốc do chủ dự án giữ.
+  - Còn lại: CI; Codex; merge; chạy `release.yml` trên `main` rồi đăng bản phát hành.
 
 - **Bản phát hành đầu tiên (24/12/2026):** [v0.1.0](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0),
   bộ cài khoảng 70 MB do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51477971377)
