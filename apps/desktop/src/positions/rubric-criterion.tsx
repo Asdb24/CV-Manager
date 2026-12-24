@@ -203,10 +203,7 @@ export function CriterionAuthor({
   const advancedId = `${idPrefix}-advanced`;
 
   return (
-    <fieldset
-      disabled={disabled}
-      className="m-0 grid min-w-0 gap-4 border-0 p-0"
-    >
+    <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0">
       <legend className="sr-only">
         {value.title || "Tiêu chí chưa đặt tên"}
       </legend>
@@ -217,6 +214,7 @@ export function CriterionAuthor({
           <Input
             id={`${idPrefix}-title`}
             value={value.title}
+            disabled={disabled}
             maxLength={bounds.text_characters}
             onChange={(event) => {
               update({ title: event.target.value });
@@ -263,6 +261,7 @@ export function CriterionAuthor({
             <Input
               id={`${idPrefix}-weight`}
               value={value.weight}
+              disabled={disabled}
               maxLength={bounds.decimal_characters}
               inputMode="decimal"
               className="font-mono tabular-nums"
@@ -350,6 +349,7 @@ export function CriterionAuthor({
             id={`${idPrefix}-desc`}
             rows={2}
             value={value.description}
+            disabled={disabled}
             maxLength={bounds.text_characters}
             onChange={(event) => {
               update({ description: event.target.value });
@@ -365,6 +365,7 @@ export function CriterionAuthor({
             id={`${idPrefix}-evidence`}
             rows={2}
             value={value.evidence_requirement}
+            disabled={disabled}
             maxLength={bounds.text_characters}
             onChange={(event) => {
               update({ evidence_requirement: event.target.value });
@@ -383,6 +384,7 @@ export function CriterionAuthor({
                 id={levelId}
                 rows={3}
                 value={anchor.description}
+                disabled={disabled}
                 maxLength={bounds.text_characters}
                 onChange={(event) => {
                   update({

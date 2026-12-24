@@ -149,6 +149,7 @@ export function usePositionCommandRunner({
             ? saved.rubric.status === "approved"
               ? {
                   rubricEditor: false,
+                  aiDraft: null,
                   definition: blankDefinition(),
                   definitionBase: null,
                   definitionStart: null,
@@ -157,6 +158,8 @@ export function usePositionCommandRunner({
                   reviewed: [],
                 }
               : {
+                  aiDraft: null,
+                  definition: structuredClone(saved.rubric.definition),
                   definitionBase: saved.rubric.id,
                   definitionStart: structuredClone(saved.rubric.definition),
                   report: saved.rubric.quality,

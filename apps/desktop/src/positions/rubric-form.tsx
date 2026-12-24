@@ -30,6 +30,7 @@ import { RubricCriterionRow } from "./rubric-criterion-row";
 import {
   IMPORTANCE_OPTIONS,
   importanceOf,
+  sameWeights,
   suggestedImportance,
   weightTotal,
   weightsByImportance,
@@ -40,15 +41,6 @@ import type { useRubricRows } from "./use-rubric-rows";
 const IMPORTANCE_LABELS = new Map(
   IMPORTANCE_OPTIONS.map((option) => [option.value, option.label]),
 );
-
-function matchesWeights(
-  choices: readonly Importance[],
-  weights: readonly string[],
-): boolean {
-  if (choices.length !== weights.length) return false;
-  const produced = weightsByImportance(choices);
-  return produced.every((weight, index) => weight === weights[index]);
-}
 
 function applyImportanceWeights(
   criteria: Definition["criteria"],
@@ -89,9 +81,13 @@ export function RubricForm({
   aiWeights?: readonly string[] | null | undefined;
 }) {
   const idPrefix = useId();
+  const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());
   const criterionRemoveButtons = useRef(new Map<string, HTMLButtonElement>());
   const addCriterionButton = useRef<HTMLButtonElement>(null);
-  const focusCriterionId = useRef<string | null>(null);
+  const focusCriterion = useRef<{
+    kind: "fold" | "remove";
+    rowId: string;
+  } | null>(null);
   const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
   const intervalLowerInput = useRef<HTMLInputElement>(null);
   const focusIntervalIndex = useRef<number | null>(null);
@@ -108,7 +104,7 @@ export function RubricForm({
   );
 
   const effectiveChoices: Importance[] =
-    keptChoices !== null && matchesWeights(keptChoices, currentWeights)
+    keptChoices !== null && sameWeights(keptChoices, currentWeights)
       ? keptChoices
       : (importanceOf(currentWeights) ?? suggestedImportance(currentWeights));
 
@@ -116,17 +112,20 @@ export function RubricForm({
     change({ ...value, ...patch });
   };
 
+  const rowOrder = rows.ids.join(" ");
   useEffect(() => {
-    const target = focusCriterionId.current;
+    const target = focusCriterion.current;
     if (target === null) return;
-    focusCriterionId.current = null;
+    focusCriterion.current = null;
     const node =
-      target !== ""
-        ? (criterionRemoveButtons.current.get(target) ??
-          addCriterionButton.current)
-        : addCriterionButton.current;
+      target.kind === "fold"
+        ? criterionFoldButtons.current.get(target.rowId)
+        : target.rowId !== ""
+          ? (criterionRemoveButtons.current.get(target.rowId) ??
+            addCriterionButton.current)
+          : addCriterionButton.current;
     node?.focus();
-  }, [value.criteria.length]);
+  }, [rowOrder]);
 
   const intervalCount = value.policy?.intervals.length ?? 0;
   useEffect(() => {
@@ -161,13 +160,11 @@ export function RubricForm({
     aiWeights.length === currentWeights.length &&
     aiWeights.every((weight, index) => weight === currentWeights[index]);
 
+  const isCurrentJd = value.jd_id !== "" && value.jd_id === currentJdId;
   const formAdvancedId = `${idPrefix}-form-advanced`;
 
   return (
-    <fieldset
-      disabled={disabled}
-      className="grid min-w-0 gap-4 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/15 p-4"
-    >
+    <fieldset className="grid min-w-0 gap-4 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/15 p-4">
       <legend className="px-1.5 text-sm font-semibold text-foreground">
         Bộ tiêu chí đánh giá
       </legend>
@@ -186,16 +183,21 @@ export function RubricForm({
       )}
 
       {copiedFromJd !== null &&
-        currentJd !== undefined &&
-        copiedFromJd !== currentJd.id && (
+        currentJdId !== null &&
+        currentJdId !== "" &&
+        copiedFromJd !== currentJdId && (
           <UiStateNotice
             kind="info"
             live={false}
             className="my-0"
             title={
-              copiedJd
-                ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
-                : `Bộ này soạn theo JD cũ hơn. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
+              currentJd
+                ? copiedJd
+                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
+                  : `Bộ này soạn theo JD cũ hơn. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
+                : copiedJd
+                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới.`
+                  : "Bộ này soạn theo JD cũ hơn. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới."
             }
           />
         )}
@@ -206,6 +208,7 @@ export function RubricForm({
           <Input
             id={`${idPrefix}-title`}
             value={value.title}
+            disabled={disabled}
             maxLength={bounds.text_characters}
             onChange={(event) => {
               update({ title: event.target.value });
@@ -214,30 +217,36 @@ export function RubricForm({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          {currentJd && value.jd_id === currentJd.id ? (
+          {isCurrentJd ? (
             <p className="m-0 text-muted-foreground">
-              Theo JD bản {String(currentJd.version)} (đang dùng)
+              {currentJd
+                ? `Theo JD bản ${String(currentJd.version)} (đang dùng)`
+                : "Theo JD đang dùng của vị trí."}
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <p className="m-0 text-muted-foreground">
                 {selectedJd
                   ? `Theo JD bản ${String(selectedJd.version)}`
-                  : jds.length === 0
-                    ? "Vị trí chưa có JD."
-                    : "Chưa chọn JD."}
+                  : value.jd_id !== ""
+                    ? "Theo một bản JD cũ chưa tải."
+                    : jds.length === 0
+                      ? "Vị trí chưa có JD."
+                      : "Chưa chọn JD."}
               </p>
-              {currentJd && (
+              {currentJdId !== null && currentJdId !== "" && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={disabled}
                   onClick={() => {
-                    update({ jd_id: currentJd.id });
+                    update({ jd_id: currentJdId });
                   }}
                 >
-                  Dùng JD bản {String(currentJd.version)} đang dùng
+                  {currentJd
+                    ? `Dùng JD bản ${String(currentJd.version)} đang dùng`
+                    : "Dùng JD đang dùng của vị trí"}
                 </Button>
               )}
             </div>
@@ -302,9 +311,7 @@ export function RubricForm({
             </p>
             {total === null && (
               <p className="m-0 text-xs text-muted-foreground">
-                Trọng số phải là số thập phân chính xác không âm, không chứa
-                khoảng trắng hay số 0 đứng đầu thừa (tối đa{" "}
-                {String(bounds.decimal_characters)} ký tự).
+                Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.
               </p>
             )}
           </div>
@@ -332,7 +339,7 @@ export function RubricForm({
                 size="sm"
                 disabled={disabled}
                 onClick={() => {
-                  const nextChoices = suggestedImportance(currentWeights);
+                  const nextChoices = effectiveChoices;
                   setKeptChoices(nextChoices);
                   setWeightMode("importance");
                   update({
@@ -388,6 +395,7 @@ export function RubricForm({
               key={rowId}
               index={index}
               criterion={criterion}
+              decimalCharacters={bounds.decimal_characters}
               importanceLabel={importanceLabel}
               open={rows.openId === rowId}
               seen={rows.isSeen(rowId)}
@@ -401,6 +409,9 @@ export function RubricForm({
                 const previous = next[index - 1];
                 const current = next[index];
                 if (!previous || !current) return;
+                if (index === 1) {
+                  focusCriterion.current = { kind: "fold", rowId };
+                }
                 [next[index - 1], next[index]] = [current, previous];
                 rows.movedUp(index);
                 if (weightMode === "importance") {
@@ -422,8 +433,10 @@ export function RubricForm({
                 update({ criteria: next });
               }}
               onRemove={() => {
-                focusCriterionId.current =
-                  neighbourAfterRemoval(rows.ids, rowId) ?? "";
+                focusCriterion.current = {
+                  kind: "remove",
+                  rowId: neighbourAfterRemoval(rows.ids, rowId) ?? "",
+                };
                 const next = value.criteria.filter((_, at) => at !== index);
                 rows.removed(index);
                 if (weightMode === "importance") {
@@ -437,6 +450,10 @@ export function RubricForm({
                   return;
                 }
                 update({ criteria: next });
+              }}
+              foldRef={(node) => {
+                if (node) criterionFoldButtons.current.set(rowId, node);
+                else criterionFoldButtons.current.delete(rowId);
               }}
               removeRef={(node) => {
                 if (node) criterionRemoveButtons.current.set(rowId, node);

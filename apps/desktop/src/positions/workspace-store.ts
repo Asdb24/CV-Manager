@@ -156,6 +156,7 @@ export type DraftSnapshot = {
   report: Quality | null;
   reviewed: string[];
   rubricEditor: boolean;
+  aiDraft: Definition | null;
   conflict: boolean;
 };
 

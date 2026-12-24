@@ -1677,3 +1677,174 @@ test("temporary authority outage retains a scoped draft and logout discards it",
   ).toHaveValue(revised);
   await renameDialog.getByRole("button", { name: "Đóng", exact: true }).click();
 });
+
+test("locked rubric form on conflict still lets staff open closed criteria and read disabled inputs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  const title = "SYNTHETIC rubric lock " + randomUUID();
+  const created = await createPositionByApi(page, title);
+  const jdEndpoint = `${positionsURL}/${created.id}/jd-versions`;
+  const jd1Res = await page.request.post(jdEndpoint, {
+    headers: {
+      Authorization: `Bearer ${fixture.admin_token}`,
+      "Idempotency-Key": randomUUID(),
+    },
+    data: {
+      expected_revision: created.revision,
+      previous_jd_id: null,
+      content: "SYNTHETIC JD v1 for conflict lock test.",
+      source: "SYNTHETIC",
+      reference_date: null,
+      status: "approved",
+    },
+  });
+  expect(jd1Res.status()).toBe(201);
+  const afterJd1 = (await jd1Res.json()) as {
+    position: SavedPosition;
+    jd: { id: string };
+  };
+
+  const workspace = await openPositionWorkspace(page);
+  await selectPosition(workspace, title);
+  await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
+  await workspace
+    .getByRole("button", { name: "Soạn bộ tiêu chí mới", exact: true })
+    .click();
+
+  const form = workspace.getByRole("group", {
+    name: "Bộ tiêu chí đánh giá",
+    exact: true,
+  });
+  await form
+    .getByRole("button", { name: "Nhập trọng số cụ thể", exact: true })
+    .click();
+
+  await form
+    .getByRole("button", { name: "Thêm tiêu chí", exact: true })
+    .click();
+  await form
+    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByLabel("Tên tiêu chí", { exact: true })
+    .fill("Tiêu chí đầu tiên");
+  const crit1 = form.getByRole("group", {
+    name: "Tiêu chí đầu tiên",
+    exact: true,
+  });
+  await crit1.getByLabel("Trọng số (%)", { exact: true }).fill("50");
+  await crit1
+    .getByLabel("Yêu cầu công việc", { exact: true })
+    .fill("Nội dung tiêu chí đầu tiên cần đối chiếu.");
+  await crit1
+    .getByRole("checkbox", {
+      name: "Dùng các khoảng thời lượng theo tháng",
+      exact: true,
+    })
+    .check();
+
+  await form
+    .getByRole("button", { name: "Thêm tiêu chí", exact: true })
+    .click();
+  await form
+    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByLabel("Tên tiêu chí", { exact: true })
+    .fill("Tiêu chí thứ hai");
+  const crit2 = form.getByRole("group", {
+    name: "Tiêu chí thứ hai",
+    exact: true,
+  });
+  await crit2.getByLabel("Trọng số (%)", { exact: true }).fill("50");
+  await crit2
+    .getByLabel("Yêu cầu công việc", { exact: true })
+    .fill("Nội dung tiêu chí thứ hai cần đối chiếu.");
+
+  const crit1Fold = form.getByRole("button", { name: /^Tiêu chí đầu tiên/ });
+  await expect(crit1Fold).toHaveAttribute("aria-expanded", "false");
+
+  const jd2Res = await page.request.post(jdEndpoint, {
+    headers: {
+      Authorization: `Bearer ${fixture.admin_token}`,
+      "Idempotency-Key": randomUUID(),
+    },
+    data: {
+      expected_revision: afterJd1.position.revision,
+      previous_jd_id: afterJd1.jd.id,
+      content: "SYNTHETIC JD v2 concurrent update.",
+      source: "SYNTHETIC",
+      reference_date: null,
+      status: "approved",
+    },
+  });
+  expect(jd2Res.status()).toBe(201);
+
+  const conflictReply = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/rubric-definitions") &&
+      reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Lưu nháp bộ tiêu chí", exact: true })
+    .click();
+  expect((await conflictReply).status()).toBe(409);
+
+  await expect(
+    workspace.getByRole("button", { name: "Áp dụng lại", exact: true }),
+  ).toBeVisible();
+  await expect(
+    form.getByLabel("Tên bộ tiêu chí", { exact: true }),
+  ).toBeDisabled();
+
+  const formAdvanced = form.locator('[data-fold="rubric-advanced"]');
+  await expect(formAdvanced).toHaveAttribute("aria-expanded", "false");
+  await formAdvanced.click();
+  await expect(formAdvanced).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    form.getByRole("combobox", { name: "JD được tham chiếu", exact: true }),
+  ).toBeDisabled();
+
+  await crit1Fold.click();
+  await expect(crit1Fold).toHaveAttribute("aria-expanded", "true");
+  await expect(crit1.getByLabel("Tên tiêu chí", { exact: true })).toHaveValue(
+    "Tiêu chí đầu tiên",
+  );
+  await expect(
+    crit1.getByLabel("Tên tiêu chí", { exact: true }),
+  ).toBeDisabled();
+  await expect(crit1.getByLabel("Trọng số (%)", { exact: true })).toHaveValue(
+    "50",
+  );
+  await expect(
+    crit1.getByLabel("Trọng số (%)", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    crit1.getByLabel("Yêu cầu công việc", { exact: true }),
+  ).toHaveValue("Nội dung tiêu chí đầu tiên cần đối chiếu.");
+  await expect(
+    crit1.getByLabel("Yêu cầu công việc", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    crit1.getByLabel("Tìm bằng chứng ở đâu trong CV", { exact: true }),
+  ).toBeDisabled();
+  await expect(crit1.getByLabel("Mô tả mức 1", { exact: true })).toBeDisabled();
+  await expect(
+    crit1.getByLabel("Mức 1: từ … tháng", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    crit1.getByLabel("Mức 1: đến dưới … tháng (trống là không giới hạn)", {
+      exact: true,
+    }),
+  ).toBeDisabled();
+
+  const crit1Advanced = crit1.locator('[data-fold="criterion-advanced"]');
+  await expect(crit1Advanced).toHaveAttribute("aria-expanded", "true");
+  await crit1Advanced.click();
+  await expect(crit1Advanced).toHaveAttribute("aria-expanded", "false");
+  await crit1Advanced.click();
+  await expect(crit1Advanced).toHaveAttribute("aria-expanded", "true");
+
+  expect(errors).toEqual([]);
+});

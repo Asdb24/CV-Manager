@@ -1,11 +1,10 @@
 import { useCallback, useRef, useState } from "react";
 
-export interface RubricRows {
+interface RubricRows {
   ids: readonly string[];
   openId: string | null;
   isSeen: (id: string) => boolean;
   toggle: (id: string) => void;
-  openAt: (index: number) => void;
   added: () => void;
   removed: (index: number) => void;
   movedUp: (index: number) => void;
@@ -71,16 +70,6 @@ export function useRubricRows(count: number): RubricRows {
     });
   }, []);
 
-  const openAt = useCallback((index: number) => {
-    setState((old) => {
-      const id = old.ids[index];
-      if (id === undefined) return old;
-      const seen = new Set(old.seen);
-      seen.add(id);
-      return { ...old, openId: id, seen };
-    });
-  }, []);
-
   const added = useCallback(() => {
     setState((old) => {
       const id = nextId();
@@ -127,7 +116,6 @@ export function useRubricRows(count: number): RubricRows {
     openId: state.openId,
     isSeen,
     toggle,
-    openAt,
     added,
     removed,
     movedUp,

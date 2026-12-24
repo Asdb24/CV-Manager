@@ -156,6 +156,7 @@ export function usePositionWorkspace({
         return;
       }
       draft.setAiDraft(null);
+      draft.setDefinition(structuredClone(rubric.definition));
       draft.setDefinitionBase(rubric.id);
       draft.setDefinitionStart(structuredClone(rubric.definition));
       draft.setReport(rubric.quality);
@@ -164,6 +165,7 @@ export function usePositionWorkspace({
     [
       draft.clearRubricDraft,
       draft.setAiDraft,
+      draft.setDefinition,
       draft.setDefinitionBase,
       draft.setDefinitionStart,
       draft.setReport,
@@ -632,7 +634,12 @@ export function usePositionWorkspace({
     },
     submitRubric: (status: "draft" | "approved") => {
       if (!position) return;
-      const keyed = withCriterionKeys(draft.definition);
+      const keyed = withCriterionKeys(
+        draft.definition,
+        rubrics.flatMap((rubric) =>
+          rubric.definition.criteria.map((criterion) => criterion.key),
+        ),
+      );
       if (keyed !== draft.definition) draft.setDefinition(keyed);
       void runner.send(
         saveRubricCommand(session, companyId, position, {

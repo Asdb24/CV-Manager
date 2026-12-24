@@ -57,6 +57,15 @@ export function CriterionDuration({
     );
   };
 
+  const setUpper = (index: number, text: string): void => {
+    updateDuration(
+      index,
+      text.trim() === ""
+        ? { upper: null, upper_closed: false }
+        : { upper: text },
+    );
+  };
+
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex items-center gap-2.5">
@@ -119,6 +128,7 @@ export function CriterionDuration({
                 <Input
                   id={`${idPrefix}-dur-lo-${levelText}`}
                   value={duration.lower}
+                  disabled={disabled}
                   maxLength={decimalCharacters}
                   inputMode="decimal"
                   className="font-mono tabular-nums"
@@ -166,20 +176,20 @@ export function CriterionDuration({
                 <Input
                   id={`${idPrefix}-dur-hi-${levelText}`}
                   value={duration.upper ?? ""}
+                  disabled={disabled}
                   maxLength={decimalCharacters}
                   inputMode="decimal"
                   className="font-mono tabular-nums"
                   onChange={(event) => {
-                    updateDuration(index, {
-                      upper:
-                        event.target.value === "" ? null : event.target.value,
-                    });
+                    setUpper(index, event.target.value);
                   }}
                   onBlur={(event) => {
-                    if (event.target.value === "") return;
                     const normalized = decimalInput(event.target.value);
-                    if (normalized !== duration.upper) {
-                      updateDuration(index, { upper: normalized });
+                    if (
+                      normalized !== (duration.upper ?? "") ||
+                      (normalized === "" && duration.upper_closed)
+                    ) {
+                      setUpper(index, normalized);
                     }
                   }}
                 />
@@ -191,7 +201,7 @@ export function CriterionDuration({
                 </Label>
                 <Select
                   value={duration.upper_closed ? "through" : "below"}
-                  disabled={disabled}
+                  disabled={disabled || duration.upper === null}
                   onValueChange={(nextValue) => {
                     updateDuration(index, {
                       upper_closed: nextValue === "through",

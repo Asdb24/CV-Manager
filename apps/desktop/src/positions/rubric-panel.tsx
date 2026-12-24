@@ -314,13 +314,13 @@ export function rubricApprovalBlocker(
       .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
       .map(
         (jd) =>
-          `JD bản ${String(jd.version)} còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành” (chưa có thì duyệt JD ở thẻ Mô tả trước).`,
+          `JD bản ${String(jd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, rồi bấm “Dùng JD bản … đang dùng” ở đầu biểu mẫu này.`,
       ),
     ...sources
       .filter((source) => cited.has(source.id) && source.status !== "approved")
       .map(
         (source) =>
-          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: ở từng tiêu chí, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).`,
+          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).`,
       ),
   ];
   return steps.length > 0 ? steps.join(" ") : null;

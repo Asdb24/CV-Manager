@@ -97,7 +97,9 @@ export function usePositionDraft({
   const [rubricEditor, setRubricEditor] = useState(
     initial?.rubricEditor ?? false,
   );
-  const [aiDraft, setAiDraft] = useState<Definition | null>(null);
+  const [aiDraft, setAiDraft] = useState<Definition | null>(
+    initial?.aiDraft ?? null,
+  );
 
   const jdEntered = !!(jdContent || jdSource || referenceDate);
   const jdSaved = jds.some(
@@ -162,6 +164,7 @@ export function usePositionDraft({
       report,
       reviewed,
       rubricEditor,
+      aiDraft,
       conflict,
     });
   }, [
@@ -186,6 +189,7 @@ export function usePositionDraft({
     report,
     reviewed,
     rubricEditor,
+    aiDraft,
     conflict,
   ]);
 
@@ -287,7 +291,11 @@ export function usePositionDraft({
         start: structuredClone(next),
         copiedFrom,
         nextAiDraft: null,
-        nextReport: rubric.quality,
+        nextReport:
+          rubric.definition.policy === null ||
+          rubric.definition.declared_engine === null
+            ? null
+            : rubric.quality,
       });
     },
     [position?.current_jd_id, replaceRubric],
@@ -331,7 +339,6 @@ export function usePositionDraft({
     setDefinition,
     definitionBase,
     setDefinitionBase,
-    definitionStart,
     setDefinitionStart,
     copiedFromJd,
     rubricFormSerial,

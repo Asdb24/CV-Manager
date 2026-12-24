@@ -4,11 +4,18 @@ import type { Criterion } from "@cv/api-client/position";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
+import { decimalInput, isExactDecimal } from "./exact-decimal";
 
-/** Required fields still blank on a criterion, in plain Vietnamese. */
-export function criterionGaps(criterion: Criterion): string[] {
+/** Required fields still blank or invalid on a criterion, in plain Vietnamese. */
+export function criterionGaps(
+  criterion: Criterion,
+  decimalCharacters: number,
+): string[] {
   const gaps: string[] = [];
   if (!criterion.title.trim()) gaps.push("tên tiêu chí");
+  if (!isExactDecimal(decimalInput(criterion.weight), decimalCharacters)) {
+    gaps.push("trọng số");
+  }
   if (!criterion.description.trim()) gaps.push("yêu cầu công việc");
   if (!criterion.evidence_requirement.trim()) gaps.push("bằng chứng");
   if (criterion.source_ids.length === 0) gaps.push("nguồn");
@@ -24,6 +31,7 @@ export function criterionGaps(criterion: Criterion): string[] {
 export function RubricCriterionRow({
   index,
   criterion,
+  decimalCharacters,
   importanceLabel,
   open,
   seen,
@@ -31,11 +39,13 @@ export function RubricCriterionRow({
   onToggle,
   onMoveUp,
   onRemove,
+  foldRef,
   removeRef,
   children,
 }: {
   index: number;
   criterion: Criterion;
+  decimalCharacters: number;
   importanceLabel?: string | undefined;
   open: boolean;
   seen: boolean;
@@ -43,6 +53,7 @@ export function RubricCriterionRow({
   onToggle: () => void;
   onMoveUp: () => void;
   onRemove: () => void;
+  foldRef?: ((node: HTMLButtonElement | null) => void) | undefined;
   removeRef?: ((node: HTMLButtonElement | null) => void) | undefined;
   children: ReactNode;
 }) {
@@ -51,12 +62,13 @@ export function RubricCriterionRow({
   const headingTitle = criterion.title.trim() || "Tiêu chí chưa đặt tên";
   const criterionName =
     criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
-  const gaps = criterionGaps(criterion);
+  const gaps = criterionGaps(criterion, decimalCharacters);
 
   return (
     <section className="grid min-w-0 overflow-hidden rounded-[var(--radius-card,0.75rem)] border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         <FoldButton
+          ref={foldRef}
           open={open}
           onToggle={onToggle}
           controls={panelId}
@@ -71,9 +83,13 @@ export function RubricCriterionRow({
               </span>
             )}
             <Badge variant="secondary" size="sm">
-              <span className="font-mono tabular-nums">
-                {criterion.weight || "0"}%
-              </span>
+              {criterion.weight === "" ? (
+                "Chưa nhập trọng số"
+              ) : (
+                <span className="font-mono tabular-nums">
+                  {criterion.weight}%
+                </span>
+              )}
             </Badge>
             {criterion.mandatory && (
               <Badge variant="warning" size="sm">
