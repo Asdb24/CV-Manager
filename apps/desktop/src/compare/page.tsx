@@ -20,6 +20,7 @@ import { ReportTable } from "../reports/table";
 import { useReportRows } from "../reports/use-rows";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
 import { CompareBar, useCompareSelection } from "./selection";
+import { ShortlistPrintControls } from "./shortlist-print";
 import { CompareTable, RubricMismatch, type Column } from "./table";
 
 type Contexts =
@@ -290,6 +291,16 @@ function Comparison({
   const pdf = usePdfDialog(session, blindOn);
   const title =
     rows.kind === "ready" ? (rows.rows[0]?.position_title ?? null) : null;
+  const companyName =
+    rows.kind === "ready" ? (rows.rows[0]?.company_name ?? null) : null;
+  const readyColumns =
+    positionId &&
+    state.kind === "ready" &&
+    rows.kind === "ready" &&
+    !foreignRows(state.contexts, rows.rows) &&
+    sameRubric(state.contexts)
+      ? columnsOf(state.contexts, rows.rows, blindOn)
+      : null;
   const again = `#${compareHash(positionId)}`;
   return (
     <section
@@ -302,9 +313,20 @@ function Comparison({
           So sánh {applicationIds.length} hồ sơ
           {title ? ` · ${title}` : ""}
         </h2>
-        <Button variant="outline" size="sm" asChild>
-          <a href={again}>Chọn lại hồ sơ</a>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {readyColumns && rows.kind === "ready" && (
+            <ShortlistPrintControls
+              positionTitle={title?.trim() || "Vị trí tuyển dụng"}
+              companyName={companyName}
+              columns={readyColumns}
+              rows={rows.rows}
+              blindOn={blindOn}
+            />
+          )}
+          <Button variant="outline" size="sm" asChild>
+            <a href={again}>Chọn lại hồ sơ</a>
+          </Button>
+        </div>
       </div>
       {!positionId && (
         <p
@@ -339,11 +361,8 @@ function Comparison({
             Có hồ sơ không thuộc vị trí này hoặc bạn không có quyền xem. Chọn
             lại hồ sơ từ danh sách của vị trí.
           </p>
-        ) : sameRubric(state.contexts) ? (
-          <CompareTable
-            columns={columnsOf(state.contexts, rows.rows, blindOn)}
-            pdf={pdf}
-          />
+        ) : readyColumns ? (
+          <CompareTable columns={readyColumns} pdf={pdf} />
         ) : (
           <RubricMismatch
             positionId={positionId}

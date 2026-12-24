@@ -23,6 +23,17 @@
   .print-report h1 {
     margin: 0 0 8pt;
     font-size: 16pt;
+    font-weight: 700;
+  }
+  .print-report h2 {
+    margin: 0 0 4pt;
+    font-size: 12pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .print-report section {
+    margin-top: 10pt;
+    break-inside: avoid;
   }
   .print-report-facts {
     display: grid;
@@ -59,7 +70,8 @@
   }
   .print-report ul {
     margin: 0;
-    padding-inline-start: 12pt;
+    padding-inline-start: 14pt;
+    list-style: disc;
   }
   .print-report-note {
     margin: 4pt 0 0;

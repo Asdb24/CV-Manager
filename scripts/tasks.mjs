@@ -173,6 +173,7 @@ switch (task) {
     run(process.execPath, ["tests/fairness-view.mjs"]);
     run(process.execPath, ["tests/erasure-view.mjs"]);
     run(process.execPath, ["tests/report-print.mjs"]);
+    run(process.execPath, ["tests/shortlist-model.mjs"]);
     run(process.execPath, ["tests/ui-review-screens.mjs"]);
     run(process.execPath, ["tests/ui-rubric-health.mjs"]);
     run(process.execPath, ["tests/first-run-setup.mjs"]);

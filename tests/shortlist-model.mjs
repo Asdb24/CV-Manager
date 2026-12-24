@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(
+      /^\.{1,2}\/(?:.*\/)?[\w-]+$/u.test(specifier)
+        ? `${specifier}.ts`
+        : specifier,
+      context,
+    ),
+});
+
+const { blindAlias } =
+  await import("../apps/desktop/src/applications/blind.ts");
+const { factText } =
+  await import("../apps/desktop/src/applications/review/draft.ts");
+const {
+  SHORTLIST_ANONYMOUS_NOTE,
+  SHORTLIST_NOTES,
+  buildShortlistDossier,
+  shortlistDocumentTitle,
+} = await import("../apps/desktop/src/compare/shortlist-model.ts");
+
+const RUBRIC = "11111111-1111-4111-8111-111111111111";
+
+const labels = {
+  factText,
+  recommendation: (value) =>
+    ({
+      tot: "Tuyển",
+      xem_xet: "Xem xét",
+      loai: "Loại",
+      pending: "Chờ bổ sung",
+    })[value] ?? value,
+  time: (value) => `lúc ${value}`,
+};
+
+function makeFact(review_id, value, page) {
+  return {
+    review_id,
+    document_id: "doc-1",
+    item: 1,
+    kind: "work_period",
+    alias: null,
+    decision: "confirmed",
+    page,
+    quote: value,
+    value,
+  };
+}
+
+function makeContext(application_id, opts = {}) {
+  return {
+    application_id,
+    rubric_id: RUBRIC,
+    rubric_version: 2,
+    current_revision: opts.assessed === false ? 0 : 1,
+    archived: false,
+    criteria: [
+      {
+        key: "python",
+        title: "Kỹ năng Python & FastAPI",
+        description: "Xây dựng API Python",
+        weight: "60",
+        levels: [],
+        mandatory: { kind: "minimum_level", level: 3 },
+      },
+      {
+        key: "sql",
+        title: "Cơ sở dữ liệu PostgreSQL",
+        description: "Thiết kế và tối ưu SQL",
+        weight: "40",
+        levels: [],
+        mandatory: null,
+      },
+    ],
+    facts: [],
+    history:
+      opts.assessed === false
+        ? []
+        : [
+            {
+              id: `rev-${application_id}`,
+              application_id,
+              revision: 1,
+              previous_id: null,
+              rubric_definition_id: RUBRIC,
+              actor_id: "u1",
+              actor_login_name: "quantri",
+              created_at: "2026-12-24T09:00:00+07:00",
+              total: "total" in opts ? opts.total : "4.60",
+              exact_total: "exact_total" in opts ? opts.exact_total : "23/5",
+              recommendation: opts.recommendation ?? "tot",
+              mandatory: opts.mandatory ?? { python: "pass" },
+              reasons: [],
+              reason: null,
+              ai_proposal_id: null,
+              ratings: opts.ratings ?? [
+                {
+                  criterion_key: "python",
+                  level: 5,
+                  source: "staff",
+                  evidence_confirmed: true,
+                  override_reason: null,
+                  evidence: [
+                    makeFact(
+                      "f1",
+                      "Trần Quốc Bảo dẫn dắt nhóm Python FastAPI 4 năm",
+                      1,
+                    ),
+                  ],
+                },
+                {
+                  criterion_key: "sql",
+                  level: 4,
+                  source: "ai_confirmed",
+                  evidence_confirmed: true,
+                  override_reason: null,
+                  evidence: [makeFact("f2", "Tối ưu truy vấn PostgreSQL", 2)],
+                },
+              ],
+            },
+          ],
+    proposal: {
+      id: "prop-1",
+      rubric_definition_id: RUBRIC,
+      summary_vi: "Đề xuất AI chỉ tham khảo",
+      verify_items_vi: [],
+      interview_questions_vi: [],
+      criteria: [
+        {
+          criterion_key: "python",
+          level: 5,
+          quotes: [],
+          explanation_vi: "AI gợi ý 5",
+        },
+        {
+          criterion_key: "sql",
+          level: 5,
+          quotes: [],
+          explanation_vi: "AI gợi ý 5",
+        },
+      ],
+    },
+    evidence_policy: {
+      skill_only_max_level: 2,
+      levels_by_citations: [3, 4, 5],
+      experience_kinds: ["work_period", "quantity", "job_text"],
+    },
+    reviewable_facts: 0,
+    reason_characters: 500,
+  };
+}
+
+test("builds shortlist dossier with confirmed scores, widest criterion highlight, and follow-up points for Unknown", () => {
+  const c1 = makeContext("app-1", {
+    total: "4.60",
+    recommendation: "tot",
+  });
+  const c2 = makeContext("app-2", {
+    total: null,
+    recommendation: "pending",
+    mandatory: { python: "pass" },
+    ratings: [
+      {
+        criterion_key: "python",
+        level: 3,
+        source: "staff",
+        evidence_confirmed: true,
+        override_reason: null,
+        evidence: [makeFact("f3", "Lê Thị Thu Hà làm Python 2 năm", 1)],
+      },
+      {
+        criterion_key: "sql",
+        level: null,
+        source: "staff",
+        evidence_confirmed: false,
+        override_reason: null,
+        evidence: [],
+      },
+    ],
+  });
+
+  const dossier = buildShortlistDossier(
+    {
+      positionTitle: "Lập trình viên Backend Python",
+      companyName: "Công ty Ánh Dương",
+      anonymous: false,
+      printedAt: "2026-12-24T10:00:00+07:00",
+      candidates: [
+        {
+          context: c1,
+          realName: "Trần Quốc Bảo",
+          fallbackName: "Hồ sơ 1",
+          stageLabel: "Phỏng vấn",
+        },
+        {
+          context: c2,
+          realName: "Lê Thị Thu Hà",
+          fallbackName: "Hồ sơ 2",
+          stageLabel: "Đang đánh giá",
+        },
+      ],
+    },
+    labels,
+  );
+
+  assert.equal(dossier.anonymous, false);
+  assert.equal(dossier.rubricLabel, "Bộ tiêu chí phiên bản 2");
+  assert.equal(dossier.candidates[0].displayName, "Trần Quốc Bảo");
+  assert.equal(dossier.candidates[0].total, "4,60 / 5");
+  assert.equal(dossier.candidates[0].recommendation, "Tuyển");
+  assert.equal(dossier.candidates[1].total, "Chưa đủ dữ liệu");
+  assert.equal(dossier.candidates[1].recommendation, "Chờ bổ sung");
+
+  // python has spread 5 - 3 = 2 (widest); sql has only one known number so spread is null
+  assert.equal(dossier.criteria[0].widest, true);
+  assert.equal(dossier.criteria[1].widest, false);
+  assert.equal(dossier.criteria[1].cells[1].level, "Chưa rõ");
+
+  // Candidate 2 has Unknown on sql -> surfaced in followUpQuestions
+  assert.equal(dossier.followUpQuestions.length, 1);
+  assert.equal(dossier.followUpQuestions[0].candidateName, "Lê Thị Thu Hà");
+  assert.deepEqual(dossier.followUpQuestions[0].unknownCriteria, [
+    "Cơ sở dữ liệu PostgreSQL (40%)",
+  ]);
+  assert.deepEqual(dossier.notes, SHORTLIST_NOTES);
+  assert.match(
+    shortlistDocumentTitle(dossier),
+    /^Gói Shortlist - Lập trình viên Backend Python/u,
+  );
+});
+
+test("anonymous mode replaces names with blindAlias, scrubs real names everywhere, and adds redaction note", () => {
+  const c1 = makeContext("app-blind-1", {
+    total: null,
+    recommendation: "pending",
+    ratings: [
+      {
+        criterion_key: "python",
+        level: 5,
+        source: "staff",
+        evidence_confirmed: true,
+        override_reason: null,
+        evidence: [
+          makeFact("f1", "Trần Quốc Bảo dẫn dắt nhóm Python FastAPI 4 năm", 1),
+          makeFact("f2", "Xây dựng REST API cho 50.000 người dùng", 1),
+          makeFact("f3", "Triển khai CI/CD và kiểm thử tự động", 2),
+        ],
+      },
+      {
+        criterion_key: "sql",
+        level: null,
+        source: "staff",
+        evidence_confirmed: false,
+        override_reason: null,
+        evidence: [],
+      },
+    ],
+  });
+  // History from an older rubric_definition_id must NOT be treated as confirmed on current RUBRIC
+  const c2 = makeContext("app-blind-2");
+  c2.history[0].rubric_definition_id = "22222222-2222-4222-8222-222222222222";
+
+  const dossier = buildShortlistDossier(
+    {
+      positionTitle: "Backend Python",
+      companyName: null,
+      anonymous: true,
+      printedAt: "2026-12-24T10:00:00+07:00",
+      candidates: [
+        {
+          context: c1,
+          realName: "Trần Quốc Bảo",
+          fallbackName: "Hồ sơ 1",
+          stageLabel: "Phỏng vấn",
+        },
+        {
+          context: c2,
+          realName: "Nguyễn Minh Anh",
+          fallbackName: "Hồ sơ 2",
+          stageLabel: "Đã nhận",
+        },
+      ],
+    },
+    labels,
+  );
+
+  assert.equal(dossier.anonymous, true);
+  assert.equal(dossier.candidates[0].displayName, blindAlias("app-blind-1"));
+  assert.equal(dossier.candidates[1].displayName, blindAlias("app-blind-2"));
+  // Stale-rubric history must render as unassessed
+  assert.equal(dossier.candidates[1].total, "Chưa chấm");
+  assert.equal(dossier.candidates[1].recommendation, "Chưa chấm");
+  assert.equal(dossier.criteria[0].cells[1].level, "Chưa chấm");
+
+  // 3 cited facts -> 2 shown + omittedEvidenceCount = 1
+  assert.equal(dossier.criteria[0].cells[0].evidence.length, 2);
+  assert.equal(dossier.criteria[0].cells[0].omittedEvidenceCount, 1);
+
+  // Follow-up uses alias, not real name
+  assert.equal(dossier.followUpQuestions.length, 1);
+  assert.equal(
+    dossier.followUpQuestions[0].candidateName,
+    blindAlias("app-blind-1"),
+  );
+
+  // Zero real-name leakage anywhere in serialized dossier
+  const serialized = JSON.stringify(dossier);
+  assert.ok(serialized.includes("[đã ẩn]"));
+  assert.ok(!serialized.includes("Trần Quốc Bảo"));
+  assert.ok(!serialized.includes("Nguyễn Minh Anh"));
+  assert.ok(dossier.notes.includes(SHORTLIST_ANONYMOUS_NOTE));
+  assert.match(shortlistDocumentTitle(dossier), /Ẩn danh/u);
+});
