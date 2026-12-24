@@ -31,7 +31,15 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
+    APPLICATION_LIFECYCLE_CONFLICT,
+    SCREENING_NOT_FOUND,
+    STATUS_MESSAGES,
+    classify,
+    refusal_code,
+    session_lost,
+)
 
 
 class AssessmentError(RuntimeError):
@@ -82,14 +90,10 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     ),
     "ASSESSMENT_TOTAL_MISMATCH": (500, STATUS_MESSAGES[500], None),
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ trong phạm vi được phép.", None),
-    "APPLICATION_ACCESS_DENIED": (
-        403,
-        "Đồng ý xử lý dữ liệu hoặc quyền truy cập hồ sơ không còn hiệu lực.",
-        None,
-    ),
-    "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ đã lưu trữ; không thể chấm.", None),
+    "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
+    "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
     "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
-    "SCREENING_NOT_FOUND": (404, "Không tìm thấy lượt sàng lọc hoặc vị trí còn hoạt động.", None),
+    "SCREENING_NOT_FOUND": (*SCREENING_NOT_FOUND, None),
     "SCREENING_ITEM_NOT_FOUND": (404, "Hồ sơ không thuộc lượt sàng lọc này.", None),
     "AI_UNAVAILABLE": (409, "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.", None),
     "AI_BUSY": (
@@ -135,7 +139,7 @@ def fail(code: str, message: str | None = None) -> AssessmentError:
 def persistence_error(error: PersistenceError) -> AssessmentError:
     if session_lost(error):
         return AssessmentError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
-    code = str(error)
+    code = refusal_code(error)
     if code in ERRORS:
         return fail(code)
     status, public = classify(error)

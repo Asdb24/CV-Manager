@@ -256,14 +256,6 @@ export function CandidateDetail({
                     Chấm trong mục Ứng tuyển, riêng cho từng vị trí
                   </dd>
                 </div>
-                <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
-                  <dt className="text-xs font-semibold text-muted-foreground">
-                    Người phụ trách tuyển dụng
-                  </dt>
-                  <dd className="text-sm text-muted-foreground">
-                    Chưa có dữ liệu phân công
-                  </dd>
-                </div>
               </dl>
             </CardContent>
           </section>

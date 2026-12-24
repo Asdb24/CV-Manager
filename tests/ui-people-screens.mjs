@@ -497,6 +497,8 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(
     detailHtml.includes('aria-label="Xem hồ sơ để rà soát: Trần Quốc Bảo"'),
   );
+  assert.equal(detailHtml.includes("Người phụ trách tuyển dụng"), false);
+  assert.equal(detailHtml.includes("Chưa có dữ liệu phân công"), false);
   assertNoVietnameseInFontMono(detailHtml, "CandidateDetail active");
 
   const expiredDetailHtml = render(

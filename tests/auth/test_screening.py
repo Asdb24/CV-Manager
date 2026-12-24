@@ -19,6 +19,7 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from cv_api.errors import APPLICATION_ACCESS_DENIED
 from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
 from pypdf import PdfWriter
@@ -182,6 +183,26 @@ def test_items_are_idempotent_and_stay_on_the_runs_position(recruitment: Recruit
     refusal(add(r, run, foreign), 409, "SCREENING_POSITION_MISMATCH", "application_id")
     refusal(add(r, str(uuid4()), first), 404, "SCREENING_NOT_FOUND")
     assert item_count(r) == 1
+
+
+def test_adding_an_item_with_withdrawn_consent_reports_application_access_denied(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Trần Văn Rút Đồng Ý (hư cấu)")
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{application['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    response = add(r, run, application)
+    assert response.status_code == 403
+    assert response.json()["code"] == "APPLICATION_ACCESS_DENIED"
+    assert response.json()["message"] == APPLICATION_ACCESS_DENIED[1]
+    assert item_count(r) == 0
 
 
 def test_a_run_holds_at_most_its_cap(recruitment: Recruitment) -> None:

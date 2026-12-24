@@ -195,3 +195,26 @@ export function PositionConflictNotice({
     </UiStateNotice>
   );
 }
+
+export function PositionArchivedApplicantsNotice({
+  positionArchived,
+  companyArchived,
+}: {
+  positionArchived: boolean;
+  companyArchived: boolean;
+}) {
+  const title =
+    companyArchived && !positionArchived
+      ? "Công ty đã lưu trữ"
+      : "Vị trí đã lưu trữ";
+  const body = companyArchived
+    ? positionArchived
+      ? "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Khôi phục công ty trước, rồi bấm “Khôi phục vị trí” ở trên để tiếp tục."
+      : "Công ty đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Khôi phục công ty trước để tiếp tục."
+    : "Vị trí đã lưu trữ nên không sàng lọc và không xem danh sách hồ sơ được. Bấm “Khôi phục vị trí” ở trên để tiếp tục.";
+  return (
+    <UiStateNotice kind="info" live={false} className="my-0" title={title}>
+      <p className="m-0 text-sm text-muted-foreground">{body}</p>
+    </UiStateNotice>
+  );
+}

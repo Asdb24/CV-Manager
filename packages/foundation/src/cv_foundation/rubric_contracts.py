@@ -351,7 +351,8 @@ def quality(definition: RubricDefinition, reviewed: list[str]) -> RubricQuality:
             add(
                 "SOURCE_REFERENCE_REQUIRED",
                 "source_ids",
-                "Chọn nguồn đã duyệt, không trùng lặp.",
+                "Chọn ít nhất một nguồn đã duyệt cho tiêu chí. Vị trí chưa có nguồn thì thêm và "
+                "duyệt nguồn trước.",
                 key,
             )
         ranges = [a.duration for a in sorted(criterion.levels, key=lambda a: a.level)]
@@ -415,14 +416,19 @@ def quality(definition: RubricDefinition, reviewed: list[str]) -> RubricQuality:
         )
     policy = definition.policy
     if policy is None or not policy.intervals:
-        add("POLICY_MISSING", "policy", "Cần chính sách khuyến nghị do nhân viên khai báo.")
+        add(
+            "POLICY_MISSING",
+            "policy",
+            "Thêm các khoảng điểm ở phần Chính sách khuyến nghị: phủ đủ từ 1 đến 5, "
+            "có đủ Tuyển, Xem xét và Loại.",
+        )
     else:
         intervals = policy.intervals
         if policy.precedence is None:
             add(
                 "POLICY_PRECEDENCE_MISSING",
                 "policy",
-                "Khai báo thứ tự xử lý thiếu chính sách, Unknown, "
+                "Khai báo thứ tự xử lý khi thiếu chính sách, kết quả chưa xác định, "
                 "điều kiện bắt buộc và khoảng điểm.",
             )
         valid = (
@@ -460,7 +466,7 @@ def quality(definition: RubricDefinition, reviewed: list[str]) -> RubricQuality:
         add(
             "ENGINE_REFERENCE_MISSING",
             "declared_engine",
-            "Khai báo định nghĩa thực thi dự kiến; chưa có nghĩa mô hình đã đủ điều kiện.",
+            "Nhập mã cấu hình chấm điểm dự kiến. Ô này chỉ để tham chiếu nhưng bắt buộc để duyệt.",
         )
     issues = list({issue.id: issue for issue in issues}.values())
     warning_ids = {issue.id for issue in issues if issue.severity == "warning"}

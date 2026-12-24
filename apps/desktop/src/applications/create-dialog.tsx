@@ -25,13 +25,7 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { CandidateReadSlot } from "../candidates/lifecycle";
-
-function readyForApplications(item: PositionPage["items"][number]) {
-  return (
-    !!item.readiness.rubric_id &&
-    item.readiness.authored_requirements === "approved"
-  );
-}
+import { readyForApplications } from "../positions/readiness";
 
 export function CreateApplicationDialog({
   session,

@@ -51,6 +51,7 @@ from cv_api.ai_assessments import (
     evaluation_input,
     redacted_pages,
 )
+from cv_api.errors import APPLICATION_LIFECYCLE_CONFLICT
 from cv_api.integrity import ERRORS as INTEGRITY_ERRORS
 from cv_api.integrity import IntegrityError, IntegritySignals
 from cv_api.page_texts import page_texts
@@ -63,7 +64,7 @@ ERRORS: dict[str, tuple[int, str]] = {
         409,
         "Hồ sơ chưa gắn bộ tiêu chí đã duyệt nên chưa kiểm tra công bằng được.",
     ),
-    "APPLICATION_LIFECYCLE_CONFLICT": (409, "Hồ sơ đã được lưu trữ; khôi phục trước khi kiểm tra."),
+    "APPLICATION_LIFECYCLE_CONFLICT": APPLICATION_LIFECYCLE_CONFLICT,
     "FAIRNESS_INPUT_INVALID": (422, "Yêu cầu kiểm tra công bằng không hợp lệ."),
     "FAIRNESS_SOURCE_CHANGED": (
         409,

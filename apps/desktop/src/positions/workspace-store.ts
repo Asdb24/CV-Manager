@@ -78,16 +78,6 @@ export async function read<T>(
   );
 }
 
-export function qualityMessage(issue: Quality["issues"][number]): string {
-  if (issue.code === "ENGINE_REFERENCE_MISSING") {
-    return "Nhập mã cấu hình chấm điểm dự kiến. Việc khai báo chưa cho phép chấm điểm.";
-  }
-  if (issue.code === "POLICY_PRECEDENCE_MISSING") {
-    return "Khai báo thứ tự xử lý khi thiếu chính sách, kết quả chưa xác định, điều kiện bắt buộc và khoảng điểm.";
-  }
-  return issue.message;
-}
-
 export type CommandResult = {
   position?: Position;
   positionRevision?: number;

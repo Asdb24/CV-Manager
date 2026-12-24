@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
+import type { Definition } from "@cv/api-client/position";
 import type { StaffAccess } from "@cv/api-client/company";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -21,6 +22,7 @@ import { SourcesDetails } from "./sources-panel";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
 import {
+  PositionArchivedApplicantsNotice,
   PositionConflictNotice,
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
@@ -227,6 +229,16 @@ export function PositionWorkspace({
     />
   );
 
+  const handleDefinitionChange = (next: Definition) => {
+    ws.setDefinition(next);
+    ws.setReviewed([]);
+  };
+  const handleToggleReviewed = (issueId: string, checked: boolean) => {
+    ws.setReviewed((old) =>
+      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
+    );
+  };
+
   if (appearance === "authoring") {
     return (
       <div
@@ -327,15 +339,8 @@ export function PositionWorkspace({
           onUseRubric={ws.useRubric}
           onStartBlankRubric={ws.startBlankRubric}
           onApplyAiDraft={ws.applyAiDraft}
-          onDefinitionChange={(next) => {
-            ws.setDefinition(next);
-            ws.setReviewed([]);
-          }}
-          onToggleReviewed={(issueId, checked) => {
-            ws.setReviewed((old) =>
-              checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-            );
-          }}
+          onDefinitionChange={handleDefinitionChange}
+          onToggleReviewed={handleToggleReviewed}
           onSubmitRubric={ws.submitRubric}
         />
         {dialogs}
@@ -631,22 +636,14 @@ export function PositionWorkspace({
                   definition={ws.definition}
                   jds={ws.jds}
                   sources={ws.sources}
+                  currentJdId={activePosition.current_jd_id}
                   bounds={ws.bounds}
                   disabled={ws.disabled}
                   conflict={ws.conflict}
                   report={ws.report}
                   reviewed={ws.reviewed}
-                  onDefinitionChange={(next) => {
-                    ws.setDefinition(next);
-                    ws.setReviewed([]);
-                  }}
-                  onToggleReviewed={(issueId, checked) => {
-                    ws.setReviewed((old) =>
-                      checked
-                        ? [...old, issueId]
-                        : old.filter((id) => id !== issueId),
-                    );
-                  }}
+                  onDefinitionChange={handleDefinitionChange}
+                  onToggleReviewed={handleToggleReviewed}
                   onSave={ws.submitRubric}
                 />
               )}
@@ -666,21 +663,29 @@ export function PositionWorkspace({
         }
         applicants={
           activePosition ? (
-            <>
-              <ScreeningEntry
-                key={`screening-${activePosition.id}`}
-                session={session}
-                positionId={activePosition.id}
-                positionTitle={activePosition.title}
-                canIntake={ws.canIntake}
+            activePosition.archived_at || archived ? (
+              <PositionArchivedApplicantsNotice
+                positionArchived={!!activePosition.archived_at}
+                companyArchived={archived}
               />
-              <PositionApplications
-                key={activePosition.id}
-                session={session}
-                positionId={activePosition.id}
-                positionTitle={activePosition.title}
-              />
-            </>
+            ) : (
+              <>
+                <ScreeningEntry
+                  key={`screening-${activePosition.id}`}
+                  session={session}
+                  positionId={activePosition.id}
+                  positionTitle={activePosition.title}
+                  canIntake={ws.canIntake}
+                  readiness={activePosition.readiness}
+                />
+                <PositionApplications
+                  key={activePosition.id}
+                  session={session}
+                  positionId={activePosition.id}
+                  positionTitle={activePosition.title}
+                />
+              </>
+            )
           ) : null
         }
       />

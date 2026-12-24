@@ -68,10 +68,6 @@ export function usePositionWorkspace({
   const canQuickCreate =
     authorityMatches && canOpenQuickPosition(access.permissions);
   const canWrite = canRead && canQuickCreate;
-  const canIntake =
-    !archived &&
-    authorityMatches &&
-    access.permissions.includes("candidate.write");
 
   const scopeKey = JSON.stringify([authority, companyId]);
   const store = draftStore(session);
@@ -513,6 +509,12 @@ export function usePositionWorkspace({
       if (alive.current && view.current === epoch) setLoading(false);
     }
   }
+
+  const canIntake =
+    !archived &&
+    !position?.archived_at &&
+    authorityMatches &&
+    access.permissions.includes("candidate.write");
 
   const disabled =
     !canWrite ||

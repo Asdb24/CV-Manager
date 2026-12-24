@@ -422,9 +422,9 @@ phải đúng 100. Hệ thống tính tổng điểm từ mức nhân viên đã
 1. Trong tab **Tiêu chí**, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã lưu và
    lịch sử** và bấm **Soạn bản mới từ bộ tiêu chí {n}**.
 2. Nhập **Tên bộ tiêu chí** và chọn **JD được tham chiếu**. Chọn đúng bản JD đang dùng (số JD
-   có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**), và bản đó phải đã duyệt. Danh sách chọn
-   không đánh dấu bản đang dùng. Bộ tiêu chí duyệt theo một JD cũ vẫn được duyệt, nhưng không làm
-   vị trí nhận hồ sơ.
+   có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**, danh sách chọn ghi "hiện hành"), và bản
+   đó phải đã duyệt. Bộ tiêu chí duyệt theo một JD cũ vẫn được duyệt, nhưng không làm vị trí nhận
+   hồ sơ.
 3. Nhập **Mã cấu hình chấm điểm dự kiến**. Ô này chỉ để tham chiếu nhưng bắt buộc để duyệt.
 4. Bấm **Thêm tiêu chí** (tối đa 20). Với mỗi tiêu chí, điền:
    - **Mã tiêu chí ổn định**: chữ thường không dấu, số và dấu gạch dưới; bắt đầu bằng chữ; không
@@ -469,7 +469,9 @@ hiện. Bạn phải tự kiểm tra khi đánh dấu cảnh báo của từng t
    và thuộc tính được bảo vệ.
 3. Đọc từng cảnh báo và đánh dấu đủ mọi ô. Sửa bất kỳ ô nào trong biểu mẫu sẽ bỏ các dấu đã
    đánh; khi đó lưu nháp lại và đánh dấu lại.
-4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay.
+4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi JD
+   được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do; duyệt bản nháp
+   đó trước.
 
 Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục
 được báo bên dưới."
@@ -500,7 +502,8 @@ không duyệt bộ tiêu chí.
 4. Chờ. Ứng dụng hiện vị trí trong hàng đợi, rồi "AI đang soạn bản nháp; việc này có thể mất vài
    phút."
 5. Đọc bản nháp: số tiêu chí, tổng trọng số, ghi chú của AI, các điểm cần bổ sung và số cảnh
-   báo.
+   báo. AI không tự điền chính sách khuyến nghị và mã cấu hình chấm điểm, nên bản nháp nào cũng
+   nhắc hai mục này; bạn điền chúng trong biểu mẫu ở bước 8.
 6. Muốn chỉnh, nhập vào **Yêu cầu chỉnh bản nháp** và bấm **Gửi yêu cầu chỉnh**. Mỗi cuộc trao
    đổi gửi tối đa 6 yêu cầu; sau đó bấm **Bắt đầu cuộc trao đổi mới**.
 7. Bấm **Đưa vào biểu mẫu**. Thao tác này thay toàn bộ nội dung đang soạn trong biểu mẫu.
@@ -692,8 +695,12 @@ và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quy�
 
 ### Mở một lượt sàng lọc
 
-1. Vào **Vị trí tuyển dụng**, chọn công ty, chọn vị trí, mở tab **Hồ sơ**.
-2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí đã duyệt.
+1. Vào **Vị trí tuyển dụng**, chọn công ty, chọn vị trí, mở tab **Hồ sơ**. Nếu vị trí đã lưu trữ,
+   tab **Hồ sơ** không sàng lọc và không hiển thị danh sách hồ sơ hay các lượt sàng lọc cũ; hãy
+   bấm **Khôi phục vị trí** ở trên (nếu công ty cũng đã lưu trữ, khôi phục công ty trước).
+2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí hiện hành đã
+   duyệt; nếu chưa, nút **Sàng lọc lô** bị khóa kèm lý do chỉ rõ cần mở thẻ **Mô tả** hay thẻ
+   **Tiêu chí** để duyệt trước, còn các lượt sàng lọc cũ vẫn xem được.
 3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày}"; sửa nếu
    muốn.
 4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 100 CV mỗi lô. CV chỉ được
@@ -1492,7 +1499,7 @@ việc bạn nên làm.
 - Không xóa được tài khoản, công ty, vị trí, JD hay phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo
   phiên bản mới.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa.
-- Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên luôn ghi "Chưa có dữ liệu phân công".
+- Chưa có phân công hồ sơ cho nhân viên.
 - Không sửa được hồ sơ ứng viên đã có CV. Sửa hồ sơ chưa có CV sẽ ẩn hồ sơ ứng tuyển, điểm chấm và
   đề xuất AI cũ.
 - Đồng ý của ứng viên có hạn tối đa 7 ngày khi ghi nhận. Ứng dụng không tự xóa hồ sơ hết hạn;

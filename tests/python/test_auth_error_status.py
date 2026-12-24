@@ -5,7 +5,15 @@
 
 import pytest
 from cv_api.authentication import AuthenticationError
-from cv_api.errors import classify, session_lost
+from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
+    APPLICATION_LIFECYCLE_CONFLICT,
+    SCREENING_NOT_FOUND,
+    STATUS_MESSAGES,
+    classify,
+    refusal_code,
+    session_lost,
+)
 from cv_foundation.database import PersistenceError
 
 
@@ -199,3 +207,124 @@ def test_documents_staff_passthrough_preserves_password_change_required() -> Non
         with lost_docs._staff("synthetic-token"):
             pass
     assert str(lost.value) == "AUTH_DENIED"
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (PersistenceError("ACCESS_DENIED", "SCOPE_DENIED"), "APPLICATION_ACCESS_DENIED"),
+        (PersistenceError("ACCESS_DENIED", "ACCESS_DENIED"), "ACCESS_DENIED"),
+        (PersistenceError("ACCESS_DENIED"), "ACCESS_DENIED"),
+        (PersistenceError("APPLICATION_NOT_FOUND"), "APPLICATION_NOT_FOUND"),
+    ],
+)
+def test_refusal_code_maps_only_scope_denied_to_application_access_denied(
+    error: PersistenceError, expected: str
+) -> None:
+    assert refusal_code(error) == expected
+
+
+def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from typing import Any
+
+    from cv_api.applications import APPLICATION_ERRORS, ApplicationError, Applications
+    from cv_api.assessments import ERRORS as ASSESSMENT_ERRORS
+    from cv_api.assessments import persistence_error
+    from cv_api.fairness import ERRORS as FAIRNESS_ERRORS
+    from cv_api.integrity import ERRORS as INTEGRITY_ERRORS
+    from cv_api.integrity import IntegrityError, IntegritySignals
+    from cv_api.screening import SCREENING_ERRORS, Screening, ScreeningError
+
+    assert ASSESSMENT_ERRORS["SCREENING_NOT_FOUND"] == (*SCREENING_NOT_FOUND, None)
+    assert SCREENING_ERRORS["SCREENING_NOT_FOUND"] == (*SCREENING_NOT_FOUND, None)
+    assert ASSESSMENT_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
+    assert SCREENING_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
+    assert APPLICATION_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
+    assert INTEGRITY_ERRORS["APPLICATION_ACCESS_DENIED"] == APPLICATION_ACCESS_DENIED
+    assert FAIRNESS_ERRORS["APPLICATION_ACCESS_DENIED"] == APPLICATION_ACCESS_DENIED
+    assert ASSESSMENT_ERRORS["APPLICATION_LIFECYCLE_CONFLICT"] == (
+        *APPLICATION_LIFECYCLE_CONFLICT,
+        None,
+    )
+    assert SCREENING_ERRORS["APPLICATION_LIFECYCLE_CONFLICT"] == (
+        *APPLICATION_LIFECYCLE_CONFLICT,
+        None,
+    )
+    assert APPLICATION_ERRORS["APPLICATION_LIFECYCLE_CONFLICT"] == (
+        *APPLICATION_LIFECYCLE_CONFLICT,
+        None,
+    )
+    assert FAIRNESS_ERRORS["APPLICATION_LIFECYCLE_CONFLICT"] == APPLICATION_LIFECYCLE_CONFLICT
+
+    scoped = persistence_error(PersistenceError("ACCESS_DENIED", "SCOPE_DENIED"))
+    assert (scoped.status, scoped.record["code"], scoped.record["message"]) == (
+        403,
+        "APPLICATION_ACCESS_DENIED",
+        APPLICATION_ACCESS_DENIED[1],
+    )
+    forbidden = persistence_error(PersistenceError("ACCESS_DENIED", "ACCESS_DENIED"))
+    assert (forbidden.status, forbidden.record["code"], forbidden.record["message"]) == (
+        403,
+        "ACCESS_DENIED",
+        STATUS_MESSAGES[403],
+    )
+
+    def failing_auth(error: PersistenceError) -> Any:
+        @contextmanager
+        def staff(_proof: str) -> Iterator[Any]:
+            raise error
+            yield  # pragma: no cover
+
+        return SimpleNamespace(staff=staff)
+
+    resources: Any = SimpleNamespace(
+        max_pdf_pages=100,
+        max_text_characters=100_000,
+        application_page_size=25,
+        application_max_page_size=100,
+        application_reason_characters=500,
+    )
+    screening_settings: Any = SimpleNamespace(max_files_per_batch=100)
+
+    for error, expected_code, expected_message in (
+        (
+            PersistenceError("ACCESS_DENIED", "SCOPE_DENIED"),
+            "APPLICATION_ACCESS_DENIED",
+            APPLICATION_ACCESS_DENIED[1],
+        ),
+        (
+            PersistenceError("ACCESS_DENIED", "ACCESS_DENIED"),
+            "ACCESS_DENIED",
+            STATUS_MESSAGES[403],
+        ),
+    ):
+        auth = failing_auth(error)
+        with pytest.raises(ScreeningError) as screening_err:
+            with Screening(auth, resources, screening_settings).transaction("synthetic-token"):
+                pass
+        assert (
+            screening_err.value.status,
+            screening_err.value.record.code,
+            screening_err.value.record.message,
+        ) == (403, expected_code, expected_message)
+
+        with pytest.raises(IntegrityError) as integrity_err:
+            with IntegritySignals(auth, resources).transaction("synthetic-token"):
+                pass
+        assert (
+            integrity_err.value.status,
+            integrity_err.value.record["code"],
+            integrity_err.value.record["message"],
+        ) == (403, expected_code, expected_message)
+
+        with pytest.raises(ApplicationError) as app_err:
+            with Applications(auth, resources).transaction("synthetic-token"):
+                pass
+        assert (
+            app_err.value.status,
+            app_err.value.record.code,
+            app_err.value.record.message,
+        ) == (403, expected_code, expected_message)
