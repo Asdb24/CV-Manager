@@ -1,4 +1,11 @@
-import { useId, useMemo, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { IconSpeakerphone } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -9,6 +16,7 @@ import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { cn } from "@cv/ui/lib/utils";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import { senderDisplayName } from "../support/model";
 import {
@@ -68,6 +76,7 @@ export function AnnouncementsWorkspaceView(props: AnnouncementsViewProps) {
   const composeErrorId = useId();
   const composeBlockedId = useId();
   const composeSubmitHintId = useId();
+  const composePanelId = useId();
   const archivedToggleId = useId();
   const { actions, compose } = props;
 
@@ -114,6 +123,36 @@ export function AnnouncementsWorkspaceView(props: AnnouncementsViewProps) {
   ]
     .filter(Boolean)
     .join(" ");
+
+  const hasComposeActivity =
+    compose.title !== "" ||
+    compose.body !== "" ||
+    compose.submitting ||
+    composeErrMsg !== "" ||
+    Boolean(props.publishStatus);
+  const [composeOpen, setComposeOpen] = useState(hasComposeActivity);
+  const prevComposeActivity = useRef(hasComposeActivity);
+  const prevComposeError = useRef(compose.error);
+  const prevPublishNonce = useRef(props.publishStatusNonce);
+
+  useEffect(() => {
+    if (
+      (hasComposeActivity && !prevComposeActivity.current) ||
+      (compose.error !== "" && compose.error !== prevComposeError.current) ||
+      (Boolean(props.publishStatus) &&
+        props.publishStatusNonce !== prevPublishNonce.current)
+    ) {
+      setComposeOpen(true);
+    }
+    prevComposeActivity.current = hasComposeActivity;
+    prevComposeError.current = compose.error;
+    prevPublishNonce.current = props.publishStatusNonce;
+  }, [
+    hasComposeActivity,
+    compose.error,
+    props.publishStatus,
+    props.publishStatusNonce,
+  ]);
 
   if (props.accessState === "loading") {
     return (
@@ -182,116 +221,147 @@ export function AnnouncementsWorkspaceView(props: AnnouncementsViewProps) {
     >
       {props.canManage && (
         <Card>
-          <CardHeader>
-            <h2 className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground">
-              <IconSpeakerphone
-                className="size-4 text-[var(--brand-text)]"
-                aria-hidden="true"
-              />
-              Đăng thông báo mới
+          <CardHeader className={cn(!composeOpen && "py-1.5")}>
+            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
+              <FoldButton
+                open={composeOpen}
+                onToggle={() => {
+                  setComposeOpen((open) => !open);
+                }}
+                controls={composePanelId}
+                className="w-full text-base font-semibold text-card-foreground"
+              >
+                <span className="flex items-center gap-2">
+                  <IconSpeakerphone
+                    className="size-4 text-[var(--brand-text)]"
+                    aria-hidden="true"
+                  />
+                  Đăng thông báo mới
+                </span>
+              </FoldButton>
             </h2>
           </CardHeader>
-          <CardContent>
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!publishDisabled) actions?.onPublish?.();
-              }}
-            >
-              {composeErrMsg && (
-                <p
-                  id={composeErrorId}
-                  role="alert"
-                  className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
-                >
-                  {composeErrMsg}
-                </p>
-              )}
-              {props.blocked && (
-                <p
-                  id={composeBlockedId}
-                  className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm font-medium text-foreground"
-                >
-                  Mất kết nối máy chủ, tạm thời chưa đăng được thông báo mới.
-                </p>
-              )}
-              {props.publishStatus && (
-                <p
-                  role="status"
-                  className="m-0 rounded-[var(--radius)] border border-success/45 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
-                >
-                  <span key={props.publishStatusNonce ?? 0}>
-                    {props.publishStatus}
-                  </span>
-                </p>
-              )}
-
-              <div className="space-y-1.5">
-                <Label htmlFor={titleId}>Tiêu đề</Label>
-                <Input
-                  id={titleId}
-                  value={compose.title}
-                  readOnly={compose.submitting}
-                  placeholder="Nhập tiêu đề thông báo…"
-                  aria-describedby={titleDescribedBy}
-                  aria-invalid={showTitleErr || !!compose.error || undefined}
-                  onChange={(event) => {
-                    actions?.onTitleChange?.(event.target.value);
-                  }}
-                />
-                <p
-                  id={titleHintId}
-                  className="m-0 text-xs text-muted-foreground tabular-nums"
-                >
-                  {titleCheck.length}/{ANNOUNCEMENT_TITLE_MAX_CHARS} ký tự
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor={bodyId}>Nội dung</Label>
-                <Textarea
-                  id={bodyId}
-                  rows={4}
-                  value={compose.body}
-                  readOnly={compose.submitting}
-                  placeholder="Nhập nội dung thông báo gửi tới nhân viên…"
-                  aria-describedby={bodyDescribedBy}
-                  aria-invalid={showBodyErr || !!compose.error || undefined}
-                  onChange={(event) => {
-                    actions?.onBodyChange?.(event.target.value);
-                  }}
-                />
-                <p
-                  id={bodyHintId}
-                  className="m-0 text-xs text-muted-foreground tabular-nums"
-                >
-                  {bodyCheck.length}/
-                  {ANNOUNCEMENT_BODY_MAX_CHARS.toLocaleString("vi-VN")} ký tự
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
-                <span
-                  id={composeSubmitHintId}
-                  className="text-xs text-muted-foreground"
-                >
-                  {submitHintText}
+          {!composeOpen && props.publishStatus && (
+            <CardContent className="pt-0">
+              <p
+                role="status"
+                className="m-0 rounded-[var(--radius)] border border-success/45 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
+              >
+                <span key={props.publishStatusNonce ?? 0}>
+                  {props.publishStatus}
                 </span>
-                <Button
-                  type="submit"
-                  aria-describedby={
-                    publishDisabled && !compose.submitting
-                      ? composeSubmitHintId
-                      : undefined
-                  }
-                  aria-disabled={publishDisabled || undefined}
+              </p>
+            </CardContent>
+          )}
+          <div id={composePanelId} hidden={!composeOpen}>
+            {composeOpen && (
+              <CardContent>
+                <form
+                  className="space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!publishDisabled) actions?.onPublish?.();
+                  }}
                 >
-                  {compose.submitting ? "Đang đăng…" : "Đăng thông báo"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
+                  {composeErrMsg && (
+                    <p
+                      id={composeErrorId}
+                      role="alert"
+                      className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
+                    >
+                      {composeErrMsg}
+                    </p>
+                  )}
+                  {props.blocked && (
+                    <p
+                      id={composeBlockedId}
+                      className="m-0 rounded-[var(--radius)] border border-warning/45 bg-warning-soft px-3.5 py-2.5 text-sm font-medium text-foreground"
+                    >
+                      Mất kết nối máy chủ, tạm thời chưa đăng được thông báo
+                      mới.
+                    </p>
+                  )}
+                  {props.publishStatus && (
+                    <p
+                      role="status"
+                      className="m-0 rounded-[var(--radius)] border border-success/45 bg-success-soft px-3.5 py-2.5 text-sm font-medium text-success"
+                    >
+                      <span key={props.publishStatusNonce ?? 0}>
+                        {props.publishStatus}
+                      </span>
+                    </p>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={titleId}>Tiêu đề</Label>
+                    <Input
+                      id={titleId}
+                      value={compose.title}
+                      readOnly={compose.submitting}
+                      placeholder="Nhập tiêu đề thông báo…"
+                      aria-describedby={titleDescribedBy}
+                      aria-invalid={
+                        showTitleErr || !!compose.error || undefined
+                      }
+                      onChange={(event) => {
+                        actions?.onTitleChange?.(event.target.value);
+                      }}
+                    />
+                    <p
+                      id={titleHintId}
+                      className="m-0 text-xs text-muted-foreground tabular-nums"
+                    >
+                      {titleCheck.length}/{ANNOUNCEMENT_TITLE_MAX_CHARS} ký tự
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={bodyId}>Nội dung</Label>
+                    <Textarea
+                      id={bodyId}
+                      rows={4}
+                      value={compose.body}
+                      readOnly={compose.submitting}
+                      placeholder="Nhập nội dung thông báo gửi tới nhân viên…"
+                      aria-describedby={bodyDescribedBy}
+                      aria-invalid={showBodyErr || !!compose.error || undefined}
+                      onChange={(event) => {
+                        actions?.onBodyChange?.(event.target.value);
+                      }}
+                    />
+                    <p
+                      id={bodyHintId}
+                      className="m-0 text-xs text-muted-foreground tabular-nums"
+                    >
+                      {bodyCheck.length}/
+                      {ANNOUNCEMENT_BODY_MAX_CHARS.toLocaleString("vi-VN")} ký
+                      tự
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
+                    <span
+                      id={composeSubmitHintId}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {submitHintText}
+                    </span>
+                    <Button
+                      type="submit"
+                      aria-describedby={
+                        publishDisabled && !compose.submitting
+                          ? composeSubmitHintId
+                          : undefined
+                      }
+                      aria-disabled={publishDisabled || undefined}
+                    >
+                      {compose.submitting ? "Đang đăng…" : "Đăng thông báo"}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            )}
+          </div>
         </Card>
       )}
 

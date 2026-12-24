@@ -26,7 +26,7 @@ export function FirstRunModels({ onContinue }: { onContinue: () => void }) {
     ? "Vào phần mềm, tiếp tục chạy nền"
     : state.ready
       ? "Bắt đầu sử dụng"
-      : "Để sau";
+      : "Dùng ngay, thêm AI sau";
   const note = state.busy
     ? "Giữ ứng dụng mở cho tới khi xong. Lỡ đóng thì vào Cài đặt > Mô hình AI để làm tiếp."
     : state.ready

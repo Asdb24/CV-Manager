@@ -230,7 +230,6 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         snapshot: adminAccess.snapshot(),
         shellAccessValue: null,
         role: "Quản trị viên",
-        connection: "Dữ liệu lưu trên máy này",
         sessionId: adminAccess.snapshot().identity.session_id,
         passwordDialogOpen: false,
         onOpenPasswordDialog: noop,
@@ -240,15 +239,28 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
     );
     assert.ok(adminHtml.includes('data-cv-screen=""'));
     assert.match(adminHtml, /<h1\b[^>]*tabindex="-1"[^>]*>Cài đặt<\/h1>/u);
-    assert.ok(adminHtml.includes("Phiên làm việc"));
+    assert.ok(adminHtml.includes("Tài khoản, AI, sao lưu và cập nhật."));
+    assert.ok(adminHtml.includes("Tài khoản của bạn"));
+    assert.equal(adminHtml.includes("Phiên làm việc"), false);
     assert.ok(adminHtml.includes("admin.linh"));
     assert.ok(adminHtml.includes("Phạm Thùy Linh"));
-    assert.ok(adminHtml.includes("Kiểm tra lại phiên"));
+    assert.equal(adminHtml.includes("Kiểm tra lại phiên"), false);
+    assert.equal(adminHtml.includes("Dữ liệu lưu trên máy này"), false);
     assert.ok(adminHtml.includes("Đổi mật khẩu"));
     assert.ok(adminHtml.includes("Mô hình AI"));
+    assert.equal(adminHtml.includes("Sao lưu: chưa có bản nào"), false);
     assert.ok(adminHtml.includes("Sao lưu và khôi phục"));
-    assert.ok(adminHtml.includes("Chính sách riêng tư mặc định"));
+    assert.equal(adminHtml.includes("Chính sách riêng tư mặc định"), false);
     assert.ok(adminHtml.includes("Tài khoản nhân viên"));
+    assert.ok(
+      adminHtml.indexOf("Tài khoản của bạn") <
+        adminHtml.indexOf("Tài khoản nhân viên") &&
+        adminHtml.indexOf("Tài khoản nhân viên") <
+          adminHtml.indexOf("Mô hình AI") &&
+        adminHtml.indexOf("Mô hình AI") <
+          adminHtml.indexOf("Sao lưu và khôi phục"),
+      "SettingsSection must render account card, StaffAccounts, models, then backup",
+    );
     assertNoVietnameseInFontMono(adminHtml, "SettingsSection admin");
 
     const recruiterAccess = makeAccess({
@@ -266,7 +278,6 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         snapshot: recruiterAccess.snapshot(),
         shellAccessValue: null,
         role: "Nhân viên tuyển dụng",
-        connection: "Mất kết nối tạm thời, đang thử lại",
         sessionId: recruiterAccess.snapshot().identity.session_id,
         passwordDialogOpen: false,
         onOpenPasswordDialog: noop,
@@ -274,8 +285,9 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         onPasswordChanged: noop,
       }),
     );
-    assert.ok(recruiterHtml.includes("Phiên làm việc"));
+    assert.ok(recruiterHtml.includes("Tài khoản của bạn"));
     assert.ok(recruiterHtml.includes("Tạm mất kết nối máy chủ."));
+    assert.equal(recruiterHtml.includes("Kiểm tra lại phiên"), false);
     assert.equal(recruiterHtml.includes("Mô hình AI"), false);
     assert.equal(recruiterHtml.includes("Sao lưu và khôi phục"), false);
     assert.equal(recruiterHtml.includes("Chính sách riêng tư mặc định"), false);
@@ -287,23 +299,33 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
   const modelsHtml = render(h(ModelsPanel, {}));
   assert.ok(modelsHtml.includes('data-cv-screen=""'));
   assert.ok(modelsHtml.includes("Mô hình AI"));
-  assert.ok(modelsHtml.includes("CV-Manager-models"));
-  assert.ok(modelsHtml.includes("Nhập từ thư mục"));
+  assert.ok(
+    modelsHtml.includes(
+      "AI đọc CV và đề xuất mức điểm. Cần tải một lần, khoảng 5,6 GB; sau đó chạy ngay trên máy, không cần mạng.",
+    ),
+  );
+  assert.ok(modelsHtml.includes("Cách khác và chi tiết"));
+  assert.equal(modelsHtml.includes("CV-Manager-models"), false);
+  assert.equal(modelsHtml.includes("Nhập từ thư mục"), false);
   assertNoVietnameseInFontMono(modelsHtml, "ModelsPanel");
 
   const backupHtml = render(h(BackupPanel, {}));
   assert.ok(backupHtml.includes('data-cv-screen=""'));
   assert.ok(backupHtml.includes("Sao lưu và khôi phục"));
-  assert.ok(backupHtml.includes("Bản sao lưu không được mã hóa."));
   assert.ok(
     backupHtml.includes(
-      "Mật khẩu cũ (kể cả mật khẩu đã đặt lại hoặc đã tự đổi vì bị lộ) sẽ dùng được trở lại.",
+      "Sao lưu giữ một bản toàn bộ dữ liệu và CV. Chỉ khôi phục được trên chính máy và tài khoản Windows này.",
     ),
   );
-  assert.ok(
+  assert.ok(backupHtml.includes("Bản sao lưu không được mã hóa:"));
+  assert.ok(backupHtml.includes("Nên chọn USB hoặc ổ đĩa khác."));
+  assert.ok(backupHtml.includes("Chi tiết"));
+  assert.ok(backupHtml.includes("Khôi phục từ bản sao lưu…"));
+  assert.equal(
     backupHtml.includes(
       "những người đó, những tin nhắn và thông báo đó được xóa lại",
     ),
+    false,
   );
   assertNoVietnameseInFontMono(backupHtml, "BackupPanel SSR");
 
@@ -588,18 +610,19 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
   });
   try {
     await sessionsView.waitFor(() =>
-      sessionsView.text().includes("Thu hồi mọi phiên"),
+      sessionsView.text().includes("Đăng xuất khỏi mọi nơi"),
     );
     const dialog = sessionsView.find((n) => n.props.role === "dialog");
     assert.ok(dialog);
     assert.equal(dialog.props["data-cv-screen"], "");
+    assert.ok(sessionsView.text().includes("Các lần đăng nhập của Nguyễn Lan"));
     assert.match(
       sessionsView.text(),
       /ứng dụng không ghi địa chỉ mạng hay tên máy/u,
     );
-    assert.ok(sessionsView.text().includes("Thu hồi phiên"));
+    assert.ok(sessionsView.text().includes("Đăng xuất lần này"));
     const revokeAllBtn = sessionsView.find(
-      (n) => n.type === "button" && n.text() === "Thu hồi mọi phiên",
+      (n) => n.type === "button" && n.text() === "Đăng xuất khỏi mọi nơi",
     );
     assert.ok(revokeAllBtn);
     revokeAllBtn.props.onClick();
@@ -607,7 +630,7 @@ test("Accounts screens and dialogs preserve data-cv-screen, focus/escape rules, 
     assert.match(sessionsView.text(), /Người này phải đăng nhập lại\./u);
     assert.ok(
       sessionsView.find(
-        (n) => n.type === "button" && n.text() === "Xác nhận thu hồi",
+        (n) => n.type === "button" && n.text() === "Đăng xuất khỏi mọi nơi",
       ),
     );
   } finally {
@@ -1043,10 +1066,20 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
   try {
     const initialInputs = view.findAll((n) => n.type === "input");
     assert.equal(initialInputs.length, 4);
+    assert.equal(initialInputs[1].props.value, "quantri");
     assert.equal(initialInputs[1].props.maxLength, 64);
-    assert.match(
-      view.text(),
-      /Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số/u,
+    assert.ok(
+      view
+        .text()
+        .includes("Dùng để đăng nhập những lần sau. Viết liền, không dấu."),
+    );
+    assert.equal(
+      view
+        .text()
+        .includes(
+          "Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số",
+        ),
+      false,
     );
 
     initialInputs[0].props.onChange({ target: { value: "Cơ quan thử" } });
@@ -1071,6 +1104,10 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
       assert.match(view.text(), /tên đăng nhập hợp lệ/u);
       view.findAll((n) => n.type === "input")[1].props.onBlur();
       await view.flush();
+      assert.match(
+        view.text(),
+        /Từ 1 đến 64 ký tự, bắt đầu bằng chữ thường không dấu hoặc số/u,
+      );
       assert.equal(
         view.findAll((n) => n.type === "input")[1].props["aria-invalid"],
         true,
@@ -1097,24 +1134,107 @@ test("FirstRunSetup enforces login format and 64-char limit", async () => {
   }
 });
 
-test("DefaultPoliciesPanel syncs live with policiesPending", async () => {
-  // SSR preserves pending vs idle alert behavior.
+test("DefaultPoliciesPanel syncs live with policiesPending across standalone and server profiles", async () => {
+  // Standalone SSR: hidden when policiesPending is false; error + "Thử lại" only when true.
   const pendingAccess = makeAccess({ policiesPending: true });
   const pendingHtml = render(
     h(DefaultPoliciesPanel, { access: pendingAccess }),
   );
   assert.ok(pendingHtml.includes("Chưa tạo được chính sách mặc định"));
+  assert.ok(pendingHtml.includes("Thử lại"));
+  assert.equal(pendingHtml.includes("5 nhóm chính sách"), false);
   const idleAccess = makeAccess({ policiesPending: false });
   const idleHtml = render(h(DefaultPoliciesPanel, { access: idleAccess }));
+  assert.equal(idleHtml.includes("Chính sách riêng tư mặc định"), false);
   assert.equal(idleHtml.includes("Chưa tạo được chính sách mặc định"), false);
 
   const { DefaultPoliciesPanel: MountedDefaultPoliciesPanel } = loadTsxModule(
     "apps/desktop/src/companies/default-policies.tsx",
   );
+  // Standalone mounted: stays hidden until policiesPending turns true, clears alert while retrying,
+  // re-announces on failure, and shows the ready status when retry succeeds.
+  const standaloneListeners = new Set();
+  let resolveStandaloneEnsure = null;
+  const standaloneAccess = {
+    configuration: TEST_CONFIG,
+    policiesPending: false,
+    session: makeSession().session,
+    subscribe(listener) {
+      standaloneListeners.add(listener);
+      return () => {
+        standaloneListeners.delete(listener);
+      };
+    },
+    notify() {
+      for (const listener of [...standaloneListeners]) listener();
+    },
+    ensureDefaultPolicies() {
+      return new Promise((resolve) => {
+        resolveStandaloneEnsure = (ok) => {
+          if (ok) {
+            this.policiesPending = false;
+            this.notify();
+          }
+          resolve(ok);
+        };
+      });
+    },
+  };
+  const standaloneView = mount(MountedDefaultPoliciesPanel, {
+    access: standaloneAccess,
+  });
+  try {
+    assert.equal(standaloneView.tree().length, 0);
+    standaloneAccess.policiesPending = true;
+    standaloneAccess.notify();
+    await standaloneView.flush();
+    assert.ok(standaloneView.find((n) => n.props.role === "alert"));
+    assert.equal(standaloneView.text().includes("5 nhóm chính sách"), false);
+    const retryOnly = standaloneView.find(
+      (n) => n.type === "button" && n.text() === "Thử lại",
+    );
+    assert.ok(retryOnly);
+
+    // Failed retry hides the alert while running and brings it back after failure for screen readers.
+    retryOnly.props.onClick();
+    await standaloneView.flush();
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "alert"),
+      null,
+    );
+    resolveStandaloneEnsure(false);
+    await standaloneView.waitFor(
+      () => standaloneView.find((n) => n.props.role === "alert") !== null,
+    );
+
+    // Successful retry keeps the card mounted with the ready status instead of disappearing silently.
+    standaloneView
+      .find((n) => n.type === "button" && n.text() === "Thử lại")
+      .props.onClick();
+    await standaloneView.flush();
+    resolveStandaloneEnsure(true);
+    await standaloneView.waitFor(() =>
+      standaloneView.text().includes("Chính sách mặc định đã sẵn sàng."),
+    );
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "status")?.text(),
+      "Chính sách mặc định đã sẵn sàng.",
+    );
+    assert.equal(standaloneView.text().includes("5 nhóm chính sách"), false);
+  } finally {
+    standaloneView.unmount();
+  }
+
+  // Non-standalone profile keeps the full 5-policy card unchanged.
   const listeners = new Set();
   let ensureResult = true;
   const { session } = makeSession();
   const liveAccess = {
+    configuration: { ...TEST_CONFIG, profile: "development" },
     policiesPending: false,
     session,
     subscribe(listener) {
@@ -1277,6 +1397,12 @@ test("ModelsPanel ignores late listen and listenScan events after unmount", asyn
     await view.waitFor(() => view.text().includes("còn thiếu 2"));
 
     // While mounted, listenScan progress and done callbacks update the UI normally.
+    const detailsToggle = view.find(
+      (n) => n.type === "button" && n.text() === "Cách khác và chi tiết",
+    );
+    assert.ok(detailsToggle);
+    detailsToggle.props.onClick();
+    await view.flush();
     const scanBtn = view.find(
       (n) => n.type === "button" && n.text() === "Quét máy tìm mô hình",
     );
@@ -1500,5 +1626,506 @@ test("ModelsPanel ignores late listen and listenScan events after unmount", asyn
     pendingView.unmount();
     delete globalThis.__TAURI__;
     resetModels();
+  }
+});
+
+test("N2: CompanyLogin simplifies standalone mode while keeping workspace block on server-connected profiles", () => {
+  const { CompanyLogin } = loadTsxModule(
+    "apps/desktop/src/companies/login.tsx",
+  );
+  const baseSnapshot = {
+    state: "login",
+    message: "",
+    pending: false,
+  };
+
+  // Standalone mode: hides "Không gian làm việc", bullets, shield box, and aria-describedby.
+  const standaloneView = mount(CompanyLogin, {
+    access: {
+      configuration: TEST_CONFIG,
+      login: async () => true,
+      recheck: async () => false,
+    },
+    snapshot: baseSnapshot,
+  });
+  try {
+    const text = standaloneView.text();
+    assert.ok(text.includes("Hồ sơ được lưu trên máy này."));
+    assert.ok(text.includes("Nhập tên đăng nhập và mật khẩu của bạn."));
+    assert.ok(
+      text.includes(
+        "Quên mật khẩu? Nhờ quản trị viên đặt lại trong Cài đặt > Tài khoản nhân viên.",
+      ),
+    );
+    assert.equal(text.includes("Không gian làm việc"), false);
+    assert.equal(
+      text.includes("Quyền truy cập được xác nhận khi đăng nhập"),
+      false,
+    );
+    assert.equal(
+      standaloneView.find((n) => n.type === "ul"),
+      null,
+    );
+    const loginInput = standaloneView.findAll((n) => n.type === "input")[0];
+    assert.equal(loginInput?.props["aria-describedby"], undefined);
+  } finally {
+    standaloneView.unmount();
+  }
+
+  // Server-connected profile keeps workspace block, list, and notice box.
+  const devView = mount(CompanyLogin, {
+    access: {
+      configuration: {
+        ...TEST_CONFIG,
+        profile: "development",
+        execution_mode: "connected",
+      },
+      login: async () => true,
+      recheck: async () => false,
+    },
+    snapshot: baseSnapshot,
+  });
+  try {
+    const text = devView.text();
+    assert.ok(text.includes("Không gian làm việc"));
+    assert.ok(text.includes("Quyền truy cập được xác nhận khi đăng nhập"));
+    assert.ok(devView.find((n) => n.type === "ul"));
+    assert.equal(text.includes("Quên mật khẩu?"), false);
+    const loginInput = devView.findAll((n) => n.type === "input")[0];
+    assert.ok(loginInput?.props["aria-describedby"]);
+  } finally {
+    devView.unmount();
+  }
+});
+
+test("N4: SettingsSection folds ready models and backup while keeping panels mounted to auto-open on events or stale backups", async () => {
+  const { SettingsSection: MountedSettings } = loadTsxModule(
+    "apps/desktop/src/settings/shell-settings.tsx",
+  );
+  const baseAccess = makeAccess();
+  const adminAccess = { ...baseAccess, session: undefined };
+  const handlers = new Map();
+  let backupList = [
+    {
+      folder: "E:\\Sao lưu\\cv-backup-recent",
+      created: new Date().toISOString(),
+      present: true,
+      reachable: true,
+      root: "E:\\",
+    },
+  ];
+  const readyModels = {
+    folder: "C:\\data\\models",
+    busy: false,
+    progress: null,
+    last: null,
+    models: [
+      {
+        role: "ai1",
+        file: "Qwen3.5-4B-Q4_K_M.gguf",
+        bytes: 2_740_937_888,
+        repo: "unsloth/Qwen3.5-4B-GGUF",
+        revision: "e87f1764",
+        license: "Apache-2.0",
+        state: "ready",
+        partial_bytes: 0,
+      },
+      {
+        role: "ai2",
+        file: "d1-3B-Q8_0.gguf",
+        bytes: 2_874_781_280,
+        repo: "LiquidAI/d1-3B-GGUF",
+        revision: "bb1e436e",
+        license: "lfm1.0",
+        state: "ready",
+        partial_bytes: 0,
+      },
+    ],
+  };
+  const updateStatus = {
+    current: "0.1.2",
+    automatic: true,
+    update: {
+      phase: "none",
+      version: null,
+      done: null,
+      total: null,
+      code: null,
+    },
+  };
+
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          return {
+            backups: backupList,
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        handlers.set(name, handler);
+        return () => {
+          handlers.delete(name);
+        };
+      },
+    },
+  };
+
+  const view = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    const foldButton = (prefix) =>
+      view.find((n) => n.type === "button" && n.text().includes(prefix));
+
+    await view.waitFor(() => foldButton("AI: đã cài") !== null);
+    await view.waitFor(() => foldButton("Sao lưu: lần gần nhất") !== null);
+    await view.waitFor(() => view.text().includes("Cập nhật phần mềm"));
+
+    // Order: account card -> models -> backup -> updates.
+    const fullText = view.text();
+    assert.ok(
+      fullText.indexOf("Tài khoản của bạn") < fullText.indexOf("AI: đã cài") &&
+        fullText.indexOf("AI: đã cài") <
+          fullText.indexOf("Sao lưu: lần gần nhất") &&
+        fullText.indexOf("Sao lưu: lần gần nhất") <
+          fullText.indexOf("Cập nhật phần mềm"),
+    );
+
+    // Both rows start closed while keeping their panels mounted (hidden) with live listeners.
+    assert.equal(foldButton("AI: đã cài").props["aria-expanded"], false);
+    assert.equal(
+      foldButton("Sao lưu: lần gần nhất").props["aria-expanded"],
+      false,
+    );
+    assert.match(
+      foldButton("Sao lưu: lần gần nhất").text(),
+      /^Sao lưu: lần gần nhất \d{2}\/\d{2}\/\d{4}$/u,
+    );
+    assert.ok(handlers.has("models-done"));
+    assert.ok(handlers.has("backup-done"));
+
+    const modelsContainer = view.find(
+      (n) =>
+        n.type === "div" &&
+        n.props.id === foldButton("AI: đã cài").props["aria-controls"],
+    );
+    assert.equal(modelsContainer?.props.hidden, true);
+    const backupContainer = view.find(
+      (n) =>
+        n.type === "div" &&
+        n.props.id ===
+          foldButton("Sao lưu: lần gần nhất").props["aria-controls"],
+    );
+    assert.equal(backupContainer?.props.hidden, true);
+
+    // A background backup-done event reaches the mounted BackupPanel and opens the row automatically.
+    handlers.get("backup-done")({
+      payload: {
+        run: 99,
+        ok: false,
+        code: "BACKUP_NO_ROOM",
+        result: null,
+      },
+    });
+    await view.waitFor(
+      () => foldButton("Sao lưu: lần gần nhất").props["aria-expanded"] === true,
+    );
+
+    // A background models-done event reaches the mounted ModelsPanel and opens the row automatically.
+    handlers.get("models-done")({
+      payload: {
+        run: 100,
+        ok: false,
+        code: "MODEL_DOWNLOAD_FAILED",
+        result: null,
+      },
+    });
+    await view.waitFor(
+      () => foldButton("AI: đã cài").props["aria-expanded"] === true,
+    );
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+
+  // Stale >30-day backup opens the backup fold by itself on load.
+  backupList = [
+    {
+      folder: "E:\\Sao lưu cũ\\cv-backup-20250101-080000",
+      created: "2025-01-01T08:00:00Z",
+      present: false,
+      reachable: false,
+      root: "E:\\",
+    },
+  ];
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          return {
+            backups: backupList,
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: { listen: async () => noop },
+  };
+  const staleView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    await staleView.waitFor(
+      () =>
+        staleView.find(
+          (n) =>
+            n.type === "button" && n.text().includes("Sao lưu: lần gần nhất"),
+        )?.props["aria-expanded"] === true,
+    );
+  } finally {
+    staleView.unmount();
+    delete globalThis.__TAURI__;
+  }
+
+  // Starting a backup, folding the row while it runs, and failing via backup-done re-opens the row with the error.
+  const runHandlers = new Map();
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          return {
+            backups: [
+              {
+                folder: "E:\\Sao lưu\\cv-backup-recent",
+                created: new Date().toISOString(),
+                present: true,
+                reachable: true,
+                root: "E:\\",
+              },
+            ],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "backup_create") return null;
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        runHandlers.set(name, handler);
+        return () => {
+          runHandlers.delete(name);
+        };
+      },
+    },
+  };
+  const runningView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    const backupFold = () =>
+      runningView.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Sao lưu: lần gần nhất"),
+      );
+    await runningView.waitFor(() => backupFold() !== null);
+    // Open the row and start a backup.
+    backupFold().props.onClick();
+    await runningView.flush();
+    assert.equal(backupFold().props["aria-expanded"], true);
+    runningView
+      .find((n) => n.type === "button" && n.text() === "Sao lưu ngay")
+      .props.onClick();
+    await runningView.waitFor(
+      () =>
+        runningView.find((n) => n.type === "button" && n.text() === "Dừng") !==
+        null,
+    );
+    // Fold the row while the backup is running.
+    backupFold().props.onClick();
+    await runningView.flush();
+    assert.equal(backupFold().props["aria-expanded"], false);
+    const panelContainer = () =>
+      runningView.find(
+        (n) =>
+          n.type === "div" &&
+          n.props.id === backupFold().props["aria-controls"],
+      );
+    assert.equal(panelContainer()?.props.hidden, true);
+
+    // Emit backup-done with ok:false -> row must re-open and reveal the error message.
+    runHandlers.get("backup-done")({
+      payload: {
+        run: 101,
+        ok: false,
+        code: "BACKUP_NO_ROOM",
+        result: null,
+      },
+    });
+    await runningView.waitFor(
+      () => backupFold().props["aria-expanded"] === true,
+    );
+    assert.equal(panelContainer()?.props.hidden, false);
+    assert.ok(
+      runningView.text().includes("Ổ đĩa đích không đủ chỗ trống để sao lưu."),
+    );
+  } finally {
+    runningView.unmount();
+    delete globalThis.__TAURI__;
+  }
+
+  // Backup row stays "Sao lưu và khôi phục" while status is pending or fails, and says "chưa có bản nào" only after an empty status succeeds.
+  let resolvePendingStatus;
+  let rejectPendingStatus;
+  let markBackupRequested;
+  let backupRequested = new Promise((resolve) => {
+    markBackupRequested = resolve;
+  });
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          markBackupRequested();
+          return new Promise((resolve, reject) => {
+            resolvePendingStatus = resolve;
+            rejectPendingStatus = reject;
+          });
+        }
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: { listen: async () => noop },
+  };
+  const loadingBackupView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    await backupRequested;
+    await loadingBackupView.flush();
+    const foldBtn = () =>
+      loadingBackupView.find(
+        (n) =>
+          n.type === "button" && n.props["aria-controls"]?.endsWith("-backup"),
+      );
+    assert.equal(foldBtn()?.text(), "Sao lưu và khôi phục");
+    assert.equal(
+      loadingBackupView.text().includes("Sao lưu: chưa có bản nào"),
+      false,
+    );
+
+    // After backup_status succeeds with no backups, the label shows "Sao lưu: chưa có bản nào".
+    resolvePendingStatus({
+      backups: [],
+      busy: false,
+      progress: null,
+      last: null,
+      checking: null,
+      inspection: null,
+    });
+    await loadingBackupView.waitFor(
+      () => foldBtn()?.text() === "Sao lưu: chưa có bản nào",
+    );
+  } finally {
+    loadingBackupView.unmount();
+  }
+
+  backupRequested = new Promise((resolve) => {
+    markBackupRequested = resolve;
+  });
+  const failedBackupView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    await backupRequested;
+    await failedBackupView.flush();
+    const foldBtn = () =>
+      failedBackupView.find(
+        (n) =>
+          n.type === "button" && n.props["aria-controls"]?.endsWith("-backup"),
+      );
+    rejectPendingStatus("BACKUP_UNAVAILABLE");
+    await failedBackupView.waitFor(
+      () => foldBtn()?.props["aria-expanded"] === true,
+    );
+    assert.equal(foldBtn()?.text(), "Sao lưu và khôi phục");
+    assert.equal(
+      failedBackupView.text().includes("Sao lưu: chưa có bản nào"),
+      false,
+    );
+  } finally {
+    failedBackupView.unmount();
+    delete globalThis.__TAURI__;
   }
 });
