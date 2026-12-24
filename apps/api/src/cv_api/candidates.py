@@ -8,6 +8,7 @@ from typing import Any, Literal, cast, get_args
 from uuid import UUID
 
 from cv_foundation.candidate_contracts import (
+    CandidateConsentRenew,
     CandidateCreate,
     CandidateDuplicates,
     CandidateEdit,
@@ -80,6 +81,23 @@ def persistence_error(error: PersistenceError) -> CandidateError:
         return CandidateError("CANDIDATE_INPUT_INVALID", 422, "Kiểm tra thông tin ứng viên.")
     if code == "CANDIDATE_POLICY_INVALID":
         return CandidateError(code, 422, "Chọn chính sách và thời hạn còn hiệu lực.")
+    if code == "CANDIDATE_CONSENT_WITHDRAWN":
+        return CandidateError(code, 409, "Ứng viên đã rút lại đồng ý nên không gia hạn được.")
+    if code == "CANDIDATE_RENEWAL_END_INVALID":
+        return CandidateError(
+            code,
+            422,
+            "Chọn thời điểm muộn hơn hạn hiện tại và trong thời hạn tối đa của chính sách.",
+            "consent_expires_at",
+        )
+    if code == "CANDIDATE_RENEWAL_CONTACT_MISMATCH":
+        return CandidateError(
+            code,
+            422,
+            "Email hoặc số điện thoại không khớp với hồ sơ này. "
+            "Kiểm tra lại đúng ứng viên đã đồng ý.",
+            "contact",
+        )
     if code == "CANDIDATE_CONFIGURATION_INVALID":
         # Unavailable until an operator configures limits; resending cannot help.
         return CandidateError(
@@ -208,19 +226,13 @@ class Candidates:
             )
         return result
 
-    def command(
-        self,
-        op: Literal["create", "edit", "archive", "restore", "withdraw"],
-        proof: str,
-        key: UUID,
-        body: CandidateCreate | CandidateEdit | CandidateGuard,
-        candidate: UUID | None = None,
-    ) -> CandidateResult:
-        bounds = self.constraints.model_dump()
+    def check_lengths(self, body: CandidateCreate | CandidateEdit | CandidateGuard) -> None:
+        contact_cap = max(self.constraints.email_characters, self.constraints.phone_characters)
         for name, cap in (
             ("display_name", self.constraints.name_characters),
             ("email", self.constraints.email_characters),
             ("phone", self.constraints.phone_characters),
+            ("contact", contact_cap),
             ("source_description", self.constraints.source_characters),
             ("correction_reason", self.constraints.reason_characters),
             ("reason", self.constraints.reason_characters),
@@ -230,6 +242,17 @@ class Candidates:
                 raise CandidateError(
                     "CANDIDATE_INPUT_INVALID", 422, "Kiểm tra giới hạn trường.", name
                 )
+
+    def command(
+        self,
+        op: Literal["create", "edit", "archive", "restore", "withdraw"],
+        proof: str,
+        key: UUID,
+        body: CandidateCreate | CandidateEdit | CandidateGuard,
+        candidate: UUID | None = None,
+    ) -> CandidateResult:
+        bounds = self.constraints.model_dump()
+        self.check_lengths(body)
         payload = body.model_dump(mode="json", exclude={"expected_revision"})
         model = CandidateRestoreResult if op == "restore" else CandidateResult
         with self.transaction(proof) as tx:
@@ -244,6 +267,29 @@ class Candidates:
                         key,
                         Jsonb(payload),
                         Jsonb(bounds),
+                    ),
+                )
+            )
+        return result
+
+    def renew(
+        self, proof: str, key: UUID, candidate: UUID, body: CandidateConsentRenew
+    ) -> CandidateResult:
+        self.check_lengths(body)
+        with self.transaction(proof) as tx:
+            result = CandidateResult.model_validate(
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_consent_renew_v1(%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        candidate,
+                        body.expected_revision,
+                        key,
+                        body.consent_confirmed,
+                        body.consent_expires_at,
+                        body.reason,
+                        body.contact,
+                        Jsonb(self.constraints.model_dump()),
                     ),
                 )
             )

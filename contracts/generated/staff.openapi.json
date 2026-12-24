@@ -2014,6 +2014,18 @@
               }
             ]
           },
+          "consent_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Expires At"
+          },
           "document": {
             "$ref": "#/components/schemas/ScreeningDocument"
           },
@@ -2128,7 +2140,8 @@
               "edit",
               "archive",
               "restore",
-              "withdraw"
+              "withdraw",
+              "renew"
             ],
             "title": "Action",
             "type": "string"
@@ -2182,6 +2195,52 @@
           "record"
         ],
         "title": "CandidateChange",
+        "type": "object"
+      },
+      "CandidateConsentRenew": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_confirmed": {
+            "const": true,
+            "title": "Consent Confirmed",
+            "type": "boolean"
+          },
+          "consent_expires_at": {
+            "format": "date-time",
+            "title": "Consent Expires At",
+            "type": "string"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "consent_expires_at",
+          "consent_confirmed",
+          "contact"
+        ],
+        "title": "CandidateConsentRenew",
         "type": "object"
       },
       "CandidateConstraints": {
@@ -2547,6 +2606,11 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "can_renew": {
+            "default": false,
+            "title": "Can Renew",
+            "type": "boolean"
+          },
           "can_request_erasure": {
             "title": "Can Request Erasure",
             "type": "boolean"
@@ -2607,6 +2671,7 @@
                   "display_name",
                   "email",
                   "phone",
+                  "contact",
                   "source_kind",
                   "source_description",
                   "source_policy_id",
@@ -2670,6 +2735,7 @@
                   "display_name",
                   "email",
                   "phone",
+                  "contact",
                   "source_kind",
                   "source_description",
                   "source_policy_id",
@@ -3018,6 +3084,17 @@
             "format": "date-time",
             "title": "Consent Expires At",
             "type": "string"
+          },
+          "consent_max_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Max Seconds"
           },
           "consent_status": {
             "enum": [
@@ -15164,6 +15241,124 @@
           }
         ],
         "summary": "Archive",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/candidates/{candidate_id}/consent-renewal": {
+      "post": {
+        "operationId": "renewCandidateConsent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateConsentRenew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Renew Consent",
         "tags": [
           "staff"
         ]

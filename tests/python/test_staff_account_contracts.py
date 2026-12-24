@@ -680,6 +680,13 @@ def test_exhaustive_all_protected_routes_enforce_full_staff_auth(
         "archiveCandidate": {"expected_revision": 1, "reason": "Synthetic archive"},
         "restoreCandidate": {"expected_revision": 1, "reason": "Synthetic restore"},
         "withdrawCandidate": {"expected_revision": 1, "reason": "Synthetic withdraw"},
+        "renewCandidateConsent": {
+            "expected_revision": 1,
+            "reason": "Synthetic renewal",
+            "consent_expires_at": future,
+            "consent_confirmed": True,
+            "contact": None,
+        },
         "sendSupportMessage": {"body": "Synthetic message"},
         "markSupportThreadRead": {"through_seq": 1},
         "createAnnouncement": {"title": "Synthetic notice", "body": "Synthetic body"},

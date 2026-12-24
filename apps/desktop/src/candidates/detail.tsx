@@ -33,6 +33,7 @@ export const actionLabels = {
   archive: "Gỡ khỏi danh sách",
   restore: "Đưa lại vào danh sách",
   withdraw: "Rút lại đồng ý",
+  renew: "Gia hạn đồng ý",
 };
 
 function consentBadgeVariant(status: Candidate["consent_status"]) {

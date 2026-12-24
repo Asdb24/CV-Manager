@@ -533,6 +533,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/candidates/{candidate_id}/consent-renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renew Consent */
+        post: operations["renewCandidateConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates/{candidate_id}/duplicates": {
         parameters: {
             query?: never;
@@ -2364,6 +2381,8 @@ export interface components {
             candidate_name: string | null;
             confirmed: components["schemas"]["ConfirmedScore"] | null;
             confirmed_elsewhere?: components["schemas"]["ConfirmedScore"] | null;
+            /** Consent Expires At */
+            consent_expires_at?: string | null;
             document: components["schemas"]["ScreeningDocument"];
             integrity?: components["schemas"]["IntegritySummary"] | null;
             pinned_job?: components["schemas"]["ScreeningAiJob"] | null;
@@ -2400,7 +2419,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "create" | "edit" | "archive" | "restore" | "withdraw";
+            action: "create" | "edit" | "archive" | "restore" | "withdraw" | "renew";
             /**
              * Actor Id
              * Format: uuid
@@ -2431,6 +2450,25 @@ export interface components {
              * Format: uuid
              */
             scope_id: string;
+        };
+        /** CandidateConsentRenew */
+        CandidateConsentRenew: {
+            /**
+             * Consent Confirmed
+             * @constant
+             */
+            consent_confirmed: true;
+            /**
+             * Consent Expires At
+             * Format: date-time
+             */
+            consent_expires_at: string;
+            /** Contact */
+            contact: string | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Reason */
+            reason: string;
         };
         /** CandidateConstraints */
         CandidateConstraints: {
@@ -2606,6 +2644,11 @@ export interface components {
             can_archive: boolean;
             /** Can Edit */
             can_edit: boolean;
+            /**
+             * Can Renew
+             * @default false
+             */
+            can_renew: boolean;
             /** Can Request Erasure */
             can_request_erasure: boolean;
             /** Can Restore */
@@ -2622,7 +2665,7 @@ export interface components {
             /** Errors */
             errors?: components["schemas"]["CandidateFieldError"][];
             /** Field */
-            field?: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field?: ("display_name" | "email" | "phone" | "contact" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -2634,7 +2677,7 @@ export interface components {
              */
             code: "FIELD_REQUIRED" | "VALUE_INVALID" | "TYPE_INVALID" | "TIMESTAMP_INVALID" | "EXTRA_INPUT_FORBIDDEN" | "REQUEST_INVALID";
             /** Field */
-            field: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field: ("display_name" | "email" | "phone" | "contact" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -2754,6 +2797,8 @@ export interface components {
              * Format: date-time
              */
             consent_expires_at: string;
+            /** Consent Max Seconds */
+            consent_max_seconds?: number | null;
             /**
              * Consent Status
              * @enum {string}
@@ -8339,6 +8384,88 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CandidateGuard"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+        };
+    };
+    renewCandidateConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateConsentRenew"];
             };
         };
         responses: {

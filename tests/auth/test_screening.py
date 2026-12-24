@@ -52,8 +52,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 to 0066 came after 0054).
-HEAD = "0066_company_delete"
+# The database's head: the ACL snapshot below is taken there (0055 to 0067 came after 0054).
+HEAD = "0067_consent_renewal"
 
 
 @pytest.fixture
@@ -1023,6 +1023,7 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
             for name, granted in (
                 ("screening_board_v3(uuid,cv.digest)", True),
                 ("screening_item_state_v1(uuid,uuid)", True),
+                ("screening_consent_v1(uuid)", True),
                 ("screening_board_v2(uuid,cv.digest)", False),
                 ("screening_board_v1(uuid,cv.digest)", False),
                 ("screening_board_rows_v1(uuid,cv.screening_run,cv.digest)", False),
@@ -1047,3 +1048,104 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
         migrate(w, "downgrade", PREDECESSOR)
         with w.connect() as db:
             assert acl_snapshot(db) == before
+
+
+def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    first = apply(r, "Trần Văn Gia Hạn (hư cấu)")
+    second = apply(r, "Phạm Thị Thu Hồi (hư cấu)")
+    for application in (first, second):
+        checked(add(r, run, application))
+
+    def candidate_end(application: dict[str, Any]) -> str:
+        cid = application["application"]["candidate_id"]
+        record = checked(
+            r.workspace.client.get(f"/staff/v1/candidates/{cid}", headers=r.recruiter.headers())
+        )
+        return str(record["consent_expires_at"])
+
+    first_end, second_end = candidate_end(first), candidate_end(second)
+    shown = board(r, run)
+    assert datetime.fromisoformat(
+        row_of(shown, first)["consent_expires_at"]
+    ) == datetime.fromisoformat(first_end)
+    assert datetime.fromisoformat(
+        row_of(shown, second)["consent_expires_at"]
+    ) == datetime.fromisoformat(second_end)
+
+    raw = staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))
+    assert set(raw) == {app_id(first), app_id(second)}
+    assert "Gia Hạn" not in str(raw) and "example.invalid" not in str(raw)
+
+    # Renewing consent updates the board's consent_expires_at on the same row.
+    with r.workspace.connect() as db:
+        later = db.execute("SELECT clock_timestamp() + interval '22 minutes'").fetchone()
+    assert later is not None
+    renewed = checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{first['application']['candidate_id']}/consent-renewal",
+            headers=r.recruiter.headers(),
+            json={
+                "expected_revision": 1,
+                "reason": "Ứng viên đồng ý gia hạn (hư cấu)",
+                "consent_expires_at": later[0].isoformat(),
+                "consent_confirmed": True,
+                "contact": None,
+            },
+        )
+    )["candidate"]
+    assert datetime.fromisoformat(
+        row_of(board(r, run), first)["consent_expires_at"]
+    ) == datetime.fromisoformat(renewed["consent_expires_at"])
+
+    # Withdrawing consent removes the row from the board and from screening_consent_v1.
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{second['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    assert [x["application_id"] for x in board(r, run)["items"]] == [app_id(first)]
+    assert set(staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))) == {app_id(first)}
+
+    # Callers without candidate.read authority are refused just like the board.
+    assert r.workspace.client.get(f"{RUNS}/{run}/board").status_code == 401
+    for role in ("cv_runtime", "cv_public", "cv_probe"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with r.workspace.connect(role) as db:
+                db.execute("SELECT cv.screening_consent_v1(%s)", (run,))
+    replacement = f"SYNTHETIC reset {uuid4().hex}"
+    created = checked(
+        r.workspace.client.post(
+            "/staff/v1/users",
+            headers=r.admin.headers(),
+            json={
+                "login_name": "synthetic-restricted-" + uuid4().hex[:8],
+                "password": r.workspace.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/users/{created['user_id']}/password",
+            headers=r.admin.headers(),
+            json={"password": replacement, "expected_revision": created["revision"]},
+        )
+    )
+    restricted = r.workspace.login(created["login_name"], replacement)
+    refusal(
+        r.workspace.client.get(
+            f"{RUNS}/{run}/board",
+            headers={"Authorization": "Bearer " + restricted["token"]},
+        ),
+        403,
+        "PASSWORD_CHANGE_REQUIRED",
+    )
+    with r.workspace.connect() as db:
+        body = db.execute(
+            "SELECT pg_get_functiondef('cv.screening_consent_v1(uuid)'::regprocedure)"
+        ).fetchone()
+    assert body is not None and "staff_require_v2('candidate.read')" in body[0]

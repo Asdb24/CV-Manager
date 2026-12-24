@@ -179,10 +179,10 @@ def _function_defs(
 
 def _acl_snapshot(db: psycopg.Connection[Any]) -> list[tuple[Any, ...]]:
     return db.execute(
-        "SELECT 'schema', nspname, nspacl::text FROM pg_namespace WHERE nspname='cv' "
+        "SELECT 'schema', nspname::text, nspacl::text FROM pg_namespace WHERE nspname='cv' "
         "UNION ALL SELECT 'function', p.oid::regprocedure::text, p.proacl::text FROM pg_proc p "
         "WHERE p.pronamespace='cv'::regnamespace "
-        "UNION ALL SELECT 'table', c.relname, c.relacl::text FROM pg_class c "
+        "UNION ALL SELECT 'table', c.relname::text, c.relacl::text FROM pg_class c "
         "WHERE c.relnamespace='cv'::regnamespace AND c.relkind='r' ORDER BY 1, 2"
     ).fetchall()
 

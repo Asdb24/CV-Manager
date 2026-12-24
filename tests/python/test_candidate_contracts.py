@@ -6,7 +6,15 @@ from uuid import uuid4
 
 import pytest
 from cv_api.candidate_validation import project_validation
-from cv_foundation.candidate_contracts import CandidateCreate, CandidateEdit, CandidateQuery
+from cv_foundation.candidate_contracts import (
+    CandidateChange,
+    CandidateConsentRenew,
+    CandidateCreate,
+    CandidateEdit,
+    CandidateEligibility,
+    CandidateQuery,
+    CandidateRecord,
+)
 from fastapi import APIRouter
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -134,3 +142,102 @@ def test_error_projection_never_echoes_private_values_or_unknown_names() -> None
     assert {e.field for e in result.errors} == {None, "consent_expires_at"}
     assert result.errors[0].code == "TIMESTAMP_INVALID"
     assert project_validation(object(), error, 2) is None
+
+
+def test_consent_renewal_contract_and_history_defaults() -> None:
+    future = (datetime.now(UTC) + timedelta(minutes=20)).isoformat()
+    base_renew: dict[str, Any] = {
+        "expected_revision": 1,
+        "reason": "  Ứng viên xác nhận gia hạn  ",
+        "consent_expires_at": future,
+        "consent_confirmed": True,
+        "contact": None,
+    }
+    parsed = CandidateConsentRenew.model_validate(base_renew)
+    assert parsed.reason == "Ứng viên xác nhận gia hạn" and parsed.contact is None
+    with_contact = CandidateConsentRenew.model_validate(
+        {**base_renew, "contact": "  syn@example.invalid  "}
+    )
+    assert with_contact.contact == "syn@example.invalid"
+
+    for invalid in (
+        {k: v for k, v in base_renew.items() if k != "contact"},
+        {**base_renew, "contact": ""},
+        {**base_renew, "contact": "   "},
+        {**base_renew, "consent_confirmed": False},
+        {**base_renew, "consent_confirmed": 1},
+        {k: v for k, v in base_renew.items() if k != "consent_confirmed"},
+        {**base_renew, "reason": "   "},
+        {**base_renew, "consent_expires_at": "2026-10-24"},
+        {**base_renew, "extra": True},
+    ):
+        with pytest.raises(ValidationError):
+            CandidateConsentRenew.model_validate(invalid)
+
+    # Pre-0067 history rows omit can_renew and consent_max_seconds and must still parse.
+    eligibility = CandidateEligibility.model_validate(
+        {
+            "can_edit": True,
+            "can_archive": True,
+            "can_restore": False,
+            "can_withdraw": True,
+            "can_request_erasure": False,
+            "actual_erasure": "later_owner_required",
+        }
+    )
+    assert eligibility.can_renew is False
+    record = CandidateRecord.model_validate(
+        {
+            "id": str(uuid4()),
+            "scope_id": str(uuid4()),
+            "revision": 1,
+            "privacy_epoch": str(uuid4()),
+            "display_name": "Ứng viên mẫu",
+            "email": "syn@example.invalid",
+            "phone": None,
+            "source_kind": "staff_entry",
+            "source_description": "Nguồn mẫu",
+            "policy_pins": [],
+            "consent_expires_at": future,
+            "consent_status": "active",
+            "archived_at": None,
+            "eligibility": eligibility.model_dump(),
+            "score": None,
+        }
+    )
+    assert record.consent_max_seconds is None
+    change = CandidateChange.model_validate(
+        {
+            "revision": 2,
+            "scope_id": str(record.scope_id),
+            "privacy_epoch": str(record.privacy_epoch),
+            "actor_id": str(uuid4()),
+            "action": "renew",
+            "reason": "Gia hạn mẫu",
+            "observed_at": future,
+            "assertion_status": "staff_assertion",
+            "record": record.model_dump(mode="json"),
+        }
+    )
+    assert change.action == "renew"
+
+    routes = APIRouter()
+    routes.add_api_route(
+        "/synthetic", lambda: None, methods=["POST"], operation_id="renewCandidateConsent"
+    )
+    typed_contact = "PRIVATE_CONTACT_SYNTHETIC@example.invalid"
+    error = RequestValidationError(
+        [
+            {
+                "type": "value_error",
+                "loc": ("body", "contact"),
+                "input": typed_contact,
+                "ctx": {"error": ValueError("CONTACT_INVALID")},
+            }
+        ]
+    )
+    projected = project_validation(routes.routes[0], error, 5)
+    assert projected is not None
+    assert projected.field == "contact"
+    assert projected.errors[0].field == "contact"
+    assert typed_contact not in projected.model_dump_json()

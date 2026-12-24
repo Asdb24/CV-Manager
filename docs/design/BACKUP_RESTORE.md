@@ -65,6 +65,11 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   như lúc sao lưu (như mọi thay đổi tài khoản khác), nên mật khẩu đã đặt lại hoặc tự đổi sau thời
   điểm sao lưu phải đặt lại hoặc đổi lại lần nữa. Khôi phục đóng mọi phiên đang mở với lý do `restore`. Hàng rào riêng tư
   không đổi.
+- **Gia hạn đồng ý ứng viên (migration 0067, mục 1.4c):** bảng `cv.consent_renewal` gắn với phạm vi
+  riêng tư (`ON DELETE CASCADE`), nên xóa ứng viên (kể cả khi phát lại nhật ký sau khôi phục) xóa
+  hết các dòng gia hạn cùng phạm vi đó. Gia hạn không vào hàng rào riêng tư: khôi phục bản sao lưu
+  trước khi gia hạn giữ hạn đồng ý cũ; nếu ứng viên rút đồng ý sau khi gia hạn, bản ghi `withdrawal`
+  trong hàng rào vẫn thu hồi phạm vi đó trên cả bản trước lẫn sau khi gia hạn.
 
 ---
 
@@ -98,7 +103,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0066_company_delete"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0067_consent_renewal"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -483,6 +488,23 @@ code:
   the head, and a backup newer than the application is refused.
 - **Not encrypted.** A backup holds display names and password hashes (Argon2id), like the rest
   of the account data.
+
+### 1.4c Migration `0067_consent_renewal`: consent renewal ledger and screening run consent dates
+
+Migration 0067 adds the append-only table `cv.consent_renewal`, allows `cv.scope_policy_check` to
+extend `cv.privacy_scope.consent_expires_at` only when a matching ledger row exists, adds
+`cv.candidate_consent_renew_v1`, widens `cv.candidate_change_v2` action with `renew`, and adds
+`cv.screening_consent_v1`. Nothing in backup, restore or the privacy fence changes:
+
+- `pg_dump` carries `cv.consent_renewal` with the rest of schema `cv`, and `restore` loads it.
+- **Erasure.** `cv.consent_renewal` references `cv.privacy_scope(tenant_id, id) ON DELETE CASCADE`
+  and uses `cv.immutable_row()`, so erasing a candidate or replaying an `erasure` fence record
+  removes every renewal row with its scope.
+- **Withdrawal replay.** A renewal keeps the same `privacy_scope.id` and `privacy_epoch`, and is
+  not fenced: restoring a copy made before a renewal leaves the earlier `consent_expires_at`. If
+  the candidate withdraws consent after renewing, the `withdrawal` fence record sets `revoked_at`
+  when replayed onto either a pre-renewal or post-renewal backup, and subsequent renewal attempts
+  are refused with `CANDIDATE_CONSENT_WITHDRAWN` (409).
 
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 

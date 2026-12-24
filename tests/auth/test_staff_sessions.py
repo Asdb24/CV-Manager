@@ -24,7 +24,7 @@ from psycopg.types.json import Jsonb
 from test_application_migration import migrate, migration_revision
 from test_screening import acl_snapshot
 
-HEAD = "0066_company_delete"
+HEAD = "0067_consent_renewal"
 PREDECESSOR = "0061_staff_chat"
 USERS = "/staff/v1/users"
 UNREAD = "/staff/v1/support/unread"

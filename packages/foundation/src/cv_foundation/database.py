@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0066_company_delete"
+SCHEMA_REVISION = "0067_consent_renewal"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -82,6 +82,9 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1108": "CANDIDATE_NOT_FOUND",
         "P1109": "CANDIDATE_LIFECYCLE_CONFLICT",
         "P1110": "CANDIDATE_POLICY_INVALID",
+        "P1111": "CANDIDATE_CONSENT_WITHDRAWN",
+        "P1112": "CANDIDATE_RENEWAL_END_INVALID",
+        "P1113": "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
         "P1201": "APPLICATION_INPUT_INVALID",
         "P1202": "APPLICATION_ACCESS_DENIED",
         "P1203": "APPLICATION_REVISION_CONFLICT",
