@@ -65,7 +65,7 @@ export function EraseCandidate({
   /** The candidate no longer exists: leave its view. */
   onErased: () => void;
   /** The candidate changed since it was loaded: reload before trying again. */
-  onStale?: (() => void) | undefined;
+  onStale: () => void;
   label?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "closed" });
@@ -134,7 +134,7 @@ export function EraseCandidate({
         onOpenChange={(next) => {
           if (next || step.kind === "erasing") return;
           if (step.kind === "done") onErased();
-          else if (step.kind === "confirm" && step.stale) onStale?.();
+          else if (step.kind === "confirm" && step.stale) onStale();
           setStep({ kind: "closed" });
         }}
       >
@@ -177,10 +177,10 @@ export function EraseCandidate({
                   variant="outline"
                   onClick={() => {
                     setStep({ kind: "closed" });
-                    onStale?.();
+                    onStale();
                   }}
                 >
-                  {onStale ? "Tải lại" : "Đóng"}
+                  Tải lại
                 </Button>
               </DialogFooter>
             </>
@@ -189,11 +189,7 @@ export function EraseCandidate({
               className="candidate-erasure-form space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (
-                  step.kind === "confirm" &&
-                  !step.stale &&
-                  confirmationMatches(step.typed)
-                )
+                if (step.kind === "confirm" && confirmationMatches(step.typed))
                   erase(step.revision);
               }}
             >

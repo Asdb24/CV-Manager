@@ -11,12 +11,10 @@ from fastapi.routing import APIRoute
 from cv_api.auth_routes import StaffProof
 from cv_api.erasure import ERRORS, Erasure
 
-ERASURE_OPERATIONS = frozenset({"listErasureDue", "eraseCandidate"})
-
 
 def validation_record(route: object, _exc: RequestValidationError) -> dict[str, str] | None:
     operation = route.operation_id if isinstance(route, APIRoute) else None
-    if operation not in ERASURE_OPERATIONS:
+    if operation != "eraseCandidate":
         return None
     return {"code": "ERASURE_INPUT_INVALID", "message": ERRORS["ERASURE_INPUT_INVALID"][1]}
 

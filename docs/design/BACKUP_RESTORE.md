@@ -69,10 +69,12 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
   riêng tư (`ON DELETE CASCADE`), nên xóa ứng viên (kể cả khi phát lại nhật ký sau khôi phục) xóa
   hết các dòng gia hạn cùng phạm vi đó. Gia hạn không vào hàng rào riêng tư: khôi phục bản sao lưu
   trước khi gia hạn giữ hạn đồng ý cũ. Rút lại đồng ý vẫn ghi được khi hồ sơ đã hết hạn (và vào
-  hàng rào). Khi phát lại bản ghi `withdrawal`, `cv.privacy_fence_replay_v1` thu hồi mọi phạm vi
-  chưa thu hồi của cùng ứng viên (kể cả phạm vi mới tạo sau lần hiệu chỉnh liên hệ), và trigger
-  ghi thêm phạm vi đó vào hàng rào; gia hạn đồng ý cũng kiểm tra `cv.privacy_fence` cho mọi phạm vi
-  của ứng viên đó nên không thể gia hạn lại sau khi đã rút đồng ý.
+  hàng rào). Khi phát lại bản ghi `withdrawal` hoặc `erasure`, `cv.privacy_fence_replay_v1` áp dụng
+  cho mọi phạm vi của cùng ứng viên (kể cả phạm vi mới tạo sau lần hiệu chỉnh liên hệ) — thu hồi
+  mọi phạm vi chưa thu hồi khi phát lại `withdrawal`, hoặc xóa mọi phạm vi cùng tệp chờ xóa khi
+  phát lại `erasure` — và trigger ghi thêm các phạm vi đó vào hàng rào; gia hạn đồng ý cũng kiểm
+  tra `cv.privacy_fence` cho mọi phạm vi của ứng viên đó nên không thể gia hạn lại sau khi đã rút
+  đồng ý.
 
 ---
 
@@ -492,20 +494,29 @@ code:
 - **Not encrypted.** A backup holds display names and password hashes (Argon2id), like the rest
   of the account data.
 
-### 1.4c Migration `0067_consent_renewal`: consent renewal ledger, withdrawal fence replay and screening run consent dates
+### 1.4c Migration `0067_consent_renewal`: consent renewal ledger, cross-scope fence replay and screening run consent dates
 
 Migration 0067 adds the append-only table `cv.consent_renewal`, allows `cv.scope_policy_check` to
 extend `cv.privacy_scope.consent_expires_at` only when a matching ledger row exists, adds
 `cv.candidate_consent_renew_v1`, widens `cv.candidate_change_v2` action with `renew`, lets
 `cv.candidate_write_base_v2` record a withdrawal on an expired scope, updates
-`cv.privacy_fence_replay_v1` for cross-scope withdrawals, adds revision-checked
+`cv.privacy_fence_replay_v1` for cross-scope withdrawals and erasures, adds revision-checked
 `cv.candidate_erase_v2` (with `revision` in `cv.erasure_due_v1`), and adds
 `cv.screening_consent_v1`. The journal file format and backup/restore flow do not change:
 
 - `pg_dump` carries `cv.consent_renewal` with the rest of schema `cv`, and `restore` loads it.
-- **Erasure.** `cv.consent_renewal` references `cv.privacy_scope(tenant_id, id) ON DELETE CASCADE`
-  and uses `cv.immutable_row()`, so erasing a candidate (`cv.candidate_erase_v2`) or replaying an
-  `erasure` fence record removes every renewal row with its scope.
+- **Erasure and replay across scopes.** `cv.consent_renewal` references
+  `cv.privacy_scope(tenant_id, id) ON DELETE CASCADE` and uses `cv.immutable_row()`, so erasing a
+  candidate (`cv.candidate_erase_v2`) or replaying an `erasure` fence record removes every renewal
+  row with its scope. When replaying an `erasure` record, `cv.privacy_fence_replay_v1` loops over
+  every `cv.privacy_scope` of the same `candidate_id` (as `cv.candidate_erase_v2` does), creating
+  an `erasure_request` with the original `requested_at` and `replayed_at`, copying its
+  `erasure_file` rows, deleting each scope, setting each request's status from its own removed
+  files, and returning the combined list of pending file keys. If a pre-correction copy `B0` is
+  restored and erased (fencing only `S1`), and a post-correction copy `B1` (with `S2` current) is
+  then restored, replaying `erasure(S1)` erases both `S1` and `S2`, returns the pending file keys
+  from both, and the insert trigger on `cv.erasure_request` fences `S2` too; a later replay of
+  `erasure(S1)` or `erasure(S2)` finds no scope left and returns `[]`.
 - **Withdrawal and replay across scopes.** A renewal keeps the same `privacy_scope.id` and
   `privacy_epoch`, and is not fenced: restoring a copy made before a renewal leaves the earlier
   `consent_expires_at`. Withdrawing consent also works on an expired scope, setting `revoked_at`

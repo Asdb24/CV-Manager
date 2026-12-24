@@ -528,7 +528,7 @@ def test_a_read_shows_a_person_as_edited_meanwhile(scenario: Scenario, read: str
 def test_a_detail_read_during_an_erasure_finds_nobody(scenario: Scenario) -> None:
     case = scenario
     target = case.candidate["id"]
-    answer = during(case, case.admin, ERASE, (target,), f"{CANDIDATES}/{target}")
+    answer = during(case, case.admin, ERASE, (target, 1), f"{CANDIDATES}/{target}")
     refusal(answer, 404, "CANDIDATE_NOT_FOUND")
 
 

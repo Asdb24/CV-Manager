@@ -183,6 +183,7 @@ def test_the_api_serves_the_erasure_operations() -> None:
     routes.add_api_route(
         "/synthetic", lambda: None, methods=["POST"], operation_id="eraseCandidate"
     )
+    routes.add_api_route("/due", lambda: None, methods=["GET"], operation_id="listErasureDue")
     projected = erasure_validation(
         routes.routes[0],
         RequestValidationError([{"type": "missing", "loc": ("body", "expected_revision")}]),
@@ -191,6 +192,7 @@ def test_the_api_serves_the_erasure_operations() -> None:
         "code": "ERASURE_INPUT_INVALID",
         "message": "Yêu cầu xóa dữ liệu không hợp lệ.",
     }
+    assert erasure_validation(routes.routes[1], RequestValidationError([])) is None
     assert erasure_validation(object(), RequestValidationError([])) is None
 
 
