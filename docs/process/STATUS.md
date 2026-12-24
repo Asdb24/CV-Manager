@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `a1c97e98`, sau PR #85; head schema:
+Cập nhật 24/12/2026 (đối chiếu với `main` tại commit `2a6a7d49`, cộng bản 0.1.1; head schema:
 `0066_company_delete`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
@@ -44,7 +44,19 @@ Quyết định của chủ dự án còn hiệu lực:
 ## Đang làm
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
-đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `a1c97e98`, sau PR #85).
+đâu. Cập nhật lần cuối: 24/12/2026 (`main` tại commit `2a6a7d49`; bản 0.1.1 ở nhánh
+`claude/v0.1.1-release`).
+
+- **Bản 0.1.1 (24/12/2026), đang làm:** gom các lỗi và chỗ bất tiện tìm thấy sau khi phát hành 0.1.0.
+  - Từ chối sớm và nói rõ lý do: vị trí đã lưu trữ hiện một thông báo thay cho yêu cầu bị lỗi; nút
+    **Sàng lọc lô** và **Duyệt bộ tiêu chí mới** bị khóa kèm lý do; đồng ý đã hết hạn không còn bị
+    báo là thiếu quyền; trợ lý tiêu chí nói rõ cần điền gì, ở đâu, mỗi việc một dòng.
+  - Xóa vĩnh viễn công ty chưa từng có vị trí nào (migration `0066_company_delete`).
+  - Cập nhật trong ứng dụng: báo có phiên bản mới, người dùng tự bấm cập nhật hoặc để sau; bộ cài
+    được ký bằng khóa của chủ dự án. `release.yml` có bài thử nâng cấp từ 0.1.0 và bài thử tự cập
+    nhật.
+  - Còn lại: khóa công khai của chủ dự án trong `tauri.release.conf.json` và hai secret ký trên
+    GitHub; CI; Codex; merge; chạy `release.yml` trên `main` rồi đăng bản phát hành.
 
 - **Bản phát hành đầu tiên (24/12/2026):** [v0.1.0](https://github.com/Asdb24/CV-Manager/releases/tag/v0.1.0),
   bộ cài khoảng 70 MB do [lượt chạy tay của `release.yml`](https://github.com/Asdb24/CV-Manager/actions/runs/51477971377)

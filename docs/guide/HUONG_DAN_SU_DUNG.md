@@ -72,7 +72,8 @@ trở thành quản trị viên.
 > khi đăng nhập (mục 3 và mục 18), nhưng nếu quên mật khẩu thì cần một quản trị viên khác đặt lại.
 > Hãy cất mật khẩu ở nơi an toàn trước khi bấm tạo, rồi tạo thêm một quản trị viên thứ hai (mục 5).
 
-Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng.
+Dữ liệu được lưu riêng trên máy và tài khoản Windows đang dùng, không gửi lên mạng. Ứng dụng chỉ
+dùng mạng để tải mô hình AI khi bạn bấm tải, và để hỏi phiên bản mới ([mục 18](#18-cài-đặt)).
 
 1. Mở ứng dụng. Trước hết một cửa sổ nhỏ hiện "Đang mở ứng dụng…". Lần đầu mở có thể mất vài
    phút để chuẩn bị cơ sở dữ liệu. Sau đó cửa sổ chính mở và có thể hiện "Đang mở không gian làm
@@ -1169,6 +1170,31 @@ Mở **Cài đặt** ở cuối thanh bên, hoặc bấm nút tài khoản ngay 
   hạn chính sách**. Hồ sơ cũ giữ phiên bản chính sách đã gắn.
 - **Tài khoản nhân viên** (chỉ quản trị viên, ở cuối trang): xem
   [mục 5](#5-tài-khoản-nhân-viên-quản-trị-viên).
+
+### Cập nhật phần mềm (bản đã cài)
+
+Sau khi đăng nhập, nếu máy có mạng, ứng dụng hỏi trang Releases của dự án trên GitHub xem có phiên
+bản mới không. Việc này không gửi dữ liệu nào của bạn. Khi có phiên bản mới, đầu trang hiện "Có
+phiên bản mới {số}":
+
+1. Bấm **Cập nhật ngay** để tải (khoảng 70 MB); trong lúc tải bạn vẫn làm việc bình thường và có
+   thể bấm **Dừng tải**. Bấm **Để sau** thì thông báo ẩn đến lần mở ứng dụng sau; phiên bản mới vẫn
+   nằm trong **Cài đặt**.
+2. Tải xong, lưu nội dung đang soạn, nên sao lưu trước, rồi bấm **Cài và mở lại**. Ứng dụng đóng,
+   tự cài phiên bản mới và mở lại. Dữ liệu được giữ nguyên.
+
+Trong **Cài đặt**, phần **Cập nhật phần mềm** ghi phiên bản đang dùng. Bấm **Kiểm tra phiên bản
+mới** để hỏi ngay, hoặc bỏ dấu ở **Tự kiểm tra phiên bản mới sau khi đăng nhập** nếu không muốn ứng
+dụng tự hỏi.
+
+- "Chưa kiểm tra được phiên bản mới…" hoặc "Chưa tải được phiên bản mới…" — kiểm tra kết nối
+  Internet rồi thử lại. Không có mạng thì mọi chức năng khác vẫn dùng được.
+- "Tệp tải về không đúng chữ ký của nhà phát hành…" — ứng dụng đã bỏ tệp đó và không thay đổi gì.
+  Thử lại; nếu vẫn báo như vậy thì đừng cài tệp lấy từ nơi khác, hãy báo người phụ trách dự án.
+- "Đang sao lưu dữ liệu…" hoặc "Đang tải hoặc nhập mô hình AI…" — chờ việc đó xong rồi bấm lại.
+
+Bản 0.1.0 chưa có chức năng này: cần tải và chạy bộ cài mới một lần (xem
+[Hướng dẫn vận hành](HUONG_DAN_VAN_HANH.md#6-nâng-cấp-lên-phiên-bản-mới)).
 
 ### Mô hình AI (chỉ quản trị viên, bản đã cài)
 

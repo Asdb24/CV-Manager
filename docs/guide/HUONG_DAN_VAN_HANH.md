@@ -33,7 +33,8 @@ của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
 - **Hệ điều hành**: Windows 11 bản 64 bit.
 - **Quyền**: không cần quyền quản trị Windows. Bộ cài chỉ cài cho tài khoản Windows đang dùng.
 - **Mạng**: không cần Internet để cài và dùng. Chỉ cần mạng nếu bạn muốn tải mô hình AI ngay trong
-  ứng dụng (xem [mục 4](#4-mô-hình-ai)).
+  ứng dụng (xem [mục 4](#4-mô-hình-ai)) hoặc cập nhật ngay trong ứng dụng
+  ([mục 6](#6-nâng-cấp-lên-phiên-bản-mới)). Ngoài hai việc đó, ứng dụng không gọi ra ngoài máy.
 - **Phần mềm khác**: không cần cài Python, PostgreSQL, Node hay Docker. Bộ cài đã mang theo những
   gì ứng dụng cần, trừ WebView2.
 - **WebView2**: tên đầy đủ là Microsoft Edge WebView2 Runtime. Đây là thành phần của Windows dùng
@@ -560,19 +561,37 @@ liệu, nhưng giao diện chưa hiện thông tin này.
 > bản mới đã chuyển cơ sở dữ liệu, bản cũ không mở được nữa. Chỉ nâng cấp khi người phụ trách dự án
 > yêu cầu, và kiểm tra ổ chứa thư mục dữ liệu còn trống ít nhất bằng cỡ thư mục `pg\` cộng 64 MiB.
 
-### Các bước
+### Cập nhật trong ứng dụng
+
+Từ bản 0.1.1, ứng dụng tự báo khi có phiên bản mới và cài giúp bạn (cách bấm:
+[Hướng dẫn sử dụng, mục 18](HUONG_DAN_SU_DUNG.md#18-cài-đặt)).
+
+- Mỗi lần mở ứng dụng, sau khi đăng nhập, ứng dụng đọc một tệp nhỏ (`latest.json`) ở trang Releases
+  của dự án trên GitHub. GitHub thấy địa chỉ mạng của máy như khi mở một trang web; ứng dụng không
+  gửi dữ liệu nào khác. Tắt được ở **Cài đặt** → **Cập nhật phần mềm**; lựa chọn này áp dụng cho cả
+  bản cài và nằm trong `updates.json` của thư mục dữ liệu.
+- Ứng dụng chỉ tải và cài khi người dùng bấm. Bộ cài tải về phải khớp chữ ký của dự án, và số phiên
+  bản nằm trong phần được ký; không khớp thì bị bỏ. Đây là chữ ký riêng cho việc cập nhật, không
+  phải chữ ký số của Windows, nên khi tự tải bộ cài thì SmartScreen vẫn cảnh báo (mục 2).
+- Khi cài, ứng dụng dừng AI, API và cơ sở dữ liệu theo thứ tự rồi mới chạy bộ cài, và mở lại khi
+  xong. Bản cập nhật vào đúng thư mục cài cũ.
+- Máy không có mạng, hoặc bản 0.1.0 (chưa có chức năng này), thì nâng cấp bằng bộ cài như dưới đây.
+
+### Nâng cấp bằng bộ cài
 
 1. Nhận bộ cài mới và so mã SHA-256 như ở [mục 2](#2-cài-đặt).
 2. Đóng cửa sổ ứng dụng và chờ khoảng một phút để ứng dụng tắt hẳn.
-3. Chạy bộ cài mới. Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
+3. Chạy bộ cài mới. Nếu bộ cài hỏi về bản đang có trên máy, chọn **Không gỡ cài đặt**. Nếu lỡ mở
+   trình gỡ, **không** chọn ô **Xóa dữ liệu ứng dụng**: ô đó xóa vĩnh viễn toàn bộ dữ liệu
+   ([mục 2](#2-cài-đặt)). Trang chọn thư mục phải là thư mục cài cũ; giữ nguyên hoặc chọn
    lại đúng thư mục đó, rồi bấm nút cài đặt. Nếu ứng dụng vẫn đang chạy, bộ cài báo và yêu
    cầu đóng; làm theo rồi cài tiếp. Trước khi chép tệp, bộ cài dừng cơ sở dữ liệu của
    bản cài này, rồi xóa cả thư mục `payload\` cũ để không sót tệp nào của bản trước.
 4. Mở ứng dụng. Lần mở đầu sau nâng cấp, ứng dụng tự chuyển cơ sở dữ liệu sang cấu trúc mới
    (migration). Thư mục dữ liệu được giữ nguyên.
 
-Đến nay việc nâng cấp mới được kiểm thử bằng mã, chưa thử giữa hai bộ cài phát hành thật, vì chưa
-có bộ cài thứ hai.
+Quy trình phát hành thử cả hai cách trên một máy ảo Windows của GitHub: cài bản 0.1.0 đã phát hành,
+nhập dữ liệu, nâng cấp, rồi so lại dữ liệu trước và sau.
 
 ### Bản sao trước nâng cấp
 
@@ -1055,7 +1074,7 @@ cũng hiện như trên.
 - **Chưa có bản portable** (bản chạy không cần cài). Chỉ có bộ cài.
 - **Runtime GPU phải đặt tay**; chưa có nút cài trong ứng dụng, và màn hình chưa cho biết AI chạy
   bằng CPU hay GPU (mục 5).
-- **Chưa kiểm định trên máy Windows sạch, ngắt mạng**, và chưa thử nâng cấp giữa hai bộ cài phát
-  hành thật.
+- **Chưa kiểm định trên máy Windows sạch, ngắt mạng.** Nâng cấp mới được thử tự động trên máy ảo của
+  GitHub (mục 6).
 - **Ô xóa dữ liệu khi gỡ cài đặt** dùng chữ mặc định, không cảnh báo rằng nó xóa vĩnh viễn toàn bộ
   dữ liệu (mục 2).
