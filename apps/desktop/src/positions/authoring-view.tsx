@@ -28,6 +28,7 @@ import {
 } from "@cv/ui/components/ui/table";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { RubricAssistant } from "./rubric-assistant";
+import { RubricStartActions } from "./rubric-clone-dialog";
 import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
 import { SourcesDetails } from "./sources-panel";
 import { PositionConflictNotice } from "./workspace-notices";
@@ -58,6 +59,8 @@ export interface PositionAuthoringViewProps {
   uncertain: boolean;
   disabled: boolean;
   dirty: boolean;
+  rubricDirty: boolean;
+  defaultJdId: string;
   conflict: boolean;
   restoreConflict: boolean;
   message: string;
@@ -108,6 +111,7 @@ export interface PositionAuthoringViewProps {
   onUseRubric: (rubric: Rubric) => void;
   onStartBlankRubric: () => void;
   onApplyAiDraft: (next: Definition, result: RubricDraftResult) => void;
+  onApplyClonedRubric: (next: Definition) => void;
   onDefinitionChange: (next: Definition) => void;
   onToggleReviewed: (issueId: string, checked: boolean) => void;
   onSubmitRubric: (status: "draft" | "approved") => void;
@@ -138,6 +142,8 @@ export function PositionAuthoringView({
   uncertain,
   disabled,
   dirty,
+  rubricDirty,
+  defaultJdId,
   conflict,
   restoreConflict,
   message,
@@ -188,6 +194,7 @@ export function PositionAuthoringView({
   onUseRubric,
   onStartBlankRubric,
   onApplyAiDraft,
+  onApplyClonedRubric,
   onDefinitionChange,
   onToggleReviewed,
   onSubmitRubric,
@@ -617,16 +624,18 @@ export function PositionAuthoringView({
                 }}
               />
 
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={disabled || rubricAfter !== null}
-                  onClick={onStartBlankRubric}
-                >
-                  Soạn bộ tiêu chí mới
-                </Button>
-              </div>
+              <RubricStartActions
+                session={session}
+                companyId={companyId}
+                positionId={position.id}
+                targetJdId={defaultJdId}
+                maxTitleChars={bounds?.text_characters}
+                canClone={canWrite && !archived && !position.archived_at}
+                hasUnsavedRubric={rubricDirty}
+                disabled={disabled || rubricAfter !== null}
+                onStartBlankRubric={onStartBlankRubric}
+                onApplyClone={onApplyClonedRubric}
+              />
 
               {canWrite && !position.archived_at && (
                 <RubricAssistant
@@ -636,7 +645,7 @@ export function PositionAuthoringView({
                   positionId={position.id}
                   jds={jds}
                   sources={sources}
-                  defaultJdId={position.current_jd_id ?? jds.at(-1)?.id ?? ""}
+                  defaultJdId={defaultJdId}
                   disabled={disabled || rubricAfter !== null}
                   onApply={onApplyAiDraft}
                 />

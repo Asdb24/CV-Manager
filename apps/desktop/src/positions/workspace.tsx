@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import type { Definition } from "@cv/api-client/position";
 import type { StaffAccess } from "@cv/api-client/company";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -17,6 +16,7 @@ import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { QuickPositionDialog } from "./quick-create";
 import { LivePositionDetails } from "./reference-details";
 import { RubricAssistant } from "./rubric-assistant";
+import { RubricStartActions } from "./rubric-clone-dialog";
 import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
 import { SourcesDetails } from "./sources-panel";
 import { usePositionWorkspace } from "./use-position-workspace";
@@ -229,16 +229,6 @@ export function PositionWorkspace({
     />
   );
 
-  const handleDefinitionChange = (next: Definition) => {
-    ws.setDefinition(next);
-    ws.setReviewed([]);
-  };
-  const handleToggleReviewed = (issueId: string, checked: boolean) => {
-    ws.setReviewed((old) =>
-      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-    );
-  };
-
   if (appearance === "authoring") {
     return (
       <div
@@ -271,6 +261,8 @@ export function PositionWorkspace({
           uncertain={ws.uncertain}
           disabled={ws.disabled}
           dirty={ws.dirty}
+          rubricDirty={ws.rubricDirty}
+          defaultJdId={ws.defaultJdId}
           conflict={ws.conflict}
           restoreConflict={ws.restoreConflict}
           message={ws.message}
@@ -339,8 +331,9 @@ export function PositionWorkspace({
           onUseRubric={ws.useRubric}
           onStartBlankRubric={ws.startBlankRubric}
           onApplyAiDraft={ws.applyAiDraft}
-          onDefinitionChange={handleDefinitionChange}
-          onToggleReviewed={handleToggleReviewed}
+          onApplyClonedRubric={ws.applyClonedRubric}
+          onDefinitionChange={ws.updateDefinition}
+          onToggleReviewed={ws.toggleReviewed}
           onSubmitRubric={ws.submitRubric}
         />
         {dialogs}
@@ -605,16 +598,20 @@ export function PositionWorkspace({
         rubricPanel={
           activePosition ? (
             <>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onClick={ws.startBlankRubric}
-                >
-                  Soạn bộ tiêu chí mới
-                </Button>
-              </div>
+              <RubricStartActions
+                session={session}
+                companyId={companyId}
+                positionId={activePosition.id}
+                targetJdId={ws.defaultJdId}
+                maxTitleChars={ws.bounds?.text_characters}
+                canClone={
+                  ws.canWrite && !archived && !activePosition.archived_at
+                }
+                hasUnsavedRubric={ws.rubricDirty}
+                disabled={ws.disabled || ws.rubricAfter !== null}
+                onStartBlankRubric={ws.startBlankRubric}
+                onApplyClone={ws.applyClonedRubric}
+              />
               {ws.canWrite && !activePosition.archived_at && (
                 <RubricAssistant
                   key={activePosition.id}
@@ -623,9 +620,7 @@ export function PositionWorkspace({
                   positionId={activePosition.id}
                   jds={ws.jds}
                   sources={ws.sources}
-                  defaultJdId={
-                    activePosition.current_jd_id ?? ws.jds.at(-1)?.id ?? ""
-                  }
+                  defaultJdId={ws.defaultJdId}
                   disabled={ws.disabled || ws.rubricAfter !== null}
                   onApply={ws.applyAiDraft}
                 />
@@ -642,8 +637,8 @@ export function PositionWorkspace({
                   conflict={ws.conflict}
                   report={ws.report}
                   reviewed={ws.reviewed}
-                  onDefinitionChange={handleDefinitionChange}
-                  onToggleReviewed={handleToggleReviewed}
+                  onDefinitionChange={ws.updateDefinition}
+                  onToggleReviewed={ws.toggleReviewed}
                   onSave={ws.submitRubric}
                 />
               )}

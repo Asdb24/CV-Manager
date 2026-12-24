@@ -1107,6 +1107,7 @@ test("Part 4a AST & source invariants: portals, focus return, no legacy primitiv
   for (const dialogFile of [
     "apps/desktop/src/positions/quick-create.tsx",
     "apps/desktop/src/positions/workspace-dialogs.tsx",
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
   ]) {
     assert.ok(
       dialogsChecked.has(dialogFile),
@@ -1903,5 +1904,478 @@ test("the rubric assistant takes in a source approved after it opened", async ()
     assert.deepEqual(ticked(), [true, true]);
   } finally {
     view.unmount();
+  }
+});
+
+test("RubricCloneDialog clones newest approved rubric with stripped source_ids, rebound jd_id, and 403 company fallback", async () => {
+  const { RubricCloneDialog } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const approvedV2 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-approved-2",
+    version: 2,
+    status: "approved",
+    definition: {
+      ...SAMPLE_DEFINITION,
+      title: "Mẫu Kỹ sư Backend",
+      jd_id: "foreign-jd-1",
+      criteria: SAMPLE_DEFINITION.criteria.map((criterion) => ({
+        ...criterion,
+        source_ids: ["foreign-src-1"],
+      })),
+    },
+  };
+  const draftV3 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-draft-3",
+    version: 3,
+    status: "draft",
+  };
+  const foreignPosition = {
+    ...SAMPLE_POSITION,
+    id: "pos-other",
+    title: "Kỹ sư Backend Senior",
+  };
+
+  let companyListForbidden = false;
+  const mockSession = {
+    ticket: () => ({ generation: 1 }),
+    isCurrent: () => true,
+    identity: () => ({
+      instance_id: "inst-1",
+      tenant_id: "ten-1",
+      user_id: "user-1",
+      session_id: "sess-1",
+      role: "admin",
+      login_name: "admin",
+      expires_at: "2026-12-31T00:00:00Z",
+    }),
+    context: {
+      realmKey: "local",
+      mode: "standalone",
+      origin: "http://127.0.0.1",
+      instanceId: "inst-1",
+    },
+    client: () => ({
+      GET: async (url) => {
+        if (url === "/staff/v1/companies") {
+          if (companyListForbidden) {
+            return {
+              response: { ok: false, status: 403 },
+              error: {
+                code: "COMPANY_FORBIDDEN",
+                message: "Không có quyền xem danh sách công ty.",
+                field: null,
+                action: "none",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  id: "comp-1",
+                  name: "Công ty A",
+                  archived_at: null,
+                },
+              ],
+              next_after: null,
+              constraints: { name_characters: 120 },
+            },
+          };
+        }
+        if (url === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [SAMPLE_POSITION, foreignPosition],
+              next_after: null,
+              constraints: { title_characters: 120 },
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [draftV3, approvedV2],
+              next_after_version: null,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+
+  let applied = null;
+  const view = mount(RubricCloneDialog, {
+    session: mockSession,
+    defaultCompanyId: "comp-1",
+    currentPositionId: SAMPLE_POSITION.id,
+    targetJdId: "target-jd-77",
+    maxTitleChars: 120,
+    onClose: noop,
+    onApply: (def) => {
+      applied = def;
+    },
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Mẫu Kỹ sư Backend"));
+    // Current position is excluded; draft v3 is ignored; approved v2 is auto-selected.
+    assert.ok(view.text().includes("bản 2"));
+    assert.ok(view.text().includes("Nguồn căn cứ của vị trí cũ sẽ được xóa"));
+
+    const applyBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Điền vào biểu mẫu"),
+    );
+    assert.ok(applyBtn && !applyBtn.props.disabled);
+    applyBtn.props.onClick();
+
+    assert.ok(applied);
+    assert.equal(applied.jd_id, "target-jd-77");
+    assert.equal(applied.title, "Mẫu Kỹ sư Backend (bản sao)");
+    assert.ok(
+      applied.criteria.every((criterion) => criterion.source_ids.length === 0),
+    );
+    // Source rubric remains unmutated
+    assert.deepEqual(approvedV2.definition.criteria[0].source_ids, [
+      "foreign-src-1",
+    ]);
+  } finally {
+    view.unmount();
+  }
+
+  // Verify 403 company-list fallback still lets user clone within current company
+  companyListForbidden = true;
+  const fallbackView = mount(RubricCloneDialog, {
+    session: mockSession,
+    defaultCompanyId: "comp-1",
+    currentPositionId: SAMPLE_POSITION.id,
+    targetJdId: "target-jd-88",
+    maxTitleChars: 120,
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    await fallbackView.waitFor(() =>
+      fallbackView.text().includes("Mẫu Kỹ sư Backend"),
+    );
+    assert.ok(fallbackView.text().includes("Công ty hiện tại"));
+  } finally {
+    fallbackView.unmount();
+  }
+});
+
+test("RubricStartActions & RubricCloneDialog handle archived gating, non-403 errors, pagination failure preservation, truncation + active rubric fetch, and unsaved draft notice", async () => {
+  const { RubricStartActions, RubricCloneDialog } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-clone-dialog.tsx",
+  );
+  const baseSession = {
+    ticket: () => ({ generation: 1 }),
+    isCurrent: () => true,
+    identity: () => ({
+      instance_id: "inst-1",
+      tenant_id: "ten-1",
+      user_id: "user-1",
+      session_id: "sess-1",
+      role: "admin",
+      login_name: "admin",
+      expires_at: "2026-12-31T00:00:00Z",
+    }),
+    context: {
+      realmKey: "local",
+      mode: "standalone",
+      origin: "http://127.0.0.1",
+      instanceId: "inst-1",
+    },
+  };
+
+  // 1. canClone=false (e.g. archived company/position) hides clone button completely
+  const gatedView = mount(RubricStartActions, {
+    session: { ...baseSession, client: () => ({ GET: async () => ({}) }) },
+    companyId: "comp-1",
+    positionId: "pos-1",
+    targetJdId: "",
+    canClone: false,
+    disabled: true,
+    onStartBlankRubric: noop,
+    onApplyClone: noop,
+  });
+  try {
+    assert.equal(gatedView.text().includes("Dùng mẫu bộ tiêu chí"), false);
+  } finally {
+    gatedView.unmount();
+  }
+
+  // 2. Non-403 company error (500) must NOT fall back to "Công ty hiện tại"
+  const err500Session = {
+    ...baseSession,
+    client: () => ({
+      GET: async (url) => {
+        if (url === "/staff/v1/companies") {
+          return {
+            response: { ok: false, status: 500 },
+            error: {
+              code: "SERVER_ERROR",
+              message: "Lỗi máy chủ công ty.",
+              field: null,
+              action: "retry_same_key",
+            },
+          };
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+  const errView = mount(RubricCloneDialog, {
+    session: err500Session,
+    defaultCompanyId: "comp-1",
+    currentPositionId: "pos-1",
+    targetJdId: "",
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    await errView.waitFor(() => errView.text().includes("Lỗi máy chủ công ty"));
+    assert.equal(errView.text().includes("Công ty hiện tại"), false);
+  } finally {
+    errView.unmount();
+  }
+
+  // 3. loadMoreCompanies/loadMorePositions failures preserve loaded options;
+  //    truncated rubric pagination fetches active readiness.rubric_id & shows accurate truncation notice + unsaved warning.
+  const activeApprovedV12 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-active-12",
+    version: 12,
+    status: "approved",
+    definition: {
+      ...SAMPLE_DEFINITION,
+      title: "Mẫu hoạt động bản 12",
+      jd_id: "foreign-jd-12",
+    },
+  };
+  const posWithActiveRubric = {
+    ...SAMPLE_POSITION,
+    id: "pos-long-history",
+    title: "Vị trí có lịch sử dài",
+    readiness: {
+      ...SAMPLE_POSITION.readiness,
+      rubric_id: activeApprovedV12.id,
+    },
+  };
+  const paginatedSession = {
+    ...baseSession,
+    client: () => ({
+      GET: async (url, opts) => {
+        if (url === "/staff/v1/companies") {
+          if (opts?.params?.query?.after) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "UNAVAILABLE",
+                message: "Không tải thêm công ty lúc này.",
+                field: null,
+                action: "retry_same_key",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [{ id: "comp-1", name: "Công ty Một", archived_at: null }],
+              next_after: "cursor-comp-2",
+              constraints: { name_characters: 120 },
+            },
+          };
+        }
+        if (url === "/staff/v1/companies/{company_id}/positions") {
+          if (opts?.params?.query?.after) {
+            return {
+              response: { ok: false, status: 503 },
+              error: {
+                code: "UNAVAILABLE",
+                message: "Không tải thêm vị trí lúc này.",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [posWithActiveRubric],
+              next_after: "cursor-pos-2",
+              constraints: { title_characters: 120 },
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          const afterV = opts?.params?.query?.after_version ?? 0;
+          const v = afterV + 1;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  ...SAMPLE_RUBRIC,
+                  id: `rub-draft-${String(v)}`,
+                  version: v,
+                  status: "draft",
+                },
+              ],
+              next_after_version: v,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions/{rubric_id}"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: activeApprovedV12,
+          };
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+
+  const truncView = mount(RubricCloneDialog, {
+    session: paginatedSession,
+    defaultCompanyId: "comp-1",
+    currentPositionId: SAMPLE_POSITION.id,
+    targetJdId: "jd-target",
+    hasUnsavedRubric: true,
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    await truncView.waitFor(() =>
+      truncView.text().includes("Mẫu hoạt động bản 12"),
+    );
+    // Truncation notice says older/longer history accurately and unsaved draft warning is visible
+    assert.ok(truncView.text().includes("Lịch sử phiên bản dài hơn giới hạn"));
+    assert.ok(truncView.text().includes("thay nội dung đang soạn chưa lưu"));
+
+    // Click "Tải thêm công ty" and verify error shows inline WITHOUT erasing "Công ty Một"
+    const moreCompBtn = truncView.find(
+      (n) => n.type === "button" && n.text().includes("Tải thêm công ty"),
+    );
+    assert.ok(moreCompBtn);
+    moreCompBtn.props.onClick();
+    await truncView.waitFor(() =>
+      truncView.text().includes("Không tải thêm công ty lúc này"),
+    );
+    assert.ok(truncView.text().includes("Công ty Một"));
+
+    // Click "Tải thêm vị trí" and verify error shows inline WITHOUT erasing "Vị trí có lịch sử dài"
+    const morePosBtn = truncView.find(
+      (n) => n.type === "button" && n.text().includes("Tải thêm vị trí"),
+    );
+    assert.ok(morePosBtn);
+    morePosBtn.props.onClick();
+    await truncView.waitFor(() =>
+      truncView.text().includes("Không tải thêm vị trí lúc này"),
+    );
+    assert.ok(truncView.text().includes("Vị trí có lịch sử dài"));
+  } finally {
+    truncView.unmount();
+  }
+
+  // 4. Truncated rubric pagination with NO active rubric_id renders accurate truncation text
+  //    instead of falsely claiming the position has no approved rubrics.
+  const noActiveRubricSession = {
+    ...baseSession,
+    client: () => ({
+      GET: async (url, opts) => {
+        if (url === "/staff/v1/companies") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [{ id: "comp-1", name: "Công ty Một", archived_at: null }],
+              next_after: null,
+              constraints: { name_characters: 120 },
+            },
+          };
+        }
+        if (url === "/staff/v1/companies/{company_id}/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  ...SAMPLE_POSITION,
+                  id: "pos-trunc-empty",
+                  title: "Vị trí nhiều bản nháp",
+                  readiness: {
+                    ...SAMPLE_POSITION.readiness,
+                    rubric_id: null,
+                  },
+                },
+              ],
+              next_after: null,
+              constraints: { title_characters: 120 },
+            },
+          };
+        }
+        if (
+          url ===
+          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+        ) {
+          const afterV = opts?.params?.query?.after_version ?? 0;
+          const v = afterV + 1;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                {
+                  ...SAMPLE_RUBRIC,
+                  id: `rub-d-${String(v)}`,
+                  version: v,
+                  status: "draft",
+                },
+              ],
+              next_after_version: v,
+              bounds: SAMPLE_BOUNDS,
+            },
+          };
+        }
+        throw new Error(`Unexpected GET ${url}`);
+      },
+    }),
+  };
+  const emptyTruncView = mount(RubricCloneDialog, {
+    session: noActiveRubricSession,
+    defaultCompanyId: "comp-1",
+    currentPositionId: SAMPLE_POSITION.id,
+    targetJdId: "jd-target",
+    onClose: noop,
+    onApply: noop,
+  });
+  try {
+    await emptyTruncView.waitFor(() =>
+      emptyTruncView
+        .text()
+        .includes("Chưa thấy bộ tiêu chí đã duyệt trong các trang đã tải"),
+    );
+    assert.equal(
+      emptyTruncView
+        .text()
+        .includes("Vị trí này chưa có bộ tiêu chí nào đã duyệt"),
+      false,
+    );
+  } finally {
+    emptyTruncView.unmount();
   }
 });
