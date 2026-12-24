@@ -36,9 +36,7 @@ def router(positions: Positions) -> APIRouter:
     )
 
     @routes.get("/positions", response_model=PositionListPage, operation_id="listAllPositions")
-    def page_all(
-        token: StaffProof, query: Annotated[PositionQuery, Query()]
-    ) -> PositionListPage:
+    def page_all(token: StaffProof, query: Annotated[PositionQuery, Query()]) -> PositionListPage:
         return positions.query_all(token, query)
 
     @routes.get(

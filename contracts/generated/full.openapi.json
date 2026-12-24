@@ -7935,6 +7935,111 @@
         "title": "PositionGuard",
         "type": "object"
       },
+      "PositionListPage": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "$ref": "#/components/schemas/PositionConstraints"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PositionListRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after",
+          "limit",
+          "constraints"
+        ],
+        "title": "PositionListPage",
+        "type": "object"
+      },
+      "PositionListRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "current_jd_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Jd Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/PositionReadiness"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "title",
+          "revision",
+          "archived_at",
+          "current_jd_id",
+          "readiness",
+          "company_name"
+        ],
+        "title": "PositionListRecord",
+        "type": "object"
+      },
       "PositionPage": {
         "additionalProperties": false,
         "properties": {
@@ -10433,7 +10538,7 @@
       },
       "ScreeningSettings": {
         "additionalProperties": false,
-        "description": "Batch screening: how many CVs one drop accepts (also the size cap of one run), how\noften the board rereads while files and AI jobs are still in progress, and the order in\nwhich waiting AI jobs run (every job runs either way; the board order does not change).",
+        "description": "Batch screening: how often the board rereads while files and AI jobs are still in\nprogress, and the order in which waiting AI jobs run (every job runs either way; the\nboard order does not change).",
         "properties": {
           "ai_queue_order": {
             "enum": [
@@ -10448,16 +10553,9 @@
             "minimum": 1000.0,
             "title": "Board Poll Ms",
             "type": "integer"
-          },
-          "max_files_per_batch": {
-            "maximum": 200.0,
-            "minimum": 1.0,
-            "title": "Max Files Per Batch",
-            "type": "integer"
           }
         },
         "required": [
-          "max_files_per_batch",
           "board_poll_ms",
           "ai_queue_order"
         ],
@@ -21885,6 +21983,155 @@
           }
         ],
         "summary": "Revoke Policy",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/positions": {
+      "get": {
+        "operationId": "listAllPositions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionListPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Page All",
         "tags": [
           "staff"
         ]

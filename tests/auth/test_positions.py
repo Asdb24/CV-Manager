@@ -747,6 +747,7 @@ def test_actual_scoped_query_plans(
         )
         db.execute("ANALYZE cv.position")
     plans = []
+
     def page(company: str | None, pattern: str | None) -> dict[str, Any]:
         return {
             "tenant": a.tenant,

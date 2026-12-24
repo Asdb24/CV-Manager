@@ -1273,6 +1273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page All */
+        get: operations["listAllPositions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/reports/applications": {
         parameters: {
             query?: never;
@@ -4410,6 +4427,40 @@ export interface components {
         PositionGuard: {
             /** Expected Revision */
             expected_revision: number;
+        };
+        /** PositionListPage */
+        PositionListPage: {
+            constraints: components["schemas"]["PositionConstraints"];
+            /** Items */
+            items: components["schemas"]["PositionListRecord"][];
+            /** Limit */
+            limit: number;
+            /** Next After */
+            next_after: string | null;
+        };
+        /** PositionListRecord */
+        PositionListRecord: {
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Current Jd Id */
+            current_jd_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            readiness: components["schemas"]["PositionReadiness"];
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
         };
         /** PositionPage */
         PositionPage: {
@@ -12577,6 +12628,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    listAllPositions: {
+        parameters: {
+            query?: {
+                after?: string | null;
+                include_archived?: boolean;
+                limit?: number | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionListPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
                 };
             };
         };

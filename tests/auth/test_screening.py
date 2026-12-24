@@ -444,8 +444,7 @@ def test_populated_0067_upgrade_replays_item_and_rescore_keys_through_v2(
                 "SELECT to_jsonb(x)::text FROM cv.screening_run x ORDER BY id"
             ).fetchall()
             items_before = db.execute(
-                "SELECT to_jsonb(x)::text FROM cv.screening_item x "
-                "ORDER BY run_id, application_id"
+                "SELECT to_jsonb(x)::text FROM cv.screening_item x ORDER BY run_id, application_id"
             ).fetchall()
 
         migrate(w, "upgrade", HEAD)

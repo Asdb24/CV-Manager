@@ -207,9 +207,7 @@ class Positions:
     ) -> list[tuple[dict[str, Any], str]]:
         pattern: str | None = None
         if query.q is not None and query.q != "":
-            normalized = tx.execute(
-                "SELECT cv.company_comparison_v1(%s)", (query.q,)
-            ).fetchone()
+            normalized = tx.execute("SELECT cv.company_comparison_v1(%s)", (query.q,)).fetchone()
             if normalized is None:
                 raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
             pattern = like_pattern(str(normalized[0]))

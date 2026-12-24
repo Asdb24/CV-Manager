@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from threading import Lock
 from typing import Any, Literal
@@ -194,7 +194,9 @@ class Transaction:
         if not self._active:
             raise PersistenceError("TRANSACTION_CLOSED")
 
-    def execute(self, statement: str, parameters: Sequence[Any] | None = None) -> QueryResult:
+    def execute(
+        self, statement: str, parameters: Sequence[Any] | Mapping[str, Any] | None = None
+    ) -> QueryResult:
         self._require_active()
         if not statement.strip() or statement.lstrip().split(maxsplit=1)[0].upper() != "SELECT":
             raise PersistenceError("TRANSACTION_STATEMENT_DENIED")
