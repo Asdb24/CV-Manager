@@ -34,7 +34,7 @@ from cv_foundation.screening_contracts import (
     running_job_ids,
     with_steps,
 )
-from cv_foundation.settings import Resources, ScreeningSettings
+from cv_foundation.settings import Resources
 from cv_worker.pdf_extract import (
     ExtractionError,
     definition_digest,
@@ -88,7 +88,6 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
         "Hồ sơ ứng tuyển thuộc vị trí khác với lượt sàng lọc.",
         "application_id",
     ),
-    "SCREENING_RUN_FULL": (409, "Lượt sàng lọc đã đủ số hồ sơ cho phép.", None),
     "SCREENING_RUBRIC_UNCHANGED": (
         409,
         "Vị trí chưa có bộ tiêu chí mới hơn bộ của lượt này để chấm lại.",
@@ -188,13 +187,11 @@ class Screening:
         self,
         authentication: Authentication,
         resources: Resources,
-        settings: ScreeningSettings,
         integrity: IntegritySignals | None = None,
         ai_steps: AiSteps | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
-        self.settings = settings
         # Review hints of each row's current CV; None shows none.
         self.integrity = integrity
         # The local AI runner's step of each running job; None adds none.
@@ -262,8 +259,8 @@ class Screening:
             return ScreeningItemResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_item_add_v1(%s,%s,%s,%s)",
-                    (run, body.application_id, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_item_add_v2(%s,%s,%s)",
+                    (run, body.application_id, key),
                 )
             )
 
@@ -276,8 +273,8 @@ class Screening:
             return ScreeningRescoreResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_run_rescore_v1(%s,%s,%s,%s)",
-                    (run, body.title, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+                    (run, body.title, key),
                 )
             )
 

@@ -413,11 +413,10 @@ AiQueueOrder = Literal["arrival", "keyword"]
 
 
 class ScreeningSettings(ClosedModel):
-    """Batch screening: how many CVs one drop accepts (also the size cap of one run), how
-    often the board rereads while files and AI jobs are still in progress, and the order in
-    which waiting AI jobs run (every job runs either way; the board order does not change)."""
+    """Batch screening: how often the board rereads while files and AI jobs are still in
+    progress, and the order in which waiting AI jobs run (every job runs either way; the
+    board order does not change)."""
 
-    max_files_per_batch: int = Field(ge=1, le=200, strict=True)
     board_poll_ms: int = Field(ge=1000, le=60000, strict=True)
     ai_queue_order: AiQueueOrder
 

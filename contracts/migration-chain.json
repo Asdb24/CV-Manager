@@ -23,6 +23,7 @@
     "contracts/migration-state-34-password-change.json",
     "contracts/migration-state-35-audit-repairs.json",
     "contracts/migration-state-36-company-delete.json",
-    "contracts/migration-state-37-consent-renewal.json"
+    "contracts/migration-state-37-consent-renewal.json",
+    "contracts/migration-state-38-screening-no-cap.json"
   ]
 }

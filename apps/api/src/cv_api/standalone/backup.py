@@ -723,7 +723,7 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
         _sweep(target)
         report("journal")
         journal.reconcile(layout, port, owner.cluster_admin, full=False)
-        store = open_store(runtime.settings_of(layout))
+        store = open_store(runtime.installed(layout))
         created = datetime.now(UTC)
         final = _final_name(target, created)
         partial = final.with_name(final.name + PARTIAL)
@@ -957,7 +957,7 @@ def _current_storage_binding(layout: Layout) -> str | None:
     """This installation's document store identity; None when the store does not
     exist yet or cannot be read."""
     try:
-        settings = runtime.settings_of(layout)
+        settings = runtime.installed(layout)
         if not LocalFileStorage.made_at(layout.documents, settings.realm_key):
             return None
         return open_store(settings, root=layout.documents).root_binding()

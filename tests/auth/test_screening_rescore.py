@@ -56,7 +56,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0067_consent_renewal"
+HEAD = "0068_screening_no_cap"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -531,7 +531,7 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
     source = checked(open_run(r), 201)["run"]["id"]
     checked(add(r, source, apply(r, "Dư Thị Cùng Lúc (hư cấu)")))
     approve_next_rubric(r)
-    statement = "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)"
+    statement = "SELECT cv.screening_run_rescore_v2(%s,%s,%s)"
     second: list[Any] = []
     # The first request holds its transaction open while the second one arrives.
     with runtime(r, r.recruiter.token) as db:
@@ -560,10 +560,12 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
 
 
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
-    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read.
+    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read;
+    # 0068 replaced screening_item_add_v1 and screening_run_rescore_v1 with capless v2.
     granted = (
         "screening_run_list_v2(uuid,integer)",
-        "screening_run_rescore_v1(uuid,text,uuid,integer)",
+        "screening_item_add_v2(uuid,uuid,uuid)",
+        "screening_run_rescore_v2(uuid,text,uuid)",
         "screening_board_v3(uuid,cv.digest)",
         "screening_item_state_v1(uuid,uuid)",
         "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
@@ -574,6 +576,8 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
     )
     withheld = (
         "screening_run_list_v1(uuid,integer)",
+        "screening_item_add_v1(uuid,uuid,uuid,integer)",
+        "screening_run_rescore_v1(uuid,text,uuid,integer)",
         "screening_board_v1(uuid,cv.digest)",
         "screening_board_v2(uuid,cv.digest)",
         "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",

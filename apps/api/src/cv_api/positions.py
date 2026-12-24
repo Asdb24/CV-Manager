@@ -20,6 +20,8 @@ from cv_foundation.position_contracts import (
     PositionField,
     PositionFieldError,
     PositionGuard,
+    PositionListPage,
+    PositionListRecord,
     PositionPage,
     PositionQuery,
     PositionRecord,
@@ -33,20 +35,18 @@ from cv_api.authentication import Authentication
 from cv_api.errors import STATUS_MESSAGES, classify, session_lost
 from cv_api.like import like_pattern
 
-ACTIVE_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
- WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
- AND (%s::uuid IS NULL OR p.id>%s::uuid) ORDER BY p.id LIMIT %s"""
-ACTIVE_SEARCH_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
- WHERE p.tenant_id=%s AND p.company_id=%s AND p.removed_at IS NULL
- AND (%s::uuid IS NULL OR p.id>%s::uuid) AND p.title_comparison LIKE %s
- ORDER BY p.id LIMIT %s"""
-ALL_PAGE_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
- WHERE p.tenant_id=%s AND p.company_id=%s
- AND (%s::uuid IS NULL OR p.id>%s::uuid) ORDER BY p.id LIMIT %s"""
-ALL_SEARCH_SQL = """SELECT cv.position_record_json(p) FROM cv.position p
- WHERE p.tenant_id=%s AND p.company_id=%s
- AND (%s::uuid IS NULL OR p.id>%s::uuid) AND p.title_comparison LIKE %s
- ORDER BY p.id LIMIT %s"""
+# Without a company: every company's positions, searchable by company name too.
+POSITIONS_PAGE_SQL = """SELECT cv.position_record_json(p), c.name
+ FROM cv.position p
+ JOIN cv.company c ON (c.tenant_id,c.id)=(p.tenant_id,p.company_id)
+ WHERE p.tenant_id=%(tenant)s
+ AND (%(company)s::uuid IS NULL OR p.company_id=%(company)s::uuid)
+ AND (%(archived)s::boolean OR (p.removed_at IS NULL
+  AND (%(company)s::uuid IS NOT NULL OR c.removed_at IS NULL)))
+ AND (%(after)s::uuid IS NULL OR p.id>%(after)s::uuid)
+ AND (%(pattern)s::text IS NULL OR p.title_comparison LIKE %(pattern)s::text
+  OR (%(company)s::uuid IS NULL AND c.name_comparison LIKE %(pattern)s::text))
+ ORDER BY p.id LIMIT %(rows)s"""
 JD_PAGE_SQL = """SELECT cv.jd_record_json(j) FROM cv.jd_version j
  WHERE j.tenant_id=%s AND j.position_id=%s
  AND (%s::integer IS NULL OR j.version>%s::integer) ORDER BY j.version LIMIT %s"""
@@ -177,48 +177,87 @@ class Positions:
             )
         return limit
 
-    def query(self, proof: str, company: UUID, query: PositionQuery) -> PositionPage:
+    def constraints(self) -> PositionConstraints:
+        r = self.resources
+        return PositionConstraints(
+            version=r.policy_version,
+            title_characters=r.position_title_characters,
+            jd_content_characters=r.jd_content_characters,
+            jd_source_characters=r.jd_source_characters,
+            page_size=r.position_page_size,
+            max_page_size=r.position_max_page_size,
+            search_characters=r.position_search_characters,
+        )
+
+    def _validate_query(self, query: PositionQuery) -> int:
         limit = self.limit(query.limit)
         if query.q is not None and len(query.q) > self.resources.position_search_characters:
             raise PositionError(
                 "POSITION_INPUT_INVALID", 422, "Từ khóa vượt giới hạn cấu hình.", "q"
             )
+        return limit
+
+    def _query_rows(
+        self,
+        tx: Transaction,
+        tenant: UUID,
+        company: UUID | None,
+        query: PositionQuery,
+        limit: int,
+    ) -> list[tuple[dict[str, Any], str]]:
+        pattern: str | None = None
+        if query.q is not None and query.q != "":
+            normalized = tx.execute(
+                "SELECT cv.company_comparison_v1(%s)", (query.q,)
+            ).fetchone()
+            if normalized is None:
+                raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
+            pattern = like_pattern(str(normalized[0]))
+        return [
+            (row[0], str(row[1]))
+            for row in tx.execute(
+                POSITIONS_PAGE_SQL,
+                {
+                    "tenant": tenant,
+                    "company": company,
+                    "archived": query.include_archived,
+                    "after": query.after,
+                    "pattern": pattern,
+                    "rows": limit + 1,
+                },
+            ).fetchall()
+        ]
+
+    def query(self, proof: str, company: UUID, query: PositionQuery) -> PositionPage:
+        limit = self._validate_query(query)
         with self.transaction(proof) as (tx, tenant):
             self.parent(tx, tenant, company)
-            parameters: list[Any] = [tenant, company, query.after, query.after]
-            search = query.q is not None and query.q != ""
-            if search:
-                normalized = tx.execute(
-                    "SELECT cv.company_comparison_v1(%s)", (query.q,)
-                ).fetchone()
-                if normalized is None:
-                    raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
-                parameters.append(like_pattern(str(normalized[0])))
-            parameters.append(limit + 1)
-            statement = (
-                (ALL_SEARCH_SQL if query.include_archived else ACTIVE_SEARCH_SQL)
-                if search
-                else (ALL_PAGE_SQL if query.include_archived else ACTIVE_PAGE_SQL)
-            )
             rows = [
-                PositionRecord.model_validate(row[0])
-                for row in tx.execute(statement, parameters).fetchall()
+                PositionRecord.model_validate(record)
+                for record, _ in self._query_rows(tx, tenant, company, query, limit)
             ]
             items = rows[:limit]
-            r = self.resources
             result = PositionPage(
                 items=items,
                 next_after=items[-1].id if len(rows) > limit else None,
                 limit=limit,
-                constraints=PositionConstraints(
-                    version=r.policy_version,
-                    title_characters=r.position_title_characters,
-                    jd_content_characters=r.jd_content_characters,
-                    jd_source_characters=r.jd_source_characters,
-                    page_size=r.position_page_size,
-                    max_page_size=r.position_max_page_size,
-                    search_characters=r.position_search_characters,
-                ),
+                constraints=self.constraints(),
+            )
+        return result
+
+    def query_all(self, proof: str, query: PositionQuery) -> PositionListPage:
+        limit = self._validate_query(query)
+        with self.transaction(proof) as (tx, tenant):
+            rows = [
+                PositionListRecord.model_validate({**record, "company_name": company_name})
+                for record, company_name in self._query_rows(tx, tenant, None, query, limit)
+            ]
+            items = rows[:limit]
+            result = PositionListPage(
+                items=items,
+                next_after=items[-1].id if len(rows) > limit else None,
+                limit=limit,
+                constraints=self.constraints(),
             )
         return result
 

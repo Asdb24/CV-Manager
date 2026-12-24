@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from cv_foundation.contracts import Capability, Readiness, unavailable_capabilities
 from cv_foundation.settings import DatabaseConnectionSettings, Settings
 
-SCHEMA_REVISION = "0067_consent_renewal"
+SCHEMA_REVISION = "0068_screening_no_cap"
 
 
 SAFE_DETAIL = re.compile(r"[A-Z][A-Z0-9_]{2,63}")
@@ -125,7 +125,6 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1902": "SCREENING_NOT_FOUND",
         "P1903": "SCREENING_RUBRIC_REQUIRED",
         "P1904": "SCREENING_POSITION_MISMATCH",
-        "P1905": "SCREENING_RUN_FULL",
         "P1906": "SCREENING_RUBRIC_UNCHANGED",
         "P1907": "SCREENING_ITEM_NOT_FOUND",
         "P1951": "FAIRNESS_INPUT_INVALID",

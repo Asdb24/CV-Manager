@@ -133,6 +133,10 @@ class PositionRecord(ClosedModel):
     readiness: PositionReadiness
 
 
+class PositionListRecord(PositionRecord):
+    company_name: str
+
+
 class JDRecord(ClosedModel):
     id: UUID
     position_id: UUID
@@ -161,6 +165,13 @@ class PositionConstraints(ClosedModel):
 
 class PositionPage(ClosedModel):
     items: list[PositionRecord]
+    next_after: UUID | None
+    limit: int
+    constraints: PositionConstraints
+
+
+class PositionListPage(ClosedModel):
+    items: list[PositionListRecord]
     next_after: UUID | None
     limit: int
     constraints: PositionConstraints

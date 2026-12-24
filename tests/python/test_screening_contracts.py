@@ -315,15 +315,15 @@ def test_preview_contacts_are_distinct_and_capped() -> None:
 
 
 def test_screening_settings_bounds() -> None:
-    good = {"max_files_per_batch": 50, "board_poll_ms": 5000, "ai_queue_order": "arrival"}
+    good = {"board_poll_ms": 5000, "ai_queue_order": "arrival"}
     ScreeningSettings.model_validate(good)
     ScreeningSettings.model_validate({**good, "ai_queue_order": "keyword"})
     without_order = {key: value for key, value in good.items() if key != "ai_queue_order"}
     for bad in [
-        {**good, "max_files_per_batch": 0},
-        {**good, "max_files_per_batch": 201},
         {**good, "board_poll_ms": 999},
-        {**good, "max_files_per_batch": "50"},
+        {**good, "board_poll_ms": "5000"},
+        # Removed cap field is rejected by extra="forbid".
+        {**good, "max_files_per_batch": 100},
         # The queue order is required (no hidden default) and closed.
         without_order,
         {**good, "ai_queue_order": "by_score"},

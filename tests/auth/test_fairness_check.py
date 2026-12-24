@@ -20,7 +20,7 @@ from test_screening import acl_snapshot, app_id, apply
 
 __all__ = ["recruitment"]
 
-HEAD = "0067_consent_renewal"
+HEAD = "0068_screening_no_cap"
 PREDECESSOR = "0056_screening_rescore"
 NAME = "Y Moan Niê (hư cấu)"
 CV = [

@@ -221,7 +221,6 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             Screening(
                 authentication,
                 settings.resources,
-                settings.screening,
                 integrity,
                 ai_steps=ai_runner,
             ),
