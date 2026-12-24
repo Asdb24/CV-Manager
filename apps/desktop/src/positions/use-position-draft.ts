@@ -92,12 +92,11 @@ export function usePositionDraft({
       rubric.id === definitionBase &&
       equalContent(rubric.definition, definition),
   );
-  const rubricDirty = rubricEditor && (!rubricSaved || reviewed.length > 0);
   const dirty =
     (!!title && title !== position?.title) ||
     (jdEntered && !jdSaved) ||
     (sourceEntered && !sourceSaved) ||
-    rubricDirty;
+    (rubricEditor && (!rubricSaved || reviewed.length > 0));
 
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -212,29 +211,6 @@ export function usePositionDraft({
     [rubrics],
   );
 
-  const updateDefinition = useCallback((next: Definition) => {
-    setDefinition(next);
-    setReviewed([]);
-  }, []);
-
-  const toggleReviewed = useCallback((issueId: string, checked: boolean) => {
-    setReviewed((old) =>
-      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-    );
-  }, []);
-
-  const applyClonedRubric = useCallback(
-    (next: Definition) => {
-      setAiDraft(null);
-      setDefinition(structuredClone(next));
-      setDefinitionBase(rubrics.at(-1)?.id ?? null);
-      setReport(null);
-      setReviewed([]);
-      setRubricEditor(true);
-    },
-    [rubrics],
-  );
-
   return {
     conflict,
     setConflict,
@@ -263,7 +239,6 @@ export function usePositionDraft({
     rubricEditor,
     aiDraft,
     setAiDraft,
-    rubricDirty,
     dirty,
     dirtyRef,
     aiDraftRef,
@@ -273,8 +248,5 @@ export function usePositionDraft({
     startBlankRubric,
     useRubric,
     applyAiDraft,
-    applyClonedRubric,
-    updateDefinition,
-    toggleReviewed,
   };
 }

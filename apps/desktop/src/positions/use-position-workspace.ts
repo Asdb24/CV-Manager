@@ -525,15 +525,12 @@ export function usePositionWorkspace({
     archived ||
     !!position?.archived_at;
 
-  const defaultJdId = position?.current_jd_id ?? jds.at(-1)?.id ?? "";
-
   return {
     openRequestRefused,
     canRead,
     canQuickCreate,
     canWrite,
     canIntake,
-    defaultJdId,
     selected,
     after,
     setAfter,

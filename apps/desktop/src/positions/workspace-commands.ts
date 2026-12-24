@@ -34,7 +34,6 @@ export async function fetchPositionPage(
   session: MemorySessionState,
   companyId: string,
   params: { after: string | null; query: string; includeArchived: boolean },
-  signal?: AbortSignal,
 ): Promise<PositionPage> {
   const list = await read(
     session.client().GET("/staff/v1/companies/{company_id}/positions", {
@@ -46,7 +45,6 @@ export async function fetchPositionPage(
           include_archived: params.includeArchived,
         },
       },
-      signal: signal ?? null,
     }),
   );
   return { ...list, items: list.items.map(positionRecord) };
@@ -143,7 +141,6 @@ export async function fetchMoreRubricHistory(
   companyId: string,
   positionId: string,
   afterVersion: number | null,
-  signal?: AbortSignal,
 ) {
   const result = await read(
     session
@@ -155,7 +152,6 @@ export async function fetchMoreRubricHistory(
             path: { company_id: companyId, position_id: positionId },
             query: { after_version: afterVersion },
           },
-          signal: signal ?? null,
         },
       ),
   );
@@ -163,33 +159,6 @@ export async function fetchMoreRubricHistory(
     items: result.items.map(rubricRecord),
     next_after_version: result.next_after_version,
   };
-}
-
-export async function fetchRubricById(
-  session: MemorySessionState,
-  companyId: string,
-  positionId: string,
-  rubricId: string,
-  signal?: AbortSignal,
-): Promise<Rubric> {
-  const result = await read(
-    session
-      .client()
-      .GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions/{rubric_id}",
-        {
-          params: {
-            path: {
-              company_id: companyId,
-              position_id: positionId,
-              rubric_id: rubricId,
-            },
-          },
-          signal: signal ?? null,
-        },
-      ),
-  );
-  return rubricRecord(result);
 }
 
 export function createPositionCommand(
