@@ -26,8 +26,8 @@ from scripts import dev_seed
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGIN = "quantri"
-# Limits of the running version, not data.
-NOT_DATA = frozenset({"constraints"})
+# What the running version works out on each read: its limits and its opinion of a rubric.
+NOT_DATA = frozenset({"constraints", "bounds", "quality"})
 
 
 def connect(data: Path) -> dev_seed.Api:
@@ -41,11 +41,11 @@ def connect(data: Path) -> dev_seed.Api:
     return api
 
 
-def without_limits(value: Any) -> Any:
+def stored(value: Any) -> Any:
     if isinstance(value, dict):
-        return {key: without_limits(item) for key, item in value.items() if key not in NOT_DATA}
+        return {key: stored(item) for key, item in value.items() if key not in NOT_DATA}
     if isinstance(value, list):
-        return [without_limits(item) for item in value]
+        return [stored(item) for item in value]
     return value
 
 
@@ -54,7 +54,7 @@ def read(api: dev_seed.Api) -> dict[str, Any]:
     answers: dict[str, Any] = {}
 
     def get(path: str) -> Any:
-        answers[path] = without_limits(api.call("GET", path))
+        answers[path] = stored(api.call("GET", path))
         return answers[path]
 
     def items(path: str) -> list[dict[str, Any]]:

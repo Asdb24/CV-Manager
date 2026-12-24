@@ -477,8 +477,8 @@ hiện. Bạn phải tự kiểm tra khi đánh dấu cảnh báo của từng t
    đánh; khi đó lưu nháp lại và đánh dấu lại.
 4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi JD
    được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do. Duyệt bản
-   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại phiên bản đã duyệt ở ô **JD được
-   tham chiếu** hoặc ở phần nguồn của từng tiêu chí.
+   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại: bản JD ghi "đã duyệt, hiện hành" ở ô
+   **JD được tham chiếu**, hoặc bản nguồn đã duyệt ở từng tiêu chí.
 
 Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục
 được báo bên dưới."

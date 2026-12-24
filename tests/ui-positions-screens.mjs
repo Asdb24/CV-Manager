@@ -1806,10 +1806,11 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
     blockedHtml,
     /<button\b[^>]*\sdisabled=""[^>]*>Duyệt bộ tiêu chí mới<\/button>/u,
   );
-  // Approving the draft makes a new version: the rubric has to be pointed at it.
+  // Approving the draft makes a new version, and the position only takes applications with a
+  // rubric on its current JD: an older approved one is not the way out.
   assert.ok(
     blockedHtml.includes(
-      "JD bản 3 còn là bản nháp: chọn một bản JD đã duyệt ở ô “JD được tham chiếu”",
+      "JD bản 3 còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành”",
     ),
   );
 

@@ -313,7 +313,7 @@ export function rubricApprovalBlocker(
       .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
       .map(
         (jd) =>
-          `JD bản ${String(jd.version)} còn là bản nháp: chọn một bản JD đã duyệt ở ô “JD được tham chiếu” (chưa có thì duyệt JD ở thẻ Mô tả trước).`,
+          `JD bản ${String(jd.version)} còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành” (chưa có thì duyệt JD ở thẻ Mô tả trước).`,
       ),
     ...sources
       .filter((source) => cited.has(source.id) && source.status !== "approved")
