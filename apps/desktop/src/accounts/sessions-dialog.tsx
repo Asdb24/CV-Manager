@@ -23,6 +23,7 @@ import {
 import { AccountDialog } from "./dialog";
 import {
   REVOKE_ALL_UNCERTAIN,
+  SESSIONS_DIALOG_TEXT,
   revocable,
   revokeOneText,
   sessionStateLabel,
@@ -229,7 +230,7 @@ export function SessionsDialog({
   const shown = status ?? notice;
   return (
     <AccountDialog
-      title={`Phiên đăng nhập của ${label}`}
+      title={`Các lần đăng nhập của ${label}`}
       pending={pending || busy !== null}
       onClose={onClose}
       className="w-[min(52rem,calc(100vw-2rem))]"
@@ -251,7 +252,7 @@ export function SessionsDialog({
 
         {state === "loading" && (
           <p role="status" className="m-0 text-sm text-muted-foreground">
-            Đang tải phiên…
+            {SESSIONS_DIALOG_TEXT.loading}
           </p>
         )}
         {state === "error" && (
@@ -287,7 +288,9 @@ export function SessionsDialog({
               className="space-y-2.5 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm"
             >
               <strong className="block font-semibold text-foreground">
-                {pending ? "Đang chờ kết quả thu hồi" : "Chưa xác nhận kết quả"}
+                {pending
+                  ? SESSIONS_DIALOG_TEXT.pendingAll
+                  : "Chưa xác nhận kết quả"}
               </strong>
               {!pending && (
                 <p className="m-0 text-muted-foreground">
@@ -304,7 +307,9 @@ export function SessionsDialog({
                     if (!pending && !blocked) onRetry();
                   }}
                 >
-                  {pending ? "Đang thu hồi…" : "Thử lại thao tác"}
+                  {pending
+                    ? SESSIONS_DIALOG_TEXT.signingOut
+                    : "Thử lại thao tác"}
                 </Button>
               </div>
             </div>
@@ -312,19 +317,17 @@ export function SessionsDialog({
 
         {state === "ready" && !items.length && (
           <p role="status" className="m-0 text-sm text-muted-foreground">
-            Không có phiên nào đang mở hoặc vừa kết thúc trong 7 ngày.
+            {SESSIONS_DIALOG_TEXT.empty}
           </p>
         )}
 
         {state !== "error" && items.length > 0 && (
           <Table
             scrollable
-            containerLabel="Danh sách phiên, có thể cuộn ngang"
+            containerLabel={SESSIONS_DIALOG_TEXT.tableLabel}
             aria-busy={state === "loading"}
           >
-            <TableCaption>
-              Phiên đang mở trước, sau đó các phiên kết thúc trong 7 ngày qua
-            </TableCaption>
+            <TableCaption>{SESSIONS_DIALOG_TEXT.tableCaption}</TableCaption>
             <TableHeader>
               <TableRow>
                 <TableHead>Bắt đầu</TableHead>
@@ -373,7 +376,7 @@ export function SessionsDialog({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={`Thu hồi phiên bắt đầu lúc ${formatTimestamp(item.created_at)}`}
+                        aria-label={`Đăng xuất lần đăng nhập bắt đầu lúc ${formatTimestamp(item.created_at)}`}
                         disabled={blocked}
                         aria-disabled={locked}
                         onClick={() => {
@@ -381,8 +384,8 @@ export function SessionsDialog({
                         }}
                       >
                         {busy === item.session_id
-                          ? "Đang thu hồi…"
-                          : "Thu hồi phiên"}
+                          ? SESSIONS_DIALOG_TEXT.signingOut
+                          : SESSIONS_DIALOG_TEXT.signOutOne}
                       </Button>
                     )}
                   </TableCell>
@@ -395,8 +398,8 @@ export function SessionsDialog({
         {confirming && (
           <div className="space-y-3 rounded-[var(--radius)] border border-warning/45 bg-warning-soft p-3.5 text-sm">
             <p className="m-0 font-medium text-foreground">
-              Thu hồi {live.length} phiên đang mở của {label} ({base.login_name}
-              )? Người này phải đăng nhập lại.
+              Đăng xuất khỏi mọi nơi ({live.length} lần đăng nhập đang mở của{" "}
+              {label} ({base.login_name}))? Người này phải đăng nhập lại.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -411,7 +414,7 @@ export function SessionsDialog({
                   onRevokeAll();
                 }}
               >
-                Xác nhận thu hồi
+                {SESSIONS_DIALOG_TEXT.signOutAll}
               </Button>
               <Button
                 type="button"
@@ -452,7 +455,7 @@ export function SessionsDialog({
                 setConfirming(true);
               }}
             >
-              Thu hồi mọi phiên
+              {SESSIONS_DIALOG_TEXT.signOutAll}
             </Button>
           )}
           <Button

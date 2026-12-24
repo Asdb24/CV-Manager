@@ -25,7 +25,12 @@ from cv_foundation.rubric_assist_contracts import (
     RubricDraftResult,
     RubricDraftState,
 )
-from cv_foundation.rubric_contracts import RubricDefinition, quality
+from cv_foundation.rubric_contracts import (
+    DEFAULT_ENGINE,
+    DEFAULT_POLICY,
+    RubricDefinition,
+    quality,
+)
 from cv_foundation.settings import Settings
 from cv_worker.local_ai.ai1 import OUTPUT_INVALID
 from cv_worker.local_ai.manifest import (
@@ -268,14 +273,16 @@ class RubricAssist:
 
         def work(client: ModelClient) -> _Drafted:
             output = write_draft(client, inp, local_ai)
+            policy = (base.policy if base is not None else None) or DEFAULT_POLICY
+            engine = (base.declared_engine if base is not None else None) or DEFAULT_ENGINE
             try:
                 definition = normalized_definition(
                     output,
                     title=title,
                     jd_id=jd_id,
                     source_ids=sources,
-                    policy=base.policy if base is not None else None,
-                    declared_engine=base.declared_engine if base is not None else None,
+                    policy=policy,
+                    declared_engine=engine,
                 )
             except (ValidationError, ValueError):
                 raise LocalAIError(OUTPUT_INVALID) from None

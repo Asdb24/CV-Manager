@@ -23,36 +23,7 @@ import {
   IntervalAuthor,
   PolicyIntervalRow,
 } from "./rubric-criterion";
-
-/** The decimal syntax the server accepts: no sign, spaces, exponent or spare leading zero. */
-const EXACT_DECIMAL = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u;
-
-/** The exact total of the weights, or null while one of them is not an accepted decimal. */
-export function weightTotal(
-  criteria: readonly Definition["criteria"][number][],
-  decimalCharacters: number,
-): string | null {
-  const weights = criteria.map((criterion) => criterion.weight);
-  if (
-    weights.some(
-      (weight) =>
-        weight.length > decimalCharacters || !EXACT_DECIMAL.test(weight),
-    )
-  )
-    return null;
-  const scale = Math.max(
-    0,
-    ...weights.map((weight) => (weight.split(".")[1] ?? "").length),
-  );
-  const total = weights.reduce((sum, weight) => {
-    const [whole = "", fraction = ""] = weight.split(".");
-    return sum + BigInt(whole + fraction.padEnd(scale, "0"));
-  }, 0n);
-  const digits = total.toString().padStart(scale + 1, "0");
-  const fraction = digits.slice(digits.length - scale).replace(/0+$/u, "");
-  const whole = digits.slice(0, digits.length - scale);
-  return scale === 0 || fraction === "" ? whole : `${whole}.${fraction}`;
-}
+import { weightTotal } from "./rubric-weights";
 
 export function RubricForm({
   value,

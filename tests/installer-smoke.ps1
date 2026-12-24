@@ -61,6 +61,20 @@ function Set-Field($Window, [string]$Label, [string]$Value) {
     $pattern.SetValue($Value)
 }
 
+function Set-FirstField($Window, [string[]]$Labels, [string]$Value) {
+    $editType = [System.Windows.Automation.ControlType]::Edit
+    foreach ($label in $Labels) {
+        $byName = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $label)
+        $byType = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, $editType)
+        $found = $Window.FindFirst($Tree::Descendants, (New-Object System.Windows.Automation.AndCondition($byName, $byType)))
+        if ($found) {
+            $found.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Value)
+            return
+        }
+    }
+    throw "NOT_FOUND: $($Labels -join ' / ')"
+}
+
 function Press($Window, [string]$Name) {
     $button = Named $Window $Name ([System.Windows.Automation.ControlType]::Button)
     Wait-For { $button.Current.IsEnabled } "$Name enabled" 20 | Out-Null
@@ -106,7 +120,7 @@ if (-not $password) {
     $password = [Convert]::ToBase64String($bytes).Replace('+', 'a').Replace('/', 'b')
 }
 
-Set-Field $window 'Tên cơ quan' 'Cơ quan kiểm thử bộ cài (dữ liệu tổng hợp)'
+Set-FirstField $window @('Tên công ty dịch vụ của bạn', 'Tên cơ quan') 'Cơ quan kiểm thử bộ cài (dữ liệu tổng hợp)'
 Set-Field $window 'Tên đăng nhập của quản trị viên' $login
 Set-Field $window 'Mật khẩu' $password
 Set-Field $window 'Nhập lại mật khẩu' $password

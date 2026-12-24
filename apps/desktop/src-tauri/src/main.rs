@@ -158,6 +158,28 @@ fn models_cancel(window: WebviewWindow, shell: tauri::State<'_, Shell>) -> Resul
     Ok(())
 }
 
+/// Opens the native Windows folder chooser modal to the application window and returns the
+/// chosen path, or None when cancelled. Only the application window may ask.
+#[tauri::command]
+async fn pick_folder(
+    window: WebviewWindow,
+    shell: tauri::State<'_, Shell>,
+    app: tauri::AppHandle,
+    title: String,
+) -> Result<Option<String>, String> {
+    shell.paths_for(&window, "FOLDER")?;
+    let owner = window.hwnd().map_or(0, |handle| handle.0 as isize);
+    // Off the async runtime's threads: the dialog waits for the person on the main thread.
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        backups::on_main(&app, "FOLDER_UNAVAILABLE", move || {
+            native::pick_folder(owner, &title)
+        })
+    })
+    .await
+    .map_err(|_| "FOLDER_UNAVAILABLE".to_string())??;
+    picked.map_err(|()| "FOLDER_UNAVAILABLE".to_string())
+}
+
 /// The one-time authority for the first-run screen. Only the application window may ask,
 /// and only an installed copy without an administrator gets one.
 #[tauri::command]
@@ -403,6 +425,7 @@ fn main() {
         .manage(Shell::default())
         .invoke_handler(tauri::generate_handler![
             bootstrap_proof,
+            pick_folder,
             models_status,
             models_scan,
             models_scan_cancel,

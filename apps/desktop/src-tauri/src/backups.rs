@@ -408,19 +408,18 @@ pub fn request_restore(
     request()
 }
 
-/// Runs `action` on the main thread (where the shell's message boxes belong) and waits.
-fn on_main<T: Send + 'static>(
+/// Runs `action` on the main thread (where native dialogs belong) and waits.
+pub(crate) fn on_main<T: Send + 'static>(
     app: &AppHandle,
+    unavailable: &str,
     action: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let (sender, receiver) = channel();
     app.run_on_main_thread(move || {
         let _ = sender.send(action());
     })
-    .map_err(|_| "BACKUP_UNAVAILABLE".to_string())?;
-    receiver
-        .recv()
-        .map_err(|_| "BACKUP_UNAVAILABLE".to_string())
+    .map_err(|_| unavailable.to_string())?;
+    receiver.recv().map_err(|_| unavailable.to_string())
 }
 
 /// Whether a backup runs and how far it is, how the last one ended, the backups made here
@@ -524,7 +523,11 @@ pub async fn backup_restore(
         request_restore(
             backup_busy,
             models_busy,
-            || on_main(&asking, move || native::confirm_box(owner, TITLE, &text)),
+            || {
+                on_main(&asking, "BACKUP_UNAVAILABLE", move || {
+                    native::confirm_box(owner, TITLE, &text)
+                })
+            },
             || {
                 jobs::ask(
                     jobs::command(&paths, &request_arguments(&folder)),

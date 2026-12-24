@@ -62,6 +62,41 @@ export function localDateOf(at: Date): string {
   return `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
+/** Local calendar date and HH:mm, e.g. "24/12/2026 14:05". */
+export function formatLocalMinute(at: Date): string {
+  if (!Number.isFinite(at.getTime())) return "Chưa xác định";
+  const time = localDateTimeOf(at.toISOString()).slice(11, 16);
+  return time ? `${formatDate(localDateOf(at))} ${time}` : "Chưa xác định";
+}
+
+export const CONSENT_WARNING_DAYS = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Remaining consent time at `now` (epoch ms), rounded down to whole days.
+ * Returns null once expired or when either timestamp is invalid.
+ */
+export function consentLeft(
+  expiresAt: string,
+  now: number,
+): { text: string; ending: boolean } | null {
+  if (
+    /^\d{4}-\d{2}-\d{2}/u.test(expiresAt) &&
+    formatDate(expiresAt.slice(0, 10)) === "Chưa xác định"
+  ) {
+    return null;
+  }
+  const end = Date.parse(expiresAt);
+  if (!Number.isFinite(end) || !Number.isFinite(now)) return null;
+  const remaining = end - now;
+  if (remaining <= 0) return null;
+  const days = Math.floor(remaining / DAY_MS);
+  return {
+    text: days >= 1 ? `còn ${String(days)} ngày` : "còn chưa đến 1 ngày",
+    ending: remaining <= CONSENT_WARNING_DAYS * DAY_MS,
+  };
+}
+
 /**
  * Wire value for a `datetime-local` input: the same local wall time with its
  * explicit offset, e.g. 2027-01-31T17:00:00+07:00. Empty when invalid.

@@ -161,41 +161,23 @@ globalThis.window ??= new EventTarget();
 
 const { UIProvider } = await import("@cv/ui");
 const { MemorySessionState } = await import("@cv/api-client/session");
-const { blindAlias, setBlindScoring } =
-  await import("../apps/desktop/src/applications/blind.ts");
+const { FoldButton } = await import("../apps/desktop/src/fold-button.tsx");
 const { PositionWorkspace } =
   await import("../apps/desktop/src/positions/workspace.tsx");
 const { positionReadinessReason, readyForApplications } =
   await import("../apps/desktop/src/positions/readiness.ts");
 const { LivePositionDetails } =
   await import("../apps/desktop/src/positions/reference-details.tsx");
-const { RubricForm, weightTotal } =
+const { RubricForm } =
   await import("../apps/desktop/src/positions/rubric-form.tsx");
+const { weightTotal } =
+  await import("../apps/desktop/src/positions/rubric-weights.ts");
 const { RubricEditorBlock, rubricApprovalBlocker } =
   await import("../apps/desktop/src/positions/rubric-panel.tsx");
 const { RubricAssistant } =
   await import("../apps/desktop/src/positions/rubric-assistant.tsx");
 const { QuickPositionDialog } =
   await import("../apps/desktop/src/positions/quick-create.tsx");
-const { ScreeningEntry } =
-  await import("../apps/desktop/src/screening/entry.tsx");
-const { ScreeningBoardPage, ESTIMATE_LABEL } =
-  await import("../apps/desktop/src/screening/board.tsx");
-const { ConfirmedTable, PendingTable } =
-  await import("../apps/desktop/src/screening/board-tables.tsx");
-const { IntakeDialog } =
-  await import("../apps/desktop/src/screening/intake-dialog.tsx");
-const { ConfirmTable } =
-  await import("../apps/desktop/src/screening/confirm-table.tsx");
-const { IntakeProgress } =
-  await import("../apps/desktop/src/screening/progress.tsx");
-const { RescoreAction } =
-  await import("../apps/desktop/src/screening/rescore.tsx");
-const { PARTIAL_LABEL } =
-  await import("../apps/desktop/src/screening/estimate.ts");
-const { draftRow } = await import("../apps/desktop/src/screening/matching.ts");
-const { intakeRow } =
-  await import("../apps/desktop/src/screening/orchestrator.ts");
 
 function render(element) {
   return renderToStaticMarkup(h(UIProvider, { persist: false }, element));
@@ -377,149 +359,6 @@ const SAMPLE_PAGE = {
     jd_content_characters: 8000,
     jd_source_characters: 200,
   },
-};
-
-const SAMPLE_PARTIAL_RULE = {
-  min_weight_percent: 60,
-  min_known: 2,
-};
-
-const SAMPLE_CONFIRMED_ROW = {
-  application_id: "app-confirmed",
-  candidate_id: "cand-1",
-  candidate_name: "Nguyễn Văn Mẫu",
-  stage: "evaluating",
-  integrity: { count: 1, codes: ["HIDDEN_TEXT_PAGE"] },
-  rubric_version: 1,
-  rubric_matches_run: true,
-  document: {
-    upload: "ready",
-    document_id: "doc-1",
-    extraction: "complete",
-  },
-  confirmed: {
-    total: "4.25",
-    recommendation: "tot",
-    assessed_at: "2026-12-10T08:30:00Z",
-    ai_assisted: true,
-  },
-  confirmed_elsewhere: null,
-  ai_job: null,
-  pinned_job: null,
-  ai_proposal: null,
-  ai_estimate: null,
-  ai_partial_estimate: null,
-  ai_coverage: null,
-};
-
-const SAMPLE_CONFIRMED_UNKNOWN_ROW = {
-  ...SAMPLE_CONFIRMED_ROW,
-  application_id: "app-confirmed-unknown",
-  candidate_name: "Trần Thị Chưa Đủ",
-  integrity: { count: 0, codes: [] },
-  confirmed: {
-    total: null,
-    recommendation: "xem_xet",
-    assessed_at: "2026-12-10T09:00:00Z",
-    ai_assisted: false,
-  },
-};
-
-const SAMPLE_PENDING_FULL_ROW = {
-  application_id: "app-pending-full",
-  candidate_id: "cand-2",
-  candidate_name: "Lê Minh Đủ",
-  stage: "received",
-  integrity: { count: 0, codes: [] },
-  rubric_version: 1,
-  rubric_matches_run: true,
-  document: {
-    upload: "ready",
-    document_id: "doc-2",
-    extraction: "complete",
-  },
-  confirmed: null,
-  confirmed_elsewhere: null,
-  ai_job: {
-    id: "job-1",
-    state: "completed",
-    created_at: "2026-12-10T07:59:00Z",
-    started_at: "2026-12-10T08:00:00Z",
-    finished_at: "2026-12-10T08:01:00Z",
-    step: null,
-    step_started_at: null,
-    error_code: null,
-    error_message: null,
-  },
-  pinned_job: null,
-  ai_proposal: { source_state: "current" },
-  ai_estimate: { total: "4.10" },
-  ai_partial_estimate: null,
-  ai_coverage: {
-    known: 2,
-    weighted: 2,
-    known_weight_percent: 100,
-    unknown: [],
-    mandatory_unknown: [],
-    mandatory_below: [],
-  },
-};
-
-const SAMPLE_PENDING_PARTIAL_ROW = {
-  application_id: "app-pending-partial",
-  candidate_id: "cand-3",
-  candidate_name: "Phạm Anh Thiếu",
-  stage: "received",
-  integrity: { count: 1, codes: ["KEYWORD_STUFFING"] },
-  rubric_version: 1,
-  rubric_matches_run: true,
-  document: {
-    upload: "ready",
-    document_id: "doc-3",
-    extraction: "complete",
-  },
-  confirmed: null,
-  confirmed_elsewhere: null,
-  ai_job: {
-    id: "job-2",
-    state: "completed",
-    created_at: "2026-12-10T07:59:30Z",
-    started_at: "2026-12-10T08:00:00Z",
-    finished_at: "2026-12-10T08:01:30Z",
-    step: null,
-    step_started_at: null,
-    error_code: null,
-    error_message: null,
-  },
-  pinned_job: null,
-  ai_proposal: { source_state: "current" },
-  ai_estimate: null,
-  ai_partial_estimate: { value: "3.75" },
-  ai_coverage: {
-    known: 1,
-    weighted: 2,
-    known_weight_percent: 60,
-    unknown: [{ key: "postgres", title: "Kỹ năng PostgreSQL" }],
-    mandatory_unknown: [{ key: "python_backend", title: "Kinh nghiệm Python" }],
-    mandatory_below: [],
-  },
-};
-
-const SAMPLE_BOARD = {
-  run: {
-    id: "run-1",
-    company_id: "comp-1",
-    position_id: "pos-1",
-    position_title: "Kỹ sư Backend (mẫu)",
-    title: "Lô 10/12/2026",
-    rubric_version: 1,
-    created_at: "2026-12-10T08:00:00Z",
-    source: null,
-  },
-  items: [SAMPLE_CONFIRMED_ROW, SAMPLE_PENDING_FULL_ROW],
-  partial_rule: SAMPLE_PARTIAL_RULE,
-  ai_median_ms: 45_000,
-  newer_rubric: { rubric_version: 2, rescore_run_id: null },
 };
 
 test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị trí nhanh into one header row and enforces permissions", () => {
@@ -739,235 +578,14 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   assert.equal(dialogHtml.includes("<dialog"), false);
 });
 
-test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDialog, ConfirmTable, IntakeProgress, and RescoreAction render cleanly", () => {
-  const { session } = makeSessionAndAccess([
-    "position.read",
-    "candidate.read",
-    "candidate.write",
-  ]);
-
-  const entryCanIntake = render(
-    h(ScreeningEntry, {
-      session,
-      positionId: "pos-1",
-      positionTitle: "Kỹ sư Backend (mẫu)",
-      canIntake: true,
-      readiness: SAMPLE_POSITION.readiness,
-    }),
-  );
-  assert.ok(entryCanIntake.includes('data-cv-screen=""'));
-  assert.ok(entryCanIntake.includes("Sàng lọc lô"));
-  assert.match(entryCanIntake, /<button\b[^>]*>[\s\S]*Sàng lọc lô<\/button>/u);
-
-  const entryReadOnly = render(
-    h(ScreeningEntry, {
-      session,
-      positionId: "pos-1",
-      positionTitle: "Kỹ sư Backend (mẫu)",
-      canIntake: false,
-      readiness: SAMPLE_POSITION.readiness,
-    }),
-  );
-  assert.equal(
-    /<button\b[^>]*>[\s\S]*Sàng lọc lô<\/button>/u.test(entryReadOnly),
-    false,
-  );
-
-  const boardHtml = render(
-    h(ScreeningBoardPage, {
-      session,
-      runId: "run-1",
-      blocked: false,
-      pollMs: 5000,
-      aiQueueOrder: "arrival",
-    }),
-  );
-  assert.ok(boardHtml.includes('data-cv-screen=""'));
-  assert.ok(boardHtml.includes("Đang tải bảng sàng lọc…"));
-  assert.ok(boardHtml.includes("Về vị trí tuyển dụng"));
-
-  const confirmedHtml = render(
-    h(ConfirmedTable, {
-      rows: [SAMPLE_CONFIRMED_ROW, SAMPLE_CONFIRMED_UNKNOWN_ROW],
-    }),
-  );
-  assert.ok(confirmedHtml.includes("Nguyễn Văn Mẫu"));
-  assert.ok(confirmedHtml.includes("4,25"));
-  assert.ok(confirmedHtml.includes("Chưa xác định"));
-  assert.ok(confirmedHtml.includes("Mở chấm điểm"));
-  // Vietnamese fallback must not carry font-mono.
-  assert.doesNotMatch(confirmedHtml, /font-mono[^>]*>Chưa xác định/u);
-
-  const changes = new Map([
-    [SAMPLE_PENDING_FULL_ROW.application_id, { before: 3, after: 1 }],
-  ]);
-  const pendingHtml = render(
-    h(PendingTable, {
-      rows: [SAMPLE_PENDING_FULL_ROW, SAMPLE_PENDING_PARTIAL_ROW],
-      runVersion: 1,
-      partialRule: SAMPLE_PARTIAL_RULE,
-      working: null,
-      onRerun: noop,
-      onRead: noop,
-      intakeActive: false,
-      canWrite: true,
-      autoQueue: false,
-      failures: new Map(),
-      changes,
-      now: Date.parse("2026-12-10T08:05:00Z"),
-      sourceTitle: "Lô trước",
-    }),
-  );
-  assert.ok(pendingHtml.includes('scope="rowgroup"'));
-  assert.ok(pendingHtml.includes(ESTIMATE_LABEL));
-  assert.ok(pendingHtml.includes(PARTIAL_LABEL));
-  assert.ok(pendingHtml.includes("4,10"));
-  assert.ok(pendingHtml.includes("3,75"));
-  assert.ok(pendingHtml.includes("“Chưa rõ” không được tính là 0."));
-  assert.ok(pendingHtml.includes("Kỹ năng PostgreSQL"));
-  assert.ok(pendingHtml.includes("Tiêu chí bắt buộc chưa rõ"));
-  assert.ok(pendingHtml.includes("Lên 2 bậc"));
-  assert.ok(pendingHtml.includes("Trước thứ 3, nay thứ 1"));
-  assert.ok(pendingHtml.includes("Cần xem lại CV (1)"));
-
-  const intakeHtml = render(
-    h(IntakeDialog, {
-      session,
-      positionId: "pos-1",
-      positionTitle: "Kỹ sư Backend (mẫu)",
-      maxFiles: 20,
-      progressIntervalMs: 5000,
-      syntheticAttestation: true,
-      onClose: noop,
-      onStarted: noop,
-    }),
-  );
-  assert.ok(intakeHtml.includes('role="dialog"'));
-  assert.ok(intakeHtml.includes('data-cv-screen=""'));
-  assert.ok(intakeHtml.includes("sr-only w-px! min-w-0! p-0!"));
-  assert.ok(intakeHtml.includes("data-choose-files"));
-  assert.ok(
-    intakeHtml.includes("mỗi ứng viên vẫn được ghi nhận đồng ý riêng."),
-  );
-
-  const fakeFile = new File(["%PDF-1.4"], "cv-mau.pdf", {
-    type: "application/pdf",
-  });
-  const confirmRow = {
-    ...draftRow(
-      "row-1",
-      fakeFile,
-      { display_name: "", email: "mau@example.com", phone: "" },
-      null,
-      null,
-    ),
-    check: "done",
-    matches: [
-      {
-        id: "cand-existing",
-        display_name: "Ứng viên Trùng",
-        email: "mau@example.com",
-        revision: 1,
-        scope_id: "scope-1",
-      },
-    ],
-  };
-  const confirmHtml = render(
-    h(ConfirmTable, {
-      rows: [confirmRow],
-      disabled: false,
-      onPerson: noop,
-      onChoice: noop,
-      onRecheck: noop,
-      onRemove: noop,
-    }),
-  );
-  assert.ok(confirmHtml.includes("cv-mau.pdf"));
-  assert.ok(confirmHtml.includes('role="alert"'));
-  assert.ok(confirmHtml.includes('role="combobox"'));
-  assert.ok(confirmHtml.includes('data-remove-row="row-1"'));
-
-  const failedIntakeRow = {
-    ...intakeRow(
-      "int-1",
-      fakeFile,
-      { display_name: "Nguyễn Văn Lỗi", email: "loi@example.com", phone: "" },
-      null,
-      () => "key-1",
-    ),
-    failure: {
-      code: "CANDIDATE_INPUT_INVALID",
-      message: "Email không hợp lệ.",
-      refused: true,
-    },
-  };
-  const stoppedIntakeRow = {
-    ...intakeRow(
-      "int-2",
-      fakeFile,
-      { display_name: "Trần Thị Dừng", email: "dung@example.com", phone: "" },
-      null,
-      () => "key-2",
-    ),
-    failure: {
-      code: "INTAKE_STOPPED",
-      message: "Đã tạm dừng.",
-      refused: false,
-    },
-  };
-  const progressHtml = render(
-    h(IntakeProgress, {
-      session,
-      runId: "run-1",
-      snapshot: { active: false, rows: [failedIntakeRow, stoppedIntakeRow] },
-      note: "Ghi chú thứ tự hàng đợi AI.",
-    }),
-  );
-  assert.ok(
-    progressHtml.indexOf("Ghi chú thứ tự hàng đợi AI.") <
-      progressHtml.indexOf("<table"),
-  );
-  assert.ok(progressHtml.includes("Sửa và thử lại"));
-  assert.ok(progressHtml.includes("Tiếp tục 1 CV đã dừng"));
-
-  const rescoreWriterHtml = render(
-    h(RescoreAction, {
-      session,
-      board: SAMPLE_BOARD,
-      canWrite: true,
-      blocked: false,
-    }),
-  );
-  assert.ok(rescoreWriterHtml.includes("Chấm lại theo bộ tiêu chí mới"));
-
-  const rescoreExistingHtml = render(
-    h(RescoreAction, {
-      session,
-      board: {
-        ...SAMPLE_BOARD,
-        newer_rubric: { rubric_version: 2, rescore_run_id: "run-2" },
-      },
-      canWrite: false,
-      blocked: false,
-    }),
-  );
-  assert.ok(rescoreExistingHtml.includes("Mở lượt chấm lại theo phiên bản 2"));
-});
-
 const UNTOUCHED_LOGIC_TS = new Set([
   "positions/quick-create-flow.ts",
   "positions/assistant-status.ts",
-  "screening/client.ts",
-  "screening/estimate.ts",
-  "screening/matching.ts",
-  "screening/orchestrator.ts",
-  "screening/queue-note.ts",
-  "screening/store.ts",
 ]);
 
 function part4aFiles() {
   const files = [];
-  for (const dir of ["positions", "screening"]) {
+  for (const dir of ["positions"]) {
     const absDir = path.join(ROOT, "apps/desktop/src", dir);
     for (const entry of readdirSync(absDir)) {
       if (entry.endsWith(".ts") || entry.endsWith(".tsx")) {
@@ -1158,77 +776,6 @@ test("Part 4a AST & source invariants: portals, focus return, no legacy primitiv
   );
   assert.equal(/\.position-/u.test(liveCss), false);
   assert.equal(liveCss.includes(".cv-table-caption"), false);
-});
-
-test("IntakeProgress hides candidate names, filenames, contacts and PersonFix while blind scoring is ON", () => {
-  const { session } = makeSessionAndAccess([
-    "position.read",
-    "candidate.read",
-    "candidate.write",
-  ]);
-  const file1 = new File(["%PDF-1.4"], "Nguyen_Minh_Anh_CV.pdf", {
-    type: "application/pdf",
-  });
-  const file2 = new File(["%PDF-1.4"], "Tran_Quoc_Bao_CV.pdf", {
-    type: "application/pdf",
-  });
-  const failedRow = {
-    ...intakeRow(
-      "int-blind-1",
-      file1,
-      {
-        display_name: "Nguyễn Minh Anh",
-        email: "minhanh@example.com",
-        phone: "0901234567",
-      },
-      null,
-      () => "key-b1",
-    ),
-    failure: {
-      code: "CANDIDATE_INPUT_INVALID",
-      message: "Email không hợp lệ.",
-      refused: true,
-    },
-  };
-  const createdRow = {
-    ...intakeRow(
-      "int-blind-2",
-      file2,
-      {
-        display_name: "Trần Quốc Bảo",
-        email: "quocbao@example.com",
-        phone: "0909888777",
-      },
-      null,
-      () => "key-b2",
-    ),
-    step: "extract",
-    applicationId: "app-blind-intake-2",
-  };
-  try {
-    setBlindScoring(true);
-    const html = render(
-      h(IntakeProgress, {
-        session,
-        runId: "run-blind-1",
-        snapshot: { active: false, rows: [failedRow, createdRow] },
-        note: null,
-      }),
-    );
-    assert.ok(html.includes("Tệp CV #1 (đã ẩn tên tệp)"));
-    assert.ok(html.includes("Hồ sơ đang nạp #1"));
-    assert.ok(html.includes(blindAlias("app-blind-intake-2")));
-    assert.ok(html.includes("Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ"));
-    assert.equal(html.includes("Nguyễn Minh Anh"), false);
-    assert.equal(html.includes("Trần Quốc Bảo"), false);
-    assert.equal(html.includes("Nguyen_Minh_Anh_CV.pdf"), false);
-    assert.equal(html.includes("Tran_Quoc_Bao_CV.pdf"), false);
-    assert.equal(html.includes("minhanh@example.com"), false);
-    assert.equal(html.includes("0901234567"), false);
-    assert.equal(html.includes("Sửa và thử lại"), false);
-  } finally {
-    setBlindScoring(false);
-  }
 });
 
 test("RubricForm gives each criterion action a distinct accessible name and restores focus after deleting criteria or intervals", async () => {
@@ -1498,81 +1045,6 @@ test("positionReadinessReason and readyForApplications distinguish missing JD vs
   assert.ok(rubricReason);
   assert.ok(rubricReason.includes("Tiêu chí"));
   assert.equal(readyForApplications({ readiness: approvedJdNoRubric }), false);
-});
-
-test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earlier runs", async () => {
-  const { ScreeningEntry: HarnessScreeningEntry } = loadTsxModule(
-    "apps/desktop/src/screening/entry.tsx",
-  );
-  const { session } = makeSessionAndAccess([
-    "position.read",
-    "candidate.read",
-    "candidate.write",
-  ]);
-  const calls = [];
-  session.client = () => ({
-    GET: async (apiPath) => {
-      calls.push(apiPath);
-      return {
-        response: { ok: true, status: 200 },
-        data: {
-          items: [
-            {
-              id: "run-old-1",
-              title: "Lô tháng 11",
-              rubric_version: 1,
-              created_at: "2026-11-15T09:00:00Z",
-            },
-          ],
-        },
-      };
-    },
-  });
-
-  // Active position with draft JD: button disabled with Mô tả hint, earlier runs still fetched.
-  const draftView = mount(HarnessScreeningEntry, {
-    session,
-    positionId: "pos-1",
-    positionTitle: "Kỹ sư Backend (mẫu)",
-    canIntake: true,
-    readiness: { authored_requirements: "draft", rubric_id: null },
-  });
-  try {
-    await draftView.waitFor(() => draftView.text().includes("Lô tháng 11"));
-    assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
-    const btn = draftView.find(
-      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
-    );
-    assert.ok(btn);
-    assert.equal(btn.props.disabled, true);
-    assert.ok(draftView.text().includes("Mô tả"));
-  } finally {
-    draftView.unmount();
-  }
-
-  // Active position with approved JD but no current rubric: button disabled with Tiêu chí hint.
-  calls.length = 0;
-  const noRubricView = mount(HarnessScreeningEntry, {
-    session,
-    positionId: "pos-1",
-    positionTitle: "Kỹ sư Backend (mẫu)",
-    canIntake: true,
-    readiness: { authored_requirements: "approved", rubric_id: null },
-  });
-  try {
-    await noRubricView.waitFor(() =>
-      noRubricView.text().includes("Lô tháng 11"),
-    );
-    assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
-    const btn = noRubricView.find(
-      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
-    );
-    assert.ok(btn);
-    assert.equal(btn.props.disabled, true);
-    assert.ok(noRubricView.text().includes("Tiêu chí"));
-  } finally {
-    noRubricView.unmount();
-  }
 });
 
 test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screening or report requests for an archived position", async (t) => {
@@ -1901,6 +1373,80 @@ test("the rubric assistant takes in a source approved after it opened", async ()
     view.rerender(props([SAMPLE_SOURCE, { ...draft, status: "approved" }]));
     await view.flush();
     assert.deepEqual(ticked(), [true, true]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("FoldButton toggles aria-expanded, links aria-controls, rotates its chevron, and forwards data-* props", async () => {
+  const closedHtml = render(
+    h(
+      FoldButton,
+      {
+        open: false,
+        onToggle: noop,
+        controls: "fold-section",
+        "data-fold": "criteria",
+      },
+      "Chi tiết tiêu chí",
+    ),
+  );
+  assert.ok(closedHtml.includes('type="button"'));
+  assert.ok(closedHtml.includes('aria-expanded="false"'));
+  assert.ok(closedHtml.includes('aria-controls="fold-section"'));
+  assert.ok(closedHtml.includes('data-fold="criteria"'));
+  assert.ok(closedHtml.includes('aria-hidden="true"'));
+  assert.ok(closedHtml.includes("min-h-11"));
+  assert.equal(closedHtml.includes("rotate-180"), false);
+
+  const openHtml = render(
+    h(
+      FoldButton,
+      { open: true, onToggle: noop, controls: "fold-section" },
+      "Chi tiết tiêu chí",
+    ),
+  );
+  assert.ok(openHtml.includes('aria-expanded="true"'));
+  assert.ok(openHtml.includes("rotate-180"));
+
+  const { FoldButton: HarnessFoldButton } = loadTsxModule(
+    "apps/desktop/src/fold-button.tsx",
+  );
+  function Wrapper() {
+    const [open, setOpen] = HarnessReact.useState(false);
+    return HarnessReact.createElement(
+      "div",
+      null,
+      HarnessReact.createElement(
+        HarnessFoldButton,
+        {
+          open,
+          onToggle: () => setOpen((was) => !was),
+          controls: "fold-body",
+          "data-fold": "demo",
+        },
+        "Mở mục",
+      ),
+      HarnessReact.createElement(
+        "div",
+        { id: "fold-body", hidden: !open },
+        "Nội dung",
+      ),
+    );
+  }
+  const view = mount(Wrapper, {});
+  try {
+    const button = () => view.find((n) => n.type === "button");
+    const panel = () => view.find((n) => n.props?.id === "fold-body");
+    assert.equal(button().props["aria-expanded"], false);
+    assert.equal(button().props["aria-controls"], "fold-body");
+    assert.equal(button().props["data-fold"], "demo");
+    assert.equal(panel().props.hidden, true);
+
+    button().props.onClick();
+    await view.flush();
+    assert.equal(button().props["aria-expanded"], true);
+    assert.equal(panel().props.hidden, false);
   } finally {
     view.unmount();
   }

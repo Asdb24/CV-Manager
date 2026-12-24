@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import {
+  CONSENT_WARNING_DAYS,
   candidateHistoryReason,
+  consentLeft,
   formatDate,
+  formatLocalMinute,
   formatTimestamp,
   localDateOf,
   midSentence,
@@ -177,4 +180,48 @@ test("normalizeParagraph collapses runs of whitespace and line breaks into one t
 test("a label inside a sentence keeps its abbreviations", () => {
   assert.equal(midSentence("Tải CV lên"), "tải CV lên");
   assert.equal(midSentence("Đọc nội dung CV"), "đọc nội dung CV");
+});
+
+test("a local minute is written with its date", () => {
+  assert.equal(
+    formatLocalMinute(new Date(2026, 11, 24, 14, 5)),
+    "24/12/2026 14:05",
+  );
+  assert.equal(
+    formatLocalMinute(new Date(2026, 0, 1, 0, 5)),
+    "01/01/2026 00:05",
+  );
+  assert.equal(formatLocalMinute(new Date(Number.NaN)), "Chưa xác định");
+});
+
+test("the time left on a consent is stated in whole days", () => {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  const now = Date.parse("2026-12-24T00:00:00Z");
+  const at = (offsetMs) => new Date(now + offsetMs).toISOString();
+
+  assert.deepEqual(consentLeft(at(6 * day), now), {
+    text: "còn 6 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(6 * day + 23 * hour), now), {
+    text: "còn 6 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(CONSENT_WARNING_DAYS * day + 1), now), {
+    text: "còn 2 ngày",
+    ending: false,
+  });
+  assert.deepEqual(consentLeft(at(CONSENT_WARNING_DAYS * day), now), {
+    text: "còn 2 ngày",
+    ending: true,
+  });
+  assert.deepEqual(consentLeft(at(23 * hour), now), {
+    text: "còn chưa đến 1 ngày",
+    ending: true,
+  });
+  assert.equal(consentLeft(at(0), now), null);
+  assert.equal(consentLeft(at(-1), now), null);
+  assert.equal(consentLeft("not-a-date", now), null);
+  assert.equal(consentLeft("2026-02-31T00:00:00Z", now), null);
 });

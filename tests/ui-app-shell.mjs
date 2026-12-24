@@ -1364,3 +1364,51 @@ test("R24: refusing a Back navigation uses pushState so the previous history ent
     view.unmount();
   }
 });
+
+test("N2: AppShell header always shows both notice halves wrapped and renders Thiết lập lần đầu statusLabel", () => {
+  const view = mount(
+    AppShell,
+    defaultShellProps({
+      route: "login",
+      account: null,
+      statusLabel: "Thiết lập lần đầu",
+      notice: "Bản thử: chỉ nhập dữ liệu giả",
+      children: HarnessReact.createElement("div", null, "setup"),
+    }),
+  );
+  try {
+    const header = view.find((n) => n.type === "header");
+    assert.ok(header);
+    assert.ok(header.text().includes("Bản thử: chỉ nhập dữ liệu giả"));
+    assert.ok(header.text().includes("AI chưa kiểm định độc lập"));
+    assert.equal(
+      header.text().includes("AI chưa qua kiểm định độc lập"),
+      false,
+    );
+    const noticeBadge = view.find(
+      (n) =>
+        typeof n.props?.className === "string" &&
+        n.props.className.includes("flex-wrap") &&
+        n.text().includes("Bản thử: chỉ nhập dữ liệu giả") &&
+        n.text().includes("AI chưa kiểm định độc lập"),
+    );
+    assert.ok(noticeBadge, "header notice must wrap both halves cleanly");
+    const hiddenHalf = view.find(
+      (n) =>
+        typeof n.props?.className === "string" &&
+        n.props.className.includes("hidden") &&
+        n.text().includes("Bản thử: chỉ nhập dữ liệu giả"),
+    );
+    assert.equal(
+      hiddenHalf,
+      null,
+      "notice half must never hide on narrow viewports",
+    );
+    const status = view.find(
+      (n) => n.props["data-slot"] === "cv-shell-status-label",
+    );
+    assert.equal(status?.text(), "Thiết lập lần đầu");
+  } finally {
+    view.unmount();
+  }
+});
