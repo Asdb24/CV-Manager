@@ -4,16 +4,18 @@ use std::ffi::OsStr;
 use std::iter::once;
 use std::os::windows::ffi::OsStrExt;
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicPtr, Ordering};
 use std::time::{Duration, Instant};
 
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
-    GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0,
+    WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
-    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT,
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 use windows_sys::Win32::System::Registry::{
@@ -167,6 +169,27 @@ fn window_of_another_process(title: &str) -> Option<HWND> {
     (!search.found.is_null()).then_some(search.found)
 }
 
+/// The job of `kill_children_with_me`; null until then.
+static JOB: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(null_mut());
+
+/// Sets what happens to the processes in `job` when its last handle closes.
+fn limit_job(job: HANDLE, flags: JOB_OBJECT_LIMIT) -> bool {
+    // SAFETY: `limits` is a plain structure that is valid zeroed, passed with its own size; a
+    // handle that is not a job makes the call fail.
+    unsafe {
+        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        limits.BasicLimitInformation.LimitFlags = flags;
+        let size = u32::try_from(std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>())
+            .unwrap_or(u32::MAX);
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            std::ptr::addr_of!(limits).cast(),
+            size,
+        ) != 0
+    }
+}
+
 /// Puts this process, and so every process it starts, in a job that Windows ends when the
 /// last handle to it closes: if the shell dies, PostgreSQL, the API and the models go too.
 pub fn kill_children_with_me() -> bool {
@@ -177,18 +200,16 @@ pub fn kill_children_with_me() -> bool {
         if job.is_null() {
             return false;
         }
-        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let size = u32::try_from(std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>())
-            .unwrap_or(u32::MAX);
-        SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            std::ptr::addr_of!(limits).cast(),
-            size,
-        ) != 0
+        JOB.store(job, Ordering::SeqCst);
+        limit_job(job, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
             && AssignProcessToJobObject(job, GetCurrentProcess()) != 0
     }
+}
+
+/// Undoes `kill_children_with_me` for the installer of an update, which must run on after this
+/// process. Only once the runtime has stopped: anything else still running would stay too.
+pub fn let_children_outlive_me() -> bool {
+    limit_job(JOB.load(Ordering::SeqCst), 0)
 }
 
 /// A native error box: it works before any WebView exists, and when WebView2 is missing.

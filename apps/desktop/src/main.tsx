@@ -28,6 +28,8 @@ import { FirstRunSetup } from "./companies/setup";
 import { FirstRunModels } from "./companies/first-run-models";
 import { modelsAvailable } from "./settings/models";
 import { SettingsSection } from "./settings/shell-settings";
+import { UpdateNotice } from "./settings/update-panel";
+import { updatesAvailable } from "./settings/updates";
 import { DesktopAccess } from "./companies/access";
 import {
   DEFAULT_PASSWORD_LIMITS,
@@ -514,6 +516,10 @@ function Shell() {
               </Button>
             </div>
           )}
+          {/* The settings screen has the same choices in its own panel. */}
+          {page !== "settings" &&
+            configuration.profile === "standalone" &&
+            updatesAvailable() && <UpdateNotice />}
           {page === "companies" && (
             <CompanyArea
               access={access}

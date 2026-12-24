@@ -1,0 +1,249 @@
+import { useEffect, useId, useState } from "react";
+import { IconRefresh } from "@tabler/icons-react";
+import { Button } from "@cv/ui/components/ui/button";
+import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { Label } from "@cv/ui/components/ui/label";
+import { Progress } from "@cv/ui/components/ui/progress";
+import {
+  updateClient,
+  updateMessage,
+  updatePercent,
+  updateText,
+  updateTitle,
+  type UpdatePhase,
+  type UpdateStatus,
+} from "./updates";
+
+/** For as long as the application is open: the one check it makes by itself, and the phase in
+ * which the person chose “Để sau” (a later phase is news again). */
+let checkedByItself = false;
+let postponed: UpdatePhase | null = null;
+
+function useUpdate() {
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    // Listen first: a change between the two would otherwise be missed.
+    const listening = updateClient.listen((update) => {
+      setStatus((before) => before && { ...before, update });
+    });
+    void listening
+      .then(() => updateClient.status())
+      .then(
+        (found) => {
+          if (live) setStatus(found);
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+      void listening.then((stop) => {
+        stop();
+      });
+    };
+  }, []);
+
+  /** True when the shell did it; its refusal is shown otherwise. */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    setMessage("");
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setMessage(updateMessage((error as Error).message));
+      return false;
+    }
+  }
+
+  return { status, setStatus, message, run };
+}
+
+function UpdateChoices({
+  status,
+  message,
+  run,
+  onPostpone,
+}: {
+  status: UpdateStatus;
+  message: string;
+  run: (action: () => Promise<unknown>) => Promise<boolean>;
+  onPostpone?: () => void;
+}) {
+  const { update, current } = status;
+  const shown = message || (update.code ? updateMessage(update.code) : "");
+  const percent = updatePercent(update);
+  return (
+    <div className="grid min-w-0 gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-3">
+      <div role="status" className="min-w-0 space-y-1">
+        <p className="m-0 text-sm font-semibold text-foreground">
+          {updateTitle(update)}
+        </p>
+        {update.phase !== "downloading" && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {updateText(update, current)}
+          </p>
+        )}
+      </div>
+      {update.phase === "downloading" && (
+        <>
+          <p className="m-0 text-sm text-muted-foreground">
+            {updateText(update, current)}
+          </p>
+          <Progress value={percent ?? 0} aria-label={updateTitle(update)} />
+        </>
+      )}
+      {shown && (
+        <p role="alert" className="m-0 text-sm font-medium text-warning">
+          {shown}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2.5">
+        {update.phase === "offered" && (
+          <Button type="button" onClick={() => void run(updateClient.download)}>
+            Cập nhật ngay
+          </Button>
+        )}
+        {update.phase === "downloading" && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void run(updateClient.cancel)}
+          >
+            Dừng tải
+          </Button>
+        )}
+        {update.phase === "ready" && (
+          <Button type="button" onClick={() => void run(updateClient.install)}>
+            Cài và mở lại
+          </Button>
+        )}
+        {onPostpone &&
+          (update.phase === "offered" || update.phase === "ready") && (
+            <Button type="button" variant="ghost" onClick={onPostpone}>
+              Để sau
+            </Button>
+          )}
+      </div>
+    </div>
+  );
+}
+
+/** Above every screen of an installed copy, once a newer version is found. */
+export function UpdateNotice() {
+  const { status, message, run } = useUpdate();
+  const [later, setLater] = useState(postponed);
+  const automatic = status?.automatic === true;
+
+  useEffect(() => {
+    if (!automatic || checkedByItself) return;
+    checkedByItself = true;
+    // Working without the Internet is normal here: a check nobody asked for fails silently.
+    updateClient.check().catch(() => undefined);
+  }, [automatic]);
+
+  if (!status) return null;
+  const { phase } = status.update;
+  if (phase === "none" || phase === later) return null;
+  return (
+    <div data-cv-screen="" className="mb-4">
+      <UpdateChoices
+        status={status}
+        message={message}
+        run={run}
+        onPostpone={() => {
+          postponed = phase;
+          setLater(phase);
+        }}
+      />
+    </div>
+  );
+}
+
+export function UpdatePanel() {
+  const id = useId();
+  const { status, setStatus, message, run } = useUpdate();
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(false);
+  if (!status) return null;
+  const { phase } = status.update;
+
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <Card>
+        <CardHeader>
+          <h2
+            id={`${id}-title`}
+            className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground"
+          >
+            <IconRefresh
+              className="size-4 text-[var(--brand-text)]"
+              aria-hidden="true"
+            />
+            Cập nhật phần mềm
+          </h2>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="m-0 text-sm text-foreground">
+            Phiên bản đang dùng: <strong>{status.current}</strong>
+          </p>
+          {phase !== "none" && (
+            <UpdateChoices status={status} message={message} run={run} />
+          )}
+          {phase === "none" && (message || checked) && (
+            <p role="status" className="m-0 text-sm text-foreground">
+              {message || "Bạn đang dùng phiên bản mới nhất."}
+            </p>
+          )}
+          {(phase === "none" || phase === "offered") && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={checking}
+              onClick={() => {
+                setChecking(true);
+                setChecked(false);
+                void run(updateClient.check).then((done) => {
+                  setChecking(false);
+                  setChecked(done);
+                });
+              }}
+            >
+              {checking ? "Đang kiểm tra…" : "Kiểm tra phiên bản mới"}
+            </Button>
+          )}
+          <div className="flex items-start gap-2.5">
+            <Checkbox
+              id={`${id}-automatic`}
+              checked={status.automatic}
+              aria-describedby={`${id}-automatic-help`}
+              onCheckedChange={(value) => {
+                const automatic = value === true;
+                void run(() => updateClient.setAutomatic(automatic)).then(
+                  (saved) => {
+                    if (saved) setStatus({ ...status, automatic });
+                  },
+                );
+              }}
+            />
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor={`${id}-automatic`} className="cursor-pointer">
+                Tự kiểm tra phiên bản mới sau khi đăng nhập
+              </Label>
+              <p
+                id={`${id}-automatic-help`}
+                className="m-0 text-sm text-muted-foreground"
+              >
+                Ứng dụng chỉ hỏi trang phát hành trên GitHub xem có phiên bản
+                mới không, không gửi dữ liệu nào của bạn. Không có mạng thì bỏ
+                qua.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}

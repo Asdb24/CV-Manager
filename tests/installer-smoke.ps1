@@ -10,10 +10,12 @@
 # it, create the administrator, and wait for the signed-in overview. The administrator
 # password is random and never printed. installer-upgrade.ps1 passes its own in the
 # environment, then opens the upgraded copy with -SignIn: the same administrator must still
-# be there.
+# be there. -Update also takes the update the application then offers, up to the moment it
+# closes for the installer.
 param(
     [Parameter(Mandatory = $true)][int]$ProcessId,
     [switch]$SignIn,
+    [switch]$Update,
     [int]$TimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
@@ -88,6 +90,13 @@ if ($SignIn) {
     Press $window 'Đăng nhập'
     Wait-Overview $window $opening
     'INSTALLER_SMOKE: the existing administrator signed in'
+    if ($Update) {
+        Wait-For { (Text-Of $window) -match 'Có phiên bản mới' } 'update offered' 60 | Out-Null
+        Press $window 'Cập nhật ngay'
+        Wait-For { (Text-Of $window) -match 'Đã tải xong phiên bản' } 'update downloaded' 180 | Out-Null
+        Press $window 'Cài và mở lại'
+        'INSTALLER_SMOKE: update accepted'
+    }
     exit 0
 }
 if (-not $password) {

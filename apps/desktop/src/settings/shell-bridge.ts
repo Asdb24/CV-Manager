@@ -45,21 +45,27 @@ export function shellCaller(codes: {
   };
 }
 
+/** Hears one event of the shell. */
+export async function listenShell(
+  name: string,
+  handler: (payload: unknown) => void,
+): Promise<() => void> {
+  const shell = tauri();
+  if (!shell) return () => undefined;
+  return shell.event.listen(name, (event) => {
+    handler(event.payload);
+  });
+}
+
 /** Hears one background job of the shell (jobs.rs): `<area>-progress` and `<area>-done`. */
 export async function listenJob(
   area: string,
   onProgress: (payload: unknown) => void,
   onDone: (payload: unknown) => void,
 ): Promise<() => void> {
-  const shell = tauri();
-  if (!shell) return () => undefined;
   const stops = await Promise.all([
-    shell.event.listen(`${area}-progress`, (event) => {
-      onProgress(event.payload);
-    }),
-    shell.event.listen(`${area}-done`, (event) => {
-      onDone(event.payload);
-    }),
+    listenShell(`${area}-progress`, onProgress),
+    listenShell(`${area}-done`, onDone),
   ]);
   return () => {
     stops.forEach((stop) => {

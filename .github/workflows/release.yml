@@ -24,6 +24,7 @@ on:
       - apps/desktop/vite.config.ts
       - tests/installer-smoke.ps1
       - tests/installer-upgrade.ps1
+      - scripts/sign-update.ps1
       - uv.lock
       - pyproject.toml
       - package-lock.json
@@ -148,8 +149,27 @@ jobs:
           if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
           if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
           'INSTALLER_CHECKED'
-      - name: Upgrade the published 0.1.0
-        run: pwsh -NoProfile -File tests/installer-upgrade.ps1 -Installer $env:CV_INSTALLER -Payload $env:CV_STANDALONE_PAYLOAD
+      - name: Upgrade the published 0.1.0, then update from inside the application
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The same application, but older, and looking for updates on this runner.
+          $key = Join-Path $env:RUNNER_TEMP 'update-test.key'
+          $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = 'runner'
+          node node_modules/@tauri-apps/cli/tauri.js signer generate --ci -p runner -w $key | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw $key
+          $public = (Get-Content -Raw "$key.pub").Trim()
+          $config = Join-Path $env:RUNNER_TEMP 'update-test.json'
+          @{
+            version = '0.0.1'
+            plugins = @{ updater = @{ pubkey = $public; endpoints = @('http://127.0.0.1:8765/latest.json'); dangerousInsecureTransportProtocol = $true } }
+          } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM $config
+          Push-Location apps/desktop
+          node ../../node_modules/@tauri-apps/cli/tauri.js build --no-bundle --config src-tauri/tauri.release.conf.json --config $config
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          pwsh -NoProfile -File tests/installer-upgrade.ps1 -Installer $env:CV_INSTALLER -Payload $env:CV_STANDALONE_PAYLOAD -OlderShell apps/desktop/src-tauri/target/release/agency-cv-shell.exe -PublicKey $public
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install where the product name has no short form
         run: |
           $ErrorActionPreference = 'Stop'
@@ -170,6 +190,16 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $installer.FullName).Hash.ToLowerInvariant()
           # LF only: sha256sum -c reads a carriage return as part of the file name.
           [IO.File]::WriteAllText((Join-Path $installer.DirectoryName 'SHA256SUMS.txt'), "$hash  $($installer.Name)`n")
+      - name: Sign the installer for the in-app update
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $version = (Get-Content -Raw apps/desktop/src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $updater = (Get-Content -Raw apps/desktop/src-tauri/tauri.release.conf.json | ConvertFrom-Json).plugins.updater
+          pwsh -NoProfile -File scripts/sign-update.ps1 -Installer $env:CV_INSTALLER -Version $version -PublicKey $updater.pubkey -BaseUrl "https://github.com/Asdb24/CV-Manager/releases/download/v$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload installer
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -177,6 +207,8 @@ jobs:
           name: cv-manager-installer
           path: |
             apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+            apps/desktop/src-tauri/target/release/bundle/nsis/latest.json
             apps/desktop/src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
           retention-days: 14
           if-no-files-found: error

@@ -1,15 +1,19 @@
 ﻿# Upgrade between two real installers, run by release.yml on a throwaway runner.
 #
-#     pwsh tests/installer-upgrade.ps1 -Installer <new setup.exe> -Payload <its built payload>
+#     pwsh tests/installer-upgrade.ps1 -Installer <new setup.exe> -Payload <its built payload> `
+#         -OlderShell <agency-cv-shell.exe> -PublicKey <the key OlderShell trusts>
 #
 # Installs the published 0.1.0, creates its administrator, runs the new installer over it, and
 # shows that the program was replaced whole while the database, the document store and the
-# administrator stayed. It deletes the data folder first: never run it on a computer in use.
+# administrator stayed. Then OlderShell takes the place of the installed program, offers the
+# same installer as an update from this runner, and must end up replaced by it. It deletes the data folder first: never run it on a computer in use.
 # Not covered: CV files, real AI models (a marker file stands in for them) and the pages of
 # the installer window, which a silent install skips.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
-    [Parameter(Mandatory = $true)][string]$Payload
+    [Parameter(Mandatory = $true)][string]$Payload,
+    [Parameter(Mandatory = $true)][string]$OlderShell,
+    [Parameter(Mandatory = $true)][string]$PublicKey
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'RUNNER_ONLY: this script deletes the data folder of the application' }
@@ -96,8 +100,41 @@ if ($after.schema_revision -eq $before.schema_revision) {
     Assert ((Sha256 "$data\backups\before-upgrade.dump") -eq $copy.sha256) 'UPGRADE_COPY_DAMAGED'
 }
 
+# The update from inside the application.
+$shell = "$target\agency-cv-shell.exe"
+$released = Sha256 $shell
+Copy-Item -Force $OlderShell $shell
+Assert ((Sha256 $shell) -ne $released) 'OLDER_SHELL_IS_THE_RELEASED_ONE'
+$site = Join-Path $work 'site'
+New-Item -ItemType Directory $site | Out-Null
+$served = Copy-Item $Installer $site -PassThru
+& "$PSScriptRoot\..\scripts\sign-update.ps1" -Installer $served.FullName -Version $version -PublicKey $PublicKey -BaseUrl 'http://127.0.0.1:8765'
+$server = Start-Process -PassThru -WindowStyle Hidden -FilePath "$Payload\python\python.exe" -ArgumentList '-I', '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', "`"$site`""
+try {
+    $app = Start-Process -PassThru -FilePath $shell
+    pwsh -NoProfile -File "$PSScriptRoot\installer-smoke.ps1" -ProcessId $app.Id -SignIn -Update
+    Assert ($LASTEXITCODE -eq 0) 'UPDATE_NOT_ACCEPTED'
+    Assert ($app.WaitForExit($closeMilliseconds)) 'SHELL_DID_NOT_EXIT'
+    # The installer runs on by itself and opens the new version.
+    $deadline = (Get-Date).AddMinutes(10)
+    do {
+        Assert ((Get-Date) -lt $deadline) 'UPDATE_DID_NOT_REOPEN'
+        Start-Sleep -Seconds 2
+        $app = Get-Process agency-cv-shell -ErrorAction SilentlyContinue | Select-Object -First 1
+    } until ($app)
+    Assert ((Sha256 $shell) -eq $released) 'UPDATE_NOT_INSTALLED'
+    pwsh -NoProfile -File "$PSScriptRoot\installer-smoke.ps1" -ProcessId $app.Id -SignIn
+    Assert ($LASTEXITCODE -eq 0) 'UPDATED_COPY_DID_NOT_SIGN_IN'
+    taskkill /PID $app.Id | Out-Null
+    Assert ($app.WaitForExit($closeMilliseconds)) 'SHELL_DID_NOT_EXIT'
+} finally {
+    Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+}
+$updated = Read-Installation 'updated'
+Assert ($updated.installation.instance_id -eq $before.installation.instance_id) 'DATABASE_REPLACED_BY_UPDATE'
+
 Start-Process -Wait -FilePath "$target\uninstall.exe" -ArgumentList '/S'
 Start-Sleep -Seconds 5
 Assert (-not (Test-Path "$target\agency-cv-shell.exe")) 'UNINSTALL_INCOMPLETE'
 Assert (Test-Path "$data\pg\PG_VERSION") 'DATA_REMOVED_BY_UNINSTALL'
-"UPGRADE_CHECKED: 0.1.0 -> $version, schema $($before.schema_revision) -> $($after.schema_revision)"
+"UPGRADE_CHECKED: 0.1.0 -> $version by hand and from inside the application, schema $($before.schema_revision) -> $($after.schema_revision)"

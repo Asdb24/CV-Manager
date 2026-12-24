@@ -4,6 +4,7 @@ workflows (YAML), the pinned ledger and the runtime. Each test fails when one co
 from __future__ import annotations
 
 import ast
+import base64
 import json
 import re
 import tomllib
@@ -134,6 +135,18 @@ def test_every_file_carries_the_same_product_version() -> None:
             own = {k: x for k, x in entry.get("dependencies", {}).items() if k.startswith("@cv/")}
             versions |= {f"{folder}/{name} {k}": x for k, x in own.items()}
     assert {name: found for name, found in versions.items() if found != version} == {}
+
+
+def test_an_installed_copy_trusts_one_update_key_and_the_signed_version() -> None:
+    release = json.loads(text(ROOT / "apps/desktop/src-tauri/tauri.release.conf.json"))
+    updater = release["plugins"]["updater"]
+    assert [url for url in updater["endpoints"] if not url.startswith("https://")] == []
+    # Without it, an old signed installer could be offered under a new version number.
+    assert updater["requireSignedVersion"] is True
+    assert not {key for key in updater if key.startswith("dangerous")}
+    comment, key = base64.b64decode(updater["pubkey"], validate=True).decode().split("\n")[:2]
+    assert comment.startswith("untrusted comment: minisign public key")
+    assert len(base64.b64decode(key, validate=True)) == 42
 
 
 def _call_name(call: ast.Call) -> str | None:
