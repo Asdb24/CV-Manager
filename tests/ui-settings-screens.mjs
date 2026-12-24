@@ -230,7 +230,6 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         snapshot: adminAccess.snapshot(),
         shellAccessValue: null,
         role: "Quản trị viên",
-        connection: "Dữ liệu lưu trên máy này",
         sessionId: adminAccess.snapshot().identity.session_id,
         passwordDialogOpen: false,
         onOpenPasswordDialog: noop,
@@ -249,7 +248,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
     assert.equal(adminHtml.includes("Dữ liệu lưu trên máy này"), false);
     assert.ok(adminHtml.includes("Đổi mật khẩu"));
     assert.ok(adminHtml.includes("Mô hình AI"));
-    assert.ok(adminHtml.includes("Sao lưu: chưa có bản nào"));
+    assert.equal(adminHtml.includes("Sao lưu: chưa có bản nào"), false);
     assert.ok(adminHtml.includes("Sao lưu và khôi phục"));
     assert.equal(adminHtml.includes("Chính sách riêng tư mặc định"), false);
     assert.ok(adminHtml.includes("Tài khoản nhân viên"));
@@ -259,7 +258,7 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         adminHtml.indexOf("Tài khoản nhân viên") <
           adminHtml.indexOf("Mô hình AI") &&
         adminHtml.indexOf("Mô hình AI") <
-          adminHtml.indexOf("Sao lưu: chưa có bản nào"),
+          adminHtml.indexOf("Sao lưu và khôi phục"),
       "SettingsSection must render account card, StaffAccounts, models, then backup",
     );
     assertNoVietnameseInFontMono(adminHtml, "SettingsSection admin");
@@ -279,7 +278,6 @@ test("SettingsSection, ModelsPanel, and BackupPanel preserve data-cv-screen, per
         snapshot: recruiterAccess.snapshot(),
         shellAccessValue: null,
         role: "Nhân viên tuyển dụng",
-        connection: "Mất kết nối tạm thời, đang thử lại",
         sessionId: recruiterAccess.snapshot().identity.session_id,
         passwordDialogOpen: false,
         onOpenPasswordDialog: noop,
@@ -1153,9 +1151,10 @@ test("DefaultPoliciesPanel syncs live with policiesPending across standalone and
   const { DefaultPoliciesPanel: MountedDefaultPoliciesPanel } = loadTsxModule(
     "apps/desktop/src/companies/default-policies.tsx",
   );
-  // Standalone mounted: stays hidden until policiesPending turns true, then offers "Thử lại".
+  // Standalone mounted: stays hidden until policiesPending turns true, clears alert while retrying,
+  // re-announces on failure, and shows the ready status when retry succeeds.
   const standaloneListeners = new Set();
-  let standaloneEnsure = false;
+  let resolveStandaloneEnsure = null;
   const standaloneAccess = {
     configuration: TEST_CONFIG,
     policiesPending: false,
@@ -1169,12 +1168,16 @@ test("DefaultPoliciesPanel syncs live with policiesPending across standalone and
     notify() {
       for (const listener of [...standaloneListeners]) listener();
     },
-    async ensureDefaultPolicies() {
-      if (standaloneEnsure) {
-        this.policiesPending = false;
-        this.notify();
-      }
-      return standaloneEnsure;
+    ensureDefaultPolicies() {
+      return new Promise((resolve) => {
+        resolveStandaloneEnsure = (ok) => {
+          if (ok) {
+            this.policiesPending = false;
+            this.notify();
+          }
+          resolve(ok);
+        };
+      });
     },
   };
   const standaloneView = mount(MountedDefaultPoliciesPanel, {
@@ -1186,13 +1189,42 @@ test("DefaultPoliciesPanel syncs live with policiesPending across standalone and
     standaloneAccess.notify();
     await standaloneView.flush();
     assert.ok(standaloneView.find((n) => n.props.role === "alert"));
+    assert.equal(standaloneView.text().includes("5 nhóm chính sách"), false);
     const retryOnly = standaloneView.find(
       (n) => n.type === "button" && n.text() === "Thử lại",
     );
     assert.ok(retryOnly);
-    standaloneEnsure = true;
+
+    // Failed retry hides the alert while running and brings it back after failure for screen readers.
     retryOnly.props.onClick();
-    await standaloneView.waitFor(() => standaloneView.tree().length === 0);
+    await standaloneView.flush();
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "alert"),
+      null,
+    );
+    resolveStandaloneEnsure(false);
+    await standaloneView.waitFor(
+      () => standaloneView.find((n) => n.props.role === "alert") !== null,
+    );
+
+    // Successful retry keeps the card mounted with the ready status instead of disappearing silently.
+    standaloneView
+      .find((n) => n.type === "button" && n.text() === "Thử lại")
+      .props.onClick();
+    await standaloneView.flush();
+    resolveStandaloneEnsure(true);
+    await standaloneView.waitFor(() =>
+      standaloneView.text().includes("Chính sách mặc định đã sẵn sàng."),
+    );
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.equal(
+      standaloneView.find((n) => n.props.role === "status")?.text(),
+      "Chính sách mặc định đã sẵn sàng.",
+    );
+    assert.equal(standaloneView.text().includes("5 nhóm chính sách"), false);
   } finally {
     standaloneView.unmount();
   }
@@ -1756,7 +1788,6 @@ test("N4: SettingsSection folds ready models and backup while keeping panels mou
     snapshot: adminAccess.snapshot(),
     shellAccessValue: null,
     role: "Quản trị viên",
-    connection: "Dữ liệu lưu trên máy này",
     sessionId: adminAccess.snapshot().identity.session_id,
     passwordDialogOpen: false,
     onOpenPasswordDialog: noop,
@@ -1874,7 +1905,6 @@ test("N4: SettingsSection folds ready models and backup while keeping panels mou
     snapshot: adminAccess.snapshot(),
     shellAccessValue: null,
     role: "Quản trị viên",
-    connection: "Dữ liệu lưu trên máy này",
     sessionId: adminAccess.snapshot().identity.session_id,
     passwordDialogOpen: false,
     onOpenPasswordDialog: noop,
@@ -1891,6 +1921,211 @@ test("N4: SettingsSection folds ready models and backup while keeping panels mou
     );
   } finally {
     staleView.unmount();
+    delete globalThis.__TAURI__;
+  }
+
+  // Starting a backup, folding the row while it runs, and failing via backup-done re-opens the row with the error.
+  const runHandlers = new Map();
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          return {
+            backups: [
+              {
+                folder: "E:\\Sao lưu\\cv-backup-recent",
+                created: new Date().toISOString(),
+                present: true,
+                reachable: true,
+                root: "E:\\",
+              },
+            ],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "backup_create") return null;
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: {
+      listen: async (name, handler) => {
+        runHandlers.set(name, handler);
+        return () => {
+          runHandlers.delete(name);
+        };
+      },
+    },
+  };
+  const runningView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    const backupFold = () =>
+      runningView.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Sao lưu: lần gần nhất"),
+      );
+    await runningView.waitFor(() => backupFold() !== null);
+    // Open the row and start a backup.
+    backupFold().props.onClick();
+    await runningView.flush();
+    assert.equal(backupFold().props["aria-expanded"], true);
+    runningView
+      .find((n) => n.type === "button" && n.text() === "Sao lưu ngay")
+      .props.onClick();
+    await runningView.waitFor(
+      () =>
+        runningView.find((n) => n.type === "button" && n.text() === "Dừng") !==
+        null,
+    );
+    // Fold the row while the backup is running.
+    backupFold().props.onClick();
+    await runningView.flush();
+    assert.equal(backupFold().props["aria-expanded"], false);
+    const panelContainer = () =>
+      runningView.find(
+        (n) =>
+          n.type === "div" &&
+          n.props.id === backupFold().props["aria-controls"],
+      );
+    assert.equal(panelContainer()?.props.hidden, true);
+
+    // Emit backup-done with ok:false -> row must re-open and reveal the error message.
+    runHandlers.get("backup-done")({
+      payload: {
+        run: 101,
+        ok: false,
+        code: "BACKUP_NO_ROOM",
+        result: null,
+      },
+    });
+    await runningView.waitFor(
+      () => backupFold().props["aria-expanded"] === true,
+    );
+    assert.equal(panelContainer()?.props.hidden, false);
+    assert.ok(
+      runningView.text().includes("Ổ đĩa đích không đủ chỗ trống để sao lưu."),
+    );
+  } finally {
+    runningView.unmount();
+    delete globalThis.__TAURI__;
+  }
+
+  // Backup row stays "Sao lưu và khôi phục" while status is pending or fails, and says "chưa có bản nào" only after an empty status succeeds.
+  let resolvePendingStatus;
+  let rejectPendingStatus;
+  let markBackupRequested;
+  let backupRequested = new Promise((resolve) => {
+    markBackupRequested = resolve;
+  });
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "models_status") return readyModels;
+        if (command === "backup_status") {
+          markBackupRequested();
+          return new Promise((resolve, reject) => {
+            resolvePendingStatus = resolve;
+            rejectPendingStatus = reject;
+          });
+        }
+        if (command === "update_status") return updateStatus;
+        return null;
+      },
+    },
+    event: { listen: async () => noop },
+  };
+  const loadingBackupView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    await backupRequested;
+    await loadingBackupView.flush();
+    const foldBtn = () =>
+      loadingBackupView.find(
+        (n) =>
+          n.type === "button" && n.props["aria-controls"]?.endsWith("-backup"),
+      );
+    assert.equal(foldBtn()?.text(), "Sao lưu và khôi phục");
+    assert.equal(
+      loadingBackupView.text().includes("Sao lưu: chưa có bản nào"),
+      false,
+    );
+
+    // After backup_status succeeds with no backups, the label shows "Sao lưu: chưa có bản nào".
+    resolvePendingStatus({
+      backups: [],
+      busy: false,
+      progress: null,
+      last: null,
+      checking: null,
+      inspection: null,
+    });
+    await loadingBackupView.waitFor(
+      () => foldBtn()?.text() === "Sao lưu: chưa có bản nào",
+    );
+  } finally {
+    loadingBackupView.unmount();
+  }
+
+  backupRequested = new Promise((resolve) => {
+    markBackupRequested = resolve;
+  });
+  const failedBackupView = mount(MountedSettings, {
+    access: adminAccess,
+    configuration: TEST_CONFIG,
+    snapshot: adminAccess.snapshot(),
+    shellAccessValue: null,
+    role: "Quản trị viên",
+    sessionId: adminAccess.snapshot().identity.session_id,
+    passwordDialogOpen: false,
+    onOpenPasswordDialog: noop,
+    onClosePasswordDialog: noop,
+    onPasswordChanged: noop,
+  });
+  try {
+    await backupRequested;
+    await failedBackupView.flush();
+    const foldBtn = () =>
+      failedBackupView.find(
+        (n) =>
+          n.type === "button" && n.props["aria-controls"]?.endsWith("-backup"),
+      );
+    rejectPendingStatus("BACKUP_UNAVAILABLE");
+    await failedBackupView.waitFor(
+      () => foldBtn()?.props["aria-expanded"] === true,
+    );
+    assert.equal(foldBtn()?.text(), "Sao lưu và khôi phục");
+    assert.equal(
+      failedBackupView.text().includes("Sao lưu: chưa có bản nào"),
+      false,
+    );
+  } finally {
+    failedBackupView.unmount();
     delete globalThis.__TAURI__;
   }
 });

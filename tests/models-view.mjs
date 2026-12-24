@@ -296,7 +296,10 @@ test("without the desktop shell there is no model panel", async () => {
     modelsClient.importFiles([{ role: "ai1", path: "D:\\a.gguf" }]),
     /MODELS_UNAVAILABLE/u,
   );
-  await assert.rejects(modelsClient.pickFolder(), /FOLDER_UNAVAILABLE/u);
+  await assert.rejects(
+    modelsClient.pickFolder("Chọn thư mục chứa mô hình AI"),
+    /FOLDER_UNAVAILABLE/u,
+  );
   const stop = await modelsClient.listenScan(
     () => undefined,
     () => undefined,

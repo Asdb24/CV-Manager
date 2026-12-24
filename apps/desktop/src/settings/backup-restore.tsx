@@ -26,6 +26,7 @@ export function BackupRestoreFold({
   picking,
   restoreMessage,
   found,
+  sourceInputRef,
   restoreStatusRef,
   onPickFolder,
   onCheck,
@@ -42,6 +43,7 @@ export function BackupRestoreFold({
   picking: boolean;
   restoreMessage: string;
   found: readonly FoundBackup[] | null;
+  sourceInputRef: RefObject<HTMLInputElement | null>;
   restoreStatusRef: RefObject<HTMLDivElement | null>;
   onPickFolder: () => void;
   onCheck: () => void;
@@ -74,6 +76,7 @@ export function BackupRestoreFold({
               <Label htmlFor={`${id}-source`}>Thư mục chứa bản sao lưu</Label>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <Input
+                  ref={sourceInputRef}
                   id={`${id}-source`}
                   className="flex-1"
                   value={source}
@@ -87,7 +90,8 @@ export function BackupRestoreFold({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={checking || restoring || picking}
+                  disabled={checking || restoring}
+                  aria-disabled={picking || undefined}
                   onClick={onPickFolder}
                 >
                   Chọn thư mục…

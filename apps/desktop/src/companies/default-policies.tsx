@@ -43,52 +43,7 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
   const [made, setMade] = useState(false);
   const standalone = access.configuration.profile === "standalone";
 
-  if (standalone && !failed) return null;
-  if (standalone) {
-    return (
-      <section data-cv-screen="" aria-labelledby="default-policies">
-        <Card>
-          <CardHeader>
-            <h2
-              id="default-policies"
-              className="m-0 flex items-center gap-2 text-base font-semibold leading-snug text-card-foreground"
-            >
-              <IconShieldCheck
-                className="size-4 text-[var(--brand-text)]"
-                aria-hidden="true"
-              />
-              Chính sách riêng tư mặc định
-            </h2>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p
-              role="alert"
-              className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive-soft-fg"
-            >
-              Chưa tạo được chính sách mặc định, nên chưa thêm được ứng viên.
-              Thử lại.
-            </p>
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={running}
-                onClick={() => {
-                  setRunning(true);
-                  void access.ensureDefaultPolicies().then((ok) => {
-                    setMade(ok);
-                    setRunning(false);
-                  });
-                }}
-              >
-                {running ? "Đang tạo…" : "Thử lại"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-    );
-  }
+  if (standalone && !failed && !made) return null;
 
   return (
     <section data-cv-screen="" aria-labelledby="default-policies">
@@ -106,32 +61,36 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
                 />
                 Chính sách riêng tư mặc định
               </h2>
-              <InfoHint label="Thông tin Chính sách riêng tư mặc định">
-                Mỗi hồ sơ ứng viên gắn với năm chính sách: nguồn, đồng ý, lưu
-                giữ, xóa và giới hạn tài nguyên. Bản cài tạo sẵn chúng, có hiệu
-                lực một năm. Bấm lại khi sắp hết hạn để có phiên bản mới; hồ sơ
-                cũ giữ phiên bản đã gắn.
-              </InfoHint>
+              {!standalone && (
+                <InfoHint label="Thông tin Chính sách riêng tư mặc định">
+                  Mỗi hồ sơ ứng viên gắn với năm chính sách: nguồn, đồng ý, lưu
+                  giữ, xóa và giới hạn tài nguyên. Bản cài tạo sẵn chúng, có
+                  hiệu lực một năm. Bấm lại khi sắp hết hạn để có phiên bản mới;
+                  hồ sơ cũ giữ phiên bản đã gắn.
+                </InfoHint>
+              )}
             </div>
-            <Badge variant="accent">5 nhóm chính sách</Badge>
+            {!standalone && <Badge variant="accent">5 nhóm chính sách</Badge>}
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {POLICY_KINDS.map((policy) => (
-              <div
-                key={policy.name}
-                className="rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
-              >
-                <p className="m-0 text-sm font-semibold text-foreground">
-                  {policy.name}
-                </p>
-                <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                  {policy.note}
-                </p>
-              </div>
-            ))}
-          </div>
+          {!standalone && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {POLICY_KINDS.map((policy) => (
+                <div
+                  key={policy.name}
+                  className="rounded-[var(--radius)] border border-border bg-muted/45 p-3.5"
+                >
+                  <p className="m-0 text-sm font-semibold text-foreground">
+                    {policy.name}
+                  </p>
+                  <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                    {policy.note}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {failed && !running && (
             <p
@@ -166,7 +125,11 @@ export function DefaultPoliciesPanel({ access }: { access: DesktopAccess }) {
                 });
               }}
             >
-              {running ? "Đang tạo…" : "Tạo hoặc gia hạn chính sách"}
+              {running
+                ? "Đang tạo…"
+                : standalone
+                  ? "Thử lại"
+                  : "Tạo hoặc gia hạn chính sách"}
             </Button>
           </div>
         </CardContent>

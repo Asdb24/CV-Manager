@@ -73,6 +73,9 @@ export function ModelsPanel({
   const [found, setFound] = useState<ModelsFound[]>([]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(false);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const focusFolderRef = useRef(false);
   // How many jobs have ended since this screen opened: a status asked before an end is older
   // than what that end brought, so it neither replaces the models shown nor marks the screen
   // busy again.
@@ -125,6 +128,13 @@ export function ModelsPanel({
     if (hasDamaged && !prevDamaged.current) setDetailsOpen(true);
     prevDamaged.current = hasDamaged;
   }, [hasDamaged]);
+
+  useEffect(() => {
+    if (!picking && focusFolderRef.current) {
+      focusFolderRef.current = false;
+      folderInput.current?.focus();
+    }
+  }, [picking]);
 
   // "Dừng" leaves the page when a job ends, whether it was pressed or the job ended on its
   // own: focus that fell with it goes to the region that tells the outcome.
@@ -330,6 +340,8 @@ export function ModelsPanel({
   }
 
   async function pickFolder() {
+    if (pickingRef.current) return;
+    pickingRef.current = true;
     setPicking(true);
     try {
       const picked = await modelsClient.pickFolder(
@@ -337,12 +349,14 @@ export function ModelsPanel({
       );
       if (goneRef.current) return;
       if (picked) {
+        focusFolderRef.current = true;
         setFolder(picked);
         setMessage("");
       }
     } catch {
       if (!goneRef.current) setMessage(FOLDER_PICK_ERROR);
     } finally {
+      pickingRef.current = false;
       if (!goneRef.current) setPicking(false);
     }
   }
@@ -571,6 +585,7 @@ export function ModelsPanel({
             scanning={scanning}
             picking={picking}
             folder={folder}
+            folderInputRef={folderInput}
             onFolderChange={setFolder}
             onPickFolder={() => {
               void pickFolder();

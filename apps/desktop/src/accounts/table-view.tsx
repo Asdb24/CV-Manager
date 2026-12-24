@@ -262,13 +262,13 @@ export function StaffAccountsCard({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      aria-label={`Xem phiên đăng nhập của ${staffLabel(row)}`}
+                      aria-label={`Xem các lần đăng nhập của ${staffLabel(row)}`}
                       disabled={actionsLocked}
                       onClick={() => {
                         onOpenSessions(row);
                       }}
                     >
-                      Phiên đăng nhập
+                      Các lần đăng nhập
                     </Button>
                     {row.user_id !== ownId && (
                       <Button

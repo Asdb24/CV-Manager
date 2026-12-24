@@ -28,14 +28,12 @@ import { ModelsPanel, type ModelsPanelState } from "./models-panel";
 import { UpdatePanel } from "./update-panel";
 import { updatesAvailable } from "./updates";
 
-function backupSummaryLabel(created: string | null): string {
+function backupSummaryLabel(loaded: boolean, created: string | null): string {
+  if (!loaded) return "Sao lưu và khôi phục";
   if (!created) return "Sao lưu: chưa có bản nào";
   const time = Date.parse(created);
   if (!Number.isFinite(time)) return "Sao lưu: chưa có bản nào";
-  const day = formatDate(localDateOf(new Date(time)));
-  return day === "Chưa xác định"
-    ? "Sao lưu: chưa có bản nào"
-    : `Sao lưu: lần gần nhất ${day}`;
+  return `Sao lưu: lần gần nhất ${formatDate(localDateOf(new Date(time)))}`;
 }
 
 export function SettingsSection({
@@ -55,7 +53,6 @@ export function SettingsSection({
   snapshot: AccessSnapshot;
   shellAccessValue: StaffAccess | null;
   role: string;
-  connection: string;
   sessionId: string | undefined;
   passwordDialogOpen: boolean;
   onOpenPasswordDialog: () => void;
@@ -102,25 +99,23 @@ export function SettingsSection({
   }, []);
 
   const [backupState, setBackupState] = useState<BackupPanelState>({
+    loaded: false,
     lastCreated: null,
     busy: false,
     hasResult: false,
     hasStale: false,
   });
   const [backupOpen, setBackupOpen] = useState(false);
-  const backupAttention =
-    backupState.busy || backupState.hasResult || backupState.hasStale;
-  const prevBackupAttention = useRef(false);
 
   useEffect(() => {
-    if (backupAttention && !prevBackupAttention.current) {
+    if (backupState.busy || backupState.hasResult || backupState.hasStale) {
       setBackupOpen(true);
     }
-    prevBackupAttention.current = backupAttention;
-  }, [backupAttention]);
+  }, [backupState.busy, backupState.hasResult, backupState.hasStale]);
 
   const handleBackupState = useCallback((next: BackupPanelState) => {
     setBackupState((prev) =>
+      prev.loaded === next.loaded &&
       prev.lastCreated === next.lastCreated &&
       prev.busy === next.busy &&
       prev.hasResult === next.hasResult &&
@@ -297,7 +292,10 @@ export function SettingsSection({
                       className="size-4 text-[var(--brand-text)]"
                       aria-hidden="true"
                     />
-                    {backupSummaryLabel(backupState.lastCreated)}
+                    {backupSummaryLabel(
+                      backupState.loaded,
+                      backupState.lastCreated,
+                    )}
                   </span>
                 </FoldButton>
               </h2>

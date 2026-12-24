@@ -579,7 +579,6 @@ function Shell() {
               snapshot={snapshot}
               shellAccessValue={activeShellAccess.value}
               role={role}
-              connection={connection}
               sessionId={sessionId}
               passwordDialogOpen={passwordDialogOpen}
               onOpenPasswordDialog={() => {

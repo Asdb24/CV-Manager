@@ -92,7 +92,7 @@ export const modelsClient = {
   },
   download: () => call<null>("models_download"),
   cancel: () => call<null>("models_cancel"),
-  pickFolder: (title?: string) => pickShellFolder(title),
+  pickFolder: (title: string) => pickShellFolder(title),
   listen: (
     onProgress: (progress: ModelsProgress) => void,
     onDone: (done: ModelsDone) => void,

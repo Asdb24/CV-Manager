@@ -132,19 +132,27 @@ export function AnnouncementsWorkspaceView(props: AnnouncementsViewProps) {
     Boolean(props.publishStatus);
   const [composeOpen, setComposeOpen] = useState(hasComposeActivity);
   const prevComposeActivity = useRef(hasComposeActivity);
+  const prevComposeError = useRef(compose.error);
   const prevPublishNonce = useRef(props.publishStatusNonce);
 
   useEffect(() => {
     if (
       (hasComposeActivity && !prevComposeActivity.current) ||
+      (compose.error !== "" && compose.error !== prevComposeError.current) ||
       (Boolean(props.publishStatus) &&
         props.publishStatusNonce !== prevPublishNonce.current)
     ) {
       setComposeOpen(true);
     }
     prevComposeActivity.current = hasComposeActivity;
+    prevComposeError.current = compose.error;
     prevPublishNonce.current = props.publishStatusNonce;
-  }, [hasComposeActivity, props.publishStatus, props.publishStatusNonce]);
+  }, [
+    hasComposeActivity,
+    compose.error,
+    props.publishStatus,
+    props.publishStatusNonce,
+  ]);
 
   if (props.accessState === "loading") {
     return (

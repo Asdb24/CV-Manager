@@ -42,6 +42,7 @@ type StatusApply = {
 };
 
 export type BackupPanelState = {
+  loaded: boolean;
   lastCreated: string | null;
   busy: boolean;
   hasResult: boolean;
@@ -62,6 +63,7 @@ export function BackupPanel({
 } = {}) {
   const id = useId();
   const [known, setKnown] = useState<KnownBackup[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<BackupProgress | null>(null);
   const [made, setMade] = useState<BackupResult | null>(null);
@@ -76,12 +78,22 @@ export function BackupPanel({
   const [waitingCheck, setWaitingCheck] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const [picking, setPicking] = useState<"backup" | "restore" | null>(null);
+  const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(false);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const sourceInput = useRef<HTMLInputElement>(null);
+  const focusPickedRef = useRef<"backup" | "restore" | null>(null);
   const backupStatus = useRef<HTMLDivElement>(null);
   const restoreStatus = useRef<HTMLDivElement>(null);
   const onStateRef = useRef(onState);
   onStateRef.current = onState;
-  const prevRestoreActivity = useRef(false);
+  useEffect(() => {
+    if (!picking && focusPickedRef.current) {
+      const target = focusPickedRef.current;
+      focusPickedRef.current = null;
+      (target === "backup" ? folderInput : sourceInput).current?.focus();
+    }
+  }, [picking]);
   // "Dừng" leaves the page when a backup ends, whether it was pressed or the backup ended
   // on its own: focus that fell with it goes to the region that tells the outcome.
   const wasBusy = useRef(busy);
@@ -157,6 +169,7 @@ export function BackupPanel({
       const next = await backupClient.status();
       if (goneRef.current || ended.current !== beforeEnded) return;
       opened.current = true;
+      setLoaded(true);
       apply(next, {
         backup: backupOp.current === beforeBackup,
         lastBackup: first && beforeBackup === 0,
@@ -302,7 +315,9 @@ export function BackupPanel({
   }
 
   async function pickFolder(target: "backup" | "restore") {
-    setPicking(target);
+    if (pickingRef.current) return;
+    pickingRef.current = true;
+    setPicking(true);
     try {
       const picked = await backupClient.pickFolder(
         target === "backup"
@@ -311,6 +326,7 @@ export function BackupPanel({
       );
       if (goneRef.current) return;
       if (picked) {
+        focusPickedRef.current = target;
         if (target === "backup") {
           setFolder(picked);
           setMessage("");
@@ -325,18 +341,14 @@ export function BackupPanel({
         else setRestoreMessage(FOLDER_PICK_ERROR);
       }
     } finally {
-      if (!goneRef.current) setPicking(null);
+      pickingRef.current = false;
+      if (!goneRef.current) setPicking(false);
     }
   }
 
   const stale = staleBackups(known, new Date());
   const lastCreated = latestBackup(known)?.created ?? null;
   const hasStale = stale.length > 0;
-  const hasRestoreActivity =
-    checking ||
-    restoring ||
-    restoreMessage !== "" ||
-    (found !== null && found.length > 0);
   const panelBusy = busy || checking || restoring;
   const hasResult =
     made !== null ||
@@ -345,20 +357,25 @@ export function BackupPanel({
     (found !== null && found.length > 0);
 
   useEffect(() => {
-    if (hasRestoreActivity && !prevRestoreActivity.current) {
+    if (
+      checking ||
+      restoring ||
+      restoreMessage !== "" ||
+      (found !== null && found.length > 0)
+    ) {
       setRestoreOpen(true);
     }
-    prevRestoreActivity.current = hasRestoreActivity;
-  }, [hasRestoreActivity]);
+  }, [checking, restoring, restoreMessage, found]);
 
   useEffect(() => {
     onStateRef.current?.({
+      loaded,
       lastCreated,
       busy: panelBusy,
       hasResult,
       hasStale,
     });
-  }, [lastCreated, panelBusy, hasResult, hasStale]);
+  }, [loaded, lastCreated, panelBusy, hasResult, hasStale]);
 
   const percent = progress ? progressPercent(progress) : null;
   const counted = progress ? progressCount(progress) : null;
@@ -449,6 +466,7 @@ export function BackupPanel({
               <Label htmlFor={`${id}-folder`}>Thư mục lưu bản sao lưu</Label>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <Input
+                  ref={folderInput}
                   id={`${id}-folder`}
                   className="flex-1"
                   value={folder}
@@ -462,7 +480,8 @@ export function BackupPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy || restoring || picking !== null}
+                  disabled={busy || restoring}
+                  aria-disabled={picking || undefined}
                   onClick={() => {
                     void pickFolder("backup");
                   }}
@@ -558,9 +577,10 @@ export function BackupPanel({
             busy={busy}
             checking={checking}
             restoring={restoring}
-            picking={picking !== null}
+            picking={picking}
             restoreMessage={restoreMessage}
             found={found}
+            sourceInputRef={sourceInput}
             restoreStatusRef={restoreStatus}
             onPickFolder={() => {
               void pickFolder("restore");

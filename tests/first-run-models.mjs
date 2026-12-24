@@ -1208,9 +1208,13 @@ test("N3 & N5: ModelsPanel keeps details folded, opens on MODEL_NOT_AVAILABLE, a
     await view.waitFor(
       () => view.find((n) => n.type === "input")?.props.value === pickedPath,
     );
+    const chooserReady = () =>
+      !findButton(view, "Chọn thư mục…").props["aria-disabled"];
+    await view.waitFor(chooserReady);
     pickedPath = null;
     findButton(view, "Chọn thư mục…").props.onClick();
     await view.flush();
+    await view.waitFor(chooserReady);
     assert.equal(
       view.find((n) => n.type === "input")?.props.value,
       "E:\\USB\\CV-Manager-models",
@@ -1224,6 +1228,73 @@ test("N3 & N5: ModelsPanel keeps details folded, opens on MODEL_NOT_AVAILABLE, a
         .includes(
           "Chưa mở được cửa sổ chọn thư mục. Bạn có thể gõ đường dẫn trực tiếp.",
         ),
+    );
+  } finally {
+    view.unmount();
+    tauri.cleanup();
+  }
+});
+
+test("ModelsPanel folder chooser uses aria-disabled while picking, keeps focus on cancel, and focuses input on pick", async () => {
+  let pickCalls = 0;
+  let resolvePick;
+  const tauri = installTauri({
+    onInvoke: async (command) => {
+      if (command === "models_status") return twoModels();
+      if (command === "pick_folder") {
+        pickCalls += 1;
+        return new Promise((resolve) => {
+          resolvePick = resolve;
+        });
+      }
+      return null;
+    },
+  });
+  const view = mount(ModelsPanel, {});
+  try {
+    await view.waitFor(() => view.find((n) => n.type === "ul") !== null);
+    findButton(view, "Cách khác và chi tiết").props.onClick();
+    await view.flush();
+
+    const pickBtn = findButton(view, "Chọn thư mục…");
+    pickBtn.focus();
+    pickBtn.props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 1);
+    assert.equal(
+      Boolean(findButton(view, "Chọn thư mục…").props.disabled),
+      false,
+    );
+    assert.equal(
+      findButton(view, "Chọn thư mục…").props["aria-disabled"],
+      true,
+    );
+    assert.equal(globalThis.document.activeElement, pickBtn);
+    // A second click while picking returns early without opening another chooser.
+    findButton(view, "Chọn thư mục…").props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 1);
+
+    // Cancelling leaves focus on the chooser button.
+    resolvePick(null);
+    await view.waitFor(
+      () => !findButton(view, "Chọn thư mục…").props["aria-disabled"],
+    );
+    assert.equal(globalThis.document.activeElement, pickBtn);
+
+    // Picking a folder fills the input and moves focus to it.
+    pickBtn.props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 2);
+    resolvePick("E:\\USB\\CV-Manager-models");
+    await view.waitFor(
+      () =>
+        view.find((n) => n.type === "input")?.props.value ===
+        "E:\\USB\\CV-Manager-models",
+    );
+    assert.equal(
+      globalThis.document.activeElement,
+      view.find((n) => n.type === "input"),
     );
   } finally {
     view.unmount();

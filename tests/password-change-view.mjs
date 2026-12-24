@@ -877,6 +877,9 @@ test("SSR renders PasswordChangeScreen and PasswordChangeDialog with bound label
   );
   assert.match(screenHtml, /<h1\b[^>]*>Đổi mật khẩu<\/h1>/u);
   assert.match(screenHtml, /<h2\b[^>]*>Đặt mật khẩu mới<\/h2>/u);
+  assert.ok(
+    screenHtml.includes("Các lần đăng nhập khác sẽ tự động đăng xuất."),
+  );
   assert.match(
     screenHtml,
     /<button\b[^>]*type="button"[^>]*>Đăng xuất<\/button>/u,
@@ -898,6 +901,11 @@ test("SSR renders PasswordChangeScreen and PasswordChangeDialog with bound label
     const dialogNode = dialogView.find((n) => n.props.role === "dialog");
     assert.ok(dialogNode, "PasswordChangeDialog must render role=dialog");
     assert.equal(dialogNode.props["data-cv-screen"], "");
+    assert.ok(
+      dialogView
+        .text()
+        .includes("Sau khi đổi mật khẩu, các lần đăng nhập khác sẽ đăng xuất."),
+    );
     const dialogInputs = dialogView.findAll((n) => n.type === "input");
     const dialogLabels = dialogView.findAll((n) => n.type === "label");
     assert.equal(dialogInputs.length, 3);

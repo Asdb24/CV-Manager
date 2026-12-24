@@ -115,7 +115,7 @@ export const backupClient = {
   cancel: () => call<null>("backup_cancel"),
   /** Asks the shell to confirm, record the request and close the application. */
   restore: (folder: string) => call<unknown>("backup_restore", { folder }),
-  pickFolder: (title?: string) => pickShellFolder(title),
+  pickFolder: (title: string) => pickShellFolder(title),
   listen: (
     onProgress: (progress: BackupProgress) => void,
     onDone: (done: BackupDone) => void,

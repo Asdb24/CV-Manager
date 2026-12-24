@@ -134,7 +134,7 @@ test("each session says what it is and why it ended", () => {
   });
   assert.equal(
     sessionStateLabel(view("active", null, true)),
-    "Phiên bạn đang dùng",
+    "Lần đăng nhập bạn đang dùng",
   );
   assert.equal(sessionStateLabel(view("active")), "Đang mở");
   assert.equal(sessionStateLabel(view("expired")), "Đã hết hạn");
@@ -158,11 +158,11 @@ test("each session says what it is and why it ended", () => {
     ].map(endReasonLabel),
     [
       "Đăng xuất",
-      "Đã thu hồi",
+      "Quản trị viên đăng xuất",
       "Đặt lại mật khẩu",
       "Đổi mật khẩu",
       "Đổi vai trò hoặc trạng thái",
-      "Thay bằng phiên mới",
+      "Thay bằng lần đăng nhập mới",
       "Khôi phục bản sao lưu",
     ],
   );
@@ -176,15 +176,15 @@ test("each session says what it is and why it ended", () => {
 test("results and refusals are worded for the administrator", () => {
   assert.equal(
     resetDoneText("Nguyễn Lan"),
-    "Đã đặt lại mật khẩu cho Nguyễn Lan. Mọi phiên của người này đã đóng.",
+    "Đã đặt lại mật khẩu cho Nguyễn Lan. Mọi lần đăng nhập của người này đã đăng xuất.",
   );
   assert.equal(
     revokedText(2, "Nguyễn Lan"),
-    "Đã thu hồi 2 phiên của Nguyễn Lan.",
+    "Đã đăng xuất 2 lần đăng nhập của Nguyễn Lan.",
   );
   assert.equal(
     revokedText(0, "Nguyễn Lan"),
-    "Người này không có phiên nào đang mở.",
+    "Người này không có lần đăng nhập nào đang mở.",
   );
   assert.equal(
     staffRefusalText(403, "STAFF_SELF_ACCESS_DENIED", "reset"),
@@ -227,22 +227,32 @@ test("a session list that cannot be read says why", () => {
   for (const status of [null, 500, 503])
     assert.equal(
       sessionsReadProblem(status, null),
-      "Chưa tải được danh sách phiên. Kiểm tra kết nối rồi chọn “Tải lại”.",
+      "Chưa tải được danh sách các lần đăng nhập. Kiểm tra kết nối rồi chọn “Tải lại”.",
     );
   assert.deepEqual(revokeOneText(204), {
-    text: "Đã thu hồi phiên.",
+    text: "Đã đăng xuất.",
     alert: false,
   });
-  assert.equal(revokeOneText(403).text, "Bạn chưa có quyền thu hồi phiên này.");
+  assert.equal(
+    revokeOneText(403).text,
+    "Bạn chưa có quyền đăng xuất lần đăng nhập này.",
+  );
   assert.match(revokeOneText(null).text, /Chưa xác nhận/u);
   assert.match(revokeOneText(503).text, /Chưa xác nhận/u);
-  assert.match(revokeOneText(409).text, /Chưa thu hồi được/u);
+  assert.equal(
+    revokeOneText(409).text,
+    "Chưa đăng xuất được. Chọn “Tải lại” rồi thử lại.",
+  );
   assert.match(REVOKE_ALL_UNCERTAIN, /Thử lại thao tác/u);
+  assert.match(REVOKE_ALL_UNCERTAIN, /đăng xuất/u);
+  assert.doesNotMatch(REVOKE_ALL_UNCERTAIN, /thu hồi/iu);
 });
 
 test("the reset dialog says the user must set a new password on next sign-in", () => {
   const recruiter = resetWarnings("recruiter");
   assert.equal(recruiter.length, 2);
+  assert.match(recruiter[0], /đăng xuất ngay/u);
+  assert.doesNotMatch(recruiter[0], /phiên/iu);
   assert.match(recruiter[1], /bắt buộc phải đặt mật khẩu mới/u);
   const admin = resetWarnings("admin");
   assert.equal(admin.length, 3);
@@ -1143,11 +1153,12 @@ test("Pass1: StaffAccounts preserves open Edit/Reset/Sessions drafts and handles
     const sessionsBtn = view.find(
       (n) =>
         n.type === "button" &&
-        n.props["aria-label"] === "Xem phiên đăng nhập của Nguyễn Lan",
+        n.props["aria-label"] === "Xem các lần đăng nhập của Nguyễn Lan",
     );
+    assert.equal(sessionsBtn.text(), "Các lần đăng nhập");
     sessionsBtn.props.onClick();
     await view.waitFor(() =>
-      view.text().includes("Không có phiên nào đang mở"),
+      view.text().includes("Không có lần đăng nhập nào đang mở"),
     );
     adminRevision = 4;
     assert.equal(session.updateIdentity(ticket, { ...identity }), true);
@@ -1183,6 +1194,8 @@ test("V19: STAFF_LIMIT refusal explains deactivated accounts count toward the li
     409,
     "STAFF_LIMIT",
   );
+  assert.match(message, /của công ty dịch vụ/u);
+  assert.doesNotMatch(message, /của cơ quan/u);
   assert.match(message, /tính cả tài khoản đã ngừng/u);
   assert.match(message, /không xóa tài khoản/u);
   assert.match(message, /dùng lại/u);
@@ -2094,14 +2107,14 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       view.rerender(makeProps(true));
       await view.flush();
       releaseRevoke();
-      await view.waitFor(() => view.text().includes("Đã thu hồi phiên."));
+      await view.waitFor(() => view.text().includes("Đã đăng xuất."));
       await view.flush();
       assert.equal(sessionGetCalls, 1);
 
       // Once blocked clears, SessionsDialog must reload the list and show the revoked state.
       view.rerender(makeProps(false));
       await view.waitFor(() =>
-        view.text().includes("Đã kết thúc · Đã thu hồi"),
+        view.text().includes("Đã kết thúc · Quản trị viên đăng xuất"),
       );
       assert.equal(
         sessionGetCalls,
@@ -2115,11 +2128,33 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
         ),
         null,
       );
-      assert.ok(view.text().includes("Đã thu hồi phiên."));
+      assert.ok(view.text().includes("Đã đăng xuất."));
+      assert.equal(view.text().includes("thu hồi"), false);
     } finally {
       holdRevoke = null;
       releaseRevoke?.();
       view.unmount();
+    }
+
+    // Pending revoke-all and initial loading both use consistent "đăng xuất" / "các lần đăng nhập" copy.
+    const pendingView = mount(SessionsDialog, {
+      ...makeProps(true),
+      command: {
+        editor: { kind: "revoke-all", base: targetStaff },
+        key: "k-pending",
+        scope: "scope",
+        active: true,
+        outcome: null,
+        request: null,
+      },
+    });
+    try {
+      assert.ok(pendingView.text().includes("Đang tải các lần đăng nhập…"));
+      assert.ok(pendingView.text().includes("Đang chờ kết quả đăng xuất"));
+      assert.ok(pendingView.text().includes("Đang đăng xuất…"));
+      assert.equal(pendingView.text().includes("thu hồi"), false);
+    } finally {
+      pendingView.unmount();
     }
 
     // Opening while blocked must defer the read until blocked clears.
@@ -2255,7 +2290,18 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
     onClose: noop,
   });
   try {
+    assert.equal(
+      editView.find((n) => n.type === "form")?.props.noValidate,
+      true,
+    );
     assert.equal(editView.text().includes("Đang sửa phiên bản"), false);
+    assert.ok(
+      editView
+        .text()
+        .includes(
+          "Đổi vai trò hoặc trạng thái sẽ đăng xuất mọi lần đăng nhập của người này; đổi tên hiển thị thì không.",
+        ),
+    );
     assert.ok(
       editView.text().includes("Quyền quản lý được kiểm tra lại khi lưu."),
     );

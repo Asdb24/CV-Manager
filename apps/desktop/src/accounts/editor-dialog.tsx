@@ -69,7 +69,7 @@ export function saveRefusalMessage(
         : status === 403
           ? "Bạn chưa có quyền thực hiện thay đổi này. Kiểm tra lại quyền hoặc liên hệ quản trị viên."
           : code === "STAFF_LIMIT"
-            ? "Đã đạt số tài khoản tối đa của cơ quan (tính cả tài khoản đã ngừng hoạt động; ứng dụng không xóa tài khoản). Bạn có thể dùng lại một tài khoản đã ngừng bằng cách đổi tên hiển thị, đặt lại mật khẩu và kích hoạt lại."
+            ? "Đã đạt số tài khoản tối đa của công ty dịch vụ (tính cả tài khoản đã ngừng hoạt động; ứng dụng không xóa tài khoản). Bạn có thể dùng lại một tài khoản đã ngừng bằng cách đổi tên hiển thị, đặt lại mật khẩu và kích hoạt lại."
             : code === "CONFLICT" && done.kind === "create"
               ? "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác."
               : status === 409
@@ -215,6 +215,7 @@ export function AccountEditorDialog({
       <AccessNotice blocked={blocked} stale={stale} />
       <form
         className="space-y-4"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (!blocked) onSubmit();
@@ -416,8 +417,8 @@ export function AccountEditorDialog({
 
             <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
               <p className="m-0">
-                Đổi vai trò hoặc trạng thái sẽ đóng mọi phiên của người này; đổi
-                tên hiển thị thì không.
+                Đổi vai trò hoặc trạng thái sẽ đăng xuất mọi lần đăng nhập của
+                người này; đổi tên hiển thị thì không.
               </p>
               <p className="m-0">Quyền quản lý được kiểm tra lại khi lưu.</p>
             </div>

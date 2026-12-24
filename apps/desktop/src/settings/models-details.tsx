@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
@@ -22,6 +23,7 @@ export function ModelsDetailsFold({
   scanning,
   picking,
   folder,
+  folderInputRef,
   onFolderChange,
   onPickFolder,
   onImportFolder,
@@ -39,6 +41,7 @@ export function ModelsDetailsFold({
   scanning: boolean;
   picking: boolean;
   folder: string;
+  folderInputRef: RefObject<HTMLInputElement | null>;
   onFolderChange: (value: string) => void;
   onPickFolder: () => void;
   onImportFolder: () => void;
@@ -127,6 +130,7 @@ export function ModelsDetailsFold({
               <Label htmlFor={`${id}-folder`}>Nhập từ thư mục</Label>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <Input
+                  ref={folderInputRef}
                   id={`${id}-folder`}
                   className="flex-1"
                   value={folder}
@@ -140,7 +144,8 @@ export function ModelsDetailsFold({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy || checking || picking}
+                  disabled={busy || checking}
+                  aria-disabled={picking || undefined}
                   onClick={onPickFolder}
                 >
                   Chọn thư mục…

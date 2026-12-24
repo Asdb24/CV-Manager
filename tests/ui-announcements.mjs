@@ -1699,6 +1699,46 @@ test("N6: AnnouncementsWorkspaceView folds Đăng thông báo mới when empty a
     await view.flush();
     assert.equal(toggle()?.props["aria-expanded"], false);
     assert.ok(view.text().includes("Đã đăng thông báo."));
+
+    // Closing the fold while submitting a draft still re-opens it if publishing fails with an error.
+    view.rerender(baseProps);
+    await view.flush();
+    view.rerender({
+      ...baseProps,
+      compose: {
+        title: "Lịch nghỉ lễ",
+        body: "Công ty nghỉ thứ Sáu.",
+        submitting: true,
+        error: "",
+      },
+    });
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], true);
+
+    toggle().props.onClick();
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], false);
+
+    view.rerender({
+      ...baseProps,
+      compose: {
+        title: "Lịch nghỉ lễ",
+        body: "Công ty nghỉ thứ Sáu.",
+        submitting: false,
+        error: "Chưa đăng được thông báo, thử lại.",
+      },
+    });
+    await view.flush();
+    assert.equal(toggle()?.props["aria-expanded"], true);
+    assert.ok(view.text().includes("Chưa đăng được thông báo, thử lại."));
+    assert.equal(
+      view.find((n) => n.type === "input")?.props.value,
+      "Lịch nghỉ lễ",
+    );
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props.value,
+      "Công ty nghỉ thứ Sáu.",
+    );
   } finally {
     view.unmount();
   }

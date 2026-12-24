@@ -328,9 +328,17 @@ fn decode_wide_z(buffer: &[u16]) -> Option<String> {
     Some(String::from_utf16_lossy(&buffer[..len]))
 }
 
+fn resolve_folder_path(ok: bool, buffer: &[u16]) -> Result<String, ()> {
+    if !ok {
+        return Err(());
+    }
+    decode_wide_z(buffer).ok_or(())
+}
+
 /// A native Windows folder chooser, modal to `owner` (a window handle as a number; 0 for none).
-/// Returns the chosen filesystem path, or None when cancelled or not a filesystem folder.
-pub fn pick_folder(owner: isize, title: &str) -> Option<String> {
+/// Returns `Ok(Some(path))` for a chosen filesystem folder, `Ok(None)` when cancelled, and
+/// `Err(())` when the chosen folder's path cannot be read (for example, longer than `MAX_PATH`).
+pub(crate) fn pick_folder(owner: isize, title: &str) -> Result<Option<String>, ()> {
     let title = wide(title);
     // SAFETY: `info` is a plain Win32 structure valid zeroed, `title` stays alive across the
     // call, `owner` is a window handle of this process or 0, and any non-null PIDL returned by
@@ -343,15 +351,12 @@ pub fn pick_folder(owner: isize, title: &str) -> Option<String> {
         info.ulFlags = Shell::BIF_RETURNONLYFSDIRS | Shell::BIF_NEWDIALOGSTYLE;
         let pidl = Shell::SHBrowseForFolderW(&raw mut info);
         if pidl.is_null() {
-            return None;
+            return Ok(None);
         }
         let mut path = [0u16; 1024];
         let ok = Shell::SHGetPathFromIDListW(pidl, path.as_mut_ptr()) != 0;
         CoTaskMemFree(pidl.cast());
-        if !ok {
-            return None;
-        }
-        decode_wide_z(&path)
+        resolve_folder_path(ok, &path).map(Some)
     }
 }
 
@@ -561,5 +566,17 @@ mod tests {
             super::decode_wide_z(&buf),
             Some(r"E:\Sao lưu CV Manager".to_string())
         );
+    }
+
+    #[test]
+    fn resolve_folder_path_separates_failure_from_valid_paths() {
+        let valid = super::wide(r"E:\Sao lưu CV Manager");
+        assert_eq!(
+            super::resolve_folder_path(true, &valid),
+            Ok(r"E:\Sao lưu CV Manager".to_string())
+        );
+        assert_eq!(super::resolve_folder_path(false, &valid), Err(()));
+        assert_eq!(super::resolve_folder_path(false, &[0; 4]), Err(()));
+        assert_eq!(super::resolve_folder_path(true, &[0; 4]), Err(()));
     }
 }

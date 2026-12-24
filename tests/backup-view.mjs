@@ -357,7 +357,10 @@ test("without the desktop shell there is no backup panel", async () => {
   delete globalThis.__TAURI__;
   assert.equal(backupAvailable(), false);
   await assert.rejects(backupClient.status(), /BACKUP_UNAVAILABLE/u);
-  await assert.rejects(backupClient.pickFolder(), /FOLDER_UNAVAILABLE/u);
+  await assert.rejects(
+    backupClient.pickFolder("Chọn thư mục lưu bản sao lưu"),
+    /FOLDER_UNAVAILABLE/u,
+  );
 });
 
 test("the calls and events go through the shell", async () => {
@@ -949,6 +952,214 @@ test("N4: restore fold opens by itself when a check is running", async () => {
       "E:\\KiemTra",
     );
     assert.ok(view.text().includes("Đang kiểm tra mã của từng tệp"));
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("restore fold re-opens when a check finishes with results or an error after being folded", async () => {
+  let resolveInspect;
+  let rejectInspect;
+  let inspectCalls = 0;
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          return {
+            backups: [],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "backup_inspect") {
+          inspectCalls += 1;
+          return new Promise((resolve, reject) => {
+            resolveInspect = resolve;
+            rejectInspect = reject;
+          });
+        }
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await view.flush();
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
+    inputForLabel(view, "Thư mục chứa bản sao lưu").props.onChange({
+      target: { value: "E:\\KiemTra" },
+    });
+    await view.flush();
+
+    buttonNamed(view, "Kiểm tra").props.onClick();
+    await view.waitFor(() => inspectCalls === 1);
+    assert.equal(
+      buttonNamed(view, "Khôi phục từ bản sao lưu…").props["aria-expanded"],
+      true,
+    );
+
+    // Fold while the check is still running.
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
+    assert.equal(
+      buttonNamed(view, "Khôi phục từ bản sao lưu…").props["aria-expanded"],
+      false,
+    );
+
+    // When found backups arrive, the fold re-opens automatically.
+    resolveInspect({
+      backups: [
+        {
+          folder: "E:\\KiemTra\\cv-backup-20261220-100000",
+          created: "2026-12-20T10:00:00Z",
+          compatible: "same",
+        },
+      ],
+    });
+    await view.waitFor(
+      () =>
+        buttonNamed(view, "Khôi phục từ bản sao lưu…").props[
+          "aria-expanded"
+        ] === true,
+    );
+    assert.ok(view.text().includes("E:\\KiemTra\\cv-backup-20261220-100000"));
+
+    // Start another check, fold while running, then fail -> fold re-opens with the error.
+    buttonNamed(view, "Kiểm tra").props.onClick();
+    await view.waitFor(() => inspectCalls === 2);
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
+    assert.equal(
+      buttonNamed(view, "Khôi phục từ bản sao lưu…").props["aria-expanded"],
+      false,
+    );
+    rejectInspect("BACKUP_SOURCE_UNREADABLE");
+    await view.waitFor(
+      () =>
+        buttonNamed(view, "Khôi phục từ bản sao lưu…").props[
+          "aria-expanded"
+        ] === true,
+    );
+    assert.ok(view.text().includes(BACKUP_MESSAGES.BACKUP_SOURCE_UNREADABLE));
+  } finally {
+    view.unmount();
+    delete globalThis.__TAURI__;
+  }
+});
+
+test("folder chooser buttons stay focusable with aria-disabled while picking, keep focus on cancel, and focus the path input on pick", async () => {
+  let pickCalls = 0;
+  let resolvePick;
+  globalThis.__TAURI__ = {
+    core: {
+      invoke: async (command) => {
+        if (command === "backup_status") {
+          return {
+            backups: [],
+            busy: false,
+            progress: null,
+            last: null,
+            checking: null,
+            inspection: null,
+          };
+        }
+        if (command === "pick_folder") {
+          pickCalls += 1;
+          return new Promise((resolve) => {
+            resolvePick = resolve;
+          });
+        }
+        return null;
+      },
+    },
+    event: { listen: async () => () => undefined },
+  };
+  const view = mount(BackupPanel, {});
+  try {
+    await view.flush();
+    // 1. Backup folder chooser button: stays non-disabled with aria-disabled while picking.
+    const backupPickBtn = buttonNamed(view, "Chọn thư mục…");
+    backupPickBtn.focus();
+    backupPickBtn.props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 1);
+    assert.equal(
+      Boolean(buttonNamed(view, "Chọn thư mục…").props.disabled),
+      false,
+    );
+    assert.equal(
+      buttonNamed(view, "Chọn thư mục…").props["aria-disabled"],
+      true,
+    );
+    assert.equal(globalThis.document.activeElement, backupPickBtn);
+    // Re-entering while picking is ignored.
+    buttonNamed(view, "Chọn thư mục…").props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 1);
+
+    // Cancel keeps focus on the button.
+    resolvePick(null);
+    await view.waitFor(
+      () => !buttonNamed(view, "Chọn thư mục…").props["aria-disabled"],
+    );
+    assert.equal(globalThis.document.activeElement, backupPickBtn);
+
+    // Successful pick fills the backup input and moves focus to it.
+    backupPickBtn.props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 2);
+    resolvePick("F:\\Backup-Picked");
+    await view.waitFor(
+      () =>
+        inputForLabel(view, "Thư mục lưu bản sao lưu").props.value ===
+        "F:\\Backup-Picked",
+    );
+    assert.equal(
+      globalThis.document.activeElement,
+      inputForLabel(view, "Thư mục lưu bản sao lưu"),
+    );
+
+    // 2. Restore folder chooser button behaves identically.
+    buttonNamed(view, "Khôi phục từ bản sao lưu…").props.onClick();
+    await view.flush();
+    const restorePickBtn = () =>
+      view.findAll(
+        (node) => node.type === "button" && node.text() === "Chọn thư mục…",
+      )[1];
+    const btn = restorePickBtn();
+    btn.focus();
+    btn.props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 3);
+    assert.equal(Boolean(restorePickBtn().props.disabled), false);
+    assert.equal(restorePickBtn().props["aria-disabled"], true);
+    assert.equal(globalThis.document.activeElement, btn);
+    restorePickBtn().props.onClick();
+    await view.flush();
+    assert.equal(pickCalls, 3);
+
+    resolvePick(null);
+    await view.waitFor(() => !restorePickBtn().props["aria-disabled"]);
+    assert.equal(globalThis.document.activeElement, btn);
+
+    btn.props.onClick();
+    await view.flush();
+    resolvePick("G:\\Restore-Picked");
+    await view.waitFor(
+      () =>
+        inputForLabel(view, "Thư mục chứa bản sao lưu").props.value ===
+        "G:\\Restore-Picked",
+    );
+    assert.equal(
+      globalThis.document.activeElement,
+      inputForLabel(view, "Thư mục chứa bản sao lưu"),
+    );
   } finally {
     view.unmount();
     delete globalThis.__TAURI__;
