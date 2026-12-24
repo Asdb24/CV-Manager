@@ -185,6 +185,7 @@ vụ. Quản trị viên có thêm quyền quản lý tài khoản, chính sách
 | Việc                                                                 | Nhân viên tuyển dụng | Quản trị viên |
 | -------------------------------------------------------------------- | -------------------- | ------------- |
 | Xem, thêm, sửa, lưu trữ, khôi phục công ty, vị trí, JD               | Có                   | Có            |
+| Xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng                 | Không                | Có            |
 | Soạn và duyệt bộ tiêu chí, dùng trợ lý AI soạn bộ tiêu chí           | Có                   | Có            |
 | Thêm, sửa, gỡ ứng viên, rút lại đồng ý, tải CV                       | Có                   | Có            |
 | Tạo hồ sơ ứng tuyển, chuyển giai đoạn                                | Có                   | Có            |
@@ -321,15 +322,19 @@ từng công ty để bạn kiểm tra.
 Khi hai người cùng sửa, ứng dụng hiện khối "Có bản cập nhật mới". Chọn **Tải lại bản mới** để bỏ
 bản đang sửa, hoặc **Áp dụng bản sửa của tôi** để ghi đè bằng toàn bộ nội dung trong biểu mẫu.
 
-### Lưu trữ và khôi phục
+### Lưu trữ, khôi phục và xóa vĩnh viễn
 
-- Không có chức năng xóa công ty, chỉ có lưu trữ.
 - Lưu trữ: trong trang chi tiết, bấm **Lưu trữ công ty**, rồi **Lưu trữ**. Công ty rời danh sách
   đang hoạt động; lịch sử và liên kết được giữ. Thao tác bị từ chối khi công ty còn vị trí đang
   hoạt động. Hãy lưu trữ các vị trí trước.
 - Công ty đã lưu trữ không sửa được và không tạo được vị trí mới.
 - Khôi phục: mở công ty đã lưu trữ, bấm **Khôi phục công ty**, rồi **Xác nhận khôi phục công
   ty**. Các vị trí không được khôi phục theo; bạn khôi phục từng vị trí.
+- Xóa vĩnh viễn (chỉ quản trị viên): mở công ty đang hoạt động hoặc đã lưu trữ chưa từng có vị trí
+  tuyển dụng nào (kể cả vị trí đã lưu trữ), bấm **Xóa vĩnh viễn**, nhập `XÓA` và xác nhận. Thao
+  tác không thể hoàn tác và xóa luôn lịch sử thay đổi của công ty; các bản sao lưu tạo trước khi
+  xóa vẫn còn công ty này. Nếu công ty đã từng có vị trí tuyển dụng, hệ thống từ chối xóa — hãy
+  dùng **Lưu trữ công ty**.
 
 ---
 
@@ -1357,8 +1362,10 @@ việc bạn nên làm.
   hóa. Vô hiệu hóa thêm không giải phóng chỗ. Dùng lại một tài khoản đã vô hiệu hóa: đổi tên hiển
   thị, đặt lại mật khẩu, kích hoạt lại.
 - "Tên đăng nhập đã được dùng. Chọn tên đăng nhập khác." — đổi tên đăng nhập.
-- "Công ty còn vị trí đang hoạt động. Kiểm tra vị trí trước khi lưu trữ." — lưu trữ các vị trí
-  trước.
+- "Công ty còn vị trí đang hoạt động. Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công
+  ty." — lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.
+- "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Hãy lưu trữ
+  công ty." — công ty đã có vị trí thì chỉ lưu trữ được, không xóa vĩnh viễn được.
 - "Cần khôi phục công ty trước khi khôi phục vị trí." — khôi phục công ty trước.
 - "Nhập mã cấu hình chấm điểm dự kiến…" — điền ô **Mã cấu hình chấm điểm dự kiến**.
 - "Tổng trọng số phải đúng 100; hệ thống không tự điều chỉnh." — sửa trọng số.

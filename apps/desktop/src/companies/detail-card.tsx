@@ -3,6 +3,7 @@ import {
   IconBriefcase2,
   IconCheck,
   IconEye,
+  IconTrash,
 } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -10,7 +11,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import type { Company, CompanyOwner } from "@cv/api-client/company";
 import type { PendingCompanyCommand } from "./commands";
 
-export type CompanyActionKind = PendingCompanyCommand["kind"];
+export type CompanyActionKind = PendingCompanyCommand["kind"] | "delete";
 
 export type CompanyActionButtonProps = {
   disabled: boolean;
@@ -23,13 +24,27 @@ export function CompanyDetailCard({
   canWrite = true,
   actionProps,
   onOpen,
+  onDelete,
 }: {
   company: Company;
   owners: CompanyOwner[];
   canWrite?: boolean;
   actionProps: (kind: CompanyActionKind) => CompanyActionButtonProps;
-  onOpen: (kind: CompanyActionKind) => void;
+  onOpen: (kind: PendingCompanyCommand["kind"]) => void;
+  /** Only for someone who may delete a company. */
+  onDelete?: (() => void) | undefined;
 }) {
+  const deleteButton = onDelete && (
+    <Button
+      type="button"
+      variant="destructive"
+      {...actionProps("delete")}
+      onClick={onDelete}
+    >
+      <IconTrash className="size-4" aria-hidden="true" />
+      Xóa vĩnh viễn
+    </Button>
+  );
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere]">
       <article
@@ -120,41 +135,49 @@ export function CompanyDetailCard({
             <p className="m-0">
               Bạn vẫn có thể xem chi tiết nếu có quyền. Lịch sử được giữ nguyên.
             </p>
-            {canWrite && (
-              <div className="mt-3">
-                <Button
-                  variant="default"
-                  {...actionProps("restore")}
-                  onClick={() => {
-                    onOpen("restore");
-                  }}
-                >
-                  Khôi phục công ty
-                </Button>
+            {(canWrite || deleteButton) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                {canWrite && (
+                  <Button
+                    variant="default"
+                    {...actionProps("restore")}
+                    onClick={() => {
+                      onOpen("restore");
+                    }}
+                  >
+                    Khôi phục công ty
+                  </Button>
+                )}
+                {deleteButton}
               </div>
             )}
           </UiStateNotice>
         ) : (
-          canWrite && (
+          (canWrite || deleteButton) && (
             <div className="company-actions flex flex-wrap items-center gap-2.5">
-              <Button
-                variant="default"
-                {...actionProps("edit")}
-                onClick={() => {
-                  onOpen("edit");
-                }}
-              >
-                Sửa công ty
-              </Button>
-              <Button
-                variant="outline"
-                {...actionProps("archive")}
-                onClick={() => {
-                  onOpen("archive");
-                }}
-              >
-                Lưu trữ công ty
-              </Button>
+              {canWrite && (
+                <>
+                  <Button
+                    variant="default"
+                    {...actionProps("edit")}
+                    onClick={() => {
+                      onOpen("edit");
+                    }}
+                  >
+                    Sửa công ty
+                  </Button>
+                  <Button
+                    variant="outline"
+                    {...actionProps("archive")}
+                    onClick={() => {
+                      onOpen("archive");
+                    }}
+                  >
+                    Lưu trữ công ty
+                  </Button>
+                </>
+              )}
+              {deleteButton}
             </div>
           )
         )}

@@ -493,3 +493,171 @@ def test_actual_socket_commit_response_retry_and_logout(
         thread.join(workspace.settings.network.shutdown_timeout_ms / 1000)
         sock.close()
         assert not thread.is_alive()
+
+
+def test_company_delete_recruiter_denied_and_function_privileges(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
+    a = authority
+    password = secrets.token_urlsafe(32)
+    created_user = workspace.client.post(
+        "/staff/v1/users",
+        headers=a.headers(),
+        json={
+            "login_name": "synthetic-delete-recruiter",
+            "password": password,
+            "role": "recruiter",
+        },
+    )
+    assert created_user.status_code == 200, created_user.json().get("code")
+    recruiter = workspace.login("synthetic-delete-recruiter", password)
+    r = RoleAuthority(recruiter["token"], a.tenant, created_user.json()["user_id"])
+    record = create(workspace, a, "SYNTHETIC recruiter cannot delete")
+
+    denied = workspace.client.post(
+        PREFIX + "/" + record["id"] + "/delete",
+        headers=r.headers(),
+        json={"expected_revision": 1},
+    )
+    assert denied.status_code == 403 and denied.json()["code"] == "COMPANY_ACCESS_DENIED"
+    assert workspace.client.get(PREFIX + "/" + record["id"], headers=a.headers()).status_code == 200
+
+    with workspace.connect() as db:
+        rows = db.execute(
+            "SELECT p.proname,p.prosecdef,pg_get_userbyid(p.proowner),p.proconfig,"
+            "has_function_privilege('public',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_runtime',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_public',p.oid,'EXECUTE'),"
+            "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
+            "pg_get_functiondef(p.oid) FROM pg_proc p "
+            "WHERE p.pronamespace='cv'::regnamespace AND p.proname IN "
+            "('company_change_immutable_v1','company_delete_v1') ORDER BY 1"
+        ).fetchall()
+    assert [row[0] for row in rows] == ["company_change_immutable_v1", "company_delete_v1"]
+    for name, definer, owner, config, public, runtime_ok, web, probe, body in rows:
+        assert definer and owner == "cv_guard", name
+        assert config == ["search_path=pg_catalog, cv"], name
+        assert not public and not web and not probe, name
+        assert runtime_ok == (name == "company_delete_v1"), name
+        if name == "company_delete_v1":
+            assert "staff_require_v2('staff.manage')" in body, name
+
+    with workspace.connect("cv_public") as connection:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "SELECT cv.company_delete_v1(%s,%s,%s)",
+                (UUID(record["id"]), 1, uuid4()),
+            )
+        connection.rollback()
+
+
+def test_company_delete_interruption_rolls_back_all_changes(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
+    a = authority
+    record = create(workspace, a, "SYNTHETIC interrupted delete")
+    before = company_snapshot(workspace)
+    with pytest.raises(RuntimeError, match="^SYNTHETIC_INTERRUPT$"):
+        with service(workspace).transaction(a.token) as (tx, _):
+            tx.execute(
+                "SELECT cv.company_delete_v1(%s,%s,%s)",
+                (UUID(record["id"]), 1, uuid4()),
+            )
+            raise RuntimeError("SYNTHETIC_INTERRUPT")
+    assert company_snapshot(workspace) == before
+
+
+def test_company_delete_and_position_creation_serialize_both_orders(
+    workspace: AuthWorkspace, authority: RoleAuthority
+) -> None:
+    a = authority
+    first = create(workspace, a, "SYNTHETIC delete race position first")
+    blocker = workspace.connect()
+    try:
+        blocker.execute("SELECT 1 FROM cv.company WHERE id=%s FOR SHARE", (first["id"],))
+        blocker.execute(
+            "INSERT INTO cv.position(tenant_id,id,company_id,title,revision) "
+            "VALUES(%s,%s,%s,'SYNTHETIC race position',1)",
+            (a.tenant, uuid4(), first["id"]),
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(
+                workspace.client.post,
+                PREFIX + "/" + first["id"] + "/delete",
+                headers=a.headers(),
+                json={"expected_revision": 1},
+            )
+            deadline = time.monotonic() + workspace.configuration.lock_timeout_ms / 1000
+            waited = False
+            while time.monotonic() < deadline:
+                with workspace.connect() as observer:
+                    row = observer.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+                        "AND usename='cv_runtime' AND wait_event_type='Lock'"
+                    ).fetchone()
+                if row and row[0] > 0:
+                    waited = True
+                    break
+                time.sleep(0.01)
+            blocker.commit()
+            response = future.result(timeout=workspace.settings.network.request_timeout_ms / 1000)
+        assert waited
+        assert response.status_code == 409
+        assert response.json()["code"] == "COMPANY_HAS_POSITIONS"
+    finally:
+        blocker.close()
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (first["id"],)
+        ).fetchone() == (1,)
+
+    second = create(workspace, a, "SYNTHETIC delete race delete first")
+    del_conn = workspace.connect("cv_runtime")
+    try:
+        pid_row = del_conn.execute("SELECT pg_backend_pid()").fetchone()
+        assert pid_row is not None
+        del_pid = pid_row[0]
+        del_conn.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, a.token))
+        del_conn.execute("SELECT cv.company_authorize_v2()")
+        deleted_row = del_conn.execute(
+            "SELECT cv.company_delete_v1(%s,%s,%s)",
+            (second["id"], 1, uuid4()),
+        ).fetchone()
+        assert deleted_row is not None
+        assert deleted_row[0] == {"id": second["id"], "replayed": False}
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(
+                workspace.client.post,
+                PREFIX + "/" + second["id"] + "/positions",
+                headers=a.headers(),
+                json={"title": "SYNTHETIC race position"},
+            )
+            deadline = time.monotonic() + workspace.configuration.lock_timeout_ms / 1000
+            waited = False
+            while time.monotonic() < deadline:
+                with workspace.connect() as observer:
+                    row = observer.execute(
+                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+                        "AND usename='cv_runtime' AND pid<>%s AND wait_event_type='Lock'",
+                        (del_pid,),
+                    ).fetchone()
+                if row and row[0] > 0:
+                    waited = True
+                    break
+                time.sleep(0.01)
+            del_conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            del_conn.execute("SELECT cv.auth_validate_transaction()")
+            del_conn.commit()
+            response = future.result(timeout=workspace.settings.network.request_timeout_ms / 1000)
+        assert waited
+        assert response.status_code == 404
+        assert response.json()["code"] == "POSITION_PARENT_NOT_FOUND"
+    finally:
+        del_conn.close()
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (second["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.position WHERE company_id=%s", (second["id"],)
+        ).fetchone() == (0,)

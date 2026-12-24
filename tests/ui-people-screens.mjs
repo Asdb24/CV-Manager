@@ -775,7 +775,41 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     }),
   );
   assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
+  assert.equal(detailHtml.includes("Xóa vĩnh viễn"), false);
   assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
+
+  const adminActiveDetailHtml = render(
+    h(CompanyDetailCard, {
+      company: sampleCompany(),
+      owners: OWNERS,
+      canWrite: true,
+      actionProps: btnProps,
+      onOpen: noop,
+      onDelete: noop,
+    }),
+  );
+  assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn"));
+  assertNoVietnameseInFontMono(
+    adminActiveDetailHtml,
+    "CompanyDetailCard admin active",
+  );
+
+  const adminArchivedDetailHtml = render(
+    h(CompanyDetailCard, {
+      company: sampleCompany({ archived_at: "2026-12-20T09:00:00Z" }),
+      owners: OWNERS,
+      canWrite: true,
+      actionProps: btnProps,
+      onOpen: noop,
+      onDelete: noop,
+    }),
+  );
+  assert.ok(adminArchivedDetailHtml.includes("Khôi phục công ty"));
+  assert.ok(adminArchivedDetailHtml.includes("Xóa vĩnh viễn"));
+  assertNoVietnameseInFontMono(
+    adminArchivedDetailHtml,
+    "CompanyDetailCard admin archived",
+  );
 
   const conflictFormHtml = render(
     h(CompanyForm, {
