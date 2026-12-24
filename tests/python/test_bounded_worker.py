@@ -52,3 +52,28 @@ def test_consumer_survives_failure_and_timeout() -> None:
         await worker.stop()
 
     asyncio.run(scenario())
+
+
+def test_worker_app_closes_database_on_shutdown(monkeypatch: Any) -> None:
+    from pathlib import Path
+
+    from cv_foundation.settings import Component, Profile, load_settings
+    from cv_worker import app as worker_app
+    from fastapi.testclient import TestClient
+
+    closed = False
+
+    class FakeDatabase:
+        def ready(self) -> bool:
+            return False
+
+        def close(self) -> None:
+            nonlocal closed
+            closed = True
+
+    settings = load_settings(Path("infra/config/test.json"), Profile.TEST, Component.WORKER)
+    monkeypatch.setattr(worker_app, "configured_database", lambda _settings: FakeDatabase())
+    with TestClient(worker_app.create_app(settings)) as client:
+        assert client.get("/live").status_code == 200
+        assert not closed
+    assert closed

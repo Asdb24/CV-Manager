@@ -124,6 +124,8 @@ async def pdf_error(_: Request, exc: Exception) -> JSONResponse:
 
 
 def byte_range(value: str, length: int) -> tuple[int, int] | None:
+    if length <= 0:
+        return None
     match = _RANGE.fullmatch(value)
     if match is None:
         return None

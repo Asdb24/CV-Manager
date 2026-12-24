@@ -40,7 +40,8 @@ def _elevated_default(advapi: Any, token: int) -> None:
 
 
 def _user(advapi: Any, kernel: Any, token: int) -> str:
-    user = recovery._first_pointer(recovery._token_information(advapi, token, 1))
+    user_info = recovery._token_information(advapi, token, 1)
+    user = recovery._first_pointer(user_info)
     text = wintypes.LPWSTR()
     assert advapi.ConvertSidToStringSidW(user, ctypes.byref(text))
     try:
@@ -88,3 +89,104 @@ def test_an_elevated_default_access_list_is_completed_before_the_start(
 def test_a_failed_windows_call_names_its_step() -> None:
     error = recovery.LaunchError("CreateProcessAsUserW", 1314)
     assert (error.step, error.code, error.winerror) == ("CreateProcessAsUserW", 1314, 1314)
+
+
+def test_token_default_dacl_buffer_stays_alive_during_acl_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import gc
+    import weakref
+
+    advapi, kernel = recovery.libraries()
+    token = recovery.restricted_token()
+    original_token_info = recovery._token_information
+    dacl_refs: list[weakref.ref[Any]] = []
+    seen_alive: list[bool] = []
+
+    def tracked_token_info(lib: Any, handle: int, kind: int) -> Any:
+        buf = original_token_info(lib, handle, kind)
+        if kind == recovery.TOKEN_DEFAULT_DACL:
+            dacl_refs.append(weakref.ref(buf))
+        return buf
+
+    class AdvapiProxy:
+        def __getattr__(self, name: str) -> Any:
+            target = getattr(advapi, name)
+            if name in {"GetAclInformation", "GetAce"}:
+
+                def wrapped(*args: Any) -> Any:
+                    gc.collect()
+                    alive = dacl_refs[-1]() is not None
+                    seen_alive.append(alive)
+                    if not alive:
+                        raise AssertionError("TOKEN_DEFAULT_DACL buffer freed before ACL read")
+                    return target(*args)
+
+                return wrapped
+            return target
+
+    monkeypatch.setattr(recovery, "_token_information", tracked_token_info)
+    proxy = AdvapiProxy()
+    try:
+        sids = recovery.default_dacl_sids(proxy, kernel, token)
+        assert sids
+        assert seen_alive and all(seen_alive)
+        seen_alive.clear()
+        recovery._add_user_to_default_dacl(proxy, token)
+        assert seen_alive and all(seen_alive)
+    finally:
+        kernel.CloseHandle(token)
+
+
+def test_run_restricted_closes_write_end_when_launch_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    advapi, kernel = recovery.libraries()
+    created_pipe: list[tuple[int, int]] = []
+    closed_handles: list[int] = []
+
+    class AdvapiFailProxy:
+        def __getattr__(self, name: str) -> Any:
+            if name == "CreateProcessAsUserW":
+
+                def fail(*_args: Any) -> int:
+                    ctypes.set_last_error(1314)
+                    return 0
+
+                return fail
+            return getattr(advapi, name)
+
+    class KernelTrackProxy:
+        def __getattr__(self, name: str) -> Any:
+            target = getattr(kernel, name)
+            if name == "CreatePipe":
+
+                def wrapped(read_ref: Any, write_ref: Any, *rest: Any) -> Any:
+                    ok = target(read_ref, write_ref, *rest)
+                    if ok:
+                        created_pipe.append(
+                            (int(read_ref._obj.value or 0), int(write_ref._obj.value or 0))
+                        )
+                    return ok
+
+                return wrapped
+            if name == "CloseHandle":
+
+                def wrapped_close(handle: Any) -> Any:
+                    value = handle.value if isinstance(handle, wintypes.HANDLE) else handle
+                    if value:
+                        closed_handles.append(int(value))
+                    return target(handle)
+
+                return wrapped_close
+            return target
+
+    monkeypatch.setattr(recovery, "libraries", lambda: (AdvapiFailProxy(), KernelTrackProxy()))
+    log = tmp_path / "fail.log"
+    with pytest.raises(recovery.LaunchError) as exc_info:
+        recovery.run_restricted([sys.executable, "-c", CHILD], b"SELECT 1;\n", log, 60)
+    assert exc_info.value.step == "CreateProcessAsUserW"
+    assert len(created_pipe) == 1
+    read_handle, write_handle = created_pipe[0]
+    assert read_handle in closed_handles
+    assert write_handle in closed_handles
