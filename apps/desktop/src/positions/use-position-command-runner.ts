@@ -41,7 +41,6 @@ export function usePositionCommandRunner({
   writeAllowedRef,
   restoredRef,
   onPositionSaved,
-  onCreated,
   onSourceSaved,
   onRubricSaved,
   onClearCommandUi,
@@ -67,7 +66,6 @@ export function usePositionCommandRunner({
   writeAllowedRef: RefObject<boolean>;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
-  onCreated: () => void;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
   onRubricSaved: (rubricId: string, quality: Quality) => void;
   onClearCommandUi: () => void;
@@ -116,9 +114,8 @@ export function usePositionCommandRunner({
             ? { ...snapshot.position, revision: saved.positionRevision }
             : (snapshot?.position ?? null));
         const patch = {
-          position: saved.created ? null : savedPosition,
+          position: savedPosition,
           conflict: false,
-          ...(saved.created ? { title: "" } : {}),
           ...(saved.source
             ? {
                 sourceBase: saved.source.id,
@@ -142,7 +139,6 @@ export function usePositionCommandRunner({
           store.set(scopeKey, { ...snapshot, ...patch });
         }
         onPositionSaved(patch.position);
-        if (saved.created) onCreated();
         if (patch.sourceBase !== undefined && patch.sourceDraft) {
           onSourceSaved(patch.sourceBase, patch.sourceDraft);
         }
@@ -192,7 +188,6 @@ export function usePositionCommandRunner({
       currentSelectedRef,
       map,
       onClearCommandUi,
-      onCreated,
       onPositionSaved,
       onRefresh,
       onRestoreConflict,

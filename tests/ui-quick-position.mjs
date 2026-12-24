@@ -1658,7 +1658,8 @@ test("SSR QuickPositionDialog returns empty markup when closed or missing positi
     recruiterHtml.includes('data-cv-screen=""'),
     'dialog portal content must carry data-cv-screen=""',
   );
-  assert.ok(recruiterHtml.includes("Tạo vị trí nhanh"));
+  assert.ok(recruiterHtml.includes("Tạo vị trí"));
+  assert.equal(recruiterHtml.includes("Tạo vị trí nhanh"), false);
   assert.equal(
     recruiterHtml.includes("Tạo công ty mới"),
     false,
@@ -2117,8 +2118,15 @@ test("SSR quick position: a locked company step neither waits on nor announces t
   assert.ok(dialogHtml.includes("Tiếp tục lưu JD"));
 });
 
-test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2> for read-only users, and quick-position-contents in reference mode (New #5)", () => {
-  // Case A: position.write WITHOUT position.read -> denied notice only, ZERO "Tạo vị trí nhanh" (#11)
+test("SSR PositionWorkspace enforces canRead && canQuickCreate gating and renders the single create trigger", () => {
+  const buttonsOf = (html) =>
+    [
+      ...html.matchAll(
+        /<button\b([^>]*)>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
+      ),
+    ].map((match) => ({ attrs: match[1], label: match[2].trim() }));
+
+  // Case A: position.write WITHOUT position.read -> denied notice only, ZERO "Tạo vị trí" (#11)
   const writeOnly = makeSessionAndAccess(["position.write", "company.write"]);
   const writeOnlyHtml = renderWithUi(
     React.createElement(PositionWorkspace, {
@@ -2126,95 +2134,64 @@ test("SSR PositionWorkspace enforces canRead && canQuickCreate gating, bare <h2>
       access: writeOnly.access,
       companyId: "comp-1",
       archived: false,
-      appearance: "authoring",
     }),
   );
   assert.ok(writeOnlyHtml.includes("Chưa có quyền xem vị trí tuyển dụng"));
   assert.equal(
-    writeOnlyHtml.includes("Tạo vị trí nhanh"),
+    buttonsOf(writeOnlyHtml).some((button) => button.label === "Tạo vị trí"),
     false,
-    "must never render 'Tạo vị trí nhanh' inside denied StateNotice when position.read is missing",
+    "must never render 'Tạo vị trí' inside denied StateNotice when position.read is missing",
   );
+  assert.equal(writeOnlyHtml.includes("Tạo vị trí nhanh"), false);
 
-  // Case B: position.read WITHOUT position.write -> bare <h2> WITHOUT .quick-position-heading (New #5)
+  // Case B: position.read WITHOUT position.write -> no create trigger
   const readOnly = makeSessionAndAccess(["position.read"]);
-  const readOnlyAuthoringHtml = renderWithUi(
+  const readOnlyHtml = renderWithUi(
     React.createElement(PositionWorkspace, {
       session: readOnly.session,
       access: readOnly.access,
       companyId: "comp-1",
       archived: false,
-      appearance: "authoring",
     }),
   );
-  assert.equal(readOnlyAuthoringHtml.includes("Tạo vị trí nhanh"), false);
   assert.equal(
-    readOnlyAuthoringHtml.includes("quick-position-heading"),
+    buttonsOf(readOnlyHtml).some((button) => button.label === "Tạo vị trí"),
     false,
-    "read-only user must render bare <h2> without .quick-position-heading wrapper",
   );
-  assert.match(
-    readOnlyAuthoringHtml,
-    /<h2\b[^>]*>Vị trí và tiêu chí đánh giá<\/h2>/u,
-    "read-only authoring view must preserve <h2> heading",
-  );
-
-  const readOnlyReferenceHtml = renderWithUi(
-    React.createElement(PositionWorkspace, {
-      session: readOnly.session,
-      access: readOnly.access,
-      companyId: "comp-1",
-      archived: false,
-      appearance: "reference",
-    }),
-  );
-  assert.equal(readOnlyReferenceHtml.includes("Tạo vị trí nhanh"), false);
-  assert.equal(readOnlyReferenceHtml.includes("quick-position-heading"), false);
+  assert.equal(readOnlyHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(readOnlyHtml.includes("Tạo vị trí mới"), false);
   assert.ok(
-    readOnlyReferenceHtml.includes('data-cv-screen=""'),
-    'reference mode must mark root with data-cv-screen=""',
+    readOnlyHtml.includes('data-cv-screen=""'),
+    'workspace root must mark data-cv-screen=""',
   );
+  assert.ok(readOnlyHtml.includes('role="region"'));
+  assert.ok(readOnlyHtml.includes('aria-label="Vị trí và tiêu chí đánh giá"'));
 
-  // Case C: non-admin recruiter with position.read + position.write -> renders .quick-position-heading + "Tạo vị trí nhanh"
+  // Case C: non-admin recruiter with position.read + position.write -> single "Tạo vị trí" trigger
   const recruiter = makeSessionAndAccess(
     ["position.read", "position.write"],
     "recruiter",
   );
-  const recruiterAuthoringHtml = renderWithUi(
+  const recruiterHtml = renderWithUi(
     React.createElement(PositionWorkspace, {
       session: recruiter.session,
       access: recruiter.access,
       companyId: "comp-1",
       archived: false,
-      appearance: "authoring",
     }),
   );
   assert.ok(
-    recruiterAuthoringHtml.includes("quick-position-heading"),
-    "recruiter with position.write must render .quick-position-heading wrapper",
+    recruiterHtml.includes('data-cv-screen=""'),
+    'recruiter workspace must mark root with data-cv-screen=""',
   );
-  assert.ok(
-    recruiterAuthoringHtml.includes("Tạo vị trí nhanh"),
-    "non-admin recruiter with position.read + position.write must see 'Tạo vị trí nhanh'",
+  assert.equal(
+    buttonsOf(recruiterHtml).filter((button) => button.label === "Tạo vị trí")
+      .length,
+    1,
+    "workspace must render a single 'Tạo vị trí' trigger when canRead && canQuickCreate",
   );
-
-  const recruiterReferenceHtml = renderWithUi(
-    React.createElement(PositionWorkspace, {
-      session: recruiter.session,
-      access: recruiter.access,
-      companyId: "comp-1",
-      archived: false,
-      appearance: "reference",
-    }),
-  );
-  assert.ok(
-    recruiterReferenceHtml.includes('data-cv-screen=""'),
-    'recruiter reference mode must mark root with data-cv-screen=""',
-  );
-  assert.ok(
-    recruiterReferenceHtml.includes("Tạo vị trí nhanh"),
-    "reference mode empty state must show 'Tạo vị trí nhanh' when canRead && canQuickCreate",
-  );
+  assert.equal(recruiterHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(recruiterHtml.includes("Tạo vị trí mới"), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -2363,25 +2340,22 @@ test("SSR PositionWorkspace mounted again offers the kept quick position progres
     draft: keptDraft("JD giữ lại sau khi rời màn hình."),
   });
 
-  for (const appearance of ["authoring", "reference"]) {
-    const html = renderWithUi(
-      React.createElement(PositionWorkspace, {
-        session,
-        access,
-        companyId: "comp-1",
-        archived: false,
-        appearance,
-      }),
-    );
-    assert.ok(
-      html.includes("Đang giữ tiến trình tạo vị trí nhanh"),
-      `${appearance}: the kept progress is announced on the workspace`,
-    );
-    assert.ok(
-      html.includes("Vị trí đã được tạo nhưng mô tả công việc chưa lưu."),
-    );
-    assert.ok(html.includes("Tiếp tục tạo vị trí nhanh"));
-  }
+  const html = renderWithUi(
+    React.createElement(PositionWorkspace, {
+      session,
+      access,
+      companyId: "comp-1",
+      archived: false,
+    }),
+  );
+  assert.ok(
+    html.includes("Đang giữ tiến trình tạo vị trí"),
+    "the kept progress is announced on the workspace",
+  );
+  assert.ok(
+    html.includes("Vị trí đã được tạo nhưng mô tả công việc chưa lưu."),
+  );
+  assert.ok(html.includes("Tiếp tục tạo vị trí"));
 
   // Another company's workspace shows nothing kept.
   const otherHtml = renderWithUi(
@@ -2390,13 +2364,9 @@ test("SSR PositionWorkspace mounted again offers the kept quick position progres
       access,
       companyId: "comp-2",
       archived: false,
-      appearance: "authoring",
     }),
   );
-  assert.equal(
-    otherHtml.includes("Đang giữ tiến trình tạo vị trí nhanh"),
-    false,
-  );
+  assert.equal(otherHtml.includes("Đang giữ tiến trình tạo vị trí"), false);
 
   // The dialog reopened from what was kept resumes the JD step with its text.
   const kept = keptQuickPositionProgress(session, "comp-1");
@@ -2986,15 +2956,12 @@ test("a run in flight is tracked for the same account and company until it settl
         access,
         companyId,
         archived: false,
-        appearance: "authoring",
       }),
     );
   const html = render("comp-1");
-  assert.ok(
-    html.includes("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời"),
-  );
+  assert.ok(html.includes("Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời"));
   assert.equal(
-    html.includes("Tiếp tục tạo vị trí nhanh"),
+    html.includes("Tiếp tục tạo vị trí"),
     false,
     "what was kept is not offered while the run may still change it",
   );
@@ -3002,8 +2969,8 @@ test("a run in flight is tracked for the same account and company until it settl
     ...html.matchAll(
       /<button\b([^>]*)>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
     ),
-  ].find((match) => match[2] === "Tạo vị trí nhanh");
-  assert.ok(trigger, "the quick position trigger is rendered");
+  ].find((match) => match[2] === "Tạo vị trí");
+  assert.ok(trigger, "the create position trigger is rendered");
   assert.match(trigger[1], /aria-disabled="true"/u);
   assert.equal(
     render("comp-2").includes("vẫn đang chờ máy chủ trả lời"),
@@ -3059,14 +3026,13 @@ test("a run that stopped away from its dialog leaves its reason for the workspac
         access,
         companyId,
         archived: false,
-        appearance: "authoring",
       }),
     );
   const html = render("comp-1");
-  assert.ok(html.includes("Lần tạo vị trí nhanh trước chưa xong"));
+  assert.ok(html.includes("Lần tạo vị trí trước chưa xong"));
   assert.ok(html.includes("Máy chủ tạm thời không phản hồi."));
   assert.ok(html.includes("Nội dung đã gửi vẫn được giữ."));
-  assert.ok(html.includes("Thử lại tạo vị trí nhanh"));
+  assert.ok(html.includes("Thử lại tạo vị trí"));
   assert.equal(render("comp-2").includes("chưa xong"), false);
 
   // A new run replaces what the last one left.

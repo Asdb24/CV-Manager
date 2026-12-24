@@ -65,11 +65,11 @@ export function PositionQuickProgressNotice({
       <UiStateNotice
         kind="info"
         className="my-0"
-        title="Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời"
+        title="Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí nhanh tạm khóa đến lúc đó
-          để không tạo trùng.
+          Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí tạm khóa đến lúc đó để
+          không tạo trùng.
         </p>
       </UiStateNotice>
     );
@@ -80,7 +80,7 @@ export function PositionQuickProgressNotice({
       <UiStateNotice
         kind="error"
         className="my-0"
-        title="Lần tạo vị trí nhanh trước chưa xong"
+        title="Lần tạo vị trí trước chưa xong"
       >
         <p className="m-0 text-sm text-muted-foreground">{quickRunFailure}</p>
         <p className="mt-1 mb-0 text-sm text-muted-foreground">
@@ -89,9 +89,9 @@ export function PositionQuickProgressNotice({
             : checkpoint.companyId !== null
               ? "Công ty đã được tạo nhưng vị trí chưa được tạo. "
               : ""}
-          Nội dung đã gửi vẫn được giữ. Để thử lại, mở Tạo vị trí nhanh và gửi
-          đúng nội dung đó: máy chủ có thể đã nhận lần trước, sửa nội dung có
-          thể tạo trùng.
+          Nội dung đã gửi vẫn được giữ. Để thử lại, mở Tạo vị trí và gửi đúng
+          nội dung đó: máy chủ có thể đã nhận lần trước, sửa nội dung có thể tạo
+          trùng.
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <Button
@@ -100,7 +100,7 @@ export function PositionQuickProgressNotice({
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
-            Thử lại tạo vị trí nhanh
+            Thử lại tạo vị trí
           </Button>
         </div>
       </UiStateNotice>
@@ -113,7 +113,7 @@ export function PositionQuickProgressNotice({
         kind="info"
         live={false}
         className="my-0"
-        title="Đang giữ tiến trình tạo vị trí nhanh"
+        title="Đang giữ tiến trình tạo vị trí"
       >
         <p className="m-0 text-sm text-muted-foreground">
           {checkpoint.positionId !== null
@@ -128,7 +128,7 @@ export function PositionQuickProgressNotice({
             aria-disabled={busy || uncertain || undefined}
             onClick={onOpenQuickCreate}
           >
-            Tiếp tục tạo vị trí nhanh
+            Tiếp tục tạo vị trí
           </Button>
         </div>
       </UiStateNotice>
@@ -140,7 +140,7 @@ export function PositionQuickProgressNotice({
       <UiStateNotice
         kind="info"
         className="my-0"
-        title="Đã bỏ tiến trình tạo vị trí nhanh"
+        title="Đã bỏ tiến trình tạo vị trí"
       >
         <p className="m-0 text-sm text-muted-foreground">
           {droppedQuickProgress}

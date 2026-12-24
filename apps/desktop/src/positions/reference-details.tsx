@@ -2,7 +2,6 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   IconArchive,
   IconEdit,
-  IconPlus,
   IconRefresh,
   IconRestore,
   IconSearch,
@@ -42,9 +41,6 @@ export type LivePositionDetailsProps = {
   disabled: boolean;
   canWrite?: boolean;
   companyArchived?: boolean;
-  canCreate: boolean;
-  manualCreateOpen?: boolean;
-  manualCreatePanel?: ReactNode;
   dirty?: boolean;
   jdPanel?: ReactNode;
   sourcesPanel?: ReactNode;
@@ -57,7 +53,6 @@ export type LivePositionDetailsProps = {
   hasPreviousPage: boolean;
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
-  onCreate: () => void;
   onRefresh: () => void;
   onRename?: () => void;
   onArchive?: () => void;
@@ -88,9 +83,6 @@ export function LivePositionDetails({
   disabled,
   canWrite = false,
   companyArchived = false,
-  canCreate,
-  manualCreateOpen = false,
-  manualCreatePanel,
   dirty = false,
   jdPanel,
   sourcesPanel,
@@ -103,7 +95,6 @@ export function LivePositionDetails({
   hasPreviousPage,
   includeArchived,
   onArchived,
-  onCreate,
   onRefresh,
   onRename,
   onArchive,
@@ -225,17 +216,6 @@ export function LivePositionDetails({
             </form>
 
             <div className="flex flex-wrap items-center gap-2">
-              {canCreate && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={disabled || loading}
-                  onClick={onCreate}
-                >
-                  <IconPlus className="size-4" aria-hidden="true" />
-                  Tạo vị trí mới
-                </Button>
-              )}
               <Button
                 type="button"
                 variant="outline"
@@ -279,8 +259,6 @@ export function LivePositionDetails({
           </div>
         </CardContent>
       </Card>
-
-      {manualCreateOpen && manualCreatePanel}
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <PositionMasterList
@@ -622,7 +600,7 @@ export function LivePositionDetails({
                   ? "Đang tải chi tiết cho vị trí bạn đã chọn."
                   : selected
                     ? "Chọn lại vị trí trong danh sách để tải chi tiết. Nếu vẫn lỗi, kiểm tra kết nối và đăng nhập lại."
-                    : "Chọn một vị trí trong danh sách bên trái, hoặc tạo vị trí mới bằng nút Tạo vị trí nhanh ở đầu trang."}
+                    : "Chọn một vị trí trong danh sách bên trái, hoặc bấm Tạo vị trí."}
               </p>
             </section>
           </Card>

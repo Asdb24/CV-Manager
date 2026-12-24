@@ -617,20 +617,19 @@ test("case 1: permissions gating, empty search disables submit, pagination loads
   const { errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write"],
-    appearance: "reference",
     role: "recruiter",
   });
   expect(existsSync(path.join(out, "fixture.js"))).toBe(true);
 
   // Non-admin recruiter with position.write ONLY opens dialog and does NOT see "Tạo công ty mới"
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await expect(trigger).toBeVisible();
   await trigger.click();
 
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Tạo công ty mới", exact: true }),
@@ -696,13 +695,13 @@ test("case 1: permissions gating, empty search disables submit, pagination loads
   await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Read-only user (position.read only) does NOT see "Tạo vị trí nhanh" and renders bare <h2>
+  // Read-only user (position.read only) does NOT see "Tạo vị trí"
   await page.evaluate(() => {
     window.quickPositionProbe.setPermissions(["position.read"]);
   });
   await expect(trigger).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Tạo vị trí nhanh", exact: true }),
+    page.getByRole("button", { name: "Tạo vị trí", exact: true }),
   ).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -714,14 +713,11 @@ test("case 2: 3-step create company + position + approved JD verifies payloads, 
   const { backend, errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write", "company.write"],
-    appearance: "reference",
     role: "recruiter",
   });
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
 
   await dialog
@@ -800,7 +796,6 @@ test("case 3: JD 503 retry reuses identical Idempotency-Key without duplicate co
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write", "company.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -818,10 +813,8 @@ test("case 3: JD 503 retry reuses identical Idempotency-Key without duplicate co
     },
   );
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await dialog
     .getByRole("button", { name: "Tạo công ty mới", exact: true })
     .click();
@@ -934,7 +927,6 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -950,14 +942,14 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
 
   // Part A: Closing dialog with Escape restores focus to trigger
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await expect(trigger).toBeVisible();
   await trigger.focus();
   await trigger.click();
 
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -1037,17 +1029,21 @@ test("new #1: declining confirm on same-company quick-create preserves dirty dra
   const { errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write"],
-    appearance: "authoring",
     role: "recruiter",
   });
 
-  // Make the workspace dirty by typing an unsaved title in the authoring creation form
-  const draftTitleInput = page.getByRole("textbox", {
-    name: "Tên vị trí mới",
+  // Make the workspace dirty by typing an unsaved JD draft on a selected position
+  await page.getByRole("button", { name: /Vị trí hiện có Alpha/u }).click();
+  await expect(
+    page
+      .getByRole("article")
+      .getByRole("heading", { name: "Vị trí hiện có Alpha", exact: true }),
+  ).toBeVisible();
+  const draftJdInput = page.getByRole("textbox", {
+    name: "Nội dung JD",
     exact: true,
   });
-  await expect(draftTitleInput).toBeVisible();
-  await draftTitleInput.fill("Bản nháp tiêu đề chưa lưu");
+  await draftJdInput.fill("Bản nháp JD chưa lưu");
 
   const confirmMessages: string[] = [];
   let acceptConfirm = false;
@@ -1060,11 +1056,9 @@ test("new #1: declining confirm on same-company quick-create preserves dirty dra
     }
   });
 
-  // Quick-create a new position in the SAME company (comp-alpha)
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  // Create a new position in the SAME company (comp-alpha)
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
@@ -1075,21 +1069,23 @@ test("new #1: declining confirm on same-company quick-create preserves dirty dra
   // User declined window.confirm -> unsaved draft stays intact and "Mở vị trí vừa tạo" appears
   expect(confirmMessages).toHaveLength(1);
   expect(confirmMessages[0]).toContain("chưa lưu");
-  await expect(draftTitleInput).toHaveValue("Bản nháp tiêu đề chưa lưu");
+  await expect(draftJdInput).toHaveValue("Bản nháp JD chưa lưu");
   const openCreatedButton = page.getByRole("button", {
     name: "Mở vị trí vừa tạo",
     exact: true,
   });
   await expect(openCreatedButton).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Vị trí mới cùng công ty", exact: true }),
+    page.getByRole("button", { name: /Vị trí mới cùng công ty/u }),
   ).toBeVisible();
 
   // When user is ready and accepts confirm, clicking "Mở vị trí vừa tạo" switches cleanly
   acceptConfirm = true;
   await openCreatedButton.click();
   await expect(
-    page.getByRole("heading", { name: "Vị trí mới cùng công ty", exact: true }),
+    page
+      .getByRole("article")
+      .getByRole("heading", { name: "Vị trí mới cùng công ty", exact: true }),
   ).toBeVisible();
   await expect(openCreatedButton).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -1102,16 +1098,15 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
   const { errors } = await mountWorkspace(page, {
     companyId: "comp-beta",
     permissions: ["position.read", "position.write"],
-    appearance: "authoring",
     role: "recruiter",
   });
 
   // Seed a genuine dirty draft in draftStore for comp-beta by selecting pos-beta-1 and editing JD content
   await page
-    .getByRole("button", { name: "Vị trí hiện có Công ty Beta", exact: true })
+    .getByRole("button", { name: /Vị trí hiện có Công ty Beta/u })
     .click();
   await expect(
-    page.getByRole("heading", {
+    page.getByRole("article").getByRole("heading", {
       name: "Vị trí hiện có Công ty Beta",
       exact: true,
     }),
@@ -1124,18 +1119,16 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
 
   // Navigate away to comp-alpha (unmounting comp-beta while draftStore retains comp-beta's dirty draft)
   await page.evaluate(() => {
-    window.quickPositionProbe.navigate("#companies/comp-alpha");
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
-  await expect(page).toHaveURL(/#companies\/comp-alpha$/u);
+  await expect(page).toHaveURL(/#positions\/comp-alpha$/u);
   await expect(
-    page.getByRole("button", { name: "Vị trí hiện có Alpha", exact: true }),
+    page.getByRole("button", { name: /Vị trí hiện có Alpha/u }),
   ).toBeVisible();
 
-  // From comp-alpha, quick-create a position targeting comp-beta
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  // From comp-alpha, create a position targeting comp-beta
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
   await pickCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
@@ -1154,9 +1147,9 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
   await expect(dialog).toHaveCount(0);
 
   // Remounted comp-beta preserves pos-beta-1 selection & dirty JD draft instead of overwriting or attaching to new position
-  await expect(page).toHaveURL(/#companies\/comp-beta$/u);
+  await expect(page).toHaveURL(/#positions\/comp-beta$/u);
   await expect(
-    page.getByRole("heading", {
+    page.getByRole("article").getByRole("heading", {
       name: "Vị trí hiện có Công ty Beta",
       exact: true,
     }),
@@ -1177,7 +1170,7 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
   });
   await openCreatedButton.click();
   await expect(
-    page.getByRole("heading", {
+    page.getByRole("article").getByRole("heading", {
       name: "Vị trí mới gửi sang Beta",
       exact: true,
     }),
@@ -1185,9 +1178,10 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
   await expect(
     page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
   ).toHaveValue("");
+  await expect(currentJd(page)).toHaveText("JD mới gửi sang Công ty Beta.");
   await page.getByText("JD đã lưu và lịch sử", { exact: true }).click();
   await expect(
-    page.getByText("JD mới gửi sang Công ty Beta.", { exact: true }),
+    page.getByText("JD mới gửi sang Công ty Beta.", { exact: true }).first(),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1203,7 +1197,6 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
     {
       companyId: "comp-beta",
       permissions: ["position.read", "position.write"],
-      appearance: "authoring",
       role: "recruiter",
     },
     {
@@ -1223,9 +1216,9 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
 
   // Archive pos-beta-1; the 503 leaves the command unconfirmed (uncertain).
   await page
-    .getByRole("button", { name: "Vị trí hiện có Công ty Beta", exact: true })
+    .getByRole("button", { name: /Vị trí hiện có Công ty Beta/u })
     .click();
-  const currentHeading = page.getByRole("heading", {
+  const currentHeading = page.getByRole("article").getByRole("heading", {
     name: "Vị trí hiện có Công ty Beta",
     exact: true,
   });
@@ -1233,29 +1226,37 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
   await page
     .getByRole("button", { name: "Lưu trữ vị trí", exact: true })
     .click();
-  await page
+  const archiveDialog = page.getByRole("dialog", {
+    name: "Lưu trữ vị trí",
+    exact: true,
+  });
+  await archiveDialog
     .getByRole("button", { name: "Xác nhận lưu trữ vị trí", exact: true })
     .click();
   await expect(
-    page.getByText("Máy chủ chưa xác nhận lưu trữ vị trí.", { exact: true }),
+    archiveDialog.getByText("Máy chủ chưa xác nhận lưu trữ vị trí.", {
+      exact: true,
+    }),
   ).toBeVisible();
+  await archiveDialog
+    .getByRole("button", { name: "Giữ vị trí hoạt động", exact: true })
+    .click();
+  await expect(archiveDialog).toHaveCount(0);
   const recheck = page.getByRole("button", {
     name: "Kiểm tra lại thao tác",
     exact: true,
   });
   await expect(recheck).toBeVisible();
 
-  // Leave for comp-alpha and quick-create a position in comp-beta from there.
+  // Leave for comp-alpha and create a position in comp-beta from there.
   await page.evaluate(() => {
-    window.quickPositionProbe.navigate("#companies/comp-alpha");
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
   await expect(
-    page.getByRole("button", { name: "Vị trí hiện có Alpha", exact: true }),
+    page.getByRole("button", { name: /Vị trí hiện có Alpha/u }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await pickCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
     "comp-beta",
@@ -1267,7 +1268,7 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
   await expect(dialog).toHaveCount(0);
 
   // Back in comp-beta the pending archive still owns the selection.
-  await expect(page).toHaveURL(/#companies\/comp-beta$/u);
+  await expect(page).toHaveURL(/#positions\/comp-beta$/u);
   await expect(currentHeading).toBeVisible();
   await expect(recheck).toBeVisible();
   const openCreated = page.getByRole("button", {
@@ -1293,7 +1294,7 @@ test("handoff waits while an archive on the selected position is unconfirmed", a
   await expect(openCreated).not.toHaveAttribute("aria-disabled", "true");
   await openCreated.click();
   await expect(
-    page.getByRole("heading", {
+    page.getByRole("article").getByRole("heading", {
       name: "Vị trí chờ thao tác Beta",
       exact: true,
     }),
@@ -1320,7 +1321,6 @@ test("locked company step skips the company list and keeps submit available", as
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -1353,11 +1353,11 @@ test("locked company step skips the company list and keeps submit available", as
     ).length;
 
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
     "comp-alpha",
@@ -1414,33 +1414,30 @@ test("locked company step skips the company list and keeps submit available", as
 test("a save in flight disables the deferred open without the confirmation hint", async ({
   page,
 }) => {
-  let positionPosts = 0;
+  let jdPosts = 0;
   const gate = {
     release: () => {
-      /* populated when the held POST /positions starts */
+      /* populated when the held POST /jd-versions starts */
     },
   };
   let heldPostStarted: (() => void) | null = null;
   const heldPostInFlight = new Promise<void>((resolve) => {
     heldPostStarted = resolve;
   });
-  const { errors } = await mountWorkspace(
+  const { backend, errors } = await mountWorkspace(
     page,
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "authoring",
       role: "recruiter",
     },
     {
-      onCreatePosition: async (_route, _request, proceed) => {
-        positionPosts += 1;
-        if (positionPosts === 2) {
-          heldPostStarted?.();
-          await new Promise<void>((resolve) => {
-            gate.release = resolve;
-          });
-        }
+      onCreateJd: async (_route, _request, proceed) => {
+        jdPosts += 1;
+        heldPostStarted?.();
+        await new Promise<void>((resolve) => {
+          gate.release = resolve;
+        });
         await proceed();
       },
     },
@@ -1449,15 +1446,20 @@ test("a save in flight disables the deferred open without the confirmation hint"
     await browserDialog.dismiss();
   });
 
-  const draftTitleInput = page.getByRole("textbox", {
-    name: "Tên vị trí mới",
-    exact: true,
-  });
-  await draftTitleInput.fill("Bản nháp đang lưu");
+  await page.getByRole("button", { name: /Vị trí hiện có Alpha/u }).click();
+  await expect(
+    page
+      .getByRole("article")
+      .getByRole("heading", { name: "Vị trí hiện có Alpha", exact: true }),
+  ).toBeVisible();
   await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+    .getByRole("textbox", { name: "Nội dung JD", exact: true })
+    .fill("Bản nháp JD đang lưu");
+  await page
+    .getByRole("textbox", { name: "Nguồn JD", exact: true })
+    .fill("Nhân viên nhập");
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí chờ bản nháp lưu");
@@ -1475,8 +1477,8 @@ test("a save in flight disables the deferred open without the confirmation hint"
   await expect(openCreated).not.toHaveAttribute("aria-disabled", "true");
   await expect(pendingHint).toHaveCount(0);
 
-  // Save the draft; while its POST is held the workspace is busy.
-  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  // Save the JD draft; while its POST is held the workspace is busy.
+  await page.getByRole("button", { name: "Lưu nháp JD", exact: true }).click();
   await heldPostInFlight;
   await expect(openCreated).toHaveAttribute("aria-disabled", "true");
   await expect(pendingHint).toHaveCount(0);
@@ -1485,7 +1487,14 @@ test("a save in flight disables the deferred open without the confirmation hint"
   gate.release();
   await expect(openCreated).not.toHaveAttribute("aria-disabled", "true");
   await expect(pendingHint).toHaveCount(0);
-  expect(positionPosts).toBe(2);
+  expect(jdPosts).toBe(1);
+  expect(
+    backend.seen.filter(
+      (req) =>
+        req.method === "POST" &&
+        /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
+    ),
+  ).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
@@ -1501,7 +1510,6 @@ test("starting over from a locked checkpoint reloads the company list once and k
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -1524,11 +1532,11 @@ test("starting over from a locked checkpoint reloads the company list once and k
     ).length;
 
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   const companySelect = dialog.getByRole("combobox", {
     name: "Công ty khách hàng",
     exact: true,
@@ -1571,7 +1579,7 @@ test("starting over from a locked checkpoint reloads the company list once and k
   await page.keyboard.press("Enter");
 
   await expect(
-    dialog.getByRole("heading", { name: "Tạo vị trí nhanh", exact: true }),
+    dialog.getByRole("heading", { name: "Tạo vị trí", exact: true }),
   ).toBeFocused();
   await expect(startOver).toHaveCount(0);
   await expectCompany(companySelect, "comp-alpha");
@@ -1598,7 +1606,6 @@ test("kept progress survives leaving the company and resumes with the same keys 
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -1617,11 +1624,11 @@ test("kept progress survives leaving the company and resumes with the same keys 
   );
   const jdText = "JD giữ lại khi rời sang công ty khác.";
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
     "comp-alpha",
@@ -1646,7 +1653,7 @@ test("kept progress survives leaving the company and resumes with the same keys 
     .getByRole("button", { name: "Vẫn đóng và giữ tiến trình", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
-  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí nhanh", {
+  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí", {
     exact: true,
   });
   await expect(keptNotice).toBeVisible();
@@ -1665,7 +1672,7 @@ test("kept progress survives leaving the company and resumes with the same keys 
   await expect(keptNotice).toBeVisible();
 
   await page
-    .getByRole("button", { name: "Tiếp tục tạo vị trí nhanh", exact: true })
+    .getByRole("button", { name: "Tiếp tục tạo vị trí", exact: true })
     .click();
   await expect(dialog).toBeVisible();
   await expect(
@@ -1715,7 +1722,6 @@ test("a failed company list blocks only choosing an existing company, with a ret
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write", "company.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -1736,10 +1742,10 @@ test("a failed company list blocks only choosing an existing company, with a ret
       (req) => req.method === "GET" && req.pathname === "/staff/v1/companies",
     ).length;
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   const companyName = dialog.getByRole("textbox", {
     name: "Tên công ty",
     exact: true,
@@ -1857,7 +1863,6 @@ test("resuming from the kept-progress notice returns focus, and a stale JD step 
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "authoring",
       role: "recruiter",
     },
     {
@@ -1879,14 +1884,14 @@ test("resuming from the kept-progress notice returns focus, and a stale JD step 
     },
   );
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   const resume = page.getByRole("button", {
-    name: "Tiếp tục tạo vị trí nhanh",
+    name: "Tiếp tục tạo vị trí",
     exact: true,
   });
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   const keepAndClose = async () => {
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
     await dialog
@@ -1971,7 +1976,6 @@ test("kept progress is dropped once its position is archived in the workspace", 
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "authoring",
       role: "recruiter",
     },
     {
@@ -1983,17 +1987,15 @@ test("kept progress is dropped once its position is archived in the workspace", 
       },
     },
   );
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí nhanh", {
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
+  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí", {
     exact: true,
   });
-  const droppedNotice = page.getByText("Đã bỏ tiến trình tạo vị trí nhanh", {
+  const droppedNotice = page.getByText("Đã bỏ tiến trình tạo vị trí", {
     exact: true,
   });
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí lưu trữ ngay");
@@ -2016,16 +2018,17 @@ test("kept progress is dropped once its position is archived in the workspace", 
   await expect(keptNotice).toBeVisible();
 
   // Archive the created position from the list.
-  await page
-    .getByRole("button", { name: "Vị trí lưu trữ ngay", exact: true })
-    .click();
+  await page.getByRole("button", { name: /Vị trí lưu trữ ngay/u }).click();
   await expect(
-    page.getByRole("heading", { name: "Vị trí lưu trữ ngay", exact: true }),
+    page
+      .getByRole("article")
+      .getByRole("heading", { name: "Vị trí lưu trữ ngay", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Lưu trữ vị trí", exact: true })
     .click();
   await page
+    .getByRole("dialog", { name: "Lưu trữ vị trí", exact: true })
     .getByRole("button", { name: "Xác nhận lưu trữ vị trí", exact: true })
     .click();
   await expect(keptNotice).toHaveCount(0);
@@ -2036,13 +2039,10 @@ test("kept progress is dropped once its position is archived in the workspace", 
 
   // Leaving and coming back does not bring it back.
   await page.evaluate(() => {
-    window.quickPositionProbe.navigate("#companies/comp-beta");
+    window.quickPositionProbe.navigate("#positions/comp-beta");
   });
   await expect(
-    page.getByRole("button", {
-      name: "Vị trí hiện có Công ty Beta",
-      exact: true,
-    }),
+    page.getByRole("button", { name: /Vị trí hiện có Công ty Beta/u }),
   ).toBeVisible();
   const alphaListReads = () =>
     backend.seen.filter(
@@ -2052,13 +2052,11 @@ test("kept progress is dropped once its position is archived in the workspace", 
     ).length;
   const readsBeforeReturn = alphaListReads();
   await page.evaluate(() => {
-    window.quickPositionProbe.navigate("#companies/comp-alpha");
+    window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
   await expect.poll(alphaListReads).toBeGreaterThan(readsBeforeReturn);
   await expect(keptNotice).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(
     dialog.getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true }),
   ).toHaveValue("");
@@ -2082,7 +2080,6 @@ test("kept progress after only the company step resumes without a second company
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write", "company.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2099,14 +2096,12 @@ test("kept progress after only the company step resumes without a second company
       },
     },
   );
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
-  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí nhanh", {
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
+  const keptNotice = page.getByText("Đang giữ tiến trình tạo vị trí", {
     exact: true,
   });
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Tạo công ty mới", exact: true })
     .click();
@@ -2146,7 +2141,7 @@ test("kept progress after only the company step resumes without a second company
   await expect(keptNotice).toBeVisible();
 
   await page
-    .getByRole("button", { name: "Tiếp tục tạo vị trí nhanh", exact: true })
+    .getByRole("button", { name: "Tiếp tục tạo vị trí", exact: true })
     .click();
   await expect(dialog.getByText("Công ty Giữ Bước Đầu").first()).toBeVisible();
   await expect(
@@ -2181,10 +2176,8 @@ async function chooseGammaAndClose(
   page: Page,
   beforeClose?: (dialog: Locator) => Promise<void>,
 ) {
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expect(dialog).toBeVisible();
   const companySelect = dialog.getByRole("combobox", {
     name: "Công ty khách hàng",
@@ -2212,7 +2205,6 @@ test("a reopened draft keeps the company chosen through search beyond page one",
   const { backend, errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write"],
-    appearance: "reference",
     role: "recruiter",
   });
   const dialog = await chooseGammaAndClose(page);
@@ -2224,9 +2216,7 @@ test("a reopened draft keeps the company chosen through search beyond page one",
     ).length;
   const readsBefore = gammaReads();
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(dialog).toBeVisible();
   const companySelect = dialog.getByRole("combobox", {
     name: "Công ty khách hàng",
@@ -2263,7 +2253,6 @@ for (const gone of ["not-found", "archived"] as const) {
       {
         companyId: "comp-alpha",
         permissions: ["position.read", "position.write"],
-        appearance: "reference",
         role: "recruiter",
       },
       {
@@ -2293,9 +2282,7 @@ for (const gone of ["not-found", "archived"] as const) {
     const dialog = await chooseGammaAndClose(page);
     gammaGone = true;
 
-    await page
-      .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
     await expect(dialog).toBeVisible();
     const companySelect = dialog.getByRole("combobox", {
       name: "Công ty khách hàng",
@@ -2381,7 +2368,6 @@ test("a gone company stays to be chosen again on every later reopen", async ({
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2404,7 +2390,7 @@ test("a gone company stays to be chosen again on every later reopen", async ({
       (req) => req.method === "GET" && req.pathname === GAMMA_PATH,
     ).length;
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   const companySelect = dialog.getByRole("combobox", {
@@ -2454,7 +2440,6 @@ test("a saved company that fails to load offers a retry, then is kept", async ({
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2474,9 +2459,7 @@ test("a saved company that fails to load offers a retry, then is kept", async ({
   const dialog = await chooseGammaAndClose(page);
   gammaFailures = 1;
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(dialog).toBeVisible();
   const retry = dialog.getByRole("button", {
     name: "Thử lại tải công ty",
@@ -2520,7 +2503,6 @@ for (const outcome of ["found", "gone"] as const) {
       {
         companyId: "comp-alpha",
         permissions: ["position.read", "position.write"],
-        appearance: "reference",
         role: "recruiter",
       },
       {
@@ -2554,9 +2536,7 @@ for (const outcome of ["found", "gone"] as const) {
     const dialog = await chooseGammaAndClose(page);
     gammaStep = "fail";
 
-    await page
-      .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
     const retry = dialog.getByRole("button", {
       name: "Thử lại tải công ty",
       exact: true,
@@ -2600,7 +2580,6 @@ test("a draft left on a new company still returns to the company chosen through 
   const { backend, errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write", "company.write"],
-    appearance: "reference",
     role: "recruiter",
   });
   const dialog = await chooseGammaAndClose(page, async (open) => {
@@ -2617,9 +2596,7 @@ test("a draft left on a new company still returns to the company chosen through 
     ).length;
   const readsBefore = gammaReads();
 
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(
     dialog.getByRole("textbox", { name: "Tên công ty", exact: true }),
   ).toBeVisible();
@@ -2683,10 +2660,8 @@ async function openAlphaAfterBeta(page: Page) {
   await page.evaluate(() => {
     window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await expectCompany(
     dialog.getByRole("combobox", { name: "Công ty khách hàng", exact: true }),
     "comp-alpha",
@@ -2711,7 +2686,6 @@ test("leaving by Back while the position is sent keeps the finished step, and co
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2775,7 +2749,7 @@ test("leaving by Back while the position is sent keeps the finished step, and co
   });
   // The JD step failed while away: the reason is shown with what was kept.
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+    page.getByText("Lần tạo vị trí trước chưa xong", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Máy chủ tạm thời quá tải khi lưu JD.", { exact: true }),
@@ -2786,7 +2760,7 @@ test("leaving by Back while the position is sent keeps the finished step, and co
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .getByRole("button", { name: "Thử lại tạo vị trí", exact: true })
     .click();
   await expect(dialog).toBeVisible();
   // The created position is locked: its title cannot be edited and resent.
@@ -2806,7 +2780,7 @@ test("leaving by Back while the position is sent keeps the finished step, and co
     .click();
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+    page.getByText("Đang giữ tiến trình tạo vị trí", { exact: true }),
   ).toHaveCount(0);
 
   expect(positionPosts()).toHaveLength(1);
@@ -2830,7 +2804,6 @@ test("coming back while the run still waits shows it in flight, then the created
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2864,12 +2837,12 @@ test("coming back while the run still waits shows it in flight, then the created
     window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
   const inFlight = page.getByText(
-    "Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời",
+    "Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời",
     { exact: true },
   );
   await expect(inFlight).toBeVisible();
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await expect(trigger).toHaveAttribute("aria-disabled", "true");
@@ -2885,7 +2858,7 @@ test("coming back while the run still waits shows it in flight, then the created
     page.getByRole("heading", { name: "Vị trí chờ khi quay lại", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+    page.getByText("Đang giữ tiến trình tạo vị trí", { exact: true }),
   ).toHaveCount(0);
   await expect(trigger).not.toHaveAttribute("aria-disabled", "true");
   expect(await page.evaluate(() => window.location.hash)).toBe(
@@ -2910,7 +2883,6 @@ test("a run that fails after Back is shown on return, and retrying the same text
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -2953,20 +2925,20 @@ test("a run that fails after Back is shown on return, and retrying the same text
     window.quickPositionProbe.navigate("#positions/comp-alpha");
   });
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời", {
+    page.getByText("Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời", {
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí nhanh tạm khóa đến lúc đó để không tạo trùng.",
+      "Kết quả sẽ hiện ở đây khi có. Nút Tạo vị trí tạm khóa đến lúc đó để không tạo trùng.",
       { exact: true },
     ),
   ).toBeVisible();
 
   position.release();
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+    page.getByText("Lần tạo vị trí trước chưa xong", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Máy chủ tạm thời quá tải khi tạo vị trí.", { exact: true }),
@@ -2975,12 +2947,12 @@ test("a run that fails after Back is shown on return, and retrying the same text
     page.getByText("Nội dung đã gửi vẫn được giữ.", { exact: false }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .getByRole("button", { name: "Thử lại tạo vị trí", exact: true })
     .click();
   await expect(dialog).toBeVisible();
   await expect(title).toHaveValue("Vị trí lỗi khi rời đi");
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+    page.getByText("Lần tạo vị trí trước chưa xong", { exact: true }),
   ).toHaveCount(0);
   await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -3013,7 +2985,6 @@ test("a dialog removed mid-run while the workspace stays (rights rechecked) is f
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -3039,10 +3010,8 @@ test("a dialog removed mid-run while the workspace stays (rights rechecked) is f
         req.method === "POST" &&
         /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
     );
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   const title = dialog.getByRole("textbox", {
     name: "Tên vị trí tuyển dụng",
     exact: true,
@@ -3062,11 +3031,11 @@ test("a dialog removed mid-run while the workspace stays (rights rechecked) is f
     ]);
   });
   const trigger = page.getByRole("button", {
-    name: "Tạo vị trí nhanh",
+    name: "Tạo vị trí",
     exact: true,
   });
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước vẫn đang chờ máy chủ trả lời", {
+    page.getByText("Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời", {
       exact: true,
     }),
   ).toBeVisible();
@@ -3075,13 +3044,13 @@ test("a dialog removed mid-run while the workspace stays (rights rechecked) is f
 
   position.release();
   await expect(
-    page.getByText("Lần tạo vị trí nhanh trước chưa xong", { exact: true }),
+    page.getByText("Lần tạo vị trí trước chưa xong", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Máy chủ không trả lời kịp.", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Thử lại tạo vị trí nhanh", exact: true })
+    .getByRole("button", { name: "Thử lại tạo vị trí", exact: true })
     .click();
   await expect(title).toHaveValue("Vị trí khi quyền đổi");
   // Another title is another request: a new key, never the used one.
@@ -3108,7 +3077,6 @@ test("a dialog removed mid-run while the workspace stays shows the created posit
     {
       companyId: "comp-alpha",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {
@@ -3124,10 +3092,8 @@ test("a dialog removed mid-run while the workspace stays shows the created posit
         req.method === "POST" &&
         /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(req.pathname),
     );
-  await page
-    .getByRole("button", { name: "Tạo vị trí nhanh", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tạo vị trí nhanh" });
+  await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tạo vị trí", exact: true });
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
     .fill("Vị trí tạo khi quyền đổi");
@@ -3154,7 +3120,7 @@ test("a dialog removed mid-run while the workspace stays shows the created posit
     }),
   ).toBeVisible();
   await expect(
-    page.getByText("Đang giữ tiến trình tạo vị trí nhanh", { exact: true }),
+    page.getByText("Đang giữ tiến trình tạo vị trí", { exact: true }),
   ).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   expect(positionPosts()).toHaveLength(1);
@@ -3167,7 +3133,6 @@ test("a quick-search result opens its position, in this company or another, and 
   const { errors } = await mountWorkspace(page, {
     companyId: "comp-alpha",
     permissions: ["position.read", "position.write"],
-    appearance: "reference",
     role: "recruiter",
   });
   const open = (companyId: string, positionId: string) =>
@@ -3205,7 +3170,6 @@ test("a quick-search result refused by an unconfirmed command says so when the s
     {
       companyId: "comp-beta",
       permissions: ["position.read", "position.write"],
-      appearance: "reference",
       role: "recruiter",
     },
     {

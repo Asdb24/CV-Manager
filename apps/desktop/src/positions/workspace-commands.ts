@@ -161,25 +161,6 @@ export async function fetchMoreRubricHistory(
   };
 }
 
-export function createPositionCommand(
-  session: MemorySessionState,
-  companyId: string,
-  title: string,
-): (key: string) => Promise<TransportResult> {
-  return async (key) => {
-    const saved = await read(
-      session.client().POST("/staff/v1/companies/{company_id}/positions", {
-        params: {
-          path: { company_id: companyId },
-          header: { "Idempotency-Key": key },
-        },
-        body: { title },
-      }),
-    );
-    return { position: saved.position, created: true };
-  };
-}
-
 export function renamePositionCommand(
   session: MemorySessionState,
   companyId: string,

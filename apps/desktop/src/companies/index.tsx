@@ -16,6 +16,7 @@ export function CompanyArea({
   presentation = "companies",
   positionRequest,
   onPositionRequestTaken,
+  onOpenPosition,
 }: {
   access: DesktopAccess;
   selectedId: string | null;
@@ -24,6 +25,7 @@ export function CompanyArea({
   presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
+  onOpenPosition: (companyId: string, positionId: string) => void;
 }) {
   const snapshot = useSyncExternalStore(
     access.subscribe,
@@ -66,6 +68,7 @@ export function CompanyArea({
         presentation={presentation}
         positionRequest={positionRequest}
         onPositionRequestTaken={onPositionRequestTaken}
+        onOpenPosition={onOpenPosition}
       />
     </>
   );

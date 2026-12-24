@@ -63,17 +63,22 @@ for (const width of [1280, 1024]) {
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
     await page.getByRole("link", { name: companyName, exact: true }).click();
-    await page
-      .getByRole("button", { name: "Tạo vị trí mới", exact: true })
-      .click();
-    const title = "SYNTHETIC role job " + randomUUID();
-    await page.getByLabel("Tên vị trí mới", { exact: true }).fill(title);
     await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
-    await page
-      .getByRole("region", { name: "Danh sách vị trí", exact: true })
-      .locator("button[aria-pressed]")
-      .filter({ hasText: title })
-      .click();
+    const createDialog = page.getByRole("dialog", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
+    const title = "SYNTHETIC role job " + randomUUID();
+    await createDialog
+      .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
+      .fill(title);
+    const submitCreate = createDialog.getByRole("button", {
+      name: "Tạo vị trí",
+      exact: true,
+    });
+    await expect(submitCreate).not.toHaveAttribute("aria-disabled", "true");
+    await submitCreate.click();
+    await expect(createDialog).toHaveCount(0);
     const detail = page.getByRole("article");
     await expect(detail).toContainText(title);
     await detail.getByRole("tab", { name: "Mô tả", exact: true }).click();
@@ -107,6 +112,22 @@ for (const width of [1280, 1024]) {
     expect(((await readback.json()) as { content: string }).content).toBe(
       content,
     );
+    await page.evaluate((id) => {
+      window.location.hash = `#companies/${encodeURIComponent(id)}`;
+    }, saved.company.id);
+    const companyPositions = page.getByRole("region", {
+      name: "Vị trí tuyển dụng",
+      exact: true,
+    });
+    await companyPositions
+      .getByRole("button", { name: title, exact: true })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`#positions/${saved.company.id}$`));
+    await expect(
+      page
+        .getByRole("article")
+        .getByRole("heading", { name: title, exact: true }),
+    ).toBeFocused();
     await page.screenshot({
       path: evidenceScratch(`role-business-${String(width)}.png`),
       fullPage: true,

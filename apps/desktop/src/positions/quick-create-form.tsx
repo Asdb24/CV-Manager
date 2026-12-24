@@ -202,7 +202,7 @@ export function QuickPositionFormContent({
           tabIndex={-1}
           className="m-0 text-lg font-semibold leading-snug text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Tạo vị trí nhanh
+          Tạo vị trí
         </h2>
         <p id={descriptionId} className="m-0 text-sm text-muted-foreground">
           {canCreateCompany

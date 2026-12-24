@@ -91,7 +91,7 @@ export function PositionMasterList({
             <p className="m-0 text-xs text-muted-foreground">
               {search
                 ? "Thử tên vị trí khác hoặc xóa từ khóa."
-                : "Chọn “Tạo vị trí nhanh” hoặc “Tạo vị trí mới”, hoặc kiểm tra bộ lọc lưu trữ."}
+                : "Bấm “Tạo vị trí”, hoặc kiểm tra bộ lọc lưu trữ."}
             </p>
             {search && (
               <Button

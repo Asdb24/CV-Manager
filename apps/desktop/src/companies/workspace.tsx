@@ -8,6 +8,7 @@ import {
   type PositionOpenRequest,
 } from "../positions/workspace";
 import { pendingCompanyCommand } from "./commands";
+import { CompanyPositions } from "./company-positions";
 import { DeleteCompanyDialog } from "./delete-company";
 import { CompanyDetailCard } from "./detail-card";
 import { CompanyEditorDialogs } from "./editor-dialogs";
@@ -28,6 +29,7 @@ export function CompanyWorkspace({
   presentation = "companies",
   positionRequest,
   onPositionRequestTaken,
+  onOpenPosition,
 }: {
   session: MemorySessionState;
   access: DesktopAccess;
@@ -37,6 +39,7 @@ export function CompanyWorkspace({
   presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
+  onOpenPosition: (companyId: string, positionId: string) => void;
 }) {
   const {
     roleAccess,
@@ -180,35 +183,42 @@ export function CompanyWorkspace({
                   }
                 />
               )}
-              {company && (
-                <PositionWorkspace
-                  key={JSON.stringify([authority, company.id])}
-                  session={session}
-                  access={roleAccess}
-                  companyId={company.id}
-                  archived={company.archived_at !== null}
-                  openRequest={positionRequest}
-                  onOpenRequestTaken={onPositionRequestTaken}
-                  appearance={
-                    presentation === "positions" ? "reference" : "authoring"
-                  }
-                  companyHeader={
-                    mergePositionHeader
-                      ? {
-                          name: company.name,
-                          hint: canWrite
-                            ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
-                            : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
-                          readOnly: !canWrite,
-                          headingRef: header,
-                          onChangeCompany: () => {
-                            onSelect(null);
-                          },
-                        }
-                      : undefined
-                  }
-                />
-              )}
+              {company &&
+                (presentation === "positions" ? (
+                  <PositionWorkspace
+                    key={JSON.stringify([authority, company.id])}
+                    session={session}
+                    access={roleAccess}
+                    companyId={company.id}
+                    archived={company.archived_at !== null}
+                    openRequest={positionRequest}
+                    onOpenRequestTaken={onPositionRequestTaken}
+                    companyHeader={
+                      mergePositionHeader
+                        ? {
+                            name: company.name,
+                            hint: canWrite
+                              ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
+                              : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
+                            readOnly: !canWrite,
+                            headingRef: header,
+                            onChangeCompany: () => {
+                              onSelect(null);
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <CompanyPositions
+                    key={JSON.stringify([authority, company.id])}
+                    session={session}
+                    access={roleAccess}
+                    companyId={company.id}
+                    archived={company.archived_at !== null}
+                    onOpenPosition={onOpenPosition}
+                  />
+                ))}
             </div>
           ) : (
             <CompanyListView

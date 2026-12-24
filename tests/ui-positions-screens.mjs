@@ -361,7 +361,7 @@ const SAMPLE_PAGE = {
   },
 };
 
-test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị trí nhanh into one header row and enforces permissions", () => {
+test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị trí into one header row and enforces permissions", () => {
   const headingRef = { current: null };
   const companyHeader = {
     name: "Công ty Mẫu Alpha",
@@ -378,23 +378,49 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
       access: writer.access,
       companyId: "comp-1",
       archived: false,
-      appearance: "reference",
       companyHeader,
     }),
   );
   assert.ok(referenceHtml.includes('data-cv-screen=""'));
+  assert.ok(referenceHtml.includes('role="region"'));
+  assert.ok(referenceHtml.includes('aria-label="Vị trí và tiêu chí đánh giá"'));
   const headerSection =
     referenceHtml.match(/<section\b[^>]*>[\s\S]*?<\/section>/u)?.[0] ?? "";
   assert.ok(headerSection.includes("Công ty Mẫu Alpha"));
   assert.ok(headerSection.includes("Đổi công ty"));
-  assert.ok(headerSection.includes("Tạo vị trí nhanh"));
-  assert.equal(
-    referenceHtml.includes("Tên vị trí mới"),
-    false,
-    "manual creation form must stay collapsed on initial load",
-  );
+  const createButtons = [
+    ...headerSection.matchAll(
+      /<button\b[^>]*>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
+    ),
+  ].filter((match) => match[1].trim() === "Tạo vị trí");
+  assert.equal(createButtons.length, 1);
+  assert.equal(referenceHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(referenceHtml.includes("Tạo vị trí mới"), false);
+  assert.equal(referenceHtml.includes("Tên vị trí mới"), false);
 
-  // Denied user with companyHeader still gets company name + Đổi công ty, never Tạo vị trí nhanh.
+  // Read-only user without position.write sees no Tạo vị trí button.
+  const readOnly = makeSessionAndAccess(["position.read"]);
+  const readOnlyHtml = render(
+    h(PositionWorkspace, {
+      session: readOnly.session,
+      access: readOnly.access,
+      companyId: "comp-1",
+      archived: false,
+      companyHeader: { ...companyHeader, readOnly: true },
+    }),
+  );
+  const readOnlyHeader =
+    readOnlyHtml.match(/<section\b[^>]*>[\s\S]*?<\/section>/u)?.[0] ?? "";
+  const readOnlyCreateButtons = [
+    ...readOnlyHeader.matchAll(
+      /<button\b[^>]*>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
+    ),
+  ].filter((match) => match[1].trim() === "Tạo vị trí");
+  assert.equal(readOnlyCreateButtons.length, 0);
+  assert.equal(readOnlyHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(readOnlyHtml.includes("Tạo vị trí mới"), false);
+
+  // Denied user with companyHeader still gets company name + Đổi công ty, never Tạo vị trí.
   const denied = makeSessionAndAccess(["company.read"]);
   const deniedHtml = render(
     h(PositionWorkspace, {
@@ -402,7 +428,6 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
       access: denied.access,
       companyId: "comp-1",
       archived: false,
-      appearance: "reference",
       companyHeader: { ...companyHeader, readOnly: true },
     }),
   );
@@ -410,7 +435,7 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
   assert.ok(deniedHtml.includes("Công ty Mẫu Alpha"));
   assert.ok(deniedHtml.includes("Đổi công ty"));
   assert.ok(deniedHtml.includes("Chưa có quyền xem vị trí tuyển dụng"));
-  assert.equal(deniedHtml.includes("Tạo vị trí nhanh"), false);
+  assert.equal(deniedHtml.includes("Tạo vị trí"), false);
 });
 
 test("LivePositionDetails renders unavailable, loading, empty, search-empty, and master-detail states cleanly", () => {
@@ -426,8 +451,6 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
     disabled: false,
     canWrite: true,
     companyArchived: false,
-    canCreate: true,
-    manualCreateOpen: false,
     dirty: false,
     applicants: h("div", null, "Ứng viên mẫu"),
     onSearch: noop,
@@ -437,7 +460,6 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
     hasPreviousPage: false,
     includeArchived: false,
     onArchived: noop,
-    onCreate: noop,
     onRefresh: noop,
     onRename: noop,
     onArchive: noop,
@@ -445,6 +467,7 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   };
 
   const detailHtml = render(h(LivePositionDetails, baseProps));
+  assert.equal(detailHtml.includes("Tạo vị trí mới"), false);
   assert.ok(detailHtml.includes('data-position-detail-heading=""'));
   assert.ok(detailHtml.includes("Kỹ sư Backend (mẫu)"));
   assert.ok(detailHtml.includes("Sửa tên"));
@@ -1121,7 +1144,6 @@ test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screenin
       access,
       companyId: "comp-1",
       archived: companyArchived,
-      appearance: "reference",
       openRequest: { companyId: "comp-1", positionId: archivedPosition.id },
     });
     try {

@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Definition } from "@cv/api-client/position";
@@ -6,13 +5,9 @@ import type { StaffAccess } from "@cv/api-client/company";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
 import { PositionApplications } from "../reports/position-applications";
 import { ScreeningEntry } from "../screening/entry";
-import { PositionAuthoringView } from "./authoring-view";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { QuickPositionDialog } from "./quick-create";
 import { LivePositionDetails } from "./reference-details";
@@ -49,7 +44,6 @@ export function PositionWorkspace({
   access,
   companyId,
   archived,
-  appearance = "authoring",
   companyHeader,
   openRequest = null,
   onOpenRequestTaken,
@@ -58,25 +52,21 @@ export function PositionWorkspace({
   access: StaffAccess;
   companyId: string;
   archived: boolean;
-  appearance?: "authoring" | "reference";
   companyHeader?: PositionCompanyHeader | undefined;
   openRequest?: PositionOpenRequest | null | undefined;
   onOpenRequestTaken?: (() => void) | undefined;
 }) {
-  const idPrefix = useId();
   const ws = usePositionWorkspace({
     session,
     access,
     companyId,
     archived,
-    appearance,
     openRequest,
     onOpenRequestTaken,
   });
 
   const companyHeaderRow =
-    appearance === "reference" &&
-    (companyHeader !== undefined || (ws.canRead && ws.canQuickCreate)) ? (
+    companyHeader !== undefined || (ws.canRead && ws.canQuickCreate) ? (
       <section className="flex flex-wrap items-center justify-between gap-3">
         {companyHeader ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -121,7 +111,7 @@ export function PositionWorkspace({
                 }
                 onClick={ws.openQuickCreate}
               >
-                Tạo vị trí nhanh
+                Tạo vị trí
               </Button>
             </div>
           )}
@@ -131,7 +121,12 @@ export function PositionWorkspace({
 
   if (!ws.canRead) {
     return (
-      <div data-cv-screen="" className="grid min-w-0 gap-4">
+      <div
+        role="region"
+        aria-label="Vị trí và tiêu chí đánh giá"
+        data-cv-screen=""
+        className="grid min-w-0 gap-4"
+      >
         {companyHeaderRow}
         <UiStateNotice
           kind="denied"
@@ -239,165 +234,6 @@ export function PositionWorkspace({
     );
   };
 
-  if (appearance === "authoring") {
-    return (
-      <div
-        ref={ws.workspaceRootRef}
-        data-cv-screen=""
-        className="grid min-w-0 gap-4"
-      >
-        <PositionAuthoringView
-          session={session}
-          companyId={companyId}
-          archived={archived}
-          canRead={ws.canRead}
-          canQuickCreate={ws.canQuickCreate}
-          canWrite={ws.canWrite}
-          selected={ws.selected}
-          page={ws.page}
-          position={ws.position}
-          jds={ws.jds}
-          jdAfter={ws.jdAfter}
-          sources={ws.sources}
-          sourceAfter={ws.sourceAfter}
-          rubrics={ws.rubrics}
-          rubricAfter={ws.rubricAfter}
-          bounds={ws.bounds}
-          after={ws.after}
-          search={ws.search}
-          includeArchived={ws.includeArchived}
-          loading={ws.loading}
-          busy={ws.busy}
-          uncertain={ws.uncertain}
-          disabled={ws.disabled}
-          dirty={ws.dirty}
-          conflict={ws.conflict}
-          restoreConflict={ws.restoreConflict}
-          message={ws.message}
-          successMessage={ws.successMessage}
-          title={ws.title}
-          jdContent={ws.jdContent}
-          jdSource={ws.jdSource}
-          referenceDate={ws.referenceDate}
-          sourceDraft={ws.sourceDraft}
-          sourceBase={ws.sourceBase}
-          definition={ws.definition}
-          report={ws.report}
-          reviewed={ws.reviewed}
-          rubricEditor={ws.rubricEditor}
-          aiDraft={ws.aiDraft}
-          archiveAsked={ws.archiveAsked}
-          quickRunPending={ws.quickRunPending}
-          deferredQuickNoticeView={deferredQuickNoticeView}
-          quickProgressNotice={quickProgressNotice}
-          quickTriggerRef={ws.quickTriggerRef}
-          creationFormRef={ws.creationFormRef}
-          authoringPositionHeadingRef={ws.authoringPositionHeadingRef}
-          onOpenQuickCreate={ws.openQuickCreate}
-          onRetryUncertain={ws.retryUncertain}
-          onRefresh={ws.refresh}
-          onReapplyConflict={ws.reapplyConflict}
-          onTitleChange={ws.setTitle}
-          onSubmitCreate={ws.submitCreate}
-          onSearchChange={ws.setSearch}
-          onSearchSubmit={() => {
-            ws.setAfter(null);
-            ws.setQuery(ws.search);
-          }}
-          onIncludeArchivedChange={(checked) => {
-            ws.setIncludeArchived(checked);
-            ws.setAfter(null);
-          }}
-          onChoose={(id) => {
-            ws.choose(id);
-          }}
-          onFirstPage={() => {
-            ws.setAfter(null);
-          }}
-          onNextPage={(nextAfter) => {
-            ws.setAfter(nextAfter);
-          }}
-          onSubmitRename={ws.submitRename}
-          onAskRestore={() => {
-            ws.setRestoreAsked(true);
-          }}
-          onSetArchiveAsked={ws.setArchiveAsked}
-          onSubmitArchive={ws.submitArchive}
-          onUseJd={ws.useJd}
-          onMore={(kind) => {
-            void ws.more(kind);
-          }}
-          onJdContentChange={ws.setJdContent}
-          onJdSourceChange={ws.setJdSource}
-          onReferenceDateChange={ws.setReferenceDate}
-          onRequestSaveJd={ws.requestSaveJd}
-          onUseSource={ws.useSource}
-          onSourceDraftChange={(patch) => {
-            ws.setSourceDraft((old) => ({ ...old, ...patch }));
-          }}
-          onSubmitSource={ws.submitSource}
-          onUseRubric={ws.useRubric}
-          onStartBlankRubric={ws.startBlankRubric}
-          onApplyAiDraft={ws.applyAiDraft}
-          onDefinitionChange={handleDefinitionChange}
-          onToggleReviewed={handleToggleReviewed}
-          onSubmitRubric={ws.submitRubric}
-        />
-        {dialogs}
-        {quickCreateDialog}
-      </div>
-    );
-  }
-
-  const manualCreatePanel =
-    ws.page && ws.canWrite && !archived ? (
-      <Card>
-        <CardContent className="pt-4 pb-4">
-          <form
-            ref={ws.creationFormRef}
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              ws.submitCreate();
-            }}
-          >
-            <div className="flex flex-[1_1_14rem] flex-col gap-1.5">
-              <Label htmlFor={`${idPrefix}-manual-title`}>Tên vị trí mới</Label>
-              <Input
-                id={`${idPrefix}-manual-title`}
-                required
-                value={ws.title}
-                disabled={ws.disabled}
-                maxLength={ws.page.constraints.title_characters}
-                placeholder="Nhập tên vị trí tuyển dụng..."
-                onChange={(event) => {
-                  ws.setTitle(event.target.value);
-                }}
-              />
-            </div>
-            <Button type="submit" disabled={ws.disabled}>
-              Tạo vị trí
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={ws.busy}
-              onClick={() => {
-                ws.setManualCreateOpen(false);
-              }}
-            >
-              Đóng
-            </Button>
-          </form>
-          {ws.dirty && (
-            <Badge variant="warning" className="mt-3">
-              Có nội dung chưa lưu.
-            </Badge>
-          )}
-        </CardContent>
-      </Card>
-    ) : null;
-
   const conflictBanner =
     ws.conflict && !ws.restoreConflict ? (
       <PositionConflictNotice
@@ -416,6 +252,8 @@ export function PositionWorkspace({
   return (
     <div
       ref={ws.workspaceRootRef}
+      role="region"
+      aria-label="Vị trí và tiêu chí đánh giá"
       data-cv-screen=""
       className="grid min-w-0 gap-4"
     >
@@ -516,9 +354,6 @@ export function PositionWorkspace({
         disabled={ws.busy || ws.uncertain}
         canWrite={ws.canWrite}
         companyArchived={archived}
-        canCreate={ws.canWrite && !archived}
-        manualCreateOpen={ws.manualCreateOpen}
-        manualCreatePanel={manualCreatePanel}
         dirty={ws.dirty}
         onSearch={(value) => {
           ws.setSearch(value);
@@ -540,7 +375,6 @@ export function PositionWorkspace({
           ws.setIncludeArchived(value);
           ws.setAfter(null);
         }}
-        onCreate={ws.openManualCreate}
         onRefresh={ws.refresh}
         onRename={() => {
           if (!activePosition) return;
@@ -584,7 +418,6 @@ export function PositionWorkspace({
         sourcesPanel={
           activePosition ? (
             <SourcesDetails
-              collapsible={false}
               sources={ws.sources}
               sourceAfter={ws.sourceAfter}
               sourceDraft={ws.sourceDraft}

@@ -1264,9 +1264,10 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
       navBlock,
       /openCandidate:\s*\(candidateId\)\s*=>\s*\{\s*go\(candidateHash\(candidateId\),\s*focusHeading\);/u,
     );
+    assert.match(navBlock, /\bopenPosition,/u);
     assert.match(
-      navBlock,
-      /openPosition:\s*\(companyId,\s*positionId\)\s*=>\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
+      mainSource,
+      /function openPosition\(companyId: string, positionId: string\)\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
     );
     assert.match(
       navBlock,

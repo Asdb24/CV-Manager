@@ -24,7 +24,6 @@ import { usePositionOpenRequest } from "./use-position-open-request";
 import { usePositionQuickHandoff } from "./use-position-quick-handoff";
 import {
   archivePositionCommand,
-  createPositionCommand,
   fetchMoreJdHistory,
   fetchMoreRubricHistory,
   fetchMoreSourceHistory,
@@ -49,7 +48,6 @@ export function usePositionWorkspace({
   access,
   companyId,
   archived,
-  appearance,
   openRequest,
   onOpenRequestTaken,
 }: {
@@ -57,7 +55,6 @@ export function usePositionWorkspace({
   access: StaffAccess;
   companyId: string;
   archived: boolean;
-  appearance: "authoring" | "reference";
   openRequest: PositionOpenRequest | null;
   onOpenRequestTaken: (() => void) | undefined;
 }) {
@@ -109,14 +106,10 @@ export function usePositionWorkspace({
       ? describeRestore(restoredResult.summary, position.archived_at !== null)
       : success;
 
-  const [archiveAsked, setArchiveAsked] = useState(false);
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [restoreAsked, setRestoreAsked] = useState(false);
   const [jdAsked, setJdAsked] = useState<"draft" | "approved" | null>(null);
-  const [manualCreateOpen, setManualCreateOpen] = useState(() =>
-    Boolean(initial && !initial.selected && initial.title),
-  );
 
   const quickTriggerRef = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -124,10 +117,7 @@ export function usePositionWorkspace({
   currentSelected.current = selected;
   const writeAllowed = useRef(canWrite);
   writeAllowed.current = canWrite;
-  const creationFormRef = useRef<HTMLFormElement>(null);
-  const focusCreation = useRef(false);
   const workspaceRootRef = useRef<HTMLDivElement>(null);
-  const authoringPositionHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusSelectedHeadingRef = useRef(false);
   const view = useRef(0);
 
@@ -147,11 +137,6 @@ export function usePositionWorkspace({
   const refresh = useCallback(() => {
     setSerial((value) => value + 1);
   }, []);
-
-  const handleCreated = useCallback(() => {
-    draft.setTitle("");
-    setManualCreateOpen(false);
-  }, [draft.setTitle]);
 
   const handleSourceSaved = useCallback(
     (sourceBase: string, sourceDraft: SourceDraft) => {
@@ -182,7 +167,6 @@ export function usePositionWorkspace({
     setRestoreAsked(false);
     setRenameOpen(false);
     setArchiveDialogOpen(false);
-    setArchiveAsked(false);
   }, [draft.setConflict, draft.setRestoreConflict]);
 
   const handleRestoreConflict = useCallback(() => {
@@ -204,7 +188,6 @@ export function usePositionWorkspace({
     writeAllowedRef: writeAllowed,
     restoredRef: restored,
     onPositionSaved: setPosition,
-    onCreated: handleCreated,
     onSourceSaved: handleSourceSaved,
     onRubricSaved: handleRubricSaved,
     onClearCommandUi: handleClearCommandUi,
@@ -226,7 +209,6 @@ export function usePositionWorkspace({
     setPosition(null);
     draft.resetDrafts();
     setRestoredResult(null);
-    setArchiveAsked(false);
     setArchiveDialogOpen(false);
     setRenameOpen(false);
     setRestoreAsked(false);
@@ -238,11 +220,6 @@ export function usePositionWorkspace({
     setMessage("");
     setRestoredResult(null);
     setSuccess("");
-  }, []);
-
-  const selectQuickPosition = useCallback((id: string) => {
-    setManualCreateOpen(false);
-    setSelected(id);
   }, []);
 
   const choose = useCallback(
@@ -264,7 +241,6 @@ export function usePositionWorkspace({
         return false;
       }
       setSelected(id);
-      if (id !== null) setManualCreateOpen(false);
       resetEditorState();
       setSuccess("");
       return true;
@@ -285,7 +261,6 @@ export function usePositionWorkspace({
     session,
     authority,
     companyId,
-    appearance,
     busy: runner.busy,
     uncertain: runner.uncertain,
     dirty: draft.dirty,
@@ -299,7 +274,7 @@ export function usePositionWorkspace({
     aiDraftRef: draft.aiDraftRef,
     focusSelectedHeadingRef,
     resetEditorState,
-    onSelectPosition: selectQuickPosition,
+    onSelectPosition: setSelected,
     onRefresh: refresh,
     onStatusReset: resetStatusBanners,
     onSuccess: setSuccess,
@@ -340,7 +315,7 @@ export function usePositionWorkspace({
       resetEditorState();
       resetStatusBanners();
       setDeferredQuickNotice(null);
-      selectQuickPosition(id);
+      setSelected(id);
     },
     onRefresh: refresh,
   });
@@ -440,16 +415,11 @@ export function usePositionWorkspace({
   }, [load, serial]);
 
   usePositionFocus({
-    appearance,
     selected,
     position,
     loading,
-    manualCreateOpen,
     workspaceRootRef,
-    authoringPositionHeadingRef,
-    creationFormRef,
     focusSelectedHeadingRef,
-    focusCreationRef: focusCreation,
   });
 
   async function more(kind: "jd" | "source" | "rubric") {
@@ -557,8 +527,6 @@ export function usePositionWorkspace({
     setMessage,
     successMessage,
     ...draft,
-    archiveAsked,
-    setArchiveAsked,
     archiveDialogOpen,
     setArchiveDialogOpen,
     renameOpen,
@@ -567,13 +535,9 @@ export function usePositionWorkspace({
     setRestoreAsked,
     jdAsked,
     setJdAsked,
-    manualCreateOpen,
-    setManualCreateOpen,
     ...quick,
     quickTriggerRef,
-    creationFormRef,
     workspaceRootRef,
-    authoringPositionHeadingRef,
     selectionLocked,
     disabled,
     refresh,
@@ -582,18 +546,6 @@ export function usePositionWorkspace({
     },
     choose: chooseAndClearNotice,
     more,
-    openManualCreate: () => {
-      if (selected === null && manualCreateOpen) {
-        creationFormRef.current?.querySelector("input")?.focus();
-        return;
-      }
-      if (selected !== null && !chooseAndClearNotice(null)) return;
-      setManualCreateOpen(true);
-      focusCreation.current = true;
-    },
-    submitCreate: () => {
-      void runner.send(createPositionCommand(session, companyId, draft.title));
-    },
     submitRename: () => {
       if (!position) return;
       void runner.send(
