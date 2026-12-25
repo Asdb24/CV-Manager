@@ -9,6 +9,7 @@ import {
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
+import { focusLost } from "../focus";
 import {
   SupportWorkspaceView,
   type SupportMessagesViewState,
@@ -176,7 +177,10 @@ export function SupportWorkspace({
 
   const dialogOpenerRef = useRef<HTMLElement | null>(null);
   const focusAfterDeleteRef = useRef<DeleteFocusTarget | null>(null);
-  const focusComposerAfterPickerRef = useRef(false);
+  const pendingComposerFocusRef = useRef<{
+    threadId: string;
+    waitingForClose: boolean;
+  } | null>(null);
   const pickerCtrlRef = useRef<AbortController | null>(null);
   const pickerGenRef = useRef(0);
   const pickerOpenRef = useRef(false);
@@ -291,6 +295,7 @@ export function SupportWorkspace({
   useEffect(() => {
     setDraftPartner(null);
     setMobileShowList(true);
+    pendingComposerFocusRef.current = null;
     pickerOpenRef.current = false;
     pickerGenRef.current += 1;
     pickerCtrlRef.current?.abort();
@@ -396,6 +401,61 @@ export function SupportWorkspace({
     threadsStatus: ctrlState.threads.status,
     messagesStatus: ctrlState.messages.status,
   });
+  const activeThreadStateRef = useRef({
+    activeThreadId,
+    activeThreadStatus,
+    messagesStatus: ctrlState.messages.status,
+    threadsStatus: ctrlState.threads.status,
+  });
+  activeThreadStateRef.current = {
+    activeThreadId,
+    activeThreadStatus,
+    messagesStatus: ctrlState.messages.status,
+    threadsStatus: ctrlState.threads.status,
+  };
+
+  useEffect(() => {
+    const pending = pendingComposerFocusRef.current;
+    if (!pending || pending.waitingForClose) return;
+    if (
+      activeThreadId === selectedThreadId &&
+      activeThreadId !== pending.threadId
+    ) {
+      pendingComposerFocusRef.current = null;
+      return;
+    }
+    if (activeThreadId !== pending.threadId) return;
+    if (activeThreadStatus === "active") {
+      pendingComposerFocusRef.current = null;
+      if (
+        typeof document !== "undefined" &&
+        (document.activeElement === chatHeadingRef.current ||
+          focusLost(document.activeElement, document.body))
+      ) {
+        composerRef.current?.focus();
+      }
+      return;
+    }
+    if (
+      activeThreadStatus === "inactive" ||
+      ctrlState.messages.status === "error" ||
+      ctrlState.threads.status === "error"
+    ) {
+      pendingComposerFocusRef.current = null;
+      if (
+        typeof document !== "undefined" &&
+        focusLost(document.activeElement, document.body)
+      ) {
+        chatHeadingRef.current?.focus();
+      }
+    }
+  }, [
+    activeThreadId,
+    activeThreadStatus,
+    selectedThreadId,
+    ctrlState.messages.status,
+    ctrlState.threads.status,
+  ]);
 
   const handleConfirmDelete = async () => {
     const target = deleteDialog.target;
@@ -520,6 +580,7 @@ export function SupportWorkspace({
             void controllerRef.current?.loadThreads(false);
           },
           onSelectThread: (id) => {
+            pendingComposerFocusRef.current = null;
             setDraftPartner(null);
             setMobileShowList(false);
             onSelectThread(id);
@@ -536,6 +597,7 @@ export function SupportWorkspace({
             });
           },
           onOpenNewChat: () => {
+            pendingComposerFocusRef.current = null;
             if (!pickerOpenRef.current) {
               dialogOpenerRef.current =
                 document.activeElement instanceof HTMLElement
@@ -642,9 +704,9 @@ export function SupportWorkspace({
           setDraftPartner(
             row.isNew ? { userId: row.userId, loginName: row.loginName } : null,
           );
-          if (row.isNew) {
-            focusComposerAfterPickerRef.current = true;
-          }
+          pendingComposerFocusRef.current = row.isNew
+            ? { threadId: row.userId, waitingForClose: true }
+            : null;
           setMobileShowList(false);
           closePickerDialog();
           onSelectThread(row.userId);
@@ -654,16 +716,36 @@ export function SupportWorkspace({
           event.preventDefault();
           const opener = dialogOpenerRef.current;
           dialogOpenerRef.current = null;
-          if (focusComposerAfterPickerRef.current) {
-            focusComposerAfterPickerRef.current = false;
-            composerRef.current?.focus();
+          const pending = pendingComposerFocusRef.current;
+          if (pending) {
+            const current = activeThreadStateRef.current;
+            if (
+              current.activeThreadId === pending.threadId &&
+              current.activeThreadStatus === "active"
+            ) {
+              pendingComposerFocusRef.current = null;
+              (composerRef.current ?? chatHeadingRef.current)?.focus();
+              return;
+            }
+            if (
+              current.activeThreadId === pending.threadId &&
+              (current.activeThreadStatus === "inactive" ||
+                current.messagesStatus === "error" ||
+                current.threadsStatus === "error")
+            ) {
+              pendingComposerFocusRef.current = null;
+              chatHeadingRef.current?.focus();
+              return;
+            }
+            pending.waitingForClose = false;
+            chatHeadingRef.current?.focus();
             return;
           }
           // In one column the opener is still there but hidden with the list.
           if (opener?.isConnected && opener.offsetParent !== null) {
             opener.focus();
           } else {
-            composerRef.current?.focus();
+            (composerRef.current ?? chatHeadingRef.current)?.focus();
           }
         }}
       />
