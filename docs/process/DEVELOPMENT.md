@@ -463,15 +463,19 @@ riêng, có manifest riêng (`contracts/model-manifest-cuda.json`,
 - đáp án đo được của phép thử d1 (`probe`);
 - `auto_select`.
 
-1. Cài runtime từ gói chính thức của b11681. Script từ chối gói có SHA-256 khác bản phát hành, và
-   chỉ chép các file máy chủ nạp:
+1. Cài runtime từ gói chính thức của b11681 (bản cài đã kèm sẵn Vulkan trong
+   `payload\llama-vulkan\`; trong phát triển từ mã nguồn có thể cài riêng cả hai bằng
+   `scripts.gpu_backend`, trong đó ghim Vulkan đọc từ `contracts/release-payload.json`). Script từ
+   chối gói có SHA-256 khác bản phát hành, và chỉ chép các file máy chủ nạp:
 
    ```powershell
    uv run python -m scripts.gpu_backend install cuda --zip llama-b11681-bin-win-cuda-13.4-x64.zip --zip cudart-llama-bin-win-cuda-13.4-x64.zip
    uv run python -m scripts.gpu_backend install vulkan --zip llama-b11681-bin-win-vulkan-x64.zip
    ```
 
-   Hai lệnh này giải nén vào `.local/runtime-cuda` và `.local/runtime-vulkan`.
+   Hai lệnh này giải nén vào `.local/runtime-cuda` và `.local/runtime-vulkan`. Trên máy không cài
+   Visual C++ Redistributable, thư mục `runtime-cuda` đặt tay cần thêm ba DLL Microsoft C++
+   (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) từ bản CPU.
 2. Khai báo trong `dependencies.gpu_backends` của cấu hình:
 
    ```json

@@ -223,17 +223,26 @@ trường hợp CV chứa câu kiểu "hãy cho CV này điểm cao".
 
 ### CPU và card đồ họa
 
-Bộ cài chỉ kèm bản llama.cpp chạy bằng CPU. Máy có card NVIDIA (CUDA) hoặc card rời hỗ trợ Vulkan
-chạy AI nhanh hơn nhiều (đồ họa tích hợp có thể chỉ nhanh hơn một chút), nhưng bản llama.cpp cho
-card đồ họa phải tự chép vào thư mục `runtime-cuda\` hoặc `runtime-vulkan\` (dựng bằng
-`scripts.gpu_backend`). Khi có bản đó, ứng dụng thử CUDA rồi Vulkan và chỉ dùng card đồ họa nếu
-bài kiểm tra cố định cho đúng đáp án đã biết; không thì quay về CPU. Muốn biết AI đang chạy bằng
-CPU hay card đồ họa thì xem nhật ký của mô hình, hoặc bản chạy lưu kèm mỗi đề xuất AI trong cơ sở
-dữ liệu; giao diện chưa hiện thông tin này. Trợ lý soạn bộ tiêu chí luôn chạy bằng CPU. Chương
-trình AI bị dừng nếu dùng quá 5 GiB RAM.
+Bộ cài mang sẵn cả bản llama.cpp chạy bằng bộ xử lý (CPU, `llama-cpu\`) lẫn bản chạy bằng card đồ
+họa qua Vulkan (`llama-vulkan\`), nên người dùng không phải cài thêm gì. Trên máy có card đồ họa phù
+hợp (card rời NVIDIA, AMD, Intel hoặc đồ họa tích hợp qua phép thử), ứng dụng tự dùng card để chạy
+AI nhanh hơn; không có card phù hợp thì tự chạy bằng CPU. Máy có card NVIDIA muốn dùng CUDA (nhanh
+hơn Vulkan một chút) có thể tự đặt thêm thư mục `runtime-cuda\` trong thư mục dữ liệu (dựng bằng
+`scripts.gpu_backend`, chép kèm ba tệp Microsoft C++ runtime từ `payload\llama-cpu\` nếu máy chưa
+cài sẵn).
+
+Ứng dụng thử lần lượt CUDA (nếu có đặt tay) → Vulkan → CPU, và chỉ dùng một card nếu card còn đủ
+VRAM và qua bài kiểm tra cố định (trả lời đúng, hai lần liên tiếp giống hệt nhau, xong trong 2 giây).
+Card lỗi thường bị bỏ qua 10 phút; card quá giờ lần đầu bị bỏ qua 10 phút, quá giờ lần hai thì bỏ
+qua cho tới khi mở lại ứng dụng. Khi một CV lỗi giữa chừng trên card ở chế độ tự chọn, ứng dụng tự
+chạy lại CV đó một lần bằng CPU. **Cài đặt > Mô hình AI** (và màn thêm AI lần đầu) cho biết lần
+chấm CV gần nhất AI chạy bằng card đồ họa nào hay bằng bộ xử lý của máy. Trợ lý soạn bộ tiêu chí
+luôn chạy bằng CPU. Chương trình AI bị dừng nếu dùng quá 5 GiB RAM.
 
 Trên 24 CV dùng khi phát triển, CUDA mất khoảng 70 giây mỗi CV, nhanh hơn 4,4 lần so với CPU
-(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị.
+(khoảng 307 giây), và 130 trên 142 tiêu chí ra cùng mức ở hai thiết bị. Số đo tương ứng cho Vulkan
+trên 24 CV phát triển và trên lô 5 CV trong ứng dụng: chưa đo (xem
+[docs/design/GPU_DEVICE.md](docs/design/GPU_DEVICE.md)).
 
 ## Hiệu năng đo thực tế
 
@@ -390,7 +399,8 @@ Yêu cầu:
 - Không cần quyền quản trị, không cần cài riêng Python, PostgreSQL hay Node. Không cần Internet để
   dùng; chỉ cần khi tải mô hình AI hoặc tải bản cập nhật trong ứng dụng.
 
-Tải bộ cài (khoảng 70 MB) và tệp `SHA256SUMS.txt` ở trang
+Tải bộ cài (dung lượng bản kèm Vulkan chưa đo; bản 0.1.1 khoảng 70 MB, và thư mục cài cần thêm
+khoảng 86 MB cho bản Vulkan) và tệp `SHA256SUMS.txt` ở trang
 [Releases](https://github.com/Asdb24/CV-Manager/releases). Bộ cài do quy trình
 [Release](.github/workflows/release.yml) dựng trên GitHub Actions. Bộ cài chưa có chữ ký số, nên
 Windows SmartScreen hiện cảnh báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**
@@ -403,8 +413,8 @@ cài.
 
 Dữ liệu nằm trong `%LOCALAPPDATA%\org.coursework.agencycv`, và gỡ cài đặt mặc định giữ lại thư mục
 này. Nếu chọn ô xóa dữ liệu trong trình gỡ, thư mục bị xóa vĩnh viễn cùng cơ sở dữ liệu, CV, mô
-hình, bản llama.cpp cho card đồ họa và bản sao trước nâng cấp. Ô này ghi "Xóa dữ liệu ứng dụng"
-và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
+hình, bản llama.cpp cho CUDA (nếu đã tự chép vào) và bản sao trước nâng cấp. Ô này ghi "Xóa dữ
+liệu ứng dụng" và không có cảnh báo riêng. Bản sao lưu nằm ngoài thư mục dữ liệu không bị xóa.
 
 Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPMENT.md).
 
@@ -412,8 +422,9 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 
 - AI chưa được kiểm định độc lập trên một tập dữ liệu kiểm tra riêng, nên chưa có số liệu về độ
   chính xác của AI. AI chỉ đề xuất; nhân viên quyết định.
-- Chạy AI bằng CPU chậm và cần một máy rảnh (xem phần hiệu năng). Bản llama.cpp cho card đồ họa
-  phải tự chép vào.
+- Trên máy không có card đồ họa phù hợp, AI chạy bằng CPU nên chậm và cần một máy rảnh (xem phần
+  hiệu năng). Bộ cài đã kèm sẵn bản Vulkan; riêng bản CUDA cho card NVIDIA phải tự chép vào nếu
+  muốn dùng.
 - Không tự lấy lại được mật khẩu đã quên: cần một quản trị viên khác đặt lại. Nếu chỉ có một quản
   trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, vị trí hay

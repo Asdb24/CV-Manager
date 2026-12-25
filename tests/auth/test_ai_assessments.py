@@ -116,7 +116,7 @@ class StubEvaluator:
         self.clients: list[AnsweringClient] = []
 
     def __call__(
-        self, leases: Sequence[Lease], on_done: Done
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
     ) -> list[AiProposalDraft | LocalAIError]:
         self.batches.append(len(leases))
         for lease in leases:

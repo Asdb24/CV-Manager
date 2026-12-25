@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { loadTsxModule } from "./helpers/react-harness.mjs";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+
+const { ModelsDevice } = loadTsxModule(
+  "apps/desktop/src/settings/models-device.tsx",
+);
 
 const {
   doneMessage,
@@ -426,4 +430,47 @@ test("every failure of the shell's calls and of the model commands has a sentenc
     "INTERNAL_ERROR",
   ])
     assert.doesNotMatch(modelMessage(code), /[A-Z_]{4,}/u, code);
+});
+
+test("ModelsDevice renders the exact plain-Vietnamese sentence for each state", () => {
+  const defaultText =
+    "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
+  const cpuText =
+    "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+
+  for (const device of [null, undefined, { backend: "vulkan", name: null }]) {
+    const view = mount(ModelsDevice, { device });
+    try {
+      assert.equal(view.text(), defaultText);
+      assert.doesNotMatch(view.text(), /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  const cpuView = mount(ModelsDevice, {
+    device: { backend: "cpu", name: null },
+  });
+  try {
+    assert.equal(cpuView.text(), cpuText);
+    assert.doesNotMatch(cpuView.text(), /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu);
+  } finally {
+    cpuView.unmount();
+  }
+
+  const cardView = mount(ModelsDevice, {
+    device: { backend: "vulkan", name: "AMD Radeon 780M" },
+  });
+  try {
+    assert.equal(
+      cardView.text(),
+      "Lần chấm CV gần nhất, AI chạy bằng card đồ họa AMD Radeon 780M.",
+    );
+    assert.doesNotMatch(
+      cardView.text().replace("AMD Radeon 780M", ""),
+      /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
+    );
+  } finally {
+    cardView.unmount();
+  }
 });

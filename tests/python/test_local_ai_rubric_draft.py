@@ -475,7 +475,9 @@ class TaskEvaluator:
         self.started: list[ModelRole] = []
         self.stopped = False
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
         raise AssertionError("no batch")
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:

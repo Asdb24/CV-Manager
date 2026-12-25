@@ -48,7 +48,8 @@ của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
   xem số **Khả dụng** (**Available**). Thiếu RAM thì AI báo lỗi; đóng bớt chương trình rồi chạy
   lại. Không dùng AI thì chấm tay vẫn chạy bình thường.
 - **Ổ đĩa**:
-  - bộ cài khoảng 70 MB;
+  - bộ cài: chưa đo cho bản kèm Vulkan (bản 0.1.1 khoảng 70 MB); thư mục cài cần thêm khoảng 86 MB
+    khi giải nén cho bản Vulkan;
   - hai tệp mô hình AI tổng khoảng 5,6 GB; khi tải hay nhập lần đầu, ổ chứa thư mục dữ liệu
     (thường là ổ C:) cần còn trống khoảng 6,2 GB (cỡ hai tệp cộng 512 MiB dự phòng);
   - dữ liệu (cơ sở dữ liệu, CV) tăng dần theo lượng dùng. Mỗi CV PDF tối đa 10 MB. Kho CV luôn
@@ -56,8 +57,10 @@ của Windows tính theo kiểu MiB, GiB nhưng ghi chữ MB, GB.
     liệu không đủ chỗ trống.";
   - mỗi lần nâng cấp, ổ phải còn trống ít nhất bằng cỡ cơ sở dữ liệu cộng 64 MiB (xem
     [mục 6](#6-nâng-cấp-lên-phiên-bản-mới)).
-- **GPU (card đồ họa)**: không bắt buộc. Bộ cài chỉ mang theo bản chạy AI bằng bộ xử lý chính của
-  máy (CPU). Muốn AI chạy nhanh hơn bằng card đồ họa, phải đặt thêm một thành phần bằng tay
+- **GPU (card đồ họa)**: không bắt buộc. Bộ cài đã mang sẵn cả bản chạy AI bằng card đồ họa
+  (Vulkan) lẫn bản chạy bằng bộ xử lý chính (CPU): máy có card phù hợp thì ứng dụng tự dùng card
+  mà không cần cài thêm gì; không có card hoặc card không đạt phép thử thì tự chạy bằng CPU. Nếu
+  máy có card NVIDIA và muốn dùng CUDA thay cho Vulkan, có thể đặt thêm bằng tay
   ([mục 5](#5-chạy-ai-bằng-gpu)).
 - **Tên thư mục**: cơ sở dữ liệu chỉ đọc được tên thư mục mà bảng mã của máy chứa đủ, hoặc tên
   ngắn 8.3 mà Windows tự đặt trên ổ hệ thống. Ngoài hai trường hợp đó, ứng dụng báo lỗi
@@ -146,6 +149,8 @@ Thư mục cài gồm `agency-cv-shell.exe` (chương trình mở cửa sổ) v�
 - `python\`: Python 3.13 riêng của ứng dụng, cài kèm mã của phần xử lý và các thư viện nó cần;
 - `pgsql\`: PostgreSQL 18 riêng, là hệ quản trị cơ sở dữ liệu;
 - `llama-cpu\`: llama.cpp bản chạy CPU, là chương trình chạy mô hình AI;
+- `llama-vulkan\`: llama.cpp bản chạy card đồ họa qua Vulkan, dùng tự động khi máy có card phù
+  hợp;
 - `app\`: các bước chuyển cấu trúc cơ sở dữ liệu (migration), cấu hình mẫu và các tệp kê
   (manifest) của mô hình AI trong `app\contracts\`;
 - `licenses\`: giấy phép của mọi thành phần bên thứ ba, có danh mục ở `licenses\README.txt`;
@@ -155,7 +160,8 @@ Thư mục cài gồm `agency-cv-shell.exe` (chương trình mở cửa sổ) v�
 Bộ cài **không** có:
 
 - **Hai tệp mô hình AI** (khoảng 5,6 GB). Bạn tải hoặc nhập riêng, xem [mục 4](#4-mô-hình-ai).
-- **Runtime GPU** (bản llama.cpp cho CUDA hay Vulkan), xem [mục 5](#5-chạy-ai-bằng-gpu).
+- **Runtime CUDA** (bản llama.cpp riêng cho card NVIDIA), vì tệp CUDA của NVIDIA không do dự án
+  phân phối; xem [mục 5](#5-chạy-ai-bằng-gpu).
 - **WebView2**, vì Windows 11 có sẵn.
 
 Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cài xóa và chép lại cả thư mục
@@ -248,8 +254,9 @@ thư mục dữ liệu này, không đụng tới Python hay PostgreSQL khác tr
   mở lại đúng dữ liệu cũ. Nếu bạn gỡ để thôi dùng hoặc trả máy, dữ liệu cá nhân của ứng viên vẫn
   còn trên máy.
 - Trình gỡ có ô chọn **Xóa dữ liệu ứng dụng**. **Nếu chọn ô này, cả thư mục dữ liệu bị xóa vĩnh
-  viễn**: cơ sở dữ liệu, CV, mô hình AI, runtime GPU, bản sao trước nâng cấp. Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ,
-  không cảnh báo hậu quả này. Hãy đọc kỹ trước khi bấm.
+  viễn**: cơ sở dữ liệu, CV, mô hình AI, runtime CUDA (nếu có đặt tay), bản sao trước nâng cấp.
+  Không lấy lại được. Chữ trên ô là chữ mặc định của trình gỡ, không cảnh báo hậu quả này. Hãy đọc
+  kỹ trước khi bấm.
 
 ---
 
@@ -271,7 +278,7 @@ Explorer. Bộ cài và ứng dụng không có tùy chọn đổi nơi đặt t
 | `pg\`                              | Cụm cơ sở dữ liệu PostgreSQL riêng của bạn. "Cụm" là toàn bộ tệp của một máy chủ cơ sở dữ liệu. Mọi công ty, vị trí, ứng viên, điểm chấm và đề xuất AI nằm ở đây.                                                                                                    |
 | `documents\`                       | Tệp CV PDF đã tải lên.                                                                                                                                                                                                                                               |
 | `models\`                          | Hai tệp mô hình AI. Khi đang tải hay nhập, có thêm tệp tạm đuôi `.part` hoặc `.import`.                                                                                                                                                                              |
-| `runtime-cuda\`, `runtime-vulkan\` | Chỉ có nếu đã chép runtime GPU vào (mục 5).                                                                                                                                                                                                                          |
+| `runtime-cuda\`                    | Chỉ có nếu đã tự chép runtime CUDA cho card NVIDIA vào (mục 5). Bản Vulkan đã có sẵn trong thư mục cài.                                                                                                                                                                                                                                   |
 | `logs\`                            | Nhật ký (mục 9).                                                                                                                                                                                                                                                     |
 | `config\api.json`                  | Cấu hình của phần xử lý, ghi lại mỗi lần mở. Không chứa mật khẩu.                                                                                                                                                                                                    |
 | `secrets\`                         | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
@@ -481,62 +488,93 @@ phép LFM Open License v1.0 trước khi dùng vào mục đích thương mại.
 
 ## 5. Chạy AI bằng GPU
 
-> **Có thể bỏ qua mục này.** Không làm gì thêm thì AI vẫn chạy bằng CPU, chỉ chậm hơn (khoảng 5
-> phút mỗi CV trên máy đã đo). Muốn dùng card đồ họa, quản trị viên cần nhờ người phụ trách dự án
-> chuẩn bị một thư mục "runtime GPU" (bộ chương trình để AI chạy trên card đồ họa), rồi làm theo
-> phần **Quản trị viên cần cài gì** bên dưới. CUDA dùng cho card NVIDIA; Vulkan dùng cho nhiều loại
-> card khác. VRAM là bộ nhớ riêng của card đồ họa.
+> **Bạn không cần làm gì thêm.** Bộ cài đã mang sẵn bản chạy AI bằng card đồ họa qua Vulkan
+> (`{thư mục cài}\payload\llama-vulkan\`) cùng bản chạy bằng bộ xử lý (`llama-cpu\`). Máy có card
+> đồ họa phù hợp (NVIDIA, AMD, Intel rời hoặc đồ họa tích hợp qua phép thử) thì ứng dụng tự dùng
+> card để chạy nhanh hơn; máy không có card phù hợp thì tự chạy bằng bộ xử lý. Phần đặt tay bên
+> dưới chỉ cần nếu máy có card NVIDIA và bạn muốn dùng thêm bản CUDA. VRAM là bộ nhớ riêng của card
+> đồ họa.
 
 ### Ứng dụng chọn CPU hay GPU thế nào
 
-Bản cài đặt sẵn chế độ tự chọn. Khi cần chạy một lô AI, ứng dụng thử lần lượt CUDA (card NVIDIA),
-rồi Vulkan, cuối cùng là CPU. Một GPU chỉ được dùng khi đủ các điều kiện sau:
+Bản cài đặt sẵn chế độ tự chọn. Khi cần chạy một lô AI, ứng dụng thử lần lượt CUDA (nếu có đặt tay
+cho card NVIDIA), rồi Vulkan (có sẵn trong bộ cài), cuối cùng là CPU. Một card chỉ được dùng khi đủ
+các điều kiện sau:
 
-1. Thư mục dữ liệu có runtime của loại GPU đó (`runtime-cuda\` hoặc `runtime-vulkan\`), và mọi tệp
-   trong đó khớp số byte và SHA-256 đã ghim trong tệp kê
-   `{thư mục cài}\payload\app\contracts\model-manifest-cuda.json` hoặc
-   `model-manifest-vulkan.json` trong cùng thư mục (trong mã nguồn: `contracts/`).
-2. Card còn VRAM trống ít nhất bằng cỡ tệp AI 2 cộng 1 GiB.
-3. Card qua một phép thử: chạy AI 2 với một câu hỏi cố định ba lần. Hai lần trả lời cuối phải
-   giống hệt nhau, lần cuối xong trong 2 giây và khớp gần như tuyệt đối với đáp án đã đo trước.
+1. Thư mục runtime của loại đó (`%LOCALAPPDATA%\org.coursework.agencycv\runtime-cuda\` cho CUDA,
+   hoặc `{thư mục cài}\payload\llama-vulkan\` cho Vulkan) có đủ tệp khớp số byte và SHA-256 đã ghim
+   trong tệp kê `model-manifest-cuda.json` hoặc `model-manifest-vulkan.json` ở
+   `{thư mục cài}\payload\app\contracts\`. Thư mục `runtime-vulkan\` từng đặt tay trong thư mục dữ
+   liệu ở phiên bản trước không còn được dùng và có thể xóa.
+2. Card còn VRAM trống ít nhất bằng cỡ tệp AI 2 cộng 1 GiB (và vẫn được kiểm lại đúng cả mã lẫn tên
+   card trước mỗi lần nạp mô hình).
+3. Card qua một phép thử: chạy AI 2 với một câu hỏi cố định ba lần (thời gian nạp tối đa 60 giây
+   tính từ sau khi kiểm mã tệp, cả ba câu trả lời cộng lại tối đa 60 giây). Hai lần trả lời cuối
+   phải giống hệt nhau, lần cuối xong trong 2 giây và khớp gần như tuyệt đối với đáp án đã đo trước.
 
 Trong các card qua phép thử, ứng dụng chọn card trả lời nhanh nhất. Không card nào qua thì dùng
-CPU. GPU lỗi trước khi lô chạy thì ứng dụng chuyển ngay sang lựa chọn kế tiếp; GPU lỗi bị bỏ qua
-10 phút rồi mới thử lại. Mỗi lô chạy trọn trên một thiết bị. Trợ lý soạn bộ tiêu chí luôn chạy
-bằng CPU.
+CPU. Khi card gặp lỗi:
+
+- Card lỗi trước khi lô chạy mô hình nào: ứng dụng chuyển ngay sang card kế tiếp hoặc CPU.
+- Card lỗi thường (dừng bất thường, thiếu VRAM, vượt giới hạn 5 GiB RAM): bỏ qua riêng card đó
+  trong 10 phút rồi mới thử lại; các card khác (nếu có) vẫn được dùng bình thường.
+- Card quá giờ (lúc dò card, lúc khởi động mô hình hay lúc trả lời), hoặc cả lô trên card không tạo
+  được đề xuất nào: lần đầu bỏ qua riêng card đó trong 10 phút; lần thứ hai từ lúc mở ứng dụng thì
+  bỏ qua cho tới khi đóng và mở lại ứng dụng. Trong chính lô vừa quá giờ, ứng dụng không khởi động
+  thêm mô hình nào trên card đó nữa.
+- Khi một CV bị lỗi giữa chừng trên card ở chế độ tự chọn, ứng dụng tự chạy lại CV đó một lần bằng
+  CPU; các CV đã xong trên card giữ nguyên kết quả. Riêng kiểm tra công bằng sẽ chạy lại cả bản gốc
+  lẫn bản sinh đôi bằng CPU để hai bản được chấm trên cùng một thiết bị.
+
+Trợ lý soạn bộ tiêu chí luôn chạy bằng CPU.
 
 Kết quả trên GPU có thể khác CPU chút ít. Đo trên 24 CV phát triển với một laptop RTX 4060: 130/142
 tiêu chí (91,5%) cho cùng mức; thời gian trung bình mỗi CV khoảng 307 giây trên CPU và 70 giây trên
-CUDA.
+CUDA. Số đo cho Vulkan trên 24 CV phát triển và trên lô 5 CV trong ứng dụng: chưa đo.
 
-### Quản trị viên cần cài gì
+### Đặt thêm bản CUDA cho card NVIDIA (tùy chọn)
 
-Bộ cài chỉ có bản chạy CPU. **Phiên bản này chưa có nút cài runtime GPU trong ứng dụng.** Muốn
-dùng GPU, cần đặt tay một thư mục runtime vào thư mục dữ liệu:
+Bộ cài đã kèm sẵn Vulkan và **chưa có nút cài CUDA trong ứng dụng**. Nếu máy có card NVIDIA đời mới
+(từ dòng RTX 20xx trở lên; các dòng GTX 9xx/10xx không chạy được CUDA của bản này nhưng có thể chạy
+Vulkan) và muốn dùng CUDA, đặt tay thư mục runtime vào:
 
-- `%LOCALAPPDATA%\org.coursework.agencycv\runtime-cuda\` cho card NVIDIA, hoặc
-- `%LOCALAPPDATA%\org.coursework.agencycv\runtime-vulkan\` cho Vulkan.
+- `%LOCALAPPDATA%\org.coursework.agencycv\runtime-cuda\`
 
-Thư mục phải chứa **đúng** các tệp mà tệp kê tương ứng ghim, lấy từ gói chính thức của llama.cpp
-bản b11681: `llama-b11681-bin-win-cuda-13.4-x64.zip` cùng `cudart-llama-bin-win-cuda-13.4-x64.zip`
-cho CUDA, hoặc `llama-b11681-bin-win-vulkan-x64.zip` cho Vulkan. Thiếu tệp, sai mã, hay có thêm
-một tệp `ggml*.dll` không nằm trong tệp kê thì ứng dụng bỏ qua GPU đó và chạy CPU.
+Thư mục phải chứa **đúng** các tệp mà `model-manifest-cuda.json` ghim, lấy từ hai gói chính thức
+của llama.cpp bản b11681: `llama-b11681-bin-win-cuda-13.4-x64.zip` và
+`cudart-llama-bin-win-cuda-13.4-x64.zip`. Nếu máy chưa cài sẵn Microsoft Visual C++ Redistributable,
+cần **chép thêm ba tệp DLL của Microsoft** (`msvcp140.dll`, `vcruntime140.dll` và
+`vcruntime140_1.dll`) từ `{thư mục cài}\payload\llama-cpu\` vào `runtime-cuda\`, vì chương trình AI
+chỉ tìm thư viện trong chính thư mục runtime của nó. Thiếu tệp, sai mã, hay có thêm một tệp
+`ggml*.dll` không nằm trong tệp kê thì ứng dụng bỏ qua CUDA và dùng Vulkan hoặc CPU.
 
-Việc dựng thư mục này hiện cần người có mã nguồn dự án: lệnh `uv run python -m scripts.gpu_backend
-install cuda --zip {gói llama} --zip {gói cudart} --runtime-root {thư mục runtime-cuda}` (hoặc
-`install vulkan --zip {gói llama} --runtime-root {thư mục runtime-vulkan}`) kiểm SHA-256 của gói
-tải về và chỉ chép các tệp cần. Sau đó chép thư mục vào thư mục dữ liệu, đóng rồi mở lại ứng dụng.
-Ứng dụng tự đặt lại quyền của thư mục đó cho riêng tài khoản này.
+Việc dựng thư mục `runtime-cuda\` hiện cần người có mã nguồn dự án: lệnh
+`uv run python -m scripts.gpu_backend install cuda --zip {gói llama} --zip {gói cudart} --runtime-root {thư mục runtime-cuda}`
+kiểm SHA-256 của gói tải về và chỉ chép các tệp cần. Sau đó chép thêm ba tệp Microsoft DLL nói trên
+nếu máy chưa có, đặt thư mục vào thư mục dữ liệu, đóng rồi mở lại ứng dụng. Ứng dụng tự đặt lại
+quyền của thư mục đó cho riêng tài khoản này.
 
-Máy cũng cần driver của card đồ họa. Tài liệu dự án chưa ghi phiên bản driver tối thiểu.
+Máy cũng cần driver của card đồ họa. Tài liệu dự án chưa ghi phiên bản driver tối thiểu cho Vulkan
+hay CUDA.
 
 Các DLL CUDA của NVIDIA không do dự án phân phối. Người dùng tự lấy từ nguồn chính thức và theo
 điều khoản của NVIDIA.
 
 ### Biết AI đang chạy bằng gì
 
-Màn hình chưa hiện AI đang chạy bằng CPU hay GPU. Bạn xem được ở thư mục
-`%LOCALAPPDATA%\org.coursework.agencycv\tmp\ai-inputs\local-ai\`:
+Mở **Cài đặt** → **Mô hình AI** (hoặc xem ngay ở màn **Thêm AI đề xuất điểm** lần đầu). Ngay phía
+trên mục **Cách khác và chi tiết** có một câu cho biết:
+
+- trước khi máy chấm CV lần nào: "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card
+  phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy."
+- sau một lần chấm CV bằng card đồ họa: "Lần chấm CV gần nhất, AI chạy bằng card đồ họa {tên
+  card}."
+- sau một lần chấm CV bằng bộ xử lý: "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả
+  vẫn dùng bình thường, chỉ chậm hơn."
+
+Thông tin này được lưu trong tệp `device.json` nằm cạnh nhật ký mô hình ở
+`%LOCALAPPDATA%\org.coursework.agencycv\tmp\ai-inputs\local-ai\`. Nếu cần xem nhật ký kỹ thuật của
+từng lần chạy mô hình, xem các tệp trong cùng thư mục đó:
 
 - `ai1.log`, `ai2.log`: lần chạy bằng CPU;
 - `ai1-cuda.log`, `ai2-cuda.log`: lần chạy bằng CUDA;
@@ -544,12 +582,10 @@ Màn hình chưa hiện AI đang chạy bằng CPU hay GPU. Bạn xem được �
 
 Mỗi tệp bị ghi đè ở lần chạy sau trên cùng thiết bị. Lưu ý: `ai2-cuda.log` và `ai2-vulkan.log` cũng
 được ghi bởi phép thử card (điều kiện 3 ở trên), kể cả khi card bị loại và lô chạy bằng CPU. Vì vậy
-có tệp `ai2-{gpu}.log`, hay tệp đó mới sửa, không chứng tỏ lô đã chạy trên card đó. Hãy dựa vào
-`ai1-cuda.log` hay `ai1-vulkan.log` mới sửa (AI 1 chỉ chạy khi lô đã chọn thiết bị), hoặc so giờ
-sửa của cả bộ tệp `ai1*.log`: tệp mới nhất cho biết thiết bị vừa dùng.
-
-Mỗi đề xuất AI cũng lưu bản chạy (ví dụ `b11681` cho CPU, `b11681-cuda` cho CUDA) trong cơ sở dữ
-liệu, nhưng giao diện chưa hiện thông tin này.
+có tệp `ai2-{gpu}.log`, hay tệp đó mới sửa, không chứng tỏ lô đã chạy trên card đó. Hãy dựa vào câu
+hiện trong **Cài đặt** → **Mô hình AI**, hoặc so giờ sửa của bộ tệp `ai1*.log`: tệp mới nhất cho
+biết thiết bị vừa dùng. Mỗi đề xuất AI cũng lưu bản chạy (ví dụ `b11681`, `b11681-vulkan`,
+`b11681-cuda`) trong cơ sở dữ liệu.
 
 ---
 
@@ -1073,8 +1109,9 @@ cũng hiện như trên.
   lệnh `restore`.
 - **Không có chữ ký số.** Windows SmartScreen cảnh báo khi cài (mục 2).
 - **Chưa có bản portable** (bản chạy không cần cài). Chỉ có bộ cài.
-- **Runtime GPU phải đặt tay**; chưa có nút cài trong ứng dụng, và màn hình chưa cho biết AI chạy
-  bằng CPU hay GPU (mục 5).
+- **Bản CUDA cho card NVIDIA phải đặt tay** nếu muốn dùng thay cho Vulkan; bộ cài đã kèm sẵn bản
+  Vulkan và tự dùng khi máy có card phù hợp, đồng thời cho biết thiết bị đã dùng trong **Cài đặt >
+  Mô hình AI** (mục 5).
 - **Chưa kiểm định trên máy Windows sạch, ngắt mạng.** Nâng cấp mới được thử tự động trên máy ảo của
   GitHub (mục 6).
 - **Ô xóa dữ liệu khi gỡ cài đặt** dùng chữ mặc định, không cảnh báo rằng nó xóa vĩnh viễn toàn bộ

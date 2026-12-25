@@ -9,11 +9,13 @@ redistributable runtime; release packages are never built on a personal machine.
 2. python/: CPython 3.13.15, the locked runtime dependencies (hashes required) and this
    project's wheel, byte-compiled so the installed copy never writes into its own folder;
 3. pgsql/: PostgreSQL 18 bin, lib and share only;
-4. llama-cpu/: exactly the 23 runtime files of contracts/model-manifest.json, each checked;
+4. llama-cpu/ and llama-vulkan/: the pinned runtime files of contracts/model-manifest.json and
+   contracts/model-manifest-vulkan.json, each checked;
 5. app/ and release.json (scripts/standalone_payload.py);
 6. the Microsoft C++ runtime DLLs a folder's programs import and do not carry, copied next
-   to them from the runner's Visual Studio; any other import that is neither beside the
-   program nor part of Windows fails the build;
+   to them from the runner's Visual Studio; driver-provided DLLs (driver_provided) are accepted
+   only in llama-vulkan/; any other import that is neither beside the program nor part of
+   Windows fails the build;
 7. payload-manifest.json: every file with its size and SHA-256.
 """
 
@@ -37,11 +39,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts import release_licenses  # noqa: E402
+from scripts import llama_archive, release_licenses  # noqa: E402
 from scripts.standalone_payload import write_app  # noqa: E402
 
 LEDGER = ROOT / "contracts/release-payload.json"
 MODEL_MANIFEST = ROOT / "contracts/model-manifest.json"
+VULKAN_MANIFEST = ROOT / "contracts/model-manifest-vulkan.json"
 # The EDB build the ledger pins, as the licence notices name it.
 POSTGRESQL_VERSION = "18.6-1"
 CHUNK = 1024 * 1024
@@ -119,17 +122,10 @@ def postgresql_part(archive: Path, payload: Path, keep: list[str], leave: list[s
                 shutil.copyfileobj(source, out, CHUNK)
 
 
-def llama_part(archive: Path, payload: Path) -> None:
-    manifest = json.loads(MODEL_MANIFEST.read_text(encoding="utf-8"))
-    wanted = {a["path"]: a for a in manifest["assets"] if a["role"] == "runtime"}
-    folder = payload / "llama-cpu"
-    folder.mkdir(exist_ok=True)
-    with zipfile.ZipFile(archive) as bundle:
-        for member in bundle.infolist():
-            name = PurePosixPath(member.filename).name
-            if name in wanted and not member.is_dir():
-                with bundle.open(member) as source, (folder / name).open("wb") as out:
-                    shutil.copyfileobj(source, out, CHUNK)
+def llama_part(archive: Path, manifest: Path, folder: Path) -> None:
+    raw = json.loads(manifest.read_text(encoding="utf-8"))
+    wanted = {a["path"]: a for a in raw["assets"] if a["role"] == "runtime"}
+    llama_archive.extract(archive, wanted, folder)
     for name, asset in wanted.items():
         path = folder / name
         if not path.is_file() or sha256(path) != asset["sha256"]:
@@ -198,15 +194,19 @@ def visual_cpp_runtime() -> Path:
     return folders[-1]
 
 
-def resolve_imports(payload: Path, runtime_names: list[str]) -> dict[str, Any]:
+def resolve_imports(
+    payload: Path, runtime_names: list[str], driver_names: list[str]
+) -> dict[str, Any]:
     """Copy the C++ runtime where a folder needs it; fail on anything else unresolved."""
     crt = visual_cpp_runtime()
     system = Path(os.environ["SystemRoot"]) / "System32"
     runtime = {name.lower() for name in runtime_names}
+    driver = {name.lower() for name in driver_names}
     groups = {
         "python": [payload / "python"],
         "pgsql": [payload / "pgsql" / "bin"],
         "llama-cpu": [payload / "llama-cpu"],
+        "llama-vulkan": [payload / "llama-vulkan"],
     }
     # Wheels repaired by delvewheel load their own DLLs from a "<package>.libs" folder.
     groups["python"] += sorted((payload / "python" / "Lib" / "site-packages").glob("*.libs"))
@@ -222,6 +222,8 @@ def resolve_imports(payload: Path, runtime_names: list[str]) -> dict[str, Any]:
                 if name.startswith(WINDOWS_SETS):
                     continue
                 if any((folder / name).is_file() for folder in beside):
+                    continue
+                if group == "llama-vulkan" and name in driver:
                     continue
                 if name in runtime:
                     source = crt / name
@@ -267,11 +269,16 @@ def build(out: Path) -> None:
         postgresql_part(
             downloads["postgresql"], payload, ledger["postgresql_keep"], ledger["postgresql_leave"]
         )
-        llama_part(downloads["llama_cpu"], payload)
+        llama_part(downloads["llama_cpu"], MODEL_MANIFEST, payload / "llama-cpu")
+        llama_part(downloads["llama_vulkan"], VULKAN_MANIFEST, payload / "llama-vulkan")
         release_licenses.collect(
             payload,
             downloads,
-            {"postgresql": POSTGRESQL_VERSION, "llama_cpu": ledger["llama_tag"]},
+            {
+                "postgresql": POSTGRESQL_VERSION,
+                "llama_cpu": ledger["llama_tag"],
+                "llama_vulkan": ledger["llama_tag"],
+            },
         )
     # Alembic loads the migrations from source; compiled now, the installed copy never writes
     # __pycache__ into its own folder (which an uninstall would then leave behind).
@@ -285,7 +292,7 @@ def build(out: Path) -> None:
             str(payload / "app"),
         ]
     )
-    resolved = resolve_imports(payload, ledger["msvc_runtime"])
+    resolved = resolve_imports(payload, ledger["msvc_runtime"], ledger["driver_provided"])
     payload_manifest(payload, {"imports": resolved})
     print(json.dumps({"payload": str(payload), **resolved}, indent=2))
 

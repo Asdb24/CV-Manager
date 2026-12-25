@@ -15,11 +15,14 @@ the process listening on its port is the child itself.
 A batch (`Supervisor.batch`) runs on one backend: the CPU build, or a GPU build on a device it
 admitted (docs/design/GPU_DEVICE.md). With `local_ai.device` "auto", the first GPU backend whose
 device passes the probe; when a GPU cannot start before the batch has run a model, the next
-backend is tried at once. A GPU that failed is left out for `gpu_retry_ms`, and so are the GPUs
-once auto settled on the CPU: a laptop's discrete GPU goes away without its charger and comes
-back with it. A batch that has run a model never moves, so its proposals carry the provenance
-of where they were made. A model
-started outside a batch (the rubric assistant) runs on the CPU, as its digest pins.
+backend is tried at once. Card failures and hangs are tracked per `(backend, device name)` by
+`DeviceRecord`: an ordinary failure leaves that card out for `gpu_retry_ms`, and a timeout or
+unusable batch uses a two-strike rule (out for `gpu_retry_ms` on the first strike, out until
+the app starts again on the second). Once a GPU times out after its batch has started, no more
+models start on it in that batch. A batch that has run a model never moves, so its proposals
+carry the provenance of where they were made; `batch(cpu=True)` lets the caller redo failed CVs
+on the CPU without touching the remembered GPU choice. A model started outside a batch (the
+rubric assistant) runs on the CPU, as its digest pins.
 """
 
 from __future__ import annotations
@@ -47,17 +50,21 @@ from typing import Protocol
 from cv_foundation.settings import ClosedModel, LocalAISettings
 from pydantic import Field, model_validator
 
+from cv_worker.local_ai.device_record import DeviceKey, DeviceRecord
 from cv_worker.local_ai.devices import (
+    DEVICE_FILE,
     GPU_LAYERS,
     GPU_ORDER,
     SYSTEMONE_PATH,
     Backend,
     Device,
+    DeviceInUse,
     GpuKind,
     ProbeAnswer,
     Provenance,
     parse_devices,
     probe_matches,
+    write_device_in_use,
 )
 from cv_worker.local_ai.manifest import (
     DEFAULT_CACHE,
@@ -80,12 +87,22 @@ INTERRUPTED = "AI_INTERRUPTED"
 LOG_FILE_FLAG = "--log-file"
 MIB = 1024 * 1024
 LIST_DEVICES_TIMEOUT_S = 30.0
+# Total budget for all three probe answers once the server has come up.
+PROBE_ANSWERS_S = 60.0
 DEVICE_UNAVAILABLE = "AI_DEVICE_UNAVAILABLE"
 # A GPU that fails with one of these before its batch has run a model is replaced at once (auto)
-# and, in auto, left out for gpu_retry_ms.
+# and, in auto, left out for gpu_retry_ms (or retired on the second timeout).
 DEVICE_FAILURES = frozenset(
-    {"AI_CRASHED", "AI_START_TIMEOUT", "AI_MEMORY_UNAVAILABLE", "AI_RUNTIME_MISSING"}
+    {
+        "AI_CRASHED",
+        "AI_START_TIMEOUT",
+        "AI_MEMORY_UNAVAILABLE",
+        "AI_MEMORY_LIMIT",
+        "AI_RUNTIME_MISSING",
+    }
 )
+# Failure codes on an auto-chosen GPU that SupervisedEvaluator redoes once on the CPU.
+GPU_REDO = DEVICE_FAILURES | {"AI_TIMEOUT", "AI_OUTPUT_INVALID", DEVICE_UNAVAILABLE}
 # Variables llama-server, ggml (extra backend libraries) or the Hugging Face client inside it
 # would read as options, code to load or credentials. The child gets its options from argv only;
 # popen_launcher drops these whatever environment it is given.
@@ -277,9 +294,11 @@ class _Run:
         self.failure: str | None = None
         self.peak: int | None = None
         self.closed = False
-        # A request found the process gone (AI_CRASHED) although the caller may have caught it
-        # (pipeline._turn does, to start the next CVs again): the supervisor still hears of it.
+        # A request found the process gone (AI_CRASHED) or timed out (AI_TIMEOUT) although the
+        # caller may have caught it (pipeline._turn does, to start the next CVs again): the
+        # supervisor still hears of it.
         self.crashed = False
+        self.timed_out = False
         # One reading of the memory probe, set while the sampler watches the process.
         self.sample: Callable[[], None] = _no_sample
         self._lock = threading.Lock()
@@ -357,9 +376,12 @@ class ModelClient:
             timed_out = isinstance(error.reason, TimeoutError)
             code = self._run.failure or ("AI_TIMEOUT" if timed_out else "AI_CRASHED")
             self._run.crashed |= code == "AI_CRASHED"
+            self._run.timed_out |= code == "AI_TIMEOUT"
             raise LocalAIError(code) from None
         except TimeoutError:
-            raise LocalAIError(self._run.failure or "AI_TIMEOUT") from None
+            code = self._run.failure or "AI_TIMEOUT"
+            self._run.timed_out |= code == "AI_TIMEOUT"
+            raise LocalAIError(code) from None
         except (OSError, http.client.HTTPException):
             code = self._run.failure or "AI_CRASHED"
             self._run.crashed |= code == "AI_CRASHED"
@@ -669,23 +691,38 @@ def _free_port() -> int:
 
 def runtime_devices(server: Path) -> list[Device]:
     """The devices a GPU build of the runtime sees (`--list-devices`, which loads no model),
-    run like a model process: argv only, the allowlisted environment, in its own folder. None
-    when it cannot run or says nothing readable. Call it only after the runtime was rehashed."""
+    run like a model process: argv only, the allowlisted environment, in its own folder. Raises
+    LocalAIError('AI_START_TIMEOUT') when listing times out; returns [] when it cannot run or
+    says nothing readable. Call it only after the runtime was rehashed."""
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
-        done = subprocess.run(  # noqa: S603 - manifest-pinned runtime, argv list, no shell
+        process = subprocess.Popen(  # noqa: S603 - manifest-pinned runtime, argv list, no shell
             [str(server), "--list-devices"],
             env=scrubbed_environment(child_environment(os.environ, server.parent)),
             cwd=server.parent,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
-            timeout=LIST_DEVICES_TIMEOUT_S,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             shell=False,
             creationflags=flags,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         return []
-    return parse_devices(done.stdout.decode("utf-8", errors="replace"))
+    try:
+        stdout, _ = process.communicate(timeout=LIST_DEVICES_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        _stop(process, 0.0)
+        for stream in (process.stdout, process.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+        raise LocalAIError("AI_START_TIMEOUT") from None
+    except OSError:
+        _stop(process, 0.0)
+        return []
+    return parse_devices(stdout.decode("utf-8", errors="replace"))
 
 
 @dataclass(frozen=True)
@@ -719,6 +756,12 @@ class _Batch:
     target: _Target
     # A model of this batch has come up: from now on it never moves.
     ran: bool = False
+    # A timeout happened on this batch's GPU after it ran: start no more models on it.
+    stop_gpu: bool = False
+    # Whether a failure or strike has already been recorded for this batch's GPU.
+    dropped: bool = False
+    # True for a CPU redo batch (`batch(cpu=True)`): never updates device.json.
+    redo: bool = False
 
 
 class Admission(ClosedModel):
@@ -752,6 +795,7 @@ class Supervisor:
         preflight: Preflight | None = None,
         gpus: Sequence[GpuBackend] = (),
         provenance: Provenance | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._settings = settings
         self._paths = paths
@@ -762,12 +806,13 @@ class Supervisor:
         self._cpu_provenance = provenance
         # The backend later batches run on, once chosen; GPUs that failed (auto only).
         self._chosen: _Target | None = None
-        # When auto settled on its choice, and when each GPU failed (time.monotonic): after
-        # gpu_retry_ms the GPUs are tried again, unless the choice is already the best there is
-        # (`_best`): the first GPU backend, every device of it admitted.
+        # When auto settled on its choice; after gpu_retry_ms the GPUs are tried again unless
+        # the choice is already the best there is (`_best`). Cooldowns and two-strike hang
+        # records live in `_devices`.
         self._settled_at = 0.0
         self._best = False
-        self._failed: dict[GpuKind, float] = {}
+        self._clock = clock
+        self._devices = DeviceRecord(settings.gpu_retry_ms / 1000, clock)
         self._local = _Local()
         self._last_target: _Target | None = None
         self.admissions: list[Admission] = []
@@ -795,13 +840,42 @@ class Supervisor:
             update={"device": target.device.id if target.device else None}
         )
 
+    @property
+    def may_redo(self) -> bool:
+        """True inside a batch running on a GPU chosen by `auto`."""
+        batch = self._local.batch
+        return (
+            batch is not None and batch.target.gpu is not None and self._settings.device == "auto"
+        )
+
+    def note_unusable_batch(self) -> None:
+        """Record one strike for the active batch's GPU when it produced no usable proposal
+        and no failure was already recorded during the batch."""
+        batch = self._local.batch
+        if batch is None or batch.dropped or batch.target.gpu is None:
+            return
+        if self._settings.device == "auto":
+            self._strike(batch.target, batch)
+
+    def _write_device(self, target: _Target) -> None:
+        used = DeviceInUse(
+            backend=target.backend,
+            name=target.device.name if target.device is not None else None,
+        )
+        write_device_in_use(self._paths.log_root / DEVICE_FILE, used)
+
     @contextmanager
-    def batch(self) -> Iterator[None]:
+    def batch(self, *, cpu: bool = False) -> Iterator[None]:
         """Run the models started inside on one backend (module docstring). Raises
-        AI_DEVICE_UNAVAILABLE when `device` names a GPU that cannot be used."""
+        AI_DEVICE_UNAVAILABLE when `device` names a GPU that cannot be used. With `cpu=True`,
+        run on the CPU build without touching the remembered GPU choice or `device.json`."""
         if self._local.batch is not None:
             raise RuntimeError("LOCAL_AI_BATCH_NESTED")
-        state = _Batch(self._choose())
+        if cpu:
+            state = _Batch(self._cpu, redo=True)
+        else:
+            state = _Batch(self._choose())
+            self._write_device(state.target)
         self._local.batch = state
         try:
             yield
@@ -809,74 +883,129 @@ class Supervisor:
             self._local.batch = None
             self._last_target = state.target
 
-    def _choose(self, tried: Collection[GpuKind] = ()) -> _Target:
-        """The backend of the next batch (module docstring). `tried`: GPUs a fallback of this
-        batch has already given up on, left out whatever gpu_retry_ms says, so a fallback ends
-        on the CPU even with no retry time."""
+    def _choose(self, tried: Collection[DeviceKey] = ()) -> _Target:
+        """The backend of the next batch (module docstring). `tried`: devices a fallback of
+        this batch has already given up on, left out whatever gpu_retry_ms says, so a fallback
+        ends on the CPU even with no retry time."""
         device = self._settings.device
         if device == "cpu":
             return self._cpu
-        now = time.monotonic()
+        now = self._clock()
         retry_s = self._settings.gpu_retry_ms / 1000
-        self._failed = {kind: at for kind, at in self._failed.items() if now - at < retry_s}
+        explicit = device != "auto"
         chosen = self._chosen
-        gone = set(self._failed) | set(tried)
-        if chosen is not None and (chosen.gpu is None or chosen.gpu.kind not in gone):
+        if chosen is not None:
+            usable = chosen.gpu is None or (
+                chosen.device is not None
+                and (chosen.gpu.kind, None) not in tried
+                and (chosen.gpu.kind, chosen.device.name) not in tried
+                and (explicit or not self._devices.is_out(chosen.gpu.kind, chosen.device.name))
+            )
             # A laptop that started without its charger picked a weaker GPU or the CPU: once
             # the retry time is over, a stronger GPU may be back.
-            if self._best or now - self._settled_at < retry_s:
+            if usable and (self._best or now - self._settled_at < retry_s):
                 return chosen
-        explicit = device != "auto"
         candidates = [
-            gpu for gpu in self._gpus if (gpu.kind == device if explicit else gpu.kind not in gone)
+            gpu
+            for gpu in self._gpus
+            if (
+                gpu.kind == device
+                if explicit
+                else (gpu.kind, None) not in tried and not self._devices.is_out(gpu.kind, None)
+            )
         ]
         for gpu in candidates:
-            target, every_device = self._admit(gpu)
+            target, every_device = self._admit(gpu, tried, explicit=explicit)
             if target is not None:
-                self._chosen, self._settled_at = target, time.monotonic()
+                self._chosen, self._settled_at = target, self._clock()
                 self._best = every_device and gpu is self._gpus[0]
                 return target
-            if not explicit:
-                self._failed[gpu.kind] = time.monotonic()
         if explicit:
             raise LocalAIError(DEVICE_UNAVAILABLE)
-        self._chosen, self._settled_at, self._best = self._cpu, time.monotonic(), not self._gpus
+        self._chosen, self._settled_at, self._best = self._cpu, self._clock(), not self._gpus
         return self._cpu
 
-    def _drop(self, target: _Target) -> None:
-        """A GPU failed: auto leaves it out for gpu_retry_ms; an explicit device is admitted
-        again by the next batch."""
+    def _drop(self, target: _Target, batch: _Batch | None = None) -> None:
+        """A GPU failed: auto leaves that card out for gpu_retry_ms; an explicit device is
+        admitted again by the next batch."""
         if target.gpu is None:
             return
         if self._settings.device == "auto":
-            self._failed[target.gpu.kind] = time.monotonic()
+            self._devices.note_failure(
+                target.gpu.kind, target.device.name if target.device is not None else None
+            )
+        if batch is not None:
+            batch.dropped = True
         self._chosen = None
 
-    def _admit(self, gpu: GpuBackend) -> tuple[_Target | None, bool]:
+    def _strike(self, target: _Target, batch: _Batch | None = None) -> None:
+        """A GPU timed out or produced nothing usable: auto applies the two-strike rule; an
+        explicit device is admitted again by the next batch."""
+        if target.gpu is None:
+            return
+        if self._settings.device == "auto":
+            self._devices.note_strike(
+                target.gpu.kind, target.device.name if target.device is not None else None
+            )
+        if batch is not None:
+            batch.dropped = True
+        self._chosen = None
+
+    def _admit(
+        self,
+        gpu: GpuBackend,
+        tried: Collection[DeviceKey] = (),
+        *,
+        explicit: bool = False,
+    ) -> tuple[_Target | None, bool]:
         """The fastest device of `gpu` with the VRAM for d1 that passes the probe, or None, and
-        whether every device it lists passed. A Vulkan build lists an integrated GPU too, often
-        first; any device that passes beats the CPU (owner, 05/12/2026), the fastest of them is
-        the strongest."""
+        whether every non-retired device it lists passed. A Vulkan build lists an integrated GPU
+        too, often first; any device that passes beats the CPU (owner, 05/12/2026), the fastest
+        of them is the strongest."""
         try:
             if gpu.preflight is not None:
                 gpu.preflight(ModelRole.AI2)
         except LocalAIError as error:
+            if error.code == INTERRUPTED:
+                raise
             logger.info("AI_DEVICE_REFUSED backend=%s code=%s", gpu.kind, error.code)
+            if not explicit:
+                self._devices.note_failure(gpu.kind, None)
             return None, False
         need = gpu.paths.models[ModelRole.AI2].bytes + self._settings.vram_headroom_bytes
+        try:
+            listed = gpu.list_devices(gpu.paths.server)
+        except LocalAIError as error:
+            logger.info("AI_DEVICE_REFUSED backend=%s code=%s", gpu.kind, error.code)
+            if not explicit:
+                if error.code in ("AI_START_TIMEOUT", "AI_TIMEOUT"):
+                    self._devices.note_strike(gpu.kind, None)
+                else:
+                    self._devices.note_failure(gpu.kind, None)
+            return None, False
+        if not listed:
+            if not explicit:
+                self._devices.note_failure(gpu.kind, None)
+            return None, False
         passed: list[tuple[int, _Target]] = []
-        listed = gpu.list_devices(gpu.paths.server)
         for device in listed:
+            if (gpu.kind, device.name) in tried:
+                continue
+            if not explicit and self._devices.is_out(gpu.kind, device.name):
+                continue
             if device.free_mib * MIB < need:
                 self._admitted(gpu.kind, device, None, None, "AI_MEMORY_UNAVAILABLE")
+                if not explicit:
+                    self._devices.note_failure(gpu.kind, device.name)
                 continue
             target = _Target(gpu.kind, gpu.paths, gpu.preflight, device, gpu)
-            probe_ms = self._probe(target, gpu)
+            probe_ms = self._probe(target, gpu, explicit=explicit)
             if probe_ms is not None:
                 passed.append((probe_ms, target))
         if not passed:
             return None, False
-        return min(passed, key=lambda found: found[0])[1], len(passed) == len(listed)
+        active = [d for d in listed if explicit or not self._devices.is_retired(gpu.kind, d.name)]
+        return min(passed, key=lambda found: found[0])[1], len(passed) == len(active)
 
     def probe_answer(
         self, gpu: GpuBackend, device: Device
@@ -886,20 +1015,29 @@ class Supervisor:
         is the same as the one before to the last digit: a device that answers one request two
         ways would score a CV twice differently (owner, 05/12/2026). Raises LocalAIError when
         d1 cannot start or answer there."""
-        settings = self._settings
-        timeout_s = settings.request_timeout_ms / 1000
-        deadline = time.monotonic() + settings.startup_timeout_ms / 1000 + 3 * timeout_s
+        timeout_s = self._settings.request_timeout_ms / 1000
         target = _Target(gpu.kind, gpu.paths, gpu.preflight, device, gpu)
-        with self._run(ModelRole.AI2, target, deadline) as client:
-            client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
-            before = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
+        # Hashing runs before loading inside `_run`, so no deadline is set ahead of it:
+        # startup_timeout_ms bounds loading after hashing, and PROBE_ANSWERS_S bounds all three
+        # answers once the model is up.
+        with self._run(ModelRole.AI2, target, None) as client:
+            answers_deadline = time.monotonic() + PROBE_ANSWERS_S
+
+            def ask() -> dict[str, object]:
+                left = answers_deadline - time.monotonic()
+                if left <= 0:
+                    raise LocalAIError("AI_TIMEOUT")
+                return client.post(SYSTEMONE_PATH, dict(gpu.probe_request), min(timeout_s, left))
+
+            ask()
+            before = ask()
             started = time.monotonic()
-            body = client.post(SYSTEMONE_PATH, dict(gpu.probe_request), timeout_s)
+            body = ask()
             probe_ms = round((time.monotonic() - started) * 1000)
         repeated = body.get("answers") == before.get("answers")
         return body, probe_ms, repeated
 
-    def _probe(self, target: _Target, gpu: GpuBackend) -> int | None:
+    def _probe(self, target: _Target, gpu: GpuBackend, *, explicit: bool = False) -> int | None:
         """The ms of the last answer to the probe when it repeats the one before exactly and
         matches the backend's answer in time, else None."""
         if target.device is None:
@@ -908,7 +1046,14 @@ class Supervisor:
         try:
             body, probe_ms, repeated = self.probe_answer(gpu, target.device)
         except LocalAIError as error:
+            if error.code == INTERRUPTED:
+                raise
             self._admitted(gpu.kind, target.device, None, None, error.code)
+            if not explicit:
+                if error.code in ("AI_START_TIMEOUT", "AI_TIMEOUT"):
+                    self._devices.note_strike(gpu.kind, target.device.name)
+                else:
+                    self._devices.note_failure(gpu.kind, target.device.name)
             return None
         matched = probe_matches(gpu.probe, body, settings.probe_tolerance)
         admitted = matched and repeated and probe_ms <= settings.probe_max_ms
@@ -932,6 +1077,8 @@ class Supervisor:
             repeated,
             admitted,
         )
+        if not admitted and not explicit:
+            self._devices.note_failure(gpu.kind, target.device.name)
         return probe_ms if admitted else None
 
     def _admitted(
@@ -1010,28 +1157,58 @@ class Supervisor:
             with self._run(role, self._cpu, deadline) as client:
                 yield client
             return
-        tried: set[GpuKind] = set()
+        tried: set[DeviceKey] = set()
         while True:
             target = batch.target
+            if target.gpu is not None and batch.stop_gpu:
+                raise LocalAIError(DEVICE_UNAVAILABLE)
             came_up = False
+            runs: list[_Run] = []
             try:
-                with self._run(role, target, deadline) as client:
+                with self._run(role, target, deadline, record=runs) as client:
                     came_up = batch.ran = True
                     yield client
-                return
             except LocalAIError as error:
+                run = runs[-1] if runs else None
+                timed_out = error.code in ("AI_START_TIMEOUT", "AI_TIMEOUT") or (
+                    run is not None and run.timed_out
+                )
+                crashed = run is not None and run.crashed
+                if target.gpu is not None:
+                    if timed_out:
+                        self._strike(target, batch)
+                        if (came_up or batch.ran) and self._settings.device == "auto":
+                            batch.stop_gpu = True
+                    elif crashed or error.code in DEVICE_FAILURES:
+                        self._drop(target, batch)
                 if target.gpu is None or error.code not in DEVICE_FAILURES:
                     raise
-                self._drop(target)
                 if came_up or batch.ran or self._settings.device != "auto":
                     raise
                 logger.info("AI_DEVICE_FALLBACK backend=%s code=%s", target.backend, error.code)
-                tried.add(target.gpu.kind)
+                tried.add((target.gpu.kind, target.device.name if target.device else None))
                 batch.target = self._choose(tried)
+                if not batch.redo:
+                    self._write_device(batch.target)
+                continue
+            run = runs[-1] if runs else None
+            if target.gpu is not None and run is not None:
+                if run.timed_out:
+                    self._strike(target, batch)
+                    if self._settings.device == "auto":
+                        batch.stop_gpu = True
+                elif run.crashed:
+                    self._drop(target, batch)
+            return
 
     @contextmanager
     def _run(
-        self, role: ModelRole, target: _Target, deadline: float | None
+        self,
+        role: ModelRole,
+        target: _Target,
+        deadline: float | None,
+        *,
+        record: list[_Run] | None = None,
     ) -> Iterator[ModelClient]:
         with self._lock:
             started = time.monotonic()
@@ -1061,9 +1238,10 @@ class Supervisor:
                     raise LocalAIError("AI_MEMORY_UNAVAILABLE")
                 if target.device is not None and target.gpu is not None:
                     # Windows spills a model that does not fit into shared memory silently.
+                    # Match both id and name so a card swap on battery never runs unprobed.
                     need = model.bytes + self._settings.vram_headroom_bytes
-                    free = {d.id: d.free_mib for d in target.gpu.list_devices(server)}
-                    if free.get(target.device.id, 0) * MIB < need:
+                    free = {(d.id, d.name): d.free_mib for d in target.gpu.list_devices(server)}
+                    if free.get((target.device.id, target.device.name), 0) * MIB < need:
                         raise LocalAIError("AI_MEMORY_UNAVAILABLE")
                 # Hex, so the key never starts with "-" and reads as an option.
                 port, api_key = _free_port(), secrets.token_hex(API_KEY_BYTES)
@@ -1074,6 +1252,8 @@ class Supervisor:
                 except OSError:
                     raise LocalAIError("AI_RUNTIME_MISSING") from None
                 run = _Run(process)
+                if record is not None:
+                    record.append(run)
                 with self._state:
                     self._active = run
                     stopping = self._stopping
@@ -1099,9 +1279,6 @@ class Supervisor:
                     _stop(process, _grace(deadline))
                     with self._state:
                         self._active = None
-                    if run.crashed:
-                        # Left out by the next batch; this one keeps its backend.
-                        self._drop(target)
             except LocalAIError as error:
                 code = error.code
                 raise
@@ -1198,4 +1375,7 @@ def _stop(process: subprocess.Popen[bytes], grace_s: float) -> None:
         except subprocess.TimeoutExpired:
             pass
     process.kill()
-    process.wait()
+    try:
+        process.wait(TERMINATE_GRACE_S)
+    except subprocess.TimeoutExpired:
+        logger.warning("AI_PROCESS_KILL_TIMEOUT pid=%s", process.pid)

@@ -21,9 +21,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from cv_api.ai_assessments import LOG_FOLDER
 from cv_api.standalone import cli, models
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
+from cv_worker.local_ai.devices import DEVICE_FILE, DeviceInUse, write_device_in_use
 
 from scripts.standalone_payload import write_app
 
@@ -116,6 +118,32 @@ def test_nothing_is_there_at_first(layout: Layout) -> None:
     result = models.state(layout)
     assert {item["state"] for item in result["models"]} == {"missing"}
     assert {item["license"] for item in result["models"]} == {"Apache-2.0", "lfm1.0"}
+    assert result["device"] is None
+
+
+def test_models_status_reports_last_device_or_null(layout: Layout) -> None:
+    device_file = layout.ai_inputs / LOG_FOLDER / DEVICE_FILE
+    assert models.state(layout)["device"] is None
+
+    device_file.parent.mkdir(parents=True, exist_ok=True)
+    device_file.write_text("{broken", encoding="utf-8")
+    assert models.state(layout)["device"] is None
+
+    # A GPU entry without a card name is invalid and treated as absent.
+    device_file.write_text('{"backend":"vulkan","name":null}\n', encoding="utf-8")
+    assert models.state(layout)["device"] is None
+
+    write_device_in_use(
+        device_file,
+        DeviceInUse(backend="vulkan", name="NVIDIA GeForce RTX 4060 Laptop GPU"),
+    )
+    assert models.state(layout)["device"] == {
+        "backend": "vulkan",
+        "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    }
+
+    write_device_in_use(device_file, DeviceInUse(backend="cpu", name=None))
+    assert models.state(layout)["device"] == {"backend": "cpu", "name": None}
 
 
 def test_wrong_size_model_files_are_reported_damaged(layout: Layout) -> None:

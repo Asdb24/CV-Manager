@@ -35,7 +35,7 @@ import hashlib
 import json
 import statistics
 import sys
-import zipfile
+import urllib.request
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
@@ -54,10 +54,21 @@ from cv_worker.local_ai.supervisor import (
     pinned_preflight,
 )
 
-from scripts import ai_check
+from scripts import ai_check, llama_archive
 
 ROOT = Path(__file__).resolve().parents[1]
+LEDGER = ROOT / "contracts/release-payload.json"
+
+
+def _vulkan_official() -> dict[str, str]:
+    pin = json.loads(LEDGER.read_text(encoding="utf-8"))["downloads"]["llama_vulkan"]
+    name = PurePosixPath(urllib.request.url2pathname(pin["url"].rsplit("/", 1)[1])).name
+    return {name: str(pin["sha256"])}
+
+
 # The archives of llama.cpp b11681 for Windows x64, with the SHA-256 the release states.
+# Vulkan is pinned once in contracts/release-payload.json; CUDA stays here because NVIDIA's
+# files are not distributed with the installer.
 OFFICIAL: dict[GpuKind, dict[str, str]] = {
     "cuda": {
         "llama-b11681-bin-win-cuda-13.4-x64.zip": (
@@ -67,11 +78,7 @@ OFFICIAL: dict[GpuKind, dict[str, str]] = {
             "738f8c251ac22b70c3ae6f83a10cf222725df0395246a2cf58f32bdb85fbe668"
         ),
     },
-    "vulkan": {
-        "llama-b11681-bin-win-vulkan-x64.zip": (
-            "059a995618a5b7163c64e88d16bf395280f45cd0460c2a71b05e2aae5ada8a00"
-        ),
-    },
+    "vulkan": _vulkan_official(),
 }
 # What each GPU build loads beyond the CPU build's runtime files.
 BACKEND_FILES: dict[GpuKind, tuple[str, ...]] = {
@@ -108,20 +115,13 @@ def install(kind: GpuKind, archives: Sequence[Path], runtime_root: Path) -> list
             raise SystemExit(f"{name}: SHA-256 không khớp bản phát hành chính thức")
     wanted = set(runtime_files(kind))
     runtime_root.mkdir(parents=True, exist_ok=True)
-    written: list[Path] = []
+    found: set[str] = set()
     for archive in given.values():
-        with zipfile.ZipFile(archive) as bundle:
-            for member in bundle.infolist():
-                name = PurePosixPath(member.filename).name
-                if member.is_dir() or name not in wanted:
-                    continue
-                target = runtime_root / name
-                target.write_bytes(bundle.read(member))
-                written.append(target)
-    missing = wanted - {path.name for path in written}
+        found |= llama_archive.extract(archive, wanted, runtime_root)
+    missing = wanted - found
     if missing:
         raise SystemExit(f"Thiếu trong gói: {', '.join(sorted(missing))}")
-    return written
+    return [runtime_root / name for name in sorted(found)]
 
 
 def manifest_document(

@@ -31,7 +31,7 @@ def _template(layout: Layout) -> dict[str, Any]:
         dependencies = raw["dependencies"]
         dependencies["database_secret_env"] = DATABASE_SECRET_ENV
         dependencies["document_root"] = str(layout.documents)
-        dependencies["temporary_root"] = str(layout.temporary / "ai-inputs")
+        dependencies["temporary_root"] = str(layout.ai_inputs)
         dependencies["authentication_policy_file"] = str(layout.authentication_policy)
         dependencies["model_manifest"] = str(layout.contracts / "model-manifest.json")
         dependencies["model_root"] = str(layout.models)

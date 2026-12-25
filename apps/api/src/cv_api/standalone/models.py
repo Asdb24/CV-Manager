@@ -29,6 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from cv_worker.local_ai.devices import DEVICE_FILE, read_device_in_use
+
 from cv_api.standalone.errors import StandaloneError, no_room
 from cv_api.standalone.layout import Layout
 
@@ -123,7 +125,12 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
                 "modified_ns": str(info.st_mtime_ns) if info is not None else None,
             }
         )
-    return {"models": items, "folder": str(layout.models)}
+    used = read_device_in_use(layout.ai_inputs / "local-ai" / DEVICE_FILE)
+    return {
+        "models": items,
+        "folder": str(layout.models),
+        "device": used.model_dump(mode="json") if used is not None else None,
+    }
 
 
 def _discard_imports(layout: Layout, models: list[Model]) -> None:

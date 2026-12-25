@@ -85,6 +85,10 @@ class Layout:
         return self.data / "tmp"
 
     @property
+    def ai_inputs(self) -> Path:
+        return self.temporary / "ai-inputs"
+
+    @property
     def logs(self) -> Path:
         return self.data / "logs"
 
@@ -128,6 +132,10 @@ class Layout:
         return self.data / "config" / "api.json"
 
     def gpu_runtime(self, backend: str) -> Path:
+        """Vulkan ships inside the program payload; CUDA is placed by hand in the data
+        folder because NVIDIA's libraries are not distributed."""
+        if backend == "vulkan":
+            return self.payload / "llama-vulkan"
         return self.data / f"runtime-{backend}"
 
     def tool(self, name: str) -> Path:

@@ -23,6 +23,11 @@ export type ModelItem = {
   modified_ns?: string | null;
 };
 
+export type DeviceInUse = {
+  backend: "cpu" | "cuda" | "vulkan";
+  name: string | null;
+};
+
 /**
  * `busy`: an import or a download started earlier is still running in the shell, `progress`
  * its last reported progress. `last`: how the last job ended, for a screen that was away when
@@ -31,6 +36,7 @@ export type ModelItem = {
 export type ModelsStatus = {
   models: ModelItem[];
   folder: string;
+  device?: DeviceInUse | null;
   busy?: boolean;
   progress?: ModelsProgress | null;
   last?: ModelsDone | null;

@@ -1301,3 +1301,45 @@ test("ModelsPanel folder chooser uses aria-disabled while picking, keeps focus o
     tauri.cleanup();
   }
 });
+
+test("H5: ModelsPanel and FirstRunModels show what the AI runs on", async () => {
+  const defaultText =
+    "Phần mềm tự dùng card đồ họa để chạy AI nhanh hơn nếu máy có card phù hợp. Nếu không, AI chạy bằng bộ xử lý của máy.";
+  const cpuText =
+    "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
+
+  const firstRunTauri = installTauri({
+    status: { ...twoModels(), device: null },
+  });
+  const firstRun = mount(FirstRunModels, { onContinue: () => {} });
+  try {
+    await firstRun.waitFor(
+      () => firstRun.find((n) => n.type === "ul") !== null,
+    );
+    assert.ok(firstRun.text().includes(defaultText));
+  } finally {
+    firstRun.unmount();
+    firstRunTauri.cleanup();
+  }
+
+  for (const [device, expected] of [
+    [null, defaultText],
+    [{ backend: "cpu", name: null }, cpuText],
+    [
+      { backend: "vulkan", name: "NVIDIA GeForce RTX 4060 Laptop GPU" },
+      "Lần chấm CV gần nhất, AI chạy bằng card đồ họa NVIDIA GeForce RTX 4060 Laptop GPU.",
+    ],
+  ]) {
+    const tauri = installTauri({
+      status: { ...twoModels("ready", "ready"), device },
+    });
+    const panel = mount(ModelsPanel, {});
+    try {
+      await panel.waitFor(() => panel.find((n) => n.type === "ul") !== null);
+      assert.ok(panel.text().includes(expected), expected);
+    } finally {
+      panel.unmount();
+      tauri.cleanup();
+    }
+  }
+});
