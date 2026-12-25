@@ -16,6 +16,72 @@ export function viewablePdf(record: PdfRecord): boolean {
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
+export const PDF_FILE_UNREADABLE_MESSAGE =
+  "Không đọc được tệp trên máy. Tệp có thể đã bị xóa hoặc đổi; hãy chọn lại tệp.";
+
+export class PdfFileUnreadableError extends Error {
+  constructor(message = PDF_FILE_UNREADABLE_MESSAGE) {
+    super(message);
+    this.name = "PdfFileUnreadableError";
+  }
+}
+
+export async function readPdfBytes(file: File): Promise<ArrayBuffer> {
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError")
+      throw error;
+    throw new PdfFileUnreadableError();
+  }
+  if (bytes.byteLength === 0) throw new PdfFileUnreadableError();
+  return bytes;
+}
+
+export type LocalPdf = Readonly<{
+  name: string;
+  bytes: ArrayBuffer;
+  digest: string;
+}>;
+
+export async function readLocalPdf(
+  file: File,
+  check: () => void,
+): Promise<LocalPdf> {
+  check();
+  const bytes = await readPdfBytes(file);
+  check();
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  check();
+  const digest = Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return { name: file.name, bytes, digest };
+}
+
+export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const aborted = () =>
+      signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException("Aborted", "AbortError");
+    if (signal.aborted) {
+      reject(aborted());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(aborted());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export class PdfRequestError extends Error {
   readonly code: string;
   readonly refused: boolean;
@@ -126,7 +192,7 @@ export async function changePdf(
 export async function uploadPdf(
   session: MemorySessionState,
   target: PdfTarget,
-  file: File,
+  content: Readonly<{ name: string; bytes: ArrayBuffer }>,
   digest: string,
   operation: string,
   duplicate: boolean,
@@ -135,12 +201,13 @@ export async function uploadPdf(
   progress: (loaded: number) => void,
 ) {
   const request = params(target);
+  const size = content.bytes.byteLength;
   received(
     await session.client().POST(`${base}/uploads`, {
       params: { ...request, header: { "Idempotency-Key": operation } },
       body: {
-        file_name: file.name.normalize("NFC"),
-        byte_count: file.size,
+        file_name: content.name.normalize("NFC"),
+        byte_count: size,
         content_digest: digest,
         allow_duplicate: duplicate,
       },
@@ -166,7 +233,7 @@ export async function uploadPdf(
           signal: pollSignal,
         });
       const count = result.data?.received_bytes ?? 0;
-      if (!cancelled() && count > observed && count <= file.size) {
+      if (!cancelled() && count > observed && count <= size) {
         observed = count;
         progress(count);
       }
@@ -180,12 +247,13 @@ export async function uploadPdf(
     return received(
       await session
         .client({
-          timeoutMs: pdfUploadTimeoutMs(file.size, session.context.timeoutMs),
+          timeoutMs: pdfUploadTimeoutMs(size, session.context.timeoutMs),
         })
         .PUT(`${base}/uploads/{operation}/bytes`, {
           params: paramsWithOperation,
           body: "",
-          bodySerializer: () => file,
+          bodySerializer: () =>
+            new Blob([content.bytes], { type: "application/pdf" }),
           headers: { "Content-Type": "application/pdf" },
           signal,
         }),

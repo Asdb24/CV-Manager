@@ -823,6 +823,261 @@ test("ScreeningBoardPage clears stale source board when switching from rescore r
   }
 });
 
+test("ScreeningBoardPage recovers write permissions after transient /staff/v1/access 503 via board poll and explicit retry, while keeping real 403 locked", async () => {
+  const makeBoard = (id) => ({
+    run: {
+      id,
+      title: `Lượt ${id}`,
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      company_id: "comp-1",
+      rubric_version: 1,
+      created_at: "2026-10-20T09:00:00Z",
+      source: null,
+    },
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_ms_per_cv: null,
+    newer_rubric: { rubric_version: 2, rescore_run_id: null },
+    items: [
+      {
+        application_id: "app-1",
+        candidate_id: "cand-1",
+        candidate_name: "Nguyễn Văn A",
+        added_at: "2026-10-20T09:00:00Z",
+        stage: "received",
+        integrity: { count: 0, codes: [] },
+        rubric_version: 1,
+        rubric_matches_run: true,
+        document: {
+          document_id: "doc-1",
+          upload: "ready",
+          extraction: "complete",
+        },
+        confirmed: null,
+        confirmed_elsewhere: null,
+        ai_job: null,
+        pinned_job: null,
+        ai_proposal: null,
+        ai_estimate: null,
+        ai_partial_estimate: null,
+        ai_coverage: null,
+      },
+    ],
+  });
+
+  const hadDocument = "document" in globalThis;
+  const prevDocument = globalThis.document;
+  if (!globalThis.document) {
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      hidden: false,
+    };
+  }
+  const prevDocAdd = globalThis.document.addEventListener;
+  const prevDocRemove = globalThis.document.removeEventListener;
+  const prevHidden = globalThis.document.hidden;
+  globalThis.document.addEventListener = () => {};
+  globalThis.document.removeEventListener = () => {};
+  globalThis.document.hidden = false;
+
+  try {
+    // Scenario 1: Both /staff/v1/access and board fail with 503 on first load, then succeed.
+    let accessCalls1 = 0;
+    let boardCalls1 = 0;
+    let session1;
+    session1 = makeSessionDouble("AccessPoll", {
+      GET: (path) => {
+        if (path === "/staff/v1/access") {
+          accessCalls1 += 1;
+          if (accessCalls1 === 1) {
+            return Promise.resolve({
+              response: { ok: false, status: 503 },
+              error: { code: "SERVICE_UNAVAILABLE", message: "Tạm bận." },
+            });
+          }
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session1.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          });
+        }
+        if (path === "/staff/v1/screening-runs/{run_id}/board") {
+          boardCalls1 += 1;
+          if (boardCalls1 === 1) {
+            return Promise.resolve({
+              response: { ok: false, status: 503 },
+              error: { code: "DATABASE_UNAVAILABLE", message: "Tạm bận." },
+            });
+          }
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard("run-access-1"),
+          });
+        }
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: {},
+        });
+      },
+      POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    });
+
+    const view1 = mount(ScreeningBoardPage, {
+      session: session1,
+      runId: "run-access-1",
+      blocked: false,
+      pollMs: 20,
+      aiQueueOrder: "fifo",
+    });
+    try {
+      await view1.waitFor(
+        () =>
+          accessCalls1 >= 2 &&
+          view1.text().includes("Chạy AI") &&
+          view1.text().includes("Xem thứ tự theo tiêu chí mới"),
+      );
+      assert.ok(accessCalls1 >= 2);
+      assert.ok(view1.text().includes("Chạy AI"));
+      assert.ok(view1.text().includes("Xem thứ tự theo tiêu chí mới"));
+    } finally {
+      view1.unmount();
+    }
+
+    // Scenario 2: Board succeeds immediately, /staff/v1/access keeps failing 503 -> notice + "Thử lại" restores write actions.
+    let accessCalls2 = 0;
+    let accessUp = false;
+    let session2;
+    session2 = makeSessionDouble("AccessRetry", {
+      GET: (path) => {
+        if (path === "/staff/v1/access") {
+          accessCalls2 += 1;
+          if (!accessUp) {
+            return Promise.resolve({
+              response: { ok: false, status: 503 },
+              error: { code: "SERVICE_UNAVAILABLE", message: "Tạm bận." },
+            });
+          }
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session2.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          });
+        }
+        if (path === "/staff/v1/screening-runs/{run_id}/board") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard("run-access-2"),
+          });
+        }
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: {},
+        });
+      },
+      POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    });
+
+    const view2 = mount(ScreeningBoardPage, {
+      session: session2,
+      runId: "run-access-2",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "fifo",
+    });
+    try {
+      await view2.waitFor(
+        () =>
+          view2.text().includes("Lượt run-access-2") &&
+          view2.text().includes("Chưa xác minh được quyền thao tác"),
+      );
+      assert.equal(view2.text().includes("Chạy AI"), false);
+      assert.equal(
+        view2.text().includes("Xem thứ tự theo tiêu chí mới"),
+        false,
+      );
+      const retryBtn = view2.find(
+        (n) => n.type === "button" && n.text().trim() === "Thử lại",
+      );
+      assert.ok(retryBtn);
+      accessUp = true;
+      retryBtn.props.onClick();
+      await view2.flush();
+      await view2.waitFor(
+        () =>
+          accessCalls2 >= 2 &&
+          view2.text().includes("Chạy AI") &&
+          view2.text().includes("Xem thứ tự theo tiêu chí mới"),
+      );
+      assert.equal(
+        view2.text().includes("Chưa xác minh được quyền thao tác"),
+        false,
+      );
+    } finally {
+      view2.unmount();
+    }
+
+    // Scenario 3: Real 403 locks write actions without showing a transient retry notice.
+    let accessCalls3 = 0;
+    const session3 = makeSessionDouble("AccessDenied", {
+      GET: (path) => {
+        if (path === "/staff/v1/access") {
+          accessCalls3 += 1;
+          return Promise.resolve({
+            response: { ok: false, status: 403 },
+            error: { code: "ACCESS_DENIED", message: "Không có quyền." },
+          });
+        }
+        if (path === "/staff/v1/screening-runs/{run_id}/board") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard("run-access-3"),
+          });
+        }
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: {},
+        });
+      },
+      POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    });
+
+    const view3 = mount(ScreeningBoardPage, {
+      session: session3,
+      runId: "run-access-3",
+      blocked: false,
+      pollMs: 20,
+      aiQueueOrder: "fifo",
+    });
+    try {
+      await view3.waitFor(() => view3.text().includes("Lượt run-access-3"));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      await view3.flush();
+      assert.equal(accessCalls3, 1);
+      assert.equal(view3.text().includes("Chạy AI"), false);
+      assert.equal(
+        view3.text().includes("Chưa xác minh được quyền thao tác"),
+        false,
+      );
+    } finally {
+      view3.unmount();
+    }
+  } finally {
+    if (!hadDocument) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = prevDocument;
+      globalThis.document.addEventListener = prevDocAdd;
+      globalThis.document.removeEventListener = prevDocRemove;
+      globalThis.document.hidden = prevHidden;
+    }
+  }
+});
+
 test("PdfFacts finishes confirmAll and submit notifications after unmount without issuing further GETs", async () => {
   const factList = (items) => ({
     extraction_id: "ext-1",
