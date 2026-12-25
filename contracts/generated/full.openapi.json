@@ -3599,6 +3599,139 @@
         "title": "CompanyCreate",
         "type": "object"
       },
+      "CompanyDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "applications": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Applications",
+            "type": "integer"
+          },
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "positions": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Positions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "positions",
+          "applications"
+        ],
+        "title": "CompanyDelete",
+        "type": "object"
+      },
+      "CompanyDeleteItem": {
+        "additionalProperties": false,
+        "properties": {
+          "applications": {
+            "title": "Applications",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "positions",
+          "applications"
+        ],
+        "title": "CompanyDeleteItem",
+        "type": "object"
+      },
+      "CompanyDeleteLeaving": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "title": "CompanyDeleteLeaving",
+        "type": "object"
+      },
+      "CompanyDeletePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyDeleteItem"
+            },
+            "title": "Companies",
+            "type": "array"
+          },
+          "leaving": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyDeleteLeaving"
+            },
+            "title": "Leaving",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CompanyDeleteTotals"
+          }
+        },
+        "required": [
+          "companies",
+          "totals",
+          "leaving"
+        ],
+        "title": "CompanyDeletePreview",
+        "type": "object"
+      },
+      "CompanyDeletePreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "company_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Company Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company_ids"
+        ],
+        "title": "CompanyDeletePreviewRequest",
+        "type": "object"
+      },
       "CompanyDeleteResult": {
         "additionalProperties": false,
         "properties": {
@@ -3617,6 +3750,50 @@
           "replayed"
         ],
         "title": "CompanyDeleteResult",
+        "type": "object"
+      },
+      "CompanyDeleteTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_proposals": {
+            "title": "Ai Proposals",
+            "type": "integer"
+          },
+          "applications": {
+            "title": "Applications",
+            "type": "integer"
+          },
+          "assessments": {
+            "title": "Assessments",
+            "type": "integer"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "positions": {
+            "title": "Positions",
+            "type": "integer"
+          },
+          "screening_runs": {
+            "title": "Screening Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "positions",
+          "applications",
+          "screening_runs",
+          "assessments",
+          "ai_proposals",
+          "messages",
+          "people"
+        ],
+        "title": "CompanyDeleteTotals",
         "type": "object"
       },
       "CompanyDuplicate": {
@@ -18700,6 +18877,102 @@
         ]
       }
     },
+    "/staff/v1/companies/delete-preview": {
+      "post": {
+        "operationId": "previewCompanyDelete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyDeletePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDeletePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Preview",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/companies/{company_id}": {
       "get": {
         "operationId": "getCompany",
@@ -19061,7 +19334,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CompanyArchive"
+                "$ref": "#/components/schemas/CompanyDelete"
               }
             }
           },

@@ -1,6 +1,6 @@
 {
   "base_manifest": "contracts/migration-state-38-screening-no-cap.json",
-  "base_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "base_sha256": "a95c4a319843d17655ae28812abeae9b906cbaa72d3c371a3a4839be8bdf7ac1",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -270,9 +270,9 @@
     "apps/api/migrations/versions/0068_screening_no_cap.py": "7b2f44b7af2cb704a4adc407133ad65bd876bf6bada751939614dceb63335953",
     "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121",
-    "apps/api/migrations/versions/0069_company_purge.py": "0000000000000000000000000000000000000000000000000000000000000000",
-    "apps/api/migrations/versions/0069_company_purge.sql": "0000000000000000000000000000000000000000000000000000000000000000",
-    "apps/api/migrations/versions/0069_company_purge_down.sql": "0000000000000000000000000000000000000000000000000000000000000000"
+    "apps/api/migrations/versions/0069_company_purge.py": "32d4f266c1af12a1762de19ea9178ae2ac0645db7c4fe39840a0dc6ed1460d7a",
+    "apps/api/migrations/versions/0069_company_purge.sql": "db61fcde0ab3fd909c4c7c7c07dd57cf977c611f3ec3cee6cb3e6791f4463cf9",
+    "apps/api/migrations/versions/0069_company_purge_down.sql": "059246c889e8983cce5dc7d67c838f7d580be42b8fe6c89315aca3e14bf7cee1"
   },
   "head": "0069_company_purge",
   "owner_phase": "M6-company-purge",

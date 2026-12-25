@@ -1153,6 +1153,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/companies/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Preview */
+        post: operations["previewCompanyDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/company-owners": {
         parameters: {
             query?: never;
@@ -2940,6 +2957,54 @@ export interface components {
             /** Recruiter Owner Id */
             recruiter_owner_id?: string | null;
         };
+        /** CompanyDelete */
+        CompanyDelete: {
+            /** Applications */
+            applications: number;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Positions */
+            positions: number;
+        };
+        /** CompanyDeleteItem */
+        CompanyDeleteItem: {
+            /** Applications */
+            applications: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Positions */
+            positions: number;
+            /** Revision */
+            revision: number;
+        };
+        /** CompanyDeleteLeaving */
+        CompanyDeleteLeaving: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Revision */
+            revision: number;
+        };
+        /** CompanyDeletePreview */
+        CompanyDeletePreview: {
+            /** Companies */
+            companies: components["schemas"]["CompanyDeleteItem"][];
+            /** Leaving */
+            leaving: components["schemas"]["CompanyDeleteLeaving"][];
+            totals: components["schemas"]["CompanyDeleteTotals"];
+        };
+        /** CompanyDeletePreviewRequest */
+        CompanyDeletePreviewRequest: {
+            /** Company Ids */
+            company_ids: string[];
+        };
         /** CompanyDeleteResult */
         CompanyDeleteResult: {
             /**
@@ -2949,6 +3014,23 @@ export interface components {
             id: string;
             /** Replayed */
             replayed: boolean;
+        };
+        /** CompanyDeleteTotals */
+        CompanyDeleteTotals: {
+            /** Ai Proposals */
+            ai_proposals: number;
+            /** Applications */
+            applications: number;
+            /** Assessments */
+            assessments: number;
+            /** Messages */
+            messages: number;
+            /** People */
+            people: number;
+            /** Positions */
+            positions: number;
+            /** Screening Runs */
+            screening_runs: number;
         };
         /** CompanyDuplicate */
         CompanyDuplicate: {
@@ -10682,7 +10764,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CompanyArchive"];
+                "application/json": components["schemas"]["CompanyDelete"];
             };
         };
         responses: {
@@ -12059,6 +12141,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyRestoreResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyErrorRecord"];
+                };
+            };
+        };
+    };
+    previewCompanyDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyDeletePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDeletePreview"];
                 };
             };
             /** @description Unauthorized */

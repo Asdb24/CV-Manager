@@ -314,11 +314,15 @@ def test_more_than_confirmed_is_refused(recruitment: Recruitment) -> None:
     rev = company_revision(r, company_a)
 
     with pytest.raises(psycopg.Error, match="COMPANY_CONTENTS_CHANGED") as too_few_apps:
-        admin_call(r, "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)", (company_a, rev, 1, 1, uuid4()))
+        admin_call(
+            r, "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)", (company_a, rev, 1, 1, uuid4())
+        )
     assert too_few_apps.value.sqlstate == "P0713"
 
     with pytest.raises(psycopg.Error, match="COMPANY_CONTENTS_CHANGED") as too_few_pos:
-        admin_call(r, "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)", (company_a, rev, 0, 2, uuid4()))
+        admin_call(
+            r, "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)", (company_a, rev, 0, 2, uuid4())
+        )
     assert too_few_pos.value.sqlstate == "P0713"
 
     with r.workspace.connect() as db:
@@ -402,7 +406,7 @@ def test_people_leave_only_when_every_application_is_selected(recruitment: Recru
             {"id": p2, "revision": 1},
             {"id": p3, "revision": 1},
         ],
-        key=lambda item: item["id"],
+        key=lambda item: str(item["id"]),
     )
     assert both["leaving"] == expected_leaving
     assert both["totals"]["people"] == 3
@@ -703,9 +707,7 @@ def test_http_preview_limits(recruitment: Recruitment) -> None:
 
     # Body larger than the preview route's dedicated guard returns 413 REQUEST_LIMIT.
     oversized = (
-        b'{"company_ids":['
-        + b" " * (DELETE_PREVIEW_BODY_IDS * LISTED_ID_BYTES + 100_000)
-        + b"]}"
+        b'{"company_ids":[' + b" " * (DELETE_PREVIEW_BODY_IDS * LISTED_ID_BYTES + 100_000) + b"]}"
     )
     too_big = r.workspace.client.post(
         PREFIX + "/delete-preview",

@@ -237,9 +237,7 @@ class Companies:
                 raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
             return CompanyRestoreResult.model_validate(row[0])
 
-    def delete_preview(
-        self, proof: str, body: CompanyDeletePreviewRequest
-    ) -> CompanyDeletePreview:
+    def delete_preview(self, proof: str, body: CompanyDeletePreviewRequest) -> CompanyDeletePreview:
         with self.transaction(proof) as (tx, _):
             row = tx.execute(
                 "SELECT cv.company_delete_preview_v1(%s)",
