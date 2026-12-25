@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface RubricRows {
   ids: readonly string[];
   openId: string | null;
   isSeen: (id: string) => boolean;
-  open: (id: string) => void;
+  /** Opens the row of a criterion and puts the cursor in its first field. */
+  openAndFocus: (index: number) => void;
+  registerFirstInput: (id: string, node: HTMLInputElement | null) => void;
   toggle: (id: string) => void;
   added: () => void;
   removed: (index: number) => void;
@@ -60,14 +62,38 @@ export function useRubricRows(count: number, startFolded = false): RubricRows {
 
   const isSeen = useCallback((id: string) => state.seen.has(id), [state.seen]);
 
-  const open = useCallback((id: string) => {
+  const firstInputs = useRef(new Map<string, HTMLInputElement>());
+  const pendingFocus = useRef<string | null>(null);
+
+  const registerFirstInput = useCallback(
+    (id: string, node: HTMLInputElement | null) => {
+      if (node) firstInputs.current.set(id, node);
+      else firstInputs.current.delete(id);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null || state.openId !== target) return;
+    pendingFocus.current = null;
+    firstInputs.current.get(target)?.focus();
+  }, [state.openId]);
+
+  const openAndFocus = (index: number) => {
+    const id = ids[index];
+    if (id === undefined) return;
+    if (state.openId === id) {
+      firstInputs.current.get(id)?.focus();
+      return;
+    }
+    pendingFocus.current = id;
     setState((old) => {
-      if (old.openId === id && old.seen.has(id)) return old;
       const seen = new Set(old.seen);
       seen.add(id);
       return { ...old, openId: id, seen };
     });
-  }, []);
+  };
 
   const toggle = useCallback((id: string) => {
     setState((old) => {
@@ -81,8 +107,9 @@ export function useRubricRows(count: number, startFolded = false): RubricRows {
   }, []);
 
   const added = useCallback(() => {
+    const id = nextId();
+    pendingFocus.current = id;
     setState((old) => {
-      const id = nextId();
       const seen = new Set(old.seen);
       seen.add(id);
       return {
@@ -125,7 +152,8 @@ export function useRubricRows(count: number, startFolded = false): RubricRows {
     ids,
     openId: state.openId,
     isSeen,
-    open,
+    openAndFocus,
+    registerFirstInput,
     toggle,
     added,
     removed,

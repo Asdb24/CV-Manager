@@ -1,4 +1,5 @@
 import type { Bounds, Definition } from "@cv/api-client/position";
+import { criterionName } from "./criterion-name";
 import { compareExact, decimalInput, isExactDecimal } from "./exact-decimal";
 import { cutoffProblem, type Cutoffs } from "./rubric-policy";
 
@@ -6,13 +7,6 @@ export type RubricProblem = {
   text: string;
   criterion: number | null;
 };
-
-function criterionLabel(
-  criterion: Definition["criteria"][number],
-  index: number,
-): string {
-  return criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
-}
 
 /** Client-side checks that block both saving a draft and approving a rubric. */
 export function rubricProblems(
@@ -31,7 +25,7 @@ export function rubricProblems(
   }
 
   definition.criteria.forEach((criterion, index) => {
-    const name = criterionLabel(criterion, index);
+    const name = criterionName(criterion, index);
     const weight = decimalInput(criterion.weight);
     if (!isExactDecimal(weight, maxChars)) {
       problems.push({

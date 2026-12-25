@@ -845,12 +845,15 @@ for (const job of [
     await workspace
       .getByRole("button", { name: "Nhập trọng số cụ thể", exact: true })
       .click();
-    for (const criterion of job.criteria) {
+    for (const [index, criterion] of job.criteria.entries()) {
       await workspace
         .getByRole("button", { name: "Thêm tiêu chí", exact: true })
         .click();
       await workspace
-        .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+        .getByRole("group", {
+          name: `Tiêu chí ${String(index + 1)}`,
+          exact: true,
+        })
         .getByLabel("Tên tiêu chí", { exact: true })
         .fill(criterion.title);
       const editor = workspace.getByRole("group", {
@@ -1685,7 +1688,7 @@ test("locked rubric form on conflict still lets staff open closed criteria and r
     .getByRole("button", { name: "Thêm tiêu chí", exact: true })
     .click();
   await form
-    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByRole("group", { name: "Tiêu chí 1", exact: true })
     .getByLabel("Tên tiêu chí", { exact: true })
     .fill("Tiêu chí đầu tiên");
   const crit1 = form.getByRole("group", {
@@ -1707,7 +1710,7 @@ test("locked rubric form on conflict still lets staff open closed criteria and r
     .getByRole("button", { name: "Thêm tiêu chí", exact: true })
     .click();
   await form
-    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByRole("group", { name: "Tiêu chí 2", exact: true })
     .getByLabel("Tên tiêu chí", { exact: true })
     .fill("Tiêu chí thứ hai");
   const crit2 = form.getByRole("group", {
@@ -1864,7 +1867,7 @@ test("C5: new position with approved JD to approved rubric without opening the N
     .getByRole("button", { name: "Thêm tiêu chí", exact: true })
     .click();
   await workspace
-    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByRole("group", { name: "Tiêu chí 1", exact: true })
     .getByLabel("Tên tiêu chí", { exact: true })
     .fill("Phân tích nghiệp vụ");
   const editor = workspace.getByRole("group", {

@@ -36,6 +36,7 @@ import {
   type RubricCommandResult,
   type SourceDraft,
 } from "./workspace-store";
+import type { OpenedPositionFocus } from "./next-step-focus";
 
 export function usePositionWorkspace({
   session,
@@ -124,7 +125,7 @@ export function usePositionWorkspace({
   const writeAllowed = useRef(canWrite);
   writeAllowed.current = canWrite;
   const workspaceRootRef = useRef<HTMLDivElement>(null);
-  const focusSelectedHeadingRef = useRef(false);
+  const focusOpenedRef = useRef<OpenedPositionFocus | null>(null);
   const handoffHandledPositionRef = useRef<string | null>(null);
   const currentRubricHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusCurrentRubricRef = useRef(false);
@@ -326,7 +327,7 @@ export function usePositionWorkspace({
     dirtyRef: draft.dirtyRef,
     selectionLockedRef,
     aiDraftRef: draft.aiDraftRef,
-    focusSelectedHeadingRef,
+    focusOpenedRef,
     handoffHandledPositionRef,
     resetEditorState,
     onSelectPosition: setSelected,
@@ -374,7 +375,7 @@ export function usePositionWorkspace({
     loading,
     dirty: draft.dirty || draft.aiDraft !== null,
     restoredRef: restored,
-    focusSelectedHeadingRef,
+    focusOpenedRef,
     handoffHandledPositionRef,
     onOpen: (id, tab) => {
       resetEditorState();
@@ -489,7 +490,7 @@ export function usePositionWorkspace({
     report: draft.report,
     checksFocusSerial,
     workspaceRootRef,
-    focusSelectedHeadingRef,
+    focusOpenedRef,
     currentRubricHeadingRef,
     focusCurrentRubricRef,
     rubricChecksHeadingRef,

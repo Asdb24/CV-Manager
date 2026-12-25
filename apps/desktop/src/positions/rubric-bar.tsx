@@ -1,12 +1,9 @@
 import { useId } from "react";
-import type { Policy } from "@cv/api-client/position";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { policySentence } from "./rubric-policy";
 
 export function RubricBar({
   total,
-  policy,
   disabled,
   conflict,
   sendBlocker,
@@ -15,7 +12,6 @@ export function RubricBar({
   onSave,
 }: {
   total: string | null;
-  policy: Policy | null;
   disabled: boolean;
   conflict: boolean;
   sendBlocker: string | null;
@@ -32,17 +28,10 @@ export function RubricBar({
   return (
     <div className="sticky bottom-0 z-10 grid gap-2.5 rounded-[var(--radius-card,0.75rem)] border border-border bg-card/95 p-3.5 shadow-sm backdrop-blur-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <Badge variant={total === "100" ? "success" : "warning"}>
-            Tổng trọng số:{" "}
-            <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
-          </Badge>
-          <p className="m-0 min-w-0 text-xs text-muted-foreground">
-            {policy
-              ? policySentence(policy)
-              : "Chưa khai báo chính sách khuyến nghị."}
-          </p>
-        </div>
+        <Badge variant={total === "100" ? "success" : "warning"}>
+          Tổng trọng số:{" "}
+          <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
+        </Badge>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button

@@ -4,6 +4,7 @@ import type { Criterion } from "@cv/api-client/position";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
+import { criterionName } from "./criterion-name";
 import { decimalInput, isExactDecimal } from "./exact-decimal";
 
 /** Required fields still blank or invalid on a criterion, in plain Vietnamese. */
@@ -59,9 +60,7 @@ export function RubricCriterionRow({
 }) {
   const idPrefix = useId();
   const panelId = `${idPrefix}-body`;
-  const headingTitle = criterion.title.trim() || "Tiêu chí chưa đặt tên";
-  const criterionName =
-    criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
+  const name = criterionName(criterion, index);
   const gaps = criterionGaps(criterion, decimalCharacters);
 
   return (
@@ -76,7 +75,7 @@ export function RubricCriterionRow({
           className="min-w-0 flex-1 py-1"
         >
           <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="truncate">{headingTitle}</span>
+            <span className="truncate">{name}</span>
             {importanceLabel && (
               <span className="text-xs font-normal text-muted-foreground">
                 {importanceLabel}
@@ -109,7 +108,7 @@ export function RubricCriterionRow({
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`Đưa lên — ${criterionName}`}
+            aria-label={`Đưa lên — ${name}`}
             disabled={disabled || index === 0}
             onClick={onMoveUp}
           >
@@ -121,7 +120,7 @@ export function RubricCriterionRow({
             type="button"
             variant="outline"
             size="sm"
-            aria-label={`Bỏ tiêu chí — ${criterionName}`}
+            aria-label={`Bỏ tiêu chí — ${name}`}
             disabled={disabled}
             onClick={onRemove}
           >

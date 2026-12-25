@@ -12,6 +12,7 @@ import {
 } from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { FoldButton } from "../fold-button";
+import { criterionName } from "./criterion-name";
 import { decimalInput } from "./exact-decimal";
 import { CriterionDuration } from "./rubric-duration";
 import { IMPORTANCE_OPTIONS, type Importance } from "./rubric-weights";
@@ -20,6 +21,7 @@ export const DEFAULT_EVIDENCE_REQUIREMENT =
   "Tìm dự án, công việc hoặc kết quả cụ thể trong CV; nếu CV không nêu rõ thì để Chưa rõ.";
 
 export function CriterionAuthor({
+  index,
   value,
   change,
   sources,
@@ -30,6 +32,7 @@ export function CriterionAuthor({
   onImportanceChange,
   titleInputRef,
 }: {
+  index: number;
   value: Criterion;
   change: (value: Criterion) => void;
   sources: JobSource[];
@@ -52,9 +55,7 @@ export function CriterionAuthor({
 
   return (
     <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0">
-      <legend className="sr-only">
-        {value.title || "Tiêu chí chưa đặt tên"}
-      </legend>
+      <legend className="sr-only">{criterionName(value, index)}</legend>
 
       <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -192,7 +193,7 @@ export function CriterionAuthor({
           </div>
         )}
 
-        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
+        <div className="flex min-w-0 flex-col gap-1.5 col-span-full">
           <Label htmlFor={`${idPrefix}-desc`}>Yêu cầu công việc</Label>
           <Textarea
             id={`${idPrefix}-desc`}
@@ -206,7 +207,7 @@ export function CriterionAuthor({
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
+        <div className="flex min-w-0 flex-col gap-1.5 col-span-full">
           <Label htmlFor={`${idPrefix}-evidence`}>
             Tìm bằng chứng ở đâu trong CV
           </Label>

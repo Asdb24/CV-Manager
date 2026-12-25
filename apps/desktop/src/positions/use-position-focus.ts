@@ -1,7 +1,11 @@
 import { useEffect, type RefObject } from "react";
 import type { Position, Quality } from "@cv/api-client/position";
+import { focusNextStep, type OpenedPositionFocus } from "./next-step-focus";
 
-/** Moves focus to the opened position heading, approved rubric heading, or server checks heading. */
+/**
+ * Moves focus to the opened position (its heading, or the next step of one just created),
+ * the approved rubric heading, or the server checks heading.
+ */
 export function usePositionFocus({
   selected,
   position,
@@ -10,7 +14,7 @@ export function usePositionFocus({
   report,
   checksFocusSerial,
   workspaceRootRef,
-  focusSelectedHeadingRef,
+  focusOpenedRef,
   currentRubricHeadingRef,
   focusCurrentRubricRef,
   rubricChecksHeadingRef,
@@ -23,27 +27,33 @@ export function usePositionFocus({
   report: Quality | null;
   checksFocusSerial: number;
   workspaceRootRef: RefObject<HTMLDivElement | null>;
-  focusSelectedHeadingRef: RefObject<boolean>;
+  focusOpenedRef: RefObject<OpenedPositionFocus | null>;
   currentRubricHeadingRef: RefObject<HTMLHeadingElement | null>;
   focusCurrentRubricRef: RefObject<boolean>;
   rubricChecksHeadingRef: RefObject<HTMLHeadingElement | null>;
   focusRubricChecksRef: RefObject<boolean>;
 }) {
   useEffect(() => {
-    if (!focusSelectedHeadingRef.current || selected === null) return;
+    if (focusOpenedRef.current === null || selected === null) return;
     const frame = requestAnimationFrame(() => {
       const root = workspaceRootRef.current;
       if (!root) return;
       const heading = root.querySelector<HTMLElement>(
         "[data-position-detail-heading]",
       );
-      if (heading) {
+      if (!heading) return;
+      const ready = !loading && position?.id === selected;
+      const panel =
+        ready && focusOpenedRef.current === "next-step"
+          ? root.querySelector<HTMLElement>(
+              '[role="tabpanel"][data-state="active"]',
+            )
+          : null;
+      if (!panel || !focusNextStep(panel)) {
         heading.tabIndex = -1;
         heading.focus();
-        if (!loading && position?.id === selected) {
-          focusSelectedHeadingRef.current = false;
-        }
       }
+      if (ready) focusOpenedRef.current = null;
     });
     return () => {
       cancelAnimationFrame(frame);

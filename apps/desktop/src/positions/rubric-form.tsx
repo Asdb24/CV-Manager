@@ -7,8 +7,8 @@ import type {
   JobSource,
 } from "@cv/api-client/position";
 import { UiStateNotice } from "@cv/ui";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import {
@@ -67,7 +67,6 @@ export function RubricForm({
   aiWeights = null,
   cutoffs,
   onCutoffsChange,
-  registerFirstInput,
 }: {
   value: Definition;
   change: (value: Definition) => void;
@@ -84,8 +83,6 @@ export function RubricForm({
   aiWeights?: readonly string[] | null | undefined;
   cutoffs: Cutoffs | null;
   onCutoffsChange: (next: Cutoffs | null) => void;
-  registerFirstInput?:
-    ((rowId: string, node: HTMLInputElement | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -295,12 +292,11 @@ export function RubricForm({
 
       <div className="grid gap-2.5 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="m-0 text-sm text-muted-foreground">
-              Mức 1 đến 5; thiếu bằng chứng thì để mức Chưa rõ, không tính là 0.
-              Nếu tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa
-              có điểm tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm
-              từ mức nhân viên đã chấm.
+          <div className="min-w-0 flex-[1_1_14rem] space-y-1">
+            <p className="m-0 text-sm text-foreground">
+              {weightMode === "importance"
+                ? "Chọn mức quan trọng của từng tiêu chí; ứng dụng tự chia trọng số."
+                : "Nhập trọng số của từng tiêu chí; tổng phải đúng 100."}
             </p>
             {total === null && (
               <p className="m-0 text-xs text-muted-foreground">
@@ -309,10 +305,24 @@ export function RubricForm({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={total === "100" ? "success" : "warning"}>
-              Tổng trọng số:{" "}
-              <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
-            </Badge>
+            <InfoHint label="Cách tính điểm" align="end">
+              <div className="grid gap-2">
+                <p className="m-0">
+                  Mỗi tiêu chí chấm mức 1 đến 5. Thiếu bằng chứng thì để mức
+                  Chưa rõ, không tính là 0. Hệ thống tính tổng điểm từ mức nhân
+                  viên đã chấm.
+                </p>
+                <p className="m-0">
+                  Chỉ cần một tiêu chí có tính điểm, kể cả “Có thì tốt”, còn
+                  “Chưa rõ” là CV chưa có điểm tổng. Điều chỉ để tham khảo thì
+                  chọn “Chỉ để tham khảo”.
+                </p>
+                <p className="m-0">
+                  Điều bắt buộc phải có thì đặt ở “Điều kiện bắt buộc”, không
+                  tăng mức quan trọng.
+                </p>
+              </div>
+            </InfoHint>
             {weightMode === "importance" ? (
               <Button
                 type="button"
@@ -350,31 +360,22 @@ export function RubricForm({
           </div>
         </div>
 
-        <div className="grid gap-1 text-xs text-muted-foreground">
-          {allEqualImportance && (
-            <p className="m-0 font-medium text-warning">
-              Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại
-              khách hàng.
-            </p>
-          )}
-          {showsAiWeights && (
-            <p className="m-0 font-medium text-warning">
-              Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu
-              nếu khách hàng nêu khác.
-            </p>
-          )}
-          <p className="m-0">
-            Điều bắt buộc phải có thì đặt ở “Điều kiện bắt buộc”, không tăng mức
-            quan trọng.
-          </p>
-          {weightMode === "importance" && (
-            <p className="m-0">
-              Tiêu chí “Có thì tốt” vẫn tính điểm: chỉ cần một tiêu chí còn
-              “Chưa rõ” là CV chưa có điểm tổng. Điều chỉ để tham khảo thì chọn
-              “Chỉ để tham khảo”.
-            </p>
-          )}
-        </div>
+        {(allEqualImportance || showsAiWeights) && (
+          <div className="grid gap-1 text-xs">
+            {allEqualImportance && (
+              <p className="m-0 font-medium text-warning">
+                Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại
+                khách hàng.
+              </p>
+            )}
+            {showsAiWeights && (
+              <p className="m-0 font-medium text-warning">
+                Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu
+                nếu khách hàng nêu khác.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid min-w-0 gap-3">
@@ -457,6 +458,7 @@ export function RubricForm({
               }}
             >
               <CriterionAuthor
+                index={index}
                 value={criterion}
                 change={(next) => {
                   if (next.weight !== criterion.weight) {
@@ -473,13 +475,9 @@ export function RubricForm({
                 disabled={disabled}
                 weightMode={weightMode}
                 importance={importance}
-                titleInputRef={
-                  registerFirstInput
-                    ? (node) => {
-                        registerFirstInput(rowId, node);
-                      }
-                    : undefined
-                }
+                titleInputRef={(node) => {
+                  rows.registerFirstInput(rowId, node);
+                }}
                 onImportanceChange={(nextLevel) => {
                   setWeightsEdited(true);
                   const nextChoices = effectiveChoices.map((level, at) =>

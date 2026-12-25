@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { IconArrowLeft, IconEye } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Definition } from "@cv/api-client/position";
@@ -65,6 +66,7 @@ export function PositionWorkspace({
     ((companyId: string, positionId: string) => void) | undefined;
   onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
+  const [intakePositionId, setIntakePositionId] = useState<string | null>(null);
   const ws = usePositionWorkspace({
     session,
     access,
@@ -398,6 +400,9 @@ export function PositionWorkspace({
         disabled={ws.busy || ws.uncertain}
         canWrite={ws.canWrite}
         canIntake={ws.canIntake}
+        onIntake={() => {
+          setIntakePositionId(ws.selected);
+        }}
         companyArchived={archived}
         dirty={ws.dirty}
         requestedTab={ws.requestedTab}
@@ -562,6 +567,10 @@ export function PositionWorkspace({
                   positionTitle={activePosition.title}
                   canIntake={ws.canIntake}
                   readiness={activePosition.readiness}
+                  intakeOpen={intakePositionId === activePosition.id}
+                  onIntakeOpenChange={(open) => {
+                    setIntakePositionId(open ? activePosition.id : null);
+                  }}
                 />
                 <PositionApplications
                   key={activePosition.id}

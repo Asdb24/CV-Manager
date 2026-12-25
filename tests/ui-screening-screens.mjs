@@ -392,6 +392,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       positionTitle: "Kỹ sư Backend (mẫu)",
       canIntake: true,
       readiness: SAMPLE_POSITION.readiness,
+      intakeOpen: false,
+      onIntakeOpenChange: noop,
     }),
   );
   assert.ok(entryCanIntake.includes('data-cv-screen=""'));
@@ -405,6 +407,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       positionTitle: "Kỹ sư Backend (mẫu)",
       canIntake: false,
       readiness: SAMPLE_POSITION.readiness,
+      intakeOpen: false,
+      onIntakeOpenChange: noop,
     }),
   );
   assert.equal(
@@ -907,6 +911,8 @@ test("ScreeningEntry locks Nạp CV with tab guidance while keeping earlier runs
     positionTitle: "Kỹ sư Backend (mẫu)",
     canIntake: true,
     readiness: { authored_requirements: "draft", rubric_id: null },
+    intakeOpen: false,
+    onIntakeOpenChange: noop,
   });
   try {
     await draftView.waitFor(() => draftView.text().includes("Lô tháng 11"));
@@ -929,6 +935,8 @@ test("ScreeningEntry locks Nạp CV with tab guidance while keeping earlier runs
     positionTitle: "Kỹ sư Backend (mẫu)",
     canIntake: true,
     readiness: { authored_requirements: "approved", rubric_id: null },
+    intakeOpen: false,
+    onIntakeOpenChange: noop,
   });
   try {
     await noRubricView.waitFor(() =>
