@@ -217,9 +217,11 @@ export function CandidateWorkspace({
           syntheticAttestation={syntheticAttestation}
           formBusy={pending || !!command || conflict || blocked}
           pending={pending}
+          resuming={!!command}
           formFailure={formFailure}
           policiesPending={policiesPending}
           onSubmit={submit}
+          onResume={resume}
           onPoliciesMore={() => {
             void morePolicies();
           }}

@@ -80,15 +80,12 @@ STATUS_MESSAGES = {
 }
 
 # Shared plain-language messages used across domain error tables.
-UNKNOWN_OUTCOME_MESSAGE = (
-    "Chưa biết đã lưu được chưa. Bấm Thử lại; ứng dụng không lưu trùng."
-)
+UNKNOWN_OUTCOME_MESSAGE = "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng."
 IDEMPOTENCY_CONFLICT_MESSAGE = (
     "Lần lưu trước đã được ghi với nội dung khác. Đóng hộp này, tải lại rồi làm lại."
 )
 ROLE_COMMAND_RECONCILIATION_MESSAGE = (
-    "Thao tác này có thể đã được lưu từ trước. "
-    "Đóng hộp này, tải lại và kiểm tra trước khi làm lại."
+    "Thao tác này có thể đã được lưu từ trước. Đóng hộp này, tải lại và kiểm tra trước khi làm lại."
 )
 DATABASE_MIGRATIONS_REQUIRED_MESSAGE = (
     "Dữ liệu chưa được nâng cấp cho bản này. "
@@ -131,6 +128,11 @@ APPLICATION_LIFECYCLE_CONFLICT: tuple[int, str] = (
 
 def message(status: int, code: str) -> str:
     return CODE_MESSAGES.get(code, STATUS_MESSAGES[status])
+
+
+def unavailable_message(writing: bool) -> str:
+    """Return the 503 message: an uncertain write warns against duplicates; a read does not."""
+    return UNKNOWN_OUTCOME_MESSAGE if writing else STATUS_MESSAGES[503]
 
 
 def refusal_code(error: PersistenceError) -> str:

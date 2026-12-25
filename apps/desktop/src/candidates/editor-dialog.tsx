@@ -25,9 +25,11 @@ export function CandidateEditorDialog({
   syntheticAttestation,
   formBusy,
   pending,
+  resuming = false,
   formFailure,
   policiesPending,
   onSubmit,
+  onResume,
   onPoliciesMore,
   onReloadConflict,
   onClose,
@@ -44,9 +46,11 @@ export function CandidateEditorDialog({
   syntheticAttestation: boolean;
   formBusy: boolean;
   pending: boolean;
+  resuming?: boolean | undefined;
   formFailure: CandidateFailure | null;
   policiesPending: boolean;
   onSubmit: () => void;
+  onResume?: (() => void) | undefined;
   onPoliciesMore: () => void;
   onReloadConflict: () => void;
   onClose: () => void;
@@ -60,6 +64,7 @@ export function CandidateEditorDialog({
   const reasonValid = reasonRequired
     ? reasonLength > 0 && !reasonTooLong
     : !reasonTooLong;
+  const canResume = resuming && !pending && !blocked && !!onResume;
 
   return (
     <CandidateDialog
@@ -102,8 +107,11 @@ export function CandidateEditorDialog({
           syntheticAttestation={syntheticAttestation}
           busy={formBusy}
           pending={pending}
+          resuming={resuming}
+          resumeDisabled={!canResume}
           failure={formFailure}
           onSubmit={onSubmit}
+          onResume={onResume}
           onPoliciesMore={onPoliciesMore}
           policiesPending={policiesPending}
           onClose={onClose}
@@ -114,7 +122,11 @@ export function CandidateEditorDialog({
           aria-label="Thay đổi trạng thái ứng viên"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!formBusy && reasonValid) onSubmit();
+            if (resuming) {
+              if (canResume) onResume();
+            } else if (!formBusy && reasonValid) {
+              onSubmit();
+            }
           }}
         >
           {editor.kind === "withdraw" ? (
@@ -186,21 +198,27 @@ export function CandidateEditorDialog({
                 variant="destructive"
                 size="lg"
                 type="submit"
-                disabled={formBusy || !reasonValid}
+                disabled={resuming ? !canResume : formBusy || !reasonValid}
               >
-                {pending ? "Đang lưu…" : "Rút lại đồng ý vĩnh viễn"}
+                {pending
+                  ? "Đang lưu…"
+                  : resuming
+                    ? "Kiểm tra lại"
+                    : "Rút lại đồng ý vĩnh viễn"}
               </Button>
             ) : (
               <Button
                 variant="default"
                 type="submit"
-                disabled={formBusy || !reasonValid}
+                disabled={resuming ? !canResume : formBusy || !reasonValid}
               >
                 {pending
                   ? "Đang lưu…"
-                  : editor.kind === "archive"
-                    ? "Gỡ khỏi danh sách"
-                    : "Đưa lại vào danh sách"}
+                  : resuming
+                    ? "Kiểm tra lại"
+                    : editor.kind === "archive"
+                      ? "Gỡ khỏi danh sách"
+                      : "Đưa lại vào danh sách"}
               </Button>
             )}
           </div>

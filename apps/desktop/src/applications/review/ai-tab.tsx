@@ -60,9 +60,9 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_JOB_WITHDRAWN:
     "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
   AI_CV_TEXT_MISSING:
-    "AI chưa có chữ của CV để đọc: CV chưa được trích xuất, hoặc không trang nào đọc được. Nếu chưa trích xuất, bấm “Trích xuất dữ kiện” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã trích xuất mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
+    "AI chưa có chữ của CV để đọc: CV chưa được đọc, hoặc không trang nào đọc được. Nếu chưa đọc, bấm “Đọc CV” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã đọc mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:
-    "Không kiểm chứng được phần chữ đã trích xuất của CV; hãy chấm tay.",
+    "Không kiểm chứng được phần chữ đã đọc từ CV; hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
   AI_RUNNER_FAILED:
     "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
@@ -311,10 +311,7 @@ export function AiTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="m-0 text-[0.8125rem] text-muted-foreground">
               Tạo lúc{" "}
-              <time
-                dateTime={proposal.created_at}
-                title={proposal.created_at}
-              >
+              <time dateTime={proposal.created_at} title={proposal.created_at}>
                 {formatTimestamp(proposal.created_at)}
               </time>
               {proposal.rejected_quotes > 0 &&
@@ -474,9 +471,6 @@ export function AiTab({
   );
 }
 
-// Stable callback reference so PdfViewer effects do not rerun on parent renders.
-const noopPreview = () => undefined;
-
 function QuotePdfAside({
   initialPage,
   goTo,
@@ -551,7 +545,6 @@ export function QuotePdfDialog({
       target={viewer.target}
       record={viewer.record}
       close={close}
-      onPreview={noopPreview}
       returnFocusTo={viewer.opener}
       aside={(goTo) => (
         <QuotePdfAside

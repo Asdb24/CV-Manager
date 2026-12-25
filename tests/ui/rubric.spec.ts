@@ -1431,9 +1431,7 @@ test("real conflict retains unsaved content until reload and deliberate reapplic
   await expect(
     workspace.getByLabel("Tên vị trí để sửa", { exact: true }),
   ).toHaveValue(localTitle);
-  await workspace
-    .getByRole("button", { name: "Đọc bản mới", exact: true })
-    .click();
+  await workspace.getByRole("button", { name: "Tải lại", exact: true }).click();
   await expect(
     workspace.getByRole("heading", {
       name: "SYNTHETIC concurrent edit",

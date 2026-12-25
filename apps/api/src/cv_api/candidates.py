@@ -39,9 +39,9 @@ from cv_api.errors import (
     IDEMPOTENCY_CONFLICT_MESSAGE,
     ROLE_COMMAND_RECONCILIATION_MESSAGE,
     STATUS_MESSAGES,
-    UNKNOWN_OUTCOME_MESSAGE,
     classify,
     session_lost,
+    unavailable_message,
 )
 
 # Unavailable states that a client retry cannot resolve.
@@ -68,7 +68,7 @@ class CandidateError(RuntimeError):
         )
 
 
-def persistence_error(error: PersistenceError) -> CandidateError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> CandidateError:
     code = str(error)
     if session_lost(error):
         return CandidateError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
@@ -111,10 +111,10 @@ def persistence_error(error: PersistenceError) -> CandidateError:
             code, 503, "Cấu hình giới hạn ứng viên chưa phù hợp. Liên hệ quản trị viên."
         )
     if code == "RETRY_TRANSACTION":
-        return CandidateError(code, 503, UNKNOWN_OUTCOME_MESSAGE)
+        return CandidateError(code, 503, unavailable_message(writing))
     status, public = classify(error)
     if status == 503:
-        return CandidateError(public, 503, UNKNOWN_OUTCOME_MESSAGE)
+        return CandidateError(public, 503, unavailable_message(writing))
     return CandidateError(public, status, STATUS_MESSAGES[status])
 
 
@@ -129,7 +129,7 @@ class Candidates:
             ) from None
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -151,7 +151,7 @@ class Candidates:
                     )
                 yield tx
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     def limit(self, value: int | None) -> int:
         value = self.constraints.page_size if value is None else value
@@ -264,7 +264,7 @@ class Candidates:
         self.check_lengths(body)
         payload = body.model_dump(mode="json", exclude={"expected_revision"})
         model = CandidateRestoreResult if op == "restore" else CandidateResult
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             result = model.model_validate(
                 self.value(
                     tx,
@@ -285,7 +285,7 @@ class Candidates:
         self, proof: str, key: UUID, candidate: UUID, body: CandidateConsentRenew
     ) -> CandidateResult:
         self.check_lengths(body)
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             result = CandidateResult.model_validate(
                 self.value(
                     tx,

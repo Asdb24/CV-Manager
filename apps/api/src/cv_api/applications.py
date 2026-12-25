@@ -30,10 +30,10 @@ from cv_api.errors import (
     IDEMPOTENCY_CONFLICT_MESSAGE,
     ROLE_COMMAND_RECONCILIATION_MESSAGE,
     STATUS_MESSAGES,
-    UNKNOWN_OUTCOME_MESSAGE,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 
 
@@ -81,7 +81,7 @@ class Applications:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -99,7 +99,7 @@ class Applications:
                 status, message, field = APPLICATION_ERRORS[code]
                 raise ApplicationError(code, status, message, field) from None
             status, code = classify(error)
-            message = UNKNOWN_OUTCOME_MESSAGE if status == 503 else STATUS_MESSAGES[status]
+            message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
             raise ApplicationError(code, status, message) from None
 
     def limit(self, requested: int | None) -> int:
@@ -112,10 +112,16 @@ class Applications:
         return requested
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise ApplicationError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
+            raise ApplicationError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     def query(self, proof: str, query: ApplicationQuery) -> ApplicationPage:
@@ -152,12 +158,13 @@ class Applications:
             )
 
     def create(self, proof: str, key: UUID, body: ApplicationCreate) -> ApplicationResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ApplicationResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.application_create_v1(%s,%s,%s)",
                     (body.candidate_id, body.position_id, key),
+                    writing=True,
                 )
             )
 
@@ -177,7 +184,7 @@ class Applications:
         self, proof: str, key: UUID, application: UUID, body: ApplicationMove
     ) -> ApplicationResult:
         cap = self.constraints.reason_characters
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             if body.reason is not None and (
                 len(body.reason) > cap
                 or any(category(character) in {"Cc", "Cf", "Cs"} for character in body.reason)
@@ -193,5 +200,6 @@ class Applications:
                     tx,
                     "SELECT cv.application_move_v1(%s,%s,%s::cv.stage,%s,%s,%s)",
                     (application, body.expected_revision, body.target_stage, body.reason, key, cap),
+                    writing=True,
                 )
             )

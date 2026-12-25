@@ -39,10 +39,10 @@ from cv_api.errors import (
     ROLE_COMMAND_RECONCILIATION_MESSAGE,
     SCREENING_NOT_FOUND,
     STATUS_MESSAGES,
-    UNKNOWN_OUTCOME_MESSAGE,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 
 
@@ -110,9 +110,7 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
 }
 
 
-EVIDENCE_LIMIT_MESSAGE = (
-    f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng."
-)
+EVIDENCE_LIMIT_MESSAGE = f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng."
 
 
 def assessment_validation(route: object, exc: RequestValidationError) -> dict[str, str] | None:
@@ -137,14 +135,14 @@ def fail(code: str, message: str | None = None) -> AssessmentError:
     return AssessmentError(code, status, message or default, field)
 
 
-def persistence_error(error: PersistenceError) -> AssessmentError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> AssessmentError:
     if session_lost(error):
         return AssessmentError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     code = refusal_code(error)
     if code in ERRORS:
         return fail(code)
     status, public = classify(error)
-    message = UNKNOWN_OUTCOME_MESSAGE if status == 503 else STATUS_MESSAGES[status]
+    message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
     return AssessmentError(public, status, message)
 
 
@@ -183,7 +181,7 @@ class Assessments:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -192,13 +190,19 @@ class Assessments:
                     )
                 yield tx
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise AssessmentError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
+            raise AssessmentError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     @staticmethod
@@ -282,7 +286,7 @@ class Assessments:
         }
         if body.expected_revision > 0 and reason is None:
             raise fail("ASSESSMENT_REASON_REQUIRED")
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
             definition, _ = self.rubric(context)
             if definition is None:
@@ -347,5 +351,6 @@ class Assessments:
                     self.reason_characters,
                     body.ai_proposal_id,
                 ),
+                writing=True,
             )
         return AssessmentResult.model_validate(value)

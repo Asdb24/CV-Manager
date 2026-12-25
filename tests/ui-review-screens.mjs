@@ -1711,7 +1711,6 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
       security_state: "not_required",
     },
     close: () => {},
-    onPreview: () => {},
     returnFocusTo: fakeTrigger,
   });
   try {
@@ -3704,7 +3703,6 @@ test("PdfViewer prioritizes connected returnFocusTo over #pdf-preview-<id> and f
     target: { candidate_id: "cand-1", revision: 1 },
     record,
     close: () => {},
-    onPreview: () => {},
   };
 
   const quoteBtn = makeTarget(true);
@@ -4081,5 +4079,238 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
     assert.equal(reloaded, 1);
   } finally {
     stageView.unmount();
+  }
+});
+
+test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, ReportTable caption states Chưa rõ is not 0, and cross-candidate waiting notice names Mở ứng viên của thao tác", async () => {
+  // Lỗi 7: AI_CV_TEXT_MISSING / AI_CV_TEXT_INVALID and AssessmentPanel hint.
+  assert.ok(JOB_ERROR_MESSAGES.AI_CV_TEXT_MISSING.includes("“Đọc CV”"));
+  assert.equal(
+    JOB_ERROR_MESSAGES.AI_CV_TEXT_MISSING.includes("Trích xuất dữ kiện"),
+    false,
+  );
+  assert.equal(
+    JOB_ERROR_MESSAGES.AI_CV_TEXT_INVALID,
+    "Không kiểm chứng được phần chữ đã đọc từ CV; hãy chấm tay.",
+  );
+
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const ctxWithUnreviewed = sampleContext({
+    reviewable_facts: 2,
+    facts: [],
+    history: [],
+    current_revision: 0,
+    ai: "failed",
+    ai_reason: "AI_CV_TEXT_MISSING",
+    job: {
+      id: "job-1",
+      application_id: APP_1,
+      state: "failed",
+      error_code: "AI_CV_TEXT_MISSING",
+      created_at: "2026-12-20T09:00:00Z",
+      finished_at: "2026-12-20T09:01:00Z",
+    },
+  });
+  const assessmentSession = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return { response: { ok: true, status: 200 }, data: ctxWithUnreviewed };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: ctxWithUnreviewed.job, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const assessView = mount(HarnessAssessmentPanel, {
+    session: assessmentSession,
+    applicationId: APP_1,
+    canWrite: true,
+  });
+  try {
+    await assessView.waitFor(() =>
+      assessView.text().includes("Tài liệu CV → Xem CV"),
+    );
+    assert.equal(assessView.text().includes("Xem PDF"), false);
+    const aiTabTrigger = assessView.find(
+      (n) => n.props?.role === "tab" && n.text().trim() === "AI",
+    );
+    assert.ok(aiTabTrigger);
+    aiTabTrigger.props.onClick();
+    await assessView.waitFor(() => assessView.text().includes("“Đọc CV”"));
+    assert.equal(assessView.text().includes("Trích xuất dữ kiện"), false);
+  } finally {
+    assessView.unmount();
+  }
+
+  // Lỗi 9: ReportTable caption keeps the rule that "Chưa rõ" is not counted as 0.
+  const tableHtml = renderWithUi(
+    React.createElement(ReportTable, {
+      rows: [sampleRow()],
+      showPosition: true,
+      label: "Bảng hồ sơ mẫu",
+    }),
+  );
+  assert.ok(tableHtml.includes("“Chưa rõ” không được tính là 0."));
+
+  // Lỗi 14: ApplicationsWorkspace waiting banner for another candidate names Mở ứng viên của thao tác.
+  const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
+    "apps/desktop/src/applications/workspace.tsx",
+  );
+  const { applicationCommands } = loadTsxModule(
+    "apps/desktop/src/applications/commands.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "synthetic-staff",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const appSession = new HarnessSessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-review-screens-ui",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  appSession.accept(appSession.ticket(), {
+    token: "synthetic-token",
+    identity,
+  });
+  appSession.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after: null,
+            constraints: {
+              page_size: 25,
+              max_page_size: 100,
+              reason_characters: 500,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async () => ({ response: { ok: false, status: 404 }, error: {} }),
+  });
+
+  const authority = staffAuthorityKey(appSession);
+  const candA = {
+    id: "cand-a",
+    display_name: "Ứng viên A",
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-a",
+    privacy_epoch: "epoch-a",
+    revision: 1,
+  };
+  const candB = {
+    id: "cand-b",
+    display_name: "Ứng viên B",
+    consent_status: "active",
+    archived_at: null,
+    scope_id: "scope-b",
+    privacy_epoch: "epoch-b",
+    revision: 1,
+  };
+  const access = {
+    identity,
+    permissions: [
+      "candidate.read",
+      "candidate.write",
+      "company.read",
+      "position.read",
+    ],
+  };
+  const opened = [];
+  applicationCommands.begin(appSession, candA.id, {
+    kind: "move",
+    ticket: appSession.ticket(),
+    key: "key-cand-a",
+    authority,
+    candidateId: candA.id,
+    scopeId: candA.scope_id,
+    privacyEpoch: candA.privacy_epoch,
+    selectionAtStart: APP_1,
+    applicationId: APP_1,
+    body: { expected_revision: 1, target_stage: "interview", reason: null },
+    active: false,
+    completion: null,
+  });
+
+  const wsView = mount(HarnessApplicationsWorkspace, {
+    session: appSession,
+    candidate: candB,
+    access,
+    blocked: false,
+    onOpenCandidate: (id) => {
+      opened.push(id);
+    },
+  });
+  try {
+    await wsView.waitFor(() =>
+      wsView
+        .text()
+        .includes(
+          "Chưa biết lần lưu của một ứng viên khác đã xong chưa. Bấm “Mở ứng viên của thao tác” để kiểm tra.",
+        ),
+    );
+    assert.equal(wsView.text().includes("Bấm Kiểm tra lại"), false);
+    const openOtherBtn = wsView.find(
+      (n) =>
+        n.type === "button" && n.text().trim() === "Mở ứng viên của thao tác",
+    );
+    assert.ok(openOtherBtn);
+    openOtherBtn.props.onClick();
+    assert.deepEqual(opened, [candA.id]);
+
+    // On candidate A itself, the notice and button both refer to Kiểm tra lại.
+    wsView.rerender({
+      session: appSession,
+      candidate: candA,
+      access,
+      blocked: false,
+      onOpenCandidate: (id) => {
+        opened.push(id);
+      },
+    });
+    await wsView.flush();
+    assert.ok(
+      wsView
+        .text()
+        .includes(
+          "Chưa biết đã lưu được chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước.",
+        ),
+    );
+    assert.ok(
+      wsView.find(
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+      ),
+    );
+  } finally {
+    applicationCommands.purge(appSession);
+    wsView.unmount();
+    appSession.clear();
   }
 });

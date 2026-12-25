@@ -53,7 +53,6 @@ function usePdfCanvas(
   target: PdfTarget,
   record: PdfRecord,
   page: number,
-  onPreview: (available: boolean) => void,
   zoom: PdfZoom = "fit",
   quote: PdfQuote | null = null,
 ): PdfCanvas {
@@ -100,7 +99,6 @@ function usePdfCanvas(
           setDocument(loaded);
       } catch (failure) {
         if (!controller.signal.aborted && session.isCurrent(ticket)) {
-          onPreview(false);
           setError(
             failure instanceof Error && failure.name === "PdfRequestError"
               ? failure.message
@@ -118,7 +116,7 @@ function usePdfCanvas(
       controller.abort();
       if (loading) void loading.destroy().catch(() => undefined);
     };
-  }, [session, candidate_id, revision, record.id, onPreview]);
+  }, [session, candidate_id, revision, record.id]);
   useEffect(() => {
     const box = container.current;
     if (!box) return;
@@ -184,11 +182,9 @@ function usePdfCanvas(
           setPainted(page);
           setPaints((count) => count + 1);
           setError("");
-          onPreview(true);
         }
       } catch {
         if (active()) {
-          onPreview(false);
           setError("Không thể hiển thị trang PDF này.");
         }
       }
@@ -197,7 +193,7 @@ function usePdfCanvas(
       paint.abort();
       rendering?.cancel();
     };
-  }, [document, page, width, zoom, quoteText, onPreview]);
+  }, [document, page, width, zoom, quoteText]);
   // A new page starts at its top; a cited quote is scrolled into view once per jump.
   const seq = quote?.seq ?? 0;
   useEffect(() => {
@@ -395,7 +391,6 @@ export function PdfPane({
   record,
   page,
   setPage,
-  onPreview,
   note,
   quote = null,
   clearQuote,
@@ -406,7 +401,6 @@ export function PdfPane({
   record: PdfRecord;
   page: number;
   setPage: (page: number) => void;
-  onPreview: (available: boolean) => void;
   /** Why this upload is the one shown, under its name. */
   note?: ReactNode;
   /** The quote cited on this page, shown above it and marked on it. */
@@ -416,15 +410,7 @@ export function PdfPane({
   actions?: ReactNode;
 }) {
   const [zoom, setZoom] = useState<PdfZoom>("fit");
-  const view = usePdfCanvas(
-    session,
-    target,
-    record,
-    page,
-    onPreview,
-    zoom,
-    quote,
-  );
+  const view = usePdfCanvas(session, target, record, page, zoom, quote);
   const ready = view.painted === page && !view.error;
   return (
     <div data-cv-screen="" className="pdf-pane">
@@ -487,7 +473,6 @@ export function PdfViewer({
   target,
   record,
   close,
-  onPreview,
   aside,
   returnFocusTo,
 }: {
@@ -495,14 +480,13 @@ export function PdfViewer({
   target: PdfTarget;
   record: PdfRecord;
   close: () => void;
-  onPreview: (available: boolean) => void;
   /** Shown beside the pages; `goTo` opens a cited page. */
   aside?: (goTo: (page: number, quote?: string) => void) => ReactNode;
   /** Preferred control to focus on closing; falls back to this file's preview button if omitted or detached. */
   returnFocusTo?: HTMLElement | null;
 }) {
   const [page, setPage] = useState(1);
-  const view = usePdfCanvas(session, target, record, page, onPreview);
+  const view = usePdfCanvas(session, target, record, page);
   return (
     <Dialog
       open

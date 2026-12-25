@@ -57,10 +57,7 @@ function ProposalStrip({
           {proposal !== null ? (
             <>
               Đề xuất AI lúc{" "}
-              <time
-                dateTime={proposal.created_at}
-                title={proposal.created_at}
-              >
+              <time dateTime={proposal.created_at} title={proposal.created_at}>
                 {formatTimestamp(proposal.created_at)}
               </time>
               {ai.stale ? " · từ lần chạy trước" : ""}. Chỉ để tham khảo.
@@ -161,8 +158,8 @@ function ScoreTab({
             className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning"
           >
             {unreviewedText(shownFacts)} Mở{" "}
-            <strong>Tài liệu CV → Xem PDF</strong> để xác nhận dữ kiện trước,
-            rồi chọn chúng làm căn cứ khi chấm.
+            <strong>Tài liệu CV → Xem CV</strong> để xác nhận dữ kiện trước, rồi
+            chọn chúng làm căn cứ khi chấm.
           </p>
         ))}
       <ProposalStrip

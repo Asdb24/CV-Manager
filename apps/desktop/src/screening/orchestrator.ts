@@ -270,8 +270,8 @@ export function intakeFailure(error: unknown): IntakeFailure {
   };
 }
 
-async function untilFree<T>(
-  ports: IntakePorts,
+export async function untilFree<T>(
+  ports: Pick<IntakePorts, "sleep">,
   codes: readonly string[],
   call: () => Promise<T>,
   tries: number = intakeTiming.busyTries,
@@ -341,7 +341,7 @@ async function onCurrentRevision(
   }
 }
 
-const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
+export const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
 
 async function extract(
   row: IntakeRow,

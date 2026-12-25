@@ -39,6 +39,7 @@ from cv_api.errors import (
     UNKNOWN_OUTCOME_MESSAGE,
     classify,
     session_lost,
+    unavailable_message,
 )
 from cv_api.like import like_pattern
 
@@ -76,7 +77,7 @@ class PositionError(RuntimeError):
         )
 
 
-def persistence_error(error: PersistenceError) -> PositionError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> PositionError:
     code = str(error)
     if session_lost(error):
         return PositionError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
@@ -105,7 +106,7 @@ def persistence_error(error: PersistenceError) -> PositionError:
         return PositionError(code, 422, "Kiểm tra nội dung bộ tiêu chí.")
     status, public = classify(error)
     if status == 503:
-        return PositionError(public, 503, UNKNOWN_OUTCOME_MESSAGE)
+        return PositionError(public, 503, unavailable_message(writing))
     return PositionError(public, status, STATUS_MESSAGES[status])
 
 
@@ -115,7 +116,9 @@ class Positions:
         self.resources = resources
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+    def transaction(
+        self, proof: str, *, writing: bool = False
+    ) -> Iterator[tuple[Transaction, UUID]]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -129,7 +132,7 @@ class Positions:
                     )
                 yield tx, UUID(row[0]["tenant_id"])
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     @staticmethod
     def parent(tx: Transaction, tenant: UUID, company: UUID) -> None:
@@ -165,7 +168,7 @@ class Positions:
     def restore(
         self, proof: str, key: UUID, company: UUID, position: UUID, body: PositionGuard
     ) -> PositionRestoreResult:
-        with self.transaction(proof) as (tx, _):
+        with self.transaction(proof, writing=True) as (tx, _):
             row = tx.execute(
                 "SELECT cv.position_restore_v1(%s,%s,%s,%s,%s)",
                 (company, position, body.expected_revision, key, self.resources.position_page_size),
@@ -285,7 +288,7 @@ class Positions:
         bounds = self.resources.model_dump(
             include={"position_title_characters", "jd_content_characters", "jd_source_characters"}
         )
-        with self.transaction(proof) as (tx, _):
+        with self.transaction(proof, writing=True) as (tx, _):
             row = tx.execute(
                 "SELECT cv.position_write_v2(%s,%s,%s,%s,%s,%s,%s)",
                 (

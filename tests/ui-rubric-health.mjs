@@ -630,7 +630,10 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
   const summarySpans = [
     ...summaryMatch[1].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/gu),
   ].map((m) => m[1].replace(/<[^>]+>/gu, ""));
-  assert.equal(summarySpans[0], "Đã chấm theo phiên bản 2: 10/14 hồ sơ (N = 10)");
+  assert.equal(
+    summarySpans[0],
+    "Đã chấm theo phiên bản 2: 10/14 hồ sơ (N = 10)",
+  );
   assert.equal(summarySpans[1], "Có tham khảo AI: 8 hồ sơ");
   const summaryText = summaryMatch[1].replace(/<[^>]+>/gu, "");
   assert.doesNotMatch(
@@ -653,8 +656,8 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
   for (const item of histogram) {
     assert.ok(html.includes(item.text));
   }
-  assert.ok(html.includes("6 hồ sơ"));
-  assert.equal(html.includes("6/10 hồ sơ"), false);
+  assert.ok(html.includes(">6 hồ sơ</td>"));
+  assert.equal(html.includes(">6/10 hồ sơ</td>"), false);
 
   // Weight displays raw value with Vietnamese comma separator.
   assert.ok(html.includes("Trọng số 60%"));
@@ -3114,7 +3117,9 @@ test("attack 5: weight edge cases, n = 0 full-cell audit, and zero '%' anywhere 
       .exec(zeroHtml)?.[1]
       ?.replace(/<[^>]+>/gu, "");
   assert.ok(zeroSummary);
-  assert.ok(zeroSummary.includes("Đã chấm theo phiên bản 2: 0/2 hồ sơ (N = 0)"));
+  assert.ok(
+    zeroSummary.includes("Đã chấm theo phiên bản 2: 0/2 hồ sơ (N = 0)"),
+  );
   assert.ok(zeroSummary.includes("Có tham khảo AI: 0 hồ sơ"));
   assert.ok(
     zeroHtml.includes("Mới chấm 0 hồ sơ, cần ít nhất 5 hồ sơ để nhận xét."),

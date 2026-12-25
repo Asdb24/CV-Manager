@@ -7,14 +7,15 @@ import {
   type PropsWithChildren,
 } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { intakeTiming } from "../screening/orchestrator";
+import { readCv } from "../screening/client";
+import { IntakeError, slotBusy, untilFree } from "../screening/orchestrator";
 import {
   PdfRequestError,
-  runPdfExtraction,
   uploadPdf,
   type PdfRecord,
   type PdfTarget,
 } from "./client";
+import { PDF_UNREADABLE_MESSAGE } from "./facts";
 
 type Phase =
   | "waiting"
@@ -23,6 +24,7 @@ type Phase =
   | "validating"
   | "reading"
   | "complete"
+  | "unreadable"
   | "read_failed"
   | "cancelled"
   | "failed"
@@ -41,9 +43,20 @@ export type UploadItem = {
   record?: PdfRecord;
 };
 
-const READ_BUSY_CODES = new Set(["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"]);
-const READ_FAILED_MESSAGE =
-  "Đã lưu CV nhưng chưa đọc được. Bấm Đọc lại.";
+const READ_FAILED_PREFIX = "Đã lưu CV nhưng chưa đọc được.";
+const READ_FAILED_MESSAGE = `${READ_FAILED_PREFIX} Bấm Đọc lại.`;
+
+function readFailureMessage(error: unknown): string {
+  if (
+    error instanceof IntakeError &&
+    error.code !== "INTAKE_CONNECTION_LOST" &&
+    error.code !== "SCREENING_REQUEST_FAILED"
+  ) {
+    const reason = error.message.trim();
+    if (reason) return `${READ_FAILED_PREFIX} ${reason}`;
+  }
+  return READ_FAILED_MESSAGE;
+}
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -122,15 +135,7 @@ class UploadQueue {
     void this.advance();
   }
   cancel(id: string) {
-    const item = this.items.find((entry) => entry.id === id);
     if (this.active?.id === id) this.active.abort.abort();
-    if (item?.record) {
-      this.patch(id, {
-        phase: "read_failed",
-        message: READ_FAILED_MESSAGE,
-      });
-      return;
-    }
     this.patch(id, {
       phase: "cancelled",
       message: "Đã dừng gửi. Thử lại để xác nhận nếu máy chủ đã nhận tệp.",
@@ -167,28 +172,6 @@ class UploadQueue {
     this.active?.abort.abort();
     this.active = undefined;
     this.update([]);
-  }
-  private async readCv(
-    session: MemorySessionState,
-    target: PdfTarget,
-    documentId: string,
-    signal: AbortSignal,
-  ) {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await runPdfExtraction(session, target, documentId, signal);
-      } catch (error) {
-        if (
-          !(error instanceof PdfRequestError) ||
-          !READ_BUSY_CODES.has(error.code) ||
-          attempt >= intakeTiming.busyTries ||
-          signal.aborted
-        ) {
-          throw error;
-        }
-        await sleep(intakeTiming.busyRetryMs, signal);
-      }
-    }
   }
   private async advance() {
     const session = this.session;
@@ -244,26 +227,31 @@ class UploadQueue {
       if (!record) return;
       // The CV is already saved: a reading error never turns the upload into "Chưa lưu được".
       try {
-        const status = await this.readCv(
-          session,
-          next.target,
-          record.id,
-          abort.signal,
+        const state = await untilFree(
+          { sleep: (ms) => sleep(ms, abort.signal) },
+          slotBusy,
+          () =>
+            readCv(session, next.target.candidate_id, record.id, abort.signal),
         );
         if (!current()) return;
-        if (status.state === "complete" || status.state === "partial") {
+        if (state === "complete" || state === "partial") {
           this.patch(next.id, { phase: "complete", message: undefined });
+        } else if (state === "unreadable") {
+          this.patch(next.id, {
+            phase: "unreadable",
+            message: PDF_UNREADABLE_MESSAGE,
+          });
         } else {
           this.patch(next.id, {
             phase: "read_failed",
             message: READ_FAILED_MESSAGE,
           });
         }
-      } catch {
+      } catch (error) {
         if (current()) {
           this.patch(next.id, {
             phase: "read_failed",
-            message: READ_FAILED_MESSAGE,
+            message: readFailureMessage(error),
           });
         }
       }

@@ -61,10 +61,10 @@ from cv_api.errors import (
     ROLE_COMMAND_RECONCILIATION_MESSAGE,
     SCREENING_NOT_FOUND,
     STATUS_MESSAGES,
-    UNKNOWN_OUTCOME_MESSAGE,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
@@ -204,7 +204,7 @@ class Screening:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
@@ -221,23 +221,30 @@ class Screening:
             if code in SCREENING_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)
-            message = UNKNOWN_OUTCOME_MESSAGE if status == 503 else STATUS_MESSAGES[status]
+            message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
             raise ScreeningError(public, status, message) from None
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise ScreeningError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
+            raise ScreeningError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     def create_run(self, proof: str, key: UUID, body: ScreeningRunCreate) -> ScreeningRunResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ScreeningRunResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.screening_run_create_v1(%s,%s,%s)",
                     (body.position_id, body.title, key),
+                    writing=True,
                 )
             )
 
@@ -254,12 +261,13 @@ class Screening:
     def add_item(
         self, proof: str, key: UUID, run: UUID, body: ScreeningItemAdd
     ) -> ScreeningItemResult:
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ScreeningItemResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.screening_item_add_v1(%s,%s,%s,%s)",
                     (run, body.application_id, key, self.settings.max_files_per_batch),
+                    writing=True,
                 )
             )
 
@@ -268,12 +276,13 @@ class Screening:
     ) -> ScreeningRescoreResult:
         """A new run on the position's newer rubric with the run's applications; nothing is
         scored and no application changes. The desktop then asks the AI per application."""
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             return ScreeningRescoreResult.model_validate(
                 self.value(
                     tx,
                     "SELECT cv.screening_run_rescore_v1(%s,%s,%s,%s)",
                     (run, body.title, key, self.settings.max_files_per_batch),
+                    writing=True,
                 )
             )
 

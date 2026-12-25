@@ -38,6 +38,9 @@ const ACTION: Record<FactReviewWrite["decision"], string> = {
 };
 /** Recorded when a reviewed fact gets a new decision and no note was typed. */
 const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
+/** Shared copy when extraction returns "unreadable" (scanned / image-only PDF). */
+export const PDF_UNREADABLE_MESSAGE =
+  "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.";
 // Refusals that may be resent with the same key: the outcome is unknown.
 const RETRYABLE = new Set([
   "DATABASE_UNAVAILABLE",
@@ -65,11 +68,14 @@ export function usePdfFacts({
   session,
   target,
   documentId,
+  reading = false,
   onChanged,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
+  /** True while the upload queue is reading this CV; reloads once reading ends. */
+  reading?: boolean | undefined;
   /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
   onChanged?: (() => void) | undefined;
 }) {
@@ -116,12 +122,17 @@ export function usePdfFacts({
 
   useEffect(() => {
     pending.current.settle();
+  }, [load]);
+
+  useEffect(() => {
+    if (reading) return;
     const controller = new AbortController();
+    setMessage("");
     void load(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [load]);
+  }, [load, reading]);
 
   async function extract() {
     setBusy(true);
@@ -131,10 +142,7 @@ export function usePdfFacts({
       await load();
       onChanged?.();
       // These runs store no facts, so the list alone would look unchanged.
-      if (status.state === "unreadable")
-        setMessage(
-          "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
-        );
+      if (status.state === "unreadable") setMessage(PDF_UNREADABLE_MESSAGE);
       else if (status.state === "failed")
         setMessage(
           "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
@@ -247,6 +255,7 @@ export function usePdfFacts({
   return {
     list,
     missing,
+    reading,
     message,
     busy,
     draft,
@@ -287,6 +296,7 @@ export function PdfFactsView({
   const {
     list,
     missing,
+    reading,
     message,
     busy,
     draft,
@@ -322,6 +332,21 @@ export function PdfFactsView({
     returnTo.current = null;
     (editButtons.current.get(item) ?? progressLine.current)?.focus();
   }, [busy, draft, list]);
+  if (reading)
+    return (
+      <aside
+        data-cv-screen=""
+        className="pdf-facts"
+        aria-label="Dữ kiện trích xuất"
+      >
+        <LevelHeading level={headingLevel} className="pdf-facts-title">
+          Dữ kiện trong CV
+        </LevelHeading>
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          Đang đọc CV…
+        </p>
+      </aside>
+    );
   if (missing)
     return (
       <aside
@@ -625,6 +650,7 @@ export function PdfFacts({
   documentId,
   canWrite,
   goTo,
+  reading = false,
   onChanged,
   headingLevel = 3,
 }: {
@@ -634,11 +660,19 @@ export function PdfFacts({
   canWrite: boolean;
   /** Opens the cited page; `quote` is the fact's text in the CV. */
   goTo: (page: number, quote?: string) => void;
+  /** True while the upload queue is currently reading this CV. */
+  reading?: boolean | undefined;
   /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
   onChanged?: () => void;
   headingLevel?: HeadingLevel;
 }) {
-  const state = usePdfFacts({ session, target, documentId, onChanged });
+  const state = usePdfFacts({
+    session,
+    target,
+    documentId,
+    reading,
+    onChanged,
+  });
   return (
     <PdfFactsView
       state={state}

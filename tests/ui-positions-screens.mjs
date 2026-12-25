@@ -1451,3 +1451,52 @@ test("FoldButton toggles aria-expanded, links aria-controls, rotates its chevron
     view.unmount();
   }
 });
+
+test("position conflict notices and lineage conflict copy name the reload button Tải lại instead of Đọc bản mới", async () => {
+  const { PositionConflictNotice } = loadTsxModule(
+    "apps/desktop/src/positions/workspace-notices.tsx",
+  );
+  const { read } = loadTsxModule(
+    "apps/desktop/src/positions/workspace-store.ts",
+  );
+
+  let refreshed = 0;
+  for (const restoreConflict of [false, true]) {
+    const view = mount(PositionConflictNotice, {
+      restoreConflict,
+      busy: false,
+      loading: false,
+      reapplyBlocked: false,
+      onRefresh: () => {
+        refreshed += 1;
+      },
+      onReapply: noop,
+    });
+    try {
+      const text = view.text();
+      assert.equal(text.includes("Đọc bản mới"), false);
+      const reloadBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Tải lại",
+      );
+      assert.ok(reloadBtn, "conflict notice must expose a Tải lại button");
+      reloadBtn.props.onClick();
+    } finally {
+      view.unmount();
+    }
+  }
+  assert.equal(refreshed, 2);
+
+  await assert.rejects(
+    read(
+      Promise.resolve({
+        response: { ok: false, status: 409 },
+        error: { code: "RUBRIC_LINEAGE_CONFLICT" },
+      }),
+    ),
+    (error) => {
+      assert.ok(error.message.includes("“Tải lại”"));
+      assert.equal(error.message.includes("Đọc bản mới"), false);
+      return true;
+    },
+  );
+});

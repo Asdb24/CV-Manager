@@ -30,7 +30,9 @@ import {
   changePdf,
   listPdfs,
   pdfLimits,
+  pdfReadingState,
   viewablePdf,
+  type PdfReadingState,
   type PdfRecord,
 } from "./client";
 import { usePdfUploads, type UploadItem } from "./uploads";
@@ -45,6 +47,7 @@ const phaseLabel: Record<UploadItem["phase"], string> = {
   validating: "Đang kiểm tra và lưu",
   reading: "Đang đọc CV",
   complete: "Đã đọc xong",
+  unreadable: "Đã lưu CV",
   read_failed: "Đã lưu CV",
   cancelled: "Đã dừng gửi",
   failed: "Chưa lưu được",
@@ -61,6 +64,7 @@ function phaseBadgeVariant(phase: UploadItem["phase"]) {
   if (
     phase === "duplicate" ||
     phase === "cancelled" ||
+    phase === "unreadable" ||
     phase === "read_failed"
   )
     return "warning" as const;
@@ -69,16 +73,14 @@ function phaseBadgeVariant(phase: UploadItem["phase"]) {
 
 function pdfProblem(
   record: PdfRecord,
-  preview: boolean | undefined,
+  readingState: PdfReadingState | undefined,
 ): string | null {
   if (record.removed_at) return "Đã gỡ";
   if (record.invalidated_at) return "Tệp này không còn mở được. Tải lại CV.";
   if (!viewablePdf(record)) return "Đang kiểm tra tệp, chưa mở được.";
   if (!record.integrity_verified_at) return "Tệp chưa được kiểm tra.";
-  if (preview === false) return "Tệp này không còn mở được. Tải lại CV.";
-  if (record.parser_state === "unreadable")
-    return "Không đọc được chữ trong CV này.";
-  if (record.parser_state === "failed") return "Chưa đọc được chữ trong CV này.";
+  if (readingState === "unreadable") return "Không đọc được chữ trong CV này.";
+  if (readingState === "failed") return "Chưa đọc được chữ trong CV này.";
   return null;
 }
 
@@ -110,7 +112,9 @@ export function CandidatePdfs({
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [viewer, setViewer] = useState<PdfRecord>();
-  const [previews, setPreviews] = useState<Record<string, boolean>>({});
+  const [readingStates, setReadingStates] = useState<
+    Record<string, PdfReadingState>
+  >({});
   const [action, setAction] = useState<{
     record: PdfRecord;
     name: "remove" | "restore";
@@ -119,29 +123,70 @@ export function CandidatePdfs({
   const actionOpener = useRef<HTMLElement | null>(null);
   const alive = useRef<AbortController>(null);
   const lifecycle = useRef<AbortController>(null);
+  const readingCheck = useRef<AbortController>(null);
   const targetId = candidate.id;
   const revision = candidate.revision;
-  const viewerId = viewer?.id;
-  const viewerRevision = viewer?.revision;
-  const onPreview = useCallback(
-    (available: boolean) => {
-      if (viewerId && viewerRevision !== undefined)
-        setPreviews((previous) => {
-          const key = `${viewerId}:${String(viewerRevision)}`;
-          return previous[key] === available
-            ? previous
-            : { ...previous, [key]: available };
-        });
-    },
-    [viewerId, viewerRevision],
-  );
   const active =
     candidate.consent_status === "active" && !candidate.archived_at;
   const own = items.filter((item) => item.target.candidate_id === targetId);
+  const readingInQueue = (documentId: string) =>
+    own.some(
+      (item) =>
+        item.record?.id === documentId &&
+        (item.phase === "waiting" || item.phase === "reading"),
+    );
+  const readingStateOf = (documentId: string): PdfReadingState | undefined =>
+    readingInQueue(documentId) ? "running" : readingStates[documentId];
   const completed = own
     .filter((item) => item.record)
     .map((item) => `${item.id}:${item.phase}`)
     .join("|");
+  const refreshReadingStates = useCallback(
+    (batch: readonly PdfRecord[], replace: boolean) => {
+      const base = alive.current?.signal;
+      if (!base || base.aborted) return;
+      if (replace) {
+        readingCheck.current?.abort();
+        readingCheck.current = new AbortController();
+        const ids = new Set(batch.map((item) => item.id));
+        setReadingStates((current) => {
+          const kept: Record<string, PdfReadingState> = {};
+          let changed = false;
+          for (const [key, value] of Object.entries(current)) {
+            if (ids.has(key)) kept[key] = value;
+            else changed = true;
+          }
+          return changed ? kept : current;
+        });
+      }
+      const signal = readingCheck.current
+        ? AbortSignal.any([base, readingCheck.current.signal])
+        : base;
+      void (async () => {
+        for (const record of batch) {
+          if (signal.aborted) return;
+          if (!viewablePdf(record)) continue;
+          try {
+            const state = await pdfReadingState(
+              session,
+              { candidate_id: targetId, revision },
+              record.id,
+              signal,
+            );
+            signal.throwIfAborted();
+            setReadingStates((current) =>
+              current[record.id] === state
+                ? current
+                : { ...current, [record.id]: state },
+            );
+          } catch {
+            // Transient failures do not hide the CV or mark it broken.
+          }
+        }
+      })();
+    },
+    [session, targetId, revision],
+  );
   const load = useCallback(
     async (signal: AbortSignal, after?: number) => {
       const page = await listPdfs(
@@ -162,8 +207,9 @@ export function CandidatePdfs({
             ],
       );
       setNextAfter(page.next_after);
+      refreshReadingStates(page.items, after === undefined);
     },
-    [session, targetId, revision],
+    [session, targetId, revision, refreshReadingStates],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -184,6 +230,7 @@ export function CandidatePdfs({
     return () => {
       controller.abort();
       lifecycle.current?.abort();
+      readingCheck.current?.abort();
     };
   }, [session, targetId, revision, active]);
   useEffect(() => {
@@ -235,6 +282,7 @@ export function CandidatePdfs({
       setRecords((current) =>
         current.map((record) => (record.id === updated.id ? updated : record)),
       );
+      if (viewablePdf(updated)) refreshReadingStates([updated], false);
       setAction(undefined);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -360,7 +408,9 @@ export function CandidatePdfs({
                           role="status"
                           className="text-xs text-muted-foreground"
                         >
-                          {item.phase === "read_failed" && item.message
+                          {(item.phase === "read_failed" ||
+                            item.phase === "unreadable") &&
+                          item.message
                             ? item.message
                             : item.message
                               ? `${label} · ${item.message}`
@@ -368,9 +418,12 @@ export function CandidatePdfs({
                         </p>
                       </div>
                       <div className="pdf-actions">
-                        {["waiting", "hashing", "sending", "validating"].includes(
-                          item.phase,
-                        ) && !item.record ? (
+                        {[
+                          "waiting",
+                          "hashing",
+                          "sending",
+                          "validating",
+                        ].includes(item.phase) && !item.record ? (
                           <Button
                             variant="outline"
                             size="sm"
@@ -385,8 +438,7 @@ export function CandidatePdfs({
                           <>
                             {item.phase === "read_failed" &&
                               item.record &&
-                              canWrite &&
-                              item.target.revision === revision && (
+                              canWrite && (
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -463,10 +515,8 @@ export function CandidatePdfs({
               aria-label="Phiên bản tài liệu"
             >
               {records.map((record) => {
-                const preview =
-                  previews[`${record.id}:${String(record.revision)}`];
                 const viewable = viewablePdf(record);
-                const problem = pdfProblem(record, preview);
+                const problem = pdfProblem(record, readingStateOf(record.id));
                 const multipleVersions =
                   records.length >= 2 || nextAfter !== null;
                 return (
@@ -481,7 +531,8 @@ export function CandidatePdfs({
                         </strong>
                         <p className="text-xs text-muted-foreground">
                           {record.page_count} trang
-                          {multipleVersions && ` · bản ${record.version_number}`}
+                          {multipleVersions &&
+                            ` · bản ${String(record.version_number)}`}
                         </p>
                       </div>
                       <div className="pdf-actions">
@@ -553,14 +604,15 @@ export function CandidatePdfs({
             record={viewer}
             close={() => {
               setViewer(undefined);
+              reload();
             }}
-            onPreview={onPreview}
             aside={(goTo) => (
               <PdfFacts
                 session={session}
                 target={{ candidate_id: targetId, revision }}
                 documentId={viewer.id}
                 canWrite={canWrite}
+                reading={readingInQueue(viewer.id)}
                 goTo={goTo}
               />
             )}

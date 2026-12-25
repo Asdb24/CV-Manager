@@ -35,7 +35,11 @@ type Loaded =
   | { kind: "failed"; message: string };
 
 function message(error: unknown, fallback: string): string {
-  return error instanceof ReportRequestError ? error.detail : fallback;
+  return error instanceof ReportRequestError &&
+    error.status !== 0 &&
+    error.code !== "REPORT_REQUEST_FAILED"
+    ? error.detail
+    : fallback;
 }
 
 /** Up to PAGES pages of one list endpoint, as plain choices. */

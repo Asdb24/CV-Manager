@@ -898,7 +898,6 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
       },
       page: 1,
       setPage: noop,
-      onPreview: noop,
       quote: { text: "5 năm Python", seq: 1 },
       clearQuote: noop,
     }),
@@ -924,6 +923,7 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
   const baseState = {
     list: null,
     missing: false,
+    reading: false,
     message: "",
     busy: false,
     draft: null,
@@ -3527,7 +3527,7 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
     content_digest: "a".repeat(64),
     integrity_verified_at: "2026-12-20T09:00:00Z",
     security_state: "not_required",
-    parser_state: "extracted",
+    parser_state: "pending",
     removed_at: null,
     invalidated_at: null,
     file_name: "cv-nguyen-an.pdf",
@@ -3554,11 +3554,23 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
       let extractCalls = 0;
       let reviewCalls = 0;
       const busyErrors = [
-        { code: "PDF_EXTRACTION_BUSY", message: "Đang đọc CV khác. Hãy thử lại." },
-        { code: "PDF_UPLOAD_BUSY", message: "Lần tải tệp này đang được xử lý. Hãy thử lại." },
+        {
+          code: "PDF_EXTRACTION_BUSY",
+          message: "Đang đọc CV khác. Hãy thử lại.",
+        },
+        {
+          code: "PDF_UPLOAD_BUSY",
+          message: "Lần tải tệp này đang được xử lý. Hãy thử lại.",
+        },
       ];
       session.client = () => ({
         GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
           if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
             return {
               response: { ok: true, status: 200 },
@@ -3569,6 +3581,15 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
             return {
               response: { ok: true, status: 200 },
               data: { items: [...records], next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extractCalls >= 3 ? "complete" : "pending" },
             };
           }
           if (
@@ -3674,7 +3695,7 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
       }
     }
 
-    // 2. Reading failure keeps the saved CV (never "Chưa lưu được") and "Đọc lại" retries extraction only.
+    // 2. Reading failure ("failed") keeps the saved CV (never "Chưa lưu được") and "Đọc lại" retries extraction only.
     {
       const { session } = makeSession();
       const records = [];
@@ -3683,6 +3704,12 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
       let extractCalls = 0;
       session.client = () => ({
         GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
           if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
             return {
               response: { ok: true, status: 200 },
@@ -3693,6 +3720,15 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
             return {
               response: { ok: true, status: 200 },
               data: { items: [...records], next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extractCalls >= 2 ? "partial" : "failed" },
             };
           }
           return { response: { ok: false, status: 404 }, error: {} };
@@ -3709,11 +3745,8 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
             extractCalls += 1;
             if (extractCalls === 1) {
               return {
-                response: { ok: false, status: 503 },
-                error: {
-                  code: "PDF_EXTRACTION_UNAVAILABLE",
-                  message: "Hiện chưa thể đọc CV.",
-                },
+                response: { ok: true, status: 200 },
+                data: { state: "failed" },
               };
             }
             return {
@@ -3792,10 +3825,11 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
       }
     }
 
-    // 3. Duplicate upload copy ("CV này đã có" / "Vẫn lưu tệp này") and bad-state single lines + multi-version meta.
+    // 3. Duplicate upload copy ("CV này đã có" / "Vẫn lưu tệp này") and bad-state single lines from GET .../extraction (parser_state stays "pending").
     {
       const { session } = makeSession();
       const uploadBodies = [];
+      const queriedExtractionIds = [];
       const badRecords = [
         makePdfRecord({
           id: "doc-v2",
@@ -3831,17 +3865,38 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
           id: "doc-unreadable",
           file_name: "cv-unreadable.pdf",
           version_number: 6,
-          parser_state: "unreadable",
         }),
         makePdfRecord({
           id: "doc-failed",
           file_name: "cv-failed.pdf",
           version_number: 7,
-          parser_state: "failed",
+        }),
+        makePdfRecord({
+          id: "doc-pending",
+          file_name: "cv-pending.pdf",
+          version_number: 8,
+        }),
+        makePdfRecord({
+          id: "doc-running",
+          file_name: "cv-running.pdf",
+          version_number: 9,
         }),
       ];
+      const statesById = {
+        "doc-unreadable": "unreadable",
+        "doc-failed": "failed",
+        "doc-pending": "pending",
+        "doc-running": "running",
+        "doc-unverified": "complete",
+      };
       session.client = () => ({
-        GET: async (apiPath) => {
+        GET: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
           if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
             return {
               response: { ok: true, status: 200 },
@@ -3852,6 +3907,27 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
             return {
               response: { ok: true, status: 200 },
               data: { items: badRecords, next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            const docId = options?.params?.path?.document_id;
+            queriedExtractionIds.push(docId);
+            if (docId === "doc-v2") {
+              // Transient error must be ignored without marking the healthy CV broken.
+              return {
+                response: { ok: false, status: 503 },
+                error: {
+                  code: "PDF_EXTRACTION_UNAVAILABLE",
+                  message: "Tạm bận.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: statesById[docId] ?? "complete" },
             };
           }
           return { response: { ok: false, status: 404 }, error: {} };
@@ -3888,7 +3964,7 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
           ) {
             return {
               response: { ok: true, status: 200 },
-              data: makePdfRecord({ id: "doc-dup-saved", version_number: 8 }),
+              data: makePdfRecord({ id: "doc-dup-saved", version_number: 10 }),
             };
           }
           return { response: { ok: false, status: 404 }, error: {} };
@@ -3909,7 +3985,11 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
         {},
       );
       try {
-        await view.waitFor(() => view.text().includes("cv-ok-v2.pdf"));
+        await view.waitFor(
+          () =>
+            view.text().includes("Không đọc được chữ trong CV này.") &&
+            view.text().includes("Chưa đọc được chữ trong CV này."),
+        );
         const text = view.text();
         assert.ok(text.includes("2 trang · bản 2"));
         assert.ok(text.includes("Đã gỡ"));
@@ -3919,6 +3999,22 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
         assert.ok(text.includes("Không đọc được chữ trong CV này."));
         assert.ok(text.includes("Chưa đọc được chữ trong CV này."));
         assert.equal(text.includes("Đang cách ly"), false);
+        // Non-viewable records are never queried for extraction status.
+        assert.equal(queriedExtractionIds.includes("doc-removed"), false);
+        assert.equal(queriedExtractionIds.includes("doc-invalid"), false);
+        assert.equal(queriedExtractionIds.includes("doc-quarantined"), false);
+        // Pending, running, and transient-error rows carry no problem line.
+        const rowOf = (name) =>
+          view.find((n) => n.type === "li" && n.text().includes(name));
+        for (const cleanName of [
+          "cv-ok-v2.pdf",
+          "cv-pending.pdf",
+          "cv-running.pdf",
+        ]) {
+          const rowText = rowOf(cleanName)?.text() ?? "";
+          assert.equal(rowText.includes("Không đọc được"), false);
+          assert.equal(rowText.includes("Chưa đọc được"), false);
+        }
 
         // Upload duplicate -> "CV này đã có" + "Vẫn lưu tệp này" retries with allow_duplicate: true.
         view
@@ -3927,7 +4023,10 @@ test("N1: uploading a CV automatically reads it, retries on busy, keeps the save
               n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
           )
           .props.onChange({
-            target: { files: [makeFakePdf("cv-trung.pdf")], value: "cv-trung.pdf" },
+            target: {
+              files: [makeFakePdf("cv-trung.pdf")],
+              value: "cv-trung.pdf",
+            },
           });
         await view.waitFor(() => view.text().includes("CV này đã có"));
         const keepBtn = view.find(
@@ -4119,5 +4218,1008 @@ test("N4: optional archive/restore reasons default cleanly, withdraw stays requi
     assert.equal(submitBtn?.props.disabled, true);
   } finally {
     withdrawView.unmount();
+  }
+});
+
+test("Lỗi 2, 3, 4, 5, 6: unreadable/server-reason reading, viewer reload without false red state, long reading timeout, revision bump retry, and live PdfFacts reading state", async () => {
+  const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
+    "apps/desktop/src/documents/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { PDF_UNREADABLE_MESSAGE } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
+  const { PDF_READING_TIMEOUT_MS } = loadTsxModule(
+    "apps/desktop/src/documents/timeouts.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  const makePdfRecord = (overrides = {}) => ({
+    id: "doc-fix-1",
+    document_id: "doc-fix-1",
+    revision: 1,
+    state: "finalized",
+    byte_count: 16,
+    content_digest: "b".repeat(64),
+    integrity_verified_at: "2026-12-20T09:00:00Z",
+    security_state: "not_required",
+    parser_state: "pending",
+    removed_at: null,
+    invalidated_at: null,
+    file_name: "cv-scan.pdf",
+    page_count: 1,
+    version_number: 1,
+    ...overrides,
+  });
+
+  const makeFakePdf = (name = "cv-scan.pdf") => {
+    const bytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+    return new File([bytes], name, { type: "application/pdf" });
+  };
+
+  // Ensure window timers/document exist for PdfViewer inside this test file.
+  const prevWinSetTimeout = window.setTimeout;
+  const prevWinClearTimeout = window.clearTimeout;
+  const prevWinDocument = window.document;
+  window.setTimeout = globalThis.setTimeout.bind(globalThis);
+  window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
+  window.document ??= { getElementById: () => null };
+
+  try {
+    // Lỗi 2: unreadable CV shows PDF_UNREADABLE_MESSAGE with no Đọc lại button; server refusal preserves reason.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let nextMode = "unreadable";
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: nextMode === "unreadable" ? "unreadable" : "failed",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            if (nextMode === "unreadable")
+              return {
+                response: { ok: true, status: 200 },
+                data: { state: "unreadable" },
+              };
+            return {
+              response: { ok: false, status: 403 },
+              error: {
+                code: "CANDIDATE_ACCESS_DENIED",
+                message: "Quyền hoặc đồng ý đã hết hiệu lực.",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({ id: `doc-${nextMode}` });
+            records.push(saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("scan.pdf")], value: "scan.pdf" },
+          });
+        await view.waitFor(() => view.text().includes(PDF_UNREADABLE_MESSAGE));
+        assert.equal(
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+          ),
+          null,
+          "unreadable CV must not show Đọc lại",
+        );
+
+        nextMode = "denied";
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("denied.pdf")], value: "denied.pdf" },
+          });
+        await view.waitFor(() =>
+          view
+            .text()
+            .includes(
+              "Đã lưu CV nhưng chưa đọc được. Quyền hoặc đồng ý đã hết hiệu lực.",
+            ),
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 3: preview failure never marks a healthy row broken; closing viewer calls reload() to reflect real invalidation.
+    {
+      const { session } = makeSession();
+      let listCalls = 0;
+      let invalidated = false;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            listCalls += 1;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [
+                  makePdfRecord({
+                    id: "doc-preview-1",
+                    file_name: "cv-healthy.pdf",
+                    invalidated_at: invalidated ? "2026-12-20T10:00:00Z" : null,
+                  }),
+                ],
+                next_after: null,
+              },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+          ) {
+            return {
+              response: { ok: false, status: 503, headers: new Headers() },
+              error: { code: "PDF_UPLOAD_BUSY", message: "Hệ thống đang bận." },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                document_id: "doc-preview-1",
+                version_number: 1,
+                facts: [],
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) => n.type === "button" && n.text().includes("Xem CV"),
+            ) !== null,
+        );
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(() => view.text().includes("Hệ thống đang bận."));
+
+        const beforeClose = listCalls;
+        view
+          .find(
+            (n) =>
+              n.type === "button" && n.props["aria-label"] === "Đóng hộp thoại",
+          )
+          .props.onClick();
+        await view.flush();
+        await view.waitFor(
+          () =>
+            listCalls > beforeClose &&
+            !view.find(
+              (n) => n.type === "button" && n.text().trim() === "Tải lại",
+            ).props.disabled,
+        );
+        assert.equal(
+          view.text().includes("Tệp này không còn mở được. Tải lại CV."),
+          false,
+          "temporary preview error must not mark a healthy CV broken",
+        );
+
+        // Now server marks the PDF invalidated; opening and closing reloads and shows the row warning.
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(
+          () => view.find((n) => n.props?.role === "dialog") !== null,
+        );
+        invalidated = true;
+        view
+          .find(
+            (n) =>
+              n.type === "button" && n.props["aria-label"] === "Đóng hộp thoại",
+          )
+          .props.onClick();
+        await view.waitFor(() =>
+          view.text().includes("Tệp này không còn mở được. Tải lại CV."),
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 4: reading timeout exceeds the control timeout (PDF_READING_TIMEOUT_MS = 120s > 70s) and slow reads still finish as "Đã đọc xong".
+    {
+      assert.ok(
+        PDF_READING_TIMEOUT_MS >= 120_000,
+        "PDF_READING_TIMEOUT_MS must cover slot wait + worker_task_timeout_ms",
+      );
+      const identity = {
+        instance_id: "00000000-0000-4000-8000-000000000001",
+        tenant_id: "00000000-0000-4000-8000-000000000002",
+        user_id: "00000000-0000-4000-8000-000000000003",
+        session_id: "00000000-0000-4000-8000-000000000004",
+        login_name: "recruiter.anh",
+        display_name: "Nguyễn Minh Anh",
+        role: "recruiter",
+        expires_at: "2099-01-01T00:00:00Z",
+      };
+      const session = new HarnessSessionState({
+        instanceId: identity.instance_id,
+        realmKey: TEST_CONFIG.realm_key,
+        mode: "standalone",
+        origin: "http://127.0.0.1:1",
+        timeoutMs: 80,
+      });
+      session.accept(session.ticket(), { token: "synthetic-token", identity });
+
+      const prevFetch = globalThis.fetch;
+      const records = [];
+      let slowReadCompleted = false;
+      globalThis.fetch = async (input, init) => {
+        const reqUrl = input instanceof Request ? input.url : String(input);
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        const pathname = new URL(reqUrl).pathname;
+        const json = (body, status = 200) =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          });
+        if (method === "GET" && pathname === "/staff/v1/candidates/cand-1")
+          return json(sampleCandidate());
+        if (
+          method === "GET" &&
+          pathname === "/staff/v1/candidates/cand-1/pdfs/limits"
+        )
+          return json({ max_bytes: 10_000_000, queue_size: 10 });
+        if (method === "GET" && pathname === "/staff/v1/candidates/cand-1/pdfs")
+          return json({ items: [...records], next_after: null });
+        if (method === "GET" && pathname.endsWith("/extraction"))
+          return json({ state: slowReadCompleted ? "complete" : "pending" });
+        if (method === "GET" && pathname.endsWith("/progress"))
+          return json({ received_bytes: 0 });
+        if (
+          method === "POST" &&
+          pathname === "/staff/v1/candidates/cand-1/pdfs/uploads"
+        )
+          return json({});
+        if (method === "PUT" && pathname.endsWith("/bytes")) {
+          const saved = makePdfRecord({ id: "doc-slow-1" });
+          records.splice(0, records.length, saved);
+          return json(saved);
+        }
+        if (method === "POST" && pathname.endsWith("/extraction")) {
+          // Wait 200ms (> 80ms control timeout) while respecting init.signal so old 10s/80ms timeout aborts and fails.
+          await new Promise((resolve, reject) => {
+            const sig = init?.signal;
+            if (sig?.aborted) {
+              reject(sig.reason);
+              return;
+            }
+            const onAbort = () => {
+              clearTimeout(timer);
+              reject(sig.reason);
+            };
+            const timer = setTimeout(() => {
+              sig?.removeEventListener("abort", onAbort);
+              resolve();
+            }, 200);
+            sig?.addEventListener("abort", onAbort, { once: true });
+          });
+          slowReadCompleted = true;
+          return json({ state: "complete" });
+        }
+        return json({}, 404);
+      };
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("slow.pdf")], value: "slow.pdf" },
+          });
+        await view.waitFor(() => view.text().includes("Đã đọc xong"), 2000);
+        assert.equal(slowReadCompleted, true);
+      } finally {
+        view.unmount();
+        session.clear();
+        globalThis.fetch = prevFetch;
+      }
+    }
+
+    // Lỗi 5: after candidate revision bumps, Đọc lại stays visible and reads using the new revision.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let currentRevision = 1;
+      const extractionRevisions = [];
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate({ revision: currentRevision }),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: extractionRevisions.length >= 2 ? "complete" : "failed",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractionRevisions.push(options?.params?.query?.revision);
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: extractionRevisions.length === 1 ? "failed" : "complete",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({ id: "doc-rev-1" });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      function RevisionHost({ revision }) {
+        return HarnessReact.createElement(
+          HarnessPdfUploads,
+          { session, progressIntervalMs: 1000 },
+          HarnessReact.createElement(HarnessCandidatePdfs, {
+            key: revision,
+            session,
+            candidate: sampleCandidate({ revision }),
+            canWrite: true,
+          }),
+        );
+      }
+      const view = mount(RevisionHost, { revision: 1 });
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("rev.pdf")], value: "rev.pdf" },
+          });
+        await view.waitFor(() =>
+          view.text().includes("Đã lưu CV nhưng chưa đọc được. Bấm Đọc lại."),
+        );
+
+        // Candidate revision changes (e.g., consent renewed).
+        currentRevision = 2;
+        view.rerender({ revision: 2 });
+        await view.flush();
+
+        const retryBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+        );
+        assert.ok(
+          retryBtn,
+          "Đọc lại must remain visible after revision changes",
+        );
+        retryBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.deepEqual(extractionRevisions, [1, 2]);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 6: PdfFacts inside viewer shows "Đang đọc CV…" while queue reads, and reloads automatically once reading ends.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let releaseExtraction;
+      const extractionGate = new Promise((resolve) => {
+        releaseExtraction = resolve;
+      });
+      let extracted = false;
+      let factsCalls = 0;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extracted ? "complete" : "running" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+          ) {
+            return new Promise(() => {});
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+          ) {
+            factsCalls += 1;
+            if (!extracted) {
+              return {
+                response: { ok: false, status: 409 },
+                error: {
+                  code: "FACT_EXTRACTION_REQUIRED",
+                  message: "CV chưa được đọc.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                document_id: "doc-live-1",
+                version_number: 1,
+                facts: [
+                  {
+                    item: 1,
+                    assertion: {
+                      kind: "skill",
+                      alias: "Python",
+                      quote: "5 năm Python",
+                      polarity: "asserted",
+                      locator: { page: 1 },
+                    },
+                    history: [],
+                  },
+                ],
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            await extractionGate;
+            extracted = true;
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({
+              id: "doc-live-1",
+              file_name: "cv-live.pdf",
+            });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: {
+              files: [makeFakePdf("cv-live.pdf")],
+              value: "cv-live.pdf",
+            },
+          });
+        await view.waitFor(
+          () =>
+            view.text().includes("Đang đọc CV") &&
+            view.find(
+              (n) => n.type === "button" && n.text().includes("Xem CV"),
+            ) !== null,
+        );
+
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(() => {
+          const aside = view.find(
+            (n) =>
+              n.type === "aside" &&
+              n.props["aria-label"] === "Dữ kiện trích xuất",
+          );
+          return aside !== null && aside.text().includes("Đang đọc CV…");
+        });
+        const aside = view.find(
+          (n) =>
+            n.type === "aside" &&
+            n.props["aria-label"] === "Dữ kiện trích xuất",
+        );
+        assert.equal(aside.text().includes("CV này chưa được đọc."), false);
+        assert.equal(
+          view.find((n) => n.type === "button" && n.text().trim() === "Đọc CV"),
+          null,
+        );
+        assert.equal(factsCalls, 0);
+
+        releaseExtraction();
+        await view.waitFor(() => view.text().includes("5 năm Python"));
+        assert.equal(factsCalls, 1);
+      } finally {
+        releaseExtraction();
+        view.unmount();
+      }
+    }
+  } finally {
+    window.setTimeout = prevWinSetTimeout;
+    window.clearTimeout = prevWinClearTimeout;
+    window.document = prevWinDocument;
+  }
+});
+
+test("Lỗi 12: candidate create dialog stays retryable after 503 with Kiểm tra lại and resends the same Idempotency-Key", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
+  const { CandidateForm: HarnessCandidateForm } = loadTsxModule(
+    "apps/desktop/src/candidates/form.tsx",
+  );
+  const { candidateCommands } = loadTsxModule(
+    "apps/desktop/src/candidates/commands.ts",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  // Disabled form that is not pending never claims "Đang lưu…".
+  const blockedForm = mount(HarnessCandidateForm, {
+    draft: candidateDraft(null, sampleMetadata()),
+    onChange: noop,
+    metadata: sampleMetadata(),
+    editing: false,
+    syntheticAttestation: false,
+    busy: true,
+    pending: false,
+    failure: null,
+    onSubmit: noop,
+    onClose: noop,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const submit = blockedForm.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submit?.props.disabled, true);
+    assert.equal(submit?.text().trim(), "Lưu ứng viên");
+  } finally {
+    blockedForm.unmount();
+  }
+
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "recruiter.anh",
+    display_name: "Nguyễn Minh Anh",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const session = new HarnessSessionState({
+    instanceId: identity.instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: TEST_CONFIG.api_origin,
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), { token: "synthetic-token", identity });
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const metadata = sampleMetadata();
+  const createdCandidate = sampleCandidate({
+    id: "cand-created-503",
+    display_name: "Nguyễn Văn B",
+    email: "b@example.com",
+  });
+  const createCalls = [];
+  const client = {
+    metadata: async () => metadata,
+    list: async () => ({
+      constraints: metadata.constraints,
+      items: [],
+      next_after: null,
+      limit: 10,
+    }),
+    get: async () => createdCandidate,
+    history: async () => ({ items: [], next_after_revision: null, limit: 10 }),
+    duplicates: async () => ({
+      items: [],
+      limit: 10,
+      automatic_merge: false,
+    }),
+    create: async (body, key) => {
+      createCalls.push({ body, key });
+      if (createCalls.length === 1) {
+        throw new HarnessCandidateError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        });
+      }
+      return { candidate: createdCandidate, replayed: false };
+    },
+    edit: async () => {
+      throw new Error("unexpected");
+    },
+    archive: async () => {
+      throw new Error("unexpected");
+    },
+    restore: async () => {
+      throw new Error("unexpected");
+    },
+    withdraw: async () => {
+      throw new Error("unexpected");
+    },
+  };
+  const selectedIds = [];
+  const access = {
+    configuration: TEST_CONFIG,
+    session,
+    policiesPending: false,
+    snapshot: () =>
+      Object.freeze({
+        state: "active",
+        message: "",
+        pending: false,
+        identity,
+      }),
+    subscribe: () => noop,
+  };
+
+  const view = mount(
+    () =>
+      HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: null,
+          onSelect: (id) => {
+            selectedIds.push(id);
+          },
+          blocked: false,
+        }),
+      ),
+    {},
+  );
+  try {
+    await view.waitFor(() => {
+      const addBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thêm ứng viên"),
+      );
+      return addBtn !== null && !addBtn.props.disabled;
+    });
+    view
+      .find((n) => n.type === "button" && n.text().includes("Thêm ứng viên"))
+      .props.onClick();
+    await view.waitFor(
+      () => view.find((n) => n.props?.role === "dialog") !== null,
+    );
+
+    const dialog = () => view.find((n) => n.props?.role === "dialog");
+    const findIn = (node, pred) => {
+      if (!node || typeof node !== "object") return null;
+      if (pred(node)) return node;
+      for (const child of node.children ?? []) {
+        const hit = findIn(child, pred);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const findAllIn = (node, pred, out = []) => {
+      if (!node || typeof node !== "object") return out;
+      if (pred(node)) out.push(node);
+      for (const child of node.children ?? []) findAllIn(child, pred, out);
+      return out;
+    };
+    const candidateForm = () =>
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "form" && n.props["aria-label"] === "Thông tin ứng viên",
+      );
+    // Flush after each change because CandidateForm updates draft from the current render.
+    findIn(
+      dialog(),
+      (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+    ).props.onChange({ target: { value: "Nguyễn Văn B" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) => n.type === "input" && n.props["aria-label"] === "Email",
+    ).props.onChange({ target: { value: "b@example.com" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) =>
+        n.props?.role === "option" &&
+        n.props["data-value"] === "candidate_provided",
+    ).props.onClick();
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+    ).props.onChange({ target: { value: "Ứng viên gửi qua email" } });
+    await view.flush();
+    const boxCount = findAllIn(
+      dialog(),
+      (n) => n.props?.role === "checkbox",
+    ).length;
+    for (let i = 0; i < boxCount; i += 1) {
+      findAllIn(dialog(), (n) => n.props?.role === "checkbox")[
+        i
+      ].props.onClick();
+      await view.flush();
+    }
+
+    // First submit hits 503 -> dialog stays open with enabled "Kiểm tra lại" submit button.
+    candidateForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      (dialog()?.text() ?? "").includes(
+        "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+      ),
+    );
+    assert.equal(createCalls.length, 1);
+
+    const retrySubmit = findIn(
+      dialog(),
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(retrySubmit);
+    assert.equal(retrySubmit.props.disabled, false);
+    assert.equal(retrySubmit.text().trim(), "Kiểm tra lại");
+
+    // Resend directly from the dialog -> exact same Idempotency-Key and body, succeeds and closes dialog.
+    candidateForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() => dialog() === null);
+    assert.equal(createCalls.length, 2);
+    assert.equal(createCalls[1].key, createCalls[0].key);
+    assert.deepEqual(createCalls[1].body, createCalls[0].body);
+    assert.deepEqual(selectedIds, ["cand-created-503"]);
+  } finally {
+    candidateCommands.purge(session);
+    view.unmount();
+    session.clear();
   }
 });

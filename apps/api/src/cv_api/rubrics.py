@@ -236,7 +236,7 @@ class Rubrics:
     ) -> RubricResult:
         # Authenticate before interpreting job scope or exposing quality diagnostics.
         try:
-            with self.positions.transaction(proof) as (tx, tenant):
+            with self.positions.transaction(proof, writing=True) as (tx, tenant):
                 self.positions.record(tx, tenant, company, position)
                 self.validate(body)
                 payload = body.model_dump(mode="json", exclude={"expected_revision"})

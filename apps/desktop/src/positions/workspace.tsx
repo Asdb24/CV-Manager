@@ -471,7 +471,7 @@ export function PositionWorkspace({
           title="Vị trí đã thay đổi"
         >
           <p className="m-0 text-sm text-muted-foreground">
-            Đọc lại và kiểm tra trạng thái trước khi xác nhận khôi phục.
+            Tải lại và kiểm tra trạng thái trước khi xác nhận khôi phục.
           </p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Button
@@ -480,7 +480,7 @@ export function PositionWorkspace({
               disabled={ws.busy || ws.loading}
               onClick={ws.refresh}
             >
-              Đọc bản mới
+              Tải lại
             </Button>
             <Button
               type="button"

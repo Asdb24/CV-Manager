@@ -36,6 +36,7 @@ from cv_api.errors import (
     UNKNOWN_OUTCOME_MESSAGE,
     classify,
     session_lost,
+    unavailable_message,
 )
 from cv_api.like import like_pattern
 
@@ -73,7 +74,7 @@ class CompanyError(RuntimeError):
         self.record = CompanyErrorRecord(code=code, message=message, field=field, action=action)
 
 
-def persistence_error(error: PersistenceError) -> CompanyError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> CompanyError:
     code = str(error)
     if session_lost(error):
         return CompanyError(
@@ -146,7 +147,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             public,
             503,
-            UNKNOWN_OUTCOME_MESSAGE,
+            unavailable_message(writing),
             action="retry_same_key",
         )
     if status == 409:
@@ -175,7 +176,9 @@ class Companies:
         return result
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+    def transaction(
+        self, proof: str, *, writing: bool = False
+    ) -> Iterator[tuple[Transaction, UUID]]:
         try:
             with self.authentication.staff(proof) as tx:
                 revision = tx.execute("SELECT cv.database_ready()").fetchone()
@@ -191,7 +194,7 @@ class Companies:
                 tenant = UUID(row[0]["tenant_id"])
                 yield tx, tenant
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     def constraints(self) -> CompanyConstraints:
         r = self.resources
@@ -224,7 +227,7 @@ class Companies:
     def restore(
         self, proof: str, key: UUID, company: UUID, body: CompanyArchive
     ) -> CompanyRestoreResult:
-        with self.transaction(proof) as (tx, _):
+        with self.transaction(proof, writing=True) as (tx, _):
             row = tx.execute(
                 "SELECT cv.company_restore_v1(%s,%s,%s,%s)",
                 (company, body.expected_revision, key, self.resources.company_page_size),
@@ -236,7 +239,7 @@ class Companies:
     def delete(
         self, proof: str, key: UUID, company: UUID, body: CompanyArchive
     ) -> CompanyDeleteResult:
-        with self.transaction(proof) as (tx, _):
+        with self.transaction(proof, writing=True) as (tx, _):
             row = tx.execute(
                 "SELECT cv.company_delete_v1(%s,%s,%s)",
                 (company, body.expected_revision, key),
@@ -318,7 +321,7 @@ class Companies:
                 "company_phone_characters",
             }
         )
-        with self.transaction(proof) as (tx, tenant):
+        with self.transaction(proof, writing=True) as (tx, tenant):
             row = tx.execute(
                 "SELECT cv.company_write_v2(%s,%s,%s,%s,%s,%s)",
                 (op, company, expected, key, Jsonb(payload), Jsonb(bounds)),
