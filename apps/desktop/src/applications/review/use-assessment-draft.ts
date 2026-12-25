@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AssessmentRepository,
   AssessmentRequestError,
@@ -44,7 +44,13 @@ export function useAssessmentDraft(
   /** Changed by the host after facts were reviewed beside the panel: read them again. */
   refreshKey: number,
 ) {
-  const repository = useRef(new AssessmentRepository(session));
+  const repository = useMemo(
+    () => new AssessmentRepository(session),
+    [session],
+  );
+  const lifetimeRef = useRef<AbortController | null>(null);
+  const savingRef = useRef(false);
+  const scopeRef = useRef({ repository, applicationId });
   const [context, setContext] = useState<AssessmentContext | null>(null);
   const [draft, setDraft] = useState<Draft>({});
   const [reason, setReason] = useState("");
@@ -67,7 +73,7 @@ export function useAssessmentDraft(
   const load = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
       try {
-        const value = await repository.current.context(applicationId, signal);
+        const value = await repository.context(applicationId, signal);
         if (signal?.aborted) return false;
         setContext(value);
         setDraft(draftFrom(value));
@@ -83,30 +89,51 @@ export function useAssessmentDraft(
         return false;
       }
     },
-    [applicationId],
+    [repository, applicationId],
   );
 
   useEffect(() => {
     pendingKey.current.settle();
     const controller = new AbortController();
+    lifetimeRef.current = controller;
+    savingRef.current = false;
+    setSaving(false);
+    if (
+      scopeRef.current.repository !== repository ||
+      scopeRef.current.applicationId !== applicationId
+    ) {
+      scopeRef.current = { repository, applicationId };
+      setContext(null);
+      setDraft({});
+      setReason("");
+      setMessage(null);
+      setAppliedProposal(null);
+      setAppliedCriteria(new Set());
+      setOverrideReasons({});
+      setOverrideError(null);
+      setHints({});
+    }
     void load(controller.signal);
     return () => {
       controller.abort();
+      if (lifetimeRef.current === controller) lifetimeRef.current = null;
+      savingRef.current = false;
     };
-  }, [load]);
+  }, [load, repository, applicationId]);
 
   /** Reads the facts that can be cited now but keeps the unsaved draft, without what is gone. */
   const reloadFacts = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        const value = await repository.current.context(applicationId, signal);
+        const value = await repository.context(applicationId, signal);
+        if (signal?.aborted) return;
         setContext(value);
         setDraft((previous) => keepDraft(value, previous));
       } catch {
         // The panel keeps what it shows; saving or opening it again reads the facts anew.
       }
     },
-    [applicationId],
+    [repository, applicationId],
   );
 
   // Facts were reviewed beside the panel.
@@ -178,7 +205,8 @@ export function useAssessmentDraft(
   }
 
   async function save() {
-    if (!context || saving) return;
+    const signal = lifetimeRef.current?.signal;
+    if (!context || saving || savingRef.current || signal?.aborted) return;
     const revising = context.current_revision > 0;
     const body: AssessmentWrite = {
       expected_revision: context.current_revision,
@@ -192,25 +220,25 @@ export function useAssessmentDraft(
       ),
       reason: revising ? reason.trim() || null : null,
     };
+    savingRef.current = true;
     setOverrideError(null);
     setSaving(true);
     setMessage(null);
     try {
-      await repository.current.write(
-        applicationId,
-        pendingKey.current.for(body),
-        body,
-      );
+      await repository.write(applicationId, pendingKey.current.for(body), body);
+      if (signal?.aborted) return;
       pendingKey.current.settle();
       setReason("");
       clearApplied();
-      const loaded = await load();
+      const loaded = await load(signal);
+      if (signal?.aborted) return;
       setMessage(
         loaded
           ? "Đã lưu đánh giá."
           : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
       );
     } catch (error) {
+      if (signal?.aborted) return;
       const failure = error instanceof AssessmentRequestError ? error : null;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (!failure || !outcomeUnknown(failure.status))
@@ -220,7 +248,8 @@ export function useAssessmentDraft(
         clearApplied();
         setReason("");
         // load() replaces the draft and clears the message, so explain afterwards.
-        const loaded = await load();
+        const loaded = await load(signal);
+        if (signal?.aborted) return;
         setMessage(
           loaded
             ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
@@ -238,12 +267,17 @@ export function useAssessmentDraft(
           "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn. Mức đã chọn vẫn giữ; lưu lại để ghi đánh giá không kèm đề xuất, hoặc chạy lại AI.",
         );
       } else {
-        if (failure?.code && FACTS_CHANGED.has(failure.code))
-          await reloadFacts();
+        if (failure?.code && FACTS_CHANGED.has(failure.code)) {
+          await reloadFacts(signal);
+          if (signal?.aborted) return;
+        }
         setMessage(failure?.detail ?? "Chưa lưu được đánh giá.");
       }
     } finally {
-      setSaving(false);
+      if (!signal?.aborted) {
+        savingRef.current = false;
+        setSaving(false);
+      }
     }
   }
 
@@ -267,7 +301,7 @@ export function useAssessmentDraft(
   }, [dirty]);
 
   return {
-    repository: repository.current,
+    repository,
     context,
     draft,
     reason,
@@ -282,7 +316,7 @@ export function useAssessmentDraft(
     dirty,
     retry: () => {
       setMessage(null);
-      void load();
+      void load(lifetimeRef.current?.signal);
     },
     setLevel,
     setFacts,

@@ -74,7 +74,9 @@ class AuthenticationBoundary:
         private = path.startswith(("/auth/", "/staff/"))
         public = path.startswith("/public/")
         headers = {key.lower(): value for key, value in scope["headers"]}
-        origin = headers.get(b"origin", b"").decode("latin-1")
+        origins = [
+            value.decode("latin-1") for key, value in scope["headers"] if key.lower() == b"origin"
+        ]
         code = None
         if private:
             allowed: set[str] = set()
@@ -89,7 +91,7 @@ class AuthenticationBoundary:
                     # server origin is accepted there.
                     allowed = {self.settings.network.native_desktop_origin}
             # Connected staff uses the native typed HTTPS transport, never public-web CORS.
-            if origin and origin not in allowed:
+            if len(origins) > 1 or any(origin and origin not in allowed for origin in origins):
                 code = "ORIGIN_DENIED"
             if self.settings.profile == Profile.SERVER and scope.get("scheme") != "https":
                 code = "HTTPS_REQUIRED"

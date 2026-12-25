@@ -215,14 +215,15 @@ export function ScreeningBoardPage({
   const sourceId = board?.run.source?.id ?? null;
 
   useEffect(() => {
+    setSource((prev) => (prev?.run.id === sourceId ? prev : null));
     if (!sourceId || blocked) return;
     const controller = new AbortController();
     void getBoard(session, sourceId, controller.signal).then(
       (read) => {
-        setSource(read);
+        if (!controller.signal.aborted) setSource(read);
       },
       () => {
-        setSource(null);
+        if (!controller.signal.aborted) setSource(null);
       },
     );
     return () => {
@@ -317,7 +318,9 @@ export function ScreeningBoardPage({
     serverJobs: jobs,
   });
   const changes =
-    board && source ? rankChanges(board.items, source.items) : null;
+    board && source && source.run.id === sourceId
+      ? rankChanges(board.items, source.items)
+      : null;
 
   return (
     <div

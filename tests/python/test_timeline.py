@@ -1341,3 +1341,19 @@ def test_end_to_end_with_pdf_normalization_gap_undated_and_unordered() -> None:
             "Khoảng 8 tháng (03/2022–10/2022) CV chưa ghi hoạt động. Có thể hỏi thêm khi phỏng vấn."
         ),
     )
+
+
+def test_short_spells_start_uses_refined_month_from_year_only_heading() -> None:
+    assertions = [
+        _assertion("work_period", _y(2020), _y(2020), quote="Công ty A: 2020 – 2020"),
+        _assertion(
+            "work_period", _ym(2020, 10), _ym(2020, 12), quote="Nhân viên A: 10/2020 – 12/2020"
+        ),
+        _assertion("work_period", _ym(2021, 1), _ym(2021, 3), quote="Công ty B: 01/2021 – 03/2021"),
+        _assertion("work_period", _ym(2021, 4), _ym(2021, 6), quote="Công ty C: 04/2021 – 06/2021"),
+    ]
+    result = build(assertions, today=TODAY)
+    short = [note for note in result.notes if note.code == "SHORT_SPELLS"]
+    assert len(short) == 1
+    assert short[0].start == Month(year=2020, month=10)
+    assert short[0].end == Month(year=2021, month=6)

@@ -382,7 +382,9 @@ export function draftChanged(
 }
 
 /** A decimal weight as an exact fraction over a power of ten; null when it is not one. */
-function decimal(text: string): { value: bigint; scale: bigint } | null {
+export function parseDecimal(
+  text: string,
+): { value: bigint; scale: bigint } | null {
   const match = /^(\d+)(?:\.(\d+))?$/u.exec(text.trim());
   if (!match) return null;
   const fraction = match[2] ?? "";
@@ -405,7 +407,7 @@ export function totalPreview(
   let numerator = 0n;
   let denominator = 0n;
   const weights = context.criteria.map((criterion) =>
-    decimal(criterion.weight),
+    parseDecimal(criterion.weight),
   );
   if (weights.some((weight) => weight === null)) return null;
   const scale = weights.reduce(

@@ -746,6 +746,7 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
         candidateId: "cand-1",
         blocked: false,
         blindOn: true,
+        timelineReport: null,
         integrityReport: null,
         onOpenIntegrity() {},
       }),
@@ -841,10 +842,22 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
             name: blindAlias(APP_2),
             realName: "Trần Quốc Bảo (giả định)",
           },
+          {
+            context: sampleContext({
+              application_id: "11111111-1111-4111-8111-111111111103",
+              rubric_id: null,
+              rubric_version: null,
+            }),
+            name: blindAlias("11111111-1111-4111-8111-111111111103"),
+            realName: "Lê Minh (giả định)",
+          },
         ],
       }),
     );
     assert.ok(mismatchHtml.includes('role="alert"'));
+    assert.ok(mismatchHtml.includes("Bộ tiêu chí phiên bản 2"));
+    assert.ok(mismatchHtml.includes("Bộ tiêu chí phiên bản 3"));
+    assert.ok(mismatchHtml.includes("Chưa gắn bộ tiêu chí"));
     assert.equal(mismatchHtml.includes("Nguyễn Minh Anh"), false);
   } finally {
     setBlindScoring(false);
@@ -855,6 +868,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
   const batch3Files = [
     "apps/desktop/src/applications/create-dialog.tsx",
     "apps/desktop/src/applications/integrity-badge.tsx",
+    "apps/desktop/src/applications/print-sheet.tsx",
     "apps/desktop/src/applications/review.tsx",
     "apps/desktop/src/applications/stage-dialog.tsx",
     "apps/desktop/src/applications/workspace.tsx",
@@ -868,6 +882,8 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review/fairness-dialog.tsx",
     "apps/desktop/src/applications/review/history-tab.tsx",
     "apps/desktop/src/applications/review/integrity-tab.tsx",
+    "apps/desktop/src/applications/review/interview-kit-model.ts",
+    "apps/desktop/src/applications/review/interview-kit-print.tsx",
     "apps/desktop/src/applications/review/level-segments.tsx",
     "apps/desktop/src/applications/review/report-print.tsx",
     "apps/desktop/src/applications/review/review-header.tsx",
@@ -876,6 +892,8 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review/use-assessment-draft.ts",
     "apps/desktop/src/compare/page.tsx",
     "apps/desktop/src/compare/selection.tsx",
+    "apps/desktop/src/compare/shortlist-model.ts",
+    "apps/desktop/src/compare/shortlist-print.tsx",
     "apps/desktop/src/compare/table.tsx",
     "apps/desktop/src/reports/page.tsx",
     "apps/desktop/src/reports/position-applications.tsx",
@@ -1445,9 +1463,12 @@ test("ReportPrintButton uses the latest blind alias if blind scoring turns ON wh
   const { ReportPrintButton: HarnessPrintButton } = loadTsxModule(
     "apps/desktop/src/applications/review/report-print.tsx",
   );
-  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
-    "apps/desktop/src/applications/review/blind-pane.tsx",
-  );
+  const { useSavedAssessmentPrint: useHarnessSavedAssessmentPrint } =
+    loadTsxModule("apps/desktop/src/applications/print-sheet.tsx");
+  const {
+    BlindNameProvider: HarnessBlindNameProvider,
+    useBlindScoring: useHarnessBlindScoring,
+  } = loadTsxModule("apps/desktop/src/applications/review/blind-pane.tsx");
   const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
     loadTsxModule("apps/desktop/src/applications/blind.ts");
 
@@ -1466,17 +1487,23 @@ test("ReportPrintButton uses the latest blind alias if blind scoring turns ON wh
   };
 
   function Wrapper({ name }) {
+    const blindOn = useHarnessBlindScoring();
+    const print = useHarnessSavedAssessmentPrint({
+      session,
+      applicationId: APP_1,
+      blindOn,
+    });
     return HarnessReact.createElement(
       HarnessBlindNameProvider,
       { value: REAL_NAME },
       HarnessReact.createElement(HarnessPrintButton, {
-        session,
-        applicationId: APP_1,
+        print,
         candidateName: name,
         positionTitle: "Kỹ sư Backend",
         companyName: "Công ty Mẫu",
         stageLabel: "Đang đánh giá",
       }),
+      print.portal,
     );
   }
 
@@ -1514,6 +1541,236 @@ test("ReportPrintButton uses the latest blind alias if blind scoring turns ON wh
     assert.ok(printedTexts[0].includes("Cần hỏi thêm [đã ẩn]"));
     assert.equal(printedTexts[0].includes("Nguyễn Minh Anh"), false);
     assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ tuyển dụng");
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("InterviewKitButton handles mid-fetch blind toggle, active portal blind toggle, application switch abort, reportsLoading, missingParts, savedNote, and fetch error", async () => {
+  const { InterviewKitButton: HarnessKitButton } = loadTsxModule(
+    "apps/desktop/src/applications/review/interview-kit-print.tsx",
+  );
+  const { useSavedAssessmentPrint: useHarnessSavedAssessmentPrint } =
+    loadTsxModule("apps/desktop/src/applications/print-sheet.tsx");
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+
+  const pending = [];
+  let failNext = false;
+  const session = {
+    client: () => ({
+      GET: (_path, options) =>
+        new Promise((resolve, reject) => {
+          if (failNext) {
+            failNext = false;
+            reject(new Error("network down"));
+            return;
+          }
+          pending.push({
+            signal: options?.signal,
+            resolve: (appId) =>
+              resolve({
+                response: { ok: true, status: 200 },
+                data: sampleContext({
+                  application_id: appId,
+                  proposal: {
+                    id: "p-kit",
+                    application_id: appId,
+                    job_id: "j-kit",
+                    rubric_definition_id: RUBRIC_1,
+                    manifest_digest: "sha256:kit",
+                    runtime_tag: "local",
+                    created_at: "2026-12-24T09:00:00+07:00",
+                    rejected_quotes: 0,
+                    summary_vi: "",
+                    source: {
+                      document_id: "d1",
+                      version_number: 1,
+                      state: "current",
+                    },
+                    criteria: [],
+                    verify_items_vi: [`Xác minh kinh nghiệm của ${REAL_NAME}`],
+                    interview_questions_vi: [
+                      `Hỏi ${REAL_NAME} về dự án gần nhất`,
+                    ],
+                  },
+                }),
+              }),
+          });
+        }),
+    }),
+  };
+
+  function Wrapper({
+    appId,
+    name,
+    blindOn,
+    timelineReport = null,
+    integrityReport = null,
+    reportsLoading = false,
+  }) {
+    const print = useHarnessSavedAssessmentPrint({
+      session,
+      applicationId: appId,
+      blindOn,
+    });
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessKitButton, {
+        print,
+        candidateName: name,
+        positionTitle: "Kỹ sư Backend",
+        companyName: "Công ty Mẫu",
+        stageLabel: "Phỏng vấn",
+        blindOn,
+        timelineReport,
+        integrityReport,
+        reportsLoading,
+      }),
+      print.portal,
+    );
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, {
+    appId: APP_1,
+    name: REAL_NAME,
+    blindOn: false,
+  });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  const printedTitles = [];
+  const printedTexts = [];
+  let autoAfterPrint = true;
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "Đánh giá — Hồ sơ tuyển dụng";
+  globalThis.window.print = () => {
+    printedTitles.push(globalThis.document.title);
+    printedTexts.push(view.text());
+    if (autoAfterPrint) {
+      globalThis.window.dispatchEvent({ type: "afterprint" });
+    }
+  };
+  try {
+    // 0. While CV reports are still loading, button is disabled and shows 'Đang đọc CV…'.
+    view.rerender({
+      appId: APP_1,
+      name: REAL_NAME,
+      blindOn: false,
+      reportsLoading: true,
+    });
+    await view.flush();
+    const loadingBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Đang đọc CV…"),
+    );
+    assert.ok(loadingBtn);
+    assert.equal(loadingBtn.props.disabled, true);
+    view.rerender({
+      appId: APP_1,
+      name: REAL_NAME,
+      blindOn: false,
+      reportsLoading: false,
+    });
+    await view.flush();
+
+    // 1. Blind toggled ON mid-fetch: snapshots alias, redacts name, and prints savedNote & missingParts.
+    const btn = () =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          (n.text().includes("Phiếu phỏng vấn") ||
+            n.text().includes("Đang tạo phiếu")),
+      );
+    btn().props.onClick();
+    await view.flush();
+    assert.equal(btn().props["aria-busy"], true);
+
+    setHarnessBlind(true);
+    view.rerender({
+      appId: APP_1,
+      name: harnessAlias(APP_1),
+      blindOn: true,
+    });
+    await view.flush();
+
+    pending.shift().resolve(APP_1);
+    await view.waitFor(() => printedTitles.length === 1);
+    assert.ok(printedTitles[0].includes(harnessAlias(APP_1)));
+    assert.equal(printedTitles[0].includes(REAL_NAME), false);
+    assert.ok(printedTexts[0].includes("[đã ẩn]"));
+    assert.ok(printedTexts[0].includes("Theo bản đánh giá đã lưu lúc"));
+    assert.ok(
+      printedTexts[0].includes(
+        "mức vừa chọn nhưng chưa lưu không có trong phiếu.",
+      ),
+    );
+    assert.ok(
+      printedTexts[0].includes(
+        "Chưa có dòng thời gian của CV, nên phiếu không có câu hỏi về mốc thời gian.",
+      ),
+    );
+    assert.ok(
+      printedTexts[0].includes(
+        "Chưa có kết quả kiểm tra CV, nên phiếu không có mục này.",
+      ),
+    );
+    assert.equal(printedTexts[0].includes(REAL_NAME), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ tuyển dụng");
+
+    // 2. Blind toggled ON while a non-blind portal is mounted: clears portal & restores title.
+    setHarnessBlind(false);
+    view.rerender({ appId: APP_1, name: REAL_NAME, blindOn: false });
+    await view.flush();
+    autoAfterPrint = false;
+    btn().props.onClick();
+    await view.flush();
+    pending.shift().resolve(APP_1);
+    await view.waitFor(() => printedTitles.length === 2);
+    assert.ok(view.text().includes("Phiếu phỏng vấn ứng viên"));
+
+    setHarnessBlind(true);
+    view.rerender({
+      appId: APP_1,
+      name: harnessAlias(APP_1),
+      blindOn: true,
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Phiếu phỏng vấn ứng viên"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ tuyển dụng");
+
+    // 3. Switching applicationId aborts in-flight fetch so no print occurs when it settles.
+    autoAfterPrint = true;
+    btn().props.onClick();
+    await view.flush();
+    const inFlight = pending.shift();
+    view.rerender({
+      appId: APP_2,
+      name: harnessAlias(APP_2),
+      blindOn: true,
+    });
+    await view.flush();
+    assert.equal(inFlight.signal.aborted, true);
+    inFlight.resolve(APP_1);
+    await view.flush();
+    assert.equal(printedTitles.length, 2);
+
+    // 4. Fetch failure displays an accessible alert.
+    failNext = true;
+    btn().props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Chưa tạo được phiếu phỏng vấn"),
+    );
+    const alertNode = view.find((n) => n.props.role === "alert");
+    assert.ok(alertNode);
   } finally {
     globalThis.document.body = prevBody;
     globalThis.document.title = prevTitle;
@@ -1564,6 +1821,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
         candidateId: "cand-1",
         blocked: false,
         blindOn: false,
+        timelineReport: null,
         integrityReport: null,
         onOpenIntegrity: () => {},
       }),
@@ -3753,5 +4011,860 @@ test("PdfViewer prioritizes connected returnFocusTo over #pdf-preview-<id> and f
   } finally {
     window.document.getElementById = prevGetElementById;
     view.unmount();
+  }
+});
+
+test("ShortlistPrintControls adversarial lifecycle: toggle safety, screen-only warning, blind/local-anon close, rapid double-print, throw cleanup, and zero listener leaks", async () => {
+  const { ShortlistPrintControls: HarnessShortlistControls } = loadTsxModule(
+    "apps/desktop/src/compare/shortlist-print.tsx",
+  );
+  const { SHORTLIST_ANONYMOUS_NOTE: HARNESS_ANON_NOTE } = loadTsxModule(
+    "apps/desktop/src/compare/shortlist-model.ts",
+  );
+  const { blindAlias: harnessAlias } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const metaName = "Nguyễn (A+B)";
+  const nfdName = "Trần Quốc Bảo".normalize("NFD");
+  const ctx1 = sampleContext({
+    application_id: APP_1,
+    history: [
+      {
+        ...sampleContext({ application_id: APP_1 }).history[0],
+        ratings: [
+          {
+            criterion_key: "python",
+            level: 5,
+            source: "staff",
+            evidence_confirmed: true,
+            override_reason: null,
+            evidence: [
+              {
+                review_id: "f-meta",
+                document_id: "d1",
+                item: 1,
+                kind: "work_period",
+                alias: null,
+                decision: "confirmed",
+                page: 1,
+                quote: `${metaName} xây API FastAPI cùng ${nfdName}`,
+                value: null,
+              },
+            ],
+          },
+          {
+            criterion_key: "sql",
+            level: null,
+            source: "staff",
+            evidence_confirmed: false,
+            override_reason: null,
+            evidence: [],
+          },
+        ],
+      },
+    ],
+  });
+  const ctx2 = sampleContext({ application_id: APP_2, history: [] });
+  const columns = [
+    { context: ctx1, name: metaName, realName: metaName },
+    { context: ctx2, name: nfdName, realName: nfdName },
+  ];
+
+  const baseProps = {
+    positionTitle: `Kỹ sư cho ${metaName}`,
+    companyName: "Công ty Mẫu",
+    columns,
+    blindOn: false,
+  };
+
+  const view = mount(HarnessShortlistControls, baseProps);
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  const prevAdd = globalThis.window.addEventListener;
+  const prevRemove = globalThis.window.removeEventListener;
+
+  const activeAfterPrint = new Set();
+  const printedTitles = [];
+  const printedTexts = [];
+  const printedArticleTexts = [];
+  let autoAfterPrint = false;
+  let throwOnPrint = false;
+
+  const findPrintArticle = () =>
+    view.find(
+      (n) =>
+        n.type === "article" &&
+        String(n.props.className ?? "").includes("print-report"),
+    );
+
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "So sánh — Hồ sơ tuyển dụng";
+  globalThis.window.addEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.add(fn);
+    return prevAdd.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.removeEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.delete(fn);
+    return prevRemove.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.print = () => {
+    if (throwOnPrint) {
+      throwOnPrint = false;
+      throw new Error("print dialog unavailable");
+    }
+    printedTitles.push(globalThis.document.title);
+    printedTexts.push(view.text());
+    printedArticleTexts.push(findPrintArticle()?.text() ?? "");
+    if (autoAfterPrint) {
+      globalThis.window.dispatchEvent({ type: "afterprint" });
+    }
+  };
+
+  const checkbox = () => view.find((n) => n.props.role === "checkbox");
+  const printBtn = () =>
+    view.find(
+      (n) => n.type === "button" && n.text().includes("In danh sách đề xuất"),
+    );
+
+  try {
+    // 1. Toggling hideNames checkbox NEVER triggers window.print(), and shows staff warning only on screen.
+    assert.equal(checkbox().props["aria-checked"], false);
+    assert.equal(checkbox().props.disabled, false);
+    assert.equal(view.text().includes(HARNESS_ANON_NOTE), false);
+    assert.equal(view.text().includes("Shortlist"), false);
+    checkbox().props.onClick();
+    await view.flush();
+    assert.equal(checkbox().props["aria-checked"], true);
+    assert.equal(view.text().includes(HARNESS_ANON_NOTE), true);
+    assert.equal(printedTitles.length, 0);
+    checkbox().props.onClick();
+    await view.flush();
+    assert.equal(checkbox().props["aria-checked"], false);
+    assert.equal(view.text().includes(HARNESS_ANON_NOTE), false);
+    assert.equal(printedTitles.length, 0);
+
+    // 2. Rapidly clicking print twice before afterprint does not corrupt document.title or leak listeners.
+    printBtn().props.onClick();
+    await view.flush();
+    assert.equal(printedTitles.length, 1);
+    assert.equal(activeAfterPrint.size, 1);
+    assert.ok(globalThis.document.title.startsWith("Danh sách đề xuất - "));
+    const article = findPrintArticle();
+    assert.ok(article);
+    assert.ok(
+      view.find(
+        (n) =>
+          n.type === "table" && n.props.className === "print-report-compare",
+      ),
+    );
+    assert.ok(
+      view.find(
+        (n) =>
+          n.type === "th" &&
+          n.props.className === "print-criterion-col" &&
+          n.text().includes("Tiêu chí"),
+      ),
+    );
+    assert.equal(article.text().includes("Shortlist"), false);
+    assert.equal(article.text().includes("Giai đoạn"), false);
+    assert.equal(
+      article.text().includes("Chênh lệch lớn nhất giữa ứng viên"),
+      false,
+    );
+    assert.ok(article.text().includes("Chưa đánh giá"));
+    assert.equal(article.text().includes("Chưa chấm"), false);
+
+    printBtn().props.onClick();
+    await view.flush();
+    assert.equal(printedTitles.length, 2);
+    assert.equal(activeAfterPrint.size, 1);
+    assert.equal(printedTitles[1], printedTitles[0]);
+
+    globalThis.window.dispatchEvent({ type: "afterprint" });
+    await view.flush();
+    assert.equal(activeAfterPrint.size, 0);
+    assert.equal(globalThis.document.title, "So sánh — Hồ sơ tuyển dụng");
+    assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
+
+    // 3. Turning global blindOn ON while non-anonymous portal is open clears portal & restores title.
+    printBtn().props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Danh sách ứng viên đề xuất"));
+    assert.equal(activeAfterPrint.size, 1);
+
+    view.rerender({ ...baseProps, blindOn: true });
+    await view.flush();
+    assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
+    assert.equal(globalThis.document.title, "So sánh — Hồ sơ tuyển dụng");
+    assert.equal(activeAfterPrint.size, 0);
+    // blindOn=true checks & disables the checkbox and shows the staff-only warning on screen.
+    assert.equal(checkbox().props["aria-checked"], true);
+    assert.equal(checkbox().props.disabled, true);
+    assert.equal(view.text().includes(HARNESS_ANON_NOTE), true);
+
+    // 4. Printing with blindOn=true scrubs metaName and NFD name everywhere and keeps warning off .print-report.
+    autoAfterPrint = true;
+    printBtn().props.onClick();
+    await view.flush();
+    assert.equal(printedTitles.length, 4);
+    assert.ok(printedTitles[3].includes("Ẩn danh"));
+    assert.equal(printedTitles[3].includes("Shortlist"), false);
+    assert.equal(printedTitles[3].includes(metaName), false);
+    assert.ok(printedArticleTexts[3].includes("Danh sách ứng viên đề xuất"));
+    assert.ok(printedArticleTexts[3].includes(" — Ẩn danh"));
+    assert.ok(printedArticleTexts[3].includes(harnessAlias(APP_1)));
+    assert.ok(printedArticleTexts[3].includes("[đã ẩn]"));
+    assert.equal(printedArticleTexts[3].includes(metaName), false);
+    assert.equal(printedArticleTexts[3].includes("Trần Quốc Bảo"), false);
+    assert.equal(printedArticleTexts[3].includes(HARNESS_ANON_NOTE), false);
+    assert.equal(printedArticleTexts[3].includes("gửi khách hàng"), false);
+    assert.ok(printedTexts[3].includes(HARNESS_ANON_NOTE));
+    assert.equal(globalThis.document.title, "So sánh — Hồ sơ tuyển dụng");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 5. Turning local hideNames ON while non-anonymous portal is open clears it immediately.
+    autoAfterPrint = false;
+    view.rerender({ ...baseProps, blindOn: false });
+    await view.flush();
+    printBtn().props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Danh sách ứng viên đề xuất"));
+    checkbox().props.onClick();
+    await view.flush();
+    assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
+    assert.equal(globalThis.document.title, "So sánh — Hồ sơ tuyển dụng");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 6. Synchronous window.print() throw cleans up title, listener, and portal.
+    throwOnPrint = true;
+    printBtn().props.onClick();
+    await view.flush();
+    assert.equal(globalThis.document.title, "So sánh — Hồ sơ tuyển dụng");
+    assert.equal(activeAfterPrint.size, 0);
+    assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
+
+    // 7. Empty columns disables print button.
+    view.rerender({ ...baseProps, columns: [] });
+    await view.flush();
+    assert.equal(printBtn().props.disabled, true);
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    globalThis.window.addEventListener = prevAdd;
+    globalThis.window.removeEventListener = prevRemove;
+    view.unmount();
+  }
+});
+
+test("ComparePage clears open proposal print portal and restores document.title immediately when switching positionId", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  const POS_2 = "22222222-2222-4222-8222-222222222202";
+  const ctx1 = sampleContext({ application_id: APP_1 });
+  const ctx2 = sampleContext({ application_id: APP_2 });
+  const pos1Rows = [
+    sampleRow({
+      application_id: APP_1,
+      position_id: POS_1,
+      position_title: "Backend Python",
+      company_name: "Công ty A",
+    }),
+    sampleRow({
+      application_id: APP_2,
+      candidate_name: "Trần Quốc Bảo",
+      position_id: POS_1,
+      position_title: "Backend Python",
+      company_name: "Công ty A",
+    }),
+  ];
+  const session = {
+    client: () => ({
+      GET: (apiPath, options) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          const appId = options.params.path.application_id;
+          if (appId === APP_1)
+            return Promise.resolve({
+              response: { ok: true, status: 200 },
+              data: ctx1,
+            });
+          if (appId === APP_2)
+            return Promise.resolve({
+              response: { ok: true, status: 200 },
+              data: ctx2,
+            });
+          return new Promise(() => {});
+        }
+        if (apiPath === "/staff/v1/reports/applications") {
+          if (options?.params?.query?.position_id === POS_1) {
+            return Promise.resolve({
+              response: { ok: true, status: 200 },
+              data: {
+                as_of: "2026-12-24T09:00:00Z",
+                sort: "total_desc",
+                limit: 25,
+                next_after: null,
+                constraints: { page_size: 25, max_page_size: 100 },
+                items: pos1Rows,
+              },
+            });
+          }
+          // Pending load for POS_2.
+          return new Promise(() => {});
+        }
+        return Promise.resolve({ response: { ok: false, status: 404 } });
+      },
+    }),
+  };
+
+  setHarnessBlind(false);
+  const view = mount(HarnessComparePage, {
+    session,
+    positionId: POS_1,
+    applicationIds: [APP_1, APP_2],
+  });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "So sánh — CV Manager";
+  globalThis.window.print = () => {};
+
+  try {
+    await view.waitFor(() =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("In danh sách đề xuất"),
+      ),
+    );
+    const btn = view.find(
+      (n) => n.type === "button" && n.text().includes("In danh sách đề xuất"),
+    );
+    btn.props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Danh sách ứng viên đề xuất"));
+    assert.ok(globalThis.document.title.includes("Backend Python"));
+
+    // Switch to POS_2 while portal is open: must unmount portal, restore title, and show loading (no false foreignRows alert).
+    view.rerender({
+      session,
+      positionId: POS_2,
+      applicationIds: [APP_1, APP_2],
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
+    assert.equal(globalThis.document.title, "So sánh — CV Manager");
+    assert.equal(
+      view.text().includes("Có hồ sơ không thuộc vị trí này"),
+      false,
+    );
+    assert.ok(view.text().includes("Đang tải bản đánh giá của các hồ sơ"));
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("InterviewKitButton adversarial lifecycle: rapid double-click mid-fetch, session switch while portal open, print throw cleanup, and print.css rules", async () => {
+  const { InterviewKitButton: HarnessKitButton } = loadTsxModule(
+    "apps/desktop/src/applications/review/interview-kit-print.tsx",
+  );
+  const { useSavedAssessmentPrint: useHarnessSavedAssessmentPrint } =
+    loadTsxModule("apps/desktop/src/applications/print-sheet.tsx");
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  let fetchCount = 0;
+  const pending = [];
+  const makeKitSession = () => ({
+    client: () => ({
+      GET: (_path, options) => {
+        fetchCount += 1;
+        return new Promise((resolve) => {
+          pending.push({
+            signal: options?.signal,
+            resolve: () =>
+              resolve({
+                response: { ok: true, status: 200 },
+                data: sampleContext({ application_id: APP_1 }),
+              }),
+          });
+        });
+      },
+    }),
+  });
+
+  const sessionA = makeKitSession();
+  const sessionB = makeKitSession();
+
+  function Wrapper({ session, appId }) {
+    const print = useHarnessSavedAssessmentPrint({
+      session,
+      applicationId: appId,
+      blindOn: false,
+    });
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessKitButton, {
+        print,
+        candidateName: REAL_NAME,
+        positionTitle: "Kỹ sư Backend",
+        companyName: "Công ty Mẫu",
+        stageLabel: "Phỏng vấn",
+        blindOn: false,
+        timelineReport: null,
+        integrityReport: null,
+      }),
+      print.portal,
+    );
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, { session: sessionA, appId: APP_1 });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  const prevAdd = globalThis.window.addEventListener;
+  const prevRemove = globalThis.window.removeEventListener;
+
+  const activeAfterPrint = new Set();
+  let printCount = 0;
+  let throwOnPrint = false;
+
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "Đánh giá — Hồ sơ";
+  globalThis.window.addEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.add(fn);
+    return prevAdd.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.removeEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.delete(fn);
+    return prevRemove.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.print = () => {
+    if (throwOnPrint) {
+      throwOnPrint = false;
+      throw new Error("print unavailable");
+    }
+    printCount += 1;
+  };
+
+  const btn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        (n.text().includes("Phiếu phỏng vấn") ||
+          n.text().includes("Đang tạo phiếu")),
+    );
+
+  try {
+    // 1. Rapid double-click in same tick before React disables button -> single fetch, single print.
+    btn().props.onClick();
+    btn().props.onClick();
+    await view.flush();
+    assert.equal(fetchCount, 1);
+    assert.equal(pending[0].signal.aborted, false);
+
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 1);
+    assert.equal(activeAfterPrint.size, 1);
+    assert.ok(globalThis.document.title.startsWith("Phiếu phỏng vấn - "));
+    assert.ok(view.text().includes("Phiếu phỏng vấn ứng viên"));
+
+    // 2. Switching session while portal is open clears portal, removes listener, and restores title.
+    view.rerender({ session: sessionB, appId: APP_1 });
+    await view.flush();
+    assert.equal(view.text().includes("Phiếu phỏng vấn ứng viên"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 3. Switching applicationId while portal is open clears portal, removes listener, and restores title.
+    btn().props.onClick();
+    await view.flush();
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 2);
+    assert.equal(activeAfterPrint.size, 1);
+    view.rerender({ session: sessionB, appId: APP_2 });
+    await view.flush();
+    assert.equal(view.text().includes("Phiếu phỏng vấn ứng viên"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 4. Synchronous window.print() throw cleans up title, listener, and portal.
+    throwOnPrint = true;
+    btn().props.onClick();
+    await view.flush();
+    pending.shift().resolve();
+    await view.flush();
+    await view.flush();
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+    assert.equal(view.text().includes("Phiếu phỏng vấn ứng viên"), false);
+
+    // 5. print.css rules cover screen hiding, print isolation, fixed compare columns, dark-mode paragraph reset, and notes.
+    const printCss = readFileSync(
+      path.join(REPO_ROOT, "apps/desktop/src/applications/print.css"),
+      "utf8",
+    );
+    assert.ok(
+      printCss.includes(".print-report {\n  display: none;\n}") ||
+        printCss.includes(".print-report {\r\n  display: none;\r\n}"),
+    );
+    assert.ok(printCss.includes("@media print"));
+    assert.ok(printCss.includes("body > *:not(.print-report)"));
+    assert.ok(printCss.includes("display: table-header-group;"));
+    assert.ok(printCss.includes(".print-report-flow"));
+    assert.ok(printCss.includes(".print-notes-col"));
+    assert.ok(printCss.includes(".print-report .print-report-compare"));
+    assert.ok(printCss.includes("table-layout: fixed;"));
+    assert.ok(printCss.includes(".print-report .print-criterion-col"));
+    assert.ok(printCss.includes("width: 24%;"));
+    assert.ok(printCss.includes(".print-report p"));
+    assert.ok(printCss.includes("color: inherit;"));
+    assert.ok(printCss.includes(".print-report .print-report-note"));
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    globalThis.window.addEventListener = prevAdd;
+    globalThis.window.removeEventListener = prevRemove;
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReportPrintButton adversarial lifecycle: no duplicate print on prop change, blind toggle unmounts active portal, rapid double-click lock, session/app switch cleanup, and print throw recovery", async () => {
+  const { ReportPrintButton: HarnessPrintButton } = loadTsxModule(
+    "apps/desktop/src/applications/review/report-print.tsx",
+  );
+  const { useSavedAssessmentPrint: useHarnessSavedAssessmentPrint } =
+    loadTsxModule("apps/desktop/src/applications/print-sheet.tsx");
+  const {
+    BlindNameProvider: HarnessBlindNameProvider,
+    useBlindScoring: useHarnessBlindScoring,
+  } = loadTsxModule("apps/desktop/src/applications/review/blind-pane.tsx");
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  let fetchCount = 0;
+  const pending = [];
+  const makeSession = () => ({
+    client: () => ({
+      GET: (_path, options) => {
+        fetchCount += 1;
+        return new Promise((resolve) => {
+          pending.push({
+            signal: options?.signal,
+            resolve: () =>
+              resolve({
+                response: { ok: true, status: 200 },
+                data: sampleContext({ application_id: APP_1 }),
+              }),
+          });
+        });
+      },
+    }),
+  });
+
+  const sessionA = makeSession();
+  const sessionB = makeSession();
+
+  function Wrapper({ session, appId, stage }) {
+    const blindOn = useHarnessBlindScoring();
+    const print = useHarnessSavedAssessmentPrint({
+      session,
+      applicationId: appId,
+      blindOn,
+    });
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessPrintButton, {
+        print,
+        candidateName: REAL_NAME,
+        positionTitle: "Kỹ sư Backend",
+        companyName: "Công ty Mẫu",
+        stageLabel: stage,
+      }),
+      print.portal,
+    );
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, {
+    session: sessionA,
+    appId: APP_1,
+    stage: "Đang đánh giá",
+  });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  const prevAdd = globalThis.window.addEventListener;
+  const prevRemove = globalThis.window.removeEventListener;
+
+  const activeAfterPrint = new Set();
+  let printCount = 0;
+  let throwOnPrint = false;
+
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "Đánh giá — Hồ sơ";
+  globalThis.window.addEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.add(fn);
+    return prevAdd.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.removeEventListener = (type, fn, opts) => {
+    if (type === "afterprint") activeAfterPrint.delete(fn);
+    return prevRemove.call(globalThis.window, type, fn, opts);
+  };
+  globalThis.window.print = () => {
+    if (throwOnPrint) {
+      throwOnPrint = false;
+      throw new Error("print unavailable");
+    }
+    printCount += 1;
+  };
+
+  const btn = () =>
+    view.find(
+      (n) => n.type === "button" && n.text().includes("In hoặc lưu PDF"),
+    );
+
+  try {
+    // 1. Rapid double-click in same tick -> single fetch, single print.
+    btn().props.onClick();
+    btn().props.onClick();
+    await view.flush();
+    assert.equal(fetchCount, 1);
+    assert.equal(pending[0].signal.aborted, false);
+
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 1);
+    assert.equal(activeAfterPrint.size, 1);
+    assert.ok(view.text().includes("Báo cáo đánh giá hồ sơ"));
+
+    // 2. Prop update while portal is mounted must NOT trigger duplicate window.print().
+    view.rerender({
+      session: sessionA,
+      appId: APP_1,
+      stage: "Phỏng vấn",
+    });
+    await view.flush();
+    assert.equal(printCount, 1);
+
+    // 3. Turning blind scoring ON while unredacted report is open unmounts portal and restores title immediately.
+    setHarnessBlind(true);
+    await view.flush();
+    await view.flush();
+    assert.equal(printCount, 1);
+    assert.equal(view.text().includes("Báo cáo đánh giá hồ sơ"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 4. Switching session/applicationId while portal is open clears portal, listener, and title.
+    setHarnessBlind(false);
+    await view.flush();
+    btn().props.onClick();
+    await view.flush();
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 2);
+    view.rerender({
+      session: sessionB,
+      appId: APP_2,
+      stage: "Phỏng vấn",
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Báo cáo đánh giá hồ sơ"), false);
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+
+    // 5. Synchronous window.print() throw cleans up title, listener, and portal.
+    throwOnPrint = true;
+    btn().props.onClick();
+    await view.flush();
+    pending.shift().resolve();
+    await view.flush();
+    await view.flush();
+    assert.equal(globalThis.document.title, "Đánh giá — Hồ sơ");
+    assert.equal(activeAfterPrint.size, 0);
+    assert.equal(view.text().includes("Báo cáo đánh giá hồ sơ"), false);
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    globalThis.window.addEventListener = prevAdd;
+    globalThis.window.removeEventListener = prevRemove;
+    view.unmount();
+    setHarnessBlind(false);
+  }
+});
+
+test("ReviewHeader shares one print controller between InterviewKitButton and ReportPrintButton", async () => {
+  const { ReviewHeader: HarnessReviewHeader } = loadTsxModule(
+    "apps/desktop/src/applications/review/review-header.tsx",
+  );
+  const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+
+  let fetchCount = 0;
+  let failNext = false;
+  const pending = [];
+  const session = {
+    client: () => ({
+      GET: (_path, options) => {
+        fetchCount += 1;
+        return new Promise((resolve, reject) => {
+          if (failNext) {
+            failNext = false;
+            reject(new Error("network down"));
+            return;
+          }
+          pending.push({
+            signal: options?.signal,
+            resolve: () =>
+              resolve({
+                response: { ok: true, status: 200 },
+                data: sampleContext({ application_id: APP_1 }),
+              }),
+          });
+        });
+      },
+    }),
+  };
+
+  function Wrapper({ reportsLoading }) {
+    return HarnessReact.createElement(
+      HarnessBlindNameProvider,
+      { value: REAL_NAME },
+      HarnessReact.createElement(HarnessReviewHeader, {
+        session,
+        loaded: {
+          application: {
+            id: APP_1,
+            position_title: "Kỹ sư Backend",
+            company_name: "Công ty Mẫu",
+            stage_label: "Đang đánh giá",
+          },
+          candidate: { id: "cand-1", display_name: REAL_NAME },
+          canWriteBase: true,
+        },
+        candidateId: "cand-1",
+        blocked: false,
+        blindOn: false,
+        timelineReport: null,
+        integrityReport: null,
+        reportsLoading,
+        onOpenIntegrity: () => {},
+      }),
+    );
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper, { reportsLoading: false });
+  const prevBody = globalThis.document.body;
+  const prevTitle = globalThis.document.title;
+  const prevPrint = globalThis.window.print;
+  let printCount = 0;
+  globalThis.document.body = { nodeType: 1 };
+  globalThis.document.title = "Đánh giá — Hồ sơ";
+  globalThis.window.print = () => {
+    printCount += 1;
+  };
+
+  const kitBtn = () =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        (n.text().includes("Phiếu phỏng vấn") ||
+          n.text().includes("Đang tạo phiếu") ||
+          n.text().includes("Đang đọc CV")),
+    );
+  const reportBtn = () =>
+    view.find(
+      (n) => n.type === "button" && n.text().includes("In hoặc lưu PDF"),
+    );
+
+  try {
+    // 1. Clicking both buttons in the same tick runs only one fetch, disables both, and mounts one .print-report.
+    kitBtn().props.onClick();
+    reportBtn().props.onClick();
+    await view.flush();
+    assert.equal(fetchCount, 1);
+    assert.equal(kitBtn().props.disabled, true);
+    assert.equal(reportBtn().props.disabled, true);
+
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 1);
+    assert.equal(
+      view.findAll(
+        (n) =>
+          n.type === "article" &&
+          String(n.props.className ?? "").includes("print-report"),
+      ).length,
+      1,
+    );
+    assert.ok(view.text().includes("Phiếu phỏng vấn ứng viên"));
+
+    // 2. Starting the other print replaces the mounted sheet instead of stacking two .print-report articles.
+    reportBtn().props.onClick();
+    await view.flush();
+    assert.equal(
+      view.findAll(
+        (n) =>
+          n.type === "article" &&
+          String(n.props.className ?? "").includes("print-report"),
+      ).length,
+      0,
+    );
+    pending.shift().resolve();
+    await view.waitFor(() => printCount === 2);
+    assert.equal(
+      view.findAll(
+        (n) =>
+          n.type === "article" &&
+          String(n.props.className ?? "").includes("print-report"),
+      ).length,
+      1,
+    );
+    assert.ok(view.text().includes("Báo cáo đánh giá hồ sơ"));
+    globalThis.window.dispatchEvent({ type: "afterprint" });
+    await view.flush();
+
+    // 3. A failure on one button renders only its own alert.
+    failNext = true;
+    reportBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Chưa tạo được báo cáo."));
+    assert.equal(view.text().includes("Chưa tạo được phiếu phỏng vấn"), false);
+
+    // 4. reportsLoading disables only InterviewKitButton with label 'Đang đọc CV…'.
+    view.rerender({ reportsLoading: true });
+    await view.flush();
+    assert.equal(kitBtn().props.disabled, true);
+    assert.ok(kitBtn().text().includes("Đang đọc CV…"));
+    assert.equal(reportBtn().props.disabled, false);
+  } finally {
+    globalThis.document.body = prevBody;
+    globalThis.document.title = prevTitle;
+    globalThis.window.print = prevPrint;
+    view.unmount();
+    setHarnessBlind(false);
   }
 });

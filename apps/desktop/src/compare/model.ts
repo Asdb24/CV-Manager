@@ -13,6 +13,7 @@ export const MIN_COMPARED = 2;
 export const MAX_COMPARED = 4;
 export const RUBRIC_MISMATCH =
   "Chỉ so sánh được hồ sơ cùng phiên bản bộ tiêu chí";
+export const UNSCORED_LABEL = "Chưa đánh giá";
 
 /** What `#compare/<positionId>/<a,b,c>` asks for; ids are deduplicated, at most four. */
 export type CompareTarget = {

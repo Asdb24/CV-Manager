@@ -17,15 +17,26 @@ import {
 import type { CvPageRequest } from "../documents/page-target";
 import { focusedControl } from "../focus";
 import { ReportTable } from "../reports/table";
-import { useReportRows } from "../reports/use-rows";
+import { useReportRows, type ReportRows } from "../reports/use-rows";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
 import { CompareBar, useCompareSelection } from "./selection";
+import { ShortlistPrintControls } from "./shortlist-print";
 import { CompareTable, RubricMismatch, type Column } from "./table";
 
 type Contexts =
   | { kind: "loading" }
-  | { kind: "ready"; contexts: AssessmentContext[] }
-  | { kind: "failed"; message: string };
+  | {
+      kind: "ready";
+      key: string;
+      session: MemorySessionState;
+      contexts: AssessmentContext[];
+    }
+  | {
+      kind: "failed";
+      key: string;
+      session: MemorySessionState;
+      message: string;
+    };
 
 /**
  * `#compare`, `#compare/<positionId>` and `#compare/<positionId>/<a,b,c>`: with two to four
@@ -140,12 +151,15 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
       key.split(",").map((id) => repository.context(id, controller.signal)),
     ).then(
       (contexts) => {
-        if (!controller.signal.aborted) setState({ kind: "ready", contexts });
+        if (!controller.signal.aborted)
+          setState({ kind: "ready", key, session, contexts });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         setState({
           kind: "failed",
+          key,
+          session,
           message:
             error instanceof AssessmentRequestError && error.status !== 0
               ? error.status === 404 || error.status === 403
@@ -158,9 +172,13 @@ function useContexts(session: MemorySessionState, applicationIds: string[]) {
     return () => {
       controller.abort();
     };
-  }, [repository, key, attempt]);
+  }, [repository, session, key, attempt]);
+  const currentState: Contexts =
+    state.kind !== "loading" && (state.key !== key || state.session !== session)
+      ? { kind: "loading" }
+      : state;
   return {
-    state,
+    state: currentState,
     retry: () => {
       setAttempt((value) => value + 1);
     },
@@ -285,11 +303,33 @@ function Comparison({
   applicationIds: string[];
 }) {
   const { state, retry } = useContexts(session, applicationIds);
-  const { state: rows, retry: retryRows } = useReportRows(session, positionId);
+  const { state: rawRows, retry: retryRows } = useReportRows(
+    session,
+    positionId,
+  );
+  const rows: ReportRows =
+    rawRows.kind === "ready" &&
+    positionId !== null &&
+    rawRows.rows.some((row) => row.position_id !== positionId)
+      ? { kind: "loading" }
+      : rawRows;
   const blindOn = useBlindScoring();
   const pdf = usePdfDialog(session, blindOn);
-  const title =
-    rows.kind === "ready" ? (rows.rows[0]?.position_title ?? null) : null;
+  const matchedRow =
+    rows.kind === "ready"
+      ? (rows.rows.find((row) => applicationIds.includes(row.application_id)) ??
+        rows.rows[0])
+      : undefined;
+  const title = matchedRow?.position_title ?? null;
+  const companyName = matchedRow?.company_name ?? null;
+  const readyColumns =
+    positionId &&
+    state.kind === "ready" &&
+    rows.kind === "ready" &&
+    !foreignRows(state.contexts, rows.rows) &&
+    sameRubric(state.contexts)
+      ? columnsOf(state.contexts, rows.rows, blindOn)
+      : null;
   const again = `#${compareHash(positionId)}`;
   return (
     <section
@@ -302,9 +342,20 @@ function Comparison({
           So sánh {applicationIds.length} hồ sơ
           {title ? ` · ${title}` : ""}
         </h2>
-        <Button variant="outline" size="sm" asChild>
-          <a href={again}>Chọn lại hồ sơ</a>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {readyColumns && (
+            <ShortlistPrintControls
+              key={compareHash(positionId, applicationIds)}
+              positionTitle={title?.trim() || "Vị trí tuyển dụng"}
+              companyName={companyName}
+              columns={readyColumns}
+              blindOn={blindOn}
+            />
+          )}
+          <Button variant="outline" size="sm" asChild>
+            <a href={again}>Chọn lại hồ sơ</a>
+          </Button>
+        </div>
       </div>
       {!positionId && (
         <p
@@ -339,11 +390,8 @@ function Comparison({
             Có hồ sơ không thuộc vị trí này hoặc bạn không có quyền xem. Chọn
             lại hồ sơ từ danh sách của vị trí.
           </p>
-        ) : sameRubric(state.contexts) ? (
-          <CompareTable
-            columns={columnsOf(state.contexts, rows.rows, blindOn)}
-            pdf={pdf}
-          />
+        ) : readyColumns ? (
+          <CompareTable columns={readyColumns} pdf={pdf} />
         ) : (
           <RubricMismatch
             positionId={positionId}

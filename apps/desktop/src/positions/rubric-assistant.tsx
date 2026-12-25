@@ -171,6 +171,8 @@ export function RubricAssistant({
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sending, setSending] = useState(false);
+  const sendAbortRef = useRef<AbortController | null>(null);
+  const sendingRef = useRef(false);
   // The turn just sent takes focus: the send button and the text box are disabled while the
   // AI drafts, and the draft and its "Đưa vào biểu mẫu" arrive in that turn.
   const turnItems = useRef<(HTMLLIElement | null)[]>([]);
@@ -254,9 +256,22 @@ export function RubricAssistant({
     };
   }, [waiting, last?.draftId, session, companyId, positionId]);
 
+  useEffect(
+    () => () => {
+      sendAbortRef.current?.abort();
+      sendAbortRef.current = null;
+      sendingRef.current = false;
+    },
+    [],
+  );
+
   async function send() {
     const requirement = text.trim();
-    if (!requirement || !jdId) return;
+    if (sendingRef.current || !requirement || !jdId) return;
+    sendingRef.current = true;
+    sendAbortRef.current?.abort();
+    const controller = new AbortController();
+    sendAbortRef.current = controller;
     setSending(true);
     focusTurn.current = turns.length;
     try {
@@ -272,8 +287,10 @@ export function RubricAssistant({
               source_ids: sourceIds,
               previous_draft_id: previous ?? null,
             },
+            signal: controller.signal,
           },
         );
+      if (controller.signal.aborted) return;
       if (result.data) {
         setTurns((old) => [
           ...old,
@@ -297,6 +314,7 @@ export function RubricAssistant({
         ]);
       }
     } catch {
+      if (controller.signal.aborted) return;
       setTurns((old) => [
         ...old,
         {
@@ -307,7 +325,11 @@ export function RubricAssistant({
         },
       ]);
     } finally {
-      setSending(false);
+      if (sendAbortRef.current === controller) {
+        sendAbortRef.current = null;
+        sendingRef.current = false;
+        if (!controller.signal.aborted) setSending(false);
+      }
     }
   }
 
