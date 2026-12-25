@@ -63,13 +63,21 @@ from cv_worker.local_ai.citations import (
     HIDDEN_KINDS,
     Locator,
     Span,
+    first_text_page,
     hidden_spans,
     redact_pages,
     redacted_span,
 )
 from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
-from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold, evaluate_leased
+from cv_worker.local_ai.pipeline import (
+    DeadlineClient,
+    Done,
+    Lease,
+    Outcome,
+    StepTold,
+    evaluate_leased,
+)
 from cv_worker.local_ai.supervisor import (
     GPU_REDO,
     INTERRUPTED,
@@ -86,12 +94,18 @@ from cv_worker.local_ai.supervisor import (
 )
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction
-from cv_worker.person_names import NAME_WORDS, labelled_name, name_spans, recorded_names
+from cv_worker.person_names import (
+    NAME_WORDS,
+    labelled_name,
+    name_spans,
+    opening_names,
+    recorded_names,
+)
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from cv_api.ai_queue_order import GroupKey, Queued, cohort_order
-from cv_api.assessments import Assessments, fail
+from cv_api.assessments import AssessmentError, Assessments, fail
 from cv_api.authentication import Authentication, AuthenticationError
 from cv_api.page_texts import page_texts, withheld_spans
 
@@ -274,7 +288,7 @@ class SupervisedEvaluator:
         stopped afterwards."""
         deadline = time.monotonic() + budget_ms / 1000
         with self._current().model(role, deadline=deadline) as client:
-            return work(client)
+            return work(DeadlineClient(client, deadline))
 
     def stop(self) -> None:
         with self._lock:
@@ -327,12 +341,16 @@ def redacted_pages(
     except ValidationError:
         return CV_TEXT_INVALID
     texts = page_texts(extraction)
-    if not any(text.strip() for text in texts):
+    first = first_text_page(texts)
+    if not first:
         return CV_TEXT_MISSING
-    # The parser hides a labelled name on its own line; the CV may repeat it anywhere. The name
-    # staff recorded is hidden wherever the CV has it, also one that no rule about the opening
-    # lines knows ("John Smith"), except a single word ("An", "Mai"), which is also an ordinary one.
-    names = [labelled_name(texts[0]), *recorded_names(recorded)]
+    # Detect the CV's opening name once on unredacted text so redacting line 1 into [đã ẩn]
+    # never sends opening_names scanning into employer or title lines. The parser hides a
+    # labelled name on its own line; the CV may repeat it anywhere. The name staff recorded is
+    # hidden wherever the CV has it, also one that no rule about the opening lines knows
+    # ("John Smith"), except a single word ("An", "Mai"), which is also an ordinary one.
+    labelled = labelled_name(first)
+    names = [*([] if labelled else opening_names(first)), labelled, *recorded_names(recorded)]
     hidden: list[Locator] = [
         *hidden_spans(extraction.assertions),
         *withheld_spans(extraction, texts),
@@ -1118,35 +1136,44 @@ class AiAssessments:
         if reason is not None or runner is None:
             return self._replay(proof, key, application, run, reason or RUNNER_STOPPED)
         secret = secrets.token_bytes(SECRET_BYTES)
-        with self.assessments.transaction(proof) as tx:
-            created = self.assessments.value(
-                tx,
-                "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
-                if run is None
-                else "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
-                (application, key, runner.runner_id, secret_digest(secret))
-                if run is None
-                else (application, run, key, runner.runner_id, secret_digest(secret)),
-            )
-            job = AiJob.model_validate(created["job"])
-            if created["replayed"]:
-                return job
-            # The upload the job fixed when it was queued: its quotes open that PDF.
-            source = self.assessments.value(
-                tx,
-                "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
-                (job.id, self.definition),
-            )
-            built = evaluation_input(
-                source, candidate_name(self.assessments.value, tx, application)
-            )
-            if isinstance(built, str):
-                # Nothing to read: the job is recorded as failed, never left queued.
-                return AiJob.model_validate(
-                    self.assessments.value(
-                        tx, "SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job.id, secret, built)
-                    )
+        pending: tuple[UUID, EvaluationInput] | None = None
+        try:
+            with self.assessments.transaction(proof) as tx:
+                created = self.assessments.value(
+                    tx,
+                    "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
+                    if run is None
+                    else "SELECT cv.ai_job_create_v2(%s,%s,%s,%s,%s)",
+                    (application, key, runner.runner_id, secret_digest(secret))
+                    if run is None
+                    else (application, run, key, runner.runner_id, secret_digest(secret)),
                 )
+                job = AiJob.model_validate(created["job"])
+                if created["replayed"]:
+                    return job
+                # The upload the job fixed when it was queued: its quotes open that PDF.
+                source = self.assessments.value(
+                    tx,
+                    "SELECT cv.ai_assessment_source_v1(%s,%s::cv.digest)",
+                    (job.id, self.definition),
+                )
+                built = evaluation_input(
+                    source, candidate_name(self.assessments.value, tx, application)
+                )
+                if isinstance(built, str):
+                    # Nothing to read: the job is recorded as failed, never left queued.
+                    return AiJob.model_validate(
+                        self.assessments.value(
+                            tx, "SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job.id, secret, built)
+                        )
+                    )
+                pending = (job.id, built)
+        except AssessmentError as error:
+            # A 503 on commit leaves the transaction outcome unknown: hand the secret and input to
+            # the runner. If PostgreSQL committed, the job runs; if it rolled back, _next drops it.
+            if pending is not None and error.status == 503:
+                runner.submit(pending[0], secret, pending[1], run=run)
+            raise
         # Handed over once committed: the runner only ever claims the jobs it holds.
         runner.submit(job.id, secret, built, run=run)
         return job
