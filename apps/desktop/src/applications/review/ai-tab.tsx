@@ -141,6 +141,7 @@ export function AiTab({
   context,
   editable,
   reviewFirst,
+  mustAttest,
   headingLevel,
   session,
   applicationId,
@@ -154,6 +155,8 @@ export function AiTab({
    * as its basis, so a proposal cannot be used until the facts are reviewed.
    */
   reviewFirst: boolean;
+  /** The CV has no citable facts and the person has not ticked the attestation box yet. */
+  mustAttest: boolean;
   headingLevel: HeadingLevel;
   session: MemorySessionState;
   applicationId: string;
@@ -222,6 +225,13 @@ export function AiTab({
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
           Xác nhận thông tin máy đọc từ CV ở tab Chấm điểm trước, rồi bấm “Dùng
           tất cả đề xuất”.
+        </p>
+      )}
+
+      {mustAttest && editable && ai.rubricReady && proposal !== null && (
+        <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
+          Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” ở tab Chấm điểm trước,
+          rồi bấm “Dùng đề xuất” hoặc “Dùng tất cả đề xuất”.
         </p>
       )}
 

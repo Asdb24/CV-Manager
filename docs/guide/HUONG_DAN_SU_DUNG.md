@@ -23,7 +23,7 @@ con số hoặc tên cụ thể.
 11. [Hồ sơ ứng tuyển và giai đoạn](#11-hồ-sơ-ứng-tuyển-và-giai-đoạn)
 12. [Nạp CV](#12-nạp-cv)
 13. [Chấm điểm](#13-chấm-điểm)
-14. [Kiểm tra CV, dòng thời gian, chấm ẩn danh, kiểm tra công bằng](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)
+14. [Kiểm tra CV, dòng thời gian, ẩn tên khi chấm, kiểm tra công bằng](#14-kiểm-tra-cv-dòng-thời-gian-ẩn-tên-khi-chấm-kiểm-tra-công-bằng)
 15. [So sánh](#15-so-sánh)
 16. [Báo cáo, CSV, in và lưu PDF](#16-báo-cáo-csv-in-và-lưu-pdf)
 17. [Xóa dữ liệu theo yêu cầu và hồ sơ hết hạn đồng ý](#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý)
@@ -145,7 +145,7 @@ Lưu ý:
   trăng ở góc phải trên cùng đổi giữa giao diện sáng và tối.
 - **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
   mở thẳng một màn. Ứng viên và công ty được tìm trong toàn bộ dữ liệu; vị trí và hồ sơ ứng tuyển
-  chỉ được tìm trong số gần đây. Khi đang bật chấm ẩn danh, ô này không tìm theo tên thật của ứng viên.
+  chỉ được tìm trong số gần đây. Khi đang bật **Ẩn tên khi chấm**, ô này không tìm theo tên thật của ứng viên.
 - Trang **Tổng quan** là trang đầu sau khi đăng nhập. Đầu trang có nút **Tạo vị trí** mở thẳng
   hộp thoại tạo vị trí. Ngay dưới là khối hướng dẫn **Bắt đầu từ đây** gồm 3 bước (Tạo vị trí
   tuyển dụng, Nạp CV, Chấm điểm), mở sẵn ở lần đầu và có nút **Thu gọn** / **Mở**:
@@ -460,7 +460,7 @@ trang chi tiết vị trí ghi rõ bước còn thiếu kèm nút chuyển nhanh
 
 ## 8. Bộ tiêu chí
 
-Quy tắc chấm: mức 1 đến 5; thiếu căn cứ trong CV thì để mức **Chưa rõ**, không tính là 0. Nếu tiêu
+Quy tắc chấm: mức 1 đến 5; thiếu bằng chứng trong CV thì để mức **Chưa rõ**, không tính là 0. Nếu tiêu
 chí có trọng số lớn hơn 0 còn "Chưa rõ" thì chưa có tổng điểm. Tổng trọng số phải đúng 100. Hệ
 thống tính tổng điểm từ mức nhân viên đã chấm.
 
@@ -523,8 +523,7 @@ bộ tiêu chí {n}**.
 2. Chọn cách đặt trọng số cho các tiêu chí:
    - **Mức quan trọng** (mặc định): chọn mức cho từng tiêu chí theo tỉ lệ 3 : 2 : 1 — **Rất quan
      trọng** (tỉ lệ 3), **Quan trọng** (tỉ lệ 2), **Có thì tốt** (tỉ lệ 1), hoặc **Chỉ để tham
-     khảo (không tính điểm)** (trọng số 0). Phần mềm tự quy đổi ra phần trăm trọng số có tổng đúng
-     100. Lưu ý tiêu chí **Có thì tốt** vẫn có trọng số lớn hơn 0 nên nếu còn "Chưa rõ" thì hồ sơ
+     khảo (không tính điểm)** (trọng số 0). Phần mềm tự quy đổi ra phần trăm trọng số có tổng đúng 100. Lưu ý tiêu chí **Có thì tốt** vẫn có trọng số lớn hơn 0 nên nếu còn "Chưa rõ" thì hồ sơ
      chưa có điểm tổng; yêu cầu chỉ để tham khảo thì chọn **Chỉ để tham khảo (không tính điểm)**.
    - **Nhập trọng số cụ thể**: bấm nút **Nhập trọng số cụ thể** để tự điền ô **Trọng số (%)** của
      từng tiêu chí (dùng dấu phẩy hoặc dấu chấm cho phần thập phân). Tổng các trọng số phải đúng
@@ -639,7 +638,7 @@ Hai nút này chỉ có ở trang danh sách **Ứng viên**, không có bên tr
   hiện "Không hiển thị".
 - Cột **Đồng ý** và đầu hồ sơ ứng viên hiện trạng thái ("Đang có hiệu lực", "Đã hết hạn", "Đã rút
   lại"). Khi đồng ý đang có hiệu lực, ứng dụng hiện kèm `Đồng ý còn {n} ngày` (hoặc `Đồng ý còn
-  chưa đến 1 ngày`), đổi màu cảnh báo khi còn từ 2 ngày trở xuống.
+chưa đến 1 ngày`), đổi màu cảnh báo khi còn từ 2 ngày trở xuống.
 - Tìm kiếm (ô **Tìm theo tên hoặc liên hệ**, rồi bấm **Tìm**):
   - Gõ một phần tên, email hoặc số điện thoại sẽ tìm trong các hồ sơ còn đồng ý hiệu lực.
   - Gõ **đúng email hoặc số điện thoại đầy đủ** sẽ ra cả hồ sơ đã hết hạn đồng ý (tên vẫn bị che
@@ -941,7 +940,7 @@ ví dụ "AI bước 1/2: tìm câu trích trong CV · đã 1 phút", "AI xong b
 nhóm được lưu cùng lúc). Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô hình không biết
 trước sẽ trả lời dài bao nhiêu. Dòng có nhãn **Nên đọc kỹ** ("Nên đọc kỹ: {lý do}" hoặc "Nên đọc
 kỹ CV ({n} chỗ)") có gợi ý kiểm tra CV (xem
-[mục 14](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)).
+[mục 14](#14-kiểm-tra-cv-dòng-thời-gian-ẩn-tên-khi-chấm-kiểm-tra-công-bằng)).
 
 Các lượt cũ được liệt kê dưới phần **Nạp CV** trong tab **Hồ sơ** của vị trí. Mỗi dòng ghi tên
 lượt, "tiêu chí phiên bản {n}" và thời điểm. Bấm tên lượt để mở bảng.
@@ -989,7 +988,7 @@ Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có:
   hoặc lưu PDF**, và **Về lượt sàng lọc** (hoặc **Về danh sách chấm điểm**).
 
 Khi đồng ý của ứng viên sắp hết hạn, đầu trang hiện dải cảnh báo thời hạn còn lại (kể cả khi đang
-bật chế độ chấm ẩn danh) để bạn kịp chấm hoặc mở hồ sơ ứng viên gia hạn trước khi hết hạn.
+bật **Ẩn tên khi chấm**) để bạn kịp chấm hoặc mở hồ sơ ứng viên gia hạn trước khi hết hạn.
 
 Cột trái hiện CV (có cỡ **Vừa khung**, **125%**, **150%** và **Trang trước** / **Trang sau**). Ứng
 dụng mở bản CV mà đề xuất AI gần nhất đã đọc; nếu chưa có đề xuất, mở bản mới nhất. Ghi chú dưới
@@ -1011,7 +1010,7 @@ tin trong CV**. Chỉ thông tin đã xác nhận mới chọn được làm b�
 
 #### Thanh tổng điểm
 
-- **Tổng điểm đã lưu**: "X,XX / 5", "Chưa đủ dữ kiện để tính tổng" hoặc "Chưa chấm".
+- **Tổng điểm đã lưu**: "X,XX / 5", "Chưa đủ thông tin để tính tổng" hoặc "Chưa chấm".
 - **Khuyến nghị**: khuyến nghị của bản đã lưu.
 - Khi có thay đổi chưa lưu: "Bản đang sửa: Tạm tính X / 5 · chưa lưu", hoặc "Còn tiêu chí Chưa
   rõ nên chưa tính tổng · chưa lưu".
@@ -1032,13 +1031,13 @@ Chấm một tiêu chí:
 
 Mức bị giới hạn theo bằng chứng. Mức vượt giới hạn bị khóa, và dòng tiêu chí ghi lý do:
 
-| Bằng chứng đã chọn                        | Mức cao nhất                                 |
-| ----------------------------------------- | -------------------------------------------- |
-| Chưa có bằng chứng                        | Không chọn được mức; tiêu chí để **Chưa rõ** |
-| 1 bằng chứng                              | 3                                            |
-| 2 bằng chứng                              | 4                                            |
-| Từ 3 bằng chứng                           | 5                                            |
-| Chỉ có mục "Kỹ năng" hoặc "Học vấn"       | 2                                            |
+| Bằng chứng đã chọn                  | Mức cao nhất                                 |
+| ----------------------------------- | -------------------------------------------- |
+| Chưa có bằng chứng                  | Không chọn được mức; tiêu chí để **Chưa rõ** |
+| 1 bằng chứng                        | 3                                            |
+| 2 bằng chứng                        | 4                                            |
+| Từ 3 bằng chứng                     | 5                                            |
+| Chỉ có mục "Kỹ năng" hoặc "Học vấn" | 2                                            |
 
 Bằng chứng kinh nghiệm là các loại "Thời lượng, con số", "Thời gian làm việc" và "Mô tả công việc".
 Bỏ hết bằng chứng thì mức trở về "Chưa rõ". Bớt bằng chứng có thể hạ mức. Các mục trùng nội dung
@@ -1076,10 +1075,11 @@ sửa điểm, hoặc ghi "Nhân viên chọn mức khác đề xuất AI."
 3. Thành công hiện "Đã lưu đánh giá." và trên thanh tổng điểm hiện "Đã lưu."
 
 Ngay sau khi lưu (khi không còn thay đổi chưa lưu), thanh tổng điểm hiện thêm nút **Hồ sơ tiếp
-theo: {tên ứng viên}** (hiện bí danh khi đang chấm ẩn danh). Bấm nút này để chuyển thẳng sang hồ
+theo: {tên ứng viên}** (hiện bí danh khi đang ẩn tên khi chấm). Bấm nút này để chuyển thẳng sang hồ
 sơ chưa chấm kế tiếp trong cùng lượt sàng lọc (hoặc cùng vị trí nếu bạn mở ngoài lượt sàng lọc).
-Khi không còn hồ sơ nào chưa chấm, dòng này ghi "Đã chấm hết hồ sơ của lượt này." hoặc "Không còn
-hồ sơ chưa chấm của vị trí này."
+Hồ sơ đã tuyển, đã dừng hoặc chưa có bộ tiêu chí thì được bỏ qua. Khi hết hồ sơ, dòng này ghi
+"Không còn hồ sơ nào cần chấm tiếp trong lượt này." hoặc "Không còn hồ sơ nào cần chấm tiếp ở vị trí
+này."
 
 Bạn lưu được cả khi còn tiêu chí "Chưa rõ". Khi đó hồ sơ chưa có tổng điểm và khuyến nghị là "Chờ
 bổ sung". Mỗi lần lưu thêm một phiên bản; phiên bản cũ không bị sửa và không xóa được.
@@ -1145,7 +1145,7 @@ lưu ngay khi bấm.
 
 ---
 
-## 14. Kiểm tra CV, dòng thời gian, chấm ẩn danh, kiểm tra công bằng
+## 14. Kiểm tra CV, dòng thời gian, ẩn tên khi chấm, kiểm tra công bằng
 
 Các công cụ này giúp bạn đọc CV kỹ hơn. Không công cụ nào đổi điểm, thứ tự hay kết quả của hồ sơ.
 
@@ -1177,9 +1177,9 @@ Phần **Dòng thời gian** dựng từ các mốc thời gian trong CV, để 
 
 Dòng thời gian theo đúng chữ trong CV. Sửa hay bỏ thông tin trong CV không làm đổi nó.
 
-### Chấm ẩn danh
+### Ẩn tên khi chấm
 
-Bấm **Ẩn tên khi chấm** ở màn **Chấm điểm** hoặc bảng lượt sàng lọc để bật chế độ chấm ẩn danh;
+Bấm **Ẩn tên khi chấm** ở màn **Chấm điểm** hoặc bảng lượt sàng lọc để bật chế độ này;
 khi đang bật, bấm **Hiện lại tên ứng viên** để tắt. Lựa chọn được lưu trên máy này và giữ sau khi
 khởi động lại.
 
@@ -1196,9 +1196,9 @@ Lưu ý:
 
 - Những chi tiết không có nhãn, như trường học hay nơi làm việc, vẫn có thể cho biết ứng viên là
   ai.
-- **Tệp CSV vẫn ghi tên thật**, dù đang chấm ẩn danh.
-- Nếu CV chưa được đọc, chưa có bản chữ để chấm ẩn danh. Bấm **Hiện lại tên ứng viên** để tắt
-  chấm ẩn danh và xem PDF.
+- **Tệp CSV vẫn ghi tên thật**, dù đang ẩn tên khi chấm.
+- Nếu CV chưa được đọc, chưa có bản chữ để ẩn tên khi chấm. Bấm **Hiện lại tên ứng viên**
+  để xem PDF.
 
 ### Kiểm tra công bằng
 
@@ -1239,7 +1239,7 @@ Bảng so sánh:
 - Tiêu chí chênh lệch nhiều nhất có huy hiệu "Chênh lệch lớn nhất: N mức". Ô "Chưa rõ" hoặc chưa
   chấm không được tính vào chênh lệch.
 - Để in hoặc lưu PDF danh sách ứng viên đề xuất, đánh dấu **Ẩn tên ứng viên** nếu muốn dùng bí
-  danh (tự bật khi đang chấm ẩn danh) rồi bấm **In danh sách đề xuất**.
+  danh (tự bật khi đang ẩn tên khi chấm) rồi bấm **In danh sách đề xuất**.
 - Bấm **Chọn lại hồ sơ** để đổi hồ sơ.
 
 Mức lớn trong mỗi ô là mức nhân viên đã xác nhận. Nhãn "AI đề xuất" chỉ để tham khảo, không phải
@@ -1284,8 +1284,8 @@ lập": bảng chỉ nêu số đếm thô và ghi nhận mô tả, không tự 
 Tệp có tên `bao-cao-ho-so-YYYYMMDD-HHMMSS.csv`; thời gian trong tên theo giờ UTC. Mỗi tệp tối đa
 5000 hồ sơ; vượt thì chọn công ty hoặc vị trí để thu hẹp.
 
-> **Tệp CSV là bản sao nằm ngoài ứng dụng.** Tệp ghi tên thật của ứng viên, kể cả khi đang chấm
-> ẩn danh. Khi xóa dữ liệu ứng viên, các tệp CSV đã xuất trước đó không bị xóa. Hãy tự quản lý và
+> **Tệp CSV là bản sao nằm ngoài ứng dụng.** Tệp ghi tên thật của ứng viên, kể cả khi đang ẩn
+> tên khi chấm. Khi xóa dữ liệu ứng viên, các tệp CSV đã xuất trước đó không bị xóa. Hãy tự quản lý và
 > xóa chúng khi không còn cần.
 
 ### In hoặc lưu PDF một hồ sơ và Phiếu phỏng vấn
@@ -1299,7 +1299,7 @@ Tệp có tên `bao-cao-ho-so-YYYYMMDD-HHMMSS.csv`; thời gian trong tên theo 
      thời gian CV, lưu ý kiểm tra CV và gợi ý câu hỏi từ AI nếu có).
 2. Hộp thoại in của hệ thống mở ra. Chọn máy in, hoặc chọn lưu thành PDF.
 
-Ứng dụng không tự ghi tệp nào. Khi đang chấm ẩn danh, cả hai bản in đều dùng bí danh.
+Ứng dụng không tự ghi tệp nào. Khi đang ẩn tên khi chấm, cả hai bản in đều dùng bí danh.
 
 ---
 
@@ -1347,7 +1347,7 @@ viên**):
    thoại liệt kê riêng kèm lý do. Chờ xong rồi bấm **Đóng**.
 
 Nếu ứng dụng báo một số tệp CV trên máy chưa xóa xong, hãy mở lại màn **Ứng viên** và khối **Hồ sơ
-hết hạn đồng ý** (dòng "Còn {n} tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp."). Ứng dụng xóa
+hết hạn đồng ý** (dòng "Còn {n} lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp."). Ứng dụng xóa
 tiếp các tệp còn lại khi bạn mở lại màn này.
 
 Nút xóa chỉ hiện khi chính sách xóa dữ liệu của hồ sơ cho phép.
@@ -1374,7 +1374,7 @@ Sau khi đăng nhập, nếu máy có mạng, ứng dụng hỏi trang Releases 
 bản mới không. Việc này không gửi dữ liệu nào của bạn. Khi có phiên bản mới, đầu trang hiện "Có
 phiên bản mới {số}":
 
-1. Bấm **Cập nhật ngay** để tải (khoảng 70 MB); trong lúc tải bạn vẫn làm việc bình thường và có
+1. Bấm **Cập nhật ngay** để tải; trong lúc tải bạn vẫn làm việc bình thường và có
    thể bấm **Dừng tải**. Bấm **Để sau** thì thông báo ẩn đến lần mở ứng dụng sau; phiên bản mới vẫn
    nằm trong **Cài đặt**.
 2. Tải xong, lưu nội dung đang soạn, nên sao lưu trước, rồi bấm **Cài và mở lại**. Ứng dụng đóng,
@@ -1658,11 +1658,11 @@ việc bạn nên làm.
   viên.
 - "Chưa có CV để xem" — tải CV ở mục **Tài liệu CV**. Bạn vẫn chấm được theo bộ tiêu chí.
 - "Ghi vì sao sửa rồi mới lưu được." — điền **Vì sao bạn sửa điểm? (bắt buộc)**.
-- "Mức đã chọn cao hơn mức mà căn cứ cho phép…" — chọn thêm bằng chứng về kinh nghiệm làm việc hoặc
+- "Mức đã chọn cao hơn mức mà bằng chứng cho phép…" — chọn thêm bằng chứng về kinh nghiệm làm việc hoặc
   hạ mức.
-- "Chỉ chấm mức 1–5 khi đã xác nhận căn cứ trong CV. Chưa có căn cứ thì để Chưa rõ." — chọn bằng
+- "Chỉ chấm mức 1–5 khi đã xác nhận bằng chứng trong CV. Chưa có bằng chứng thì để Chưa rõ." — chọn bằng
   chứng hoặc để **Chưa rõ**.
-- "Một dữ kiện được trích dẫn đã bị loại hoặc vừa được duyệt lại…" — tải lại rồi chọn lại bằng
+- "Một thông tin trong CV được trích dẫn đã bị loại hoặc vừa được xác nhận lại…" — tải lại rồi chọn lại bằng
   chứng.
 - "Đề xuất AI đã gắn không còn dùng được cho hồ sơ này nên đã được bỏ gắn…" — lưu lại không kèm
   đề xuất, hoặc chạy lại AI.
@@ -1679,8 +1679,7 @@ việc bạn nên làm.
   chưa chép xong." — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được…" — đợi vài phút rồi thử lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — đợi lần đó xong, hoặc bấm **Dừng**.
-- "Chưa có bản chữ của CV" khi chấm ẩn danh — bấm **Hiện lại tên ứng viên** để tắt chấm ẩn danh
-  và xem PDF.
+- "Chưa có bản chữ của CV" khi đang ẩn tên khi chấm — bấm **Hiện lại tên ứng viên** để xem PDF.
 - "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
   bằng.
 

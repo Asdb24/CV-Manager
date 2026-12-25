@@ -290,9 +290,25 @@ export function usePdfFacts({
       }
     });
 
-  const confirmAll = (open: FactView[]) =>
-    runBusy(
-      { ...CLEAR_DRAFT, progress: { done: 0, total: open.length } },
+  const cur = doc.key === key ? doc.fields : EMPTY;
+  const unreviewed: readonly FactView[] =
+    cur.list?.facts.filter((f) => f.history.length === 0) ?? [];
+  const editingItem = cur.draft?.item ?? null;
+  const confirmable: readonly FactView[] =
+    editingItem === null
+      ? unreviewed
+      : unreviewed.filter((f) => f.item !== editingItem);
+  const count = !key
+    ? null
+    : cur.missing
+      ? 0
+      : (cur.list?.facts.length ?? null);
+
+  const confirmAll = () => {
+    const open = [...confirmable];
+    if (open.length === 0) return Promise.resolve();
+    return runBusy(
+      { progress: { done: 0, total: open.length } },
       async (active, docId, save, signal) => {
         let done = 0;
         let fail: string | null = null;
@@ -320,20 +336,13 @@ export function usePdfFacts({
         }
       },
     );
-
-  const cur = doc.key === key ? doc.fields : EMPTY;
-  const unreviewed: readonly FactView[] =
-    cur.list?.facts.filter((f) => f.history.length === 0) ?? [];
-  const count = !key
-    ? null
-    : cur.missing
-      ? 0
-      : (cur.list?.facts.length ?? null);
+  };
 
   return {
     ...cur,
     reading,
     unreviewed,
+    confirmable,
     count,
     setValue: (value: string) => {
       patch(key, { value });
@@ -359,15 +368,15 @@ export function usePdfFacts({
 export type PdfFactsState = ReturnType<typeof usePdfFacts>;
 
 export function confirmAllLabel(
-  facts: Pick<PdfFactsState, "unreviewed" | "progress">,
+  facts: Pick<PdfFactsState, "confirmable" | "progress">,
 ): string {
   if (facts.progress)
     return `Đang xác nhận ${String(facts.progress.done)}/${String(facts.progress.total)}…`;
-  return `Xác nhận máy đọc đúng ${String(facts.unreviewed.length)} mục`;
+  return `Xác nhận máy đọc đúng ${String(facts.confirmable.length)} mục`;
 }
 
 /** Presentational view for `PdfFacts` (missing, loading, empty, error, and item list). */
-export function PdfFactsView({
+function PdfFactsView({
   state,
   canWrite,
   goTo,
@@ -453,7 +462,7 @@ export function PdfFactsView({
       </p>,
     );
 
-  const open = list.facts.filter((f) => f.history.length === 0);
+  const open = state.unreviewed;
   const reviewed = list.facts.length - open.length;
   const allDone = list.facts.length > 0 && open.length === 0;
   const setEditBtn = (item: number) => (btn: HTMLButtonElement | null) => {
@@ -621,17 +630,17 @@ export function PdfFactsView({
         không. Đã xem {reviewed}/{list.facts.length}. Thông tin liên hệ và thông
         tin riêng tư không hiện ở đây và không được dùng để chấm.
       </p>
-      {canWrite && open.length > 0 && (
+      {canWrite && state.confirmable.length > 0 && (
         <Button
           size="sm"
           disabled={busy}
           onClick={() => {
             returnTo.current = null;
             progressLine.current?.focus();
-            void state.confirmAll(open);
+            void state.confirmAll();
           }}
         >
-          {confirmAllLabel({ unreviewed: open, progress: state.progress })}
+          {confirmAllLabel(state)}
         </Button>
       )}
       {!list.facts.length && (

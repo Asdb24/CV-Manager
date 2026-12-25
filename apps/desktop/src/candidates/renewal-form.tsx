@@ -117,8 +117,8 @@ export function RenewalForm({
       }}
     >
       <p className="m-0 text-sm text-foreground">
-        Chỉ gia hạn khi chính ứng viên đã đồng ý tiếp. CV, ứng tuyển, dữ kiện,
-        đề xuất AI và điểm chấm được giữ nguyên.
+        Chỉ gia hạn khi chính ứng viên đã đồng ý tiếp. CV, ứng tuyển, thông tin
+        trong CV, đề xuất AI và điểm chấm được giữ nguyên.
       </p>
 
       {expired && (

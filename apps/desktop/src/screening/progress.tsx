@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
-import { blindAlias } from "../applications/blind";
+import { blindAlias, SHOW_NAMES_LABEL } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import { midSentence } from "../format";
@@ -312,9 +312,9 @@ export function IntakeProgress({
                             personEditable(row) &&
                             (blindOn ? (
                               <p className="m-0 text-xs text-muted-foreground">
-                                Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ;
-                                tắt chấm ẩn danh để chỉnh sửa họ tên, email hoặc
-                                số điện thoại.
+                                Đang ẩn tên khi chấm nên ẩn thông tin sửa hồ sơ;
+                                bấm {SHOW_NAMES_LABEL} để chỉnh sửa họ tên,
+                                email hoặc số điện thoại.
                               </p>
                             ) : (
                               <PersonFix

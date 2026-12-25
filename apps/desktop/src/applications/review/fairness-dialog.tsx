@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
 import { formatTimestamp } from "../../format";
+import { SHOW_NAMES_LABEL } from "../blind";
 import { useBlindScoring } from "./blind-pane";
 import {
   FAIRNESS_FAILED,
@@ -411,8 +412,8 @@ function CheckResult({
       </p>
       {check.differences.length > 0 && blindOn && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Đang chấm ẩn danh nên các dòng này không hiện ở đây; tắt chấm ẩn danh
-          để xem.
+          Đang ẩn tên khi chấm nên các dòng này không hiện ở đây; bấm{" "}
+          {SHOW_NAMES_LABEL} để xem.
         </p>
       )}
       {check.differences.length > 0 && !blindOn && (

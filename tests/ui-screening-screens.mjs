@@ -857,7 +857,8 @@ test("IntakeProgress hides candidate names, filenames, contacts and PersonFix wh
     assert.ok(html.includes("Tệp CV #1 (đã ẩn tên tệp)"));
     assert.ok(html.includes("Hồ sơ đang nạp #1"));
     assert.ok(html.includes(blindAlias("app-blind-intake-2")));
-    assert.ok(html.includes("Đang chấm ẩn danh nên ẩn thông tin sửa hồ sơ"));
+    assert.ok(html.includes("Đang ẩn tên khi chấm nên ẩn thông tin sửa hồ sơ"));
+    assert.equal(html.includes("chấm ẩn danh"), false);
     assert.equal(html.includes("Nguyễn Minh Anh"), false);
     assert.equal(html.includes("Trần Quốc Bảo"), false);
     assert.equal(html.includes("Nguyen_Minh_Anh_CV.pdf"), false);

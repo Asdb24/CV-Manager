@@ -501,9 +501,11 @@ export function ApplicationsWorkspace({
           record={editor.base}
           constraints={page.constraints}
           role={access.identity.role}
+          writable={canWrite}
           pending={working}
           locked={!!command}
           error={activeFailure}
+          notice={null}
           onClose={() => {
             if (!working) setEditor(null);
           }}

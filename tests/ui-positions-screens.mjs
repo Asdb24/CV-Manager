@@ -606,7 +606,7 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   assert.ok(rubricHtml.includes("100/100"));
   assert.ok(
     rubricHtml.includes(
-      "Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0.",
+      "Mức 1 đến 5; thiếu bằng chứng thì để mức Chưa rõ, không tính là 0.",
     ),
   );
   assert.ok(rubricHtml.includes("Kinh nghiệm Python"));

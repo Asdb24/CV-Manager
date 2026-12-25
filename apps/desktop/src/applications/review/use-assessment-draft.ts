@@ -11,9 +11,11 @@ import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
   applyProposal,
+  citingFacts,
   draftChanged,
   draftFrom,
   EMPTY_ENTRY,
+  hasUnbasedLevel,
   isAttested,
   keepDraft,
   ratingsFor,
@@ -60,6 +62,7 @@ export function useAssessmentDraft(
   const [conflictCount, setConflictCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
+  const [savedHere, setSavedHere] = useState(false);
   const [appliedProposal, setAppliedProposal] = useState<AiProposal | null>(
     null,
   );
@@ -69,8 +72,6 @@ export function useAssessmentDraft(
   const [overrideReasons, setOverrideReasons] = useState<
     Record<string, string>
   >({});
-  const [overrideError, setOverrideError] = useState<string | null>(null);
-  const [overrideFocusSeq, setOverrideFocusSeq] = useState(0);
   const [hints, setHints] = useState<Record<string, string>>({});
   // Reused after a lost response so a retry cannot create a second revision.
   const pendingKey = useRef(new RetryKey());
@@ -117,11 +118,10 @@ export function useAssessmentDraft(
       setConflict(false);
       setConflictCount(0);
       setSavedCount(0);
+      setSavedHere(false);
       setAppliedProposal(null);
       setAppliedCriteria(new Set());
       setOverrideReasons({});
-      setOverrideError(null);
-      setOverrideFocusSeq(0);
       setHints({});
     }
     void load(controller.signal);
@@ -159,10 +159,10 @@ export function useAssessmentDraft(
     };
   }, [refreshKey, reloadFacts]);
 
-  /** Every manual change of a criterion drops its AI hint and the override error. */
+  /** Every manual change of a criterion drops its AI hint. */
   function change(key: string, next: (entry: Draft[string]) => Draft[string]) {
+    setSavedHere(false);
     setHints((prev) => without(prev, key));
-    setOverrideError(null);
     setDraft((prev) => ({ ...prev, [key]: next(prev[key] ?? EMPTY_ENTRY) }));
   }
 
@@ -177,20 +177,27 @@ export function useAssessmentDraft(
 
   function setAllEvidence(evidence: boolean) {
     if (!context) return;
+    setSavedHere(false);
     setHints({});
-    setOverrideError(null);
     setDraft((prev) => withAllEvidence(context, prev, evidence));
   }
 
+  function updateReason(text: string) {
+    setSavedHere(false);
+    setReason(text);
+  }
+
   function setOverrideReason(key: string, text: string) {
+    setSavedHere(false);
     setOverrideReasons((prev) => ({ ...prev, [key]: text }));
-    setOverrideError(null);
   }
 
   function applyItems(proposal: AiProposal, items: AiCriterionProposal[]) {
     if (!context) return;
+    if (!citingFacts(context) && !isAttested(draft)) return;
     const switching =
       appliedProposal !== null && appliedProposal.id !== proposal.id;
+    setSavedHere(false);
     setAppliedProposal(proposal);
     setAppliedCriteria((prev) => {
       const next = switching ? new Set<string>() : new Set(prev);
@@ -198,7 +205,6 @@ export function useAssessmentDraft(
       return next;
     });
     if (switching) setOverrideReasons({});
-    setOverrideError(null);
     setMessage(null);
     setConflict(false);
     const applied = applyProposal(
@@ -213,17 +219,23 @@ export function useAssessmentDraft(
   }
 
   function clearApplied() {
+    setSavedHere(false);
     setAppliedProposal(null);
     setAppliedCriteria(new Set());
     setOverrideReasons({});
-    setOverrideError(null);
-    setOverrideFocusSeq(0);
     setHints({});
   }
 
   async function save() {
     const signal = lifetimeRef.current?.signal;
-    if (!context || saving || savingRef.current || signal?.aborted) return;
+    if (
+      !context ||
+      saving ||
+      savingRef.current ||
+      signal?.aborted ||
+      hasUnbasedLevel(context, draft)
+    )
+      return;
     const revising = context.current_revision > 0;
     const body: AssessmentWrite = {
       expected_revision: context.current_revision,
@@ -238,8 +250,8 @@ export function useAssessmentDraft(
       reason: revising ? reason.trim() || null : null,
     };
     savingRef.current = true;
-    setOverrideError(null);
     setSaving(true);
+    setSavedHere(false);
     setMessage(null);
     setConflict(false);
     try {
@@ -251,6 +263,7 @@ export function useAssessmentDraft(
       clearApplied();
       const loaded = await load(signal);
       if (signal?.aborted) return;
+      setSavedHere(loaded);
       setMessage(
         loaded
           ? "Đã lưu đánh giá."
@@ -276,11 +289,6 @@ export function useAssessmentDraft(
             ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
             : "Đánh giá vừa được người khác lưu phiên bản mới, nhưng chưa đọc lại được phiên bản đó. Hãy tải lại màn hình trước khi lưu lại.",
         );
-      } else if (failure?.code === "ASSESSMENT_OVERRIDE_REASON_REQUIRED") {
-        setOverrideError(
-          "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
-        );
-        setOverrideFocusSeq((value) => value + 1);
       } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
         // Saving again with the same proposal would fail the same way: unbind it
         // and keep the staff's levels so they can save without it.
@@ -330,20 +338,20 @@ export function useAssessmentDraft(
     draft,
     attested,
     reason,
-    setReason,
+    setReason: updateReason,
     message,
     conflict,
     conflictCount,
     saving,
     savedCount,
+    savedHere,
     appliedProposal,
     appliedCriteria,
     overrideReasons,
-    overrideError,
-    overrideFocusSeq,
     hints,
     dirty,
     retry: () => {
+      setSavedHere(false);
       setMessage(null);
       setConflict(false);
       void load(lifetimeRef.current?.signal);

@@ -2126,6 +2126,7 @@ test("D5: an uncertain stage move started in StageControl resumes in Application
         access,
         blocked: false,
         onMoved() {},
+        onAccessLost() {},
       });
       let wsView = null;
       try {
