@@ -13,6 +13,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from cv_api import pdf_extraction
+from cv_api.errors import UNKNOWN_OUTCOME_MESSAGE
 from cv_worker.pdf_extract import definition_digest, parser_definition, run_pdf_extraction
 from fastapi.testclient import TestClient
 from role_business_fixture import create_candidate, headers
@@ -1086,7 +1087,7 @@ def test_deadlock_victim_returns_retryable_503(recruitment: Recruitment) -> None
     body = response.json()
     assert body["code"] == "RETRY_TRANSACTION"
     assert body["action"] == "retry_same_command"
-    assert body["message"] == "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa."
+    assert body["message"] == UNKNOWN_OUTCOME_MESSAGE
     assert renewal_count(r) == 0
 
     # Nothing committed; resending the exact same command and key succeeds.
