@@ -214,8 +214,8 @@ Không có bước duyệt riêng theo vai trò. Người bấm duyệt bộ ti�
 
 ## 5. Tài khoản nhân viên (quản trị viên)
 
-Mở **Cài đặt**, khối **Tài khoản nhân viên**. Nhân viên tuyển dụng chỉ thấy câu "Bạn chưa có
-quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền."
+Mở **Cài đặt**, khối **Tài khoản nhân viên**. Chỉ quản trị viên thấy khối này; nhân viên tuyển
+dụng thấy câu "Tài khoản và vai trò do quản trị viên quản lý." trong khối **Tài khoản của bạn**.
 
 Bảng có các cột **Tên đăng nhập**, **Tên hiển thị** (hiện "Chưa đặt" nếu để trống), **Vai trò**,
 **Trạng thái** ("Đang hoạt động" / "Đã vô hiệu hóa") và **Thao tác** (**Chỉnh sửa**, **Các lần đăng
@@ -224,8 +224,8 @@ nhập**, **Đặt lại mật khẩu**). Mỗi lần tải 25 tài khoản; b�
 ### Thêm tài khoản
 
 1. Bấm **Thêm tài khoản**.
-2. Nhập **Tên đăng nhập** (1–64 ký tự, cùng quy tắc như tên quản trị viên). Ô này không tự đổi
-   sang chữ thường; hãy gõ chữ thường.
+2. Nhập **Tên đăng nhập** (1–64 ký tự, cùng quy tắc như tên quản trị viên). Ô này tự đổi
+   chữ hoa thành chữ thường.
 3. Nếu muốn, nhập **Tên hiển thị (không bắt buộc)**: tối đa 80 ký tự, một dòng. Tên này hiện ở nút
    tài khoản, Cài đặt, bảng tài khoản và hộp thoại **Nhắn cho nhân viên**; các mục khác vẫn hiện
    tên đăng nhập. Để trống thì ứng dụng hiện tên đăng nhập.
@@ -1056,8 +1056,8 @@ Khi đã có đề xuất AI, mỗi tiêu chí có huy hiệu "AI: Mức N" ho�
   có bằng chứng nào, tiêu chí vẫn để "Chưa rõ" và ứng dụng nhắc "AI đề xuất mức {n}/5. Chọn ít nhất
   một bằng chứng trong CV để dùng mức này." Nếu AI để "Chưa rõ" và không gợi ý mục nào dùng được,
   nút **Dùng đề xuất** của tiêu chí đó bị khóa.
-- Khi CV không có thông tin trích được, **Dùng đề xuất** tự đánh dấu **Tôi đã đọc CV và chấm theo
-  CV này**. Hãy tự đọc CV để chắc chắn.
+- Khi CV không có thông tin trích được, hãy tự đọc CV rồi đánh dấu **Tôi đã đọc CV và chấm theo CV
+  này**. Trước đó **Dùng đề xuất** và **Dùng tất cả đề xuất** bị khóa.
 - Bấm **Lưu không kèm AI** để lưu đánh giá không gắn đề xuất AI.
 - Mở phần **Giải thích của AI** để xem mức khớp ("Khớp", "Khớp một phần", "CV chưa thể hiện",
   "Chưa rõ"), thông tin còn thiếu và trích dẫn. Bấm **Xem trang N** để mở trang được trích.
@@ -1134,7 +1134,7 @@ chấm tay được theo bộ tiêu chí.
 Tab này có cùng chức năng xác nhận thông tin máy đọc như ở
 [mục 10](#xem-cv-và-xác-nhận-thông-tin-máy-đọc), cộng bộ lọc **Tất cả**, **Chưa xem (n)** và lọc
 theo loại (**Kỹ năng**, **Thời lượng, con số**, **Thời gian làm việc**, **Học vấn**, **Mô tả công
-việc**). Phía trên là **Dòng thời gian** (xem [mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được
+việc**). Phía dưới là **Dòng thời gian** (xem [mục 14](#dòng-thời-gian)). **Đúng** và **Bỏ** được
 lưu ngay khi bấm.
 
 ### Tab Lịch sử

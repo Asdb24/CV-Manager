@@ -103,7 +103,7 @@ export function useCvTimeline(
 }
 
 /**
- * "Dòng thời gian", above the CV's facts: one row per kind of dated line, the gaps and the
+ * "Dòng thời gian", below the CV's facts: one row per kind of dated line, the gaps and the
  * jobs held at once shaded behind them, and the notes as plain questions for the interview.
  * A bar opens its line in the CV.
  */
