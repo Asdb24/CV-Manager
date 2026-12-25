@@ -569,16 +569,12 @@ def test_an_application_waits_for_the_erasure_that_started_first(
     assert set(footprint(r, person).values()) == {0}
 
 
-def test_legacy_rows_refuse(recruitment: Recruitment) -> None:
-    r = recruitment
-    # 1. Legacy cv.rubric_version blocks deletion with 409 COMPANY_PURGE_UNSUPPORTED.
-    company_a = str(r.position["company_id"])
-    pos_a = str(r.position["position_id"])
-    jd_a = str(r.position["jd_id"])
+def legacy_rubric(r: Recruitment, position: dict[str, Any]) -> None:
+    """A rubric of the first schema, which the purge does not cover."""
     engine_id, rubric_id = uuid4(), uuid4()
     with r.workspace.connect() as db:
         db.execute(
-            "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy-four',%s,%s,"
+            "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy',%s,%s,"
             "'final-integer-half-up','positive-weight-unknown-blocks-total')",
             (r.admin.tenant, engine_id, Jsonb({"rating_max": 4}), "1" * 64),
         )
@@ -589,8 +585,8 @@ def test_legacy_rows_refuse(recruitment: Recruitment) -> None:
             (
                 r.admin.tenant,
                 rubric_id,
-                pos_a,
-                jd_a,
+                position["position_id"],
+                position["jd_id"],
                 engine_id,
                 Jsonb({"legacy": True}),
                 "2" * 64,
@@ -603,6 +599,13 @@ def test_legacy_rows_refuse(recruitment: Recruitment) -> None:
             "VALUES(%s,%s,'explicit-legacy-fixture',0,100,%s,NULL)",
             (r.admin.tenant, rubric_id, Jsonb({"values": [0, 1, 2, 3, 4]})),
         )
+
+
+def test_legacy_rows_refuse(recruitment: Recruitment) -> None:
+    r = recruitment
+    # 1. Legacy cv.rubric_version blocks deletion with 409 COMPANY_PURGE_UNSUPPORTED.
+    company_a = str(r.position["company_id"])
+    legacy_rubric(r, r.position)
     rev_a = company_revision(r, company_a)
     denied_rubric = delete_request(r, company_a, rev_a, 1, 0)
     assert denied_rubric.status_code == 409
@@ -875,31 +878,9 @@ def test_preview_marks_legacy_companies_unsupported_and_excludes_from_totals_and
     # C1: legacy rubric_version + exclusive candidate U1.
     company_rubric = str(r.position["company_id"])
     pos_rubric = str(r.position["position_id"])
-    jd_rubric = str(r.position["jd_id"])
     u1_app = r.create()
     u1 = str(u1_app["application"]["candidate_id"])
-    engine_id, rubric_id = uuid4(), uuid4()
-    with r.workspace.connect() as db:
-        db.execute(
-            "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy-preview',%s,%s,"
-            "'final-integer-half-up','positive-weight-unknown-blocks-total')",
-            (r.admin.tenant, engine_id, Jsonb({"rating_max": 4}), "3" * 64),
-        )
-        db.execute(
-            "INSERT INTO cv.rubric_version(tenant_id,id,position_id,jd_id,engine_id,version,"
-            "reference_date,definition,definition_digest,author_id) "
-            "VALUES(%s,%s,%s,%s,%s,1,NULL,%s,%s,%s)",
-            (
-                r.admin.tenant,
-                rubric_id,
-                pos_rubric,
-                jd_rubric,
-                engine_id,
-                Jsonb({"legacy": True}),
-                "4" * 64,
-                r.admin.user,
-            ),
-        )
+    legacy_rubric(r, r.position)
 
     # C2: legacy publication_snapshot + exclusive candidate U2.
     second = approved_position(r.workspace, r.admin)

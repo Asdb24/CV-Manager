@@ -941,6 +941,7 @@ def test_delete_preview_counts_assessments_proposals_and_matches_deleted_rows(
             "revision": company["revision"],
             "positions": 1,
             "applications": 1,
+            "unsupported": False,
         }
     ]
     assert preview["totals"] == {
