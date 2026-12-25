@@ -49,10 +49,10 @@ Quyết định của chủ dự án còn hiệu lực:
 
 Phần này được cập nhật sau mỗi bước, để phiên làm việc sau (hoặc người khác) biết việc đang dở ở
 đâu. Cập nhật lần cuối: 25/12/2026 (`main` tại commit `ccfdedb2`; bản 0.1.2 ở nhánh
-`claude/v0.1.2`).
+`claude/ban-0-1-2`).
 
-- **Bản 0.1.2 (25/12/2026), đang làm ở nhánh `claude/v0.1.2`:** bỏ các chỗ bất tiện tìm thấy khi dùng
-  0.1.0 và 0.1.1. Head schema `0069_company_purge`.
+- **Bản 0.1.2 (25/12/2026), đang làm ở nhánh `claude/ban-0-1-2`:** bỏ các chỗ bất tiện tìm thấy khi dùng
+  0.1.0 và 0.1.1. Head schema `0070_ai_pace`.
   - Tạo vị trí: một hộp với tên và mô tả công việc; AI soạn bộ tiêu chí ngay sau đó; nhân viên đọc,
     đánh dấu một ô rồi duyệt. Mã cấu hình, mã tiêu chí và ngưỡng do ứng dụng điền. Trọng số chọn bằng
     mức quan trọng (3:2:1, hoặc chỉ để tham khảo).
@@ -63,6 +63,8 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     khác thành bản nháp.
   - Xóa vĩnh viễn công ty đã có vị trí và dữ liệu (migration `0069_company_purge`), xóa ứng viên, chọn
     nhiều và xóa hàng loạt, không giới hạn số mục chọn.
+  - Thời gian còn lại trên bảng sàng lọc tính theo tốc độ thật của AI khi đọc nhiều CV cùng lúc
+    (migration `0070_ai_pace`).
   - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
     được thì tự về bộ xử lý.
   - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
