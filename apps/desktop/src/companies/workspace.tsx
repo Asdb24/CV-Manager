@@ -225,7 +225,7 @@ export function CompanyWorkspace({
                     >
                       <IconArrowLeft className="size-4" aria-hidden="true" />
                       {presentation === "positions"
-                        ? "Đổi công ty"
+                        ? "Tất cả vị trí"
                         : "Về danh sách"}
                     </Button>
                   </div>

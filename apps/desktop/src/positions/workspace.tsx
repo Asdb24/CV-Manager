@@ -109,7 +109,7 @@ export function PositionWorkspace({
               onClick={companyHeader.onChangeCompany}
             >
               <IconArrowLeft className="size-4" aria-hidden="true" />
-              Đổi công ty
+              Tất cả vị trí
             </Button>
           )}
           {ws.canRead && ws.canQuickCreate && (

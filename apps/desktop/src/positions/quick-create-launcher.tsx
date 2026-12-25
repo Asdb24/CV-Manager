@@ -35,6 +35,7 @@ export interface QuickCreateLauncherProps {
   buttonVariant?: "default" | "outline" | undefined;
   buttonSize?: "default" | "sm" | undefined;
   buttonIcon?: ReactNode | undefined;
+  disabled?: boolean | undefined;
   /** Opens the dialog each time it changes, for another button on the same page. */
   openRequest?: number | undefined;
 }
@@ -55,6 +56,7 @@ export function QuickCreateLauncher({
   buttonVariant = "default",
   buttonSize = "default",
   buttonIcon,
+  disabled = false,
   openRequest = 0,
 }: QuickCreateLauncherProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -137,6 +139,7 @@ export function QuickCreateLauncher({
         type="button"
         variant={buttonVariant}
         size={buttonSize}
+        disabled={disabled}
         aria-disabled={progress.quickRunPending || undefined}
         onClick={() => {
           progress.openQuickCreate();

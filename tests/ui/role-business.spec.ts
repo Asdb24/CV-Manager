@@ -62,8 +62,22 @@ for (const width of [1280, 1024]) {
       .getByRole("navigation", { name: "Điều hướng chính" })
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
-    await page.getByRole("link", { name: companyName, exact: true }).click();
-    await page.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
+    await expect(
+      page.getByRole("region", {
+        name: "Tất cả vị trí tuyển dụng",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.evaluate((id) => {
+      window.location.hash = `#positions/${encodeURIComponent(id)}`;
+    }, saved.company.id);
+    const workspace = page.getByRole("region", {
+      name: "Vị trí và tiêu chí đánh giá",
+      exact: true,
+    });
+    await workspace
+      .getByRole("button", { name: "Tạo vị trí", exact: true })
+      .click();
     const createDialog = page.getByRole("dialog", {
       name: "Tạo vị trí",
       exact: true,

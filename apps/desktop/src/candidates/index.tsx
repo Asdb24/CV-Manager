@@ -12,12 +12,14 @@ export function CandidateArea({
   client,
   selectedId,
   onSelect,
+  onOpenPositions,
   showIdentity = true,
 }: {
   access: DesktopAccess;
   client: CandidateClient;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onOpenPositions?: (() => void) | undefined;
   showIdentity?: boolean;
 }) {
   const snapshot = useSyncExternalStore(
@@ -60,6 +62,7 @@ export function CandidateArea({
         client={client}
         selectedId={selectedId}
         onSelect={onSelect}
+        onOpenPositions={onOpenPositions}
         blocked={!!snapshot.message}
       />
     </>

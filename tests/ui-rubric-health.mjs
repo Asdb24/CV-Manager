@@ -2214,10 +2214,6 @@ test("accessibility, HTML nesting, and rubric editor route contract", () => {
     ),
     "main.tsx router must accept #positions/<companyId>",
   );
-  assert.ok(
-    mainSource.includes('presentation="positions"'),
-    "main.tsx positions route must mount CompanyArea in positions presentation",
-  );
 });
 
 test("interactive position edge cases: draft-only, V1 readiness over approved V2, missing readiness.rubric_id, and 0-rubric positions", async () => {

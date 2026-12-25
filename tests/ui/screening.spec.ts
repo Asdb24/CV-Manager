@@ -7,7 +7,7 @@ import type { components } from "../../packages/api-client/src/generated/staff";
 type BoardRow = components["schemas"]["BoardRow"];
 type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 
-// Batch screening (#screening/<run>) and the "Sàng lọc lô" intake on a position. Signs in
+// Batch screening (#screening/<run>) and the "Nạp CV" intake on a position. Signs in
 // to the development stack like reports.spec.ts; every screening, candidate, application,
 // PDF and AI route is mocked with page.route and serves synthetic (fictional) data, so no
 // record is written. Never resets the database or prints secrets.

@@ -396,7 +396,7 @@ const SAMPLE_PAGE = {
   },
 };
 
-test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị trí into one header row and enforces permissions", () => {
+test("PositionWorkspace combines company name, Tất cả vị trí, and Tạo vị trí into one header row and enforces permissions", () => {
   const headingRef = { current: null };
   const companyHeader = {
     name: "Công ty Mẫu Alpha",
@@ -422,7 +422,7 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
   const headerSection =
     referenceHtml.match(/<section\b[^>]*>[\s\S]*?<\/section>/u)?.[0] ?? "";
   assert.ok(headerSection.includes("Công ty Mẫu Alpha"));
-  assert.ok(headerSection.includes("Đổi công ty"));
+  assert.ok(headerSection.includes("Tất cả vị trí"));
   const createButtons = [
     ...headerSection.matchAll(
       /<button\b[^>]*>((?:(?!<\/button>)[\s\S])*)<\/button>/gu,
@@ -455,7 +455,7 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
   assert.equal(readOnlyHtml.includes("Tạo vị trí nhanh"), false);
   assert.equal(readOnlyHtml.includes("Tạo vị trí mới"), false);
 
-  // Denied user with companyHeader still gets company name + Đổi công ty, never Tạo vị trí.
+  // Denied user with companyHeader still gets company name + Tất cả vị trí, never Tạo vị trí.
   const denied = makeSessionAndAccess(["company.read"]);
   const deniedHtml = render(
     h(PositionWorkspace, {
@@ -468,7 +468,7 @@ test("PositionWorkspace combines company name, Đổi công ty, and Tạo vị t
   );
   assert.ok(deniedHtml.includes('data-cv-screen=""'));
   assert.ok(deniedHtml.includes("Công ty Mẫu Alpha"));
-  assert.ok(deniedHtml.includes("Đổi công ty"));
+  assert.ok(deniedHtml.includes("Tất cả vị trí"));
   assert.ok(deniedHtml.includes("Chưa có quyền xem vị trí tuyển dụng"));
   assert.equal(deniedHtml.includes("Tạo vị trí"), false);
 });

@@ -415,6 +415,14 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   );
   assert.match(bannersHtml, /<h1\b[^>]*tabindex="-1"/u);
   assert.ok(bannersHtml.includes("Hồ sơ ứng viên"));
+  assert.match(
+    bannersHtml,
+    /<button\b[^>]*data-variant="default"[^>]*>(?:(?!<\/button>)[\s\S])*Nạp CV<\/button>/u,
+  );
+  assert.match(
+    bannersHtml,
+    /<button\b[^>]*data-variant="outline"[^>]*>(?:(?!<\/button>)[\s\S])*Thêm ứng viên không có CV<\/button>/u,
+  );
   assert.ok(bannersHtml.includes("Chưa xác nhận được quyền hiện tại"));
   assert.ok(bannersHtml.includes("Nhờ quản trị viên kiểm tra cấu hình"));
   assert.ok(bannersHtml.includes("Đã tạo ứng viên."));
