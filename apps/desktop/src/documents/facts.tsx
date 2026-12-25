@@ -40,7 +40,7 @@ const ACTION: Record<FactReviewWrite["decision"], string> = {
 const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
 /** Shared copy when extraction returns "unreadable" (scanned / image-only PDF). */
 export const PDF_UNREADABLE_MESSAGE =
-  "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.";
+  "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở màn hình Chấm điểm.";
 // Refusals that may be resent with the same key: the outcome is unknown.
 const RETRYABLE = new Set([
   "DATABASE_UNAVAILABLE",
@@ -162,7 +162,7 @@ export function usePdfFacts({
       if (status.state === "unreadable") setMessage(PDF_UNREADABLE_MESSAGE);
       else if (status.state === "failed")
         setMessage(
-          "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
+          "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở màn hình Chấm điểm.",
         );
     } catch (error) {
       if (signal?.aborted) return;
@@ -487,7 +487,7 @@ export function PdfFactsView({
         <p className="m-0 text-xs text-muted-foreground">
           Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
           được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
-          xuất; bạn cũng có thể chấm tay ở mục Ứng tuyển.
+          xuất; bạn cũng có thể chấm tay ở màn hình Chấm điểm.
         </p>
       )}
       {message && (

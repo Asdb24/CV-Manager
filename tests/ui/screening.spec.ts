@@ -395,7 +395,7 @@ async function openIntakeDialog(page: Page) {
   const detail = page.getByRole("article");
   await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
   await detail.getByRole("button", { name: "Nạp CV", exact: true }).click();
-  return page.getByRole("dialog", { name: /Sàng lọc lô/u });
+  return page.getByRole("dialog", { name: /Nạp CV/u });
 }
 
 test.describe.serial("Batch screening", () => {
@@ -643,9 +643,9 @@ test.describe.serial("Batch screening", () => {
     expect(rerun?.key).toBeTruthy();
 
     await expect(
-      high.getByRole("link", { name: /Mở chấm điểm/u }),
+      high.getByRole("link", { name: /^Chấm điểm/u }),
     ).toHaveAttribute("href", `#review/${id(5)}/${RUN_ID}`);
-    await high.getByRole("link", { name: /Mở chấm điểm/u }).click();
+    await high.getByRole("link", { name: /^Chấm điểm/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${id(5)}/${RUN_ID}$`));
   });
 

@@ -223,21 +223,6 @@ export function CandidateWorkspace({
               />
             </CandidateDetail>
           )}
-          {canErase && (
-            <ErasureDuePanel
-              session={session}
-              refreshKey={[
-                String(erasures),
-                visibleDetail?.id ?? "",
-                visibleDetail?.consent_status ?? "",
-              ].join(":")}
-              disabled={eraseDisabled}
-              onOpen={select}
-              onDelete={(target) => {
-                openDelete([target]);
-              }}
-            />
-          )}
           <CandidateListView
             search={search}
             onSearchChange={setSearch}
@@ -267,6 +252,17 @@ export function CandidateWorkspace({
                 : undefined
             }
           />
+          {canErase && !visibleDetail && (
+            <ErasureDuePanel
+              session={session}
+              refreshKey={String(erasures)}
+              disabled={eraseDisabled}
+              onOpen={select}
+              onDelete={(target) => {
+                openDelete([target]);
+              }}
+            />
+          )}
         </>
       )}
       {deleting && (

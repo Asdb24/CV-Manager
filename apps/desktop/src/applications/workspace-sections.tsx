@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import type {
   Application,
   ApplicationHistory,
@@ -6,6 +7,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { IconArrowRight } from "@tabler/icons-react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import { stageChoices, stageLabels } from "./commands";
 import { AssessmentPanel } from "./review/assessment-panel";
@@ -89,9 +91,9 @@ export function ApplicationsTable({
                   <Button variant="link" size="sm" asChild>
                     <a
                       href={`#${reviewHash(item.id)}`}
-                      aria-label={"Mở màn hình đánh giá " + item.position_title}
+                      aria-label={`Chấm điểm ${item.position_title}`}
                     >
-                      Mở màn hình đánh giá
+                      Chấm điểm
                       <IconArrowRight className="size-4" aria-hidden="true" />
                     </a>
                   </Button>
@@ -132,6 +134,8 @@ export function ApplicationDetailSection({
   onMoreHistory: () => void;
 }) {
   const choices = stageChoices(detail.stage, role);
+  const versionPanelId = useId();
+  const [versionOpen, setVersionOpen] = useState(false);
   return (
     <section
       className="mt-5 border-t border-border pt-5"
@@ -156,7 +160,7 @@ export function ApplicationDetailSection({
           Chuyển giai đoạn
         </Button>
       </header>
-      <dl className="my-4 grid grid-cols-1 gap-x-5 gap-y-3.5 rounded-[var(--radius)] border border-border bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-4 py-3.5 md:grid-cols-2">
+      <dl className="my-4 rounded-[var(--radius)] border border-border bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))] px-4 py-3.5">
         <div>
           <dt className="text-xs font-semibold text-muted-foreground">
             Giai đoạn hiện tại
@@ -165,35 +169,53 @@ export function ApplicationDetailSection({
             {detail.stage_label}
           </dd>
         </div>
-        <div>
-          <dt className="text-xs font-semibold text-muted-foreground">
-            Phiên bản ứng tuyển
-          </dt>
-          <dd className="mt-1 mb-0 font-semibold text-foreground tabular-nums">
-            {detail.revision}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold text-muted-foreground">
-            Mô tả công việc đã ghim
-          </dt>
-          <dd className="mt-1 mb-0 font-semibold text-foreground">
-            {detail.jd_version === null
-              ? "Chưa có bản ghim trong lịch sử"
-              : "Phiên bản " + String(detail.jd_version)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs font-semibold text-muted-foreground">
-            Bộ tiêu chí đã ghim
-          </dt>
-          <dd className="mt-1 mb-0 font-semibold text-foreground">
-            {detail.rubric_version === null
-              ? "Chưa có bản ghim trong lịch sử"
-              : "Phiên bản " + String(detail.rubric_version)}
-          </dd>
-        </div>
       </dl>
+      <div className="my-3 rounded-[var(--radius)] border border-border bg-card px-3.5 py-0.5">
+        <FoldButton
+          open={versionOpen}
+          onToggle={() => {
+            setVersionOpen((was) => !was);
+          }}
+          controls={versionPanelId}
+          className="w-full text-xs"
+        >
+          Thông tin phiên bản
+        </FoldButton>
+        <div id={versionPanelId} hidden={!versionOpen}>
+          {versionOpen && (
+            <dl className="m-0 grid grid-cols-1 gap-x-5 gap-y-3 border-t border-border pt-3 pb-3 md:grid-cols-3">
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Phiên bản ứng tuyển
+                </dt>
+                <dd className="mt-1 mb-0 font-semibold text-foreground tabular-nums">
+                  {detail.revision}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Mô tả công việc đã ghim
+                </dt>
+                <dd className="mt-1 mb-0 font-semibold text-foreground">
+                  {detail.jd_version === null
+                    ? "Chưa có bản ghim trong lịch sử"
+                    : "Phiên bản " + String(detail.jd_version)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  Bộ tiêu chí đã ghim
+                </dt>
+                <dd className="mt-1 mb-0 font-semibold text-foreground">
+                  {detail.rubric_version === null
+                    ? "Chưa có bản ghim trong lịch sử"
+                    : "Phiên bản " + String(detail.rubric_version)}
+                </dd>
+              </div>
+            </dl>
+          )}
+        </div>
+      </div>
       {!choices.length && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
           Chỉ quản trị viên có quyền mở lại hồ sơ đã tuyển hoặc không tiếp tục,

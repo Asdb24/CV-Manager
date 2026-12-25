@@ -11,6 +11,7 @@ import type { CandidateEditor } from "./command-helpers";
 import { actionLabels } from "./detail";
 import { CandidateDialog } from "./dialog";
 import { CandidateForm, type CandidateDraft } from "./form";
+import { RenewalForm } from "./renewal-form";
 
 export function CandidateEditorDialog({
   editor,
@@ -114,6 +115,23 @@ export function CandidateEditorDialog({
           onResume={onResume}
           onPoliciesMore={onPoliciesMore}
           policiesPending={policiesPending}
+          onClose={onClose}
+        />
+      ) : editor.kind === "renew" && editor.base ? (
+        <RenewalForm
+          base={editor.base}
+          draft={draft}
+          onDraftChange={onDraftChange}
+          reason={reason}
+          onReasonChange={onReasonChange}
+          limit={metadata.constraints.reason_characters}
+          busy={formBusy}
+          pending={pending}
+          resuming={resuming}
+          resumeDisabled={!canResume}
+          failure={formFailure}
+          onSubmit={onSubmit}
+          onResume={onResume}
           onClose={onClose}
         />
       ) : (

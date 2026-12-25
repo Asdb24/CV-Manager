@@ -21,10 +21,10 @@ con số hoặc tên cụ thể.
 9. [Ứng viên](#9-ứng-viên)
 10. [Tải lên và đọc CV](#10-tải-lên-và-đọc-cv)
 11. [Hồ sơ ứng tuyển và giai đoạn](#11-hồ-sơ-ứng-tuyển-và-giai-đoạn)
-12. [Sàng lọc lô](#12-sàng-lọc-lô)
-13. [Màn hình đánh giá](#13-màn-hình-đánh-giá)
+12. [Nạp CV](#12-nạp-cv)
+13. [Chấm điểm](#13-chấm-điểm)
 14. [Kiểm tra CV, dòng thời gian, chấm ẩn danh, kiểm tra công bằng](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)
-15. [Đối chiếu](#15-đối-chiếu)
+15. [So sánh](#15-so-sánh)
 16. [Báo cáo, CSV, in và lưu PDF](#16-báo-cáo-csv-in-và-lưu-pdf)
 17. [Xóa dữ liệu theo yêu cầu và hồ sơ hết hạn đồng ý](#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý)
 18. [Cài đặt](#18-cài-đặt)
@@ -53,7 +53,7 @@ Các quy tắc sau áp dụng ở mọi màn hình:
 - **Hồ sơ ứng tuyển gắn cố định với phiên bản bộ tiêu chí đã duyệt.** Khi tạo hồ sơ ứng tuyển,
   ứng dụng ghim JD và bộ tiêu chí đã duyệt hiện hành của vị trí. Hồ sơ đó luôn được chấm theo
   phiên bản đã ghim, kể cả khi vị trí duyệt bộ tiêu chí mới sau này.
-- **Ước tính AI không thành điểm và không vào báo cáo.** Thứ tự theo ước tính AI ở bảng sàng
+- **Ước tính AI không thành điểm và không vào báo cáo.** Thứ tự theo ước tính AI ở bảng lượt sàng
   lọc, kết quả kiểm tra công bằng, gợi ý kiểm tra CV và dòng thời gian đều chỉ để tham khảo. Chúng
   không đổi điểm, thứ tự đã chấm hay kết quả của hồ sơ.
 - **Chỉ dùng dữ liệu tổng hợp.** Phiên bản này chỉ dùng cho dữ liệu tổng hợp (giả định), không
@@ -130,11 +130,12 @@ Lưu ý:
 
 ### Bố cục màn hình
 
-- Thanh bên trái chia theo nhóm: "Trang chủ" (**Tổng quan**), "Tuyển dụng" (**Công ty**,
-  **Vị trí tuyển dụng**), "Xử lý hồ sơ" (**Ứng viên**, **Đánh giá hồ sơ**, **Đối chiếu**,
-  **Báo cáo**) và "Trao đổi" (**Tin nhắn**, **Thông báo chung**, hiện theo quyền). Số cạnh
-  **Đánh giá hồ sơ** là số hồ sơ chưa chấm. Cửa sổ hẹp thì thanh bên thu lại, bấm nút ba gạch ở
-  góc trái trên cùng để mở.
+- Thanh bên trái chia thành hai phần ngăn bởi một vạch kẻ:
+  - Việc chính ở trên: **Tổng quan**, **Vị trí tuyển dụng**, **Ứng viên**, **Chấm điểm**, **So
+    sánh**, **Báo cáo**. Số cạnh **Chấm điểm** là số hồ sơ chưa chấm.
+  - Nhóm **Khác** ở dưới vạch ngăn: **Công ty**, **Tin nhắn**, **Thông báo chung** (hai mục trao
+    đổi hiện theo quyền xem và kèm số chưa đọc).
+  - Cửa sổ hẹp thì thanh bên thu lại, bấm nút ba gạch ở góc trái trên cùng để mở.
 - Cuối thanh bên có trạng thái kết nối ("Dữ liệu lưu trên máy này"), nút **Cài đặt**, nút tài
   khoản và biểu tượng **Đăng xuất**.
 - Nút tài khoản ghi chữ cái đầu, tên hiển thị (hoặc tên đăng nhập nếu chưa đặt tên hiển thị) và
@@ -145,9 +146,16 @@ Lưu ý:
 - **Tìm nhanh** ở góc phải trên cùng (hoặc phím Ctrl+K) tìm ứng viên, công ty, vị trí, hồ sơ và
   mở thẳng một màn. Ứng viên và công ty được tìm trong toàn bộ dữ liệu; vị trí và hồ sơ ứng tuyển
   chỉ được tìm trong số gần đây. Khi đang bật chấm ẩn danh, ô này không tìm theo tên thật của ứng viên.
-- Trang **Tổng quan** là trang đầu sau khi đăng nhập. Trang có "Các bước làm việc chính", số liệu
-  của cả đơn vị ("Tổng hồ sơ ứng tuyển", "Chờ chấm điểm", "Đang phỏng vấn", "Đã tuyển"), hai biểu
-  đồ và danh sách "Hồ sơ đang chờ chấm".
+- Trang **Tổng quan** là trang đầu sau khi đăng nhập. Đầu trang có nút **Tạo vị trí** mở thẳng
+  hộp thoại tạo vị trí. Ngay dưới là khối hướng dẫn **Bắt đầu từ đây** gồm 3 bước (Tạo vị trí
+  tuyển dụng, Nạp CV, Chấm điểm), mở sẵn ở lần đầu và nhớ trạng thái khi bạn đóng lại:
+  - Khi chưa có hồ sơ ứng tuyển nào (`0`), trang chỉ hiện đầu trang, khối **Bắt đầu từ đây** và
+    khung chờ trống hướng dẫn mở vị trí để bấm **Nạp CV**.
+  - Khi đã có hồ sơ, trang hiện 4 ô số liệu của cả đơn vị (**Tổng hồ sơ ứng tuyển**, **Chờ chấm
+    điểm** — bấm được để mở màn **Chấm điểm**, **Đang phỏng vấn**, **Đã tuyển**), tiếp đến là danh
+    sách **Hồ sơ đang chờ chấm** (có nút **Xem tất cả** sang màn **Chấm điểm**), đặt trước hai
+    biểu đồ phân bố giai đoạn và kết quả chấm. Hàng đếm lượt AI chỉ hiện khi có lượt đang chạy,
+    đang chờ hoặc gặp lỗi.
 - Danh sách tự làm mới mỗi 30 giây và khi bạn quay lại cửa sổ ứng dụng.
 
 ### Phiên làm việc
@@ -183,22 +191,22 @@ sau không mở lại bản ghi của bạn.
 Có hai vai trò: **Nhân viên tuyển dụng** và **Quản trị viên**. Hai vai trò có cùng quyền nghiệp
 vụ. Quản trị viên có thêm quyền quản lý tài khoản, chính sách và xóa dữ liệu.
 
-| Việc                                                                 | Nhân viên tuyển dụng | Quản trị viên |
-| -------------------------------------------------------------------- | -------------------- | ------------- |
-| Xem, thêm, sửa, lưu trữ, khôi phục công ty, vị trí, JD               | Có                   | Có            |
-| Xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng                 | Không                | Có            |
-| Soạn và duyệt bộ tiêu chí, dùng trợ lý AI soạn bộ tiêu chí           | Có                   | Có            |
-| Thêm, sửa, gỡ ứng viên, rút lại đồng ý, tải CV                       | Có                   | Có            |
-| Tạo hồ sơ ứng tuyển, chuyển giai đoạn                                | Có                   | Có            |
-| Mở lại hồ sơ "Đã tuyển" hoặc "Không tiếp tục" về "Đã nhận"           | Không                | Có            |
-| Sàng lọc lô, chấm lại, chấm điểm, chạy AI, kiểm tra công bằng        | Có                   | Có            |
-| Đối chiếu, báo cáo, tải CSV, in hoặc lưu PDF                         | Có                   | Có            |
-| Quản lý tài khoản nhân viên                                          | Không                | Có            |
-| Tạo hoặc gia hạn chính sách riêng tư mặc định                        | Không                | Có            |
-| Xem danh sách "Hồ sơ hết hạn đồng ý", xóa vĩnh viễn dữ liệu ứng viên | Không                | Có            |
-| Nhắn tin hỗ trợ, đọc thông báo chung                                 | Có                   | Có            |
-| Đăng, lưu trữ, xóa thông báo chung; xóa tin nhắn                     | Không                | Có            |
-| Tải, nhập, kiểm tra mô hình AI; sao lưu và khôi phục                 | Không                | Có            |
+| Việc                                                                     | Nhân viên tuyển dụng | Quản trị viên |
+| ------------------------------------------------------------------------ | -------------------- | ------------- |
+| Xem, thêm, sửa, lưu trữ, khôi phục công ty, vị trí, JD                   | Có                   | Có            |
+| Xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng                     | Không                | Có            |
+| Soạn và duyệt bộ tiêu chí, dùng trợ lý AI soạn bộ tiêu chí               | Có                   | Có            |
+| Thêm, sửa, gỡ ứng viên, gia hạn đồng ý, rút lại đồng ý, tải CV           | Có                   | Có            |
+| Tạo hồ sơ ứng tuyển, chuyển giai đoạn                                    | Có                   | Có            |
+| Mở lại hồ sơ "Đã tuyển" hoặc "Không tiếp tục" về "Đã nhận"               | Không                | Có            |
+| Nạp CV, xem thứ tự theo tiêu chí mới, chấm điểm, chạy AI, kiểm công bằng | Có                   | Có            |
+| So sánh, báo cáo, tải CSV, in hoặc lưu PDF                               | Có                   | Có            |
+| Quản lý tài khoản nhân viên                                              | Không                | Có            |
+| Tạo hoặc gia hạn chính sách riêng tư mặc định                            | Không                | Có            |
+| Xem danh sách "Hồ sơ hết hạn đồng ý", xóa vĩnh viễn dữ liệu ứng viên     | Không                | Có            |
+| Nhắn tin hỗ trợ, đọc thông báo chung                                     | Có                   | Có            |
+| Đăng, lưu trữ, xóa thông báo chung; xóa tin nhắn                         | Không                | Có            |
+| Tải, nhập, kiểm tra mô hình AI; sao lưu và khôi phục                     | Không                | Có            |
 
 Không có bước duyệt riêng theo vai trò. Người bấm duyệt bộ tiêu chí được ghi lại là người duyệt.
 
@@ -306,6 +314,9 @@ Mở mục **Công ty**.
 - Gõ vào ô **Tìm theo tên hoặc địa điểm** (tối đa 120 ký tự) rồi bấm **Tìm**.
 - Đánh dấu **Gồm công ty đã lưu trữ** để thấy cả công ty đã lưu trữ.
 - Mỗi trang 20 công ty; dùng **Trang tiếp** và **Về trang đầu**.
+- Trong trang chi tiết công ty có mục **Vị trí tuyển dụng** liệt kê các vị trí của công ty đó
+  (kèm trạng thái sẵn sàng nhận CV); bấm vào tên một vị trí hoặc nút **Mở màn Vị trí** để mở
+  thẳng màn **Vị trí tuyển dụng**.
 
 ### Thêm hoặc sửa công ty
 
@@ -341,15 +352,11 @@ bản đang sửa, hoặc **Áp dụng bản sửa của tôi** để ghi đè b
 
 ## 7. Vị trí tuyển dụng và JD
 
-Mở mục **Vị trí tuyển dụng**, chọn một công ty trong bảng. Bấm **Đổi công ty** để chọn công ty
-khác.
+Mở mục **Vị trí tuyển dụng**, chọn một công ty trong bảng (hoặc bấm thẳng vào một vị trí trong
+mục **Vị trí tuyển dụng** ở trang chi tiết công ty). Bấm **Đổi công ty** để chọn công ty khác.
 
-Một vị trí có bốn tab: **Mô tả**, **Nguồn**, **Tiêu chí**, **Hồ sơ**. Phần soạn JD, nguồn và bộ
-tiêu chí nằm ngay trong tab tương ứng.
-
-Trang chi tiết công ty cũng có phần **Vị trí và tiêu chí đánh giá** để đổi tên, lưu trữ, khôi
-phục vị trí và soạn JD, nguồn, bộ tiêu chí. Bốn tab và danh sách hồ sơ ứng tuyển chỉ có ở mục
-**Vị trí tuyển dụng**.
+Một vị trí có bốn tab: **Mô tả**, **Nguồn**, **Tiêu chí**, **Hồ sơ**. Phần soạn JD, nguồn, bộ
+tiêu chí và danh sách hồ sơ nằm ngay trong tab tương ứng.
 
 ### Tìm vị trí
 
@@ -358,9 +365,10 @@ phục vị trí và soạn JD, nguồn, bộ tiêu chí. Bốn tab và danh sá
   phục một vị trí.
 - Mỗi trang 20 vị trí; dùng **Trang tiếp** và **Trang đầu**.
 
-### Tạo vị trí nhanh
+### Tạo vị trí
 
-Bấm **Tạo vị trí nhanh** để tạo vị trí kèm JD trong một hộp thoại:
+Bấm **Tạo vị trí** (trên màn **Vị trí tuyển dụng** hoặc đầu trang **Tổng quan**) để tạo vị trí
+kèm JD trong một hộp thoại:
 
 1. Chọn công ty ở **Công ty khách hàng**, hoặc bấm **Tạo công ty mới** và nhập **Tên công ty**.
 2. Nhập **Tên vị trí tuyển dụng**.
@@ -370,17 +378,15 @@ Bấm **Tạo vị trí nhanh** để tạo vị trí kèm JD trong một hộp 
 5. Bấm **Tạo vị trí**.
 
 Ứng dụng lưu lần lượt công ty, vị trí rồi JD. Mất kết nối giữa chừng thì phần đã lưu được giữ; ứng
-dụng làm tiếp từ bước còn thiếu và không tạo trùng. Nếu đã đóng hộp thoại, bấm **Tiếp tục tạo vị trí
-nhanh** ở màn vị trí.
+dụng làm tiếp từ bước còn thiếu và không tạo trùng. Nếu đã đóng hộp thoại, bấm **Tiếp tục tạo vị
+trí** (hoặc **Thử lại tạo vị trí**) ở màn vị trí.
 
-### Tạo, sửa tên, lưu trữ vị trí
+### Sửa tên, lưu trữ và khôi phục vị trí
 
-1. Bấm **Tạo vị trí mới** để mở khối nhập. Nhập **Tên vị trí mới** (bắt buộc, tối đa 200 ký tự),
-   bấm **Tạo vị trí**.
-2. Để đổi tên, bấm **Sửa tên**, sửa ô **Tên vị trí để sửa** rồi bấm **Lưu tên**.
-3. Để lưu trữ, bấm **Lưu trữ vị trí**, rồi **Xác nhận lưu trữ vị trí**. Vị trí ngừng nhận chỉnh
+1. Để đổi tên, bấm **Sửa tên**, sửa ô **Tên vị trí để sửa** rồi bấm **Lưu tên**.
+2. Để lưu trữ, bấm **Lưu trữ vị trí**, rồi **Xác nhận lưu trữ vị trí**. Vị trí ngừng nhận chỉnh
    sửa; lịch sử được giữ.
-4. Để khôi phục, bấm **Khôi phục vị trí**, rồi **Xác nhận khôi phục vị trí**. Công ty phải được
+3. Để khôi phục, bấm **Khôi phục vị trí**, rồi **Xác nhận khôi phục vị trí**. Công ty phải được
    khôi phục trước.
 
 ### Soạn JD
@@ -425,97 +431,112 @@ phải đúng 100. Hệ thống tính tổng điểm từ mức nhân viên đã
 
 ### Soạn bộ tiêu chí
 
-1. Trong tab **Tiêu chí**, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã lưu và
-   lịch sử** và bấm **Soạn bản mới từ bộ tiêu chí {n}**.
-2. Nhập **Tên bộ tiêu chí** và chọn **JD được tham chiếu**. Chọn đúng bản JD đang dùng (số JD
-   có ghi "(đang dùng)" trong **JD đã lưu và lịch sử**, danh sách chọn ghi "hiện hành"), và bản
-   đó phải đã duyệt. Bộ tiêu chí duyệt theo một JD cũ vẫn được duyệt, nhưng không làm vị trí nhận
-   hồ sơ.
-3. Nhập **Mã cấu hình chấm điểm dự kiến**. Ô này chỉ để tham chiếu nhưng bắt buộc để duyệt.
-4. Bấm **Thêm tiêu chí** (tối đa 20). Với mỗi tiêu chí, điền:
-   - **Mã tiêu chí ổn định**: chữ thường không dấu, số và dấu gạch dưới; bắt đầu bằng chữ; không
-     trùng trong bộ.
-   - **Tên tiêu chí**.
-   - **Trọng số chính xác**: dùng dấu chấm cho phần thập phân. Tổng các trọng số phải đúng 100;
-     hệ thống không tự điều chỉnh.
-   - **Yêu cầu công việc**.
-   - **Bằng chứng và cách xử lý thiếu dữ liệu**.
+1. Trong tab **Tiêu chí**, bấm **Soạn bộ tiêu chí mới**. Để dựa trên bản cũ, mở **Bộ tiêu chí đã
+   lưu và lịch sử** và bấm **Soạn bản mới từ bộ tiêu chí {n}**.
+2. Nhập **Tên bộ tiêu chí**. Mặc định bộ tiêu chí gắn với mô tả công việc (JD) đang dùng của vị
+   trí (nếu đang gắn bản cũ, bấm **Dùng JD bản {n} đang dùng**; để đổi sang bản khác, mở mục
+   **Nâng cao** ở đầu biểu mẫu và chọn **JD được tham chiếu**). Bản JD được chọn phải đã duyệt và
+   là bản hiện hành thì vị trí mới nhận hồ sơ. Cách chấm điểm được ứng dụng tự điền sẵn.
+3. Chọn cách đặt trọng số cho các tiêu chí:
+   - **Mức quan trọng** (mặc định): chọn mức cho từng tiêu chí theo tỉ lệ 3 : 2 : 1 — **Rất quan
+     trọng** (tỉ lệ 3), **Quan trọng** (tỉ lệ 2), **Có thì tốt** (tỉ lệ 1), hoặc **Chỉ để tham
+     khảo (không tính điểm)** (trọng số 0). Phần mềm tự quy đổi ra phần trăm trọng số có tổng đúng
+     100. Lưu ý tiêu chí **Có thì tốt** vẫn có trọng số lớn hơn 0 nên nếu còn "Chưa rõ" thì hồ sơ
+     chưa có điểm tổng; yêu cầu chỉ để tham khảo thì chọn **Chỉ để tham khảo (không tính điểm)**.
+   - **Nhập trọng số cụ thể**: bấm nút **Nhập trọng số cụ thể** để tự điền ô **Trọng số (%)** của
+     từng tiêu chí (dùng dấu phẩy hoặc dấu chấm cho phần thập phân). Tổng các trọng số phải đúng
+     100; hệ thống không tự điều chỉnh. Bấm **Dùng mức quan trọng** để quay lại cách chọn mức.
+4. Bấm **Thêm tiêu chí** (tối đa 20). Với mỗi tiêu chí (có thể mở hoặc thu gọn từng dòng), điền:
+   - **Tên tiêu chí** (mã tiêu chí được tạo tự động).
+   - **Mức quan trọng** (hoặc **Trọng số (%)** khi đang nhập trọng số cụ thể).
    - **Điều kiện bắt buộc**: **Không có điều kiện bắt buộc**, **Phải có bằng chứng** hoặc **Phải
      đạt mức tối thiểu** (khi đó chọn **Mức bắt buộc tối thiểu** từ 1 đến 5).
-   - **Nguồn của tiêu chí**: đánh dấu các nguồn đã duyệt.
+   - **Yêu cầu công việc**.
+   - **Tìm bằng chứng ở đâu trong CV** (điền sẵn câu hướng dẫn mặc định, có thể sửa).
    - **Mô tả mức 1** đến **Mô tả mức 5**: mỗi mức một mô tả cụ thể, không trùng nhau.
-   - Nếu tiêu chí đo theo thời gian, bật **Dùng các khoảng thời lượng theo tháng** và nhập khoảng
-     tháng cho từng mức.
+   - Mở mục **Nâng cao** của tiêu chí để chọn **Nguồn của tiêu chí** (đánh dấu các nguồn đã duyệt;
+     khi vị trí có đúng một nguồn đã duyệt, ứng dụng chọn sẵn) và bật **Dùng các khoảng thời lượng
+     theo tháng** nếu tiêu chí đo theo thời gian.
    - Dùng **Đưa lên** để đổi thứ tự, **Bỏ tiêu chí** để bỏ.
-5. Điền khối **Chính sách khuyến nghị do nhân viên khai báo**:
-   - **Khi không đạt điều kiện bắt buộc**: **Khuyến nghị loại** hoặc **Khuyến nghị xem xét**.
-   - Khung **Thêm khoảng khuyến nghị** chỉ hiện sau khi đã chọn **Khi không đạt điều kiện bắt
-     buộc**.
-   - Với mỗi khoảng, nhập **Cận dưới chính xác**, **Cận trên chính xác**, chọn **Cận dưới có
-     thuộc khoảng** và **Cận trên có thuộc khoảng** (**Có**/**Không**), chọn **Khuyến nghị của
-     khoảng** (**Loại**, **Xem xét** hoặc **Tuyển**), rồi bấm **Thêm khoảng** (tối đa 12 khoảng).
+5. Kiểm tra khối **Chính sách khuyến nghị do nhân viên khai báo**. Biểu mẫu điền sẵn ngưỡng
+   khuyến nghị mặc định: `[1; 2.5)` là **Loại**, `[2.5; 3.75)` là **Xem xét**, `[3.75; 5]` là
+   **Tuyển**, và **Khi không đạt điều kiện bắt buộc** là **Khuyến nghị xem xét** (có thể đổi sang
+   **Khuyến nghị loại**). Nếu muốn đổi các ngưỡng:
+   - Bấm **Bỏ khoảng {n}** ở các khoảng cần thay đổi.
+   - Trong khung **Thêm khoảng khuyến nghị**, nhập **Cận dưới chính xác**, **Cận trên chính xác**,
+     chọn **Cận dưới có thuộc khoảng** và **Cận trên có thuộc khoảng** (**Có**/**Không**), chọn
+     **Khuyến nghị của khoảng** (**Loại**, **Xem xét** hoặc **Tuyển**), rồi bấm **Thêm khoảng**
+     (tối đa 12 khoảng).
    - Thêm các khoảng theo thứ tự từ thấp đến cao. Khoảng đầu bắt đầu từ 1 và có cận dưới thuộc
      khoảng. Mỗi khoảng sau bắt đầu đúng ở cận trên của khoảng trước, và chỉ một trong hai khoảng
-     chứa điểm chung đó. Khoảng cuối kết thúc ở 5 và có cận trên thuộc khoảng.
-   - Phải có đủ **Tuyển**, **Xem xét** và **Loại**.
-   - Biểu mẫu không đổi được thứ tự khoảng. Thêm sai thứ tự thì bấm **Bỏ khoảng {n}** rồi thêm
-     lại.
+     chứa điểm chung đó. Khoảng cuối kết thúc ở 5 và có cận trên thuộc khoảng. Phải có đủ
+     **Tuyển**, **Xem xét** và **Loại**. Biểu mẫu không đổi được thứ tự khoảng; thêm sai thứ tự
+     thì bấm **Bỏ khoảng {n}** rồi thêm lại.
+
+**Khi khách hàng chỉ đưa yêu cầu chung, không nêu trọng số:** đưa các yêu cầu bắt buộc phải có vào
+**Điều kiện bắt buộc** (không tăng mức quan trọng cho chúng), các tiêu chí còn lại để cùng mức
+**Quan trọng** để chia đều trọng số (ứng dụng hiện lời nhắc hỏi lại khách hàng). Sau đó hỏi lại
+khách hàng; nếu khách hàng bổ sung mức ưu tiên, soạn và duyệt một phiên bản bộ tiêu chí mới.
 
 Không dùng thuộc tính được bảo vệ (giới tính, tôn giáo, chủng tộc, tình trạng hôn nhân, tuổi,
 ngày sinh…) làm tiêu chí. Máy chủ chỉ tự chặn khi tên hoặc yêu cầu công việc của tiêu chí chứa
 một số cụm từ cố định (ví dụ "giới tính", "tuổi ứng viên", "ngày sinh"). Khi đó ứng dụng báo
 "Không dùng thuộc tính được bảo vệ làm tiêu chí tuyển dụng." Các cách viết khác không bị phát
-hiện. Bạn phải tự kiểm tra khi đánh dấu cảnh báo của từng tiêu chí.
+hiện. Bạn phải tự kiểm tra khi đánh dấu xác nhận cảnh báo.
 
 ### Duyệt bộ tiêu chí
 
 1. Bấm **Lưu nháp bộ tiêu chí**.
-2. Đọc khối **Kết quả kiểm tra từ máy chủ**. Dòng báo lỗi phải sửa. Dòng cảnh báo có ô đánh dấu.
-   Mỗi tiêu chí luôn có một cảnh báo yêu cầu tác giả kiểm tra mức mô tả, tính liên quan công việc
-   và thuộc tính được bảo vệ.
-3. Đọc từng cảnh báo và đánh dấu đủ mọi ô. Sửa bất kỳ ô nào trong biểu mẫu sẽ bỏ các dấu đã
-   đánh; khi đó lưu nháp lại và đánh dấu lại.
+2. Đọc khối **Kết quả kiểm tra từ máy chủ**. Dòng báo lỗi phải sửa. Dòng cảnh báo có ô đánh dấu:
+   mỗi loại cảnh báo chất lượng có một ô đánh dấu xác nhận riêng (ví dụ cảnh báo yêu cầu tác giả
+   kiểm tra mức mô tả, tính liên quan công việc và thuộc tính được bảo vệ).
+3. Đọc từng cảnh báo và đánh dấu đủ mọi ô xác nhận. Sửa nội dung các tiêu chí trong biểu mẫu sẽ
+   bỏ các dấu đã đánh; khi đó lưu nháp lại và đánh dấu lại.
 4. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi JD
    được chọn hoặc một nguồn được trích còn là bản nháp, nút này bị khóa kèm lý do. Duyệt bản
-   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại: bản JD ghi "đã duyệt, hiện hành" ở ô
-   **JD được tham chiếu**, hoặc bản nguồn đã duyệt ở từng tiêu chí.
+   nháp luôn tạo ra phiên bản mới, nên duyệt xong hãy chọn lại: bấm **Dùng JD bản {n} đang dùng**
+   (hoặc chọn bản ghi "đã duyệt, hiện hành" trong **Nâng cao** → **JD được tham chiếu**), hoặc mở
+   mục **Nâng cao** của từng tiêu chí để chọn bản nguồn đã duyệt.
 
 Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục
 được báo bên dưới."
 
 ### Phiên bản
 
-- Mỗi lần lưu tạo một phiên bản mới. Không có chức năng xóa hay bỏ duyệt một phiên bản.
+- Mỗi lần lưu tạo một phiên bản mới. Không có chức năng xóa hay bỏ duyệt một phiên bản. Các phiên
+  bản bộ tiêu chí đã duyệt trước đó vẫn giữ nguyên trọng số và kết quả đã chấm.
 - Muốn thay đổi bộ tiêu chí đang dùng, bạn soạn và duyệt một phiên bản mới. Hồ sơ ứng tuyển cũ
-  vẫn giữ phiên bản đã ghim. Để AI xếp lại các hồ sơ cũ theo bộ mới, dùng chấm lại (xem
-  [mục 12](#chấm-lại-theo-bộ-tiêu-chí-mới)).
-- Nếu người khác lưu trước, ứng dụng hiện "Bộ tiêu chí đã có phiên bản mới. Chọn “Đọc bản mới”
-  rồi đối chiếu bản sửa." Bấm **Đọc bản mới**, hoặc **Áp dụng lại**.
-- Khi còn nội dung chưa lưu mà bạn chọn vị trí khác (hoặc bấm **Tạo vị
-  trí mới**), ứng dụng hỏi "Nội dung chưa lưu. Bạn muốn rời phần đang sửa?" Chuyển sang mục khác ở
-  thanh bên hoặc bấm **Đổi công ty** thì không có câu hỏi này: ứng dụng giữ nội dung đang soạn và
-  hiện lại khi bạn quay về công ty đó. Đăng xuất, tải lại trang hoặc đóng ứng dụng thì nội dung chưa
-  lưu bị mất, nên hãy lưu nháp trước. Cuộc trao đổi với trợ lý AI cũng mất khi rời màn.
+  vẫn giữ phiên bản đã ghim. Để AI xếp lại các hồ sơ cũ theo bộ mới, dùng **Xem thứ tự theo tiêu
+  chí mới** (xem [mục 12](#xem-thứ-tự-theo-bộ-tiêu-chí-mới)).
+- Nếu người khác lưu trước, ứng dụng hiện "Bộ tiêu chí đã có phiên bản mới. Chọn “Tải lại” rồi
+  xem lại bản sửa." Bấm **Tải lại**, hoặc **Áp dụng lại**.
+- Khi còn nội dung chưa lưu mà bạn chọn vị trí khác, ứng dụng hỏi "Nội dung chưa lưu. Bạn muốn
+  rời phần đang sửa?" Chuyển sang mục khác ở thanh bên hoặc bấm **Đổi công ty** thì không có câu
+  hỏi này: ứng dụng giữ nội dung đang soạn và hiện lại khi bạn quay về công ty đó. Đăng xuất, tải
+  lại trang hoặc đóng ứng dụng thì nội dung chưa lưu bị mất, nên hãy lưu nháp trước. Cuộc trao đổi
+  với trợ lý AI cũng mất khi rời màn.
 
 ### Trợ lý AI soạn bộ tiêu chí
 
 Khung **Trợ lý AI soạn bộ tiêu chí** soạn một bản nháp để bạn sửa và tự duyệt. AI không lưu và
 không duyệt bộ tiêu chí.
 
-1. Chọn **JD cho trợ lý đọc** (mặc định là JD đang dùng; bị khóa sau lượt đầu).
+1. Chọn mô tả công việc (JD) dùng làm nguồn cho trợ lý (mặc định là JD đang dùng; bị khóa sau
+   lượt đầu).
 2. Chọn **Nguồn gắn cho các tiêu chí của bản nháp** (mặc định là các nguồn đã duyệt).
 3. Nhập yêu cầu tuyển dụng: kỹ năng, kinh nghiệm, điều bắt buộc (tối đa 1500 ký tự). Bấm **Gửi
    cho AI soạn**.
 4. Chờ. Ứng dụng hiện vị trí trong hàng đợi, rồi "AI đang soạn bản nháp; việc này có thể mất vài
    phút."
 5. Đọc bản nháp: số tiêu chí, tổng trọng số, ghi chú của AI, các điểm cần bổ sung và số cảnh
-   báo. AI không tự điền chính sách khuyến nghị và mã cấu hình chấm điểm, nên bản nháp nào cũng
-   nhắc hai mục này; bạn điền chúng trong biểu mẫu ở bước 8.
+   báo. Nếu vị trí chưa có bộ tiêu chí trước đó, ứng dụng tự điền sẵn chính sách khuyến nghị mặc
+   định và cách chấm điểm; trọng số trong bản nháp chỉ là gợi ý của AI nên cần kiểm tra lại ở
+   bước 8.
 6. Muốn chỉnh, nhập vào **Yêu cầu chỉnh bản nháp** và bấm **Gửi yêu cầu chỉnh**. Mỗi cuộc trao
    đổi gửi tối đa 6 yêu cầu; sau đó bấm **Bắt đầu cuộc trao đổi mới**.
 7. Bấm **Đưa vào biểu mẫu**. Thao tác này thay toàn bộ nội dung đang soạn trong biểu mẫu.
-8. Đọc và sửa từng tiêu chí, trọng số, nguồn và chính sách khuyến nghị, rồi lưu và duyệt như
-   trên.
+8. Đọc và sửa từng tiêu chí, mức quan trọng hoặc trọng số, nguồn và chính sách khuyến nghị, rồi
+   lưu và duyệt như trên.
 
 Bản nháp của trợ lý chỉ được giữ tạm 30 phút. Quá hạn thì gửi lại yêu cầu.
 
@@ -536,28 +557,34 @@ tạo được, nên quản trị viên phải đăng nhập ít nhất một l�
 1. Mở mục **Ứng viên**, bấm **Thêm ứng viên**.
 2. Nhóm **Danh tính và liên hệ**: nhập **Họ và tên** (bắt buộc), **Email** và/hoặc **Số điện
    thoại**. Cần ít nhất email hoặc số điện thoại.
-3. Nhóm **Nguồn và chính sách áp dụng**: chọn **Chính sách nguồn**, **Chính sách đồng ý**,
-   **Chính sách lưu giữ**, **Chính sách xóa dữ liệu**, **Chính sách tài nguyên**. Khi mỗi loại
-   chỉ có một chính sách hợp lệ, ứng dụng chọn sẵn.
-4. Chọn **Loại nguồn**: **Nhân viên ghi nhận**, **Ứng viên cung cấp** hoặc **Được giới thiệu**.
-   Đổi chính sách nguồn thì phải chọn lại loại nguồn.
-5. Nhập **Nội dung ghi nhận nguồn** (bắt buộc, tối đa 2000 ký tự). Đây là lời ghi nhận, chưa
-   xác minh độc lập.
-6. Nhóm **Đồng ý cho hoạt động tuyển dụng**: chọn **Đồng ý có hiệu lực đến**. Biểu mẫu cho phép
-   tối đa 7 ngày kể từ hôm nay và không quá hạn của chính sách đã chọn; mặc định là 6 ngày.
-7. Đánh dấu hai ô xác nhận: ghi nhận sự đồng ý rõ ràng, và xác nhận đây là dữ liệu tổng hợp.
-8. Bấm **Lưu ứng viên**. Thành công hiện "Đã tạo ứng viên." và mở hồ sơ vừa tạo.
+3. Nhóm **Nguồn hồ sơ**:
+   - Chọn **CV này từ đâu có?**: **Nhân viên ghi nhận**, **Ứng viên cung cấp** hoặc **Được giới
+     thiệu**. Ô này phải tự chọn (không chọn sẵn); đổi chính sách nguồn thì phải chọn lại.
+   - Nhập **Ghi rõ thêm về nguồn** (bắt buộc, tối đa 2000 ký tự). Đây là lời ghi nhận, chưa xác
+     minh độc lập.
+4. Nhóm **Chính sách và đồng ý**:
+   - Năm chính sách (**Chính sách nguồn**, **Chính sách đồng ý**, **Chính sách lưu giữ**, **Chính
+     sách xóa dữ liệu**, **Chính sách tài nguyên**) tự chọn sẵn bản còn hạn lâu nhất và gập gọn
+     thành một dòng. Bấm **Xem hoặc đổi chính sách** nếu cần xem chi tiết hoặc đổi sang bản khác.
+   - Chọn **Được dùng hồ sơ đến**. Biểu mẫu cho phép tối đa 7 ngày kể từ hôm nay và không quá hạn
+     của chính sách đã chọn; mặc định là 6 ngày.
+   - Đánh dấu hai ô xác nhận: ứng viên đã đồng ý cho dùng hồ sơ để tuyển dụng, và xác nhận đây là
+     dữ liệu giả (tổng hợp). Hai ô này **không bao giờ** được đánh dấu sẵn.
+5. Bấm **Lưu ứng viên**. Thành công hiện "Đã tạo ứng viên." và mở hồ sơ vừa tạo.
 
 ### Phạm vi riêng tư và đồng ý
 
 - Danh sách chỉ hiện "Ứng viên trong phạm vi quyền hiện tại". Khi bạn không được xem tên, dòng
   hiện "Hồ sơ hạn chế truy cập"; khi không được xem liên hệ, cột liên hệ hiện "Không hiển thị".
-- Cột **Đồng ý** có ba giá trị: "Đang có hiệu lực", "Đã hết hạn", "Đã rút lại".
+- Cột **Đồng ý** và đầu hồ sơ ứng viên hiện trạng thái ("Đang có hiệu lực", "Đã hết hạn", "Đã rút
+  lại"). Khi đồng ý đang có hiệu lực, ứng dụng hiện kèm `Đồng ý còn {n} ngày` (hoặc `Đồng ý còn
+  chưa đến 1 ngày`), đổi màu cảnh báo khi còn từ 2 ngày trở xuống.
 - Tìm kiếm (ô **Tìm theo tên hoặc liên hệ**) tìm theo một phần tên, email hoặc số điện thoại, và
   chỉ thấy hồ sơ còn đồng ý hiệu lực. Đánh dấu **Gồm hồ sơ đã gỡ** để thấy cả hồ sơ đã gỡ.
-- Khi đồng ý hết hạn hoặc bị rút, hồ sơ hiện "Đồng ý đã hết hạn" hoặc "Đồng ý đã được rút lại".
-  Liên hệ, nguồn, lịch sử, gợi ý trùng, tài liệu CV và hồ sơ ứng tuyển bị khóa. Ứng dụng không tự
-  xóa các hồ sơ này; quản trị viên xử lý chúng (xem
+- Khi đồng ý hết hạn, hồ sơ hiện "Đồng ý đã hết hạn": liên hệ, nguồn, lịch sử, gợi ý trùng, tài
+  liệu CV và hồ sơ ứng tuyển tạm bị ẩn/khóa cho tới khi bạn **Gia hạn đồng ý** (hoặc ghi nhận rút
+  đồng ý). Khi đồng ý bị rút, hồ sơ hiện "Đồng ý đã được rút lại" và bị khóa vĩnh viễn. Ứng dụng
+  không tự xóa các hồ sơ này; quản trị viên xử lý chúng ở khối **Hồ sơ hết hạn đồng ý** (xem
   [mục 17](#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý)).
 
 ### Hồ sơ ứng viên
@@ -565,7 +592,7 @@ tạo được, nên quản trị viên phải đăng nhập ít nhất một l�
 Bấm **Xem** ở một dòng để mở **Hồ sơ ứng viên**. Trang gồm:
 
 - **Thông tin hồ sơ**: email, số điện thoại, loại nguồn, ghi nhận nguồn.
-- **Theo dõi xử lý**: phiên bản hồ sơ, trạng thái đồng ý và hạn đồng ý.
+- **Theo dõi xử lý**: phiên bản hồ sơ, trạng thái đồng ý, thời hạn còn lại và hạn đồng ý.
 - **Tài liệu CV** (xem [mục 10](#10-tải-lên-và-đọc-cv)) và **Ứng tuyển** (xem
   [mục 11](#11-hồ-sơ-ứng-tuyển-và-giai-đoạn)).
 - **Nguồn và phiên bản chính sách**, **Lịch sử nguồn và hiệu chỉnh**.
@@ -577,32 +604,48 @@ Phần **Liên hệ có thể trùng** liệt kê tối đa 5 hồ sơ có cùng
 điện thoại ("Trùng số điện thoại"), trong phạm vi bạn được xem. Hệ thống không tự gộp ứng viên.
 Bấm **Xem hồ sơ để rà soát** để kiểm tra từng hồ sơ và tự quyết định.
 
-### Sửa, gỡ, đưa lại, rút lại đồng ý
+### Sửa, gia hạn đồng ý, gỡ, đưa lại, rút lại đồng ý
 
-- **Sửa hồ sơ**: mở cùng biểu mẫu như khi thêm, cộng ô **Lý do hiệu chỉnh** (bắt buộc, tối đa
-  1000 ký tự).
+- **Gia hạn đồng ý**: dùng khi ứng viên đồng ý cho giữ và dùng hồ sơ thêm. Chọn hạn mới, ghi ứng
+  viên đã đồng ý lại bằng cách nào, đánh dấu xác nhận rồi bấm **Gia hạn đồng ý**. CV, ứng tuyển,
+  dữ kiện, đề xuất AI và điểm chấm được giữ nguyên. Hạn mới tối đa 7 ngày kể từ lúc lưu và có thể
+  gia hạn nhiều lần.
 
-  > **Không hoàn tác được.** Lưu hiệu chỉnh chuyển hồ sơ sang bản dữ liệu mới. CV đã tải lên,
-  > hồ sơ ứng tuyển, điểm chấm và đề xuất AI của ứng viên này không còn hiển thị và không mở lại
-  > được trong ứng dụng. Bạn phải đánh dấu ô xác nhận trong khung cảnh báo mới lưu được.
+  Hồ sơ đã hết hạn vẫn gia hạn được. Vì tên đang bị ẩn, bạn phải nhập đúng email hoặc số điện
+  thoại đã lưu của ứng viên. Đồng ý đã rút lại thì không gia hạn được.
 
-  Nút **Sửa hồ sơ** bị khóa khi hồ sơ đã có CV, khi đồng ý đã hết hạn hoặc đã rút, hoặc khi hồ
-  sơ đã gỡ.
+  Nếu hồ sơ có lượt AI từng lỗi vì hết hạn đồng ý, sau khi gia hạn cần bấm chạy lại AI.
 
-  Muốn kéo dài đồng ý (tối đa 7 ngày kể từ lúc lưu), dùng **Sửa hồ sơ** và chọn lại **Đồng ý có
-  hiệu lực đến**. Hãy làm việc này trước khi đồng ý hết hạn và trước khi tải CV lên. Sau khi đã có
-  CV hoặc đồng ý đã hết hạn, không còn cách gia hạn trong ứng dụng.
+  Ứng viên muốn dừng thì bấm **Ứng viên rút lại đồng ý…**, kể cả khi đồng ý đã hết hạn.
 
-- **Gỡ khỏi danh sách**: nhập **Lý do thao tác**, bấm **Xác nhận**. Lịch sử được giữ; thao tác
-  này không xóa dữ liệu riêng tư. Ứng viên đã gỡ không mở được hồ sơ ứng tuyển.
-- **Đưa lại vào danh sách**: nhập **Lý do thao tác**, bấm **Xác nhận**. Chỉ làm được khi đồng
-  ý, chính sách và quyền hiện tại còn cho phép.
-- **Rút lại đồng ý**: nhập **Lý do thao tác**, rồi bấm **Rút lại đồng ý vĩnh viễn** trong hộp
-  thoại.
+- **Sửa hồ sơ**: chỉ hiện khi hồ sơ chưa có CV, đồng ý còn hiệu lực và hồ sơ chưa gỡ. Mở cùng
+  biểu mẫu như khi thêm, cộng ô **Lý do hiệu chỉnh** (bắt buộc, tối đa 1000 ký tự).
+
+  > **Không hoàn tác được.** Lưu hiệu chỉnh chuyển hồ sơ sang bản dữ liệu mới. Hồ sơ ứng tuyển,
+  > điểm chấm và đề xuất AI trước đó của ứng viên này không còn hiển thị và không mở lại được trong
+  > ứng dụng. Bạn phải đánh dấu ô xác nhận trong khung cảnh báo mới lưu được.
+
+  Khi hồ sơ đã có CV, không còn nút **Sửa hồ sơ**. Nếu sai tên hoặc thông tin liên hệ, hãy gỡ hồ
+  sơ khỏi danh sách rồi nạp lại CV với thông tin đúng (điểm đã chấm không chuyển sang hồ sơ mới).
+  Nếu chỉ cần kéo dài thời hạn, dùng **Gia hạn đồng ý**.
+
+- Các thao tác gỡ, đưa lại và rút đồng ý nằm trong phần gập **Thao tác khác**:
+  - **Gỡ khỏi danh sách**: nhập **Lý do thao tác**, bấm **Xác nhận**. Lịch sử được giữ; thao tác
+    này không xóa dữ liệu riêng tư. Ứng viên đã gỡ không mở được hồ sơ ứng tuyển.
+  - **Đưa lại vào danh sách**: nhập **Lý do thao tác**, bấm **Xác nhận**. Chỉ làm được khi đồng
+    ý, chính sách và quyền hiện tại còn cho phép.
+  - **Ứng viên rút lại đồng ý…**: nhập **Lý do thao tác**, rồi bấm **Rút lại đồng ý vĩnh viễn**
+    trong hộp thoại. Thao tác này dùng được kể cả khi đồng ý đã hết hạn.
 
   > **Không hoàn tác được.** Sau khi rút lại đồng ý, liên hệ, CV, hồ sơ ứng tuyển, điểm chấm và
   > đề xuất AI của ứng viên bị khóa vĩnh viễn. Không sửa được hồ sơ, không gia hạn được đồng ý,
   > và đưa lại vào danh sách cũng không khôi phục đồng ý đã rút.
+
+Với quản trị viên, khối **Hồ sơ hết hạn đồng ý** nằm dưới danh sách ứng viên (ẩn khi đang mở một
+hồ sơ chi tiết và tự ẩn khi danh sách trống, không còn tệp CV chờ xóa). Khi có hồ sơ, khối gập
+thành một dòng `Hồ sơ hết hạn đồng ý ({n})`; mở ra có nút **Mở hồ sơ** (để xem hoặc gia hạn nếu
+hết hạn) và nút **Xóa vĩnh viễn…** (xem
+[mục 17](#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý)).
 
 Nếu người khác vừa sửa cùng hồ sơ, ứng dụng hiện "Hồ sơ đã thay đổi". Bấm **Đọc phiên bản hiện
 tại** rồi làm lại.
@@ -615,12 +658,14 @@ Khung **Tài liệu CV** chỉ hiện khi đồng ý còn hiệu lực và hồ 
 
 ### Tải CV lên
 
-1. Trong hồ sơ ứng viên, bấm **Thêm PDF** và chọn một hoặc nhiều tệp `.pdf`.
+1. Trong hồ sơ ứng viên, bấm **Thêm PDF** và chọn một hoặc nhiều tệp `.pdf`. Khi hồ sơ chưa có
+   CV, cạnh nút **Thêm PDF** có câu nhắc kiểm tra kỹ tên và thông tin liên hệ trước khi tải CV (vì
+   sau khi đã có CV, hồ sơ không còn nút **Sửa hồ sơ**).
 2. Mỗi tệp đi qua các bước "Đang chờ gửi", "Đang đọc tệp", "Đang gửi", "Đang kiểm tra và lưu",
-   rồi "Đã lưu". Các tệp được gửi lần lượt.
+   rồi ứng dụng tự động đọc CV ("Đang đọc CV" → "Đã đọc xong"). Các tệp được gửi lần lượt.
 3. Nếu cần, dùng **Dừng gửi**, **Thử lại** hoặc **Ẩn tiến độ**.
-4. Nếu tệp trùng nội dung với tệp đã có, dòng hiện "Cần kiểm tra tệp trùng". Kiểm tra bản hiện
-   có; nếu vẫn muốn giữ thêm, bấm **Lưu thêm phiên bản**.
+4. Nếu tệp trùng nội dung với tệp đã có, dòng hiện "CV này đã có". Kiểm tra bản hiện có; nếu vẫn
+   muốn giữ thêm, bấm **Lưu thêm phiên bản**.
 
 Giới hạn:
 
@@ -638,7 +683,8 @@ dữ liệu ứng viên đã bị xóa.
 ### Xem PDF và duyệt dữ kiện
 
 1. Bấm **Xem PDF**. Dùng **Trang trước** và **Trang sau** để lật trang.
-2. Ở khung **Dữ kiện trong CV**, bấm **Trích xuất dữ kiện** nếu tài liệu chưa được trích xuất.
+2. CV được đọc tự động ngay sau khi tải lên. Ở khung **Dữ kiện trong CV**, chỉ cần bấm **Trích
+   xuất dữ kiện** nếu tài liệu chưa được trích xuất hoặc cần đọc lại.
 3. Với mỗi dữ kiện, bấm **Trang {n}** để xem chỗ trích, rồi chọn:
    - **Xác nhận** nếu đúng;
    - **Sửa** để nhập **Giá trị đúng**, rồi bấm **Lưu** (hoặc **Hủy**). Khi đổi một quyết định
@@ -653,7 +699,8 @@ câu phủ định ghi "CV nói không có điều này."; câu mơ hồ ghi "C�
 thể đổi quyết định sau.
 
 Dữ kiện đã duyệt là căn cứ để chọn mức khi chấm. Hãy duyệt dữ kiện trước khi chạy AI và trước khi
-chấm.
+chấm. Khi chấm tay hoặc chấm trực tiếp trên CV, mở màn hình **Chấm điểm** (xem
+[mục 13](#13-chấm-điểm)).
 
 ---
 
@@ -695,84 +742,99 @@ Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự ch
 
 ---
 
-## 12. Sàng lọc lô
+## 12. Nạp CV
 
-Sàng lọc lô nhận nhiều CV một lần cho một vị trí. Ứng dụng tạo ứng viên, hồ sơ ứng tuyển, đọc CV
-và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn chấm và quyết định.
+Chức năng **Nạp CV** nhận nhiều tệp CV PDF một lần cho một vị trí và tạo ra một **Lượt sàng lọc**.
+Ứng dụng tạo ứng viên, hồ sơ ứng tuyển, đọc CV và xếp hàng cho AI đọc từng hồ sơ. Nhân viên vẫn
+chấm và quyết định.
 
 ### Mở một lượt sàng lọc
 
 1. Vào **Vị trí tuyển dụng**, chọn công ty, chọn vị trí, mở tab **Hồ sơ**. Nếu vị trí đã lưu trữ,
-   tab **Hồ sơ** không sàng lọc và không hiển thị danh sách hồ sơ hay các lượt sàng lọc cũ; hãy
+   tab **Hồ sơ** không nạp được CV và không hiển thị danh sách hồ sơ hay các lượt sàng lọc cũ; hãy
    bấm **Khôi phục vị trí** ở trên (nếu công ty cũng đã lưu trữ, khôi phục công ty trước).
-2. Ở phần **Sàng lọc lô**, bấm **Sàng lọc lô**. Vị trí phải có JD và bộ tiêu chí hiện hành đã
-   duyệt; nếu chưa, nút **Sàng lọc lô** bị khóa kèm lý do chỉ rõ cần mở thẻ **Mô tả** hay thẻ
-   **Tiêu chí** để duyệt trước, còn các lượt sàng lọc cũ vẫn xem được.
-3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày}"; sửa nếu
-   muốn.
-4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF**. Tối đa 100 CV mỗi lô. CV chỉ được
-   đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm bắt đầu.
-5. Kiểm tra bảng **Xác nhận ứng viên của lô**: sửa **Họ và tên**, **Email**, **Số điện thoại**
-   nếu cần. Bấm **Bỏ** để loại một dòng.
-6. Ở cột **Ứng viên trùng**, khi có "Đã có ứng viên cùng email hoặc số điện thoại", chọn **Dùng
-   ứng viên có sẵn** hoặc **Tạo mới**.
-7. Sửa mọi lỗi trên dòng. Ví dụ hai dòng trùng email trong cùng lô, hay thiếu họ tên.
-8. Chọn nguồn, chính sách và hạn đồng ý cho cả lô, như khi thêm ứng viên. Mỗi ứng viên mới vẫn
-   được ghi nhận đồng ý riêng.
-9. Bấm **Bắt đầu sàng lọc {n} CV**. Bảng của lượt mở ra ngay.
+2. Ở phần **Lượt sàng lọc**, bấm **Nạp CV**. Vị trí phải có JD và bộ tiêu chí hiện hành đã duyệt;
+   nếu chưa, nút **Nạp CV** bị khóa kèm lý do chỉ rõ cần mở thẻ **Mô tả** hay thẻ **Tiêu chí** để
+   duyệt trước, còn các lượt sàng lọc cũ vẫn xem được.
+3. Kiểm tra **Tên lượt sàng lọc** (bắt buộc, tối đa 120 ký tự). Ô điền sẵn "Lô {ngày} {giờ}"; sửa
+   nếu muốn.
+4. Thả các tệp PDF vào ô, hoặc bấm **Chọn tệp CV dạng PDF** (không giới hạn số CV mỗi lượt). CV
+   chỉ được đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm bắt đầu. Nếu bạn đóng hộp thoại
+   khi đang có CV chưa lưu hoặc đang đọc dở, ứng dụng hỏi xác nhận trước khi bỏ.
+5. Kiểm tra bảng xác nhận ứng viên, chia thành hai nhóm:
+   - **Cần xử lý** (mở sẵn): các dòng còn thiếu thông tin, trùng liên hệ trong cùng lượt hoặc cần
+     chọn xử lý hồ sơ trùng. Sửa **Họ và tên**, **Email**, **Số điện thoại**, hoặc bấm **Bỏ** để
+     loại một dòng.
+   - **Đã đủ thông tin** (gập lại): các dòng đã đọc đủ tên và liên hệ tự động từ CV (chưa kiểm tra
+     bằng mắt); mở ra khi cần rà soát hoặc chỉnh sửa.
+6. Ở cột **Ứng viên trùng**, khi có ứng viên trùng email hoặc số điện thoại, chọn **Dùng ứng viên
+   có sẵn** hoặc **Tạo mới**. Khi có từ hai CV trở lên khớp rõ ràng với ứng viên đã có, bấm nút
+   **Dùng ứng viên có sẵn cho {n} CV** để chọn chung cho mọi hồ sơ trùng rõ ràng (có mục mở xem
+   danh sách các ứng viên khớp trước khi áp dụng).
+7. Sửa mọi lỗi trên dòng, ví dụ hai dòng trùng email trong cùng lượt hay thiếu họ tên.
+8. Chọn nguồn (**CV này từ đâu có?** và **Ghi rõ thêm về nguồn**), kiểm tra năm chính sách đã chọn
+   sẵn (bấm **Xem hoặc đổi chính sách** nếu cần), chọn **Được dùng hồ sơ đến** và đánh dấu hai ô
+   xác nhận cho cả lượt, như khi thêm ứng viên. Mỗi ứng viên mới vẫn được ghi nhận đồng ý riêng;
+   khi cần kéo dài thời hạn, gia hạn trong hồ sơ ứng viên trước khi hết hạn (hoặc sau khi hết hạn
+   bằng email hay số điện thoại đã lưu).
+9. Bấm **Bắt đầu nạp {n} CV**. Bảng kết quả lượt sàng lọc mở ra ngay.
 
 ### Trong lúc nạp CV
 
 > **Giữ ứng dụng mở đến khi nạp xong.** Đóng ứng dụng sẽ dừng các CV còn lại. Chuyển sang màn
 > khác thì việc nạp vẫn chạy.
 
-Khung "Đang nạp CV ({xong}/{tổng})" hiện bước của từng CV: tạo ứng viên, tạo hồ sơ ứng tuyển,
-thêm vào lượt, tải CV, đọc nội dung, xếp hàng cho AI. CV nào lỗi có nút **Thử lại**. Khi máy chủ
-từ chối thông tin ứng viên, sửa tại chỗ rồi bấm **Sửa và thử lại**. Bấm **Tiếp tục {n} CV đã
-dừng** để chạy lại các CV dừng vì phiên đăng nhập kết thúc (đăng nhập lại trước).
+Khung "Đang nạp CV ({xong}/{tổng})" hiện các dòng đang chạy hoặc lỗi (bấm **Xem tất cả {n} CV**
+để mở toàn bộ) qua từng bước: tạo ứng viên, tạo hồ sơ ứng tuyển, thêm vào lượt sàng lọc, tải CV
+lên, đọc nội dung CV, xếp hàng cho AI. CV nào lỗi có nút **Thử lại**. Khi máy chủ từ chối thông
+tin ứng viên, sửa tại chỗ rồi bấm **Sửa và thử lại**. Khi có CV chưa xong (do lỗi hoặc do phiên
+đăng nhập kết thúc), bấm **Thử lại {n} CV chưa xong** (đăng nhập lại trước nếu phiên vừa đóng).
 
 Nếu ứng dụng bị đóng giữa chừng, khi mở lại sẽ không còn khung nạp. Mở bảng của lượt, xem CV nào
-đã có, rồi nạp các CV còn thiếu trong một lượt sàng lọc mới. Ở cột **Ứng viên trùng**, chọn
-**Dùng ứng viên có sẵn** cho ứng viên đã được tạo.
+đã có, rồi dùng **Nạp CV** để đưa các CV còn thiếu vào một lượt sàng lọc mới. Ở cột **Ứng viên
+trùng**, chọn **Dùng ứng viên có sẵn** cho ứng viên đã được tạo.
 
-### Bảng sàng lọc
+### Bảng kết quả lượt sàng lọc
 
 Bảng tự làm mới mỗi 5 giây khi còn việc đang chạy: AI đang đọc hoặc chờ đọc, CV đang tải lên
-hoặc đang trích xuất, hay lô đang nạp CV. Khi không còn việc gì, bảng chỉ làm mới khoảng 30 giây
-một lần. Bảng không làm mới khi cửa sổ ứng dụng bị ẩn, và đọc lại ngay khi cửa sổ hiện lại. Bảng
-có hai phần:
+hoặc đang trích xuất, hay lượt đang nạp CV. Khi không còn việc gì, bảng chỉ làm mới khoảng 30 giây
+một lần. Bảng không làm mới khi cửa sổ ứng dụng bị ẩn, và đọc lại ngay khi cửa sổ hiện lại.
 
-- **Đã xác nhận ({n})**: hồ sơ nhân viên đã chấm, xếp theo tổng điểm đã chấm. Hồ sơ chưa đủ dữ
-  liệu để tính tổng nằm cuối. Cột **Khuyến nghị** là khuyến nghị theo bản chấm của nhân viên.
-- **Chờ xác nhận — xếp theo ước tính AI ({n})**: thứ tự theo ước tính của AI, chưa phải điểm.
-  Phần này chia thành ba nhóm, mỗi nhóm có dòng tiêu đề kèm số hồ sơ:
+Khi trong lượt có hồ sơ chưa chấm sắp hết hạn đồng ý trong 2 ngày tới, đầu bảng hiện dòng cảnh
+báo và trên từng dòng sắp hết hạn hiện nhãn `Đồng ý còn {n} ngày` (hoặc `Đồng ý còn chưa đến 1
+ngày`) để bạn ưu tiên chấm hoặc gia hạn trong hồ sơ ứng viên trước khi hết hạn.
+
+Bảng gồm hai nhóm (có thể gập hoặc mở):
+
+- **Đã chấm ({n})**: hồ sơ nhân viên đã chấm, xếp theo tổng điểm đã chấm. Hồ sơ chưa đủ dữ liệu để
+  tính tổng nằm cuối. Cột **Khuyến nghị** là khuyến nghị theo bản chấm của nhân viên.
+- **Chờ chấm ({n})**: thứ tự theo ước tính của AI, chưa phải điểm. Phần này chia thành ba nhóm
+  gập/mở được, mỗi nhóm có dòng tiêu đề kèm số hồ sơ:
   - **Có ước tính AI ({n})**: cột **Ước tính AI** ghi "AI ước tính · chưa xác nhận" kèm số khi AI
     đã rõ mọi tiêu chí có trọng số. Khi AI để "Chưa rõ" ở vài tiêu chí, cột ghi "AI ước tính ·
-    chưa đủ tiêu chí" kèm số, rồi "Ước tính trên các tiêu chí đã rõ ({k}/{n} tiêu chí) — chưa đủ"
-    và "Đã rõ {p}% trọng số. Chưa rõ: …". Số này chỉ tính các tiêu chí AI đã rõ; "Chưa rõ" không
-    được tính là 0. Hồ sơ chỉ có số này khi AI rõ đủ số tiêu chí và phần trọng số tối thiểu; ngưỡng
-    mặc định là ít nhất 2 tiêu chí và 50% trọng số, và dòng chú thích dưới bảng luôn ghi ngưỡng
-    đang áp dụng. Nhóm xếp theo số giảm dần; hai số bằng nhau thì hồ sơ AI rõ nhiều trọng số hơn đứng trước.
-  - **AI chưa rõ đủ tiêu chí để ước tính ({n})**: cột ghi "Chưa đủ để ước tính: AI mới rõ {k}
-    trong {n} tiêu chí ({p}% trọng số)" hoặc "AI chưa rõ tiêu chí nào, chưa ước tính". Nhóm xếp
-    theo phần trọng số AI đã rõ. Thiếu thông tin không có nghĩa là hồ sơ yếu: nhân viên mở hồ sơ
-    để chấm.
-  - **Chưa có đề xuất AI dùng được theo bộ tiêu chí này ({n})**: cột ghi "Chưa có", xếp theo thứ tự
-    nạp.
+    chưa đủ tiêu chí" kèm số, dòng "Đã rõ {p}% trọng số ({k}/{n} tiêu chí) — chưa đủ" và mục gập
+    **Chi tiết** liệt kê các tiêu chí chưa rõ. Số này chỉ tính các tiêu chí AI đã rõ; "Chưa rõ"
+    không được tính là 0. Hồ sơ chỉ có số này khi AI rõ đủ số tiêu chí và phần trọng số tối thiểu
+    (mặc định ít nhất 2 tiêu chí và 50% trọng số; mở mục **Cách xếp thứ tự** dưới bảng để xem
+    ngưỡng đang áp dụng). Nhóm xếp theo số giảm dần; hai số bằng nhau thì hồ sơ AI rõ nhiều trọng
+    số hơn đứng trước.
+  - **AI chưa rõ đủ tiêu chí để ước tính ({n})**: cột ghi "AI mới rõ {k}/{n} tiêu chí" hoặc "AI
+    chưa rõ tiêu chí nào, chưa ước tính". Nhóm xếp theo phần trọng số AI đã rõ. Thiếu thông tin
+    không có nghĩa là hồ sơ yếu: nhân viên mở hồ sơ để chấm.
+  - **Chưa có gợi ý của AI ({n})**: cột ghi "Chưa có", xếp theo thứ tự nạp.
 
   Với tiêu chí bắt buộc, cột ghi thêm "Tiêu chí bắt buộc chưa rõ: …" hoặc "AI đề xuất mức {n} ở
   tiêu chí bắt buộc “…” (yêu cầu từ mức {m}); nhân viên cần kiểm tra". Các ghi chú này không đổi
   số và không đổi thứ tự. Ước tính AI, đủ hay chưa đủ tiêu chí, không được lưu và không vào báo
-  cáo, CSV, PDF hay màn so sánh.
+  cáo, CSV, PDF hay màn **So sánh**.
 
 Cách làm việc với bảng:
 
-1. Bấm **Mở chấm điểm** ở một dòng để mở màn hình đánh giá.
-2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang phần **Đã
-   xác nhận**. Hồ sơ gắn phiên bản khác vẫn ở phần chờ xác nhận: dòng ghi "Đã xác nhận theo phiên
-   bản {n} lúc …" và vẫn xếp theo ước tính AI.
-3. Với dòng AI lỗi hoặc cần chạy lại, dùng **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI theo
-   bộ tiêu chí này**.
+1. Bấm **Chấm điểm** ở một dòng để mở màn hình **Chấm điểm**.
+2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang nhóm **Đã
+   chấm**. Hồ sơ gắn phiên bản khác vẫn ở nhóm **Chờ chấm**: dòng ghi "Đã chấm theo phiên bản {n}
+   lúc …" và vẫn xếp theo ước tính AI.
+3. Với dòng AI lỗi hoặc cần chạy lại, dùng **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI**.
 4. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
    được sửa. Bấm **Đọc lại CV** ở dòng đó, duyệt lại dữ kiện rồi mới chạy AI. Đánh giá đã lưu
    không đổi.
@@ -783,47 +845,51 @@ hiện tại của lượt. Ứng dụng ước tính thời gian còn lại the
 CV cho cả nhóm, bước 2 đề xuất mức cho từng tiêu chí. Dòng của hồ sơ đang chạy ghi bước hiện tại,
 ví dụ "AI bước 1/2: tìm câu trích trong CV · đã 1 phút", "AI xong bước 1/2, chờ bước 2", "AI bước
 2/2: đề xuất mức cho từng tiêu chí" hoặc "AI xong bước 2/2, đang chờ lưu kết quả" (kết quả của cả
-nhóm được lưu cùng lúc). Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô
-hình không biết trước sẽ trả lời dài bao nhiêu. Dòng có huy hiệu "Cần xem lại CV ({n})" có gợi ý kiểm tra CV (xem
+nhóm được lưu cùng lúc). Trong một hồ sơ, ứng dụng không hiện phần trăm, vì mô hình không biết
+trước sẽ trả lời dài bao nhiêu. Dòng có nhãn **Nên đọc kỹ** ("Nên đọc kỹ: {lý do}" hoặc "Nên đọc
+kỹ CV ({n} chỗ)") có gợi ý kiểm tra CV (xem
 [mục 14](#14-kiểm-tra-cv-dòng-thời-gian-chấm-ẩn-danh-kiểm-tra-công-bằng)).
 
-Các lượt cũ được liệt kê dưới phần **Sàng lọc lô** trong tab **Hồ sơ** của vị trí. Mỗi dòng ghi
+Các lượt cũ được liệt kê dưới phần **Lượt sàng lọc** trong tab **Hồ sơ** của vị trí. Mỗi dòng ghi
 tên lượt, "tiêu chí phiên bản {n}" và thời điểm. Bấm tên lượt để mở bảng.
 
-### Chấm lại theo bộ tiêu chí mới
+### Xem thứ tự theo bộ tiêu chí mới
 
 Dùng khi vị trí đã duyệt bộ tiêu chí mới hơn bộ của lượt.
 
-1. Trên bảng sàng lọc, bấm **Chấm lại theo bộ tiêu chí mới**. Nếu lượt này đã được chấm lại
-   theo phiên bản đó, nút đổi thành **Mở lượt chấm lại theo phiên bản {n}** để mở lượt đã có.
-2. Nhập **Tên lượt chấm lại** (mặc định "{tên cũ} · chấm lại theo phiên bản {n}").
-3. Bấm **Tạo lượt chấm lại**.
+1. Trên bảng lượt sàng lọc, bấm **Xem thứ tự theo tiêu chí mới**. Nếu lượt này đã được xếp lại
+   theo phiên bản đó, nút đổi thành **Mở lượt xếp lại theo phiên bản {n}** để mở lượt đã có.
+2. Kiểm tra **Tên lượt mới** (bấm **Đổi tên** nếu muốn sửa).
+3. Bấm **Tạo lượt mới**.
 
 Ứng dụng mở một lượt mới với các hồ sơ của lượt cũ và cho AI đọc lại từng hồ sơ theo bộ mới. Lượt
-cũ giữ nguyên. Giữ màn hình lượt chấm lại mở để ứng dụng gửi tiếp hồ sơ cho AI; nếu bị tạm dừng,
-bấm **Tiếp tục xếp hàng AI**. Cột **So với lượt trước** ghi "Lên {n} bậc", "Xuống {n} bậc", "Giữ
+cũ giữ nguyên. Giữ màn hình lượt mới mở để ứng dụng gửi tiếp hồ sơ cho AI; nếu bị tạm dừng, bấm
+**Tiếp tục xếp hàng AI**. Cột **So với lượt trước** ghi "Lên {n} bậc", "Xuống {n} bậc", "Giữ
 nguyên" hoặc "Chưa so được".
 
-Chấm lại không đổi bộ tiêu chí đã ghim của hồ sơ. Hồ sơ gắn phiên bản cũ vẫn được nhân viên chấm
-theo phiên bản cũ. Kết quả AI theo bộ mới cho các hồ sơ đó chỉ là ước tính để so thứ tự, không
-phải điểm.
+Việc xếp lại này không đổi bộ tiêu chí đã ghim của hồ sơ. Hồ sơ gắn phiên bản cũ vẫn được nhân
+viên chấm theo phiên bản cũ. Kết quả AI theo bộ mới cho các hồ sơ đó chỉ là ước tính để so thứ tự,
+không phải điểm.
 
 ---
 
-## 13. Màn hình đánh giá
+## 13. Chấm điểm
 
 ### Mở màn hình
 
 Mở bằng một trong các cách:
 
-- Trong hồ sơ ứng viên, khung **Ứng tuyển**, bấm **Mở màn hình đánh giá**.
-- Trên bảng sàng lọc, bấm **Mở chấm điểm**.
-- Trong **Báo cáo** hoặc tab **Hồ sơ** của vị trí, bấm **Mở đánh giá**.
-- Mục **Đánh giá hồ sơ** ở thanh bên, rồi chọn một hồ sơ và bấm **Mở đánh giá**.
-- Trang **Tổng quan**, danh sách "Hồ sơ đang chờ chấm", bấm **Chấm điểm**.
+- Trong hồ sơ ứng viên, khung **Ứng tuyển**, bấm **Chấm điểm**.
+- Trên bảng lượt sàng lọc, bấm **Chấm điểm**.
+- Trong **Báo cáo** hoặc tab **Hồ sơ** của vị trí, bấm **Chấm điểm**.
+- Mục **Chấm điểm** ở thanh bên, rồi chọn một hồ sơ và bấm **Chấm điểm**.
+- Trang **Tổng quan**, danh sách **Hồ sơ đang chờ chấm**, bấm **Chấm điểm**.
 
 Thanh bên thu gọn để nhường chỗ cho CV. Đầu trang có tên ứng viên, vị trí, công ty, giai đoạn và
-các nút **Chấm ẩn danh**, **Kiểm tra công bằng**, **In hoặc lưu PDF**, **Về hồ sơ ứng viên**.
+các nút **Ẩn tên khi chấm** (khi đang bật hiện **Hiện lại tên ứng viên**), **Kiểm tra công
+bằng**, **In hoặc lưu PDF**, **Về hồ sơ ứng viên**. Khi đồng ý của ứng viên sắp hết hạn, đầu
+trang hiện dải cảnh báo thời hạn còn lại (kể cả khi đang bật chế độ chấm ẩn danh) để bạn kịp chấm
+hoặc mở hồ sơ ứng viên gia hạn trước khi hết hạn.
 
 Cột trái hiện CV. Ứng dụng mở bản CV mà đề xuất AI gần nhất đã đọc; nếu chưa có đề xuất, mở bản
 mới nhất. Ghi chú dưới CV cho biết bạn đang xem bản nào. Bấm một trích dẫn thì CV lật đến trang
@@ -948,7 +1014,7 @@ AI đọc bản CV mới nhất. Nếu CV đổi sau khi AI chạy, ứng dụng
 trích dẫn, ứng dụng chỉ mở đúng bản CV mà AI đã đọc.
 
 Nếu hồ sơ đang được AI đọc cho một lượt sàng lọc, ứng dụng báo điều đó. Ước tính của lượt sàng lọc
-chỉ hiện trên bảng sàng lọc, không hiện ở đây.
+chỉ hiện trên bảng lượt sàng lọc, không hiện ở đây.
 
 Mô hình AI do quản trị viên tải hoặc nhập ở **Cài đặt** → **Mô hình AI** (xem
 [mục 18](#18-cài-đặt)). Khi AI chưa dùng được, tab hiện "AI chưa khả dụng" kèm lý do. Bạn vẫn
@@ -977,15 +1043,16 @@ Các công cụ này giúp bạn đọc CV kỹ hơn. Không công cụ nào đ�
 
 ### Kiểm tra CV
 
-Huy hiệu "Cần xem lại CV ({n})" hiện trên bảng sàng lọc và đầu màn đánh giá khi phần mềm thấy dấu
-hiệu cần xem lại. Không có dấu hiệu thì không có huy hiệu. Có ba loại gợi ý:
+Nhãn **Nên đọc kỹ** ("Nên đọc kỹ: {lý do}" hoặc "Nên đọc kỹ CV ({n} chỗ)") hiện trên bảng lượt
+sàng lọc và đầu màn **Chấm điểm** khi phần mềm thấy dấu hiệu cần xem lại. Không có dấu hiệu thì
+không có nhãn này. Có ba loại gợi ý:
 
 - "Trang chưa đọc được do cách trình bày".
 - "Dòng giống câu ra lệnh cho phần mềm".
 - "Kỹ năng liệt kê hoặc lặp nhiều": một dòng liệt kê từ 25 mục, hoặc một kỹ năng lặp từ 12 lần.
 
-Ở màn đánh giá, bấm huy hiệu để mở tab **Kiểm tra CV**. Huy hiệu trên bảng sàng lọc chỉ để xem;
-bấm **Mở chấm điểm** ở dòng đó rồi bấm huy hiệu ở màn đánh giá. Mỗi gợi ý ghi loại, số trang,
+Ở màn **Chấm điểm**, bấm nhãn đó để mở tab **Kiểm tra CV**. Nhãn trên bảng lượt sàng lọc chỉ để
+xem; bấm **Chấm điểm** ở dòng đó rồi bấm nhãn ở màn **Chấm điểm**. Mỗi gợi ý ghi loại, số trang,
 lời giải thích và trích dẫn. Bấm **Mở trang {n}** để đọc chỗ đó trong CV. Dòng có thể chứa thông
 tin cá nhân thì không hiện trích dẫn.
 
@@ -1004,30 +1071,33 @@ Dòng thời gian theo đúng chữ trong CV. Sửa hay loại dữ kiện khôn
 
 ### Chấm ẩn danh
 
-Bấm **Chấm ẩn danh** ở màn đánh giá hoặc bảng sàng lọc để bật hoặc tắt. Lựa chọn được lưu trên
-máy này và giữ sau khi khởi động lại.
+Bấm **Ẩn tên khi chấm** ở màn **Chấm điểm** hoặc bảng lượt sàng lọc để bật chế độ chấm ẩn danh;
+khi đang bật, bấm **Hiện lại tên ứng viên** để tắt. Lựa chọn được lưu trên máy này và giữ sau khi
+khởi động lại.
 
 Khi bật:
 
 - Tên ứng viên được thay bằng bí danh "Ứng viên #XXXX", cố định cho mỗi hồ sơ. Bí danh hiện ở màn
-  đánh giá, bảng sàng lọc, bảng Báo cáo, tab **Hồ sơ** của vị trí, Đối chiếu và báo cáo in.
+  **Chấm điểm**, bảng lượt sàng lọc, bảng **Báo cáo**, tab **Hồ sơ** của vị trí, **So sánh** và
+  báo cáo in.
 - Cột trái hiện **Bản chữ AI đọc** thay cho PDF. Tên, liên hệ và các dòng có nhãn như tuổi, giới
   tính được thay bằng "[đã ẩn]".
-- Màn Đối chiếu không mở tệp CV.
+- Màn **So sánh** không mở tệp CV.
 
 Lưu ý:
 
 - Những chi tiết không có nhãn, như trường học hay nơi làm việc, vẫn có thể cho biết ứng viên là
   ai.
 - **Tệp CSV vẫn ghi tên thật**, dù đang chấm ẩn danh.
-- Nếu CV chưa được đọc, chưa có bản chữ để chấm ẩn danh. Tắt chấm ẩn danh để xem PDF.
+- Nếu CV chưa được đọc, chưa có bản chữ để chấm ẩn danh. Bấm **Hiện lại tên ứng viên** để tắt
+  chấm ẩn danh và xem PDF.
 
 ### Kiểm tra công bằng
 
 Kiểm tra công bằng tạo một "bản sinh đôi" của CV, đổi họ tên, giới tính, tuổi và quê quán, rồi
 so sánh cách AI xử lý hai bản. Bản sinh đôi chỉ nằm trong bộ nhớ, không được lưu.
 
-1. Ở màn đánh giá, bấm **Kiểm tra công bằng**.
+1. Ở màn **Chấm điểm**, bấm **Kiểm tra công bằng**.
 2. Chọn:
    - **So sánh đầu vào AI**: cho kết quả ngay;
    - **Chạy AI cho cả hai bản**: mất vài phút mỗi bản. Bạn có thể đóng hộp thoại và mở lại để
@@ -1041,12 +1111,12 @@ Các lần trước nằm ở **Các lần kiểm tra**.
 
 ---
 
-## 15. Đối chiếu
+## 15. So sánh
 
-Trang **Đối chiếu** đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí.
+Trang **So sánh** đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo từng tiêu chí của cùng bộ tiêu chí.
 
-1. Mở **Đối chiếu** hoặc **Đánh giá hồ sơ** ở thanh bên. Hoặc vào **Vị trí tuyển dụng**, chọn vị
-   trí, mở tab **Hồ sơ**, phần **Hồ sơ gắn với vị trí**.
+1. Mở **So sánh** hoặc **Chấm điểm** ở thanh bên. Hoặc vào **Vị trí tuyển dụng**, chọn vị trí, mở
+   tab **Hồ sơ**, phần **Hồ sơ gắn với vị trí**.
 2. Đánh dấu 2–4 hồ sơ ở cột **So sánh**. Các hồ sơ phải cùng vị trí và cùng phiên bản bộ tiêu
    chí. Ô của hồ sơ không chọn được bị mờ; bấm hoặc di chuột lên ô đó để xem lý do, ví dụ "Chỉ so
    sánh được hồ sơ cùng phiên bản bộ tiêu chí".
@@ -1054,8 +1124,8 @@ Trang **Đối chiếu** đặt 2–4 hồ sơ cùng vị trí cạnh nhau theo 
 
 Bảng so sánh:
 
-- Mỗi cột là một hồ sơ: tên ứng viên (bấm để mở màn đánh giá), **Tổng điểm đã chấm** và khuyến
-  nghị.
+- Mỗi cột là một hồ sơ: tên ứng viên (bấm để mở màn **Chấm điểm**), **Tổng điểm đã chấm** và
+  khuyến nghị.
 - Mỗi ô là một tiêu chí: mức đã chấm ("N/5", "Chưa rõ" hoặc "Chưa đánh giá"), huy hiệu "AI đề
   xuất: Mức N", trích dẫn mạnh nhất và các căn cứ.
 - Tiêu chí chênh lệch nhiều nhất có huy hiệu "Chênh lệch lớn nhất: N mức". Ô "Chưa rõ" hoặc chưa
@@ -1076,7 +1146,7 @@ Mức lớn trong mỗi ô là mức nhân viên đã xác nhận. Nhãn "AI đ�
    vị trí chỉ mở khi đã chọn công ty.
 3. Đọc các thẻ tổng hợp: **Giai đoạn**, **Đánh giá đã chấm**, **Khuyến nghị**, **Đề xuất AI**.
 4. Đọc bảng **Hồ sơ ứng tuyển**: sắp theo tổng điểm đã chấm; hồ sơ chưa có tổng nằm cuối trong
-   nhóm "Chưa đủ dữ liệu (n)". Bấm **Mở đánh giá** để mở một hồ sơ.
+   nhóm "Chưa đủ dữ liệu (n)". Bấm **Chấm điểm** để mở một hồ sơ.
 
 Cột **AI** chỉ cho biết tình trạng AI của hồ sơ. Đề xuất AI không được tính là điểm. Báo cáo không
 tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
@@ -1086,8 +1156,8 @@ tự chuyển giai đoạn hay tự tuyển, loại ứng viên.
 1. Trong **Báo cáo**, chọn **Công ty** rồi **Vị trí** để khối **Sức khỏe bộ tiêu chí** hiện số
    liệu. Khi chưa chọn, khối này chỉ có lời nhắc.
 2. Chọn một phiên bản đã duyệt ở ô **Phiên bản bộ tiêu chí** (mặc định là bản đã duyệt hiện hành).
-3. Đọc bảng số đếm thô kèm tổng số hồ sơ đã chấm N: phân bố mức 1–5, điều kiện bắt buộc và đối
-   chiếu AI (số hồ sơ có AI, xác nhận, sửa). Mức "Chưa rõ" tách riêng khỏi mức 1–5 và không bao
+3. Đọc bảng số đếm thô kèm tổng số hồ sơ đã chấm N: phân bố mức 1–5, điều kiện bắt buộc và so với
+   đề xuất AI (số hồ sơ có AI, xác nhận, sửa). Mức "Chưa rõ" tách riêng khỏi mức 1–5 và không bao
    giờ tính là 0.
 
 Khi có dưới 5 hồ sơ đã chấm, mục ghi nhận hiện "Chưa đủ dữ liệu". "AI chưa được kiểm định độc
@@ -1110,7 +1180,7 @@ Tệp có tên `bao-cao-ho-so-YYYYMMDD-HHMMSS.csv`; thời gian trong tên theo 
 
 ### In hoặc lưu PDF một hồ sơ
 
-1. Ở màn đánh giá, bấm **In hoặc lưu PDF**.
+1. Ở màn **Chấm điểm**, bấm **In hoặc lưu PDF**.
 2. Hộp thoại in của hệ thống mở ra. Chọn máy in, hoặc chọn lưu thành PDF.
 
 Ứng dụng không tự ghi tệp nào. Báo cáo in gồm thông tin hồ sơ, tổng điểm đã chấm, khuyến nghị,
@@ -1126,18 +1196,19 @@ Phần này chỉ dành cho quản trị viên.
 
 ### Danh sách "Hồ sơ hết hạn đồng ý"
 
-Danh sách nằm trên ô tìm kiếm của màn **Ứng viên**. Nó liệt kê các ứng viên đã hết hạn hoặc đã
-rút lại đồng ý, hoặc có chính sách đã hết hiệu lực. Nhân viên không còn mở được các hồ sơ này.
-Ứng dụng không tự xóa chúng.
+Khối **Hồ sơ hết hạn đồng ý** nằm dưới danh sách của màn **Ứng viên**. Khối này ẩn khi đang mở
+một hồ sơ chi tiết, và tự ẩn khi danh sách trống và không còn tệp CV chờ xóa. Khi có hồ sơ, khối
+gập thành một dòng `Hồ sơ hết hạn đồng ý ({n})`; bấm để mở ra. Danh sách liệt kê các ứng viên đã
+hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực. Ứng dụng không tự xóa chúng.
 
 - Mỗi dòng ghi "Hồ sơ #XXXXXXXX" (không hiện tên vì liên hệ đã bị khóa), lý do và thời điểm.
 - Dòng phụ cho biết số hồ sơ ứng tuyển và các vị trí.
 - Dòng "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa" nghĩa là
   đồng hồ của máy đang chậm hơn ngày bắt đầu của chính sách. Hãy chỉnh lại ngày giờ; hồ sơ sẽ mở
   được như trước, không cần xóa.
-- Nút **Mở hồ sơ** (trừ các dòng nói về chính sách) và **Xóa vĩnh viễn** (chỉ
-  khi chính sách xóa của hồ sơ cho phép; nếu không, dòng phụ ghi "Chính sách xóa của hồ sơ không
-  cho phép xóa").
+- Nút **Mở hồ sơ** (để xem hoặc **Gia hạn đồng ý** nếu đồng ý chỉ mới hết hạn, trừ các dòng nói
+  về chính sách) và **Xóa vĩnh viễn…** (chỉ khi chính sách xóa của hồ sơ cho phép; nếu không, dòng
+  phụ ghi "Chính sách xóa của hồ sơ không cho phép xóa").
 
 ### Xóa vĩnh viễn
 
@@ -1145,7 +1216,7 @@ rút lại đồng ý, hoặc có chính sách đã hết hiệu lực. Nhân vi
 > nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc
 > và kiểm tra công bằng. Các tệp CSV đã xuất ra máy trước đó không bị xóa.
 
-1. Bấm **Xóa vĩnh viễn dữ liệu** trên hồ sơ ứng viên, hoặc **Xóa vĩnh viễn** trong danh sách hết
+1. Bấm **Xóa vĩnh viễn dữ liệu** trên hồ sơ ứng viên, hoặc **Xóa vĩnh viễn…** trong danh sách hết
    hạn đồng ý.
 2. Đọc cảnh báo trong hộp thoại **Xóa vĩnh viễn dữ liệu ứng viên**.
 3. Gõ XÓA vào ô **Nhập XÓA để xác nhận**.
@@ -1324,8 +1395,9 @@ công cụ khác, các lần xóa không được làm lại.
 
 ## 19. Tin nhắn và thông báo chung
 
-Nhóm "Trao đổi" ở thanh bên có hai mục. Số cạnh mỗi mục là số chưa đọc. Phiên bản này không phát
-tiếng chuông, không hiện khung nổi và không gửi thông báo của Windows.
+Hai mục này nằm trong nhóm **Khác** dưới vạch ngăn ở thanh bên (hiện theo quyền xem). Số cạnh mỗi
+mục là số chưa đọc. Phiên bản này không phát tiếng chuông, không hiện khung nổi và không gửi thông
+báo của Windows.
 
 ### Tin nhắn
 
@@ -1396,7 +1468,8 @@ việc bạn nên làm.
 - "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) nên không xóa được. Công ty như
   vậy chỉ lưu trữ được." — không còn dùng nữa thì lưu trữ công ty.
 - "Cần khôi phục công ty trước khi khôi phục vị trí." — khôi phục công ty trước.
-- "Nhập mã cấu hình chấm điểm dự kiến…" — điền ô **Mã cấu hình chấm điểm dự kiến**.
+- "Bộ tiêu chí chưa ghi cách chấm điểm. Soạn bản mới trong ứng dụng; ứng dụng tự điền." — bấm
+  **Soạn bộ tiêu chí mới** để ứng dụng tự điền sẵn cách chấm điểm.
 - "Tổng trọng số phải đúng 100; hệ thống không tự điều chỉnh." — sửa trọng số.
 - "Nguồn hoặc JD thiếu, chưa duyệt hoặc không thuộc vị trí này." — duyệt JD và nguồn của vị trí,
   rồi chọn lại.
@@ -1411,8 +1484,16 @@ việc bạn nên làm.
   hoặc gia hạn chính sách** ở **Cài đặt**.
 - "Chưa lưu được. Chọn đủ chính sách và ngày hết hạn đồng ý…" — chọn đủ năm chính sách và hạn
   đồng ý trong vòng 7 ngày.
-- "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu." — chọn **Loại nguồn** và
-  đánh dấu hai ô xác nhận.
+- "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu." — chọn **CV này từ đâu
+  có?** và đánh dấu hai ô xác nhận.
+- "Ứng viên đã rút lại đồng ý nên không gia hạn được." — đồng ý đã rút lại không mở lại được;
+  không tạo mới nếu ứng viên không đồng ý lại.
+- "Chọn thời điểm muộn hơn hạn hiện tại và trong thời hạn tối đa của chính sách." — chọn ngày giờ
+  sau hạn hiện tại và không quá 7 ngày từ hiện tại cũng như không quá hạn các chính sách của hồ
+  sơ.
+- "Email hoặc số điện thoại không khớp với hồ sơ này. Kiểm tra lại đúng ứng viên đã đồng ý." —
+  kiểm tra lại đúng địa chỉ email hoặc số điện thoại đã lưu trước khi hết hạn để tránh gia hạn
+  nhầm người.
 - "Hồ sơ đã có tài liệu trùng nội dung. Hãy kiểm tra bản hiện có." — kiểm tra bản đã có; chỉ bấm
   **Lưu thêm phiên bản** khi thật cần.
 - "Tệp PDF được mã hóa. Hãy chọn bản không đặt mật khẩu." — dùng bản không có mật khẩu.
@@ -1438,12 +1519,11 @@ việc bạn nên làm.
 - "Không đọc được chữ trong CV này. Mở hồ sơ để chấm tay hoặc tải bản PDF có chữ." — làm theo
   thông báo.
 - "AI vẫn đang chạy một lượt cũ cho hồ sơ này…" — chờ rồi bấm **Thử lại**.
-- "Lượt sàng lọc đã đủ số hồ sơ cho phép." — mở một lượt mới cho các CV còn lại.
 
-### Màn hình đánh giá và AI
+### Chấm điểm và AI
 
-- "Chưa mở được màn hình đánh giá" kèm "Ứng viên đã được lưu trữ…" hoặc "…quyền hoặc đồng ý của
-  ứng viên chưa có hiệu lực…" — khôi phục ứng viên, hoặc xem trạng thái đồng ý trong hồ sơ ứng
+- "Chưa mở được màn hình chấm điểm" kèm "Ứng viên đã được lưu trữ…" hoặc "…quyền hoặc đồng ý của
+  ứng viên chưa có hiệu lực…" — khôi phục ứng viên, hoặc xem hay gia hạn đồng ý trong hồ sơ ứng
   viên.
 - "Chưa có CV để xem" — tải CV ở mục **Tài liệu CV**. Bạn vẫn chấm được theo bộ tiêu chí.
 - "Nhập lý do sửa đánh giá để lưu phiên bản mới." — điền **Lý do sửa đánh giá**.
@@ -1466,7 +1546,8 @@ việc bạn nên làm.
   chưa chép xong." — chép lại cả thư mục `CV-Manager-models` rồi bấm **Nhập**.
 - "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được…" — đợi vài phút rồi thử lại.
 - "Đang có một lần tải hoặc nhập khác chạy." — đợi lần đó xong, hoặc bấm **Dừng**.
-- "Chưa có bản chữ của CV" khi chấm ẩn danh — tắt chấm ẩn danh để xem PDF.
+- "Chưa có bản chữ của CV" khi chấm ẩn danh — bấm **Hiện lại tên ứng viên** để tắt chấm ẩn danh
+  và xem PDF.
 - "Kết quả kiểm tra đã quá hạn giữ trong bộ nhớ; chạy lại kiểm tra." — chạy lại kiểm tra công
   bằng.
 
@@ -1538,8 +1619,8 @@ việc bạn nên làm.
 - Chưa có phân công hồ sơ cho nhân viên.
 - Không sửa được hồ sơ ứng viên đã có CV. Sửa hồ sơ chưa có CV sẽ ẩn hồ sơ ứng tuyển, điểm chấm và
   đề xuất AI cũ.
-- Đồng ý của ứng viên có hạn tối đa 7 ngày khi ghi nhận. Ứng dụng không tự xóa hồ sơ hết hạn;
-  quản trị viên xóa từng hồ sơ.
+- Đồng ý của ứng viên có hạn tối đa 7 ngày mỗi lần ghi nhận và gia hạn được từng ứng viên. Chưa có
+  gia hạn theo lô. Ứng dụng không tự xóa hồ sơ hết hạn; quản trị viên xóa từng hồ sơ.
 - Hệ thống không tự gộp ứng viên trùng.
-- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang. Mỗi lô sàng lọc tối đa 100 CV.
+- CV phải là PDF có lớp chữ, tối đa 10 MB và 100 trang.
 - Tệp CSV ghi tên thật và không bị xóa khi xóa dữ liệu ứng viên.

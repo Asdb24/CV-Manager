@@ -1,6 +1,10 @@
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { normalizeParagraph, paragraphLength } from "../format";
+import {
+  formatTimestamp,
+  normalizeParagraph,
+  paragraphLength,
+} from "../format";
 import { describeRestore } from "../restore-summary";
 import {
   hasRestoreSummary,
@@ -12,6 +16,7 @@ import {
   type CandidateRequestError,
 } from "./client";
 import type { CandidateCommand } from "./commands";
+import { renewalEndProblem } from "./consent";
 import { candidateBody, missingChoices, type CandidateDraft } from "./form";
 
 /** Recorded when staff archive or restore a candidate without typing a reason. */
@@ -56,6 +61,13 @@ export function executeCandidateCommand(
       );
     case "withdraw":
       return client.withdraw(
+        operation.id,
+        operation.body,
+        operation.key,
+        new AbortController().signal,
+      );
+    case "renew":
+      return client.renew(
         operation.id,
         operation.body,
         operation.key,
@@ -211,6 +223,81 @@ export function buildCandidateCommand({
     };
   }
 
+  if (editor.kind === "renew") {
+    if (!editor.base) return { ok: false, failure: null };
+    const errors: FieldError[] = [];
+    if (
+      editor.base.consent_status === "expired" &&
+      normalizeParagraph(draft.renewal_contact) === ""
+    ) {
+      errors.push({
+        field: "contact",
+        code: "FIELD_REQUIRED",
+        message: "Nhập email hoặc số điện thoại của ứng viên.",
+      });
+    }
+    const endError = renewalEndProblem(editor.base, draft.consent_expires_at);
+    if (endError) {
+      errors.push({
+        field: "consent_expires_at",
+        code:
+          draft.consent_expires_at.trim() === ""
+            ? "FIELD_REQUIRED"
+            : "VALUE_INVALID",
+        message: endError,
+      });
+    }
+    const refusedReason = refuseParagraphs([
+      {
+        field: "reason",
+        label: "Ứng viên đã đồng ý lại bằng cách nào",
+        text: reason,
+        limit: constraints.reason_characters,
+      },
+    ]);
+    if (refusedReason?.errors) errors.push(...refusedReason.errors);
+    if (!draft.consent_confirmed) {
+      errors.push({
+        field: "consent_confirmed",
+        code: "FIELD_REQUIRED",
+        message: "Đánh dấu xác nhận khi ứng viên đã đồng ý.",
+      });
+    }
+    const [firstError, ...otherErrors] = errors;
+    if (firstError) {
+      return {
+        ok: false,
+        failure: {
+          code: "CANDIDATE_INPUT_INVALID",
+          message: otherErrors.length
+            ? "Chưa lưu được. Kiểm tra lại các ô báo lỗi rồi lưu lại."
+            : firstError.message,
+          field: otherErrors.length ? null : firstError.field,
+          action: null,
+          errors,
+        },
+      };
+    }
+    return {
+      ok: true,
+      operation: {
+        ...common,
+        kind: "renew",
+        id: editor.base.id,
+        body: {
+          expected_revision: editor.base.revision,
+          reason: normalizeParagraph(reason),
+          consent_expires_at: draft.consent_expires_at,
+          consent_confirmed: true,
+          contact:
+            editor.base.consent_status === "expired"
+              ? normalizeParagraph(draft.renewal_contact)
+              : null,
+        },
+      },
+    };
+  }
+
   if (!editor.base) return { ok: false, failure: null };
   const normalizedReason = normalizeParagraph(reason);
   if (
@@ -248,15 +335,22 @@ export function describeCandidateSuccess(
   kind: CandidateCommand["kind"],
   result: CandidateMutationResult,
 ): string {
-  if (kind === "restore") {
-    return hasRestoreSummary(result)
-      ? describeRestore(result.restore, result.candidate.archived_at !== null)
-      : "Đã đưa lại vào danh sách.";
+  switch (kind) {
+    case "restore":
+      return hasRestoreSummary(result)
+        ? describeRestore(result.restore, result.candidate.archived_at !== null)
+        : "Đã đưa lại vào danh sách.";
+    case "create":
+      return "Đã thêm ứng viên. Tiếp theo: tải CV lên.";
+    case "edit":
+      return "Đã lưu thay đổi.";
+    case "archive":
+      return "Đã gỡ khỏi danh sách.";
+    case "renew":
+      return `Đã gia hạn đồng ý đến ${formatTimestamp(result.candidate.consent_expires_at)}. CV, ứng tuyển và điểm chấm được giữ nguyên.`;
+    case "withdraw":
+      return "Đã rút lại đồng ý.";
   }
-  if (kind === "create") return "Đã thêm ứng viên. Tiếp theo: tải CV lên.";
-  if (kind === "edit") return "Đã lưu thay đổi.";
-  if (kind === "archive") return "Đã gỡ khỏi danh sách.";
-  return "Đã rút lại đồng ý.";
 }
 
 export function isRetryableCandidateError(

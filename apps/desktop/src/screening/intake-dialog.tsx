@@ -476,7 +476,7 @@ export function IntakeDialog({
   return (
     <>
       <CandidateDialog
-        title={`Sàng lọc lô · ${positionTitle}`}
+        title={`Nạp CV · ${positionTitle}`}
         size="wide"
         pending={starting || discardOpen}
         onClose={requestClose}
@@ -484,7 +484,7 @@ export function IntakeDialog({
         <form
           ref={formRef}
           className="grid min-w-0 gap-4"
-          aria-label="Sàng lọc lô"
+          aria-label="Nạp CV"
           autoComplete="off"
           onPointerDownCapture={() => {
             cancelUnfreeze();

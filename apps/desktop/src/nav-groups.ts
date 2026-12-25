@@ -13,8 +13,9 @@ export type NavBadgeCounts = Readonly<{
 }>;
 
 /**
- * Builds the 4-group sidebar navigation shared across all roles.
- * Only "Tin nhắn" and "Thông báo chung" are gated via `visibleStaffLinks(permissions)`.
+ * Builds the 2-group sidebar navigation shared across all roles:
+ * primary recruiting work first, followed by "Khác" (companies + permission-gated
+ * "Tin nhắn" and "Thông báo chung" via `visibleStaffLinks(permissions)`).
  */
 export function buildNavGroups(
   permissions: readonly string[] | null | undefined,
@@ -34,9 +35,15 @@ export function buildNavGroups(
         }
       : {};
 
-  const communicationItems: AppNavItem[] = [];
+  const secondaryItems: AppNavItem[] = [
+    {
+      id: "companies",
+      label: STAFF_NAV_LABELS.companies,
+      icon: STAFF_NAV_ICONS.companies,
+    },
+  ];
   if (visibleIds.has("support")) {
-    communicationItems.push({
+    secondaryItems.push({
       id: "support",
       label: STAFF_NAV_LABELS.support,
       icon: STAFF_NAV_ICONS.support,
@@ -51,7 +58,7 @@ export function buildNavGroups(
     });
   }
   if (visibleIds.has("announcements")) {
-    communicationItems.push({
+    secondaryItems.push({
       id: "announcements",
       label: STAFF_NAV_LABELS.announcements,
       icon: STAFF_NAV_ICONS.announcements,
@@ -66,35 +73,20 @@ export function buildNavGroups(
     });
   }
 
-  const groups: AppNavGroup[] = [
+  return [
     {
-      title: "Trang chủ",
+      title: "",
       items: [
         {
           id: "overview",
           label: STAFF_NAV_LABELS.overview,
           icon: STAFF_NAV_ICONS.overview,
         },
-      ],
-    },
-    {
-      title: "Tuyển dụng",
-      items: [
-        {
-          id: "companies",
-          label: STAFF_NAV_LABELS.companies,
-          icon: STAFF_NAV_ICONS.companies,
-        },
         {
           id: "positions",
           label: STAFF_NAV_LABELS.positions,
           icon: STAFF_NAV_ICONS.positions,
         },
-      ],
-    },
-    {
-      title: "Xử lý hồ sơ",
-      items: [
         {
           id: "candidates",
           label: STAFF_NAV_LABELS.candidates,
@@ -118,14 +110,9 @@ export function buildNavGroups(
         },
       ],
     },
+    {
+      title: "Khác",
+      items: secondaryItems,
+    },
   ];
-
-  if (communicationItems.length > 0) {
-    groups.push({
-      title: "Trao đổi",
-      items: communicationItems,
-    });
-  }
-
-  return groups;
 }

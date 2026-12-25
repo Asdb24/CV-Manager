@@ -367,6 +367,11 @@ export function CandidatePdfs({
               )}
             </div>
           </div>
+          {canWrite && limits && !loading && !records.length && (
+            <p className="text-xs text-muted-foreground">
+              Kiểm tra tên và liên hệ trước khi tải CV; sau đó không sửa được.
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-3">
           {notice && (

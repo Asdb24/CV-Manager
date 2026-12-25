@@ -422,6 +422,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
     }),
   );
   assert.ok(boardHtml.includes('data-cv-screen=""'));
+  assert.ok(boardHtml.includes("Lượt sàng lọc"));
   assert.ok(boardHtml.includes("Đang tải bảng sàng lọc…"));
   assert.ok(boardHtml.includes("Về vị trí tuyển dụng"));
 
@@ -435,7 +436,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   assert.ok(confirmedHtml.includes("Nguyễn Văn Mẫu"));
   assert.ok(confirmedHtml.includes("4,25"));
   assert.ok(confirmedHtml.includes("Chưa xác định"));
-  assert.ok(confirmedHtml.includes("Mở chấm điểm"));
+  assert.ok(confirmedHtml.includes("Chấm điểm"));
+  assert.equal(confirmedHtml.includes("Mở chấm điểm"), false);
   // Vietnamese fallback must not carry font-mono.
   assert.doesNotMatch(confirmedHtml, /font-mono[^>]*>Chưa xác định/u);
 
@@ -502,6 +504,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   );
   assert.ok(intakeHtml.includes('role="dialog"'));
   assert.ok(intakeHtml.includes('data-cv-screen=""'));
+  assert.ok(intakeHtml.includes("Nạp CV · Kỹ sư Backend (mẫu)"));
   assert.ok(intakeHtml.includes("sr-only w-px! min-w-0! p-0!"));
   assert.ok(intakeHtml.includes("data-choose-files"));
   assert.ok(

@@ -469,7 +469,7 @@ async function reviewSeededFacts(page: Page) {
     location.hash = `review/${id}`;
   }, applicationId);
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
   await showTab(panel, "Dữ kiện");
@@ -498,7 +498,7 @@ async function openApplicationAssessment(page: Page) {
     .first()
     .click();
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
   await showTab(panel, "AI");

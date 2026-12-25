@@ -201,7 +201,11 @@ const client: CandidateClient = {
             display_name: null,
             email: null,
             source_description: null,
-            eligibility: { ...record.eligibility, can_edit: false },
+            eligibility: {
+              ...record.eligibility,
+              can_edit: false,
+              can_renew: false,
+            },
           }
         : structuredClone(record),
     );
@@ -232,6 +236,7 @@ const client: CandidateClient = {
   archive: unavailable,
   restore: unavailable,
   withdraw: unavailable,
+  renew: unavailable,
 };
 function Harness() {
   const [selected, setSelected] = useState(stable.id);

@@ -91,7 +91,7 @@ test("a due candidate is shown by a short id, never a name", () => {
   );
 });
 
-test("ErasureDueView shows Mở hồ sơ only when item.openable is true and passes revision to onDelete", () => {
+test("ErasureDueView shows Mở hồ sơ only when item.openable is true and passes revision to onDelete", async () => {
   const opened = [];
   const requested = [];
   const items = [
@@ -168,6 +168,15 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
     },
   });
   try {
+    const foldButton = findButton(view, "Hồ sơ hết hạn đồng ý (6)");
+    assert.ok(foldButton);
+    assert.equal(foldButton.props["aria-expanded"], false);
+    assert.equal(findButton(view, "Mở hồ sơ"), null);
+    assert.equal(findButton(view, "Xóa vĩnh viễn…"), null);
+
+    foldButton.props.onClick();
+    await view.flush();
+
     const openButtons = view.findAll(
       (node) => node.type === "button" && node.text().trim() === "Mở hồ sơ",
     );
@@ -180,9 +189,12 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
 
     const eraseButtons = view.findAll(
       (node) =>
-        node.type === "button" && node.text().trim() === "Xóa vĩnh viễn",
+        node.type === "button" && node.text().trim() === "Xóa vĩnh viễn…",
     );
     assert.equal(eraseButtons.length, 6);
+    for (const button of eraseButtons) {
+      assert.equal(button.props["data-variant"], "outline");
+    }
     eraseButtons[4].props.onClick();
     assert.deepEqual(requested, [
       {
@@ -193,6 +205,53 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
     ]);
   } finally {
     view.unmount();
+  }
+});
+
+test("ErasureDueView hides when nothing is due and keeps pending CV cleanup folded when files_pending > 0", async () => {
+  const baseProps = {
+    disabled: false,
+    onRetry: () => {},
+    onOpen: () => {},
+    onDelete: () => {},
+  };
+
+  const emptyView = mount(ErasureDueView, {
+    ...baseProps,
+    state: { kind: "ready", due: { files_pending: 0, items: [] } },
+  });
+  try {
+    assert.equal(emptyView.text(), "");
+    assert.equal(
+      emptyView.find((node) => node.type === "button"),
+      null,
+    );
+  } finally {
+    emptyView.unmount();
+  }
+
+  const pendingView = mount(ErasureDueView, {
+    ...baseProps,
+    state: { kind: "ready", due: { files_pending: 2, items: [] } },
+  });
+  try {
+    const foldButton = findButton(pendingView, "Hồ sơ hết hạn đồng ý (0)");
+    assert.ok(foldButton);
+    assert.equal(foldButton.props["aria-expanded"], false);
+    assert.equal(
+      pendingView.text().includes("Còn 2 tệp CV chưa xóa xong"),
+      false,
+    );
+
+    foldButton.props.onClick();
+    await pendingView.flush();
+    assert.ok(
+      pendingView
+        .text()
+        .includes("Còn 2 tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp."),
+    );
+  } finally {
+    pendingView.unmount();
   }
 });
 

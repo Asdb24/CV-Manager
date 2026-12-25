@@ -546,7 +546,7 @@ async function openReview(page: Page) {
     exact: true,
   });
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
   await expect(
@@ -626,7 +626,7 @@ test.describe.serial("Review split screen", () => {
     await routeReview(page, null, [4, 2, null]);
     const { documentPane, panel } = await openReview(page);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Đánh giá hồ sơ" }),
+      page.getByRole("heading", { level: 1, name: "Chấm điểm" }),
     ).toBeVisible();
     await expect(page.getByText("Ứng viên mẫu An")).toBeVisible();
     await expect(documentPane.getByText(/Trang 1\s*\/\s*2/u)).toBeVisible();
@@ -831,7 +831,7 @@ test.describe.serial("Review split screen", () => {
       location.hash = `candidates/${id}`;
     }, candidateId);
     const entry = page.getByRole("link", {
-      name: "Mở màn hình đánh giá Lập trình viên backend",
+      name: "Chấm điểm Lập trình viên backend",
     });
     await expect(entry).toBeVisible();
     await page
@@ -856,7 +856,7 @@ test.describe.serial("Review split screen", () => {
       .getByRole("button", { name: "Xem ứng tuyển Lập trình viên backend" })
       .click();
     const row = await explanation(
-      page.getByRole("region", { name: "Đánh giá hồ sơ", exact: true }),
+      page.getByRole("region", { name: "Chấm điểm", exact: true }),
       "Kinh nghiệm Python",
     );
     await row
@@ -874,7 +874,7 @@ test.describe.serial("Review split screen", () => {
       location.hash = "review";
     });
     await expect(
-      page.getByRole("heading", { name: "Chọn hồ sơ ứng tuyển để đánh giá" }),
+      page.getByRole("heading", { name: "Chọn hồ sơ để chấm điểm" }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Mở danh sách ứng viên", exact: true })
@@ -1090,9 +1090,7 @@ test.describe.serial("Review split screen", () => {
       documentPane.getByRole("button", { name: "Thử lại" }),
     ).toBeVisible();
     await expect(
-      scoreBar(
-        page.getByRole("region", { name: "Đánh giá hồ sơ", exact: true }),
-      ),
+      scoreBar(page.getByRole("region", { name: "Chấm điểm", exact: true })),
     ).toBeVisible();
     await expect(page.locator("main")).not.toContainText("Kiểm tra kết nối");
   });
@@ -1122,10 +1120,10 @@ test.describe.serial("Review split screen", () => {
       location.hash = `review/${id}`;
     }, APPLICATION_ID);
     const alert = page.getByRole("alert").filter({
-      hasText: "Chưa mở được màn hình đánh giá",
+      hasText: "Chưa mở được màn hình chấm điểm",
     });
     await expect(alert).toContainText(
-      "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực.",
+      "Đồng ý của ứng viên đã hết hạn. Gia hạn đồng ý trong hồ sơ ứng viên",
     );
     await expect(alert).not.toContainText("Kiểm tra kết nối");
     await expect(

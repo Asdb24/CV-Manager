@@ -244,5 +244,16 @@ export function candidateAdapter(
           },
         }),
       ).then(checkedResult),
+    renew: (id, body, key, signal) =>
+      execute((wire) =>
+        wire.POST("/staff/v1/candidates/{candidate_id}/consent-renewal", {
+          body,
+          signal,
+          params: {
+            path: { candidate_id: id },
+            header: { "Idempotency-Key": key },
+          },
+        }),
+      ).then(checkedResult),
   };
 }

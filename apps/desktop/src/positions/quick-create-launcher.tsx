@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { PositionPage } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -35,6 +35,8 @@ export interface QuickCreateLauncherProps {
   buttonVariant?: "default" | "outline" | undefined;
   buttonSize?: "default" | "sm" | undefined;
   buttonIcon?: ReactNode | undefined;
+  /** Opens the dialog each time it changes, for another button on the same page. */
+  openRequest?: number | undefined;
 }
 
 /**
@@ -53,6 +55,7 @@ export function QuickCreateLauncher({
   buttonVariant = "default",
   buttonSize = "default",
   buttonIcon,
+  openRequest = 0,
 }: QuickCreateLauncherProps) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const authority = staffAuthorityKey(session);
@@ -85,6 +88,14 @@ export function QuickCreateLauncher({
       }
     },
   });
+
+  const answeredRequest = useRef(openRequest);
+  const { openQuickCreate } = progress;
+  useEffect(() => {
+    if (answeredRequest.current === openRequest) return;
+    answeredRequest.current = openRequest;
+    openQuickCreate();
+  }, [openRequest, openQuickCreate]);
 
   if (!canOpenQuickPosition(permissions)) {
     return null;

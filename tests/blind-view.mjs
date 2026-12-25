@@ -4,6 +4,7 @@ import * as blind from "../apps/desktop/src/applications/blind.ts";
 
 const {
   BLIND_NOTE,
+  BLIND_NOTE_DETAIL,
   blindAlias,
   blindPieces,
   blindScoring,
@@ -90,8 +91,11 @@ test("a page is cut into text, hidden parts and the cited quote", () => {
 });
 
 test("the note says what stays visible", () => {
-  assert.match(BLIND_NOTE, /bí danh/u);
+  assert.match(BLIND_NOTE, /ẩn tên/u);
+  assert.match(BLIND_NOTE, /Không có dữ liệu nào bị xóa/u);
   assert.match(BLIND_NOTE, /vẫn có thể cho biết/u);
+  assert.match(BLIND_NOTE_DETAIL, /chấm ẩn danh/u);
+  assert.match(BLIND_NOTE_DETAIL, /bí danh/u);
 });
 
 test("CV text hides the candidate's name in any case or spacing, whole words only", () => {

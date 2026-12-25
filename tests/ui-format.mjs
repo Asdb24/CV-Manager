@@ -134,6 +134,7 @@ test("human correction and lifecycle reasons retain every character, including c
     "archive",
     "restore",
     "withdraw",
+    "renew",
     "future_action",
   ])
     for (const reason of [

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconEdit } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -14,7 +14,10 @@ import type {
   CandidateDuplicates,
   CandidateHistory,
 } from "./client";
+import { consentLabels, contactText } from "./consent";
+import { ConsentBadge } from "./consent-badge";
 import { policyLabels, sourceLabels } from "./form";
+import { FoldButton } from "../fold-button";
 import {
   candidateHistoryReason,
   formatTimestamp,
@@ -22,11 +25,6 @@ import {
 } from "../format";
 import { CandidateDuplicateReview } from "./duplicate-review";
 
-export const consentLabels = {
-  active: "Đang có hiệu lực",
-  expired: "Đã hết hạn",
-  withdrawn: "Đã rút lại",
-};
 export const actionLabels = {
   create: "Tạo hồ sơ",
   edit: "Hiệu chỉnh",
@@ -35,12 +33,6 @@ export const actionLabels = {
   withdraw: "Rút lại đồng ý",
   renew: "Gia hạn đồng ý",
 };
-
-function consentBadgeVariant(status: Candidate["consent_status"]) {
-  if (status === "active") return "success" as const;
-  if (status === "expired") return "warning" as const;
-  return "destructive" as const;
-}
 
 /** First and last name initials, ignoring parenthetical notes and punctuation. */
 export function candidateInitials(
@@ -82,7 +74,7 @@ export function CandidateDetail({
   history: CandidateHistory | null;
   duplicates: CandidateDuplicates | null;
   onEdit: () => void;
-  onAction: (action: "archive" | "restore" | "withdraw") => void;
+  onAction: (action: "archive" | "restore" | "withdraw" | "renew") => void;
   onSelect: (id: string) => void;
   onHistoryMore: () => void;
   disabled: boolean;
@@ -91,8 +83,15 @@ export function CandidateDetail({
   children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const idPrefix = useId();
+  const versionId = `${idPrefix}-version`;
+  const moreActionsId = `${idPrefix}-more-actions`;
+  const [versionOpen, setVersionOpen] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   useEffect(() => {
     heading.current?.focus();
+    setVersionOpen(false);
+    setMoreActionsOpen(false);
   }, [record.id]);
   const initials = candidateInitials(record.display_name);
   const consentExpiryText = formatTimestamp(record.consent_expires_at);
@@ -121,21 +120,13 @@ export function CandidateDetail({
                 >
                   {record.display_name ?? "Hồ sơ hạn chế truy cập"}
                 </h2>
-                <Badge variant={consentBadgeVariant(record.consent_status)}>
-                  {consentLabels[record.consent_status]}
-                </Badge>
-                <Badge variant={record.archived_at ? "secondary" : "accent"}>
-                  {record.archived_at
-                    ? "Đã gỡ khỏi danh sách"
-                    : "Trong danh sách"}
-                </Badge>
+                <ConsentBadge record={record} />
+                {record.archived_at && (
+                  <Badge variant="secondary">Đã gỡ khỏi danh sách</Badge>
+                )}
               </div>
               <p className="m-0 mt-1 text-sm text-muted-foreground">
-                Phiên bản hồ sơ{" "}
-                <span className="font-mono font-semibold text-foreground tabular-nums">
-                  {record.revision}
-                </span>{" "}
-                · Đồng ý có hiệu lực đến{" "}
+                Đồng ý có hiệu lực đến{" "}
                 <time
                   dateTime={record.consent_expires_at}
                   title={record.consent_expires_at}
@@ -148,6 +139,28 @@ export function CandidateDetail({
                   {consentExpiryText}
                 </time>
               </p>
+              <div className="mt-1">
+                <FoldButton
+                  open={versionOpen}
+                  onToggle={() => {
+                    setVersionOpen((was) => !was);
+                  }}
+                  controls={versionId}
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Thông tin phiên bản
+                </FoldButton>
+                <div id={versionId} hidden={!versionOpen}>
+                  {versionOpen && (
+                    <p className="m-0 text-sm text-muted-foreground">
+                      Phiên bản hồ sơ{" "}
+                      <span className="font-mono font-semibold text-foreground tabular-nums">
+                        {record.revision}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </CardContent>
@@ -172,7 +185,7 @@ export function CandidateDetail({
                         : "text-sm text-muted-foreground"
                     }
                   >
-                    {record.email ?? "Không hiển thị"}
+                    {contactText(record.email, record.consent_status, "email")}
                   </dd>
                 </div>
                 <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
@@ -186,7 +199,7 @@ export function CandidateDetail({
                         : "text-sm text-muted-foreground"
                     }
                   >
-                    {record.phone ?? "Không hiển thị"}
+                    {contactText(record.phone, record.consent_status, "phone")}
                   </dd>
                 </div>
                 <div className="rounded-[var(--radius)] border border-border bg-muted/45 p-3">
@@ -278,64 +291,101 @@ export function CandidateDetail({
               : "Đồng ý đã được rút lại"
           }
         >
-          Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng
-          thái này.
+          {record.consent_status === "expired"
+            ? "Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng thái này. Nếu ứng viên đồng ý tiếp, bấm Gia hạn đồng ý để mở lại hồ sơ cùng CV, ứng tuyển và điểm chấm."
+            : "Liên hệ, nguồn, lịch sử và gợi ý trùng không được hiển thị trong trạng thái này."}
         </UiStateNotice>
       )}
 
       <Card>
         <CardContent className="space-y-3 pt-5">
           <div className="candidate-actions flex flex-wrap items-center gap-2.5">
+            {!editLocked && record.eligibility.can_edit && (
+              <Button variant="default" disabled={disabled} onClick={onEdit}>
+                <IconEdit className="size-4" aria-hidden="true" />
+                Sửa hồ sơ
+              </Button>
+            )}
             <Button
-              variant="default"
-              disabled={disabled || editLocked || !record.eligibility.can_edit}
-              onClick={onEdit}
-            >
-              <IconEdit className="size-4" aria-hidden="true" />
-              Sửa hồ sơ
-            </Button>
-            <Button
-              variant="outline"
-              disabled={disabled || !record.eligibility.can_archive}
+              variant={
+                record.consent_status === "expired" ? "default" : "outline"
+              }
+              disabled={disabled || !record.eligibility.can_renew}
               onClick={() => {
-                onAction("archive");
+                onAction("renew");
               }}
             >
-              Gỡ khỏi danh sách
-            </Button>
-            <Button
-              variant="outline"
-              disabled={disabled || !record.eligibility.can_restore}
-              onClick={() => {
-                onAction("restore");
-              }}
-            >
-              Đưa lại vào danh sách
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={disabled || !record.eligibility.can_withdraw}
-              onClick={() => {
-                onAction("withdraw");
-              }}
-            >
-              Rút lại đồng ý
+              Gia hạn đồng ý
             </Button>
           </div>
           {editLocked && record.eligibility.can_edit && (
             <p className="m-0 text-sm text-muted-foreground">
-              Hồ sơ đã có CV nên không sửa được trong ứng dụng. Lưu hiệu chỉnh
-              sẽ chuyển hồ sơ sang bản dữ liệu mới, khi đó CV, hồ sơ ứng tuyển
-              và đề xuất AI hiện có sẽ không còn hiển thị.
+              Hồ sơ đã có CV nên không sửa trực tiếp được. Nếu sai tên hoặc liên
+              hệ: gỡ hồ sơ này khỏi danh sách rồi nạp lại CV với thông tin đúng.
+              Điểm đã chấm không chuyển sang hồ sơ mới. Nếu chỉ cần kéo dài thời
+              hạn, dùng Gia hạn đồng ý.
             </p>
           )}
-          <p className="m-0 text-sm text-muted-foreground">
-            Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần đồng ý
-            và chính sách còn hiệu lực.{" "}
-            {record.eligibility.can_request_erasure
-              ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
-              : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
-          </p>
+          <div className="border-t border-border pt-2">
+            <FoldButton
+              open={moreActionsOpen}
+              onToggle={() => {
+                setMoreActionsOpen((was) => !was);
+              }}
+              controls={moreActionsId}
+            >
+              Thao tác khác
+            </FoldButton>
+            <div
+              id={moreActionsId}
+              hidden={!moreActionsOpen}
+              className={moreActionsOpen ? "space-y-3 pt-3" : undefined}
+            >
+              {moreActionsOpen && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {record.archived_at ? (
+                      <Button
+                        variant="outline"
+                        disabled={disabled || !record.eligibility.can_restore}
+                        onClick={() => {
+                          onAction("restore");
+                        }}
+                      >
+                        Đưa lại vào danh sách
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        disabled={disabled || !record.eligibility.can_archive}
+                        onClick={() => {
+                          onAction("archive");
+                        }}
+                      >
+                        Gỡ khỏi danh sách
+                      </Button>
+                    )}
+                    <Button
+                      variant="destructive"
+                      disabled={disabled || !record.eligibility.can_withdraw}
+                      onClick={() => {
+                        onAction("withdraw");
+                      }}
+                    >
+                      Ứng viên rút lại đồng ý…
+                    </Button>
+                  </div>
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Gỡ khỏi danh sách vẫn giữ lịch sử. Đưa lại vào danh sách cần
+                    đồng ý và chính sách còn hiệu lực.{" "}
+                    {record.eligibility.can_request_erasure
+                      ? "Quản trị viên có thể xóa vĩnh viễn dữ liệu của hồ sơ này; thao tác không hoàn tác được."
+                      : "Chỉ quản trị viên được xóa vĩnh viễn dữ liệu, và chỉ khi chính sách xóa của hồ sơ cho phép."}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -461,6 +511,13 @@ export function CandidateDetail({
                       <p className="m-0 text-sm text-foreground">
                         {candidateHistoryReason(item.action, item.reason)}
                       </p>
+                      {item.action === "renew" &&
+                        item.record.consent_expires_at && (
+                          <p className="m-0 text-sm text-foreground">
+                            Đồng ý mới có hiệu lực đến{" "}
+                            {formatTimestamp(item.record.consent_expires_at)}.
+                          </p>
+                        )}
                       <p className="m-0 text-sm text-foreground">
                         Ghi nhận nguồn:{" "}
                         {item.record.source_description ?? "Không hiển thị"}

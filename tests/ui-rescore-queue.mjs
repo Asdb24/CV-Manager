@@ -1651,3 +1651,203 @@ test("the board returns to the application just scored", async () => {
     else globalThis.document = prevDocument;
   }
 });
+
+test("the batch warns before consents end", async () => {
+  const soonIso = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString();
+  const laterIso = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+
+  const makeConsentBoard = (runId, expiresAt) => ({
+    run: {
+      id: runId,
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô kiểm tra hạn đồng ý",
+      rubric_version: 2,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [
+      {
+        ...fullBoardRow({
+          applicationId: "app-conf-1",
+          candidateId: "cand-conf-1",
+          candidateName: "Nguyễn Văn Đã Chấm",
+          documentId: "doc-conf-1",
+          extraction: "complete",
+        }),
+        consent_expires_at: expiresAt,
+        confirmed: {
+          total: "4.20",
+          exact_total: "4.20",
+          recommendation: "tot",
+          assessed_at: "2026-12-10T09:00:00Z",
+          ai_assisted: false,
+        },
+      },
+      {
+        ...fullBoardRow({
+          applicationId: "app-pend-1",
+          candidateId: "cand-pend-1",
+          candidateName: "Trần Thị Chờ Một",
+          documentId: "doc-pend-1",
+          extraction: "complete",
+        }),
+        consent_expires_at: expiresAt,
+        ai_estimate: { total: "4.00", exact_total: "4.00" },
+      },
+      {
+        ...fullBoardRow({
+          applicationId: "app-pend-2",
+          candidateId: "cand-pend-2",
+          candidateName: "Lê Văn Chờ Hai",
+          documentId: "doc-pend-2",
+          extraction: "complete",
+        }),
+        consent_expires_at: expiresAt,
+        ai_estimate: { total: "3.50", exact_total: "3.50" },
+      },
+    ],
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const makeSessionFor = (board) =>
+    fakeBoardSession({
+      getHandler: async (apiPath, _options, identity) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity,
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+          return { response: { ok: true, status: 200 }, data: board };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      postHandler: async () => ({
+        response: { ok: false, status: 404 },
+        error: {},
+      }),
+    });
+
+  const prevDocument = globalThis.document;
+  globalThis.document = makeBoardDocument();
+  let viewSoon;
+  let viewLater;
+  try {
+    // 3 rows expiring in ~30 hours: 1 confirmed + 2 pending -> banner counts only the 2 pending, all 3 rows show the badge.
+    viewSoon = mount(ScreeningBoardPage, {
+      session: makeSessionFor(makeConsentBoard("run-consent-soon", soonIso)),
+      runId: "run-consent-soon",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+    });
+    await viewSoon.waitFor(() => viewSoon.text().includes("Chờ chấm (2)"));
+    const soonText = viewSoon.text();
+    assert.ok(
+      soonText.includes(
+        "2 hồ sơ chưa chấm sẽ hết hạn đồng ý trong 2 ngày tới. Chấm các hồ sơ này trước.",
+      ),
+    );
+    const consentBadges = viewSoon.findAll(
+      (n) =>
+        n.props["data-slot"] === "cv-badge" &&
+        n.text().trim() === "Đồng ý còn 1 ngày",
+    );
+    assert.equal(consentBadges.length, 3);
+    viewSoon.unmount();
+
+    // All rows with 5 days left -> no warning banner and no consent badge.
+    viewLater = mount(ScreeningBoardPage, {
+      session: makeSessionFor(makeConsentBoard("run-consent-later", laterIso)),
+      runId: "run-consent-later",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+    });
+    await viewLater.waitFor(() => viewLater.text().includes("Chờ chấm (2)"));
+    const laterText = viewLater.text();
+    assert.equal(laterText.includes("sẽ hết hạn đồng ý"), false);
+    assert.equal(laterText.includes("Đồng ý còn"), false);
+  } finally {
+    viewSoon?.unmount();
+    viewLater?.unmount();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+test("IntakeDialog defaults the screening run title to Lô DD/MM/YYYY HH:mm in local time", async () => {
+  const { IntakeDialog } = loadTsxModule(
+    "apps/desktop/src/screening/intake-dialog.tsx",
+  );
+  const RealDate = globalThis.Date;
+  const fixedInstant = new RealDate(2026, 11, 24, 14, 5, 0);
+  class FixedDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(fixedInstant.getTime());
+      else super(...args);
+    }
+    static now() {
+      return fixedInstant.getTime();
+    }
+  }
+
+  const session = fakeBoardSession({
+    getHandler: async (apiPath) => {
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            next_after: null,
+            source_kinds: ["staff_entry"],
+            constraints: {
+              name_characters: 120,
+              email_characters: 160,
+              phone_characters: 40,
+              source_characters: 500,
+              reason_characters: 500,
+              search_characters: 120,
+            },
+            policies: [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async () => ({
+      response: { ok: false, status: 404 },
+      error: {},
+    }),
+  });
+
+  let view;
+  globalThis.Date = FixedDate;
+  try {
+    view = mount(IntakeDialog, {
+      session,
+      positionId: "pos-1",
+      positionTitle: "Kỹ sư Backend",
+      progressIntervalMs: 5000,
+      syntheticAttestation: false,
+      onClose: () => {},
+      onStarted: () => {},
+    });
+    const titleInput = view.find(
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Tên lượt sàng lọc",
+    );
+    assert.ok(titleInput);
+    assert.equal(titleInput.props.value, "Lô 24/12/2026 14:05");
+  } finally {
+    view?.unmount();
+    globalThis.Date = RealDate;
+  }
+});

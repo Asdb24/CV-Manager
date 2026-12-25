@@ -20,6 +20,16 @@ const { MemorySessionState } = loadTsxModule(
 const { CandidateDialog } = loadTsxModule(
   "apps/desktop/src/candidates/dialog.tsx",
 );
+const { CandidateWorkspace } = loadTsxModule(
+  "apps/desktop/src/candidates/workspace.tsx",
+);
+const { CandidateRequestError } = loadTsxModule(
+  "apps/desktop/src/candidates/client.ts",
+);
+const { candidateCommands } = loadTsxModule(
+  "apps/desktop/src/candidates/commands.ts",
+);
+const { PdfUploads } = loadTsxModule("apps/desktop/src/documents/uploads.tsx");
 const { RescoreAction } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
@@ -1754,5 +1764,264 @@ test("the check made on an earlier visit is shown although a backup ends while t
   } finally {
     view.unmount();
     delete globalThis.__TAURI__;
+  }
+});
+
+test("a consent renewal keeps its Idempotency-Key and body when retried after 503", async () => {
+  const { session, identity } = makeSession("http://127.0.0.1:1");
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10_000_000, queue_size: 10 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after: null,
+            limit: 25,
+            constraints: {
+              max_page_size: 100,
+              page_size: 25,
+              reason_characters: 500,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const metadata = {
+    next_after: null,
+    source_kinds: ["candidate_provided"],
+    constraints: {
+      version: "v1",
+      name_characters: 120,
+      email_characters: 160,
+      phone_characters: 40,
+      source_characters: 500,
+      reason_characters: 500,
+      search_characters: 120,
+      page_size: 20,
+      max_page_size: 50,
+      duplicate_limit: 10,
+    },
+    policies: [],
+    limit: 10,
+    actual_erasure: "later_owner_required",
+  };
+  let current = {
+    id: "cand-renew-503",
+    scope_id: "scope-1",
+    privacy_epoch: "epoch-1",
+    revision: 2,
+    display_name: "Trần Thị Gia Hạn",
+    email: "giahan@example.com",
+    phone: "0901234567",
+    source_kind: "candidate_provided",
+    source_description: "Ứng viên tự gửi CV.",
+    consent_status: "active",
+    consent_expires_at: new Date(
+      Date.now() + 2 * 24 * 60 * 60 * 1000,
+    ).toISOString(),
+    consent_max_seconds: 604800,
+    archived_at: null,
+    policy_pins: [
+      {
+        id: "pol-source",
+        kind: "source",
+        version: "v1",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+      },
+    ],
+    eligibility: {
+      can_edit: true,
+      can_archive: true,
+      can_restore: false,
+      can_withdraw: true,
+      can_renew: true,
+      can_request_erasure: false,
+    },
+    score: null,
+  };
+  const renewCalls = [];
+  const client = {
+    metadata: async () => metadata,
+    list: async () => ({
+      constraints: metadata.constraints,
+      items: [current],
+      next_after: null,
+      limit: 10,
+    }),
+    get: async () => current,
+    history: async () => ({ items: [], next_after_revision: null, limit: 10 }),
+    duplicates: async () => ({
+      items: [],
+      limit: 10,
+      automatic_merge: false,
+    }),
+    create: async () => {
+      throw new Error("unexpected");
+    },
+    edit: async () => {
+      throw new Error("unexpected");
+    },
+    archive: async () => {
+      throw new Error("unexpected");
+    },
+    restore: async () => {
+      throw new Error("unexpected");
+    },
+    withdraw: async () => {
+      throw new Error("unexpected");
+    },
+    renew: async (id, body, key) => {
+      renewCalls.push({ id, body: structuredClone(body), key });
+      if (renewCalls.length === 1) {
+        throw new CandidateRequestError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        });
+      }
+      current = {
+        ...current,
+        revision: 3,
+        consent_expires_at: body.consent_expires_at,
+      };
+      return { candidate: current, replayed: false };
+    },
+  };
+  const access = {
+    session,
+    recheck: async () => true,
+    snapshot: () =>
+      Object.freeze({
+        state: "active",
+        message: "",
+        pending: false,
+        identity,
+      }),
+    subscribe: () => () => {},
+  };
+
+  const view = mount(
+    () =>
+      h(
+        PdfUploads,
+        { session, progressIntervalMs: 1000 },
+        h(CandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: current.id,
+          onSelect() {},
+          blocked: false,
+        }),
+      ),
+    {},
+  );
+  const dialog = () => view.find((n) => n.props?.role === "dialog");
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const renewalForm = () =>
+    findIn(
+      dialog(),
+      (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+    );
+
+  try {
+    await view.waitFor(() => {
+      const btn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+      );
+      return btn !== null && !btn.props.disabled;
+    });
+
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý")
+      .props.onClick();
+    await view.waitFor(() => dialog() !== null);
+
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+    ).props.onChange({
+      target: { value: "Ứng viên trả lời email đồng ý tiếp" },
+    });
+    await view.flush();
+
+    findIn(
+      dialog(),
+      (n) => n.props?.["data-field"] === "consent_confirmed",
+    ).props.onClick();
+    await view.flush();
+
+    // First submit returns 503 retry_same_command -> dialog stays open with "Kiểm tra lại".
+    renewalForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      (dialog()?.text() ?? "").includes(
+        "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+      ),
+    );
+    assert.equal(renewCalls.length, 1);
+
+    const retrySubmit = findIn(
+      dialog(),
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(retrySubmit);
+    assert.equal(retrySubmit.props.disabled, false);
+    assert.equal(retrySubmit.text().trim(), "Kiểm tra lại");
+
+    // Resend through "Kiểm tra lại" -> exact same id, Idempotency-Key and body.
+    renewalForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () => dialog() === null && view.text().includes("Đã gia hạn đồng ý đến"),
+    );
+
+    assert.equal(renewCalls.length, 2);
+    assert.equal(renewCalls[1].id, renewCalls[0].id);
+    assert.equal(typeof renewCalls[0].key, "string");
+    assert.ok(renewCalls[0].key.length > 0);
+    assert.equal(renewCalls[1].key, renewCalls[0].key);
+    assert.deepEqual(renewCalls[1].body, renewCalls[0].body);
+  } finally {
+    candidateCommands.purge(session);
+    view.unmount();
+    session.clear();
   }
 });

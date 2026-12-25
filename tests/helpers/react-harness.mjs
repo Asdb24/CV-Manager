@@ -23,6 +23,11 @@ let savedGlobals = null;
 const mountedHostMaps = new Set();
 
 class HostNode {
+  /** No layout runs here: every element has an empty box. */
+  getBoundingClientRect() {
+    return { height: 0, width: 0, top: 0, left: 0, right: 0, bottom: 0 };
+  }
+
   constructor(type, props) {
     this.type = type;
     this.props = props;

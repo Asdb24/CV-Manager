@@ -66,7 +66,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
     .getByRole("button", { name: /^Xem ứng tuyển/u })
     .first()
     .click();
-  const panel = page.getByRole("region", { name: "Đánh giá hồ sơ" });
+  const panel = page.getByRole("region", { name: "Chấm điểm" });
   const bar = panel.getByRole("group", { name: "Tổng điểm và lưu đánh giá" });
   await expect(bar.getByText("Chưa chấm")).toBeVisible();
   const level = (title: string, value: number) =>
