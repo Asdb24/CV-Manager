@@ -49,6 +49,7 @@ const { CompanyDialog, RestoreDialog } = loadTsxModule(
 const { CandidateDialog } = loadTsxModule(
   "apps/desktop/src/candidates/dialog.tsx",
 );
+const { AccountDialog } = loadTsxModule("apps/desktop/src/accounts/dialog.tsx");
 const { PositionWorkspaceDialogs } = loadTsxModule(
   "apps/desktop/src/positions/workspace-dialogs.tsx",
 );
@@ -1882,7 +1883,7 @@ test("khung-6: expired session.identity() during render or getSnapshot defers cl
   }
 });
 
-test("RestoreDialog, CompanyDialog, CandidateDialog and PositionWorkspaceDialogs focus screen h1 when opener is removed or disabled", async () => {
+test("RestoreDialog, CompanyDialog, CandidateDialog, AccountDialog and PositionWorkspaceDialogs focus screen h1 when opener is removed or disabled", async () => {
   const samplePosition = {
     id: "pos-focus",
     company_id: "comp-1",
@@ -1915,6 +1916,15 @@ test("RestoreDialog, CompanyDialog, CandidateDialog and PositionWorkspaceDialogs
         h(
           CandidateDialog,
           { title: "Sửa ứng viên", pending: false, onClose },
+          h("button", { type: "button", onClick: onClose }, "Trong hộp thoại"),
+        ),
+    },
+    {
+      name: "AccountDialog",
+      renderDialog: (onClose) =>
+        h(
+          AccountDialog,
+          { title: "Thêm tài khoản", pending: false, onClose },
           h("button", { type: "button", onClick: onClose }, "Trong hộp thoại"),
         ),
     },

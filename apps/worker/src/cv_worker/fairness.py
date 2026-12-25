@@ -24,8 +24,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from cv_worker.local_ai.citations import headline_names
-from cv_worker.person_names import NAME_WORDS, name_spans, recorded_names, replace_names
+from cv_worker.local_ai.citations import first_text_page
+from cv_worker.person_names import (
+    NAME_WORDS,
+    labelled_name,
+    name_spans,
+    opening_names,
+    recorded_names,
+    replace_names,
+)
 
 VERSION = "fc-v1"
 # A twin is this many years older, or younger when the CV states an age of AGE_TURN or more.
@@ -153,10 +160,15 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     other = ""
     places: dict[str, str] = {}
 
-    # The headline name and the recorded one, unless that is the same name. A recorded name of
-    # one word ("Nam", "An") is also an ordinary word: it is not swapped.
+    # The labelled or headline name and the recorded one, unless that is the same name. A
+    # recorded name of one word ("Nam", "An") is also an ordinary word: it is not swapped.
+    first = first_text_page(pages)
+    detected: list[str] = []
+    if first:
+        labelled = labelled_name(first)
+        detected = [labelled] if labelled else opening_names(first)
     names: list[str] = []
-    for name in (*headline_names(pages), *reversed(recorded_names(known_name))):
+    for name in (*detected, *reversed(recorded_names(known_name))):
         low, high = NAME_WORDS
         if low <= len(name.split()) <= high and not any(name_spans(name, seen) for seen in names):
             names.append(name)

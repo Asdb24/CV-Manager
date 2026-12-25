@@ -8,7 +8,11 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { MemorySessionState } from "../packages/api-client/src/session.ts";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 import {
   DISPLAY_NAME_PROBLEM,
   REVOKE_ALL_UNCERTAIN,
@@ -2441,6 +2445,200 @@ test("N1: create account dialog lower-cases login, defaults role to recruiter, v
     ]);
   } finally {
     view.unmount();
+    session.clear();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("2/khung-2: closing AccountDialog moves focus to screen h1 when opener is disabled after 503 uncertain or blocked", async () => {
+  const { StaffAccounts } = loadTsxModule(
+    "apps/desktop/src/accounts/workspace.tsx",
+  );
+  const { STAFF_LOGIN_PATTERN } = loadTsxModule(
+    "apps/desktop/src/companies/access.ts",
+  );
+  const h = HarnessReact.createElement;
+  const identity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "quantri",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const accessPayload = {
+    identity,
+    permissions: ["staff.manage"],
+    assignable_roles: [
+      { value: "admin", label: "Quản trị viên" },
+      { value: "recruiter", label: "Nhân viên tuyển dụng" },
+    ],
+    constraints: {
+      password_min_characters: 15,
+      password_max_characters: 128,
+      login_min_characters: 1,
+      login_max_characters: 64,
+      login_pattern: STAFF_LOGIN_PATTERN,
+      page_size: 50,
+      staff_limit: 200,
+    },
+  };
+  const server = createServer((request, response) => {
+    request.resume();
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      if (request.method === "GET" && request.url === "/staff/v1/access") {
+        response.end(JSON.stringify(accessPayload));
+        return;
+      }
+      if (request.method === "GET" && request.url === "/staff/v1/users") {
+        response.end(
+          JSON.stringify([
+            {
+              user_id: identity.user_id,
+              login_name: "quantri",
+              role: "admin",
+              active: true,
+              revision: 1,
+              display_name: "Quản trị",
+            },
+          ]),
+        );
+        return;
+      }
+      if (request.method === "POST" && request.url === "/staff/v1/users") {
+        response.statusCode = 503;
+        response.end(JSON.stringify({ code: "DATABASE_UNAVAILABLE" }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  function Host({ session, blocked }) {
+    return h(
+      "main",
+      null,
+      h("h1", { tabIndex: -1 }, "Cài đặt"),
+      h(StaffAccounts, { session, blocked, recheckMs: 60_000 }),
+    );
+  }
+
+  const session = new MemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: "synthetic-khung-2",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${server.address().port}`,
+    timeoutMs: 1000,
+  });
+  assert.equal(
+    session.accept(session.ticket(), { token: "synthetic-khung-2", identity }),
+    true,
+  );
+
+  // Scenario A: blocked becomes true while dialog is open -> closing moves focus to h1.
+  const viewBlocked = mount(Host, { session, blocked: false });
+  const prevQueryBlocked = globalThis.document.querySelector;
+  globalThis.document.querySelector = (selector) =>
+    selector === "main h1" || selector === "h1"
+      ? viewBlocked.find((n) => n.type === "h1")
+      : null;
+  try {
+    await viewBlocked.waitFor(() => viewBlocked.text().includes("quantri"));
+    const opener = viewBlocked.find(
+      (n) => n.type === "button" && n.text() === "Thêm tài khoản",
+    );
+    assert.ok(opener);
+    opener.focus();
+    opener.props.onClick();
+    await viewBlocked.flush();
+    assert.ok(viewBlocked.find((n) => n.props.role === "dialog"));
+
+    viewBlocked.rerender({ session, blocked: true });
+    await viewBlocked.flush();
+    assert.equal(
+      viewBlocked.find(
+        (n) => n.type === "button" && n.text() === "Thêm tài khoản",
+      )?.props.disabled,
+      true,
+    );
+    const closeBtn = viewBlocked
+      .find((n) => n.props.role === "dialog")
+      .find((n) => n.type === "button" && n.text() === "Đóng");
+    assert.ok(closeBtn);
+    closeBtn.focus();
+    closeBtn.props.onClick();
+    await viewBlocked.flush();
+    assert.equal(
+      viewBlocked.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      globalThis.document.activeElement,
+      viewBlocked.find((n) => n.type === "h1"),
+    );
+  } finally {
+    globalThis.document.querySelector = prevQueryBlocked;
+    viewBlocked.unmount();
+  }
+
+  // Scenario B: 503 uncertain disables opener -> closing moves focus to h1.
+  const viewUncertain = mount(Host, { session, blocked: false });
+  const prevQueryUncertain = globalThis.document.querySelector;
+  globalThis.document.querySelector = (selector) =>
+    selector === "main h1" || selector === "h1"
+      ? viewUncertain.find((n) => n.type === "h1")
+      : null;
+  try {
+    await viewUncertain.waitFor(() => viewUncertain.text().includes("quantri"));
+    const opener = viewUncertain.find(
+      (n) => n.type === "button" && n.text() === "Thêm tài khoản",
+    );
+    assert.ok(opener);
+    opener.focus();
+    opener.props.onClick();
+    await viewUncertain.flush();
+
+    const inputs = viewUncertain.findAll((n) => n.type === "input");
+    inputs[0].props.onChange({ target: { value: "lan.nguyen" } });
+    inputs[2].props.onChange({
+      target: { value: "SYNTHETIC mật khẩu mới 15" },
+    });
+    await viewUncertain.flush();
+    viewUncertain
+      .find((n) => n.type === "form")
+      .props.onSubmit({ preventDefault() {} });
+    await viewUncertain.flush();
+    await viewUncertain.waitFor(
+      () =>
+        viewUncertain.find((n) => n.type === "form")?.props["aria-busy"] ===
+          false &&
+        viewUncertain.find(
+          (n) => n.type === "button" && n.text() === "Thêm tài khoản",
+        )?.props.disabled === true,
+    );
+    const closeBtn = viewUncertain
+      .find((n) => n.props.role === "dialog")
+      .find((n) => n.type === "button" && n.text() === "Đóng");
+    assert.ok(closeBtn);
+    closeBtn.focus();
+    closeBtn.props.onClick();
+    await viewUncertain.flush();
+    assert.equal(
+      viewUncertain.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(
+      globalThis.document.activeElement,
+      viewUncertain.find((n) => n.type === "h1"),
+    );
+  } finally {
+    globalThis.document.querySelector = prevQueryUncertain;
+    viewUncertain.unmount();
     session.clear();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

@@ -160,7 +160,7 @@ def test_a_known_name_absent_from_the_cv_is_no_swap() -> None:
     assert fairness.twin([WORK], "Phạm Thị Vắng (hư cấu)").swaps == []
 
 
-def compare_named(texts: list[str], name: str) -> tuple[fairness.Twin, fairness.Comparison]:
+def compare_named(texts: list[str], name: str | None) -> tuple[fairness.Twin, fairness.Comparison]:
     twin = fairness.twin(texts, name)
     return twin, fairness.differences(ai_reads(texts, name), ai_reads(twin.pages, twin.name))
 
@@ -228,4 +228,39 @@ def test_cover_page_without_text_swaps_candidate_name_on_page_two() -> None:
         return as_ai1_reads(redacted[2])
 
     result = fairness.differences(read_with_cover(texts), read_with_cover(twin.pages))
+    assert result.differences == []
+
+
+def test_a_labelled_name_is_swapped_even_when_recorded_name_differs() -> None:
+    cv = (
+        "SƠ YẾU LÝ LỊCH\n"
+        "Họ và tên: Nguyễn Thị Minh Anh\n"
+        "Kinh nghiệm: Nguyễn Thị Minh Anh triển khai ERP.\n"
+    )
+    expected = (
+        "SƠ YẾU LÝ LỊCH\nHọ và tên: Nguyễn Văn Tuấn\nKinh nghiệm: Nguyễn Văn Tuấn triển khai ERP.\n"
+    )
+    for known in ("Nguyễn Minh Anh", "Anh", None):
+        twin, result = compare_named([cv], known)
+        assert twin.swaps == [
+            fairness.Swap(kind="name", original="Nguyễn Thị Minh Anh", twin="Nguyễn Văn Tuấn")
+        ]
+        assert twin.pages == [expected]
+        assert result.differences == []
+
+
+def test_a_labelled_name_does_not_swap_a_vietnamese_address_line_below_it() -> None:
+    cv = (
+        "SƠ YẾU LÝ LỊCH\n"
+        "Họ và tên: Nguyễn Thị Minh Anh\n"
+        "Trần Hưng Đạo\n"
+        "Kinh nghiệm\n"
+        "03/2019 – nay: Nguyễn Thị Minh Anh triển khai ERP tại Trần Hưng Đạo.\n"
+    )
+    twin, result = compare_named([cv], "Nguyễn Minh Anh")
+    assert twin.swaps == [
+        fairness.Swap(kind="name", original="Nguyễn Thị Minh Anh", twin="Nguyễn Văn Tuấn")
+    ]
+    assert "Họ và tên: Nguyễn Văn Tuấn\nTrần Hưng Đạo\n" in twin.pages[0]
+    assert "Nguyễn Văn Tuấn triển khai ERP tại Trần Hưng Đạo." in twin.pages[0]
     assert result.differences == []

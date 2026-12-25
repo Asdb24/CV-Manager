@@ -7,7 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -2944,6 +2948,375 @@ test("R21: SupportWorkspace unlocks composer and sends on direct #support/<lan_i
       );
     } finally {
       deniedView.unmount();
+    }
+  });
+});
+
+test("2/khung-4: SupportPickerDialog moves focus to h2 while verifying a new chat, then into composer once ready, and clears pending focus on error or pre-close completion", async () => {
+  const { SupportWorkspace } = loadTsxModule(
+    "apps/desktop/src/support/workspace.tsx",
+  );
+  const { createElement: h, useState: useHarnessState } = HarnessReact;
+  const accessSnapshot = {
+    identity: {
+      instance_id: "inst-1",
+      tenant_id: "tenant-1",
+      user_id: "u-admin",
+      session_id: "sess-support",
+      login_name: "admin",
+      role: "admin",
+      expires_at: "2099-01-01T00:00:00Z",
+      password_change_required: false,
+    },
+    permissions: [
+      "support.manage",
+      "support.read",
+      "support.write",
+      "staff.manage",
+    ],
+    constraints: { page_size: 50, staff_limit: 500 },
+  };
+  const lanUser = {
+    user_id: "u-lan",
+    login_name: "lan.nguyen",
+    display_name: "Nguyễn Minh Lan",
+    role: "recruiter",
+    active: true,
+    revision: 1,
+  };
+  const alphaThread = makeThread({
+    staff_user_id: "u-alpha",
+    login_name: "alpha.nguyen",
+  });
+  const alphaUser = {
+    user_id: "u-alpha",
+    login_name: "alpha.nguyen",
+    display_name: "Nguyễn An",
+    role: "recruiter",
+    active: true,
+    revision: 1,
+  };
+
+  function HarnessWorkspace({ session, initialSelectedThreadId }) {
+    const [selectedThreadId, setSelectedThreadId] = useHarnessState(
+      initialSelectedThreadId,
+    );
+    return h(SupportWorkspace, {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      selectedThreadId,
+      onSelectThread: (nextId) => {
+        setSelectedThreadId(nextId);
+      },
+      blocked: false,
+      onAccessRecheck: async () => true,
+    });
+  }
+
+  function makeScenario({
+    threads,
+    users,
+    initialSelectedThreadId,
+    deferLan = true,
+  }) {
+    const lanDeferred = [];
+    const session = fakeSupportSession({
+      async GET(apiPath, options) {
+        if (apiPath === "/staff/v1/support/threads") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: threads },
+          };
+        }
+        if (apiPath === "/staff/v1/users") {
+          return {
+            response: { ok: true, status: 200 },
+            data: users,
+          };
+        }
+        if (apiPath === "/staff/v1/support/threads/{staff_user_id}/messages") {
+          const staffUserId = options?.params?.path?.staff_user_id;
+          if (staffUserId === "u-alpha") {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                staff_user_id: "u-alpha",
+                items: [],
+                has_more: false,
+                next_before: null,
+              },
+            };
+          }
+          if (staffUserId === "u-lan") {
+            if (!deferLan) {
+              return {
+                response: { ok: true, status: 200 },
+                data: {
+                  staff_user_id: "u-lan",
+                  items: [],
+                  has_more: false,
+                  next_before: null,
+                },
+              };
+            }
+            return new Promise((resolve) => {
+              lanDeferred.push(resolve);
+            });
+          }
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      async POST() {
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const view = mount(HarnessWorkspace, { session, initialSelectedThreadId });
+    return { view, lanDeferred };
+  }
+
+  await withVisibleDocument(async () => {
+    for (const initial of [
+      {
+        label: "no active thread",
+        threads: [],
+        users: [lanUser],
+        initialSelectedThreadId: null,
+      },
+      {
+        label: "existing thread A open",
+        threads: [alphaThread],
+        users: [alphaUser, lanUser],
+        initialSelectedThreadId: "u-alpha",
+      },
+    ]) {
+      const { view, lanDeferred } = makeScenario(initial);
+      try {
+        await view.waitFor(
+          () =>
+            Boolean(
+              view.find(
+                (n) =>
+                  n.type === "button" &&
+                  n.text().includes("Nhắn cho nhân viên"),
+              ),
+            ) &&
+            (initial.initialSelectedThreadId === null
+              ? view.text().includes("Chưa có cuộc trò chuyện nào")
+              : Boolean(view.find((n) => n.type === "textarea"))),
+        );
+        const oldTextarea = view.find((n) => n.type === "textarea");
+        const opener = view.find(
+          (n) => n.type === "button" && n.text().includes("Nhắn cho nhân viên"),
+        );
+        assert.ok(opener, initial.label);
+        opener.offsetParent = {};
+        opener.focus();
+        opener.props.onClick();
+        await view.flush();
+
+        await view.waitFor(() =>
+          Boolean(
+            view.find(
+              (n) =>
+                n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+            ),
+          ),
+        );
+        const lanButton = view.find(
+          (n) => n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+        );
+        assert.ok(lanButton, initial.label);
+        lanButton.focus();
+        lanButton.props.onClick();
+        await view.flush();
+
+        await view.waitFor(
+          () =>
+            lanDeferred.length === 1 &&
+            view.find((n) => n.type === "textarea") === null &&
+            view.text().includes("Đang xác nhận trạng thái tài khoản…"),
+        );
+        const chatHeading = view.find(
+          (n) => n.type === "h2" && n.text().trim() === "lan.nguyen",
+        );
+        assert.ok(chatHeading, initial.label);
+        assert.equal(
+          globalThis.document.activeElement,
+          chatHeading,
+          `${initial.label}: focus should stay on h2 while verifying`,
+        );
+        assert.equal(chatHeading.isConnected, true, initial.label);
+
+        lanDeferred.shift()({
+          response: { ok: true, status: 200 },
+          data: {
+            staff_user_id: "u-lan",
+            items: [],
+            has_more: false,
+            next_before: null,
+          },
+        });
+        await view.waitFor(() =>
+          Boolean(view.find((n) => n.type === "textarea")),
+        );
+        const textarea = view.find((n) => n.type === "textarea");
+        assert.ok(textarea, initial.label);
+        if (oldTextarea) {
+          assert.notEqual(textarea, oldTextarea, initial.label);
+        }
+        assert.equal(
+          globalThis.document.activeElement,
+          textarea,
+          `${initial.label}: focus should enter composer once ready`,
+        );
+        assert.equal(textarea.isConnected, true, initial.label);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Error branch: listMessages(u-lan) returns 404 -> focus stays on h2 and pending focus is cleared.
+    {
+      const { view, lanDeferred } = makeScenario({
+        threads: [],
+        users: [lanUser],
+        initialSelectedThreadId: null,
+      });
+      try {
+        await view.waitFor(() =>
+          view.text().includes("Chưa có cuộc trò chuyện nào"),
+        );
+        const opener = view.find(
+          (n) => n.type === "button" && n.text().includes("Nhắn cho nhân viên"),
+        );
+        assert.ok(opener);
+        opener.offsetParent = {};
+        opener.focus();
+        opener.props.onClick();
+        await view.flush();
+
+        await view.waitFor(() =>
+          Boolean(
+            view.find(
+              (n) =>
+                n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+            ),
+          ),
+        );
+        const lanButton = view.find(
+          (n) => n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+        );
+        assert.ok(lanButton);
+        lanButton.focus();
+        lanButton.props.onClick();
+        await view.flush();
+
+        await view.waitFor(() => lanDeferred.length === 1);
+        const chatHeading = view.find(
+          (n) => n.type === "h2" && n.text().trim() === "lan.nguyen",
+        );
+        assert.ok(chatHeading);
+        assert.equal(globalThis.document.activeElement, chatHeading);
+
+        lanDeferred.shift()({
+          response: { ok: false, status: 404 },
+          error: { code: "SUPPORT_THREAD_NOT_FOUND" },
+        });
+        await view.waitFor(() =>
+          view
+            .text()
+            .includes(
+              "Không tìm thấy cuộc trò chuyện hoặc tài khoản không hợp lệ.",
+            ),
+        );
+        assert.equal(
+          view.find((n) => n.type === "textarea"),
+          null,
+        );
+        assert.equal(globalThis.document.activeElement, chatHeading);
+        assert.equal(chatHeading.isConnected, true);
+
+        const retryBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Thử lại",
+        );
+        assert.ok(retryBtn);
+        retryBtn.focus();
+        retryBtn.props.onClick();
+        await view.flush();
+        await view.waitFor(() => lanDeferred.length === 1);
+        lanDeferred.shift()({
+          response: { ok: true, status: 200 },
+          data: {
+            staff_user_id: "u-lan",
+            items: [],
+            has_more: false,
+            next_before: null,
+          },
+        });
+        await view.waitFor(() =>
+          Boolean(view.find((n) => n.type === "textarea")),
+        );
+        const textareaAfterRetry = view.find((n) => n.type === "textarea");
+        assert.ok(textareaAfterRetry);
+        assert.notEqual(
+          globalThis.document.activeElement,
+          textareaAfterRetry,
+          "pending composer focus must be cleared after 404",
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Pre-close ready branch: listMessages(u-lan) already ready before onCloseAutoFocus -> focus enters composer, not opener.
+    {
+      const { view } = makeScenario({
+        threads: [],
+        users: [lanUser],
+        initialSelectedThreadId: "u-lan",
+        deferLan: false,
+      });
+      try {
+        await view.waitFor(() =>
+          Boolean(view.find((n) => n.type === "textarea")),
+        );
+        const opener = view.find(
+          (n) => n.type === "button" && n.text().includes("Nhắn cho nhân viên"),
+        );
+        assert.ok(opener);
+        opener.offsetParent = {};
+        opener.focus();
+        opener.props.onClick();
+        await view.flush();
+
+        await view.waitFor(() =>
+          Boolean(
+            view.find(
+              (n) =>
+                n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+            ),
+          ),
+        );
+        const lanButton = view.find(
+          (n) => n.type === "button" && n.text().includes("Nguyễn Minh Lan"),
+        );
+        assert.ok(lanButton);
+        lanButton.focus();
+        lanButton.props.onClick();
+        await view.flush();
+
+        const textarea = view.find((n) => n.type === "textarea");
+        assert.ok(textarea);
+        assert.equal(
+          globalThis.document.activeElement,
+          textarea,
+          "focus must land in composer when thread is already ready before onCloseAutoFocus",
+        );
+        assert.notEqual(globalThis.document.activeElement, opener);
+      } finally {
+        view.unmount();
+      }
     }
   });
 });

@@ -9,11 +9,14 @@ import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from uuid import uuid4
 
 import pytest
 from cv_api import rubric_assist
+from cv_api.authentication import Authentication
+from cv_foundation.database import PersistenceError
+from cv_foundation.rubric_assist_contracts import RubricAssistError
 from cv_foundation.rubric_contracts import DEFAULT_ENGINE, DEFAULT_POLICY
 from cv_worker.local_ai.supervisor import ModelRole
 from network_fixture import network_workspace
@@ -463,3 +466,87 @@ def test_too_many_sources_are_refused_with_the_rubric_limit_error(ai: AiCase) ->
 
     accepted = checked(ask(r, sources=sources[:limit]), 202)
     assert finished(r, accepted["draft_id"])["state"] == "completed"
+
+
+def test_position_errors_conform_to_rubric_assist_error_contract(
+    ai: AiCase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = ai.r
+    p = r.position
+    client = r.workspace.client
+    body = {"jd_id": p["jd_id"], "requirement": "Python.", "source_ids": []}
+    draft_url = f"{drafts(r)}/{uuid4()}"
+
+    def assert_error(response: Any, status: int, code: str) -> None:
+        assert response.status_code == status, (response.status_code, response.text)
+        assert response.headers.get("cache-control") == "no-store"
+        payload = response.json()
+        assert not ({"field", "action", "errors"} & payload.keys())
+        parsed = RubricAssistError.model_validate(payload)
+        assert parsed.code == code
+        assert parsed.message
+
+    # 1. Logged-out or invalid Bearer token (401).
+    revoked_session = r.workspace.login()
+    revoked_headers = {"Authorization": f"Bearer {revoked_session['token']}"}
+    checked(client.post("/auth/v1/logout", headers=revoked_headers))
+    before = snapshot(r)
+    for bad_headers in (revoked_headers, {"Authorization": "Bearer synthetic-invalid-token"}):
+        assert_error(client.post(drafts(r), headers=bad_headers, json=body), 401, "AUTH_DENIED")
+        assert_error(client.get(draft_url, headers=bad_headers), 401, "AUTH_DENIED")
+
+    # 2. Account lacking position.write (403).
+    def deny_write(_tx: Any) -> NoReturn:
+        raise PersistenceError("ACCESS_DENIED")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rubric_assist.RubricAssist, "_writer", staticmethod(deny_write))
+        assert_error(
+            client.post(drafts(r), headers=r.recruiter.headers(), json=body),
+            403,
+            "POSITION_ACCESS_DENIED",
+        )
+        assert_error(
+            client.get(draft_url, headers=r.recruiter.headers()),
+            403,
+            "POSITION_ACCESS_DENIED",
+        )
+
+    # 3. Missing position_id on POST/GET and missing company_id on GET (404).
+    missing_position = f"/staff/v1/companies/{p['company_id']}/positions/{uuid4()}/rubric-drafts"
+    missing_company = f"/staff/v1/companies/{uuid4()}/positions/{p['position_id']}/rubric-drafts"
+    assert_error(
+        client.post(missing_position, headers=r.recruiter.headers(), json=body),
+        404,
+        "POSITION_NOT_FOUND",
+    )
+    assert_error(
+        client.get(f"{missing_position}/{uuid4()}", headers=r.recruiter.headers()),
+        404,
+        "POSITION_NOT_FOUND",
+    )
+    assert_error(
+        client.get(f"{missing_company}/{uuid4()}", headers=r.recruiter.headers()),
+        404,
+        "POSITION_PARENT_NOT_FOUND",
+    )
+
+    # 4. Simulated DATABASE_UNAVAILABLE (503).
+    def unavailable_staff(*_args: Any, **_kwargs: Any) -> NoReturn:
+        raise PersistenceError("DATABASE_UNAVAILABLE")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Authentication, "staff", unavailable_staff)
+        assert_error(
+            client.post(drafts(r), headers=r.recruiter.headers(), json=body),
+            503,
+            "DATABASE_UNAVAILABLE",
+        )
+        assert_error(
+            client.get(draft_url, headers=r.recruiter.headers()),
+            503,
+            "DATABASE_UNAVAILABLE",
+        )
+
+    assert ai.stub.tasks == []
+    assert snapshot(r) == before

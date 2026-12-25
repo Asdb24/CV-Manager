@@ -13,6 +13,8 @@ The assistant needs `position.write`, the permission that guards rubric_write_v2
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -50,7 +52,7 @@ from cv_worker.local_ai.supervisor import INTERRUPTED, LocalAIError, ModelClient
 from pydantic import ValidationError
 
 from cv_api.ai_assessments import RUNNER_STOPPED, TASK_BUSY, AiJobRunner, ModelTask
-from cv_api.positions import Positions
+from cv_api.positions import PositionError, Positions
 
 DISABLED = "RUBRIC_ASSIST_DISABLED"
 PROMPT_MISMATCH = "RUBRIC_ASSIST_PROMPT_MISMATCH"
@@ -141,6 +143,14 @@ class RubricAssist:
         self.readiness = readiness
         self.runner = runner
 
+    @contextmanager
+    def _transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+        try:
+            with self.positions.transaction(proof) as context:
+                yield context
+        except PositionError as exc:
+            raise RubricAssistRefusal(exc.record.code, exc.status, exc.record.message) from None
+
     @staticmethod
     def _writer(tx: Transaction) -> UUID:
         """The caller, who must be allowed to write rubrics (position.write)."""
@@ -178,7 +188,7 @@ class RubricAssist:
     ) -> RubricDraftAccepted:
         conf = self.settings.rubric_assistant
         requirement = body.requirement.strip()
-        with self.positions.transaction(proof) as (tx, tenant):
+        with self._transaction(proof) as (tx, tenant):
             owner = self._writer(tx)
             title = self._active_title(tx, tenant, company, position)
             jd = tx.execute(
@@ -324,7 +334,7 @@ class RubricAssist:
         return work
 
     def state(self, proof: str, company: UUID, position: UUID, draft: UUID) -> RubricDraftState:
-        with self.positions.transaction(proof) as (tx, tenant):
+        with self._transaction(proof) as (tx, tenant):
             owner = self._writer(tx)
             self._scoped(tx, tenant, company, position)
         known = self.runner.task_state(draft, owner) if self.runner is not None else None
