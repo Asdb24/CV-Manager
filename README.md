@@ -428,11 +428,11 @@ Chạy từ mã nguồn: xem [docs/process/DEVELOPMENT.md](docs/process/DEVELOPM
 - Không tự lấy lại được mật khẩu đã quên: cần một quản trị viên khác đặt lại. Nếu chỉ có một quản
   trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng.
 - Tối đa 100 tài khoản, tính cả tài khoản đã vô hiệu hóa. Không xóa được tài khoản, vị trí hay
-  phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới. Doanh nghiệp chỉ xóa được khi chưa từng
-  có vị trí nào.
+  phiên bản bộ tiêu chí; chỉ lưu trữ hoặc tạo phiên bản mới. Chỉ quản trị viên xóa được công ty (kèm
+  mọi vị trí của công ty đó) và ứng viên.
 - Chưa có phân công hồ sơ cho nhân viên. Hồ sơ ứng viên đã có CV thì không sửa được.
 - Tệp CSV đã xuất giữ tên thật và không bị xóa khi xóa ứng viên.
-- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch. Nâng cấp từ bản 0.1.0 và cập nhật
+- Chưa có bản portable. Chưa kiểm thử trên một máy Windows sạch. Nâng cấp từ bản 0.1.0, 0.1.1 và cập nhật
   trong ứng dụng được thử tự động trên máy ảo của GitHub, không phải trên máy của người dùng thật.
 - Theo quyết định ngày 20/12/2026, dự án ngừng thêm tính năng để ổn định sản phẩm. Các phần tạm
   dừng (giao lô CV cho nhân viên, thư mục `apps/web`) và các ngoại lệ (màn thêm AI lần đầu, giao

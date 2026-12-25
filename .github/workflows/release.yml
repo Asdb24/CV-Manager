@@ -189,7 +189,7 @@ jobs:
           if (Test-Path "$target\agency-cv-shell.exe") { throw 'UNINSTALL_INCOMPLETE' }
           if (-not (Test-Path "$data\pg\PG_VERSION")) { throw 'DATA_REMOVED_BY_UNINSTALL' }
           'INSTALLER_CHECKED'
-      - name: Upgrade the published 0.1.0, then update from inside the application
+      - name: Upgrade each published version, then update from inside the application
         run: |
           $ErrorActionPreference = 'Stop'
           # The same application, but older, and looking for updates on this runner.
@@ -208,8 +208,10 @@ jobs:
           node ../../node_modules/@tauri-apps/cli/tauri.js build --no-bundle --config src-tauri/tauri.release.conf.json --config $config
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
-          pwsh -NoProfile -File tests/installer-upgrade.ps1 -Installer $env:CV_INSTALLER -Payload $env:CV_STANDALONE_PAYLOAD -OlderShell apps/desktop/src-tauri/target/release/agency-cv-shell.exe -PublicKey $public
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($from in '0.1.0', '0.1.1') {
+            pwsh -NoProfile -File tests/installer-upgrade.ps1 -From $from -Installer $env:CV_INSTALLER -Payload $env:CV_STANDALONE_PAYLOAD -OlderShell apps/desktop/src-tauri/target/release/agency-cv-shell.exe -PublicKey $public
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Install where the product name has no short form
         run: |
           $ErrorActionPreference = 'Stop'
