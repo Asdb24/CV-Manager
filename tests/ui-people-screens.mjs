@@ -5937,7 +5937,7 @@ test("Lỗi 12: candidate create dialog stays retryable after 503 with Kiểm tr
       dialog(),
       (n) =>
         n.type === "textarea" &&
-        n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        n.props["aria-label"] === "Ghi rõ thêm về nguồn",
     ).props.onChange({ target: { value: "Ứng viên gửi qua email" } });
     await view.flush();
     const boxCount = findAllIn(

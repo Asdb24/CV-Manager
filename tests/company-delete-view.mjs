@@ -226,21 +226,22 @@ test("leaving checkbox starts unchecked, updates kept-people line, and unchecked
         ),
     );
 
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await view.waitFor(() =>
       view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
     );
-    assert.equal(
-      calls.filter((c) => c.apiPath.includes("/erasure")).length,
-      0,
-    );
+    assert.equal(calls.filter((c) => c.apiPath.includes("/erasure")).length, 0);
     const deleteCalls = calls.filter((c) => c.apiPath.endsWith("/delete"));
     assert.equal(deleteCalls.length, 1);
     assert.deepEqual(deleteCalls[0].options.body, {
@@ -305,13 +306,17 @@ test("checked leaving deletes people first in order and still deletes company wh
   try {
     await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
     view.find((n) => n.props.role === "checkbox").props.onClick();
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await view.waitFor(() =>
       view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
@@ -384,13 +389,17 @@ test("503 on second leaving person blocks company delete; resume retries c2 only
   try {
     await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
     view.find((n) => n.props.role === "checkbox").props.onClick();
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await view.waitFor(() =>
       view.text().includes("Chưa xóa công ty nào vì chưa xóa hết ứng viên."),
@@ -460,13 +469,17 @@ test("stopping during the last leaving person halts before company delete until 
   try {
     await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
     view.find((n) => n.props.role === "checkbox").props.onClick();
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await c2Arrived;
     await view.flush();
@@ -540,7 +553,10 @@ test("on resume, a person absent from fresh preview is never erased: GET 200 mar
             failC2 = false;
             return {
               response: { ok: false, status: 503 },
-              error: { code: "DATABASE_UNAVAILABLE", message: "Tạm gián đoạn." },
+              error: {
+                code: "DATABASE_UNAVAILABLE",
+                message: "Tạm gián đoạn.",
+              },
             };
           }
           return {
@@ -567,13 +583,17 @@ test("on resume, a person absent from fresh preview is never erased: GET 200 mar
     try {
       await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
       view.find((n) => n.props.role === "checkbox").props.onClick();
-      view.find((n) => n.type === "input").props.onChange({
-        target: { value: "XÓA" },
-      });
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({
+          target: { value: "XÓA" },
+        });
       await view.flush();
-      view.find((n) => n.type === "form").props.onSubmit({
-        preventDefault() {},
-      });
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({
+          preventDefault() {},
+        });
 
       await view.waitFor(() => findButton(view, "Tiếp tục xóa") !== null);
       assert.deepEqual(erasures, [c1, c2]);
@@ -635,13 +655,17 @@ test("changed preview on confirm refreshes numbers, clears XÓA, and sends no de
   });
   try {
     await view.waitFor(() => view.text().includes("5 hồ sơ ứng tuyển"));
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await view.waitFor(() =>
       view
@@ -724,13 +748,17 @@ test("multi-company delete continues past 409 COMPANY_CONTENTS_CHANGED and sends
   try {
     await view.waitFor(() => findButton(view, "Xóa 3 công ty") !== null);
     assert.deepEqual(previewBodies, [["comp-1", "comp-2", "comp-3"]]);
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
 
     await view.waitFor(() =>
       view.text().includes("Đã xóa vĩnh viễn 2 công ty."),
@@ -798,17 +826,21 @@ test("running CV intake disables company delete until the queue finishes", async
   });
   try {
     await view.waitFor(() => view.text().includes(INTAKE_RUNNING_NOTICE));
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await view.flush();
 
     const submitBtn = findButton(view, "Xóa công ty");
     assert.ok(submitBtn);
     assert.equal(submitBtn.props.disabled, true);
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await view.flush();
     assert.deepEqual(deleteCalls, []);
 

@@ -2,14 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTsxModule } from "./helpers/react-harness.mjs";
 
-const {
-  DELETE_FAILED,
-  advance,
-  deletedIds,
-  finished,
-  newRun,
-  outcomeOf,
-} = loadTsxModule("apps/desktop/src/deletion/run.ts");
+const { DELETE_FAILED, advance, deletedIds, finished, newRun, outcomeOf } =
+  loadTsxModule("apps/desktop/src/deletion/run.ts");
 const { removeCandidate } = loadTsxModule(
   "apps/desktop/src/candidates/erasure-model.ts",
 );

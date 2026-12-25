@@ -1400,13 +1400,17 @@ await withDeleteWorkspace(
       findButton(view, "Xóa 1 công ty").props.onClick();
       await view.waitFor(() => view.find((n) => n.type === "input") !== null);
 
-      view.find((n) => n.type === "input").props.onChange({
-        target: { value: "XÓA" },
-      });
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({
+          target: { value: "XÓA" },
+        });
       await view.flush();
-      view.find((n) => n.type === "form").props.onSubmit({
-        preventDefault() {},
-      });
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({
+          preventDefault() {},
+        });
       await deleteArrived;
       await view.flush();
 

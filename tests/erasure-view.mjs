@@ -268,15 +268,19 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
     const submitBtn = () => findButton(view, "Xóa 2 ứng viên");
     assert.equal(submitBtn()?.props.disabled, true);
 
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "xóa" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "xóa" },
+      });
     await view.flush();
     assert.equal(submitBtn()?.props.disabled, false);
 
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await firstArrived;
     await view.flush();
 
@@ -303,7 +307,9 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
     ]);
     assert.ok(view.text().includes("1 ứng viên chưa xóa được:"));
     assert.ok(
-      view.text().includes("Trần Thị B: Chính sách xóa không cho phép lúc này."),
+      view
+        .text()
+        .includes("Trần Thị B: Chính sách xóa không cho phép lúc này."),
     );
     assert.ok(
       view
@@ -341,13 +347,17 @@ test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 C
     },
   });
   try {
-    notFoundView.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    notFoundView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await notFoundView.flush();
-    notFoundView.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    notFoundView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await notFoundView.waitFor(() =>
       notFoundView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
     );
@@ -391,13 +401,17 @@ test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 C
     },
   });
   try {
-    conflictView.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    conflictView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await conflictView.flush();
-    conflictView.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    conflictView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await conflictView.waitFor(() =>
       conflictView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
     );
