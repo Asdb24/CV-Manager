@@ -22,6 +22,7 @@ from cv_api.documents import DocumentError, DocumentReceipt, Documents, PdfPage,
 from cv_api.errors import (
     DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
     IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
     STATUS_MESSAGES,
 )
 from cv_api.pdf_validation import validate_pdf
@@ -38,10 +39,14 @@ class PdfReservation(ClosedModel):
     content_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
     allow_duplicate: bool = Field(default=False, strict=True)
 
+    @field_validator("file_name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: object) -> object:
+        return unicodedata.normalize("NFC", value) if isinstance(value, str) else value
+
     @field_validator("file_name")
     @classmethod
     def validate_name(cls, name: str) -> str:
-        name = unicodedata.normalize("NFC", name)
         if name != name.strip() or any(
             char in "/\\" or unicodedata.category(char).startswith("C") for char in name
         ):
@@ -115,6 +120,7 @@ _ERRORS = {
     ),
     "FACT_NOTE_REQUIRED": (422, "Nhập ghi chú khi đổi quyết định đã có."),
     "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE),
 }
 
 

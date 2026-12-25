@@ -1,10 +1,11 @@
 """Private application and operational restoration contracts."""
 
+import unicodedata
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BeforeValidator, Field, StrictStr
+from pydantic import AfterValidator, BeforeValidator, Field, StrictStr
 
 from cv_foundation.settings import ClosedModel
 
@@ -32,10 +33,22 @@ class ApplicationCreate(ClosedModel):
     position_id: UUID
 
 
+def _stage_reason(value: str) -> str:
+    # Keep control characters intact so Applications._move refuses control-only input
+    # before trimming whitespace; keep "" distinct from None so SQL preserves
+    # STAGE_REASON_REQUIRED versus APPLICATION_INPUT_INVALID.
+    if any(unicodedata.category(character) in {"Cc", "Cf", "Cs"} for character in value):
+        return unicodedata.normalize("NFC", value)
+    return unicodedata.normalize("NFC", value).strip()
+
+
+StageReason = Annotated[StrictStr, AfterValidator(_stage_reason)]
+
+
 class ApplicationMove(ClosedModel):
     expected_revision: Revision
     target_stage: ApplicationStage
-    reason: StrictStr | None = None
+    reason: StageReason | None = None
 
 
 class ApplicationQuery(ApplicationRead):

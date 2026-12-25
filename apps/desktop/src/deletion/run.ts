@@ -69,8 +69,7 @@ export function outcomeOf(
   if (
     outcomeUnknown(failure.status) ||
     failure.status === 401 ||
-    failure.status === 403 ||
-    failure.code === "RETRY_TRANSACTION"
+    failure.status === 403
   )
     return { kind: "interrupted", reason: failure.message };
   if (kind === "candidate") {

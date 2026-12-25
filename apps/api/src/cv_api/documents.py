@@ -88,6 +88,7 @@ _DB_ERRORS = {
     "FACT_REVISION_CONFLICT": "FACT_REVISION_CONFLICT",
     "FACT_NOTE_REQUIRED": "FACT_NOTE_REQUIRED",
     "IDEMPOTENCY_CONFLICT": "IDEMPOTENCY_CONFLICT",
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": "ROLE_COMMAND_RECONCILIATION_REQUIRED",
 }
 # Codes outside _DB_ERRORS, by HTTP class. A conflict or serialization failure keeps
 # the existing "reload the document state" outcome; an unknown outcome is retryable.

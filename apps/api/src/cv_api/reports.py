@@ -26,11 +26,14 @@ from cv_foundation.settings import Resources
 
 from cv_api.authentication import Authentication
 from cv_api.errors import (
+    APPLICATION_ACCESS_DENIED,
     DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
     STATUS_MESSAGES,
     classify,
+    refusal_code,
     session_lost,
 )
+from cv_api.time_limits import allow_large_operation
 
 # One CSV holds at most this many rows; a larger selection must be narrowed by filter.
 EXPORT_MAX_ROWS = 5000
@@ -55,6 +58,7 @@ REPORT_ERRORS: dict[str, tuple[int, str, str | None]] = {
         f"Báo cáo vượt {EXPORT_MAX_ROWS} hồ sơ. Chọn công ty hoặc vị trí để thu hẹp.",
         None,
     ),
+    "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
 }
 
 
@@ -85,7 +89,9 @@ class Reports:
         except PersistenceError as error:
             if session_lost(error):
                 raise ReportError("AUTH_DENIED", 401, STATUS_MESSAGES[401]) from None
-            code = str(error)
+            code = refusal_code(error)
+            if code == "CANDIDATE_ACCESS_DENIED":
+                code = "APPLICATION_ACCESS_DENIED"
             if code in REPORT_ERRORS:
                 raise fail(code) from None
             status, public = classify(error)
@@ -139,6 +145,7 @@ class Reports:
     def csv(self, proof: str, query: ReportCsvQuery) -> bytes:
         """The whole selection in one transaction; nothing is written to disk."""
         with self.transaction(proof) as tx:
+            allow_large_operation(tx)
             summary = self._summary(tx, query)
             value = self.value(
                 tx,

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, model_validator
+from pydantic import AfterValidator, Field, StrictBool, StrictInt, model_validator
 
 from cv_foundation.ai_proposal_contracts import AiJob, AiProposal, AiState
 from cv_foundation.rubric_contracts import (
@@ -30,6 +31,13 @@ EXPERIENCE_KINDS = ("quantity", "work_period", "job_text")
 # Maximum reviewed CV facts a single criterion rating may cite.
 EVIDENCE_PER_CRITERION_MAX = 20
 EvidenceIds = Annotated[list[UUID], Field(max_length=EVIDENCE_PER_CRITERION_MAX)]
+
+
+def _nfc_text(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
+NfcText = Annotated[str, AfterValidator(_nfc_text)]
 
 
 class EvidencePolicy(ClosedModel):
@@ -65,7 +73,7 @@ class RatingInput(ClosedModel):
     evidence: EvidenceIds = Field(default_factory=list)
     # Why the rater left the AI level. Required exactly when a proposal is given and this
     # level differs from it; the database derives the rating's source and enforces this.
-    override_reason: str | None = None
+    override_reason: NfcText | None = None
 
     @model_validator(mode="after")
     def _cited_means_confirmed(self) -> RatingInput:
@@ -81,7 +89,7 @@ class AssessmentWrite(ClosedModel):
     expected_revision: Annotated[StrictInt, Field(ge=0, le=2**31 - 2)]
     ratings: Annotated[list[RatingInput], Field(min_length=1, max_length=64)]
     # Required when expected_revision > 0; its length limit comes from configuration.
-    reason: str | None = None
+    reason: NfcText | None = None
     # The AI proposal the rater scored against, if any; it decides each rating's source.
     ai_proposal_id: UUID | None = None
 

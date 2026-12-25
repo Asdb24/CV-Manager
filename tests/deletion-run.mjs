@@ -187,7 +187,7 @@ test("advance turns a thrown Error from remove into an interruption", async () =
   assert.equal(result.interruption, DELETE_FAILED);
 });
 
-test("outcomeOf classifies 404, transient/auth errors, RETRY_TRANSACTION, candidate codes and company 409s", () => {
+test("outcomeOf classifies 404, transient/auth errors, candidate codes and company 409s", () => {
   assert.deepEqual(
     outcomeOf(
       { status: 404, code: "CANDIDATE_NOT_FOUND", message: "Không thấy" },
@@ -214,20 +214,6 @@ test("outcomeOf classifies 404, transient/auth errors, RETRY_TRANSACTION, candid
       `company ${String(status)}`,
     );
   }
-  assert.deepEqual(
-    outcomeOf(
-      { status: 409, code: "RETRY_TRANSACTION", message: "Xung đột khóa" },
-      "candidate",
-    ),
-    { kind: "interrupted", reason: "Xung đột khóa" },
-  );
-  assert.deepEqual(
-    outcomeOf(
-      { status: 409, code: "RETRY_TRANSACTION", message: "Xung đột khóa" },
-      "company",
-    ),
-    { kind: "interrupted", reason: "Xung đột khóa" },
-  );
   assert.deepEqual(
     outcomeOf(
       {
@@ -317,7 +303,7 @@ test("removeCandidate classifies RETRY_TRANSACTION, SCOPE_DENIED, ERASURE_POLICY
   assert.deepEqual(
     await removeCandidate(
       fakeSession({
-        response: { ok: false, status: 409 },
+        response: { ok: false, status: 503 },
         error: { code: "RETRY_TRANSACTION", message: "Thử lại giao dịch." },
       }),
       target,
@@ -362,7 +348,7 @@ test("removeCandidate classifies RETRY_TRANSACTION, SCOPE_DENIED, ERASURE_POLICY
   );
 });
 
-test("deleteOneCompany preserves RetryKey on 409 RETRY_TRANSACTION and resends the same Idempotency-Key", async () => {
+test("deleteOneCompany preserves RetryKey on 503 RETRY_TRANSACTION and resends the same Idempotency-Key", async () => {
   const keys = [];
   let attempt = 0;
   const fakeRepo = {
@@ -370,7 +356,7 @@ test("deleteOneCompany preserves RetryKey on 409 RETRY_TRANSACTION and resends t
       keys.push(key);
       attempt += 1;
       if (attempt === 1) {
-        throw new CompanyRequestError(409, {
+        throw new CompanyRequestError(503, {
           code: "RETRY_TRANSACTION",
           message: "Xung đột giao dịch, thử lại.",
           field: null,

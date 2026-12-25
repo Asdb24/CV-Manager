@@ -55,6 +55,7 @@ from cv_foundation.database import PersistenceError
         (PersistenceError("TRANSACTION_STATEMENT_DENIED"), (500, "INTERNAL_ERROR")),
         (PersistenceError("COMPANY_CONFIGURATION_INVALID"), (500, "INTERNAL_ERROR")),
         (PersistenceError("DATABASE_MIGRATIONS_REQUIRED"), (503, "DATABASE_MIGRATIONS_REQUIRED")),
+        (PersistenceError("RETRY_TRANSACTION"), (503, "RETRY_TRANSACTION")),
         (PersistenceError("REVISION_CONFLICT"), (409, "REVISION_CONFLICT")),
         # 0062: staff password reset and sessions.
         (PersistenceError("STAFF_INPUT_INVALID"), (422, "STAFF_INPUT_INVALID")),
@@ -236,6 +237,7 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
     from cv_api.fairness import ERRORS as FAIRNESS_ERRORS
     from cv_api.integrity import ERRORS as INTEGRITY_ERRORS
     from cv_api.integrity import IntegrityError, IntegritySignals
+    from cv_api.reports import REPORT_ERRORS, ReportError, Reports
     from cv_api.screening import SCREENING_ERRORS, Screening, ScreeningError
 
     assert ASSESSMENT_ERRORS["SCREENING_NOT_FOUND"] == (*SCREENING_NOT_FOUND, None)
@@ -243,6 +245,7 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
     assert ASSESSMENT_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
     assert SCREENING_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
     assert APPLICATION_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
+    assert REPORT_ERRORS["APPLICATION_ACCESS_DENIED"] == (*APPLICATION_ACCESS_DENIED, None)
     assert INTEGRITY_ERRORS["APPLICATION_ACCESS_DENIED"] == APPLICATION_ACCESS_DENIED
     assert FAIRNESS_ERRORS["APPLICATION_ACCESS_DENIED"] == APPLICATION_ACCESS_DENIED
     assert ASSESSMENT_ERRORS["APPLICATION_LIFECYCLE_CONFLICT"] == (
@@ -328,6 +331,26 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
             app_err.value.record.message,
         ) == (403, expected_code, expected_message)
 
+        with pytest.raises(ReportError) as report_err:
+            with Reports(auth, resources).transaction("synthetic-token"):
+                pass
+        assert (
+            report_err.value.status,
+            report_err.value.record.code,
+            report_err.value.record.message,
+        ) == (403, expected_code, expected_message)
+
+    with pytest.raises(ReportError) as report_candidate_err:
+        with Reports(
+            failing_auth(PersistenceError("CANDIDATE_ACCESS_DENIED")), resources
+        ).transaction("synthetic-token"):
+            pass
+    assert (
+        report_candidate_err.value.status,
+        report_candidate_err.value.record.code,
+        report_candidate_err.value.record.message,
+    ) == (403, "APPLICATION_ACCESS_DENIED", APPLICATION_ACCESS_DENIED[1])
+
 
 def test_candidate_retry_transaction_maps_to_retryable_503() -> None:
     from cv_api.candidates import persistence_error as candidate_persistence_error
@@ -344,6 +367,127 @@ def test_candidate_retry_transaction_maps_to_retryable_503() -> None:
     assert mapped_write.record.code == "RETRY_TRANSACTION"
     assert mapped_write.record.action == "retry_same_command"
     assert mapped_write.record.message == UNKNOWN_OUTCOME_MESSAGE
+
+
+def test_retry_transaction_maps_to_retryable_503_across_domains() -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from typing import Any
+
+    from cv_api import (
+        applications,
+        assessments,
+        companies,
+        documents,
+        errors,
+        pdf_routes,
+        positions,
+        reports,
+        screening,
+    )
+
+    err = PersistenceError("RETRY_TRANSACTION")
+    company_write = companies.persistence_error(err, writing=True)
+    assert (
+        company_write.status,
+        company_write.record.code,
+        company_write.record.message,
+        company_write.record.action,
+    ) == (503, "RETRY_TRANSACTION", errors.UNKNOWN_OUTCOME_MESSAGE, "retry_same_key")
+
+    position_write = positions.persistence_error(err, writing=True)
+    assert (
+        position_write.status,
+        position_write.record.code,
+        position_write.record.message,
+    ) == (503, "RETRY_TRANSACTION", errors.UNKNOWN_OUTCOME_MESSAGE)
+
+    assessment_write = assessments.persistence_error(err, writing=True)
+    assert (
+        assessment_write.status,
+        assessment_write.record["code"],
+        assessment_write.record["message"],
+    ) == (503, "RETRY_TRANSACTION", errors.UNKNOWN_OUTCOME_MESSAGE)
+
+    @contextmanager
+    def deadlocking_staff(_proof: str) -> Iterator[Any]:
+        raise err
+        yield  # pragma: no cover
+
+    auth: Any = SimpleNamespace(staff=deadlocking_staff)
+    resources: Any = SimpleNamespace(
+        max_pdf_pages=100,
+        max_text_characters=100_000,
+        application_page_size=25,
+        application_max_page_size=100,
+        application_reason_characters=500,
+    )
+
+    with pytest.raises(applications.ApplicationError) as app_err:
+        with applications.Applications(auth, resources).transaction("tok", writing=True):
+            pass
+    assert (
+        app_err.value.status,
+        app_err.value.record.code,
+        app_err.value.record.message,
+    ) == (503, "RETRY_TRANSACTION", errors.UNKNOWN_OUTCOME_MESSAGE)
+
+    with pytest.raises(screening.ScreeningError) as scr_err:
+        with screening.Screening(auth, resources).transaction("tok", writing=True):
+            pass
+    assert (
+        scr_err.value.status,
+        scr_err.value.record.code,
+        scr_err.value.record.message,
+    ) == (503, "RETRY_TRANSACTION", errors.UNKNOWN_OUTCOME_MESSAGE)
+
+    with pytest.raises(reports.ReportError) as rep_err:
+        with reports.Reports(auth, resources).transaction("tok"):
+            pass
+    assert (
+        rep_err.value.status,
+        rep_err.value.record.code,
+        rep_err.value.record.message,
+    ) == (503, "RETRY_TRANSACTION", errors.STATUS_MESSAGES[503])
+
+    stub_files: Any = SimpleNamespace(root_binding=lambda: "0" * 64)
+    stub_policy: Any = SimpleNamespace()
+    docs = documents.Documents(auth, stub_files, stub_policy, max_bytes=1024, realm="local")
+    docs._root_registered = True
+    with pytest.raises(documents.DocumentError) as doc_err:
+        with docs._staff("tok"):
+            pass
+    assert str(doc_err.value) == "DATABASE_UNAVAILABLE"
+    assert pdf_routes._ERRORS["DATABASE_UNAVAILABLE"][0] == 503
+
+
+def test_documents_maps_role_command_reconciliation_required_to_409() -> None:
+    from collections.abc import Iterator
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from typing import Any
+
+    from cv_api import documents, errors, pdf_routes
+
+    @contextmanager
+    def reconciling_staff(_proof: str) -> Iterator[Any]:
+        raise PersistenceError("ROLE_COMMAND_RECONCILIATION_REQUIRED")
+        yield  # pragma: no cover
+
+    auth: Any = SimpleNamespace(staff=reconciling_staff)
+    stub_files: Any = SimpleNamespace(root_binding=lambda: "0" * 64)
+    stub_policy: Any = SimpleNamespace()
+    docs = documents.Documents(auth, stub_files, stub_policy, max_bytes=1024, realm="local")
+    docs._root_registered = True
+    with pytest.raises(documents.DocumentError) as doc_err:
+        with docs._staff("tok"):
+            pass
+    assert str(doc_err.value) == "ROLE_COMMAND_RECONCILIATION_REQUIRED"
+    assert pdf_routes._ERRORS["ROLE_COMMAND_RECONCILIATION_REQUIRED"] == (
+        409,
+        errors.ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    )
 
 
 def test_n2_plain_language_shared_messages_and_terminology() -> None:
