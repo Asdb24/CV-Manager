@@ -8,7 +8,8 @@ END $$;
 GRANT CREATE ON SCHEMA cv TO cv_guard;
 SET ROLE cv_guard;
 
-DROP FUNCTION cv.company_delete_v2(uuid,integer,integer,integer,uuid),
+DROP FUNCTION cv.candidate_only_in_companies_v1(uuid,uuid[]),
+ cv.company_delete_v2(uuid,integer,integer,integer,uuid),
  cv.company_delete_preview_v1(uuid[]);
 
 CREATE FUNCTION cv.company_delete_v1(target uuid,expected integer,key uuid) RETURNS jsonb

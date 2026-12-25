@@ -36,6 +36,6 @@ def router(service: Erasure) -> APIRouter:
         operation_id="eraseCandidate",
     )
     def erase(candidate_id: UUID, body: CandidateErase, token: StaffProof) -> ErasureReceipt:
-        return service.erase(token, candidate_id, body.expected_revision)
+        return service.erase(token, candidate_id, body.expected_revision, body.only_in_companies)
 
     return api

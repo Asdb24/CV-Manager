@@ -132,6 +132,7 @@ def _safe_error(error: psycopg.Error) -> PersistenceError:
         "P1952": "FAIRNESS_SOURCE_CHANGED",
         "P1961": "ERASURE_INPUT_INVALID",
         "P1962": "ERASURE_POLICY_REQUIRED",
+        "P1963": "CANDIDATE_APPLIED_ELSEWHERE",
         "P1971": "SUPPORT_INPUT_INVALID",
         "P1972": "SUPPORT_THREAD_NOT_FOUND",
         "P1973": "SUPPORT_MESSAGE_NOT_FOUND",

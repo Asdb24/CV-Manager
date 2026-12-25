@@ -90,25 +90,39 @@ export async function eraseCandidate(
   session: MemorySessionState,
   candidateId: string,
   expectedRevision: number,
+  onlyInCompanies?: readonly string[],
 ): Promise<ErasureReceipt> {
   const result = await session
     .client()
     .POST("/staff/v1/candidates/{candidate_id}/erasure", {
       params: { path: { candidate_id: candidateId } },
-      body: { expected_revision: expectedRevision },
+      body: {
+        expected_revision: expectedRevision,
+        ...(onlyInCompanies && { only_in_companies: [...onlyInCompanies] }),
+      },
     });
   if (result.data !== undefined && result.response.ok) return result.data;
   throw refusal(result.response.status, result.error);
 }
 
+/**
+ * Erases one candidate. Given `onlyInCompanies`, the companies being deleted, the server keeps
+ * the candidate when they applied to any other company.
+ */
 export async function removeCandidate(
   session: MemorySessionState,
   target: DeleteTarget,
+  onlyInCompanies?: readonly string[],
 ): Promise<DeleteOutcome> {
   if (target.revision === undefined)
     return { kind: "interrupted", reason: DELETE_FAILED };
   try {
-    const receipt = await eraseCandidate(session, target.id, target.revision);
+    const receipt = await eraseCandidate(
+      session,
+      target.id,
+      target.revision,
+      onlyInCompanies,
+    );
     return { kind: "deleted", filesPending: !receipt.complete };
   } catch (error) {
     if (error instanceof ErasureRequestError) {

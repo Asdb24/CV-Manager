@@ -9,7 +9,6 @@ import {
 const h = HarnessReact.createElement;
 
 const {
-  CANDIDATE_JOINED_OTHER_COMPANY,
   INTAKE_RUNNING_NOTICE,
   companyTarget,
   keptPeopleLine,
@@ -265,7 +264,7 @@ test("leaving checkbox starts unchecked, updates kept-people line, and unchecked
   }
 });
 
-test("checked leaving deletes people first in order and still deletes company when one person is kept by policy", async () => {
+test("checked leaving deletes people first in order and still deletes company when the server keeps one person", async () => {
   const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
   const preview = makePreview();
@@ -280,12 +279,13 @@ test("checked leaving deletes people first in order and still deletes company wh
       if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
         const id = options.params.path.candidate_id;
         order.push(`erasure:${id}:${String(options.body.expected_revision)}`);
+        assert.deepEqual(options.body.only_in_companies, ["comp-1"]);
         if (id === c1) {
           return {
             response: { ok: false, status: 409 },
             error: {
-              code: "ERASURE_POLICY_REQUIRED",
-              message: "Chính sách xóa không cho phép.",
+              code: "CANDIDATE_APPLIED_ELSEWHERE",
+              message: "Vừa có hồ sơ ở công ty khác.",
             },
           };
         }
@@ -336,7 +336,7 @@ test("checked leaving deletes people first in order and still deletes company wh
       "delete:comp-1",
     ]);
     assert.ok(view.text().includes(shortCandidateId(c1)));
-    assert.ok(view.text().includes("Chính sách xóa không cho phép."));
+    assert.ok(view.text().includes("Vừa có hồ sơ ở công ty khác."));
   } finally {
     view.unmount();
   }
@@ -516,127 +516,6 @@ test("stopping during the last leaving person halts before company delete until 
     assert.deepEqual(companyDeletes, ["comp-1"]);
   } finally {
     view.unmount();
-  }
-});
-
-test("on resume, a person absent from fresh preview is never erased: GET 200 marks kept, GET 404 marks deleted, new leaving ids are not added", async () => {
-  const c1 = "11111111-1111-4111-8111-111111111111";
-  const c2 = "22222222-2222-4222-8222-222222222222";
-  const c3 = "33333333-3333-4333-8333-333333333333";
-
-  for (const getStatus of [200, 404]) {
-    let previewCalls = 0;
-    let failC2 = true;
-    const erasures = [];
-    const gets = [];
-    const companyDeletes = [];
-    const session = makeFakeSession({
-      GET: async (apiPath, options) => {
-        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
-          gets.push(options.params.path.candidate_id);
-          return getStatus === 200
-            ? {
-                response: { ok: true, status: 200 },
-                data: { id: options.params.path.candidate_id },
-              }
-            : {
-                response: { ok: false, status: 404 },
-                error: { code: "CANDIDATE_NOT_FOUND", message: "Không thấy" },
-              };
-        }
-        throw new Error(`Unexpected GET ${apiPath}`);
-      },
-      POST: async (apiPath, options) => {
-        if (apiPath === "/staff/v1/companies/delete-preview") {
-          previewCalls += 1;
-          // 1st (open) and 2nd (confirm) have c1, c2; 3rd (resume) drops c2 and adds unconfirmed c3.
-          return {
-            response: { ok: true, status: 200 },
-            data:
-              previewCalls < 3
-                ? makePreview()
-                : makePreview({
-                    totals: { ...makePreview().totals, applications: 4 },
-                    leaving: [{ id: c3, revision: 1 }],
-                  }),
-          };
-        }
-        if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
-          const id = options.params.path.candidate_id;
-          erasures.push(id);
-          if (id === c2 && failC2) {
-            failC2 = false;
-            return {
-              response: { ok: false, status: 503 },
-              error: {
-                code: "DATABASE_UNAVAILABLE",
-                message: "Tạm gián đoạn.",
-              },
-            };
-          }
-          return {
-            response: { ok: true, status: 200 },
-            data: { candidate_id: id, requests: [], complete: true },
-          };
-        }
-        if (apiPath === "/staff/v1/companies/{company_id}/delete") {
-          companyDeletes.push(options.body);
-          return {
-            response: { ok: true, status: 200 },
-            data: { id: "comp-1", replayed: false },
-          };
-        }
-        throw new Error(`Unexpected POST ${apiPath}`);
-      },
-    });
-
-    const view = mount(DeleteCompaniesDialog, {
-      session,
-      targets: [{ id: "comp-1", label: "Công ty A" }],
-      onClose: () => {},
-    });
-    try {
-      await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
-      view.find((n) => n.props.role === "checkbox").props.onClick();
-      view
-        .find((n) => n.type === "input")
-        .props.onChange({
-          target: { value: "XÓA" },
-        });
-      await view.flush();
-      view
-        .find((n) => n.type === "form")
-        .props.onSubmit({
-          preventDefault() {},
-        });
-
-      await view.waitFor(() => findButton(view, "Tiếp tục xóa") !== null);
-      assert.deepEqual(erasures, [c1, c2]);
-
-      findButton(view, "Tiếp tục xóa").props.onClick();
-      await view.waitFor(() =>
-        view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
-      );
-
-      // c2 was not posted again and unconfirmed c3 was never erased.
-      assert.deepEqual(erasures, [c1, c2]);
-      assert.deepEqual(gets, [c2]);
-      assert.deepEqual(companyDeletes, [
-        { expected_revision: 1, positions: 2, applications: 5 },
-      ]);
-      if (getStatus === 200) {
-        assert.ok(view.text().includes(CANDIDATE_JOINED_OTHER_COMPANY));
-        assert.ok(view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."));
-      } else {
-        assert.equal(
-          view.text().includes(CANDIDATE_JOINED_OTHER_COMPANY),
-          false,
-        );
-        assert.ok(view.text().includes("Đã xóa vĩnh viễn 2 ứng viên."));
-      }
-    } finally {
-      view.unmount();
-    }
   }
 });
 
@@ -1214,59 +1093,26 @@ test("DeleteCompaniesDialog calls onReload when closing with 0 companies deleted
   }
 });
 
-test("re-checking preview on submit and step-1 resume shows status text and keeps XÓA input readOnly", async () => {
-  const c1 = "11111111-1111-4111-8111-111111111111";
-  const c2 = "22222222-2222-4222-8222-222222222222";
+test("re-checking preview on submit shows status text and keeps XÓA input readOnly", async () => {
   let previewCalls = 0;
   let releaseSecondPreview;
   let secondPreviewArrived;
   const waitSecondPreview = new Promise((resolve) => {
     secondPreviewArrived = resolve;
   });
-  let releaseThirdPreview;
-  let thirdPreviewArrived;
-  const waitThirdPreview = new Promise((resolve) => {
-    thirdPreviewArrived = resolve;
-  });
-  let failC2 = true;
 
   const session = makeFakeSession({
     GET: async () => ({ response: { ok: false, status: 404 } }),
-    POST: async (apiPath, options) => {
+    POST: async (apiPath) => {
       if (apiPath === "/staff/v1/companies/delete-preview") {
         previewCalls += 1;
-        if (previewCalls === 1) {
-          return { response: { ok: true, status: 200 }, data: makePreview() };
-        }
         if (previewCalls === 2) {
           secondPreviewArrived();
           await new Promise((resolve) => {
             releaseSecondPreview = resolve;
           });
-          return { response: { ok: true, status: 200 }, data: makePreview() };
         }
-        thirdPreviewArrived();
-        await new Promise((resolve) => {
-          releaseThirdPreview = resolve;
-        });
-        return {
-          response: { ok: true, status: 200 },
-          data: makePreview({ leaving: [{ id: c2, revision: 2 }] }),
-        };
-      }
-      if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
-        const id = options.params.path.candidate_id;
-        if (id === c2 && failC2) {
-          failC2 = false;
-          return {
-            response: { ok: false, status: 503 },
-            error: { code: "DATABASE_UNAVAILABLE", message: "Mất kết nối." },
-          };
-        }
-        return {
-          response: { ok: true, status: 200 },
-          data: { candidate_id: id, requests: [], complete: true },
-        };
+        return { response: { ok: true, status: 200 }, data: makePreview() };
       }
       return {
         response: { ok: true, status: 200 },
@@ -1282,7 +1128,6 @@ test("re-checking preview on submit and step-1 resume shows status text and keep
   });
   try {
     await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
-    view.find((n) => n.props.role === "checkbox").props.onClick();
     const input = view.find((n) => n.type === "input");
     input.focus();
     input.props.onChange({ target: { value: "XÓA" } });
@@ -1304,36 +1149,11 @@ test("re-checking preview on submit and step-1 resume shows status text and keep
     assert.equal(Boolean(inputWhileChecking?.props.disabled), false);
 
     releaseSecondPreview();
-    await view.waitFor(
-      () =>
-        view.text().includes("Mất kết nối.") &&
-        findButton(view, "Tiếp tục xóa") !== null,
-    );
-
-    findButton(view, "Tiếp tục xóa").props.onClick();
-    await waitThirdPreview;
-    await view.flush();
-
-    // During resume preview: status text replaces the step-1 DeleteRunView and its red alert.
-    assert.ok(
-      view.find(
-        (n) =>
-          n.props.role === "status" &&
-          n.text().includes("Đang đếm dữ liệu sẽ bị xóa…"),
-      ),
-    );
-    assert.equal(
-      view.text().includes("Bấm Tiếp tục xóa để làm tiếp phần còn lại."),
-      false,
-    );
-
-    releaseThirdPreview();
     await view.waitFor(() =>
       view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
     );
   } finally {
     releaseSecondPreview?.();
-    releaseThirdPreview?.();
     view.unmount();
   }
 });

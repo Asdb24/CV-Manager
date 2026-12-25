@@ -22,9 +22,13 @@ ErasureStatus = Literal["requested", "database_purged", "files_pending", "verifi
 
 class CandidateErase(ClosedModel):
     """Required revision guard for permanent erasure so a stale list or page cannot erase
-    a candidate whose consent was renewed or whose record changed."""
+    a candidate whose consent was renewed or whose record changed.
+
+    `only_in_companies` is given when the candidate leaves with companies being deleted: the
+    erasure is refused when the candidate also applied to any other company."""
 
     expected_revision: Revision
+    only_in_companies: Annotated[list[UUID], Field(min_length=1)] | None = None
 
 
 class ErasureDueItem(ClosedModel):

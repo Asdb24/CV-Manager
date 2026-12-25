@@ -23,10 +23,12 @@ from .test_password_change_migration import (
 PREDECESSOR = "0068_screening_no_cap"
 HEAD = "0069_company_purge"
 NEW_FUNCTIONS = (
+    "candidate_only_in_companies_v1(uuid,uuid[])",
     "company_delete_preview_v1(uuid[])",
     "company_delete_v2(uuid,integer,integer,integer,uuid)",
 )
 NEW_FUNCTION_NAMES = (
+    "candidate_only_in_companies_v1",
     "company_delete_preview_v1",
     "company_delete_v2",
 )

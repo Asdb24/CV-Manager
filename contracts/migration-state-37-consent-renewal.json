@@ -263,7 +263,7 @@
     "apps/api/migrations/versions/0066_company_delete.sql": "2b749d1242a47b8f62c191d4d8153fce9437a21f55b8267def5e1f565cbb357f",
     "apps/api/migrations/versions/0066_company_delete_down.sql": "d51589373aa96c0726f6418cc0cadc97f548cadf64935cd1d6b2a7e6f2d6c69e",
     "apps/api/migrations/versions/0067_consent_renewal.py": "fde424c11ec1a8ca8e76ecf1c4c12ae663e18ebe30d7582d7fd24b16f2eeb7d2",
-    "apps/api/migrations/versions/0067_consent_renewal.sql": "c0f6df757fed172257b1d6f96c400baf65a15dab0d6329dbc3649c3355f03502",
+    "apps/api/migrations/versions/0067_consent_renewal.sql": "17d771b890ae0ababe3154e1e94e1248f5709728f68675de968a5f436b537903",
     "apps/api/migrations/versions/0067_consent_renewal_down.sql": "8e9d23d2f8de3471221dac486e4471ff1a1229538e024608b7aeffd86d9c5f26"
   },
   "head": "0067_consent_renewal",

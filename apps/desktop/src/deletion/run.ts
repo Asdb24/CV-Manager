@@ -29,6 +29,7 @@ const CANDIDATE_KEPT_CODES = new Set([
   "ERASURE_POLICY_REQUIRED",
   "ERASURE_AUTH_REVOKED",
   "CANDIDATE_REVISION_CONFLICT",
+  "CANDIDATE_APPLIED_ELSEWHERE",
 ]);
 
 export function newRun(targets: readonly DeleteTarget[]): DeleteRun {

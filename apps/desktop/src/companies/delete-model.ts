@@ -5,9 +5,7 @@ import {
   type CompanyRepository,
 } from "@cv/api-client/company";
 import type { RetryKey } from "@cv/api-client/retry";
-import type { MemorySessionState } from "@cv/api-client/session";
 import {
-  DELETE_FAILED,
   outcomeOf,
   type DeleteOutcome,
   type DeleteTarget,
@@ -19,9 +17,6 @@ export function companyTarget(item: {
 }): DeleteTarget {
   return { id: item.id, label: item.name };
 }
-
-export const CANDIDATE_JOINED_OTHER_COMPANY =
-  "Người này vừa có hồ sơ ở công ty khác nên được giữ lại.";
 
 export const INTAKE_RUNNING_NOTICE =
   "Đang nạp CV vào một lượt sàng lọc. Đợi nạp xong rồi xóa công ty.";
@@ -121,30 +116,5 @@ export async function deleteOneCompany(
     );
     if (outcome.kind !== "interrupted") retry.settle();
     return outcome;
-  }
-}
-
-export async function checkAbsentLeaving(
-  session: MemorySessionState,
-  candidateId: string,
-): Promise<DeleteOutcome> {
-  try {
-    const result = await session
-      .client()
-      .GET("/staff/v1/candidates/{candidate_id}", {
-        params: { path: { candidate_id: candidateId } },
-      });
-    if (result.response.status === 404)
-      return { kind: "deleted", filesPending: false };
-    if (result.response.ok)
-      return { kind: "kept", reason: CANDIDATE_JOINED_OTHER_COMPANY };
-    const code = result.error?.code ?? "CANDIDATE_CHECK_FAILED";
-    const message = result.error?.message ?? DELETE_FAILED;
-    return outcomeOf(
-      { status: result.response.status, code, message },
-      "candidate",
-    );
-  } catch {
-    return { kind: "interrupted", reason: DELETE_FAILED };
   }
 }
