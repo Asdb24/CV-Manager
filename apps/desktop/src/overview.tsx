@@ -1,3 +1,4 @@
+import { useBlindScoring } from "./applications/review/blind-pane";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import {
@@ -143,6 +144,7 @@ export function OverviewDesk({
     () => (rowsState.kind === "ready" ? rowsState.rows : []),
     [rowsState],
   );
+  const blindOn = useBlindScoring();
   const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
   const bothForbidden =
     summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
@@ -155,7 +157,11 @@ export function OverviewDesk({
   };
 
   const handleOpenPending = () => {
-    const nextState: ReportListState = { filter: "pending", term: "" };
+    const nextState: ReportListState = {
+      filter: "pending",
+      term: "",
+      blind: blindOn,
+    };
     rememberScreen(session, REVIEW_LIST_MEMORY_KEY, nextState);
     navigate("review");
   };

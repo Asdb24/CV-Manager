@@ -7858,6 +7858,7 @@ test("CandidateWorkspace skips list and erasure-due requests while a profile loa
         response: { ok: true, status: 200 },
         data: {
           files_pending: 0,
+          total: 1,
           items: [
             {
               candidate_id: "22222222-2222-4222-8222-222222222222",

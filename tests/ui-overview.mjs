@@ -945,6 +945,7 @@ test("waiting applications come before the charts", async () => {
     assert.deepEqual(takeScreen(session, REVIEW_LIST_MEMORY_KEY), {
       filter: "pending",
       term: "",
+      blind: false,
     });
 
     const seeAllBtn = view.find(
