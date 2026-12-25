@@ -127,11 +127,11 @@ TASK_TTL_S = 1800.0
 
 
 class Evaluator(Protocol):
-    """Evaluates a batch: one outcome per lease, in lease order. A lease gives its input right
-    before each use and raises LocalAIError once the input may not be used any more; that
-    lease's outcome is then the error. `on_done` may hear an outcome earlier, once it is final
-    (pipeline.Done); an outcome it heard is not stored again. `stop` interrupts a running batch
-    and refuses later ones."""
+    """Evaluates any number of leases: one outcome per lease, in lease order. A lease gives its
+    input right before each use and raises LocalAIError once the input may not be used any more;
+    that lease's outcome is then the error. `on_done` may hear an outcome earlier, once it is
+    final (pipeline.Done); an outcome it heard is not stored again. With `whole`, every outcome
+    comes from the same device. `stop` interrupts a running call and refuses later ones."""
 
     def __call__(
         self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
@@ -146,6 +146,13 @@ class Evaluator(Protocol):
 
 
 EvaluatorFactory = Callable[[Settings, LocalAIManifest], Evaluator]
+
+
+def _numbered[T](
+    told: Callable[[int, T], None], indexes: Sequence[int]
+) -> Callable[[int, T], None]:
+    """`told`, called with a position in `indexes`, hears the index there."""
+    return lambda position, news: told(indexes[position], news)
 
 
 class SupervisedEvaluator:
@@ -196,10 +203,10 @@ class SupervisedEvaluator:
     def __call__(
         self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
     ) -> list[Outcome]:
-        """One batch on one backend (Supervisor.batch), so every proposal of it records where it
-        was made (`provenance`). On an auto-chosen GPU, CVs that fail with a code in `GPU_REDO`
-        are redone once on the CPU; with `whole=True` (fairness twins), any redo reruns every
-        item on the CPU so the pair is scored on the same device."""
+        """All leases on one backend (Supervisor.batch), however many, so every proposal records
+        where it was made (`provenance`). On an auto-chosen GPU, CVs that fail with a code in
+        `GPU_REDO` are redone once on the CPU; with `whole=True` (fairness twins), any redo
+        reruns every item on the CPU so the pair is scored on the same device."""
         supervisor = self._current()
         kept: list[int] = []
         deferred: list[tuple[int, Outcome]] = []
@@ -222,41 +229,38 @@ class SupervisedEvaluator:
             on_done(index, outcome)
 
         with supervisor.batch():
-            outcomes = evaluate_leased(
-                supervisor, leases, self._settings, first_done, on_step=self._on_step
-            )
+            outcomes = self._evaluate(supervisor, leases, range(len(leases)), first_done)
             if kept and gpu_proposals == 0:
                 supervisor.note_unusable_batch()
             if not kept:
                 for index, outcome in deferred:
                     on_done(index, outcome)
-                return outcomes
+                return [outcomes[index] for index in range(len(leases))]
 
-        redo_indexes = list(range(len(leases))) if whole else sorted(kept)
-        logger.info("AI_BATCH_REDONE_ON_CPU count=%s", len(redo_indexes))
-        on_step = self._on_step
-
-        def redo_done(redo_index: int, outcome: Outcome) -> None:
-            on_done(redo_indexes[redo_index], outcome)
-
-        redo_step: StepTold | None = None
-        if on_step is not None:
-
-            def _mapped_step(redo_index: int, step: AiJobStep | None) -> None:
-                on_step(redo_indexes[redo_index], step)
-
-            redo_step = _mapped_step
-
+        redo = range(len(leases)) if whole else sorted(kept)
+        logger.info("AI_BATCH_REDONE_ON_CPU count=%s", len(redo))
         with supervisor.batch(cpu=True, replaces=whole or gpu_proposals == 0):
-            redone = evaluate_leased(
+            outcomes |= self._evaluate(supervisor, leases, redo, on_done)
+        return [outcomes[index] for index in range(len(leases))]
+
+    def _evaluate(
+        self, supervisor: Supervisor, leases: Sequence[Lease], indexes: Sequence[int], on_done: Done
+    ) -> dict[int, Outcome]:
+        """The outcomes of `leases[i]` for `i` in `indexes`, on the backend of the open batch,
+        as many at a time as the pipeline accepts. `on_done` and the step listener hear each
+        lease by its own index."""
+        outcomes: dict[int, Outcome] = {}
+        size = self._settings.batch_max_jobs
+        for start in range(0, len(indexes), size):
+            group = indexes[start : start + size]
+            evaluated = evaluate_leased(
                 supervisor,
-                [leases[i] for i in redo_indexes],
+                [leases[index] for index in group],
                 self._settings,
-                redo_done,
-                on_step=redo_step,
+                _numbered(on_done, group),
+                on_step=None if self._on_step is None else _numbered(self._on_step, group),
             )
-        for redo_index, original in enumerate(redo_indexes):
-            outcomes[original] = redone[redo_index]
+            outcomes.update(zip(group, evaluated, strict=True))
         return outcomes
 
     def provenance(self) -> Provenance | None:
@@ -701,16 +705,7 @@ class AiJobRunner:
             if task is None:
                 raise LocalAIError(RUNNER_FAILED)
             if isinstance(task, EvaluationTask):
-                leases = self._source_leases(task)
-                # In batches the evaluator accepts (batch_max_jobs may be 1).
-                size = self._batch_max_jobs
-                result = [
-                    outcome
-                    for start in range(0, len(leases), size)
-                    for outcome in self._evaluator(
-                        leases[start : start + size], _ignore, whole=True
-                    )
-                ]
+                result = self._evaluator(self._source_leases(task), _ignore, whole=True)
             else:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
         except LocalAIError as error:
