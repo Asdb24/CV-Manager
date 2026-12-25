@@ -113,6 +113,9 @@ export function SecondaryRouteContent({
           openCandidates={() => {
             navigate("candidates");
           }}
+          openPositions={() => {
+            navigate("positions");
+          }}
         />
       </>
     );
@@ -131,7 +134,7 @@ export function SecondaryRouteContent({
     ) : (
       <RouteHeading
         route={page}
-        description="Mở một vị trí tuyển dụng rồi chọn Sàng lọc lô để nạp nhiều CV."
+        description="Mở một vị trí tuyển dụng, chọn tab Hồ sơ rồi bấm Nạp CV."
       />
     );
   }

@@ -159,10 +159,10 @@ export function PendingQueueCard({
           <Button
             variant="outline"
             onClick={() => {
-              navigate("reports");
+              navigate("review");
             }}
           >
-            Xem báo cáo
+            Xem tất cả
           </Button>
         </div>
       </CardHeader>
@@ -194,7 +194,7 @@ export function PendingQueueCard({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
             <p className="m-0 text-sm text-muted-foreground">
               {rows.length === 0
-                ? "Chưa có hồ sơ ứng tuyển nào. Mở mục Ứng viên để tạo hồ sơ ứng tuyển mới."
+                ? "Chưa có CV nào để chấm. Mở một vị trí rồi bấm Nạp CV."
                 : queueTab === "ai" && aiCompleted !== 0
                   ? "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây. Mở mục Báo cáo để xem toàn bộ."
                   : "Không có hồ sơ nào trong bộ lọc này."}
@@ -203,10 +203,10 @@ export function PendingQueueCard({
               variant="outline"
               size="sm"
               onClick={() => {
-                navigate("candidates");
+                navigate("positions");
               }}
             >
-              Mở danh sách ứng viên
+              Mở vị trí tuyển dụng
             </Button>
           </div>
         )}
@@ -322,7 +322,7 @@ export function PendingQueueCard({
                       <Button asChild size="sm" variant="outline">
                         <a
                           href={reviewHref}
-                          aria-label={`Chấm điểm — Mở màn hình đánh giá hồ sơ của ${displayName}`}
+                          aria-label={`Chấm điểm — Mở màn hình chấm điểm của ${displayName}`}
                           onClick={(event) => {
                             if (
                               event.metaKey ||

@@ -12,12 +12,14 @@ import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Progress } from "@cv/ui/components/ui/progress";
-import { BLIND_NOTE, candidateName } from "../applications/blind";
+import { candidateName } from "../applications/blind";
 import {
+  BlindNotice,
   BlindToggle,
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
+import { CONSENT_WARNING_DAYS, consentLeft } from "../format";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
@@ -313,7 +315,7 @@ export function ScreeningBoardPage({
         aiQueue.noteRead(row.application_id);
         return state === "complete" || state === "partial"
           ? `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`
-          : `Không đọc được chữ trong CV của ${name}. Mở chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+          : `Không đọc được chữ trong CV của ${name}. Chọn Chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
       },
       {
         started: `Đang đọc CV của ${name}…`,
@@ -324,6 +326,11 @@ export function ScreeningBoardPage({
 
   const confirmed = board ? confirmedRows(board.items) : [];
   const pending = board ? pendingRows(board.items) : [];
+  const endingPendingCount = pending.filter(
+    (row) =>
+      !!row.consent_expires_at &&
+      consentLeft(row.consent_expires_at, now)?.ending === true,
+  ).length;
   const groups = board
     ? pendingGroups(pending, {
         canWrite: writer,
@@ -372,61 +379,59 @@ export function ScreeningBoardPage({
       data-cv-screen=""
       className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-        <div className="grid min-w-0 flex-[1_1_22rem] gap-1.5">
-          <h1
-            tabIndex={-1}
-            className="m-0 text-2xl font-bold leading-tight text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-ring"
-          >
-            {board?.run.title ?? "Sàng lọc lô"}
-          </h1>
-          <p className="m-0 text-sm text-muted-foreground">
-            {board
-              ? `${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`
-              : "Bảng xếp hạng một lượt sàng lọc CV theo vị trí."}
-          </p>
-          {board?.run.source && (
-            <p className="m-0 text-sm text-muted-foreground">
-              Xếp lại từ lượt{" "}
-              <a
-                href={`#screening/${encodeURIComponent(board.run.source.id)}`}
-                className="font-semibold text-[var(--brand-text,#123fc4)] underline underline-offset-4"
-              >
-                {board.run.source.title}
-              </a>{" "}
-              (bộ tiêu chí phiên bản {board.run.source.rubric_version} →{" "}
-              {board.run.rubric_version}).
-            </p>
-          )}
-          {blindOn && (
-            <p className="m-0 text-xs font-medium text-muted-foreground">
-              {BLIND_NOTE}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <BlindToggle />
-          {board && (
-            <RescoreAction
-              session={session}
-              board={board}
-              canWrite={writer}
-              blocked={blocked}
-            />
-          )}
-          <Button variant="outline" asChild>
-            <a
-              href={
-                board
-                  ? `#positions/${encodeURIComponent(board.run.company_id)}`
-                  : "#positions"
-              }
+      <header className="grid gap-3 border-b border-border pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid min-w-0 flex-[1_1_22rem] gap-1.5">
+            <h1
+              tabIndex={-1}
+              className="m-0 text-2xl font-bold leading-tight text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              <IconArrowLeft className="size-4" aria-hidden="true" />
-              Về vị trí tuyển dụng
-            </a>
-          </Button>
+              {board?.run.title ?? "Lượt sàng lọc"}
+            </h1>
+            <p className="m-0 text-sm text-muted-foreground">
+              {board
+                ? `${board.run.position_title} · bộ tiêu chí phiên bản ${String(board.run.rubric_version)} · ${String(board.items.length)} hồ sơ`
+                : "Bảng xếp hạng một lượt sàng lọc CV theo vị trí."}
+            </p>
+            {board?.run.source && (
+              <p className="m-0 text-sm text-muted-foreground">
+                Xếp lại từ lượt{" "}
+                <a
+                  href={`#screening/${encodeURIComponent(board.run.source.id)}`}
+                  className="font-semibold text-[var(--brand-text,#123fc4)] underline underline-offset-4"
+                >
+                  {board.run.source.title}
+                </a>{" "}
+                (bộ tiêu chí phiên bản {board.run.source.rubric_version} →{" "}
+                {board.run.rubric_version}).
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!blindOn && <BlindToggle />}
+            {board && (
+              <RescoreAction
+                session={session}
+                board={board}
+                canWrite={writer}
+                blocked={blocked}
+              />
+            )}
+            <Button variant="outline" asChild>
+              <a
+                href={
+                  board
+                    ? `#positions/${encodeURIComponent(board.run.company_id)}`
+                    : "#positions"
+                }
+              >
+                <IconArrowLeft className="size-4" aria-hidden="true" />
+                Về vị trí tuyển dụng
+              </a>
+            </Button>
+          </div>
         </div>
+        <BlindNotice on={blindOn} />
       </header>
 
       {state.kind === "loading" && (
@@ -518,6 +523,11 @@ export function ScreeningBoardPage({
 
       {board && (
         <div className="grid min-w-0 gap-5">
+          {endingPendingCount > 0 && (
+            <p className="m-0 rounded-[var(--radius)] border border-warning/40 bg-warning-soft/50 px-3.5 py-2 text-sm font-medium text-warning">
+              {`${String(endingPendingCount)} hồ sơ chưa chấm sẽ hết hạn đồng ý trong ${String(CONSENT_WARNING_DAYS)} ngày tới. Chấm các hồ sơ này trước.`}
+            </p>
+          )}
           {confirmed.length > 0 ? (
             <section
               className="grid min-w-0 gap-2.5"
@@ -552,6 +562,7 @@ export function ScreeningBoardPage({
                   <ConfirmedTable
                     rows={confirmed}
                     limit={confirmedLimit}
+                    now={now}
                     onMore={() => {
                       setConfirmedLimit((current) => current + GROUP_PAGE_SIZE);
                     }}

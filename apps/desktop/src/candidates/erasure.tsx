@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { IconTrash } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
-import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
-import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import { Card, CardContent } from "@cv/ui/components/ui/card";
 import type { DeleteTarget } from "../deletion/run";
+import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
@@ -27,6 +27,7 @@ export function EraseCandidate({
   disabled,
   onDelete,
   label = "Xóa vĩnh viễn dữ liệu",
+  variant = "destructive",
 }: {
   candidateId: string;
   expectedRevision: number;
@@ -34,6 +35,7 @@ export function EraseCandidate({
   disabled: boolean;
   onDelete: (target: DeleteTarget) => void;
   label?: string;
+  variant?: "destructive" | "outline";
 }) {
   return (
     <section
@@ -42,7 +44,7 @@ export function EraseCandidate({
     >
       <Button
         type="button"
-        variant="destructive"
+        variant={variant}
         disabled={disabled}
         onClick={() => {
           onDelete({
@@ -78,26 +80,32 @@ export function ErasureDueView({
   onOpen: (candidateId: string) => void;
   onDelete: (target: DeleteTarget) => void;
 }) {
-  return (
-    <Card>
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  if (
+    state.kind === "ready" &&
+    state.due.items.length === 0 &&
+    state.due.files_pending === 0
+  ) {
+    return null;
+  }
+
+  if (state.kind === "loading") {
+    return (
       <section className="erasure-due" aria-label="Hồ sơ hết hạn đồng ý">
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="m-0 text-base font-semibold leading-snug text-card-foreground">
-              Hồ sơ hết hạn đồng ý
-            </h2>
-            <InfoHint label="Thông tin Hồ sơ hết hạn đồng ý">
-              {DUE_INTRO}
-            </InfoHint>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {state.kind === "loading" && (
-            <p role="status" className="m-0 text-sm text-muted-foreground">
-              Đang tải danh sách…
-            </p>
-          )}
-          {state.kind === "failed" && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          Đang tải danh sách…
+        </p>
+      </section>
+    );
+  }
+
+  if (state.kind === "failed") {
+    return (
+      <Card>
+        <section className="erasure-due" aria-label="Hồ sơ hết hạn đồng ý">
+          <CardContent className="pt-5">
             <div
               role="alert"
               className="space-y-2 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-3.5 text-sm text-destructive-soft-fg"
@@ -112,92 +120,117 @@ export function ErasureDueView({
                 Thử lại
               </Button>
             </div>
-          )}
-          {state.kind === "ready" && (
-            <>
-              {state.due.files_pending > 0 && (
-                <p className="m-0 text-sm text-muted-foreground">
-                  Còn {state.due.files_pending} lần xóa đang chờ xóa tệp CV trên
-                  máy.
-                </p>
-              )}
-              {state.due.items.length === 0 ? (
-                <p className="m-0 text-sm text-muted-foreground">
-                  Không có hồ sơ nào hết hạn đồng ý.
-                </p>
-              ) : (
-                <ul className="erasure-due-list m-0 list-none divide-y divide-border p-0">
-                  {state.due.items.map((item) => {
-                    const endedText = item.consent_ended_at
-                      ? formatTimestamp(item.consent_ended_at)
-                      : null;
-                    return (
-                      <li
-                        key={item.candidate_id}
-                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0 text-sm">
-                          <strong className="font-semibold text-foreground tabular-nums">
-                            {shortCandidateId(item.candidate_id)}
-                          </strong>{" "}
-                          · {dueStatusText(item)}
-                          {item.consent_ended_at && endedText && (
-                            <>
-                              {" "}
-                              từ{" "}
-                              <time
-                                dateTime={item.consent_ended_at}
-                                title={item.consent_ended_at}
-                                className={
-                                  /^\d/u.test(endedText)
-                                    ? "font-mono text-xs tabular-nums"
-                                    : "text-xs"
-                                }
+          </CardContent>
+        </section>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <section className="erasure-due" aria-label="Hồ sơ hết hạn đồng ý">
+        <CardContent className="py-4">
+          <FoldButton
+            open={open}
+            onToggle={() => {
+              setOpen((was) => !was);
+            }}
+            controls={panelId}
+            className="w-full"
+          >
+            {`Hồ sơ hết hạn đồng ý (${String(state.due.items.length)})`}
+          </FoldButton>
+          <div
+            id={panelId}
+            hidden={!open}
+            className={
+              open ? "mt-3 space-y-3 border-t border-border pt-3" : undefined
+            }
+          >
+            {open && (
+              <>
+                <p className="m-0 text-sm text-muted-foreground">{DUE_INTRO}</p>
+                {state.due.files_pending > 0 && (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Còn {state.due.files_pending} tệp CV chưa xóa xong; ứng dụng
+                    sẽ tự xóa tiếp.
+                  </p>
+                )}
+                {state.due.items.length > 0 && (
+                  <ul className="erasure-due-list m-0 list-none divide-y divide-border p-0">
+                    {state.due.items.map((item) => {
+                      const endedText = item.consent_ended_at
+                        ? formatTimestamp(item.consent_ended_at)
+                        : null;
+                      return (
+                        <li
+                          key={item.candidate_id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                        >
+                          <div className="min-w-0 text-sm">
+                            <strong className="font-semibold text-foreground tabular-nums">
+                              {shortCandidateId(item.candidate_id)}
+                            </strong>{" "}
+                            · {dueStatusText(item)}
+                            {item.consent_ended_at && endedText && (
+                              <>
+                                {" "}
+                                từ{" "}
+                                <time
+                                  dateTime={item.consent_ended_at}
+                                  title={item.consent_ended_at}
+                                  className={
+                                    /^\d/u.test(endedText)
+                                      ? "font-mono text-xs tabular-nums"
+                                      : "text-xs"
+                                  }
+                                >
+                                  {endedText}
+                                </time>
+                              </>
+                            )}
+                            <br />
+                            <span className="text-xs text-muted-foreground">
+                              {item.applications > 0
+                                ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
+                                : "Chưa có hồ sơ ứng tuyển"}
+                              {item.erasure_allowed
+                                ? ""
+                                : " · Chính sách xóa của hồ sơ không cho phép xóa"}
+                            </span>
+                          </div>
+                          <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
+                            {item.openable && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  onOpen(item.candidate_id);
+                                }}
                               >
-                                {endedText}
-                              </time>
-                            </>
-                          )}
-                          <br />
-                          <span className="text-xs text-muted-foreground">
-                            {item.applications > 0
-                              ? `${String(item.applications)} hồ sơ ứng tuyển: ${item.positions.join(", ")}`
-                              : "Chưa có hồ sơ ứng tuyển"}
-                            {item.erasure_allowed
-                              ? ""
-                              : " · Chính sách xóa của hồ sơ không cho phép xóa"}
-                          </span>
-                        </div>
-                        <div className="erasure-due-actions flex flex-wrap items-center gap-2 [&_.candidate-erasure]:my-0">
-                          {item.openable && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                onOpen(item.candidate_id);
-                              }}
-                            >
-                              Mở hồ sơ
-                            </Button>
-                          )}
-                          {item.erasure_allowed && (
-                            <EraseCandidate
-                              candidateId={item.candidate_id}
-                              expectedRevision={item.revision}
-                              disabled={disabled}
-                              label="Xóa vĩnh viễn"
-                              onDelete={onDelete}
-                            />
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </>
-          )}
+                                Mở hồ sơ
+                              </Button>
+                            )}
+                            {item.erasure_allowed && (
+                              <EraseCandidate
+                                candidateId={item.candidate_id}
+                                expectedRevision={item.revision}
+                                disabled={disabled}
+                                variant="outline"
+                                label="Xóa vĩnh viễn…"
+                                onDelete={onDelete}
+                              />
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
         </CardContent>
       </section>
     </Card>

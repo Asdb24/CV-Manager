@@ -5,6 +5,7 @@ import type {
   CandidateMetadata,
   CandidatePolicy,
 } from "./client";
+import { suggestedRenewalEnd } from "./consent";
 import {
   localDateTimeOf,
   midSentence,
@@ -30,6 +31,8 @@ export type CandidateDraft = {
   correction_reason: string;
   /** Edit only: the user accepted that the current CV, applications and AI proposals stop showing. */
   scope_change_confirmed: boolean;
+  /** Only used when renewing an expired record. */
+  renewal_contact: string;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -139,6 +142,19 @@ export function candidateDraft(
     synthetic: false,
     correction_reason: "",
     scope_change_confirmed: false,
+    renewal_contact: "",
+  };
+}
+
+export function renewalDraft(
+  record: Candidate,
+  metadata?: CandidateMetadata | null,
+): CandidateDraft {
+  return {
+    ...candidateDraft(record, metadata),
+    consent_expires_at: suggestedRenewalEnd(record),
+    consent_confirmed: false,
+    renewal_contact: "",
   };
 }
 

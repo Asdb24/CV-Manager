@@ -13,6 +13,8 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   BLIND_FAILED,
+  BLIND_NOTE,
+  BLIND_NOTE_DETAIL,
   BlindRequestError,
   blindPieces,
   blindScoring,
@@ -49,21 +51,58 @@ export function useRedact(): (text: string) => string {
 }
 
 /** Turns blind scoring on or off for every scoring screen of this computer. */
-export function BlindToggle() {
-  const on = useBlindScoring();
+export function BlindToggle({
+  on: override,
+}: {
+  on?: boolean | undefined;
+} = {}) {
+  const storedOn = useBlindScoring();
+  const on = override ?? storedOn;
   return (
     <Button
       type="button"
       size="sm"
-      variant={on ? "default" : "outline"}
-      aria-pressed={on}
+      variant="outline"
+      className="shrink-0"
       onClick={() => {
         setBlindScoring(!on);
       }}
     >
       <IconEyeOff className="size-4" aria-hidden="true" />
-      Chấm ẩn danh
+      {on ? "Hiện lại tên ứng viên" : "Ẩn tên khi chấm"}
     </Button>
+  );
+}
+
+/** Notice shown while blind scoring is on, with details and the toggle right beside it. */
+export function BlindNotice({
+  on,
+  className,
+}: {
+  on?: boolean | undefined;
+  className?: string | undefined;
+} = {}) {
+  const storedOn = useBlindScoring();
+  const active = on ?? storedOn;
+  if (!active) return null;
+  return (
+    <div
+      className={
+        className ??
+        "flex flex-wrap items-start justify-between gap-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_25%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_55%,var(--card))] px-3 py-2 text-xs text-foreground"
+      }
+    >
+      <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
+        <p className="m-0 font-medium text-[var(--brand-text)]">{BLIND_NOTE}</p>
+        <details className="text-xs text-muted-foreground">
+          <summary className="w-fit cursor-pointer font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Chi tiết
+          </summary>
+          <p className="mt-1 mb-0 leading-[1.5]">{BLIND_NOTE_DETAIL}</p>
+        </details>
+      </div>
+      <BlindToggle on={active} />
+    </div>
   );
 }
 

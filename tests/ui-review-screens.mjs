@@ -285,10 +285,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     }),
   );
   assert.ok(reviewHtml.includes("data-cv-screen="));
-  assert.match(
-    reviewHtml,
-    /<h1\b[^>]*tabindex="-1"[^>]*>Đánh giá hồ sơ<\/h1>/u,
-  );
+  assert.match(reviewHtml, /<h1\b[^>]*tabindex="-1"[^>]*>Chấm điểm<\/h1>/u);
   assert.ok(reviewHtml.includes("Đang mở hồ sơ ứng tuyển…"));
 
   const startHtml = renderWithUi(
@@ -298,7 +295,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     }),
   );
   assert.ok(startHtml.includes("data-cv-screen="));
-  assert.ok(startHtml.includes("Chọn hồ sơ ứng tuyển để đánh giá"));
+  assert.ok(startHtml.includes("Chọn hồ sơ để chấm điểm"));
   assert.ok(startHtml.includes("Đang tải hồ sơ ứng tuyển…"));
 
   const compareStartHtml = renderWithUi(
@@ -5426,4 +5423,70 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     wsView.unmount();
     appSession.clear();
   }
+});
+
+test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays silent at 5 days, and keeps warning + Hiện lại tên ứng viên in blind mode", () => {
+  const session = makeSession();
+  const soonIso = new Date(Date.now() + 30 * 60 * 60 * 1000).toISOString();
+  const laterIso = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+  const warningText =
+    "Đồng ý của ứng viên còn 1 ngày. Gia hạn trong hồ sơ ứng viên trước khi hết hạn.";
+
+  const renderHeader = ({ consentExpiresAt, blindOn }) =>
+    renderWithUi(
+      React.createElement(ReviewHeader, {
+        session,
+        loaded: {
+          application: {
+            id: APP_1,
+            position_title: "Kỹ sư Backend",
+            company_name: "Công ty Mẫu Phương Đông",
+            stage_label: "Đang đánh giá",
+          },
+          candidate: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            consent_expires_at: consentExpiresAt,
+          },
+          canWriteBase: true,
+        },
+        candidateId: "cand-1",
+        blocked: false,
+        blindOn,
+        timelineReport: null,
+        integrityReport: null,
+        onOpenIntegrity() {},
+      }),
+    );
+
+  // Active consent ending in 30 hours shows the 1-day warning and "Ẩn tên khi chấm" without aria-pressed.
+  const soonHtml = renderHeader({
+    consentExpiresAt: soonIso,
+    blindOn: false,
+  });
+  assert.ok(soonHtml.includes(warningText));
+  assert.ok(soonHtml.includes("Ẩn tên khi chấm"));
+  assert.equal(soonHtml.includes("aria-pressed"), false);
+
+  // Active consent with 5 days left shows no warning.
+  const laterHtml = renderHeader({
+    consentExpiresAt: laterIso,
+    blindOn: false,
+  });
+  assert.equal(laterHtml.includes("Đồng ý của ứng viên"), false);
+  assert.equal(laterHtml.includes("Gia hạn trong hồ sơ ứng viên"), false);
+
+  // Active consent ending in 30 hours with blindOn=true keeps warning, hides real name, and renders "Hiện lại tên ứng viên" beside the blind notice.
+  const blindSoonHtml = renderHeader({
+    consentExpiresAt: soonIso,
+    blindOn: true,
+  });
+  assert.ok(blindSoonHtml.includes(warningText));
+  assert.equal(blindSoonHtml.includes(REAL_NAME), false);
+  assert.equal(blindSoonHtml.includes("Nguyễn Minh Anh"), false);
+  assert.ok(blindSoonHtml.includes(blindAlias(APP_1)));
+  assert.ok(blindSoonHtml.includes("Hiện lại tên ứng viên"));
+  assert.equal(blindSoonHtml.includes("Ẩn tên khi chấm"), false);
+  assert.equal(blindSoonHtml.includes("aria-pressed"), false);
 });

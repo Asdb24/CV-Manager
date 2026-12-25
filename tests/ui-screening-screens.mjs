@@ -395,8 +395,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
     }),
   );
   assert.ok(entryCanIntake.includes('data-cv-screen=""'));
-  assert.ok(entryCanIntake.includes("Sàng lọc lô"));
-  assert.match(entryCanIntake, /<button\b[^>]*>[\s\S]*Sàng lọc lô<\/button>/u);
+  assert.ok(entryCanIntake.includes("Nạp CV"));
+  assert.match(entryCanIntake, /<button\b[^>]*>[\s\S]*Nạp CV<\/button>/u);
 
   const entryReadOnly = render(
     h(ScreeningEntry, {
@@ -408,7 +408,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
     }),
   );
   assert.equal(
-    /<button\b[^>]*>[\s\S]*Sàng lọc lô<\/button>/u.test(entryReadOnly),
+    /<button\b[^>]*>[\s\S]*Nạp CV<\/button>/u.test(entryReadOnly),
     false,
   );
 
@@ -422,6 +422,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
     }),
   );
   assert.ok(boardHtml.includes('data-cv-screen=""'));
+  assert.ok(boardHtml.includes("Lượt sàng lọc"));
   assert.ok(boardHtml.includes("Đang tải bảng sàng lọc…"));
   assert.ok(boardHtml.includes("Về vị trí tuyển dụng"));
 
@@ -435,7 +436,8 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   assert.ok(confirmedHtml.includes("Nguyễn Văn Mẫu"));
   assert.ok(confirmedHtml.includes("4,25"));
   assert.ok(confirmedHtml.includes("Chưa xác định"));
-  assert.ok(confirmedHtml.includes("Mở chấm điểm"));
+  assert.ok(confirmedHtml.includes("Chấm điểm"));
+  assert.equal(confirmedHtml.includes("Mở chấm điểm"), false);
   // Vietnamese fallback must not carry font-mono.
   assert.doesNotMatch(confirmedHtml, /font-mono[^>]*>Chưa xác định/u);
 
@@ -502,6 +504,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   );
   assert.ok(intakeHtml.includes('role="dialog"'));
   assert.ok(intakeHtml.includes('data-cv-screen=""'));
+  assert.ok(intakeHtml.includes("Nạp CV · Kỹ sư Backend (mẫu)"));
   assert.ok(intakeHtml.includes("sr-only w-px! min-w-0! p-0!"));
   assert.ok(intakeHtml.includes("data-choose-files"));
   assert.ok(
@@ -864,7 +867,7 @@ test("IntakeProgress hides candidate names, filenames, contacts and PersonFix wh
   }
 });
 
-test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earlier runs", async () => {
+test("ScreeningEntry locks Nạp CV with tab guidance while keeping earlier runs", async () => {
   const { ScreeningEntry: HarnessScreeningEntry } = loadTsxModule(
     "apps/desktop/src/screening/entry.tsx",
   );
@@ -905,7 +908,7 @@ test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earli
     await draftView.waitFor(() => draftView.text().includes("Lô tháng 11"));
     assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
     const btn = draftView.find(
-      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
+      (n) => n.type === "button" && n.text().includes("Nạp CV"),
     );
     assert.ok(btn);
     assert.equal(btn.props.disabled, true);
@@ -929,7 +932,7 @@ test("ScreeningEntry locks Sàng lọc lô with tab guidance while keeping earli
     );
     assert.deepEqual(calls, ["/staff/v1/screening-runs"]);
     const btn = noRubricView.find(
-      (n) => n.type === "button" && n.text().includes("Sàng lọc lô"),
+      (n) => n.type === "button" && n.text().includes("Nạp CV"),
     );
     assert.ok(btn);
     assert.equal(btn.props.disabled, true);

@@ -2,11 +2,10 @@ import { useState } from "react";
 import {
   IconArrowRight,
   IconBriefcase2,
-  IconBuilding,
   IconChevronDown,
   IconChevronUp,
   IconClipboardCheck,
-  IconUsers,
+  IconUpload,
 } from "@tabler/icons-react";
 import type { ReportSummary } from "@cv/api-client/report";
 import type { StaffRoute } from "@cv/ui";
@@ -14,46 +13,59 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card } from "@cv/ui/components/ui/card";
 import { cn } from "@cv/ui/lib/utils";
+import {
+  GUIDE_CLOSED_STORAGE_KEY,
+  loadFlag,
+  saveFlag,
+} from "../shell-preferences";
 
 export function WorkflowGuide({
   summary,
   navigate,
+  onCreatePosition,
 }: {
   summary: ReportSummary | null;
   navigate: (route: StaffRoute) => void;
+  onCreatePosition?: (() => void) | undefined;
 }) {
-  const [guideOpen, setGuideOpen] = useState(true);
-  const pendingCount = summary
-    ? summary.assessments.not_assessed + summary.assessments.total_unknown
-    : 0;
+  const [guideOpen, setGuideOpen] = useState(
+    () => !loadFlag(GUIDE_CLOSED_STORAGE_KEY),
+  );
+  const pendingCount = summary ? summary.assessments.not_assessed : 0;
 
   const workflowSteps = [
     {
       step: "1",
-      title: "Công ty",
-      icon: IconBuilding,
-      route: "companies" as const,
+      title: "Tạo vị trí tuyển dụng",
+      description: "Chọn hoặc thêm công ty, dán mô tả công việc.",
+      icon: IconBriefcase2,
+      onClick: () => {
+        if (onCreatePosition) {
+          onCreatePosition();
+        } else {
+          navigate("positions");
+        }
+      },
       badgeCount: 0,
     },
     {
       step: "2",
-      title: "Vị trí tuyển dụng",
-      icon: IconBriefcase2,
-      route: "positions" as const,
+      title: "Nạp CV",
+      description: "Mở vị trí, chọn tab Hồ sơ rồi bấm Nạp CV.",
+      icon: IconUpload,
+      onClick: () => {
+        navigate("positions");
+      },
       badgeCount: 0,
     },
     {
       step: "3",
-      title: "Ứng viên",
-      icon: IconUsers,
-      route: "candidates" as const,
-      badgeCount: 0,
-    },
-    {
-      step: "4",
       title: "Chấm điểm",
+      description: "Đọc CV, chọn mức cho từng tiêu chí rồi lưu.",
       icon: IconClipboardCheck,
-      route: "review" as const,
+      onClick: () => {
+        navigate("review");
+      },
       badgeCount: pendingCount,
     },
   ];
@@ -63,14 +75,16 @@ export function WorkflowGuide({
       <div className="px-5 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 text-sm font-semibold text-foreground">
-            Các bước làm việc chính
+            Bắt đầu từ đây
           </h2>
           <Button
             variant="outline"
             size="sm"
             aria-expanded={guideOpen}
             onClick={() => {
-              setGuideOpen((open) => !open);
+              const nextOpen = !guideOpen;
+              setGuideOpen(nextOpen);
+              saveFlag(GUIDE_CLOSED_STORAGE_KEY, !nextOpen);
             }}
           >
             {guideOpen ? (
@@ -96,7 +110,7 @@ export function WorkflowGuide({
           )}
         >
           <div className="overflow-hidden">
-            <ol className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 xl:grid-cols-4">
+            <ol className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2 xl:grid-cols-3">
               {workflowSteps.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -104,30 +118,35 @@ export function WorkflowGuide({
                     <button
                       type="button"
                       tabIndex={guideOpen ? undefined : -1}
-                      onClick={() => {
-                        navigate(item.route);
-                      }}
-                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[var(--radius)] border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground shadow-[var(--shadow-xs)] transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-primary hover:bg-accent hover:text-accent-foreground hover:shadow-[var(--shadow-card)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      onClick={item.onClick}
+                      className="flex h-full min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-[var(--radius)] border border-border bg-card px-3 py-2.5 text-left text-foreground shadow-[var(--shadow-xs)] transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-primary hover:bg-accent hover:text-accent-foreground hover:shadow-[var(--shadow-card)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
-                      <span className="grid size-6 shrink-0 place-items-center rounded-[var(--radius-badge)] border border-[var(--brand-mark)]/30 bg-accent font-mono text-xs font-bold text-accent-foreground">
+                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-[var(--radius-badge)] border border-[var(--brand-mark)]/30 bg-accent font-mono text-xs font-bold text-accent-foreground">
                         {item.step}
                       </span>
-                      <Icon
-                        className="size-4 shrink-0 text-[var(--brand-text)]"
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{item.title}</span>
-                      {item.badgeCount > 0 ? (
-                        <Badge
-                          variant="accent"
-                          size="compact"
-                          className="font-mono tabular-nums"
-                        >
-                          {item.badgeCount}
-                        </Badge>
-                      ) : null}
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <Icon
+                            className="size-4 shrink-0 text-[var(--brand-text)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{item.title}</span>
+                          {item.badgeCount > 0 ? (
+                            <Badge
+                              variant="accent"
+                              size="compact"
+                              className="font-mono tabular-nums"
+                            >
+                              {item.badgeCount}
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <span className="block text-xs font-normal leading-relaxed text-muted-foreground">
+                          {item.description}
+                        </span>
+                      </span>
                       <IconArrowRight
-                        className="ms-auto size-3.5 shrink-0 text-muted-foreground"
+                        className="mt-1 size-3.5 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
                     </button>

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  IconArrowRight,
-  IconClipboardCheck,
-  IconPlus,
-  IconUserPlus,
-} from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import {
   ReportRepository,
   ReportRequestError,
@@ -25,6 +21,12 @@ import {
   type RowsState,
 } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
+import { QuickPositionDialog } from "./positions/quick-create";
+import {
+  canOpenQuickPosition,
+  saveQuickPositionHandoff,
+} from "./positions/quick-create-flow";
+import { createdQuickPositionMessage } from "./positions/workspace-store";
 
 /** The cursor just before the first row without a total. */
 const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
@@ -37,23 +39,40 @@ export type OverviewDeskProps = {
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
   onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
+  permissions?: readonly string[] | undefined;
+  onOpenPosition?:
+    ((companyId: string, positionId: string) => void) | undefined;
+  onOpenCompanyPositions?: ((companyId: string) => void) | undefined;
 };
 
 /**
  * Staff Overview Dashboard shared across all roles: guided workflow, report-scoped KPIs,
- * stage/evaluation donuts, and pending review queue. Never fabricates 0 on 403 or Unknown.
+ * pending review queue, and stage/evaluation donuts. Never fabricates 0 on 403 or Unknown.
  */
 export function OverviewDesk({
   session,
   navigate,
   openReview,
   onSummaryLoaded,
+  permissions,
+  onOpenPosition,
+  onOpenCompanyPositions,
 }: OverviewDeskProps) {
   const [attempt, setAttempt] = useState(0);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [summaryState, setSummaryState] = useState<SummaryState>({
     kind: "loading",
   });
   const [rowsState, setRowsState] = useState<RowsState>({ kind: "loading" });
+
+  const canQuickCreate =
+    !!session && !!permissions && canOpenQuickPosition(permissions);
+
+  useEffect(() => {
+    if (!canQuickCreate) {
+      setQuickCreateOpen(false);
+    }
+  }, [canQuickCreate]);
 
   const onSummaryLoadedRef = useRef(onSummaryLoaded);
   onSummaryLoadedRef.current = onSummaryLoaded;
@@ -137,12 +156,20 @@ export function OverviewDesk({
     [rowsState],
   );
   const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
-  const firstPending = pendingRows[0] ?? null;
   const bothForbidden =
     summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
+  const isEmptyWorkspace = summary !== null && summary.applications === 0;
 
   const handleRetry = () => {
     setAttempt((value) => value + 1);
+  };
+
+  const handleCreatePosition = () => {
+    if (canQuickCreate) {
+      setQuickCreateOpen(true);
+    } else {
+      navigate("positions");
+    }
   };
 
   return (
@@ -160,60 +187,36 @@ export function OverviewDesk({
                 hồ sơ đang chờ xử lý.
               </p>
               <p className="m-0">
-                Nhân viên chấm hồ sơ theo bộ tiêu chí đã duyệt; đề xuất AI chỉ
-                để tham khảo và không được tính là điểm. Mức “Chưa rõ” không
-                được tính là 0.
+                Nhân viên chấm điểm theo bộ tiêu chí đã duyệt; đề xuất AI chỉ để
+                tham khảo và không được tính là điểm. Mức “Chưa rõ” không tính
+                là 0.
               </p>
             </div>
           </InfoHint>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              navigate("positions");
-            }}
-          >
+          <Button onClick={handleCreatePosition}>
             <IconPlus className="size-4" aria-hidden="true" />
             Tạo vị trí
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => {
-              navigate("candidates");
-            }}
-          >
-            <IconUserPlus className="size-4" aria-hidden="true" />
-            Quản lý ứng viên
-          </Button>
-          <Button
-            onClick={() => {
-              if (firstPending) {
-                openReview(firstPending.application_id);
-              } else {
-                navigate("review");
-              }
-            }}
-          >
-            <IconClipboardCheck className="size-4" aria-hidden="true" />
-            Chấm hồ sơ
-            <IconArrowRight className="size-4" aria-hidden="true" />
           </Button>
         </div>
       </header>
 
-      {/* Collapsible 4-Step Guided Workflow */}
-      <WorkflowGuide summary={summary} navigate={navigate} />
-
-      {/* Synchronized 4-Column Metric Strip */}
-      <MetricsStrip
-        summaryState={summaryState}
+      {/* Collapsible 3-Step Guided Workflow */}
+      <WorkflowGuide
+        summary={summary}
         navigate={navigate}
-        onRetry={handleRetry}
+        onCreatePosition={handleCreatePosition}
       />
 
-      {/* 12-Col Analytics Row: 6 cols Stage Donut + 6 cols Evaluation Donut */}
-      {summary && <AnalyticsSection summary={summary} />}
+      {/* Synchronized 4-Column Metric Strip (hidden on empty workspace) */}
+      {!isEmptyWorkspace && (
+        <MetricsStrip
+          summaryState={summaryState}
+          navigate={navigate}
+          onRetry={handleRetry}
+        />
+      )}
 
       {/* Pending Assessment Queue (hidden when both summary and rows are 403) */}
       {!bothForbidden && (
@@ -226,6 +229,43 @@ export function OverviewDesk({
           navigate={navigate}
           openReview={openReview}
           onRetry={handleRetry}
+        />
+      )}
+
+      {/* 12-Col Analytics Row: 6 cols Stage Donut + 6 cols Evaluation Donut */}
+      {summary && !isEmptyWorkspace && <AnalyticsSection summary={summary} />}
+
+      {session && permissions && canQuickCreate && quickCreateOpen && (
+        <QuickPositionDialog
+          open={quickCreateOpen}
+          session={session}
+          permissions={permissions}
+          onOpenChange={setQuickCreateOpen}
+          onOpenCreatedCompany={(companyId) => {
+            setQuickCreateOpen(false);
+            if (onOpenCompanyPositions) {
+              onOpenCompanyPositions(companyId);
+            } else {
+              navigate("positions");
+            }
+          }}
+          onCreated={(created) => {
+            setQuickCreateOpen(false);
+            const authority = staffAuthorityKey(session);
+            if (authority && onOpenCompanyPositions) {
+              saveQuickPositionHandoff({
+                authority,
+                companyId: created.companyId,
+                positionId: created.positionId,
+                message: createdQuickPositionMessage(created),
+              });
+              onOpenCompanyPositions(created.companyId);
+            } else if (onOpenPosition) {
+              onOpenPosition(created.companyId, created.positionId);
+            } else {
+              navigate("positions");
+            }
+          }}
         />
       )}
     </div>

@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
@@ -25,7 +24,8 @@ import {
 } from "../selection/selection-bar";
 import type { ListSelection } from "../selection/use-selection";
 import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
-import { consentLabels } from "./detail";
+import { contactText } from "./consent";
+import { ConsentBadge } from "./consent-badge";
 import { shortCandidateId } from "./erasure-model";
 
 export type CandidateListQuery = {
@@ -40,12 +40,6 @@ function candidateTarget(item: Candidate): DeleteTarget {
     label: item.display_name ?? shortCandidateId(item.id),
     revision: item.revision,
   };
-}
-
-function consentBadgeVariant(status: Candidate["consent_status"]) {
-  if (status === "active") return "success" as const;
-  if (status === "expired") return "warning" as const;
-  return "destructive" as const;
 }
 
 export function CandidateListView({
@@ -215,11 +209,16 @@ export function CandidateListView({
                         <strong className="block font-semibold text-foreground">
                           {item.display_name ?? "Hồ sơ hạn chế truy cập"}
                         </strong>
-                        <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
-                          {item.archived_at
-                            ? "Đã gỡ khỏi danh sách"
-                            : "Trong danh sách"}
-                        </span>
+                        {item.display_name === null && (
+                          <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                            {shortCandidateId(item.id)}
+                          </span>
+                        )}
+                        {item.archived_at && (
+                          <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
+                            Đã gỡ khỏi danh sách
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="min-w-[180px]">
                         <span
@@ -229,7 +228,11 @@ export function CandidateListView({
                               : "block text-xs text-muted-foreground"
                           }
                         >
-                          {item.email ?? "Không hiển thị"}
+                          {contactText(
+                            item.email,
+                            item.consent_status,
+                            "email",
+                          )}
                         </span>
                         <span
                           className={
@@ -238,23 +241,22 @@ export function CandidateListView({
                               : "mt-0.5 block text-xs text-muted-foreground"
                           }
                         >
-                          {item.phone ?? "Không hiển thị"}
+                          {contactText(
+                            item.phone,
+                            item.consent_status,
+                            "phone",
+                          )}
                         </span>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Badge
-                          className="whitespace-nowrap"
-                          variant={consentBadgeVariant(item.consent_status)}
-                        >
-                          {consentLabels[item.consent_status]}
-                        </Badge>
+                        <ConsentBadge record={item} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
+                            aria-label={`Xem ${item.display_name ?? `hồ sơ hạn chế truy cập ${shortCandidateId(item.id)}`}`}
                             onClick={() => {
                               onSelect(item.id);
                             }}

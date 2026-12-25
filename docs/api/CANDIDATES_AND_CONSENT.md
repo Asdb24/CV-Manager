@@ -9,18 +9,19 @@ after authentication and checks the selected purpose grant. Requests cannot set 
 tenant or agency. A candidate identifies a person; these operations create no
 application, upload, evaluation, stage or score. `score` must be present and null.
 
-| Path under `/staff/v1/candidates` | Operation           | Result                                                                                 |
-| --------------------------------- | ------------------- | -------------------------------------------------------------------------------------- |
-| GET                               | listCandidates      | Purpose-scoped keyset page; literal search; optional archived records; no global total |
-| POST                              | createCandidate     | Attributed person/source/consent revision and command receipt; HTTP201                 |
-| GET `/metadata`                   | candidateMetadata   | Current permitted purposes, scoped policy choices, source kinds and configured limits  |
-| GET `/{candidate_id}`             | getCandidate        | Current authorized record or redacted lifecycle shell                                  |
-| POST `/{candidate_id}`            | editCandidate       | New attributed correction, privacy scope/epoch and immutable contact/source history    |
-| POST `/{candidate_id}/archive`    | archiveCandidate    | Operational removal with a reason and expected revision                                |
-| POST `/{candidate_id}/restore`    | restoreCandidate    | Eligible operational restoration under live consent and retention policy               |
-| POST `/{candidate_id}/withdraw`   | withdrawCandidate   | Current consent withdrawal; it cannot be undone by operational restoration             |
-| GET `/{candidate_id}/history`     | candidateHistory    | Attributed revision page under current active authority                                |
-| GET `/{candidate_id}/duplicates`  | candidateDuplicates | Permitted matching email/phone reasons for staff review; `automatic_merge=false`       |
+| Path under `/staff/v1/candidates`      | Operation             | Result                                                                                  |
+| -------------------------------------- | --------------------- | --------------------------------------------------------------------------------------- |
+| GET                                    | listCandidates        | Purpose-scoped keyset page; literal search; optional archived records; no global total  |
+| POST                                   | createCandidate       | Attributed person/source/consent revision and command receipt; HTTP201                  |
+| GET `/metadata`                        | candidateMetadata     | Current permitted purposes, scoped policy choices, source kinds and configured limits   |
+| GET `/{candidate_id}`                  | getCandidate          | Current authorized record or redacted lifecycle shell                                   |
+| POST `/{candidate_id}`                 | editCandidate         | New attributed correction, privacy scope/epoch and immutable contact/source history     |
+| POST `/{candidate_id}/archive`         | archiveCandidate      | Operational removal with a reason and expected revision                                 |
+| POST `/{candidate_id}/restore`         | restoreCandidate      | Eligible operational restoration under live consent and retention policy                |
+| POST `/{candidate_id}/withdraw`        | withdrawCandidate     | Current consent withdrawal (including expired scopes); cannot be undone by restore      |
+| POST `/{candidate_id}/consent-renewal` | renewCandidateConsent | In-place consent renewal in the same scope/epoch; appends ledger row and bumps revision |
+| GET `/{candidate_id}/history`          | candidateHistory      | Attributed revision page under current active authority                                 |
+| GET `/{candidate_id}/duplicates`       | candidateDuplicates   | Permitted matching email/phone reasons for staff review; `automatic_merge=false`        |
 
 Reads carry `purpose_id` in the query. Writes carry it in the body and require
 `Idempotency-Key`. Edit and lifecycle commands additionally require the expected
@@ -133,3 +134,37 @@ command identity and old-response suppression remain required.
 Both findings remain OPEN pending same-team repair, actual affected SQL/HTTP and
 browser/native verification, and the SAME reviewer's recheck. This section records
 the repair contract and establishes no new PASS or AI capability.
+
+## Consent renewal — migration 0067
+
+Forward migration `0067_consent_renewal` adds in-place consent renewal via
+`POST /staff/v1/candidates/{candidate_id}/consent-renewal` (`renewCandidateConsent`,
+requiring `candidate.write`, `Idempotency-Key`, `expected_revision`,
+`consent_confirmed=true`, a new future RFC3339 `consent_expires_at`, and a `reason`):
+
+- **In-place scope preservation**: renewal extends `consent_expires_at` on the
+  candidate's existing `cv.privacy_scope`, keeping the same `scope_id` and
+  `privacy_epoch`. Attached CV documents, applications, reviewed facts, AI proposals
+  and assessments remain intact.
+- **Ledger and audit history**: each renewal inserts one append-only row into
+  `cv.consent_renewal` (required by `cv.scope_policy_check` to permit increasing
+  `consent_expires_at`), increments `revision`, and appends a `renew` entry to
+  `cv.candidate_change_v2` attributed to the staff actor.
+- **Expired scopes and contact verification**: both renewal and consent withdrawal
+  (`POST /{candidate_id}/withdraw`) are accepted when a candidate's consent has
+  already expired. On an expired record (where displayed name/contact are redacted),
+  renewal requires a `contact` value matching the candidate's stored email or phone
+  before the extension is admitted.
+- **Permanent refusal after withdrawal**: once consent is withdrawn (including any
+  scope of the candidate carrying a `withdrawal` record in `cv.privacy_fence`),
+  renewal is permanently refused.
+
+Stable error codes returned by `renewCandidateConsent`:
+
+- `CANDIDATE_CONSENT_WITHDRAWN` (HTTP 409): the candidate's consent was withdrawn
+  and cannot be renewed.
+- `CANDIDATE_RENEWAL_END_INVALID` (HTTP 422, field `consent_expires_at`): the
+  requested expiry is not strictly later than the current expiry or exceeds the
+  configured consent duration / pinned policy expiry.
+- `CANDIDATE_RENEWAL_CONTACT_MISMATCH` (HTTP 422, field `contact`): on an expired
+  record, the supplied email or phone does not match the stored contact.

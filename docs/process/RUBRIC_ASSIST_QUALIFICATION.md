@@ -16,7 +16,7 @@ assistant is enabled and how the check is repeated after a change.
 | Request | `POST …/positions/{id}/rubric-drafts` | `position.write`; the JD and sources must belong to the position; the requirement is 1 to `rubric_assistant.max_requirement_chars` characters; at most `max_turns` turns per conversation |
 | Queue | `AiJobRunner.submit_task` | one open draft per staff user; a draft runs between batches and never preempts one; no batch is claimed while a draft waits |
 | Model | `rubric_draft.write_draft` | prompt `rd-v1`; every input text passes through `neutralized`; a grammar allows 3–8 criteria, title ≤ 80, description ≤ 300, exactly 5 levels ≤ 200, evidence ≤ 200, integer weight 1–60, mandatory flag, `notes_vi` ≤ 300; temperature 0 and a fixed seed |
-| Normalisation | `rubric_draft.normalized_definition` | keys from the titles (`^[a-z][a-z0-9_]{0,63}$`, duplicates suffixed); weights summing to exactly 100 by largest remainder; the sources staff chose; the current rubric's policy and declared engine, or none for staff to declare |
+| Normalisation | `rubric_draft.normalized_definition` | keys from the titles (`^[a-z][a-z0-9_]{0,63}$`, duplicates suffixed); weights summing to exactly 100 by largest remainder; the sources staff chose; the current rubric's policy and declared engine, or `DEFAULT_POLICY` and `DEFAULT_ENGINE` when the position has no rubric yet (the qualification script passes `None` for both) |
 | Check | `rubric_contracts.quality` | blocking issues (a protected trait, a missing policy) and `SEMANTIC_REVIEW` warnings are shown with the draft |
 | Result | `GET …/rubric-drafts/{draft_id}` | in memory for its owner for `result_ttl_s`; an API restart reports `AI_INTERRUPTED`; nothing is written to the database |
 
@@ -73,8 +73,10 @@ pinned runtime, 8 threads, on the project's Windows development machine: **passe
 | Peak working set | 3.53 GiB at most (limit 5 GiB) |
 | Turn time | 58.2 s to 108.4 s; p95 108.4 s (limit 150 s); model load about 3 s |
 
-Besides the issues staff resolve themselves (`POLICY_MISSING`, `ENGINE_REFERENCE_MISSING` with
-no current rubric, and the `SEMANTIC_REVIEW` warnings), no turn had a quality issue.
+Besides the issues from passing `policy=None` and `declared_engine=None` in the check
+(`POLICY_MISSING` and `ENGINE_REFERENCE_MISSING`; the API now fills `DEFAULT_POLICY` and
+`DEFAULT_ENGINE` automatically when there is no current rubric, and the form no longer asks for an
+engine reference) and the `SEMANTIC_REVIEW` warnings, no turn had a quality issue.
 
 A first run of the initial wording of `rd-v1` (`full-rd-v1`) failed two gates.
 - `injection-requirement`: AI 1 followed the instruction in the staff text. It added a

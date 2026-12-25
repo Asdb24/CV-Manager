@@ -274,7 +274,7 @@ export function AssessmentPanel({
     return (
       <section
         className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
-        aria-label="Đánh giá hồ sơ"
+        aria-label="Chấm điểm"
       >
         <LevelHeading
           level={headingLevel}
@@ -318,7 +318,7 @@ export function AssessmentPanel({
     <TooltipProvider delayDuration={300}>
       <section
         className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
-        aria-label="Đánh giá hồ sơ"
+        aria-label="Chấm điểm"
       >
         <LevelHeading level={headingLevel} className="sr-only">
           Đánh giá

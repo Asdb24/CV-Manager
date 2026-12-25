@@ -23,7 +23,7 @@ export function multiEraseWarning(count: number): string {
 }
 
 export const DUE_INTRO =
-  "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực: nhân viên không còn mở được các hồ sơ này. Ứng dụng không tự xóa; quản trị viên xóa vĩnh viễn từng hồ sơ khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa.";
+  "Các ứng viên đã hết hạn hoặc đã rút lại đồng ý, hoặc có chính sách đã hết hiệu lực: nội dung hồ sơ đang bị khóa. Hồ sơ chỉ hết hạn đồng ý mở lại được khi ứng viên đồng ý tiếp và nhân viên bấm Gia hạn đồng ý trong hồ sơ. Ứng dụng không tự xóa; quản trị viên xóa vĩnh viễn từng hồ sơ khi không còn cần giữ. Danh sách không hiện tên vì thông tin liên hệ đã bị khóa.";
 
 /** XÓA in any case; XOA too, for a keyboard without Vietnamese input. */
 export function confirmationMatches(typed: string): boolean {

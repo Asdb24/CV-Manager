@@ -20,6 +20,7 @@ import { IntegrityBadge } from "../applications/integrity-badge";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import {
+  consentLeft,
   formatTimestamp,
   RECOMMENDATION_VARIANT,
   recommendationLabel,
@@ -63,16 +64,35 @@ function IntegrityReasonsLine({ summary }: { summary: BoardRow["integrity"] }) {
   );
 }
 
+function RowConsentWarning({
+  expiresAt,
+  now,
+}: {
+  expiresAt?: string | null | undefined;
+  now: number;
+}) {
+  if (!expiresAt) return null;
+  const left = consentLeft(expiresAt, now);
+  if (!left?.ending) return null;
+  return (
+    <div className="mt-1">
+      <Badge variant="warning" className="w-fit whitespace-nowrap">
+        Đồng ý {left.text}
+      </Badge>
+    </div>
+  );
+}
+
 export function OpenReview({ row }: { row: BoardRow }) {
   const name = candidateName(row, useBlindScoring(), "ứng viên");
   return (
     <Button variant="link" size="sm" className="px-2 whitespace-nowrap" asChild>
       <a
         href={`#review/${encodeURIComponent(row.application_id)}`}
-        aria-label={`Mở chấm điểm hồ sơ của ${name}`}
+        aria-label={`Chấm điểm — Mở màn hình chấm điểm của ${name}`}
         data-board-open={row.application_id}
       >
-        Mở chấm điểm
+        Chấm điểm
       </a>
     </Button>
   );
@@ -82,12 +102,15 @@ export function ConfirmedTable({
   rows,
   limit,
   onMore,
+  now,
 }: {
   rows: BoardRow[];
   limit: number;
   onMore: () => void;
+  now?: number | undefined;
 }) {
   const blindOn = useBlindScoring();
+  const currentNow = now ?? Date.now();
   const containerRef = useRef<HTMLDivElement>(null);
   const focusMore = useMoreFocus(containerRef, limit);
   const visible = rows.slice(0, limit);
@@ -138,6 +161,10 @@ export function ConfirmedTable({
                     <IntegrityBadge summary={row.integrity} />
                   </div>
                   <IntegrityReasonsLine summary={row.integrity} />
+                  <RowConsentWarning
+                    expiresAt={row.consent_expires_at}
+                    now={currentNow}
+                  />
                   {confirmed && (
                     <small className="mt-0.5 block text-xs text-muted-foreground">
                       Chấm lúc {formatTimestamp(confirmed.assessed_at)}
@@ -437,6 +464,10 @@ export function PendingTable({
                           <IntegrityBadge summary={row.integrity} />
                         </div>
                         <IntegrityReasonsLine summary={row.integrity} />
+                        <RowConsentWarning
+                          expiresAt={row.consent_expires_at}
+                          now={now}
+                        />
                         <small className="mt-0.5 block text-xs text-muted-foreground">
                           {stageLabels[row.stage]}
                         </small>
@@ -561,7 +592,7 @@ export function PendingTable({
             {groups.some((group) =>
               group.items.some(({ row }) => !row.rubric_matches_run),
             ) &&
-              ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
+              ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, chọn Chấm điểm rồi chạy AI ở đó.`}
             {changes &&
               ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI (đủ hoặc chưa đủ tiêu chí) ở cả hai lượt.`}
           </p>

@@ -8,6 +8,7 @@ import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
+import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import {
   listPdfs,
   PdfRequestError,
@@ -44,7 +45,10 @@ type Loaded = {
     Application,
     "id" | "position_title" | "company_name" | "stage_label"
   >;
-  candidate: Pick<Candidate, "id" | "display_name">;
+  candidate: Pick<
+    Candidate,
+    "id" | "display_name" | "consent_status" | "consent_expires_at"
+  >;
   target: PdfTarget;
   documents: Documents;
   /** Permissions allow scoring and reviewing facts; combined with `blocked` at render. */
@@ -199,7 +203,9 @@ export function ReviewScreen({
             applicationId,
             message: candidate.archived_at
               ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
-              : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
+              : candidate.consent_status === "expired"
+                ? CONSENT_EXPIRED_NOTICE
+                : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
             candidateId,
             retry: false,
           });
@@ -358,7 +364,7 @@ export function ReviewScreen({
           role="alert"
         >
           <h2 className="m-0 text-[1.0625rem] font-bold text-foreground">
-            Chưa mở được màn hình đánh giá
+            Chưa mở được màn hình chấm điểm
           </h2>
           <p className="m-0 text-muted-foreground">{currentFailure.message}</p>
           <div className="flex flex-wrap gap-2">
@@ -376,7 +382,7 @@ export function ReviewScreen({
             )}
             {!currentFailure.candidateId && (
               <Button variant="outline" asChild>
-                <a href="#review">Về danh sách đánh giá</a>
+                <a href="#review">Về danh sách chấm điểm</a>
               </Button>
             )}
           </div>

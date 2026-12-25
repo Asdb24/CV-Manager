@@ -260,25 +260,28 @@ export function SidebarNavContent({
           </div>
 
           <div className={cn(isCompact ? "space-y-3.5" : "space-y-3")}>
-            {visibleGroups.map((group) => (
+            {visibleGroups.map((group, groupIndex) => (
               <div
-                key={group.title}
+                key={group.title || "primary"}
                 className={cn(
                   "relative z-10",
+                  groupIndex > 0 && "border-t border-sidebar-border pt-3",
                   isCompact ? "space-y-0" : "space-y-0.5",
                 )}
               >
-                <p
-                  aria-hidden={isCompact}
-                  className={cn(
-                    "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
-                    isCompact
-                      ? "max-h-0 pb-0 opacity-0"
-                      : "max-h-6 pb-0.5 opacity-100",
-                  )}
-                >
-                  {group.title}
-                </p>
+                {group.title !== "" && (
+                  <p
+                    aria-hidden={isCompact}
+                    className={cn(
+                      "m-0 overflow-hidden whitespace-nowrap px-2.5 text-xs font-semibold text-muted-foreground transition-[opacity,max-height,padding] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      isCompact
+                        ? "max-h-0 pb-0 opacity-0"
+                        : "max-h-6 pb-0.5 opacity-100",
+                    )}
+                  >
+                    {group.title}
+                  </p>
+                )}
                 <ul
                   className={cn(
                     "m-0 list-none p-0",

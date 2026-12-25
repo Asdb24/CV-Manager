@@ -26,7 +26,7 @@ import {
   isRetryableCandidateError,
   type CandidateEditor,
 } from "./command-helpers";
-import { candidateDraft, type CandidateDraft } from "./draft";
+import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
 import type { CandidateListQuery } from "./list-view";
 import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
 
@@ -350,11 +350,23 @@ export function useCandidateWorkspace({
             historyReads.clear();
             setHistory(null);
             setDuplicates(null);
+            const currentEditor = editorRef.current;
             if (
-              editorRef.current &&
-              editorRef.current.kind !== "create" &&
+              currentEditor?.kind === "renew" &&
+              result.record.eligibility.can_renew
+            ) {
+              if (
+                currentEditor.base &&
+                result.record.id === currentEditor.base.id &&
+                result.record.revision === currentEditor.base.revision
+              ) {
+                setEditor({ kind: "renew", base: result.record });
+              }
+            } else if (
+              currentEditor &&
+              currentEditor.kind !== "create" &&
               !(
-                editorRef.current.kind === "withdraw" &&
+                currentEditor.kind === "withdraw" &&
                 result.record.eligibility.can_withdraw
               )
             ) {
@@ -460,6 +472,9 @@ export function useCandidateWorkspace({
       setReason("");
       setFormFailure(null);
       setConflict(false);
+      if (operation.kind === "renew" || operation.kind === "withdraw") {
+        setErasures((value) => value + 1);
+      }
       // A correction arriving after selection/navigation cannot revive the old person.
       if (
         operation.kind !== "create" &&
@@ -529,7 +544,11 @@ export function useCandidateWorkspace({
     const base = kind === "create" ? null : detail;
     if (kind !== "create" && !base) return;
     setEditor({ kind, base });
-    setDraft(candidateDraft(base, metadata));
+    setDraft(
+      kind === "renew" && base
+        ? renewalDraft(base, metadata)
+        : candidateDraft(base, metadata),
+    );
     setReason("");
     setFormFailure(null);
     setConflict(false);
