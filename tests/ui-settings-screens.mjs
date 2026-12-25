@@ -1327,6 +1327,7 @@ test("ModelsPanel ignores late listen and listenScan events after unmount", asyn
 
   const makeStatus = (overrides = {}) => ({
     folder: "C:\\data\\models",
+    device: null,
     busy: false,
     models: [
       makeModel({ role: "ai1", state: "missing" }),
@@ -1344,7 +1345,7 @@ test("ModelsPanel ignores late listen and listenScan events after unmount", asyn
   });
 
   const resetModels = () => {
-    withKnownDamage({ folder: "", models: [] }, true);
+    withKnownDamage({ folder: "", device: null, models: [] }, true);
     markFoundImport(false);
   };
 
@@ -1716,6 +1717,7 @@ test("N4: SettingsSection folds ready models and backup while keeping panels mou
   ];
   const readyModels = {
     folder: "C:\\data\\models",
+    device: null,
     busy: false,
     progress: null,
     last: null,

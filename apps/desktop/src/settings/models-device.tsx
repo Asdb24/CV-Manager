@@ -6,19 +6,13 @@ const DEFAULT_DEVICE_SENTENCE =
 const CPU_DEVICE_SENTENCE =
   "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
 
-function deviceSentence(device: DeviceInUse | null | undefined): string {
+function deviceSentence(device: DeviceInUse | null): string {
   if (!device) return DEFAULT_DEVICE_SENTENCE;
   if (device.backend === "cpu") return CPU_DEVICE_SENTENCE;
-  const name = device.name?.trim();
-  if (!name) return DEFAULT_DEVICE_SENTENCE;
-  return `Lần chấm CV gần nhất, AI chạy bằng card đồ họa ${name}.`;
+  return `Lần chấm CV gần nhất, AI chạy bằng card đồ họa ${device.name}.`;
 }
 
-export function ModelsDevice({
-  device,
-}: {
-  device: DeviceInUse | null | undefined;
-}) {
+export function ModelsDevice({ device }: { device: DeviceInUse | null }) {
   return (
     <p className="m-0 text-sm leading-relaxed text-muted-foreground">
       {deviceSentence(device)}

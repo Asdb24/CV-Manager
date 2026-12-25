@@ -54,9 +54,6 @@ class DeviceRecord:
             return True
         return device_name is not None and (backend, device_name) in self._retired
 
-    def strikes(self, backend: GpuKind, device_name: str | None = None) -> int:
-        return self._strikes.get((backend, device_name), 0)
-
     def note_failure(self, backend: GpuKind, device_name: str | None = None) -> None:
         """Record a non-hang failure: out for `retry_s`."""
         key: DeviceKey = (backend, device_name)

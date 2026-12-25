@@ -84,6 +84,7 @@ test("sizes, states and progress read as a person would say them", () => {
   assert.match(
     doneMessage({
       folder: "C:/data/models",
+      device: null,
       models: [item({ state: "missing" })],
     }),
     /Tải AI về/u,
@@ -123,6 +124,7 @@ test("scan progress and outcomes read as clear Vietnamese", () => {
 test("what is left to download counts partial files", () => {
   const status = {
     folder: "C:/data/models",
+    device: null,
     models: [
       item({ state: "ready" }),
       item({ role: "ai2", bytes: 1000, partial_bytes: 400 }),
@@ -152,6 +154,7 @@ test("a check of the files in place reads apart from a transfer", () => {
   );
   const status = (states) => ({
     folder: "C:/data/models",
+    device: null,
     models: states.map((state, index) =>
       item({ role: `ai${String(index + 1)}`, state }),
     ),
@@ -163,9 +166,11 @@ test("a check of the files in place reads apart from a transfer", () => {
 });
 
 test("a file a check found damaged stays damaged only while its identity is unchanged", () => {
-  const reset = () => withKnownDamage({ folder: "", models: [] }, true);
+  const reset = () =>
+    withKnownDamage({ folder: "", device: null, models: [] }, true);
   const makeStatus = (ai1, ai2) => ({
     folder: "C:/data/models",
+    device: null,
     models: [
       item({ role: "ai1", file: "a.gguf", ...ai1 }),
       item({ role: "ai2", file: "b.gguf", ...ai2 }),
@@ -438,14 +443,15 @@ test("ModelsDevice renders the exact plain-Vietnamese sentence for each state", 
   const cpuText =
     "Lần chấm CV gần nhất, AI chạy bằng bộ xử lý của máy. Kết quả vẫn dùng bình thường, chỉ chậm hơn.";
 
-  for (const device of [null, undefined, { backend: "vulkan", name: null }]) {
-    const view = mount(ModelsDevice, { device });
-    try {
-      assert.equal(view.text(), defaultText);
-      assert.doesNotMatch(view.text(), /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu);
-    } finally {
-      view.unmount();
-    }
+  const defaultView = mount(ModelsDevice, { device: null });
+  try {
+    assert.equal(defaultView.text(), defaultText);
+    assert.doesNotMatch(
+      defaultView.text(),
+      /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
+    );
+  } finally {
+    defaultView.unmount();
   }
 
   const cpuView = mount(ModelsDevice, {
@@ -458,19 +464,22 @@ test("ModelsDevice renders the exact plain-Vietnamese sentence for each state", 
     cpuView.unmount();
   }
 
-  const cardView = mount(ModelsDevice, {
-    device: { backend: "vulkan", name: "AMD Radeon 780M" },
-  });
-  try {
-    assert.equal(
-      cardView.text(),
-      "Lần chấm CV gần nhất, AI chạy bằng card đồ họa AMD Radeon 780M.",
-    );
-    assert.doesNotMatch(
-      cardView.text().replace("AMD Radeon 780M", ""),
-      /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
-    );
-  } finally {
-    cardView.unmount();
+  for (const device of [
+    { backend: "vulkan", name: "AMD Radeon 780M" },
+    { backend: "cuda", name: "NVIDIA GeForce RTX 4060" },
+  ]) {
+    const cardView = mount(ModelsDevice, { device });
+    try {
+      assert.equal(
+        cardView.text(),
+        `Lần chấm CV gần nhất, AI chạy bằng card đồ họa ${device.name}.`,
+      );
+      assert.doesNotMatch(
+        cardView.text().replace(device.name, ""),
+        /\b(?:CPU|GPU|Vulkan|CUDA|driver)\b/iu,
+      );
+    } finally {
+      cardView.unmount();
+    }
   }
 });

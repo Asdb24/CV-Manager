@@ -273,21 +273,21 @@ Explorer. Bộ cài và ứng dụng không có tùy chọn đổi nơi đặt t
 
 ### Bên trong thư mục dữ liệu
 
-| Thư mục hoặc tệp                   | Chứa gì                                                                                                                                                                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pg\`                              | Cụm cơ sở dữ liệu PostgreSQL riêng của bạn. "Cụm" là toàn bộ tệp của một máy chủ cơ sở dữ liệu. Mọi công ty, vị trí, ứng viên, điểm chấm và đề xuất AI nằm ở đây.                                                                                                    |
-| `documents\`                       | Tệp CV PDF đã tải lên.                                                                                                                                                                                                                                               |
-| `models\`                          | Hai tệp mô hình AI. Khi đang tải hay nhập, có thêm tệp tạm đuôi `.part` hoặc `.import`.                                                                                                                                                                              |
-| `runtime-cuda\`                    | Chỉ có nếu đã tự chép runtime CUDA cho card NVIDIA vào (mục 5). Bản Vulkan đã có sẵn trong thư mục cài.                                                                                                                                                                                                                                   |
-| `logs\`                            | Nhật ký (mục 9).                                                                                                                                                                                                                                                     |
-| `config\api.json`                  | Cấu hình của phần xử lý, ghi lại mỗi lần mở. Không chứa mật khẩu.                                                                                                                                                                                                    |
-| `secrets\`                         | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
-| `backups\`                         | `before-upgrade.dump` và `before-upgrade.json`. Chỉ có sau một lần nâng cấp. Bị xóa khi ứng dụng kiểm (lúc mở, mỗi phút khi đang mở, lúc đóng) và thấy bản sao đã đủ 7 ngày hoặc đã có một lần xóa ứng viên; không mở ứng dụng thì bản sao còn nằm trên đĩa (mục 6). |
-| `tmp\`                             | Tệp tạm. `tmp\ai-inputs\local-ai\` chứa nhật ký các lần chạy mô hình AI.                                                                                                                                                                                             |
-| `backup-history.json`              | Các thư mục sao lưu do màn **Sao lưu và khôi phục** tạo (đường dẫn, thời điểm, số sê-ri của ổ), để nhắc xóa bản cũ hơn 30 ngày (mục 8).                                                                                                                              |
-| `state.json`                       | Cổng mạng nội bộ của lần mở trước.                                                                                                                                                                                                                                   |
-| `serve.lock`, `run.lock`           | Tệp khóa, giữ cho chỉ một bản ứng dụng dùng thư mục này.                                                                                                                                                                                                             |
-| `EBWebView\`                       | Dữ liệu của WebView2.                                                                                                                                                                                                                                                |
+| Thư mục hoặc tệp         | Chứa gì                                                                                                                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg\`                    | Cụm cơ sở dữ liệu PostgreSQL riêng của bạn. "Cụm" là toàn bộ tệp của một máy chủ cơ sở dữ liệu. Mọi công ty, vị trí, ứng viên, điểm chấm và đề xuất AI nằm ở đây.                                                                                                    |
+| `documents\`             | Tệp CV PDF đã tải lên.                                                                                                                                                                                                                                               |
+| `models\`                | Hai tệp mô hình AI. Khi đang tải hay nhập, có thêm tệp tạm đuôi `.part` hoặc `.import`.                                                                                                                                                                              |
+| `runtime-cuda\`          | Chỉ có nếu đã tự chép runtime CUDA cho card NVIDIA vào (mục 5). Bản Vulkan đã có sẵn trong thư mục cài.                                                                                                                                                              |
+| `logs\`                  | Nhật ký (mục 9).                                                                                                                                                                                                                                                     |
+| `config\api.json`        | Cấu hình của phần xử lý, ghi lại mỗi lần mở. Không chứa mật khẩu.                                                                                                                                                                                                    |
+| `secrets\`               | Hai tệp `owner.secret` và `runtime.secret`: mật khẩu ngẫu nhiên của cơ sở dữ liệu, đã niêm phong bằng DPAPI (xem dưới).                                                                                                                                              |
+| `backups\`               | `before-upgrade.dump` và `before-upgrade.json`. Chỉ có sau một lần nâng cấp. Bị xóa khi ứng dụng kiểm (lúc mở, mỗi phút khi đang mở, lúc đóng) và thấy bản sao đã đủ 7 ngày hoặc đã có một lần xóa ứng viên; không mở ứng dụng thì bản sao còn nằm trên đĩa (mục 6). |
+| `tmp\`                   | Tệp tạm. `tmp\ai-inputs\local-ai\` chứa nhật ký các lần chạy mô hình AI.                                                                                                                                                                                             |
+| `backup-history.json`    | Các thư mục sao lưu do màn **Sao lưu và khôi phục** tạo (đường dẫn, thời điểm, số sê-ri của ổ), để nhắc xóa bản cũ hơn 30 ngày (mục 8).                                                                                                                              |
+| `state.json`             | Cổng mạng nội bộ của lần mở trước.                                                                                                                                                                                                                                   |
+| `serve.lock`, `run.lock` | Tệp khóa, giữ cho chỉ một bản ứng dụng dùng thư mục này.                                                                                                                                                                                                             |
+| `EBWebView\`             | Dữ liệu của WebView2.                                                                                                                                                                                                                                                |
 
 Không sửa, xóa hay đổi tên gì trong thư mục này bằng tay. Ví dụ: mất thư mục `secrets\` thì cơ sở
 dữ liệu không mở được nữa, và ứng dụng không tạo mật khẩu mới cho cụm cũ.
@@ -515,16 +515,16 @@ các điều kiện sau:
 Trong các card qua phép thử, ứng dụng chọn card trả lời nhanh nhất. Không card nào qua thì dùng
 CPU. Khi card gặp lỗi:
 
-- Card lỗi trước khi lô chạy mô hình nào: ứng dụng chuyển ngay sang card kế tiếp hoặc CPU.
 - Card lỗi thường (dừng bất thường, thiếu VRAM, vượt giới hạn 5 GiB RAM): bỏ qua riêng card đó
-  trong 10 phút rồi mới thử lại; các card khác (nếu có) vẫn được dùng bình thường.
+  trong 10 phút rồi mới thử lại; các card khác (nếu có) sẽ được chọn từ lô sau.
 - Card quá giờ (lúc dò card, lúc khởi động mô hình hay lúc trả lời), hoặc cả lô trên card không tạo
   được đề xuất nào: lần đầu bỏ qua riêng card đó trong 10 phút; lần thứ hai từ lúc mở ứng dụng thì
   bỏ qua cho tới khi đóng và mở lại ứng dụng. Trong chính lô vừa quá giờ, ứng dụng không khởi động
   thêm mô hình nào trên card đó nữa.
-- Khi một CV bị lỗi giữa chừng trên card ở chế độ tự chọn, ứng dụng tự chạy lại CV đó một lần bằng
-  CPU; các CV đã xong trên card giữ nguyên kết quả. Riêng kiểm tra công bằng sẽ chạy lại cả bản gốc
-  lẫn bản sinh đôi bằng CPU để hai bản được chấm trên cùng một thiết bị.
+- Khi card không khởi động được hoặc một CV bị lỗi trên card ở chế độ tự chọn, ứng dụng tự chạy lại
+  các CV lỗi đó một lần bằng CPU với hạn thời gian mới; các CV đã xong trên card giữ nguyên kết
+  quả. Riêng kiểm tra công bằng sẽ chạy lại cả bản gốc lẫn bản sinh đôi bằng CPU để hai bản được
+  chấm trên cùng một thiết bị.
 
 Trợ lý soạn bộ tiêu chí luôn chạy bằng CPU.
 

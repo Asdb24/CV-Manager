@@ -19,7 +19,7 @@ let runs = 0;
 const nextRun = () => (runs += 1);
 
 function resetModelState() {
-  withKnownDamage({ folder: "", models: [] }, true);
+  withKnownDamage({ folder: "", device: null, models: [] }, true);
   markFoundImport(false);
 }
 
@@ -40,6 +40,7 @@ function modelItem(overrides = {}) {
 function twoModels(ai1State = "missing", ai2State = "missing", busy = false) {
   return {
     folder: "C:\\data\\models",
+    device: null,
     busy,
     models: [
       modelItem({ role: "ai1", state: ai1State }),
@@ -723,6 +724,7 @@ test("reopening ModelsPanel after background repair clears known damage and stop
   };
   const statusOf = (ai1, ai2, extra = {}) => ({
     folder: "C:\\data\\models",
+    device: null,
     busy: false,
     progress: null,
     last: null,
@@ -817,6 +819,7 @@ test("a damaged model replaced before a later model fails becomes Đã cài and 
   };
   const statusOf = (ai1, ai2, extra = {}) => ({
     folder: "C:\\data\\models",
+    device: null,
     busy: false,
     progress: null,
     last: null,

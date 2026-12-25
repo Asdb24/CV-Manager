@@ -173,7 +173,7 @@ def test_gpu_invalid_output_redoes_on_cpu_and_cpu_invalid_output_reports_once(
 
 def test_fallback_before_first_start_does_not_redo_cpu_failures(tmp_path: Path) -> None:
     launcher = FakeLauncher("malformed_json")
-    # Probe passes; at first AI 1 start VRAM is 0 -> batch moves to CPU before running.
+    # Probe passes; at first AI 1 start VRAM is 0 -> GPU batch fails and redoes once on CPU.
     vulkan = gpu(
         tmp_path,
         "vulkan",
@@ -292,7 +292,7 @@ def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
 ) -> None:
     launcher = FakeLauncher(FAKE_LLAMA_GPU_CRASH_TEXT="TWIN-FAIL")
     vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
-    evaluator, _ = make_evaluator(tmp_path, launcher, gpus=[vulkan])
+    evaluator, cpu_paths = make_evaluator(tmp_path, launcher, gpus=[vulkan])
     done: list[tuple[int, str, str | None]] = []
 
     def on_done(index: int, outcome: Outcome) -> None:
@@ -310,6 +310,9 @@ def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
     assert all(isinstance(o, AiProposalDraft) for o in outcomes)
     # Both original and twin were scored on the CPU, and on_done heard each once.
     assert sorted(done) == [(0, "ok", "cpu"), (1, "ok", "cpu")]
+    assert read_device_in_use(cpu_paths.log_root / DEVICE_FILE) == DeviceInUse(
+        backend="cpu", name=None
+    )
 
     # Through AiJobRunner._run_task: EvaluationTask passes whole=True on a fresh GPU supervisor.
     runner_dir = tmp_path / "runner"
@@ -465,3 +468,124 @@ def test_vulkan_file_removed_between_ai1_and_ai2_finishes_cvs_on_cpu(tmp_path: P
     )
     assert all(isinstance(o, AiProposalDraft) for o in outcomes)
     assert sorted(done) == [(0, "ok", "cpu"), (1, "ok", "cpu")]
+
+
+def test_single_cv_gpu_start_timeout_completes_on_cpu_with_full_budget(tmp_path: Path) -> None:
+    # GPU passes the d1 probe, then hangs loading AI 1 for startup_timeout_ms (3.5 s).
+    # CPU AI 1 takes 1.6 s to answer: 3.5 + 1.6 > 5.0 s budget, so the CV can complete only
+    # because the redo batch starts on the CPU with a fresh 5.0 s budget.
+    base = FakeLauncher()
+
+    def launcher(argv: list[str], env: dict[str, str]) -> Any:
+        is_ai1 = Path(option(argv, "-m")).stem == "ai1"
+        extra: dict[str, str] = {}
+        if is_ai1 and "-dev" in argv:
+            extra["FAKE_LLAMA_DEVICE_SLOW_START"] = option(argv, "-dev")
+        elif is_ai1:
+            extra["FAKE_LLAMA_REPLY_DELAY_MS"] = "1600"
+        return base(argv, {**env, **extra})
+
+    card = Device(id="Vulkan0", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    vulkan = gpu(tmp_path, "vulkan", lister([card]))
+    evaluator, cpu_paths = make_evaluator(
+        tmp_path,
+        launcher,
+        gpus=[vulkan],
+        startup_timeout_ms=3500,
+        task_base_ms=5000,
+        task_per_request_ms=0,
+        task_per_criterion_ms=0,
+        request_timeout_ms=5000,
+    )
+    done: list[tuple[int, str, str | None]] = []
+
+    def on_done(index: int, outcome: Outcome) -> None:
+        done.append(
+            (
+                index,
+                "ok" if isinstance(outcome, AiProposalDraft) else outcome.code,
+                backend_of(evaluator),
+            )
+        )
+
+    outcomes = evaluator(fixed_leases([cv_input(1)]), on_done)
+    assert isinstance(outcomes[0], AiProposalDraft)
+    assert done == [(0, "ok", "cpu")]
+    assert started_on(base) == [
+        ("ai2", "99", "Vulkan0"),
+        ("ai1", "99", "Vulkan0"),
+        ("ai1", "0", None),
+        ("ai2", "0", None),
+    ]
+    assert read_device_in_use(cpu_paths.log_root / DEVICE_FILE) == DeviceInUse(
+        backend="cpu", name=None
+    )
+
+
+def test_full_redo_on_cpu_updates_device_file_to_cpu(tmp_path: Path) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_CHAT_HTTP_ERROR="Vulkan0")
+    card = Device(id="Vulkan0", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    vulkan = gpu(tmp_path, "vulkan", lister([card]))
+    evaluator, cpu_paths = make_evaluator(tmp_path, launcher, gpus=[vulkan])
+
+    seen: list[tuple[int, str | None]] = []
+    outcomes = evaluator(
+        fixed_leases([cv_input(1, "A"), cv_input(2, "B")]),
+        lambda i, _o: seen.append((i, backend_of(evaluator))),
+    )
+    assert all(isinstance(o, AiProposalDraft) for o in outcomes)
+    assert sorted(seen) == [(0, "cpu"), (1, "cpu")]
+    # Every CV of the batch was redone on the CPU, so device.json must report the CPU.
+    assert read_device_in_use(cpu_paths.log_root / DEVICE_FILE) == DeviceInUse(
+        backend="cpu", name=None
+    )
+
+
+def test_two_cards_first_crashes_at_start_second_unusable_gets_strike(tmp_path: Path) -> None:
+    base = FakeLauncher(FAKE_LLAMA_DEVICE_CHAT_HTTP_ERROR="Vulkan0")
+
+    def launcher(argv: list[str], env: dict[str, str]) -> Any:
+        extra: dict[str, str] = {}
+        if (
+            "-dev" in argv
+            and option(argv, "-dev") == "CUDA0"
+            and Path(option(argv, "-m")).stem == "ai1"
+        ):
+            extra["FAKE_LLAMA_DEVICE_FAIL"] = "CUDA0"
+        return base(argv, {**env, **extra})
+
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    evaluator, cpu_paths = make_evaluator(
+        tmp_path, launcher, gpus=[cuda, vulkan], gpu_retry_ms=600_000
+    )
+
+    # Batch 1: CUDA0 crashes at AI 1 start -> dropped, batch redone on CPU.
+    outcomes1 = evaluator(fixed_leases([cv_input(1), cv_input(2)]), lambda _i, _o: None)
+    assert all(isinstance(o, AiProposalDraft) for o in outcomes1)
+    assert ("ai1", "99", "CUDA0") in started_on(base)
+    assert read_device_in_use(cpu_paths.log_root / DEVICE_FILE) == DeviceInUse(
+        backend="cpu", name=None
+    )
+
+    # Batch 2: CUDA0 is out, Vulkan0 runs and returns HTTP 500 for every CV -> strike recorded.
+    before_b2 = len(base.calls)
+    outcomes2 = evaluator(fixed_leases([cv_input(3), cv_input(4)]), lambda _i, _o: None)
+    assert all(isinstance(o, AiProposalDraft) for o in outcomes2)
+    b2_calls = started_on(base)[before_b2:]
+    assert ("ai2", "99", "Vulkan0") in b2_calls
+    assert ("ai1", "99", "Vulkan0") in b2_calls
+    assert read_device_in_use(cpu_paths.log_root / DEVICE_FILE) == DeviceInUse(
+        backend="cpu", name=None
+    )
+
+    # Batch 3: both cards are out, so Vulkan0 is not used again.
+    before_b3 = len(base.calls)
+    done3: list[tuple[int, str | None]] = []
+    outcomes3 = evaluator(
+        fixed_leases([cv_input(5)]),
+        lambda i, _o: done3.append((i, backend_of(evaluator))),
+    )
+    assert isinstance(outcomes3[0], AiProposalDraft)
+    assert done3 == [(0, "cpu")]
+    assert all(ngl == "0" for _, ngl, _ in started_on(base)[before_b3:])

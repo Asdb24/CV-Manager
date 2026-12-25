@@ -36,7 +36,6 @@ def test_two_strikes_cool_down_once_then_retire_until_restart() -> None:
 
     assert STRIKE_LIMIT == 2
     assert record.note_strike("vulkan", "Intel UHD") is False
-    assert record.strikes("vulkan", "Intel UHD") == 1
     assert record.is_out("vulkan", "Intel UHD")
     assert not record.is_retired("vulkan", "Intel UHD")
     assert not record.is_out("vulkan", "NVIDIA RTX 4060")
@@ -45,7 +44,6 @@ def test_two_strikes_cool_down_once_then_retire_until_restart() -> None:
     assert not record.is_out("vulkan", "Intel UHD")
 
     assert record.note_strike("vulkan", "Intel UHD") is True
-    assert record.strikes("vulkan", "Intel UHD") == 2
     assert record.is_out("vulkan", "Intel UHD")
     assert record.is_retired("vulkan", "Intel UHD")
 

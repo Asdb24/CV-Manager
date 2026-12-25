@@ -247,7 +247,7 @@ class SupervisedEvaluator:
 
             redo_step = _mapped_step
 
-        with supervisor.batch(cpu=True):
+        with supervisor.batch(cpu=True, replaces=whole or gpu_proposals == 0):
             redone = evaluate_leased(
                 supervisor,
                 [leases[i] for i in redo_indexes],

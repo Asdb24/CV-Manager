@@ -23,10 +23,8 @@ export type ModelItem = {
   modified_ns?: string | null;
 };
 
-export type DeviceInUse = {
-  backend: "cpu" | "cuda" | "vulkan";
-  name: string | null;
-};
+export type DeviceInUse =
+  { backend: "cpu"; name: null } | { backend: "cuda" | "vulkan"; name: string };
 
 /**
  * `busy`: an import or a download started earlier is still running in the shell, `progress`
@@ -36,7 +34,7 @@ export type DeviceInUse = {
 export type ModelsStatus = {
   models: ModelItem[];
   folder: string;
-  device?: DeviceInUse | null;
+  device: DeviceInUse | null;
   busy?: boolean;
   progress?: ModelsProgress | null;
   last?: ModelsDone | null;
