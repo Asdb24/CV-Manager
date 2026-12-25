@@ -13,7 +13,11 @@ import {
   CardDescription,
   CardHeader,
 } from "@cv/ui/components/ui/card";
-import { EmptyApplicationsNotice } from "./overview/empty-applications";
+import { openUnfilteredCandidates } from "./candidates/list-memory";
+import {
+  EmptyApplicationsNotice,
+  UNREAD_APPLICATIONS_MESSAGE,
+} from "./overview/empty-applications";
 import { ReportList } from "./reports/list";
 import { useReportRows } from "./reports/use-rows";
 
@@ -66,7 +70,7 @@ export function ReviewStart({
               message:
                 error instanceof ReportRequestError
                   ? error.detail
-                  : "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.",
+                  : UNREAD_APPLICATIONS_MESSAGE,
             },
           });
         },
@@ -139,7 +143,9 @@ export function ReviewStart({
           {emptyRows !== null && locked.kind === "ready" && (
             <EmptyApplicationsNotice
               lockedByConsent={locked.count}
-              onOpenCandidates={openCandidates}
+              onOpenCandidates={() => {
+                openUnfilteredCandidates(session, openCandidates);
+              }}
               onOpenPositions={openPositions}
             />
           )}

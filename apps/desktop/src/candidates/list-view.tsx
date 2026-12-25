@@ -265,6 +265,7 @@ export function CandidateListView({
                           <Button
                             variant="outline"
                             size="sm"
+                            data-candidate-id={item.id}
                             aria-label={`Xem ${item.display_name ?? `hồ sơ hạn chế truy cập ${shortCandidateId(item.id)}`}`}
                             onClick={() => {
                               onSelect(item.id);

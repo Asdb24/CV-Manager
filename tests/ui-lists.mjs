@@ -236,6 +236,130 @@ test("useScreenMemory does not store untouched defaults and remembers explicit r
   }
 });
 
+test("ReviewStart locked notice clears remembered candidate search while the general list button keeps it", async () => {
+  const { ReviewStart } = loadTsxModule(
+    "apps/desktop/src/unavailable-views.tsx",
+  );
+  const { CANDIDATES_QUERY_MEMORY_KEY, CANDIDATES_SEARCH_MEMORY_KEY } =
+    loadTsxModule("apps/desktop/src/candidates/list-memory.ts");
+  const session = makeSession("user-locked", "sess-locked");
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            items: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: null,
+              company_name: null,
+              position_id: null,
+              position_title: null,
+            },
+            applications: 0,
+            locked_by_consent: 4,
+            stages: {
+              received: 0,
+              evaluating: 0,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
+            },
+            assessments: {
+              scored: 0,
+              total_unknown: 0,
+              not_assessed: 0,
+              ai_assisted: 0,
+            },
+            recommendations: { tot: 0, xem_xet: 0, loai: 0, pending: 0 },
+            mandatory: { passed: 0, failed: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              none: 0,
+              queued: 0,
+              running: 0,
+              completed: 0,
+              failed: 0,
+            },
+            rubric_versions: [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const savedQuery = {
+    after: "cursor-2",
+    before: [null],
+    text: "Nguyễn",
+    archived: false,
+  };
+  let opened = 0;
+  clearScreenMemory();
+  rememberScreen(session, CANDIDATES_SEARCH_MEMORY_KEY, "Nguyễn");
+  rememberScreen(session, CANDIDATES_QUERY_MEMORY_KEY, savedQuery);
+
+  const view = mount(ReviewStart, {
+    session,
+    openCandidates: () => {
+      opened += 1;
+    },
+    openPositions: () => {},
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Mở Ứng viên",
+        ) !== null,
+    );
+
+    const generalBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Mở danh sách ứng viên",
+    );
+    assert.ok(generalBtn);
+    generalBtn.props.onClick();
+    await view.flush();
+    assert.equal(opened, 1);
+    assert.equal(takeScreen(session, CANDIDATES_SEARCH_MEMORY_KEY), "Nguyễn");
+    assert.deepEqual(
+      takeScreen(session, CANDIDATES_QUERY_MEMORY_KEY),
+      savedQuery,
+    );
+
+    rememberScreen(session, CANDIDATES_SEARCH_MEMORY_KEY, "Nguyễn");
+    rememberScreen(session, CANDIDATES_QUERY_MEMORY_KEY, savedQuery);
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Mở Ứng viên")
+      .props.onClick();
+    await view.flush();
+    assert.equal(opened, 2);
+    assert.equal(takeScreen(session, CANDIDATES_SEARCH_MEMORY_KEY), "");
+    assert.deepEqual(takeScreen(session, CANDIDATES_QUERY_MEMORY_KEY), {
+      after: null,
+      before: [],
+      text: "",
+      archived: false,
+    });
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
 test("rows filter by state and by the name on screen", () => {
   const row = (id, name, assessment) => ({
     application_id: id,

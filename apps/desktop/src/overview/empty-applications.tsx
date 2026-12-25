@@ -1,5 +1,8 @@
 import { Button } from "@cv/ui/components/ui/button";
 
+export const UNREAD_APPLICATIONS_MESSAGE =
+  "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.";
+
 /** Shared empty state when no live-consent applications are visible. */
 export function EmptyApplicationsNotice({
   lockedByConsent,
