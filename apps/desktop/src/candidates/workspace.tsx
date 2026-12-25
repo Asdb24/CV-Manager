@@ -1,7 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
+import { SYNTHETIC_ONLY } from "../refresh";
+import { IntakeDialog } from "../screening/intake-dialog";
+import {
+  IntakePositionDialog,
+  intakeProgressIntervalMs,
+} from "../screening/intake-position-dialog";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
 import type { CandidateClient } from "./client";
@@ -16,12 +22,17 @@ import { useCandidateWorkspace } from "./use-workspace";
 import { ApplicationsWorkspace } from "../applications/workspace";
 import { CandidatePdfs } from "../documents/workspace";
 
+type IntakeStep =
+  | { kind: "pick" }
+  | { kind: "intake"; positionId: string; positionTitle: string };
+
 export function CandidateWorkspace({
   session,
   client,
   access,
   selectedId,
   onSelect,
+  onOpenPositions,
   blocked,
 }: {
   session: MemorySessionState;
@@ -29,6 +40,7 @@ export function CandidateWorkspace({
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onOpenPositions?: (() => void) | undefined;
   blocked: boolean;
 }) {
   const {
@@ -96,6 +108,20 @@ export function CandidateWorkspace({
       ? deletingState.targets
       : null;
 
+  const intakeTriggerRef = useRef<HTMLButtonElement>(null);
+  const [intakeState, setIntakeState] = useState<{
+    authority: string | null;
+    step: IntakeStep;
+  } | null>(null);
+  const intake =
+    intakeState && intakeState.authority === authority
+      ? intakeState.step
+      : null;
+  const canIntake =
+    canWrite &&
+    !blocked &&
+    (roleAccess?.permissions.includes("position.read") ?? false);
+
   function openDelete(targets: readonly DeleteTarget[]) {
     if (!targets.length || !authority) return;
     setDeletingState({ authority, targets });
@@ -147,6 +173,7 @@ export function CandidateWorkspace({
         blocked={blocked}
         canWrite={canWrite}
         canRead={canRead}
+        canIntake={canIntake}
         hasMetadata={!!metadata}
         busy={busy}
         accessLoading={accessLoading}
@@ -156,8 +183,13 @@ export function CandidateWorkspace({
         formFailure={formFailure}
         hasEditor={!!editor}
         conflict={conflict}
+        intakeButtonRef={intakeTriggerRef}
         onSelectList={() => {
           select(null);
+        }}
+        onIntake={() => {
+          if (canIntake && authority)
+            setIntakeState({ authority, step: { kind: "pick" } });
         }}
         onCreate={() => {
           open("create");
@@ -308,6 +340,51 @@ export function CandidateWorkspace({
           }}
           onClose={() => {
             if (!pending) setEditor(null);
+          }}
+        />
+      )}
+      {intake?.kind === "pick" && canIntake && (
+        <IntakePositionDialog
+          session={session}
+          onClose={() => {
+            setIntakeState(null);
+          }}
+          onSelect={(position) => {
+            if (!authority) return;
+            setIntakeState({
+              authority,
+              step: {
+                kind: "intake",
+                positionId: position.id,
+                positionTitle: position.title,
+              },
+            });
+          }}
+          onOpenPositions={() => {
+            setIntakeState(null);
+            if (onOpenPositions) onOpenPositions();
+            else window.location.hash = "positions";
+          }}
+        />
+      )}
+      {intake?.kind === "intake" && (blocked || canIntake) && (
+        <IntakeDialog
+          session={session}
+          positionId={intake.positionId}
+          positionTitle={intake.positionTitle}
+          progressIntervalMs={intakeProgressIntervalMs(
+            access.configuration.company_ui.session_recheck_ms,
+          )}
+          syntheticAttestation={SYNTHETIC_ONLY}
+          onClose={() => {
+            setIntakeState(null);
+            queueMicrotask(() => {
+              intakeTriggerRef.current?.focus();
+            });
+          }}
+          onStarted={(runId) => {
+            setIntakeState(null);
+            window.location.hash = `screening/${encodeURIComponent(runId)}`;
           }}
         />
       )}

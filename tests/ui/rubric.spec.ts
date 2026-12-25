@@ -65,20 +65,16 @@ for (const width of [1280, 1024]) {
       .getByRole("button", { name: "Vị trí tuyển dụng", exact: true })
       .click();
     await page
-      .getByRole("link", { name: fixture.company.name, exact: true })
-      .click();
+      .getByRole("searchbox", {
+        name: "Tìm theo tên vị trí hoặc tên công ty",
+        exact: true,
+      })
+      .fill(title);
+    await page.getByRole("button", { name: "Tìm", exact: true }).click();
+    await page.getByRole("button", { name: title, exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`#positions/${fixture.company.id}$`),
     );
-    await page
-      .getByRole("searchbox", { name: "Tìm vị trí tuyển dụng", exact: true })
-      .fill(title);
-    await page.getByRole("button", { name: "Tìm", exact: true }).click();
-    await page
-      .getByRole("region", { name: "Danh sách vị trí", exact: true })
-      .locator("button[aria-pressed]")
-      .filter({ hasText: title })
-      .click();
     const detail = page.getByRole("article");
     await expect(
       detail.getByRole("heading", { name: title, exact: true }),
@@ -1082,13 +1078,10 @@ async function createPositionByApi(
 }
 
 async function openPositionWorkspace(page: Page): Promise<Locator> {
-  await page.goto("/#positions");
+  await page.goto(`/#positions/${fixture.company.id}`);
   await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page
-    .getByRole("link", { name: fixture.company.name, exact: true })
-    .click();
   const workspace = page.getByRole("region", {
     name: "Vị trí và tiêu chí đánh giá",
     exact: true,
@@ -1149,11 +1142,13 @@ async function holdActualWrite(page: Page, target: string) {
 }
 
 async function remountWhilePending(page: Page, workspace: Locator) {
-  await page.getByRole("button", { name: "Đổi công ty", exact: true }).click();
-  await expect(workspace).toHaveCount(0);
   await page
-    .getByRole("link", { name: fixture.company.name, exact: true })
+    .getByRole("button", { name: "Tất cả vị trí", exact: true })
     .click();
+  await expect(workspace).toHaveCount(0);
+  await page.evaluate((id) => {
+    window.location.hash = `#positions/${id}`;
+  }, fixture.company.id);
   await expect(
     workspace.getByRole("button", {
       name: "Kiểm tra lại thao tác",
@@ -1191,9 +1186,9 @@ test("pending rename reconciles on the remounted detail and preserves unrelated 
       window.location.hash = "#positions";
     });
     await expect(workspace).toHaveCount(0);
-    await page
-      .getByRole("link", { name: fixture.company.name, exact: true })
-      .click();
+    await page.evaluate((id) => {
+      window.location.hash = `#positions/${id}`;
+    }, fixture.company.id);
     await expect(
       workspace.getByRole("button", {
         name: "Kiểm tra lại thao tác",
@@ -1526,13 +1521,10 @@ test("a late actual read after logout cannot revive protected position content",
     },
   );
   // The list read is deliberately held; company navigation remains interactive.
-  await page.goto("/#positions");
+  await page.goto(`/#positions/${fixture.company.id}`);
   await page.getByLabel("Tên đăng nhập", { exact: true }).fill(fixture.login);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(fixture.password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-  await page
-    .getByRole("link", { name: fixture.company.name, exact: true })
-    .click();
   await ready;
   const loggedOut = page.waitForResponse((reply) =>
     reply.url().endsWith("/auth/v1/logout"),

@@ -502,6 +502,9 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
   );
   assert.ok(intakeHtml.includes('role="dialog"'));
   assert.ok(intakeHtml.includes('data-cv-screen=""'));
+  assert.ok(intakeHtml.includes("Nạp CV · Kỹ sư Backend (mẫu)"));
+  assert.equal(intakeHtml.includes("Sàng lọc lô"), false);
+  assert.ok(intakeHtml.includes('aria-label="Nạp CV"'));
   assert.ok(intakeHtml.includes("sr-only w-px! min-w-0! p-0!"));
   assert.ok(intakeHtml.includes("data-choose-files"));
   assert.ok(

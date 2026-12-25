@@ -203,7 +203,13 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
       location.hash = `candidates/${candidateId}`;
     }, id);
   await expect(
-    page.getByRole("button", { name: "Thêm ứng viên", exact: true }),
+    page.getByRole("button", { name: "Nạp CV", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Thêm ứng viên không có CV",
+      exact: true,
+    }),
   ).toBeVisible();
   if (id)
     await expect(
@@ -586,7 +592,7 @@ test("real create form keeps source and consent explicit, then supports search a
 }) => {
   await login(page);
   await page
-    .getByRole("button", { name: "Thêm ứng viên", exact: true })
+    .getByRole("button", { name: "Thêm ứng viên không có CV", exact: true })
     .click();
   await expect(
     page.getByRole("checkbox", {
@@ -1158,7 +1164,7 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     await page.setViewportSize({ width, height });
     await login(page);
     await page
-      .getByRole("button", { name: "Thêm ứng viên", exact: true })
+      .getByRole("button", { name: "Thêm ứng viên không có CV", exact: true })
       .click();
     const name = `SYNTHETIC phone roundtrip ${randomUUID()}`;
     await page.getByLabel("Họ và tên", { exact: true }).fill(name);

@@ -63,7 +63,7 @@ import {
 } from "./shell-preferences";
 import {
   CandidateSection,
-  RouteHeading,
+  PositionsSection,
   SecondaryRouteContent,
 } from "./shell-workspace-routes";
 import { ReportRepository } from "@cv/api-client/report";
@@ -542,25 +542,23 @@ function Shell() {
               access={access}
               selectedId={navigation.candidateId}
               onSelect={selectCandidate}
+              onOpenPositions={() => {
+                navigate("positions");
+              }}
             />
           )}
           {page === "positions" && (
-            <>
-              <RouteHeading
-                route={page}
-                description="Chọn công ty để đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
-              />
-              <CompanyArea
-                access={access}
-                showIdentity={false}
-                presentation="positions"
-                positionRequest={positionRequest}
-                onPositionRequestTaken={clearPositionRequest}
-                selectedId={navigation.companyId}
-                onSelect={selectCompany}
-                onOpenPosition={openPosition}
-              />
-            </>
+            <PositionsSection
+              access={access}
+              activeShellAccess={activeShellAccess}
+              blocked={!!snapshot.message}
+              companyId={navigation.companyId}
+              positionRequest={positionRequest}
+              onPositionRequestTaken={clearPositionRequest}
+              onSelectCompany={selectCompany}
+              onOpenPosition={openPosition}
+              onAccessRecheck={recheckAccess}
+            />
           )}
           {page === "overview" &&
             (showFirstRunModels ? (
