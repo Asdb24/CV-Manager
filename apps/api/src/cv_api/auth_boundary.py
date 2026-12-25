@@ -19,13 +19,17 @@ PDF_EXTRACTION_PATH = re.compile(
 RUBRIC_DEFINITIONS_PATH = re.compile(
     r"/staff/v1/companies/[^/]+/positions/[^/]+/rubric-definitions\Z"
 )
+COMPANY_DELETE_PREVIEW_PATH = "/staff/v1/companies/delete-preview"
 UTF8_CHARACTER_BYTES = 4
 # The free texts of a rubric (title, engine profile) and of one criterion (title, description,
 # evidence requirement, five level descriptions); each is bounded by rubric_text_characters.
 RUBRIC_TEXTS = 2
 CRITERION_TEXTS = 8
-# A source id in a JSON list, with its quotes, comma and spacing.
-SOURCE_ID_BYTES = 40
+# An id in a JSON list, with its quotes, comma and spacing.
+LISTED_ID_BYTES = 40
+# Body-size guard for malformed delete-preview requests (enough for 100,000 ids); the contract
+# places no cap on the selection count.
+DELETE_PREVIEW_BODY_IDS = 100_000
 # What else one criterion or one policy interval holds: field names, keys, exact decimals.
 RUBRIC_ENTRY_BYTES = 4096
 
@@ -41,7 +45,7 @@ def rubric_byte_limit(resources: Resources) -> int:
     texts = RUBRIC_TEXTS + criteria * CRITERION_TEXTS
     return (
         texts * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
-        + criteria * resources.rubric_source_limit * SOURCE_ID_BYTES
+        + criteria * resources.rubric_source_limit * LISTED_ID_BYTES
         + (criteria + resources.rubric_interval_limit) * RUBRIC_ENTRY_BYTES
     )
 
@@ -62,6 +66,7 @@ class AuthenticationBoundary:
         self.settings = settings
         self.max_bytes = max_bytes
         self.rubric_max_bytes = max_bytes + rubric_byte_limit(settings.resources)
+        self.preview_max_bytes = max_bytes + DELETE_PREVIEW_BODY_IDS * LISTED_ID_BYTES
         self.pdf_requests = pdf_requests
         self.waiting_pdf_reads = 0
         self.pdf_queue_size = settings.resources.worker_queue_size
@@ -152,7 +157,11 @@ class AuthenticationBoundary:
         )(scope, receive, send)
 
     def _body_limit(self, path: str) -> int:
-        return self.rubric_max_bytes if RUBRIC_DEFINITIONS_PATH.fullmatch(path) else self.max_bytes
+        if RUBRIC_DEFINITIONS_PATH.fullmatch(path):
+            return self.rubric_max_bytes
+        if path == COMPANY_DELETE_PREVIEW_PATH:
+            return self.preview_max_bytes
+        return self.max_bytes
 
     async def _dispatch(
         self,

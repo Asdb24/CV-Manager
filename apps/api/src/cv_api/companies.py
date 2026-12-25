@@ -12,6 +12,9 @@ from cv_foundation.company_contracts import (
     CompanyCommandResult,
     CompanyConstraints,
     CompanyCreate,
+    CompanyDelete,
+    CompanyDeletePreview,
+    CompanyDeletePreviewRequest,
     CompanyDeleteResult,
     CompanyDuplicate,
     CompanyErrorRecord,
@@ -49,6 +52,8 @@ ALL_SEARCH_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
 DUPLICATE_SQL = """SELECT id,name,office_location FROM cv.company
  WHERE tenant_id=%s AND removed_at IS NULL AND id<>%s
  AND name_comparison=cv.company_comparison_v1(%s) ORDER BY id LIMIT %s"""
+# Permanent company deletion may remove many positions, runs and applications in one transaction.
+COMPANY_DELETE_TIMEOUT_MS = 120_000
 
 
 class CompanyError(RuntimeError):
@@ -113,12 +118,19 @@ def persistence_error(error: PersistenceError) -> CompanyError:
             "Lưu trữ từng vị trí của công ty trước, rồi lưu trữ công ty.",
             action="review_related_positions",
         )
-    if code == "COMPANY_HAS_POSITIONS":
+    if code == "COMPANY_CONTENTS_CHANGED":
         return CompanyError(
             code,
             409,
-            "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
-            "nên không xóa được. Công ty như vậy chỉ lưu trữ được.",
+            "Công ty vừa có thêm vị trí hoặc hồ sơ ứng tuyển. Xem lại số liệu rồi xác nhận lại.",
+            action="reload_current_revision",
+        )
+    if code == "COMPANY_PURGE_UNSUPPORTED":
+        return CompanyError(
+            code,
+            409,
+            "Công ty có dữ liệu từ bản thử nghiệm cũ nên phiên bản này chưa xóa được. "
+            "Hãy lưu trữ công ty và báo người phụ trách ứng dụng.",
         )
     if code == "APPLICATION_LIFECYCLE_CONFLICT":
         return CompanyError("COMPANY_NOT_ARCHIVED", 409, "Chỉ có thể khôi phục công ty đã lưu trữ.")
@@ -225,13 +237,31 @@ class Companies:
                 raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
             return CompanyRestoreResult.model_validate(row[0])
 
-    def delete(
-        self, proof: str, key: UUID, company: UUID, body: CompanyArchive
-    ) -> CompanyDeleteResult:
+    def delete_preview(
+        self, proof: str, body: CompanyDeletePreviewRequest
+    ) -> CompanyDeletePreview:
         with self.transaction(proof) as (tx, _):
             row = tx.execute(
-                "SELECT cv.company_delete_v1(%s,%s,%s)",
-                (company, body.expected_revision, key),
+                "SELECT cv.company_delete_preview_v1(%s)",
+                (body.company_ids,),
+            ).fetchone()
+            if row is None:
+                raise CompanyError(
+                    "DATABASE_UNAVAILABLE", 503, "Chưa đọc được số liệu xóa công ty."
+                )
+            return CompanyDeletePreview.model_validate(row[0])
+
+    def delete(
+        self, proof: str, key: UUID, company: UUID, body: CompanyDelete
+    ) -> CompanyDeleteResult:
+        with self.transaction(proof) as (tx, _):
+            tx.execute(
+                "SELECT set_config('statement_timeout', %s, true)",
+                (str(COMPANY_DELETE_TIMEOUT_MS),),
+            )
+            row = tx.execute(
+                "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+                (company, body.expected_revision, body.positions, body.applications, key),
             ).fetchone()
             if row is None:
                 raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được xóa công ty.")

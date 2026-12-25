@@ -517,9 +517,18 @@ def test_company_delete_recruiter_denied_and_function_privileges(
     denied = workspace.client.post(
         PREFIX + "/" + record["id"] + "/delete",
         headers=r.headers(),
-        json={"expected_revision": 1},
+        json={"expected_revision": 1, "positions": 0, "applications": 0},
     )
     assert denied.status_code == 403 and denied.json()["code"] == "COMPANY_ACCESS_DENIED"
+    denied_preview = workspace.client.post(
+        PREFIX + "/delete-preview",
+        headers={"Authorization": "Bearer " + r.token},
+        json={"company_ids": [record["id"]]},
+    )
+    assert (
+        denied_preview.status_code == 403
+        and denied_preview.json()["code"] == "COMPANY_ACCESS_DENIED"
+    )
     assert workspace.client.get(PREFIX + "/" + record["id"], headers=a.headers()).status_code == 200
 
     with workspace.connect() as db:
@@ -531,22 +540,33 @@ def test_company_delete_recruiter_denied_and_function_privileges(
             "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
             "pg_get_functiondef(p.oid) FROM pg_proc p "
             "WHERE p.pronamespace='cv'::regnamespace AND p.proname IN "
-            "('company_change_immutable_v1','company_delete_v1') ORDER BY 1"
+            "('company_change_immutable_v1','company_delete_preview_v1','company_delete_v2') "
+            "ORDER BY 1"
         ).fetchall()
-    assert [row[0] for row in rows] == ["company_change_immutable_v1", "company_delete_v1"]
+    assert [row[0] for row in rows] == [
+        "company_change_immutable_v1",
+        "company_delete_preview_v1",
+        "company_delete_v2",
+    ]
     for name, definer, owner, config, public, runtime_ok, web, probe, body in rows:
         assert definer and owner == "cv_guard", name
         assert config == ["search_path=pg_catalog, cv"], name
         assert not public and not web and not probe, name
-        assert runtime_ok == (name == "company_delete_v1"), name
-        if name == "company_delete_v1":
+        assert runtime_ok == (name in {"company_delete_preview_v1", "company_delete_v2"}), name
+        if name in {"company_delete_preview_v1", "company_delete_v2"}:
             assert "staff_require_v2('staff.manage')" in body, name
 
     with workspace.connect("cv_public") as connection:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute(
-                "SELECT cv.company_delete_v1(%s,%s,%s)",
-                (UUID(record["id"]), 1, uuid4()),
+                "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+                (UUID(record["id"]), 1, 0, 0, uuid4()),
+            )
+        connection.rollback()
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "SELECT cv.company_delete_preview_v1(%s)",
+                ([UUID(record["id"])],),
             )
         connection.rollback()
 
@@ -560,8 +580,8 @@ def test_company_delete_interruption_rolls_back_all_changes(
     with pytest.raises(RuntimeError, match="^SYNTHETIC_INTERRUPT$"):
         with service(workspace).transaction(a.token) as (tx, _):
             tx.execute(
-                "SELECT cv.company_delete_v1(%s,%s,%s)",
-                (UUID(record["id"]), 1, uuid4()),
+                "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+                (UUID(record["id"]), 1, 0, 0, uuid4()),
             )
             raise RuntimeError("SYNTHETIC_INTERRUPT")
     assert company_snapshot(workspace) == before
@@ -585,7 +605,7 @@ def test_company_delete_and_position_creation_serialize_both_orders(
                 workspace.client.post,
                 PREFIX + "/" + first["id"] + "/delete",
                 headers=a.headers(),
-                json={"expected_revision": 1},
+                json={"expected_revision": 1, "positions": 0, "applications": 0},
             )
             deadline = time.monotonic() + workspace.configuration.lock_timeout_ms / 1000
             waited = False
@@ -603,7 +623,7 @@ def test_company_delete_and_position_creation_serialize_both_orders(
             response = future.result(timeout=workspace.settings.network.request_timeout_ms / 1000)
         assert waited
         assert response.status_code == 409
-        assert response.json()["code"] == "COMPANY_HAS_POSITIONS"
+        assert response.json()["code"] == "COMPANY_CONTENTS_CHANGED"
     finally:
         blocker.close()
     with workspace.connect() as connection:
@@ -620,8 +640,8 @@ def test_company_delete_and_position_creation_serialize_both_orders(
         del_conn.execute("SELECT cv.auth_bind(%s,%s)", (workspace.instance_id, a.token))
         del_conn.execute("SELECT cv.company_authorize_v2()")
         deleted_row = del_conn.execute(
-            "SELECT cv.company_delete_v1(%s,%s,%s)",
-            (second["id"], 1, uuid4()),
+            "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+            (second["id"], 1, 0, 0, uuid4()),
         ).fetchone()
         assert deleted_row is not None
         assert deleted_row[0] == {"id": second["id"], "replayed": False}
@@ -661,3 +681,99 @@ def test_company_delete_and_position_creation_serialize_both_orders(
         assert connection.execute(
             "SELECT count(*) FROM cv.position WHERE company_id=%s", (second["id"],)
         ).fetchone() == (0,)
+
+
+def test_screening_item_add_and_company_delete_concurrent(workspace: AuthWorkspace) -> None:
+    from test_applications import checked, setup_recruitment
+    from test_screening import add, open_run
+
+    r = setup_recruitment(workspace)
+    company_id = str(r.position["company_id"])
+    position_id = str(r.position["position_id"])
+    company = checked(workspace.client.get(f"{PREFIX}/{company_id}", headers=r.admin.headers()))
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = r.create()
+    barrier = threading.Barrier(2)
+
+    def run_add() -> Any:
+        barrier.wait(timeout=5)
+        return add(r, run, application)
+
+    def run_delete() -> Any:
+        barrier.wait(timeout=5)
+        return workspace.client.post(
+            f"{PREFIX}/{company_id}/delete",
+            headers=r.admin.headers(),
+            json={"expected_revision": company["revision"], "positions": 1, "applications": 1},
+        )
+
+    timeout_s = workspace.settings.network.request_timeout_ms / 1000 + 5
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        add_future = pool.submit(run_add)
+        del_future = pool.submit(run_delete)
+        add_response = add_future.result(timeout=timeout_s)
+        del_response = del_future.result(timeout=timeout_s)
+
+    assert add_response.status_code < 500
+    assert del_response.status_code < 500
+    with workspace.connect() as db:
+        counts = db.execute(
+            "SELECT (SELECT count(*) FROM cv.company WHERE id=%s),"
+            "(SELECT count(*) FROM cv.position WHERE id=%s),"
+            "(SELECT count(*) FROM cv.screening_run WHERE id=%s),"
+            "(SELECT count(*) FROM cv.application WHERE position_id=%s),"
+            "(SELECT count(*) FROM cv.screening_item WHERE run_id=%s)",
+            (company_id, position_id, run, position_id, run),
+        ).fetchone()
+    if del_response.status_code == 200:
+        assert counts == (0, 0, 0, 0, 0)
+    else:
+        assert del_response.status_code == 409
+        assert del_response.json()["code"] == "RETRY_TRANSACTION"
+        assert counts is not None and counts[:4] == (1, 1, 1, 1)
+        retry = workspace.client.post(
+            f"{PREFIX}/{company_id}/delete",
+            headers=r.admin.headers(),
+            json={"expected_revision": company["revision"], "positions": 1, "applications": 1},
+        )
+        assert retry.status_code == 200
+
+
+def test_company_delete_while_ai_job_running_lets_worker_settle_and_continue(
+    workspace: AuthWorkspace,
+) -> None:
+    from cv_api.ai_assessments import SETTLED
+    from test_ai_proposal_sql import claim, complete, create_job, proposal, proposal_count
+    from test_applications import approved_position, checked, setup_recruitment
+    from test_screening import apply
+
+    r = setup_recruitment(workspace)
+    other = approved_position(workspace, r.admin)
+    company_a = str(r.position["company_id"])
+    company = checked(workspace.client.get(f"{PREFIX}/{company_a}", headers=r.admin.headers()))
+    app_a = r.create()
+    app_b = apply(r, "Ứng viên Công ty B (hư cấu)", other["position_id"])
+
+    job_a = create_job(r, app_a)["job"]
+    assert claim(r, job_a["id"])["id"] == job_a["id"]
+    job_b = create_job(r, app_b)["job"]
+
+    deleted = checked(
+        workspace.client.post(
+            f"{PREFIX}/{company_a}/delete",
+            headers=r.admin.headers(),
+            json={"expected_revision": company["revision"], "positions": 1, "applications": 1},
+        )
+    )
+    assert deleted == {"id": company_a, "replayed": False}
+
+    assert "AI_JOB_NOT_FOUND" in SETTLED
+    with pytest.raises(psycopg.Error, match="AI_JOB_NOT_FOUND") as missing:
+        complete(r, job_a["id"], proposal(3))
+    assert missing.value.sqlstate == "P1703"
+    assert proposal_count(r) == 0
+
+    assert claim(r, job_b["id"])["id"] == job_b["id"]
+    stored = complete(r, job_b["id"], proposal(4))
+    assert stored["job_id"] == job_b["id"]
+    assert proposal_count(r) == 1
