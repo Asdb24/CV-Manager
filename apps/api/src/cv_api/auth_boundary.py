@@ -3,6 +3,7 @@
 import asyncio
 import re
 
+from cv_foundation.assessment_contracts import EVIDENCE_PER_CRITERION_MAX
 from cv_foundation.settings import Profile, Resources, Settings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -19,6 +20,9 @@ PDF_EXTRACTION_PATH = re.compile(
 RUBRIC_DEFINITIONS_PATH = re.compile(
     r"/staff/v1/companies/[^/]+/positions/[^/]+/rubric-definitions\Z"
 )
+JD_VERSIONS_PATH = re.compile(r"/staff/v1/companies/[^/]+/positions/[^/]+/jd-versions\Z")
+JOB_SOURCES_PATH = re.compile(r"/staff/v1/companies/[^/]+/positions/[^/]+/job-source-versions\Z")
+ASSESSMENTS_PATH = re.compile(r"/staff/v1/applications/[^/]+/assessments\Z")
 # Requests that carry every company selected for deletion.
 COMPANY_SELECTION_PATH = re.compile(
     r"/staff/v1/(?:companies/delete-preview|candidates/[^/]+/erasure)\Z"
@@ -28,6 +32,8 @@ UTF8_CHARACTER_BYTES = 4
 # evidence requirement, five level descriptions); each is bounded by rubric_text_characters.
 RUBRIC_TEXTS = 2
 CRITERION_TEXTS = 8
+# The free texts of a job source version (title, content, provenance, license).
+SOURCE_TEXTS = 4
 # An id in a JSON list, with its quotes, comma and spacing.
 LISTED_ID_BYTES = 40
 # Body-size guard for a malformed company selection (enough for 100,000 ids); the contract
@@ -35,6 +41,8 @@ LISTED_ID_BYTES = 40
 COMPANY_SELECTION_BODY_IDS = 100_000
 # What else one criterion or one policy interval holds: field names, keys, exact decimals.
 RUBRIC_ENTRY_BYTES = 4096
+# What else one assessment rating holds: field names, criterion key, booleans, level.
+ASSESSMENT_ENTRY_BYTES = 512
 
 
 def pdf_byte_limit(resources: Resources) -> int:
@@ -50,6 +58,27 @@ def rubric_byte_limit(resources: Resources) -> int:
         texts * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
         + criteria * resources.rubric_source_limit * LISTED_ID_BYTES
         + (criteria + resources.rubric_interval_limit) * RUBRIC_ENTRY_BYTES
+    )
+
+
+def jd_byte_limit(resources: Resources) -> int:
+    """Bytes the largest JD version the settings allow adds to an ordinary request."""
+    characters = resources.jd_content_characters + resources.jd_source_characters
+    return characters * UTF8_CHARACTER_BYTES
+
+
+def source_byte_limit(resources: Resources) -> int:
+    """Bytes the largest job source version the settings allow adds to an ordinary request."""
+    return SOURCE_TEXTS * resources.rubric_text_characters * UTF8_CHARACTER_BYTES
+
+
+def assessment_byte_limit(resources: Resources) -> int:
+    """Bytes the largest assessment the settings allow adds to an ordinary request."""
+    criteria = resources.rubric_criteria_limit
+    return (
+        1 + criteria
+    ) * resources.application_reason_characters * UTF8_CHARACTER_BYTES + criteria * (
+        EVIDENCE_PER_CRITERION_MAX * LISTED_ID_BYTES + ASSESSMENT_ENTRY_BYTES
     )
 
 
@@ -69,6 +98,9 @@ class AuthenticationBoundary:
         self.settings = settings
         self.max_bytes = max_bytes
         self.rubric_max_bytes = max_bytes + rubric_byte_limit(settings.resources)
+        self.jd_max_bytes = max_bytes + jd_byte_limit(settings.resources)
+        self.source_max_bytes = max_bytes + source_byte_limit(settings.resources)
+        self.assessment_max_bytes = max_bytes + assessment_byte_limit(settings.resources)
         self.selection_max_bytes = max_bytes + COMPANY_SELECTION_BODY_IDS * LISTED_ID_BYTES
         self.pdf_requests = pdf_requests
         self.waiting_pdf_reads = 0
@@ -164,6 +196,12 @@ class AuthenticationBoundary:
     def _body_limit(self, path: str) -> int:
         if RUBRIC_DEFINITIONS_PATH.fullmatch(path):
             return self.rubric_max_bytes
+        if JD_VERSIONS_PATH.fullmatch(path):
+            return self.jd_max_bytes
+        if JOB_SOURCES_PATH.fullmatch(path):
+            return self.source_max_bytes
+        if ASSESSMENTS_PATH.fullmatch(path):
+            return self.assessment_max_bytes
         if COMPANY_SELECTION_PATH.fullmatch(path):
             return self.selection_max_bytes
         return self.max_bytes

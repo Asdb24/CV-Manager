@@ -6,10 +6,11 @@ or approve it through the rubric routes like any rubric they wrote themselves.
 
 from __future__ import annotations
 
-from typing import Literal
+import unicodedata
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictInt, StrictStr
+from pydantic import AfterValidator, Field, StrictInt, StrictStr
 
 from cv_foundation.rubric_contracts import RubricDefinition, RubricQuality
 from cv_foundation.settings import ClosedModel
@@ -19,13 +20,31 @@ REQUIREMENT_CEILING = 4000
 SOURCE_CEILING = 64
 
 
+def _requirement_text(value: str) -> str:
+    text = unicodedata.normalize("NFC", value)
+    stripped = text.strip()
+    # Keep whitespace-only input under the ceiling so RubricAssist.create reports
+    # RUBRIC_DRAFT_REQUIREMENT_INVALID instead of generic INPUT_INVALID.
+    checked = stripped or text
+    if not 1 <= len(checked) <= REQUIREMENT_CEILING:
+        raise ValueError("RUBRIC_DRAFT_REQUIREMENT_INVALID")
+    return checked
+
+
+RequirementText = Annotated[
+    StrictStr,
+    Field(json_schema_extra={"minLength": 1, "maxLength": REQUIREMENT_CEILING}),
+    AfterValidator(_requirement_text),
+]
+
+
 class RubricDraftRequest(ClosedModel):
     """One turn of the conversation. `previous_draft_id` continues a conversation: the new
     requirement is applied to that draft, which must be this user's, for this position, and
     still in memory."""
 
     jd_id: UUID
-    requirement: StrictStr = Field(min_length=1, max_length=REQUIREMENT_CEILING)
+    requirement: RequirementText
     # Chosen by staff; every criterion of the draft cites them.
     source_ids: list[UUID] = Field(max_length=SOURCE_CEILING)
     previous_draft_id: UUID | None = None

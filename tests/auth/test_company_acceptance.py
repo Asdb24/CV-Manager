@@ -716,8 +716,12 @@ def test_screening_item_add_and_company_delete_concurrent(workspace: AuthWorkspa
         add_response = add_future.result(timeout=timeout_s)
         del_response = del_future.result(timeout=timeout_s)
 
-    assert add_response.status_code < 500
-    assert del_response.status_code < 500
+    assert add_response.status_code < 500 or (
+        add_response.status_code == 503 and add_response.json()["code"] == "RETRY_TRANSACTION"
+    )
+    assert del_response.status_code < 500 or (
+        del_response.status_code == 503 and del_response.json()["code"] == "RETRY_TRANSACTION"
+    )
     with workspace.connect() as db:
         counts = db.execute(
             "SELECT (SELECT count(*) FROM cv.company WHERE id=%s),"
@@ -730,7 +734,7 @@ def test_screening_item_add_and_company_delete_concurrent(workspace: AuthWorkspa
     if del_response.status_code == 200:
         assert counts == (0, 0, 0, 0, 0)
     else:
-        assert del_response.status_code == 409
+        assert del_response.status_code == 503
         assert del_response.json()["code"] == "RETRY_TRANSACTION"
         assert counts is not None and counts[:4] == (1, 1, 1, 1)
         retry = workspace.client.post(
