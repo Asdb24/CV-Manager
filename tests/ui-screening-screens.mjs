@@ -165,8 +165,10 @@ const { blindAlias, setBlindScoring } =
   await import("../apps/desktop/src/applications/blind.ts");
 const { ScreeningEntry } =
   await import("../apps/desktop/src/screening/entry.tsx");
-const { aiRemainingMs, ScreeningBoardPage } =
+const { ScreeningBoardPage } =
   await import("../apps/desktop/src/screening/board.tsx");
+const { aiRemainingMs } =
+  await import("../apps/desktop/src/screening/ai-status.tsx");
 const { ConfirmedTable, ESTIMATE_LABEL, PendingTable } =
   await import("../apps/desktop/src/screening/board-tables.tsx");
 const { IntakeDialog } =

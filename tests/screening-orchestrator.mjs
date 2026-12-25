@@ -2248,11 +2248,8 @@ test("the AI queue note shows only in keyword order, beside the queues, never in
       "utf8",
     );
   const board = source("board.tsx");
-  const page = board.indexOf("export function ScreeningBoardPage");
-  const uses = [...board.matchAll(/(?:aiQueueNote|rescoreQueueNote)\(/gu)].map(
-    (m) => m.index,
-  );
-  assert.ok(uses.length >= 2 && uses.every((index) => index > page));
+  assert.match(board, /note=\{aiQueueNote\(/u);
+  assert.match(source("ai-status.tsx"), /rescoreQueueNote\(order,/u);
   const progress = source("progress.tsx");
   const line = progress.indexOf("{note && ");
   assert.ok(line > 0 && line < progress.indexOf("<Table "));

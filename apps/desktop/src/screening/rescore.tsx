@@ -14,11 +14,11 @@ import {
   type ScreeningBoard,
 } from "./client";
 import {
-  awaitsReading,
-  needsRunAi,
-  readableNow,
+  queueAsks,
+  queueReads,
   rescoreTitle,
   RUN_TITLE_CHARACTERS,
+  type QueueScope,
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
@@ -240,16 +240,27 @@ type QueueStep = "ai" | "read";
 function stepOpen(
   item: BoardRow,
   step: QueueStep,
+  scope: QueueScope,
   rereading: ReadonlySet<string>,
 ): boolean {
   return step === "ai"
-    ? needsRunAi(item)
-    : readableNow(item, rereading.has(item.application_id));
+    ? queueAsks(item, scope)
+    : queueReads(item, scope, rereading.has(item.application_id));
 }
 
+export type RunAiQueue = Readonly<{
+  waiting: number;
+  reading: number;
+  paused: string | null;
+  failures: ReadonlyMap<string, string>;
+  resume: () => void;
+  /** Record that staff read this row's CV directly, without unpausing the queue. */
+  noteRead: (applicationId: string) => void;
+}>;
+
 /**
- * A rescore run asks the AI for each of its applications on the run's rubric, one
- * request at a time, while the board is open. A CV the current parser has not read
+ * Asks the AI, one request at a time while the board is open, for each row of the scope: a
+ * whole rescore run, and the rows staff sent together. A CV the current parser has not read
  * yet is read first (as "Đọc CV" would), so the AI can be asked once it
  * is. What is left is read from the board, so leaving and coming back carries on.
  * `runAiOutcome` and `readCvOutcome` decide what an answer means: a busy or unknown
@@ -260,24 +271,19 @@ export function useRunAiQueue({
   session,
   board,
   active,
+  scope,
   working = null,
   onQueued,
 }: {
   session: MemorySessionState;
   board: ScreeningBoard | null;
   active: boolean;
+  /** Which rows are the queue's; the same object until they change. */
+  scope: QueueScope;
   /** An application staff are acting on directly; the queue leaves it alone until done. */
   working?: string | null;
   onQueued: () => void;
-}): {
-  waiting: number;
-  reading: number;
-  paused: string | null;
-  failures: ReadonlyMap<string, string>;
-  resume: () => void;
-  /** Record that staff read this row's CV directly, without unpausing the queue. */
-  noteRead: (applicationId: string) => void;
-} {
+}): RunAiQueue {
   const [paused, setPaused] = useState<string | null>(null);
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(
     new Map(),
@@ -319,11 +325,11 @@ export function useRunAiQueue({
     for (const item of board.items) byId.set(item.application_id, item);
     for (const [applicationId, step] of sent.current) {
       const item = byId.get(applicationId);
-      if (!item || !stepOpen(item, step, rereading.current)) {
+      if (!item || !stepOpen(item, step, scope, rereading.current)) {
         sent.current.delete(applicationId);
       }
     }
-  }, [board]);
+  }, [board, scope]);
 
   useEffect(() => {
     const signal = lifetime.current?.signal;
@@ -335,7 +341,7 @@ export function useRunAiQueue({
       parked.current.get(item.application_id) ?? 0;
     const pendingStep = (item: BoardRow, step: QueueStep) =>
       sent.current.get(item.application_id) !== step &&
-      stepOpen(item, step, rereading.current);
+      stepOpen(item, step, scope, rereading.current);
     const open = board.items.filter(
       (item) =>
         item.application_id !== working &&
@@ -416,7 +422,17 @@ export function useRunAiQueue({
         settle(null);
       }, settle);
     }
-  }, [session, authority, board, active, working, paused, failures, turn]);
+  }, [
+    session,
+    authority,
+    board,
+    active,
+    scope,
+    working,
+    paused,
+    failures,
+    turn,
+  ]);
 
   const left = (test: (item: BoardRow) => boolean) =>
     board
@@ -425,11 +441,8 @@ export function useRunAiQueue({
         ).length
       : 0;
   return {
-    waiting: left(needsRunAi),
-    reading: left(
-      (item) =>
-        awaitsReading(item) || rereading.current.has(item.application_id),
-    ),
+    waiting: left((item) => stepOpen(item, "ai", scope, rereading.current)),
+    reading: left((item) => stepOpen(item, "read", scope, rereading.current)),
     paused,
     failures,
     resume: () => {

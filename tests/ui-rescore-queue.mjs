@@ -99,8 +99,17 @@ function fakeSession(postHandler) {
   });
 }
 
-function QueueHarness({ session, board, active, working = null, onQueued }) {
-  useRunAiQueue({ session, board, active, working, onQueued });
+const WHOLE_RUN = { all: true, asked: new Map() };
+
+function QueueHarness({
+  session,
+  board,
+  active,
+  scope = WHOLE_RUN,
+  working = null,
+  onQueued,
+}) {
+  useRunAiQueue({ session, board, active, scope, working, onQueued });
   return HarnessReact.createElement("div", null, "queue");
 }
 
@@ -623,6 +632,134 @@ function makeBoardDocument() {
     },
   };
 }
+
+test("one press sends every CV the AI has not read, reading a CV first where needed, and a new failure can be sent again", async () => {
+  const stoppedJob = (id) => ({
+    id,
+    state: "failed",
+    created_at: "2026-12-10T08:00:00Z",
+    started_at: null,
+    finished_at: "2026-12-10T08:30:00Z",
+    error_code: "AI_INTERRUPTED",
+  });
+  const rows = {
+    "app-stopped": fullBoardRow({
+      applicationId: "app-stopped",
+      candidateId: "cand-stopped",
+      candidateName: "Nguyễn Văn Dừng",
+      documentId: "doc-stopped",
+      extraction: "complete",
+      aiJob: stoppedJob("job-before"),
+    }),
+    "app-new": fullBoardRow({
+      applicationId: "app-new",
+      candidateId: "cand-new",
+      candidateName: "Trần Thị Mới",
+      documentId: "doc-new",
+      extraction: "complete",
+    }),
+    "app-unread": fullBoardRow({
+      applicationId: "app-unread",
+      candidateId: "cand-unread",
+      candidateName: "Lê Văn Chưa Đọc",
+      documentId: "doc-unread",
+      extraction: "pending",
+    }),
+  };
+  const requests = [];
+  const session = fakeBoardSession({
+    getHandler: async (apiPath, _options, identity) => {
+      const data =
+        apiPath === "/staff/v1/access"
+          ? { identity, permissions: ["candidate.read", "candidate.write"] }
+          : apiPath === "/staff/v1/screening-runs/{run_id}/board"
+            ? {
+                run: {
+                  id: "run-1",
+                  company_id: "comp-1",
+                  position_id: "pos-1",
+                  position_title: "Kỹ sư Backend",
+                  title: "Lô kiểm thử",
+                  rubric_version: 2,
+                  created_at: "2026-12-10T08:00:00Z",
+                  source: null,
+                },
+                items: Object.values(rows),
+                partial_rule: { min_weight_percent: 60, min_known: 2 },
+                ai_ms_per_cv: null,
+                newer_rubric: null,
+              }
+            : apiPath === "/staff/v1/candidates/{candidate_id}"
+              ? { revision: 3 }
+              : null;
+      return data
+        ? { response: { ok: true, status: 200 }, data }
+        : { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async (apiPath, options) => {
+      const path = options.params.path;
+      if (apiPath.endsWith("/extraction")) {
+        requests.push(`read ${path.document_id}`);
+        const row = rows["app-unread"];
+        rows["app-unread"] = {
+          ...row,
+          document: { ...row.document, extraction: "complete" },
+        };
+        return {
+          response: { ok: true, status: 200 },
+          data: { state: "complete" },
+        };
+      }
+      requests.push(`ai ${path.application_id}`);
+      // The AI fails every CV this time: no row may be sent again by itself.
+      rows[path.application_id] = {
+        ...rows[path.application_id],
+        ai_job: stoppedJob(`job-after-${String(requests.length)}`),
+      };
+      return { response: { ok: true, status: 200 }, data: {} };
+    },
+  });
+
+  const prevDocument = globalThis.document;
+  globalThis.document = makeBoardDocument();
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-1",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  const all = () =>
+    view.find(
+      (n) => n.type === "button" && n.text().trim() === "Chạy AI cho 3 hồ sơ",
+    );
+  try {
+    await view.waitFor(() => all() !== null);
+    assert.deepEqual(requests, [], "nothing is sent before staff press");
+    all().props.onClick();
+    await view.waitFor(() => requests.length === 4 && all() !== null);
+    assert.deepEqual(requests, [
+      "ai app-stopped",
+      "ai app-new",
+      "read doc-unread",
+      "ai app-unread",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await view.flush();
+    assert.equal(requests.length, 4, "a new failure waits for staff");
+
+    all().props.onClick();
+    await view.waitFor(() => requests.length === 7 && all() !== null);
+    assert.deepEqual(requests.slice(4).sort(), [
+      "ai app-new",
+      "ai app-stopped",
+      "ai app-unread",
+    ]);
+  } finally {
+    view.unmount();
+    globalThis.document = prevDocument;
+  }
+});
 
 test("ScreeningBoardPage reads a failed CV immediately with feedback while the rescore AI queue stays paused", async () => {
   let row2Extraction = "failed";

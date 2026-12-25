@@ -579,9 +579,10 @@ def test_the_board_paces_the_ai_by_the_time_its_jobs_covered(recruitment: Recrui
         db.execute("SET session_replication_role=replica")
         for job, started, seconds in ((alone, 200, 50), *((job, 100, 40) for job in together)):
             db.execute(
-                "UPDATE cv.ai_assessment_job SET started_at=now()-make_interval(secs=>%s),"
+                "UPDATE cv.ai_assessment_job SET created_at=now()-make_interval(secs=>%s),"
+                "started_at=now()-make_interval(secs=>%s),"
                 "finished_at=now()-make_interval(secs=>%s) WHERE id=%s",
-                (started, started - seconds, job),
+                (started, started, started - seconds, job),
             )
     # 50 s for one CV and 40 s for the two read together: 90 s for three.
     assert board(r, run)["ai_ms_per_cv"] == 30_000
@@ -814,7 +815,10 @@ def test_board_follows_current_visibility(recruitment: Recruitment) -> None:
 
 # --- Board v3 (0060) against v2 and integrity_board_v1 ---------------------------------------
 
-OLD_READS = "cv.screening_board_v2(uuid,cv.digest),cv.integrity_board_v1(uuid,cv.digest)"
+OLD_READS = (
+    "cv.screening_board_v3(uuid,cv.digest),cv.screening_board_v2(uuid,cv.digest),"
+    "cv.integrity_board_v1(uuid,cv.digest)"
+)
 
 
 def parser_digest_of(r: Recruitment) -> str:
@@ -825,8 +829,8 @@ def parser_digest_of(r: Recruitment) -> str:
 
 def board_reads(r: Recruitment, run: str) -> tuple[Any, Any, Any]:
     """screening_board_v3, screening_board_v2 and integrity_board_v1 of one run, read in one
-    staff transaction as the API reads. The runtime lost the two older reads in 0060: they
-    are granted back for the call only."""
+    staff transaction as the API reads. The runtime lost the older two in 0060 and v3 in
+    0070: they are granted back for the call only."""
     with r.workspace.connect() as db:
         db.execute("SET ROLE cv_guard")
         db.execute(f"GRANT EXECUTE ON FUNCTION {OLD_READS} TO cv_runtime")
