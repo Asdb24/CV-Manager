@@ -19,10 +19,12 @@ import {
 import { CandidateReadSlot } from "../candidates/lifecycle";
 import {
   isPositionReadyForIntake,
-  NO_READY_POSITION_MESSAGE,
   OPEN_POSITIONS_LABEL,
   singleReadyPosition,
 } from "../positions/all-positions-client";
+
+const COMPANY_NO_READY_POSITION_MESSAGE =
+  "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.";
 
 export function CompanyPositionFields({
   session,
@@ -30,14 +32,14 @@ export function CompanyPositionFields({
   disabled,
   onSelectPosition,
   onOpenPositions,
-  hideReadError = false,
+  hideReadError,
 }: {
   session: MemorySessionState;
   repository: ApplicationRepository;
   disabled: boolean;
   onSelectPosition: (position: Position | null) => void;
-  onOpenPositions?: (() => void) | undefined;
-  hideReadError?: boolean | undefined;
+  onOpenPositions: () => void;
+  hideReadError: boolean;
 }) {
   const id = useId();
   const [companies, setCompanies] = useState<CompanyPage | null>(null);
@@ -186,8 +188,15 @@ export function CompanyPositionFields({
     companies.next_after === null &&
     companies.items.length === 0;
   const noReadyPositionsInCompany =
-    positions !== null && positions.next_after === null && !hasReadyPosition;
-  const showNoReadyPosition = noCompanies || noReadyPositionsInCompany;
+    !noCompanies &&
+    positions !== null &&
+    positions.next_after === null &&
+    !hasReadyPosition;
+  const emptyStatusMessage = noCompanies
+    ? "Chưa có công ty đang hoạt động."
+    : noReadyPositionsInCompany
+      ? COMPANY_NO_READY_POSITION_MESSAGE
+      : null;
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -235,9 +244,6 @@ export function CompanyPositionFields({
           >
             Xem thêm công ty
           </Button>
-        )}
-        {companies && !companies.items.length && (
-          <p role="status">Chưa có công ty đang hoạt động.</p>
         )}
       </div>
       <div className="grid min-w-0 gap-2">
@@ -288,29 +294,24 @@ export function CompanyPositionFields({
             Xem thêm vị trí
           </Button>
         )}
-        {positions && !positions.items.length && (
-          <p role="status">Công ty chưa có vị trí đang hoạt động.</p>
-        )}
       </div>
-      {showNoReadyPosition && (
+      {emptyStatusMessage !== null && (
         <div className="grid justify-items-start gap-2">
           <p
             role="status"
             className="m-0 text-[0.8125rem] text-muted-foreground"
           >
-            {NO_READY_POSITION_MESSAGE}
+            {emptyStatusMessage}
           </p>
-          {onOpenPositions && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={disabled}
-              onClick={onOpenPositions}
-            >
-              {OPEN_POSITIONS_LABEL}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={onOpenPositions}
+          >
+            {OPEN_POSITIONS_LABEL}
+          </Button>
         </div>
       )}
       {chosen &&

@@ -1,8 +1,18 @@
 // Behavioral UI tests for AllPositionsPage, IntakePositionDialog,
 // CandidateWorkspace "Nạp CV" flow, and shared CompanyPositionFields / CreateApplicationDialog.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import vm from "node:vm";
+import ts from "typescript";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 
 const TEST_CONFIG = {
   profile: "test",
@@ -31,6 +41,10 @@ const { CandidateWorkspace } = loadTsxModule(
 const { CreateApplicationDialog } = loadTsxModule(
   "apps/desktop/src/applications/create-dialog.tsx",
 );
+const { PositionsSection } = loadTsxModule(
+  "apps/desktop/src/shell-workspace-routes.tsx",
+);
+const { focusScreenHeading } = loadTsxModule("apps/desktop/src/focus.ts");
 
 const noop = () => {};
 
@@ -461,7 +475,11 @@ test("AllPositionsPage covers empty state, permission gates, quick-create launch
     });
     try {
       await view.waitFor(() =>
-        view.text().includes("Chưa có vị trí nào. Bấm Tạo vị trí để bắt đầu."),
+        view
+          .text()
+          .includes(
+            "Chưa có vị trí nào đang hoạt động. Bấm Tạo vị trí để bắt đầu.",
+          ),
       );
       const createBtn = view.find(
         (n) => n.type === "button" && n.text().trim() === "Tạo vị trí",
@@ -555,6 +573,41 @@ test("AllPositionsPage covers empty state, permission gates, quick-create launch
         ),
         null,
       );
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // 3b) Read-only empty list omits the "Bấm Tạo vị trí để bắt đầu." prompt.
+  {
+    const { session, accessSnapshot } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath) => {
+        if (apiPath === "/staff/v1/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([], null),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const view = mount(AllPositionsPage, {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      accessErrorMessage: "",
+      blocked: false,
+      onAccessRecheck: async () => true,
+      onOpenPosition: noop,
+      onOpenCompany: noop,
+    });
+    try {
+      await view.waitFor(() =>
+        view.text().includes("Chưa có vị trí nào đang hoạt động."),
+      );
+      assert.equal(view.text().includes("Bấm Tạo vị trí để bắt đầu."), false);
     } finally {
       view.unmount();
       session.clear();
@@ -699,7 +752,102 @@ test("AllPositionsPage covers empty state, permission gates, quick-create launch
   }
 });
 
-test("IntakePositionDialog disables unready positions with reason and preselects only on an unfiltered single page with 1 ready position", async () => {
+test("AllPositionsPage Gồm vị trí đã lưu trữ filter resets to page 1 and distinguishes archived companies", async () => {
+  const activePage1 = samplePosition({
+    id: "pos-a1",
+    title: "Kỹ sư Hệ thống",
+  });
+  const activePage2 = samplePosition({
+    id: "pos-a2",
+    title: "Kỹ sư Dữ liệu",
+  });
+  const archivedPos = samplePosition({
+    id: "pos-arch",
+    title: "Vị trí Đã Lưu Trữ",
+    archived_at: "2026-12-01T00:00:00Z",
+    company_archived_at: null,
+  });
+  const archivedCompanyPos = samplePosition({
+    id: "pos-comp-arch",
+    title: "Vị trí Công Ty Đã Lưu Trữ",
+    archived_at: null,
+    company_archived_at: "2026-12-01T00:00:00Z",
+    readiness: { authored_requirements: "approved", rubric_id: "rub-1" },
+  });
+  const queries = [];
+  const { session, accessSnapshot } = makeSessionAndAccess(
+    ["position.read"],
+    async (apiPath, options) => {
+      if (apiPath === "/staff/v1/positions") {
+        const query = options?.params?.query ?? {};
+        queries.push(query);
+        if (query.include_archived) {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([archivedPos, archivedCompanyPos], null),
+          };
+        }
+        if (query.after === "cur-2") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([activePage2], null),
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: positionsPage([activePage1], "cur-2"),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  );
+  const view = mount(AllPositionsPage, {
+    session,
+    accessSnapshot,
+    accessState: "ready",
+    accessErrorMessage: "",
+    blocked: false,
+    onAccessRecheck: async () => true,
+    onOpenPosition: noop,
+    onOpenCompany: noop,
+  });
+  try {
+    const nextBtn = () =>
+      view.find((n) => n.type === "button" && n.text().trim() === "Trang tiếp");
+    const archivedCheckbox = () =>
+      view.find((n) => n.props.role === "checkbox");
+
+    await view.waitFor(
+      () =>
+        view.text().includes("Kỹ sư Hệ thống") &&
+        nextBtn()?.props.disabled === false,
+    );
+    assert.equal(archivedCheckbox().props["aria-checked"], false);
+
+    nextBtn().props.onClick();
+    await view.waitFor(() => view.text().includes("Kỹ sư Dữ liệu"));
+    assert.equal(queries.at(-1).after, "cur-2");
+    assert.equal(queries.at(-1).include_archived, false);
+
+    archivedCheckbox().props.onClick();
+    await view.waitFor(
+      () =>
+        view.text().includes("Vị trí Đã Lưu Trữ") &&
+        view.text().includes("Vị trí Công Ty Đã Lưu Trữ"),
+    );
+    assert.equal(archivedCheckbox().props["aria-checked"], true);
+    assert.equal(queries.at(-1).include_archived, true);
+    assert.equal("after" in queries.at(-1), false);
+    assert.ok(view.text().includes("Đã lưu trữ"));
+    assert.ok(view.text().includes("Công ty đã lưu trữ"));
+    assert.equal(view.text().includes("Nhận được CV"), false);
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("IntakePositionDialog keeps unready positions focusable with aria-disabled and reason, and preselects only on an unfiltered single page with 1 ready position", async () => {
   // Case A: 1 ready + 1 missing JD + 1 missing rubric, next_after: null.
   {
     const readyPos = samplePosition({
@@ -761,18 +909,32 @@ test("IntakePositionDialog disables unready positions with reason and preselects
       assert.ok(noRubricRadio);
       assert.ok(continueBtn);
 
-      assert.equal(noJdRadio.props.disabled, true);
+      assert.equal(noJdRadio.props.disabled, false);
+      assert.equal(noJdRadio.props["aria-disabled"], true);
       assert.equal(noJdRadio.props["aria-checked"], false);
-      assert.ok(noJdRadio.text().includes("Mô tả"));
+      const noJdReason = globalThis.document.getElementById(
+        noJdRadio.props["aria-describedby"],
+      );
+      assert.ok(noJdReason && noJdReason.text().includes("Mô tả"));
 
-      assert.equal(noRubricRadio.props.disabled, true);
+      assert.equal(noRubricRadio.props.disabled, false);
+      assert.equal(noRubricRadio.props["aria-disabled"], true);
       assert.equal(noRubricRadio.props["aria-checked"], false);
-      assert.ok(noRubricRadio.text().includes("Tiêu chí"));
+      const noRubricReason = globalThis.document.getElementById(
+        noRubricRadio.props["aria-describedby"],
+      );
+      assert.ok(noRubricReason && noRubricReason.text().includes("Tiêu chí"));
 
       assert.equal(readyRadio.props.disabled, false);
+      assert.equal(readyRadio.props["aria-disabled"], undefined);
       assert.equal(readyRadio.props["aria-checked"], true);
       assert.equal(continueBtn.props.disabled, false);
       assert.deepEqual(selected, []);
+
+      noJdRadio.props.onClick();
+      await view.flush();
+      assert.equal(noJdRadio.props["aria-checked"], false);
+      assert.equal(readyRadio.props["aria-checked"], true);
 
       continueBtn.props.onClick();
       assert.deepEqual(selected, [{ id: "pos-ready", title: "Kỹ sư Backend" }]);
@@ -1013,8 +1175,16 @@ test("IntakePositionDialog empty and no-ready-positions states show notice and M
         (n) => n.props.role === "radio" && n.text().includes("Chuyên viên QA"),
       );
       assert.ok(unreadyRadio);
-      assert.equal(unreadyRadio.props.disabled, true);
-      assert.ok(unreadyRadio.text().includes("Tiêu chí"));
+      assert.equal(unreadyRadio.props.disabled, false);
+      assert.equal(unreadyRadio.props["aria-disabled"], true);
+      const reasonEl = globalThis.document.getElementById(
+        unreadyRadio.props["aria-describedby"],
+      );
+      assert.ok(reasonEl && reasonEl.text().includes("Tiêu chí"));
+
+      unreadyRadio.props.onClick();
+      await view.flush();
+      assert.equal(unreadyRadio.props["aria-checked"], false);
 
       const continueBtn = view.find(
         (n) => n.type === "button" && n.text().trim() === "Tiếp tục",
@@ -1028,6 +1198,176 @@ test("IntakePositionDialog empty and no-ready-positions states show notice and M
       assert.ok(openPositionsBtn);
       openPositionsBtn.props.onClick();
       assert.equal(openedPositions, 1);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("IntakePositionDialog supports single Tab stop, arrow navigation across unready positions, archived-company guard, and shared error clearing", async () => {
+  // Part 1: keyboard roving focus across ready + unready + archived-company options.
+  {
+    const ready1 = samplePosition({ id: "pos-1", title: "Kỹ sư Backend" });
+    const noRubric = samplePosition({
+      id: "pos-2",
+      title: "Chuyên viên QA",
+      readiness: { authored_requirements: "approved", rubric_id: null },
+    });
+    const archivedComp = samplePosition({
+      id: "pos-3",
+      title: "Kỹ sư Bảo mật",
+      archived_at: null,
+      company_archived_at: "2026-12-01T00:00:00Z",
+      readiness: { authored_requirements: "approved", rubric_id: "rub-1" },
+    });
+    const ready2 = samplePosition({ id: "pos-4", title: "Kỹ sư Frontend" });
+    const { session } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath) => {
+        if (apiPath === "/staff/v1/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([ready1, noRubric, archivedComp, ready2], null),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const view = mount(IntakePositionDialog, {
+      session,
+      onClose: noop,
+      onSelect: noop,
+      onOpenPositions: noop,
+    });
+    try {
+      const radios = () => view.findAll((n) => n.props.role === "radio");
+      const continueBtn = () =>
+        view.find((n) => n.type === "button" && n.text().trim() === "Tiếp tục");
+      await view.waitFor(() => radios().length === 4);
+
+      assert.equal(radios().filter((r) => r.props.tabIndex === 0).length, 1);
+      assert.equal(radios()[0].props.tabIndex, 0);
+      assert.ok(
+        radios()
+          .slice(1)
+          .every((r) => r.props.tabIndex === -1),
+      );
+
+      radios()[0].focus();
+      radios()[0].props.onFocus();
+      await view.flush();
+
+      let prevented = false;
+      radios()[0].props.onKeyDown({
+        key: "ArrowDown",
+        preventDefault() {
+          prevented = true;
+        },
+      });
+      await view.flush();
+      assert.equal(prevented, true);
+      assert.equal(globalThis.document.activeElement, radios()[1]);
+      assert.equal(radios()[1].props.tabIndex, 0);
+      assert.equal(radios()[0].props.tabIndex, -1);
+      assert.equal(radios()[1].props["aria-disabled"], true);
+      const qaReason = globalThis.document.getElementById(
+        radios()[1].props["aria-describedby"],
+      );
+      assert.ok(qaReason && qaReason.text().includes("bộ tiêu chí"));
+
+      radios()[1].props.onClick();
+      await view.flush();
+      assert.equal(radios()[1].props["aria-checked"], false);
+      assert.equal(continueBtn().props.disabled, true);
+
+      radios()[1].props.onKeyDown({ key: "ArrowDown", preventDefault() {} });
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, radios()[2]);
+      assert.equal(radios()[2].props["aria-disabled"], true);
+      assert.ok(radios()[2].text().includes("Công ty đã lưu trữ"));
+      const compArchReason = globalThis.document.getElementById(
+        radios()[2].props["aria-describedby"],
+      );
+      assert.ok(
+        compArchReason &&
+          compArchReason
+            .text()
+            .includes("Công ty đã lưu trữ nên không nhận CV."),
+      );
+
+      radios()[2].props.onClick();
+      await view.flush();
+      assert.equal(radios()[2].props["aria-checked"], false);
+      assert.equal(continueBtn().props.disabled, true);
+
+      radios()[2].props.onKeyDown({ key: "End", preventDefault() {} });
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, radios()[3]);
+
+      radios()[3].props.onKeyDown({ key: "Home", preventDefault() {} });
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, radios()[0]);
+
+      radios()[0].props.onKeyDown({ key: "ArrowUp", preventDefault() {} });
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, radios()[3]);
+
+      radios()[3].props.onClick();
+      await view.flush();
+      assert.equal(radios()[3].props["aria-checked"], true);
+      assert.equal(continueBtn().props.disabled, false);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // Part 2: network failure clears stale rows and uses the shared error message.
+  {
+    let callCount = 0;
+    const { session } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath) => {
+        if (apiPath === "/staff/v1/positions") {
+          callCount += 1;
+          if (callCount === 1) {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([
+                samplePosition({ id: "pos-1", title: "Kỹ sư Backend" }),
+              ]),
+            };
+          }
+          throw new Error("network down");
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const view = mount(IntakePositionDialog, {
+      session,
+      onClose: noop,
+      onSelect: noop,
+      onOpenPositions: noop,
+    });
+    try {
+      await view.waitFor(() => view.text().includes("Kỹ sư Backend"));
+      const searchInput = view.find(
+        (n) => n.type === "input" && n.props.type === "search",
+      );
+      const searchForm = view.find((n) => n.type === "form");
+      searchInput.props.onChange({ target: { value: "Lỗi" } });
+      await view.flush();
+      searchForm.props.onSubmit({ preventDefault() {} });
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes(
+            "Chưa tải được danh sách vị trí. Kiểm tra quyền và kết nối.",
+          ),
+      );
+      assert.equal(view.findAll((n) => n.props.role === "radio").length, 0);
+      assert.equal(view.text().includes("Kỹ sư Backend"), false);
     } finally {
       view.unmount();
       session.clear();
@@ -1589,13 +1929,74 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
     }
   }
 
-  // Scenario C: selected company has 0 ready positions (next_after: null).
+  // Scenario C: selected company has 0 ready positions (next_after: null) -> single company-scoped status and onOpenPositions skips focus restore.
+  {
+    const { session } = makeSessionAndAccess(["company.read", "position.read"]);
+    let closed = false;
+    let openedPositions = 0;
+    let restoredFocus = 0;
+    const repository = {
+      companies: async () => companiesPage([comp1], null),
+      positions: async () => positionsPage([unreadyPos], null),
+    };
+    const view = mount(CreateApplicationDialog, {
+      session,
+      repository,
+      pending: false,
+      locked: false,
+      error: null,
+      onClose: () => {
+        closed = true;
+      },
+      onRetry: noop,
+      onSubmit: noop,
+      onRestoreFocus: () => {
+        restoredFocus += 1;
+      },
+      onOpenPositions: () => {
+        openedPositions += 1;
+      },
+    });
+    try {
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes(
+            "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.",
+          ),
+      );
+      assert.equal(view.findAll((n) => n.props.role === "status").length, 1);
+      assert.equal(
+        view.text().includes("Công ty chưa có vị trí đang hoạt động."),
+        false,
+      );
+      const submitBtn = view.find(
+        (n) => n.type === "button" && n.props.type === "submit",
+      );
+      assert.equal(submitBtn.props.disabled, true);
+
+      const openPositionsBtn = view.find(
+        (n) =>
+          n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
+      );
+      assert.ok(openPositionsBtn);
+      openPositionsBtn.props.onClick();
+      assert.equal(closed, true);
+      assert.equal(openedPositions, 1);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+    assert.equal(restoredFocus, 0);
+  }
+
+  // Scenario D: 0 companies (next_after: null) -> exactly one status message + fallback hash navigation.
   {
     const { session } = makeSessionAndAccess(["company.read", "position.read"]);
     let closed = false;
     const repository = {
-      companies: async () => companiesPage([comp1], null),
-      positions: async () => positionsPage([unreadyPos], null),
+      companies: async () => companiesPage([], null),
+      positions: async () => positionsPage([], null),
     };
     const view = mount(CreateApplicationDialog, {
       session,
@@ -1612,13 +2013,17 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
     });
     try {
       await view.waitFor(() =>
+        view.text().includes("Chưa có công ty đang hoạt động."),
+      );
+      assert.equal(view.findAll((n) => n.props.role === "status").length, 1);
+      assert.equal(
         view.text().includes("Chưa có vị trí nào nhận được CV."),
+        false,
       );
-      const submitBtn = view.find(
-        (n) => n.type === "button" && n.props.type === "submit",
+      assert.equal(
+        view.text().includes("Công ty này chưa có vị trí nào nhận được CV."),
+        false,
       );
-      assert.equal(submitBtn.props.disabled, true);
-
       const openPositionsBtn = view.find(
         (n) =>
           n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
@@ -1631,5 +2036,340 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
       view.unmount();
       session.clear();
     }
+  }
+
+  // Scenario E: 1 company with 0 positions (next_after: null) -> exactly one status message (no duplicate line).
+  {
+    const { session } = makeSessionAndAccess(["company.read", "position.read"]);
+    const repository = {
+      companies: async () => companiesPage([comp1], null),
+      positions: async () => positionsPage([], null),
+    };
+    const view = mount(CreateApplicationDialog, {
+      session,
+      repository,
+      pending: false,
+      locked: false,
+      error: null,
+      onClose: noop,
+      onRetry: noop,
+      onSubmit: noop,
+      onRestoreFocus: noop,
+    });
+    try {
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes(
+            "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.",
+          ),
+      );
+      assert.equal(view.findAll((n) => n.props.role === "status").length, 1);
+      assert.equal(
+        view.text().includes("Công ty chưa có vị trí đang hoạt động."),
+        false,
+      );
+      const openPositionsBtn = view.find(
+        (n) =>
+          n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
+      );
+      assert.ok(openPositionsBtn);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("PositionsSection remembers search and page across open/return, focuses h1 via main.tsx selectCompany, and clears on logout", async () => {
+  const mainSource = ts.createSourceFile(
+    "apps/desktop/src/main.tsx",
+    readFileSync(path.join(REPO_ROOT, "apps/desktop/src/main.tsx"), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const companyHashNode = mainSource.statements.find(
+    (node) =>
+      ts.isFunctionDeclaration(node) && node.name?.text === "companyHash",
+  );
+  const shellNode = mainSource.statements.find(
+    (node) => ts.isFunctionDeclaration(node) && node.name?.text === "Shell",
+  );
+  const selectCompanyNode = shellNode?.body?.statements.find(
+    (node) =>
+      ts.isFunctionDeclaration(node) && node.name?.text === "selectCompany",
+  );
+  assert.ok(
+    companyHashNode && selectCompanyNode,
+    "main.tsx selectCompany must remain discoverable",
+  );
+
+  const comp1 = sampleCompany({ id: "comp-1", name: "Công ty Phương Đông" });
+  const posPage1 = samplePosition({
+    id: "pos-kt-1",
+    company_id: "comp-1",
+    company_name: comp1.name,
+    title: "Kế toán viên",
+  });
+  const posPage2 = samplePosition({
+    id: "pos-kt-2",
+    company_id: "comp-1",
+    company_name: comp1.name,
+    title: "Kế toán tổng hợp",
+  });
+  const posDefault = samplePosition({
+    id: "pos-all-1",
+    company_id: "comp-1",
+    company_name: comp1.name,
+    title: "Kỹ sư Backend",
+  });
+  const positionConstraints = {
+    title_characters: 200,
+    search_characters: 120,
+    content_characters: 20_000,
+    source_characters: 500,
+    rubric_title_characters: 200,
+    criterion_title_characters: 200,
+    level_description_characters: 1000,
+    max_criteria: 30,
+    reason_characters: 500,
+  };
+  const permissions = ["company.read", "position.read"];
+  const allPositionQueries = [];
+  const { session, identity, accessSnapshot } = makeSessionAndAccess(
+    permissions,
+    async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { identity, permissions },
+        };
+      }
+      if (apiPath === "/staff/v1/company-owners") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: companiesPage([comp1], null),
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}" &&
+        options?.params?.path?.company_id === "comp-1"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: comp1,
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions" &&
+        options?.params?.path?.company_id === "comp-1"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [posPage2],
+            next_after: null,
+            limit: 25,
+            constraints: positionConstraints,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/positions") {
+        const query = options?.params?.query ?? {};
+        allPositionQueries.push(query);
+        if (query.q === "kế toán" && query.after === "cur-2") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([posPage2], null),
+          };
+        }
+        if (query.q === "kế toán") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([posPage1], "cur-2"),
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: positionsPage([posDefault], null),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  );
+
+  const desktopAccess = makeDesktopAccess(session, identity);
+  const activeShellAccess = {
+    authority: null,
+    state: "ready",
+    value: accessSnapshot,
+    errorMessage: "",
+  };
+  let setRouteCompanyId = noop;
+  const scheduledFocus = [];
+  const navigatedRoutes = [];
+  const openedPositions = [];
+
+  const routeContext = vm.createContext({
+    navigation: { page: "positions" },
+    go: (route, then) => {
+      navigatedRoutes.push(route);
+      const nextId = route.startsWith("positions/")
+        ? decodeURIComponent(route.slice("positions/".length))
+        : null;
+      setRouteCompanyId(nextId);
+      then?.();
+    },
+    focusHeading: () => {
+      scheduledFocus.push(focusScreenHeading);
+    },
+  });
+  vm.runInContext(
+    ts.transpileModule(
+      `${companyHashNode.getText(mainSource)}\n${selectCompanyNode.getText(mainSource)}\nglobalThis.selectCompany = selectCompany;`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    ).outputText,
+    routeContext,
+  );
+
+  function PositionsRouteHarness({ initialCompanyId }) {
+    const [companyId, setCompanyId] = HarnessReact.useState(initialCompanyId);
+    setRouteCompanyId = setCompanyId;
+    return HarnessReact.createElement(PositionsSection, {
+      access: desktopAccess,
+      activeShellAccess,
+      blocked: false,
+      companyId,
+      positionRequest: null,
+      onPositionRequestTaken: noop,
+      onSelectCompany: (id) => {
+        routeContext.selectCompany(id);
+      },
+      onOpenPosition: (companyIdValue, positionIdValue) => {
+        openedPositions.push({
+          companyId: companyIdValue,
+          positionId: positionIdValue,
+        });
+        setCompanyId(companyIdValue);
+      },
+      onAccessRecheck: async () => true,
+    });
+  }
+
+  let view = mount(PositionsRouteHarness, { initialCompanyId: null });
+  const prevQuerySelector = globalThis.document.querySelector;
+  globalThis.document.querySelector = (selector) => {
+    if (selector === "main h1" || selector === "h1") {
+      return view.find((n) => n.type === "h1");
+    }
+    return null;
+  };
+  try {
+    await view.waitFor(() => view.text().includes("Kỹ sư Backend"));
+
+    const searchInput = () =>
+      view.find((n) => n.type === "input" && n.props.type === "search");
+    const searchForm = () =>
+      view.find(
+        (n) =>
+          n.type === "form" &&
+          n.props["aria-label"] === "Tìm vị trí tuyển dụng",
+      );
+    const nextBtn = () =>
+      view.find((n) => n.type === "button" && n.text().trim() === "Trang tiếp");
+    const prevBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "Trang trước",
+      );
+
+    searchInput().props.onChange({ target: { value: "kế toán" } });
+    await view.flush();
+    searchForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        view.text().includes("Kế toán viên") &&
+        nextBtn()?.props.disabled === false,
+    );
+
+    nextBtn().props.onClick();
+    await view.waitFor(
+      () =>
+        view.text().includes("Kế toán tổng hợp") &&
+        prevBtn()?.props.disabled === false,
+    );
+
+    const posButton = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Kế toán tổng hợp",
+    );
+    assert.ok(posButton);
+    posButton.props.onClick({ stopPropagation() {} });
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.props.role === "region" &&
+            n.props["aria-label"] === "Vị trí và tiêu chí đánh giá",
+        ) !== null &&
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Tất cả vị trí",
+        ) !== null,
+    );
+    assert.deepEqual(openedPositions, [
+      { companyId: "comp-1", positionId: "pos-kt-2" },
+    ]);
+
+    const queriesBeforeReturn = allPositionQueries.length;
+    const backBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Tất cả vị trí",
+    );
+    backBtn.props.onClick();
+
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.props["aria-label"] === "Tất cả vị trí tuyển dụng",
+        ) !== null && view.text().includes("Kế toán tổng hợp"),
+    );
+
+    assert.deepEqual(navigatedRoutes, ["positions"]);
+    assert.equal(scheduledFocus.length, 1);
+    const returnQuery = allPositionQueries[queriesBeforeReturn];
+    assert.equal(returnQuery.q, "kế toán");
+    assert.equal(returnQuery.after, "cur-2");
+    assert.equal(searchInput().props.value, "kế toán");
+    assert.equal(prevBtn().props.disabled, false);
+
+    scheduledFocus[0]();
+    const heading = view.find((n) => n.type === "h1");
+    assert.ok(heading);
+    assert.equal(heading.props.tabIndex, -1);
+    assert.equal(heading.text().trim(), "Vị trí tuyển dụng");
+    assert.equal(globalThis.document.activeElement, heading);
+
+    // Logging out clears screen memory so a fresh sign-in starts at empty search, page 1.
+    view.unmount();
+    session.clear();
+    session.accept(session.ticket(), { token: "synthetic-token-2", identity });
+
+    const queriesAfterLogout = allPositionQueries.length;
+    view = mount(PositionsRouteHarness, { initialCompanyId: null });
+    await view.waitFor(() => view.text().includes("Kỹ sư Backend"));
+    const freshQuery = allPositionQueries[queriesAfterLogout];
+    assert.equal("q" in freshQuery, false);
+    assert.equal("after" in freshQuery, false);
+    assert.equal(searchInput().props.value, "");
+  } finally {
+    if (globalThis.document) {
+      globalThis.document.querySelector = prevQuerySelector;
+    }
+    view.unmount();
+    session.clear();
   }
 });

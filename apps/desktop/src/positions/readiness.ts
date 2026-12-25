@@ -57,10 +57,15 @@ export function readyForApplications(
 
 /** Single status badge shared by position headers, position lists, and company position lists. */
 export function positionStatusBadge(
-  position: Pick<Position, "archived_at" | "readiness">,
+  position: Pick<Position, "archived_at" | "readiness"> & {
+    company_archived_at?: string | null | undefined;
+  },
 ): { label: string; variant: "secondary" | "success" | "warning" } {
   if (position.archived_at !== null) {
     return { label: "Đã lưu trữ", variant: "secondary" };
+  }
+  if (position.company_archived_at != null) {
+    return { label: "Công ty đã lưu trữ", variant: "secondary" };
   }
   if (positionReadinessReason(position.readiness) === null) {
     return { label: "Nhận được CV", variant: "success" };

@@ -32,30 +32,16 @@ export function CompanyBlockedNotice({ onRecheck }: { onRecheck: () => void }) {
   );
 }
 
-export function CompanyWorkspaceBanners({
-  presentation,
-  selectedId,
-  company,
-  headerRef,
-  hideHeading = false,
-  canRead,
-  canWrite,
-  accessLoading,
-  actionProps,
-  onOpenCreate,
-  showPendingNotice,
-  pendingNoticeId,
-  resumeWaiting,
-  onResumePending,
-  successMessage,
-  stale,
-  suggestions,
-  failure,
-  onReloadAll,
-  onReloadAccess,
-}: {
-  presentation: "companies" | "positions";
-  selectedId: string | null;
+type CompanyWorkspaceBannersProps = (
+  | {
+      presentation: "companies";
+      selectedId: string | null;
+    }
+  | {
+      presentation: "positions";
+      selectedId: string;
+    }
+) & {
   company: Company | null;
   headerRef: RefObject<HTMLHeadingElement | null>;
   hideHeading?: boolean | undefined;
@@ -74,28 +60,43 @@ export function CompanyWorkspaceBanners({
   failure: CompanyFailure | null;
   onReloadAll: () => void;
   onReloadAccess: () => void;
-}) {
-  const HeadingTag = presentation === "positions" ? "h2" : "h1";
-  const headingTitle =
-    presentation === "positions"
-      ? selectedId
-        ? (company?.name ?? "Vị trí tuyển dụng của công ty")
-        : "Chọn công ty"
-      : selectedId
-        ? "Chi tiết công ty"
-        : "Công ty";
-  const headingHint =
-    presentation === "positions"
-      ? selectedId
-        ? canWrite
-          ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
-          : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này."
-        : canWrite
-          ? "Chọn doanh nghiệp khách hàng để quản lý nhu cầu tuyển dụng."
-          : "Chọn doanh nghiệp khách hàng để tra cứu vị trí tuyển dụng."
-      : canWrite
-        ? "Thông tin doanh nghiệp khách hàng và nhân viên phụ trách tuyển dụng."
-        : "Tra cứu thông tin doanh nghiệp khách hàng khi đối chiếu hồ sơ (chế độ chỉ đọc).";
+};
+
+export function CompanyWorkspaceBanners(props: CompanyWorkspaceBannersProps) {
+  const {
+    company,
+    headerRef,
+    hideHeading = false,
+    canRead,
+    canWrite,
+    accessLoading,
+    actionProps,
+    onOpenCreate,
+    showPendingNotice,
+    pendingNoticeId,
+    resumeWaiting,
+    onResumePending,
+    successMessage,
+    stale,
+    suggestions,
+    failure,
+    onReloadAll,
+    onReloadAccess,
+  } = props;
+  const isPositions = props.presentation === "positions";
+  const HeadingTag = isPositions ? "h2" : "h1";
+  const headingTitle = isPositions
+    ? (company?.name ?? "Vị trí tuyển dụng của công ty")
+    : props.selectedId
+      ? "Chi tiết công ty"
+      : "Công ty";
+  const headingHint = isPositions
+    ? canWrite
+      ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
+      : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này."
+    : canWrite
+      ? "Thông tin doanh nghiệp khách hàng và nhân viên phụ trách tuyển dụng."
+      : "Tra cứu thông tin doanh nghiệp khách hàng khi đối chiếu hồ sơ (chế độ chỉ đọc).";
 
   return (
     <>
@@ -119,16 +120,18 @@ export function CompanyWorkspaceBanners({
               </Badge>
             )}
           </div>
-          {!selectedId && canWrite && (
-            <Button
-              variant="default"
-              {...actionProps("create")}
-              onClick={onOpenCreate}
-            >
-              <IconPlus className="size-4" aria-hidden="true" />
-              Thêm công ty
-            </Button>
-          )}
+          {props.presentation === "companies" &&
+            !props.selectedId &&
+            canWrite && (
+              <Button
+                variant="default"
+                {...actionProps("create")}
+                onClick={onOpenCreate}
+              >
+                <IconPlus className="size-4" aria-hidden="true" />
+                Thêm công ty
+              </Button>
+            )}
         </section>
       )}
       {showPendingNotice && (

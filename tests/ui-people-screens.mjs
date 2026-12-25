@@ -931,7 +931,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
   const posBannerHtml = render(
     h(CompanyWorkspaceBanners, {
       presentation: "positions",
-      selectedId: null,
+      selectedId: "comp-1",
       company: null,
       headerRef: { current: null },
       canRead: true,

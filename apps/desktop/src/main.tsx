@@ -276,12 +276,11 @@ function Shell() {
     go(next, focusHeading);
   }
   function selectCompany(id: string | null) {
-    go(
-      companyHash(
-        navigation.page === "positions" ? "positions" : "companies",
-        id,
-      ),
-    );
+    if (navigation.page === "positions") {
+      go(companyHash("positions", id), focusHeading);
+      return;
+    }
+    go(companyHash("companies", id));
   }
   function openPosition(companyId: string, positionId: string) {
     go(companyHash("positions", companyId), () => {

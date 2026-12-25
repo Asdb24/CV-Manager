@@ -25,27 +25,38 @@ import {
 } from "./status-banners";
 import { useCompanyWorkspace } from "./use-workspace";
 
-export function CompanyWorkspace({
-  session,
-  access,
-  selectedId,
-  onSelect,
-  blocked,
-  presentation = "companies",
-  positionRequest,
-  onPositionRequestTaken,
-  onOpenPosition,
-}: {
+export type CompanyPresentationProps =
+  | {
+      presentation?: "companies" | undefined;
+      selectedId: string | null;
+    }
+  | {
+      presentation: "positions";
+      selectedId: string;
+    };
+
+type CompanyWorkspaceProps = CompanyPresentationProps & {
   session: MemorySessionState;
   access: DesktopAccess;
-  selectedId: string | null;
   onSelect: (id: string | null) => void;
   blocked: boolean;
-  presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
   onOpenPosition: (companyId: string, positionId: string) => void;
-}) {
+};
+
+export function CompanyWorkspace(props: CompanyWorkspaceProps) {
+  const {
+    session,
+    access,
+    selectedId,
+    onSelect,
+    blocked,
+    positionRequest,
+    onPositionRequestTaken,
+    onOpenPosition,
+  } = props;
+  const isPositions = props.presentation === "positions";
   const {
     repository,
     roleAccess,
@@ -167,18 +178,17 @@ export function CompanyWorkspace({
     );
 
   const mergePositionHeader =
-    presentation === "positions" &&
-    selectedId !== null &&
-    canRead &&
-    roleAccess !== null &&
-    company !== null;
+    isPositions && canRead && roleAccess !== null && company !== null;
+  const bannerPresentation =
+    props.presentation === "positions"
+      ? { presentation: "positions" as const, selectedId: props.selectedId }
+      : { presentation: "companies" as const, selectedId: props.selectedId };
 
   return (
     <>
       <div data-cv-screen="" className="company-workspace min-w-0 space-y-5">
         <CompanyWorkspaceBanners
-          presentation={presentation}
-          selectedId={selectedId}
+          {...bannerPresentation}
           company={company}
           headerRef={header}
           hideHeading={mergePositionHeader}
@@ -224,13 +234,11 @@ export function CompanyWorkspace({
                       }}
                     >
                       <IconArrowLeft className="size-4" aria-hidden="true" />
-                      {presentation === "positions"
-                        ? "Tất cả vị trí"
-                        : "Về danh sách"}
+                      {isPositions ? "Tất cả vị trí" : "Về danh sách"}
                     </Button>
                   </div>
                 )}
-                {company && presentation === "companies" && (
+                {company && !isPositions && (
                   <CompanyDetailCard
                     company={company}
                     owners={owners}
@@ -247,7 +255,7 @@ export function CompanyWorkspace({
                   />
                 )}
                 {company &&
-                  (presentation === "positions" ? (
+                  (isPositions ? (
                     <PositionWorkspace
                       key={JSON.stringify([authority, company.id])}
                       session={session}
@@ -318,7 +326,7 @@ export function CompanyWorkspace({
                 canWrite={canWrite}
                 onSelect={onSelect}
                 selecting={
-                  canDelete && presentation === "companies"
+                  canDelete
                     ? {
                         list: listSelection,
                         disabled: bulkDisabled,
