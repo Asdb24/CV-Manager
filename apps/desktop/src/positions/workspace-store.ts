@@ -15,6 +15,7 @@ import {
   clearQuickPositionHandoff,
   saveQuickPositionHandoff,
 } from "./quick-create-flow";
+import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
 import type {
   QuickPositionCreated,
   QuickPositionProgress,
@@ -112,17 +113,17 @@ export type Pending = {
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
 export const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
 
-export function blankDefinition(): Definition {
+export function blankDefinition(jdId = "", title = ""): Definition {
   return {
-    title: "",
-    jd_id: "",
+    title,
+    jd_id: jdId,
     calculation: "ordinal-1-5-unknown-v1",
     unknown:
       "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
     rounding: "half_up_once_two_decimal_places",
     criteria: [],
-    policy: null,
-    declared_engine: null,
+    policy: structuredClone(DEFAULT_POLICY),
+    declared_engine: { ...DEFAULT_ENGINE },
   };
 }
 
@@ -149,9 +150,13 @@ export type DraftSnapshot = {
   sourceBase: string | null;
   definition: Definition;
   definitionBase: string | null;
+  definitionStart: Definition | null;
+  copiedFromJd: string | null;
+  rubricFormSerial: number;
   report: Quality | null;
   reviewed: string[];
   rubricEditor: boolean;
+  aiDraft: Definition | null;
   conflict: boolean;
 };
 

@@ -98,10 +98,11 @@ export function weightsByImportance(levels: readonly Importance[]): string[] {
   return result;
 }
 
-function sameWeights(
+export function sameWeights(
   candidate: readonly Importance[],
   expected: readonly string[],
 ): boolean {
+  if (candidate.length !== expected.length) return false;
   const produced = weightsByImportance(candidate);
   return produced.every((value, index) => value === expected[index]);
 }

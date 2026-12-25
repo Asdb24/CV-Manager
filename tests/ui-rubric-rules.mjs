@@ -63,6 +63,7 @@ const {
   IMPORTANCE_OPTIONS,
   exactWeights,
   importanceOf,
+  sameWeights,
   suggestedImportance,
   weightsByImportance,
 } = await import("../apps/desktop/src/positions/rubric-weights.ts");
@@ -75,7 +76,7 @@ const {
   policyCutoffs,
   policySentence,
 } = await import("../apps/desktop/src/positions/rubric-policy.ts");
-const { withCriterionKeys } =
+const { reusedKeys, withCriterionKeys } =
   await import("../apps/desktop/src/positions/criterion-key.ts");
 
 function makeDefinition(criteria) {
@@ -270,5 +271,65 @@ test("withCriterionKeys keeps existing keys on rename and avoids collisions", ()
   assert.deepEqual(
     reversed.criteria.map((criterion) => criterion.key),
     ["python_2", "python"],
+  );
+  // Historical keys passed in `taken` are avoided for new criteria while existing keys stay.
+  const withHistory = withCriterionKeys(
+    makeDefinition([
+      { key: "python", title: "Đã giữ nguyên" },
+      { key: "", title: "SQL" },
+    ]),
+    ["python", "sql"],
+  );
+  assert.deepEqual(
+    withHistory.criteria.map((criterion) => criterion.key),
+    ["python", "sql_2"],
+  );
+});
+
+test("reusedKeys avoids history and list collisions while respecting 64-character max", () => {
+  assert.deepEqual(
+    reusedKeys(
+      ["python_backend"],
+      new Set(["python_backend", "python_backend_2"]),
+    ),
+    ["python_backend_3"],
+  );
+  assert.deepEqual(reusedKeys(["sql", "sql_2"], new Set(["sql"])), [
+    "sql_3",
+    "sql_2",
+  ]);
+  assert.deepEqual(reusedKeys(["keep_key", "sql"], new Set(["sql"])), [
+    "keep_key",
+    "sql_2",
+  ]);
+
+  const key64 = "a".repeat(64);
+  assert.deepEqual(reusedKeys([key64], new Set([key64])), [
+    `${"a".repeat(62)}_2`,
+  ]);
+  assert.equal(reusedKeys([key64], new Set([key64]))[0].length, 64);
+
+  // Trims trailing underscore left after cutting for the suffix.
+  const key64Boundary = `${"a".repeat(61)}_bc`;
+  assert.equal(key64Boundary.length, 64);
+  assert.deepEqual(reusedKeys([key64Boundary], new Set([key64Boundary])), [
+    `${"a".repeat(61)}_2`,
+  ]);
+  // Absent from history stays untouched.
+  assert.deepEqual(reusedKeys([key64], new Set()), [key64]);
+});
+
+test("sameWeights checks both length and computed weights", () => {
+  assert.equal(
+    sameWeights(["important", "nice", "nice"], ["50", "25", "25"]),
+    true,
+  );
+  assert.equal(
+    sameWeights(["important", "important"], ["50", "50", "0"]),
+    false,
+  );
+  assert.equal(
+    sameWeights(["important", "important", "important"], ["50", "50"]),
+    false,
   );
 });

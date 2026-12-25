@@ -1,0 +1,123 @@
+import { useCallback, useRef, useState } from "react";
+
+interface RubricRows {
+  ids: readonly string[];
+  openId: string | null;
+  isSeen: (id: string) => boolean;
+  toggle: (id: string) => void;
+  added: () => void;
+  removed: (index: number) => void;
+  movedUp: (index: number) => void;
+}
+
+/** Tracks stable row ids, the single expanded criterion, and rows staff have opened. */
+export function useRubricRows(count: number): RubricRows {
+  const seq = useRef(0);
+  const nextId = () => `criterion-${String(++seq.current)}`;
+
+  const [state, setState] = useState<{
+    ids: string[];
+    openId: string | null;
+    seen: ReadonlySet<string>;
+  }>(() => {
+    const ids = Array.from({ length: count }, nextId);
+    const first = ids[0] ?? null;
+    return {
+      ids,
+      openId: first,
+      seen: first ? new Set([first]) : new Set(),
+    };
+  });
+
+  // Keep ids aligned when the caller swaps criteria without added/removed.
+  let ids = state.ids;
+  if (ids.length < count) {
+    const extra = Array.from({ length: count - ids.length }, nextId);
+    ids = [...ids, ...extra];
+    setState((old) =>
+      old.ids.length < count
+        ? {
+            ...old,
+            ids: [...old.ids, ...extra.slice(0, count - old.ids.length)],
+          }
+        : old,
+    );
+  } else if (ids.length > count) {
+    const trimmed = ids.slice(0, count);
+    const kept = new Set(trimmed);
+    ids = trimmed;
+    setState((old) =>
+      old.ids.length > count
+        ? {
+            ids: old.ids.slice(0, count),
+            openId: old.openId && kept.has(old.openId) ? old.openId : null,
+            seen: new Set([...old.seen].filter((id) => kept.has(id))),
+          }
+        : old,
+    );
+  }
+
+  const isSeen = useCallback((id: string) => state.seen.has(id), [state.seen]);
+
+  const toggle = useCallback((id: string) => {
+    setState((old) => {
+      if (old.openId === id) {
+        return { ...old, openId: null };
+      }
+      const seen = new Set(old.seen);
+      seen.add(id);
+      return { ...old, openId: id, seen };
+    });
+  }, []);
+
+  const added = useCallback(() => {
+    setState((old) => {
+      const id = nextId();
+      const seen = new Set(old.seen);
+      seen.add(id);
+      return {
+        ids: [...old.ids, id],
+        openId: id,
+        seen,
+      };
+    });
+  }, []);
+
+  const removed = useCallback((index: number) => {
+    setState((old) => {
+      const removedId = old.ids[index];
+      if (removedId === undefined) return old;
+      const nextIds = old.ids.filter((_, at) => at !== index);
+      const seen = new Set(old.seen);
+      seen.delete(removedId);
+      return {
+        ids: nextIds,
+        openId: old.openId === removedId ? null : old.openId,
+        seen,
+      };
+    });
+  }, []);
+
+  const movedUp = useCallback((index: number) => {
+    if (index <= 0) return;
+    setState((old) => {
+      const prev = old.ids[index - 1];
+      const curr = old.ids[index];
+      if (prev === undefined || curr === undefined) return old;
+      const nextIds = [...old.ids];
+      nextIds[index - 1] = curr;
+      nextIds[index] = prev;
+      return { ...old, ids: nextIds };
+    });
+  }, []);
+
+  return {
+    ids,
+    openId: state.openId,
+    isSeen,
+    toggle,
+    added,
+    removed,
+    movedUp,
+  };
+}

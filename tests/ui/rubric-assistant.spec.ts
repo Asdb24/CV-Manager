@@ -230,10 +230,17 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   await expect(
     form.getByText("Bản nháp do AI đề xuất — cần duyệt"),
   ).toBeVisible();
+  await expect(
+    form.getByText("Trọng số do AI gợi ý, khách hàng chưa xác nhận."),
+  ).toBeVisible();
   await expect(form.getByLabel("Tên tiêu chí").first()).toHaveValue(
     "Lập trình Python",
   );
-  await expect(form.getByLabel("Trọng số chính xác").nth(1)).toHaveValue("30");
+  await expect(form.getByLabel("Mã tiêu chí ổn định")).toHaveCount(0);
+  await form.getByRole("button", { name: /^SQL\b/ }).click();
+  await expect(form.getByLabel("Trọng số (%)", { exact: true })).toHaveValue(
+    "30",
+  );
 
   // A follow-up continues the finished draft.
   await panel.getByRole("textbox").fill("Thêm tiêu chí tiếng Anh.");

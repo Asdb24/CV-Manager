@@ -10,6 +10,7 @@ import type {
 } from "../../packages/api-client/src/position";
 import { RubricAssistant } from "../../apps/desktop/src/positions/rubric-assistant";
 import { RubricForm } from "../../apps/desktop/src/positions/rubric-form";
+import { useRubricRows } from "../../apps/desktop/src/positions/use-rubric-rows";
 
 // Explicit synthetic component fixtures, never production settings/defaults. The API origin
 // is answered by the spec (page.route); nothing reaches a server.
@@ -85,9 +86,37 @@ declare global {
   }
 }
 
+function FormHarness({
+  draft,
+  definition,
+  onChange,
+}: {
+  draft: Definition;
+  definition: Definition;
+  onChange: (next: Definition) => void;
+}) {
+  const rows = useRubricRows(definition.criteria.length);
+  return (
+    <RubricForm
+      value={definition}
+      change={onChange}
+      jds={jds}
+      sources={sources}
+      currentJdId={jds[0]?.id ?? null}
+      bounds={bounds}
+      disabled={false}
+      initialDefinition={draft}
+      rows={rows}
+      copiedFromJd={null}
+      aiWeights={draft.criteria.map((criterion) => criterion.weight)}
+    />
+  );
+}
+
 function Harness() {
   const [definition, setDefinition] = useState<Definition>(blank);
   const [draft, setDraft] = useState<Definition | null>(null);
+  const [serial, setSerial] = useState(0);
   return (
     <UIProvider appearance="reference">
       <RubricAssistant
@@ -101,17 +130,15 @@ function Harness() {
         onApply={(next) => {
           setDraft(next);
           setDefinition(structuredClone(next));
+          setSerial((value) => value + 1);
         }}
       />
       {draft && (
-        <RubricForm
-          value={definition}
-          change={setDefinition}
-          jds={jds}
-          sources={sources}
-          bounds={bounds}
-          disabled={false}
-          initialDefinition={draft}
+        <FormHarness
+          key={serial}
+          draft={draft}
+          definition={definition}
+          onChange={setDefinition}
         />
       )}
     </UIProvider>

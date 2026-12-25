@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from "react";
+import type { JSX, ReactNode, Ref } from "react";
 import { IconChevronDown } from "@tabler/icons-react";
 import { cn } from "@cv/ui/lib/utils";
 
@@ -8,6 +8,7 @@ type FoldButtonProps = {
   controls: string;
   children: ReactNode;
   className?: string | undefined;
+  ref?: Ref<HTMLButtonElement> | undefined;
 } & {
   [key: `data-${string}`]: string | undefined;
 };
@@ -19,10 +20,12 @@ export function FoldButton({
   controls,
   children,
   className,
+  ref,
   ...data
 }: FoldButtonProps): JSX.Element {
   return (
     <button
+      ref={ref}
       type="button"
       aria-expanded={open}
       aria-controls={controls}

@@ -168,19 +168,36 @@ const { positionReadinessReason, readyForApplications } =
   await import("../apps/desktop/src/positions/readiness.ts");
 const { LivePositionDetails } =
   await import("../apps/desktop/src/positions/reference-details.tsx");
+const { DEFAULT_EVIDENCE_REQUIREMENT } =
+  await import("../apps/desktop/src/positions/rubric-criterion.tsx");
+const { criterionGaps } =
+  await import("../apps/desktop/src/positions/rubric-criterion-row.tsx");
+const { formatDurationRange } =
+  await import("../apps/desktop/src/positions/rubric-duration.tsx");
 const { RubricForm } =
   await import("../apps/desktop/src/positions/rubric-form.tsx");
+const { DEFAULT_ENGINE, DEFAULT_POLICY } =
+  await import("../apps/desktop/src/positions/rubric-policy.ts");
 const { weightTotal } =
   await import("../apps/desktop/src/positions/rubric-weights.ts");
-const { RubricEditorBlock, rubricApprovalBlocker } =
+const { RubricEditorBlock, RubricHistoryDetails, rubricApprovalBlocker } =
   await import("../apps/desktop/src/positions/rubric-panel.tsx");
 const { RubricAssistant } =
   await import("../apps/desktop/src/positions/rubric-assistant.tsx");
 const { QuickPositionDialog } =
   await import("../apps/desktop/src/positions/quick-create.tsx");
+const { useRubricRows } =
+  await import("../apps/desktop/src/positions/use-rubric-rows.ts");
+const { blankDefinition } =
+  await import("../apps/desktop/src/positions/workspace-store.ts");
 
 function render(element) {
   return renderToStaticMarkup(h(UIProvider, { persist: false }, element));
+}
+
+function FormWithRows(props) {
+  const rows = useRubricRows(props.value.criteria.length);
+  return h(RubricForm, { ...props, rows });
 }
 
 function makeSessionAndAccess(permissions, role = "recruiter") {
@@ -530,7 +547,7 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   const { session } = makeSessionAndAccess(["position.read", "position.write"]);
 
   const rubricHtml = render(
-    h(RubricForm, {
+    h(FormWithRows, {
       value: SAMPLE_DEFINITION,
       change: noop,
       jds: [SAMPLE_JD],
@@ -552,7 +569,7 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   assert.ok(rubricHtml.includes("Thêm tiêu chí"));
 
   const nearHtml = render(
-    h(RubricForm, {
+    h(FormWithRows, {
       value: {
         ...SAMPLE_DEFINITION,
         criteria: ["33.333", "33.333", "33.333"].map((weight, index) => ({
@@ -805,8 +822,12 @@ test("RubricForm gives each criterion action a distinct accessible name and rest
   const { RubricForm: HarnessRubricForm } = loadTsxModule(
     "apps/desktop/src/positions/rubric-form.tsx",
   );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
   function HarnessWrapper() {
     const [def, setDef] = HarnessReact.useState(SAMPLE_DEFINITION);
+    const rows = harnessUseRubricRows(def.criteria.length);
     return HarnessReact.createElement(HarnessRubricForm, {
       value: def,
       change: setDef,
@@ -814,6 +835,7 @@ test("RubricForm gives each criterion action a distinct accessible name and rest
       sources: [SAMPLE_SOURCE],
       bounds: SAMPLE_BOUNDS,
       disabled: false,
+      rows,
     });
   }
   const view = mount(HarnessWrapper, {});
@@ -922,7 +944,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
     );
 
     const html = render(
-      h(RubricForm, {
+      h(FormWithRows, {
         value: { ...SAMPLE_DEFINITION, criteria },
         change: noop,
         jds: [SAMPLE_JD],
@@ -948,7 +970,9 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       `${item.label}: must never render 100/100`,
     );
     assert.ok(
-      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      html.includes(
+        "Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.",
+      ),
       `${item.label}: must render exact-decimal guidance`,
     );
   }
@@ -970,7 +994,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       `${item.label}: weightTotal must be exact 100`,
     );
     const html = render(
-      h(RubricForm, {
+      h(FormWithRows, {
         value: { ...SAMPLE_DEFINITION, criteria },
         change: noop,
         jds: [SAMPLE_JD],
@@ -983,7 +1007,9 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
     assert.equal(badge.variant, "success", item.label);
     assert.equal(badge.text, "100/100", item.label);
     assert.equal(
-      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      html.includes(
+        "Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.",
+      ),
       false,
       `${item.label}: valid weights must not show invalid format note`,
     );
@@ -1025,7 +1051,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       item.label,
     );
     const html = render(
-      h(RubricForm, {
+      h(FormWithRows, {
         value: { ...SAMPLE_DEFINITION, criteria },
         change: noop,
         jds: [SAMPLE_JD],
@@ -1038,7 +1064,9 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
     assert.equal(badge.variant, "warning", item.label);
     assert.equal(badge.text, `${item.expectedTotal}/100`, item.label);
     assert.equal(
-      html.includes("Trọng số phải là số thập phân chính xác không âm"),
+      html.includes(
+        "Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.",
+      ),
       false,
       item.label,
     );
@@ -1193,7 +1221,7 @@ test("PositionWorkspace Hồ sơ tab shows one info notice and makes no screenin
   }
 });
 
-test("RubricEditorBlock blocks only approval when selected JD or cited source is draft, and RubricForm marks current JD", () => {
+test("RubricEditorBlock blocks only approval when selected JD or cited source is draft, and RubricForm marks current JD", async () => {
   const draftJd = { ...SAMPLE_JD, id: "jd-3", version: 3, status: "draft" };
   const oldApprovedJd = {
     ...SAMPLE_JD,
@@ -1246,7 +1274,10 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
     [oldApprovedJd, draftJd],
     [SAMPLE_SOURCE],
   );
-  assert.ok(jdBlocked?.includes("JD bản 3"));
+  assert.equal(
+    jdBlocked,
+    "JD bản 3 còn là bản nháp: duyệt JD ở thẻ Mô tả, rồi bấm “Dùng JD bản … đang dùng” ở đầu biểu mẫu này.",
+  );
 
   const srcBlocked = rubricApprovalBlocker(
     {
@@ -1258,8 +1289,10 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
     [SAMPLE_JD],
     [SAMPLE_SOURCE, draftSource],
   );
-  assert.ok(srcBlocked?.includes("Tài liệu phỏng vấn"));
-  assert.ok(srcBlocked?.includes("bản 2"));
+  assert.equal(
+    srcBlocked,
+    "Nguồn “Tài liệu phỏng vấn” (bản 2) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).",
+  );
 
   const bothBlocked = rubricApprovalBlocker(
     {
@@ -1304,23 +1337,39 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
   // rubric on its current JD: an older approved one is not the way out.
   assert.ok(
     blockedHtml.includes(
-      "JD bản 3 còn là bản nháp: ở ô “JD được tham chiếu”, chọn bản ghi “đã duyệt, hiện hành”",
+      "JD bản 3 còn là bản nháp: duyệt JD ở thẻ Mô tả, rồi bấm “Dùng JD bản … đang dùng” ở đầu biểu mẫu này.",
     ),
   );
 
   const { RubricForm: HarnessRubricForm } = loadTsxModule(
     "apps/desktop/src/positions/rubric-form.tsx",
   );
-  const formView = mount(HarnessRubricForm, {
-    value: SAMPLE_DEFINITION,
-    change: noop,
-    jds: [oldApprovedJd, SAMPLE_JD],
-    sources: [SAMPLE_SOURCE],
-    currentJdId: SAMPLE_JD.id,
-    bounds: SAMPLE_BOUNDS,
-    disabled: false,
-  });
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+  function JdFormWrapper() {
+    const rows = harnessUseRubricRows(SAMPLE_DEFINITION.criteria.length);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: SAMPLE_DEFINITION,
+      change: noop,
+      jds: [oldApprovedJd, SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+  const formView = mount(JdFormWrapper, {});
   try {
+    assert.ok(formView.text().includes("Theo JD bản 2 (đang dùng)"));
+    const advancedBtn = formView.find(
+      (n) =>
+        n.type === "button" && n.props?.["data-fold"] === "rubric-advanced",
+    );
+    assert.ok(advancedBtn);
+    advancedBtn.props.onClick();
+    await formView.flush();
     const options = formView
       .findAll((n) => n.props?.role === "option")
       .map((n) => n.text());
@@ -1469,6 +1518,1719 @@ test("FoldButton toggles aria-expanded, links aria-controls, rotates its chevron
     await view.flush();
     assert.equal(button().props["aria-expanded"], true);
     assert.equal(panel().props.hidden, false);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("B2: blankDefinition sets jd_id, title, DEFAULT_POLICY, and DEFAULT_ENGINE", () => {
+  const def = blankDefinition("jd-2", "Bộ tiêu chí Kế toán");
+  assert.equal(def.jd_id, "jd-2");
+  assert.equal(def.title, "Bộ tiêu chí Kế toán");
+  assert.deepEqual(def.policy, DEFAULT_POLICY);
+  assert.deepEqual(def.declared_engine, DEFAULT_ENGINE);
+  assert.deepEqual(def.criteria, []);
+  // Each call returns an isolated policy copy.
+  def.policy.intervals.pop();
+  assert.equal(DEFAULT_POLICY.intervals.length, 3);
+});
+
+test("B2: usePositionDraft dirty rules, legacy JD null source, copy/AI preparation, and overwrite guard across all three paths", async () => {
+  const { usePositionDraft } = loadTsxModule(
+    "apps/desktop/src/positions/use-position-draft.ts",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const authority = `${session.identity()?.instance_id}:${session.identity()?.tenant_id}:${session.identity()?.user_id}`;
+  const jd1 = { ...SAMPLE_JD, id: "jd-1", version: 1, source: null };
+  const jd2 = { ...SAMPLE_JD, id: "jd-2", version: 2, source: "Khách hàng" };
+  const position = {
+    ...SAMPLE_POSITION,
+    title: "Kế toán",
+    current_jd_id: "jd-2",
+  };
+  const customPolicy = structuredClone(SAMPLE_DEFINITION.policy);
+  const storedRubric = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-old",
+    definition: {
+      ...structuredClone(SAMPLE_DEFINITION),
+      jd_id: "jd-1",
+      policy: customPolicy,
+      declared_engine: null,
+    },
+  };
+  const aiDef = {
+    ...structuredClone(SAMPLE_DEFINITION),
+    title: "Bản AI đề xuất",
+    jd_id: "jd-1",
+    policy: null,
+    declared_engine: null,
+  };
+  const aiResult = {
+    prompt_version: "rd-v1",
+    turn: 1,
+    definition: aiDef,
+    notes_vi: "",
+    quality: {
+      weight_total: "100",
+      approval_ready: false,
+      execution_ready: false,
+      issues: [],
+    },
+  };
+
+  let latest = null;
+  const store = new Map();
+  function Probe() {
+    latest = usePositionDraft({
+      session,
+      authority,
+      scopeKey: "scope-b2",
+      store,
+      initial: undefined,
+      selected: position.id,
+      position,
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      rubrics: [storedRubric],
+    });
+    return null;
+  }
+
+  const view = mount(Probe, {});
+  const originalConfirm = globalThis.window.confirm;
+  try {
+    // Legacy JD with source: null opens without a false unsaved draft.
+    latest.useJd(jd1);
+    await view.flush();
+    assert.equal(latest.jdSource, "");
+    assert.equal(latest.dirty, false);
+
+    // Untouched blank rubric is not dirty; typing one character makes it dirty.
+    latest.startBlankRubric();
+    await view.flush();
+    assert.equal(latest.definition.jd_id, "jd-2");
+    assert.equal(latest.definition.title, "Bộ tiêu chí Kế toán");
+    assert.deepEqual(latest.definition.policy, DEFAULT_POLICY);
+    assert.deepEqual(latest.definition.declared_engine, DEFAULT_ENGINE);
+    assert.equal(latest.copiedFromJd, null);
+    assert.equal(latest.dirty, false);
+
+    const blankTitle = latest.definition.title;
+    latest.setDefinition({ ...latest.definition, title: `${blankTitle}1` });
+    await view.flush();
+    assert.equal(latest.dirty, true);
+    latest.setDefinition({ ...latest.definition, title: blankTitle });
+    await view.flush();
+    assert.equal(latest.dirty, false);
+
+    // Copying while untouched does not ask confirmation.
+    let confirms = 0;
+    globalThis.window.confirm = () => {
+      confirms += 1;
+      return false;
+    };
+    assert.equal(latest.useRubric(storedRubric), true);
+    await view.flush();
+    assert.equal(confirms, 0);
+    assert.equal(latest.definition.jd_id, "jd-2");
+    assert.equal(latest.copiedFromJd, "jd-1");
+    assert.deepEqual(
+      latest.definition.criteria.map((c) => c.weight),
+      ["60", "40"],
+    );
+    assert.deepEqual(latest.definition.policy, customPolicy);
+    assert.deepEqual(latest.definition.declared_engine, DEFAULT_ENGINE);
+    assert.equal(latest.dirty, false);
+
+    // Typing one character marks it dirty; refusing replacement keeps every character across all 3 paths.
+    const typedTitle = `${latest.definition.title}!`;
+    latest.setDefinition({ ...latest.definition, title: typedTitle });
+    await view.flush();
+    assert.equal(latest.dirty, true);
+    const serialBefore = latest.rubricFormSerial;
+
+    assert.equal(latest.startBlankRubric(), false);
+    assert.equal(latest.useRubric(storedRubric), false);
+    assert.equal(latest.applyAiDraft(aiDef, aiResult), false);
+    await view.flush();
+    assert.equal(confirms, 3);
+    assert.equal(latest.definition.title, typedTitle);
+    assert.equal(latest.rubricFormSerial, serialBefore);
+
+    // Accepting confirmation applies AI draft, fills null policy/engine, and marks it dirty immediately.
+    globalThis.window.confirm = () => {
+      confirms += 1;
+      return true;
+    };
+    assert.equal(latest.applyAiDraft(aiDef, aiResult), true);
+    await view.flush();
+    assert.equal(confirms, 4);
+    assert.equal(latest.definition.jd_id, "jd-2");
+    assert.equal(latest.copiedFromJd, "jd-1");
+    assert.deepEqual(latest.definition.policy, DEFAULT_POLICY);
+    assert.deepEqual(latest.definition.declared_engine, DEFAULT_ENGINE);
+    assert.equal(latest.rubricFormSerial, serialBefore + 1);
+    assert.equal(latest.dirty, true);
+
+    // Refusing replacement of an untouched applied AI draft still guards and keeps it.
+    globalThis.window.confirm = () => {
+      confirms += 1;
+      return false;
+    };
+    assert.equal(latest.startBlankRubric(), false);
+    await view.flush();
+    assert.equal(confirms, 5);
+    assert.equal(latest.definition.title, "Bản AI đề xuất");
+  } finally {
+    if (originalConfirm === undefined) delete globalThis.window.confirm;
+    else globalThis.window.confirm = originalConfirm;
+    view.unmount();
+  }
+});
+
+test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-criteria edits, preserves report on 409 without quality, and closes/focuses after approval", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const { session, access } = makeSessionAndAccess([
+    "position.read",
+    "position.write",
+  ]);
+  const jd1 = { ...SAMPLE_JD, id: "jd-1", version: 1, status: "approved" };
+  const jd2 = { ...SAMPLE_JD, id: "jd-2", version: 2, status: "approved" };
+  let currentPosition = {
+    ...SAMPLE_POSITION,
+    title: "Kế toán tổng hợp",
+    revision: 2,
+    current_jd_id: "jd-2",
+    readiness: {
+      ...SAMPLE_POSITION.readiness,
+      rubric_id: null,
+    },
+  };
+  let savedRubrics = [];
+  const postedRubrics = [];
+  let failNextRubricWith409 = false;
+
+  const warningQuality = (key) => ({
+    weight_total: "100",
+    approval_ready: false,
+    execution_ready: false,
+    issues: [
+      {
+        id: `SEMANTIC_REVIEW:${key}`,
+        code: "SEMANTIC_REVIEW",
+        criterion_key: key,
+        field: "criteria",
+        severity: "warning",
+        message: "Tác giả cần kiểm tra.",
+      },
+    ],
+  });
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { ...SAMPLE_PAGE, items: [currentPosition] },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: currentPosition,
+        };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [jd1, jd2], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [SAMPLE_SOURCE], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: savedRubrics,
+            next_after_version: null,
+            bounds: SAMPLE_BOUNDS,
+          },
+        };
+      }
+      return {
+        response: { ok: false, status: 404 },
+        error: { code: "NOT_FOUND", message: "unexpected GET" },
+      };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/job-source-versions")) {
+        currentPosition = {
+          ...currentPosition,
+          revision: currentPosition.revision + 1,
+        };
+        const source = {
+          ...SAMPLE_SOURCE,
+          id: "src-new",
+          version: 2,
+          status: options.body.status,
+          title: options.body.title,
+          content: options.body.content,
+          provenance: options.body.provenance,
+          license: options.body.license,
+        };
+        return {
+          response: { ok: true, status: 201 },
+          data: { position_revision: currentPosition.revision, source },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        if (failNextRubricWith409) {
+          failNextRubricWith409 = false;
+          return {
+            response: { ok: false, status: 409 },
+            error: { code: "RUBRIC_LINEAGE_CONFLICT", message: "Conflict" },
+          };
+        }
+        postedRubrics.push(structuredClone(options.body));
+        const version = savedRubrics.length + 1;
+        const firstKey = options.body.definition.criteria[0]?.key ?? "tieu_chi";
+        const rubric = {
+          ...SAMPLE_RUBRIC,
+          id: `rub-${String(version)}`,
+          version,
+          previous_id: options.body.previous_id,
+          status: options.body.status,
+          definition: structuredClone(options.body.definition),
+          quality: warningQuality(firstKey),
+        };
+        savedRubrics = [...savedRubrics, rubric];
+        currentPosition = {
+          ...currentPosition,
+          revision: currentPosition.revision + 1,
+          readiness: {
+            ...currentPosition.readiness,
+            rubric_id:
+              rubric.status === "approved"
+                ? rubric.id
+                : currentPosition.readiness.rubric_id,
+          },
+        };
+        return {
+          response: { ok: true, status: 201 },
+          data: { position_revision: currentPosition.revision, rubric },
+        };
+      }
+      return {
+        response: { ok: false, status: 404 },
+        error: { code: "NOT_FOUND", message: "unexpected POST" },
+      };
+    },
+  });
+
+  const view = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+    openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props?.role === "tab" && n.text() === "Tiêu chí") !==
+          null && !view.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    // Approving a source announces "Đã duyệt nguồn."
+    view
+      .find((n) => n.props?.role === "tab" && n.text() === "Nguồn")
+      .props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt nguồn mới")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã duyệt nguồn.") &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    // Start a blank rubric, add one criterion without a key, save draft.
+    view
+      .find((n) => n.props?.role === "tab" && n.text() === "Tiêu chí")
+      .props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text() === "Soạn bộ tiêu chí mới")
+      .props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Thêm tiêu chí"))
+      .props.onClick();
+    await view.flush();
+    const criterionTitleInput = view.find(
+      (n) =>
+        n.type === "input" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-title") &&
+        n.props.value === "",
+    );
+    assert.ok(criterionTitleInput);
+    criterionTitleInput.props.onChange({ target: { value: "Lập sổ cái" } });
+    await view.flush();
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view
+          .text()
+          .includes(
+            "Đã lưu nháp bộ tiêu chí bản 1. Bản nháp chưa dùng để chấm.",
+          ) && !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(postedRubrics.length, 1);
+    assert.equal(postedRubrics[0].definition.criteria[0].key, "lap_so_cai");
+    // Editor stays open after draft save and renders quality warning checkbox.
+    assert.ok(view.text().includes("Kết quả kiểm tra từ máy chủ"));
+    const warningCheckbox = () =>
+      view.find(
+        (n) =>
+          n.props?.role === "checkbox" &&
+          typeof n.props?.id === "string" &&
+          n.props.id.includes("-warn-"),
+      );
+    assert.ok(warningCheckbox());
+    warningCheckbox().props.onClick();
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], true);
+
+    // Changing rubric title, policy, or JD does NOT clear reviewed tick.
+    const rubricTitleInput = view.find(
+      (n) =>
+        n.type === "input" && n.props?.value === "Bộ tiêu chí Kế toán tổng hợp",
+    );
+    assert.ok(rubricTitleInput);
+    rubricTitleInput.props.onChange({
+      target: { value: "Bộ tiêu chí Kế toán v2" },
+    });
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], true);
+
+    view
+      .find(
+        (n) =>
+          n.props?.role === "option" &&
+          n.props?.["data-value"] === "loai" &&
+          n.text() === "Khuyến nghị loại",
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], true);
+
+    view
+      .find(
+        (n) =>
+          n.type === "button" && n.props?.["data-fold"] === "rubric-advanced",
+      )
+      .props.onClick();
+    await view.flush();
+    const jd1Options = view.findAll(
+      (n) => n.props?.role === "option" && n.props?.["data-value"] === "jd-1",
+    );
+    assert.equal(jd1Options.length, 2);
+    jd1Options.at(-1).props.onClick();
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], true);
+    // Switch back to current approved jd-2 so approval stays enabled.
+    view
+      .find(
+        (n) => n.type === "button" && n.text() === "Dùng JD bản 2 đang dùng",
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], true);
+
+    // Changing criterion content DOES clear reviewed tick.
+    const critTitle = view.find(
+      (n) => n.type === "input" && n.props?.value === "Lập sổ cái",
+    );
+    assert.ok(critTitle);
+    critTitle.props.onChange({ target: { value: "Lập sổ cái tổng hợp" } });
+    await view.flush();
+    assert.equal(warningCheckbox().props["aria-checked"], false);
+
+    // 409 without error.quality keeps the earlier quality report.
+    failNextRubricWith409 = true;
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Áp dụng lại"));
+    assert.ok(view.text().includes("Kết quả kiểm tra từ máy chủ"));
+
+    // Reapply, tick warning, and approve -> editor closes, focus goes to current rubric heading.
+    view
+      .find((n) => n.type === "button" && n.text() === "Áp dụng lại")
+      .props.onClick();
+    await view.flush();
+    warningCheckbox().props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã duyệt bộ tiêu chí bản 2.") &&
+        !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(postedRubrics[1].definition.criteria[0].key, "lap_so_cai");
+    assert.equal(
+      view.find(
+        (n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí",
+      ),
+      null,
+      "editor must close after approval",
+    );
+    assert.equal(globalThis.document.activeElement?.type, "h3");
+  } finally {
+    view.unmount();
+  }
+
+  // Remounting with the same session does not bring the approved rubric draft back.
+  const remounted = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+  });
+  try {
+    await remounted.waitFor(
+      () =>
+        remounted.find(
+          (n) => n.type === "button" && n.text() === "Soạn bộ tiêu chí mới",
+        ) !== null && !remounted.text().includes("Đang tải danh sách vị trí"),
+    );
+    assert.equal(
+      remounted.find(
+        (n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí",
+      ),
+      null,
+    );
+  } finally {
+    remounted.unmount();
+  }
+});
+
+test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th criterion, 50/50/0 with info, and keeps 3x very without jumping", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+
+  const threeEqual = {
+    ...SAMPLE_DEFINITION,
+    criteria: [
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "a",
+        title: "Tiêu chí A",
+        weight: "34",
+      },
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "b",
+        title: "Tiêu chí B",
+        weight: "33",
+      },
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "c",
+        title: "Tiêu chí C",
+        weight: "33",
+      },
+    ],
+  };
+
+  let latestDef = threeEqual;
+  function ImportanceHarness({ initial }) {
+    const [def, setDef] = HarnessReact.useState(initial);
+    latestDef = def;
+    const rows = harnessUseRubricRows(def.criteria.length);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: setDef,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+
+  const view = mount(ImportanceHarness, { initial: threeEqual });
+  const rowButtons = () =>
+    view.findAll(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+    );
+  const pickOption = async (val) => {
+    const option = view.find(
+      (n) => n.props?.role === "option" && n.props?.["data-value"] === val,
+    );
+    assert.ok(option, `missing select option ${val}`);
+    option.props.onClick();
+    await view.flush();
+  };
+
+  try {
+    // 34/33/33 opens with Quan trọng 3 times and the equal-split hint.
+    assert.equal(
+      rowButtons().filter((b) => b.text().includes("Quan trọng")).length,
+      3,
+    );
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại khách hàng.",
+        ),
+    );
+
+    // Setting 3rd of three equal criteria to 'Chỉ để tham khảo' gives 50/50/0.
+    rowButtons()[2].props.onClick();
+    await view.flush();
+    await pickOption("info");
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["50", "50", "0"],
+    );
+
+    // Choose very, important, nice -> 50/33/17 and total 100/100.
+    await pickOption("nice");
+    rowButtons()[0].props.onClick();
+    await view.flush();
+    await pickOption("very");
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["50", "33", "17"],
+    );
+    assert.ok(view.text().includes("100/100"));
+    assert.equal(
+      view
+        .text()
+        .includes(
+          "Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại khách hàng.",
+        ),
+      false,
+    );
+
+    // Adding a fourth criterion to 50/33/17 gives 38/25/12/25 and total 100, with default evidence and single approved source.
+    view
+      .find((n) => n.type === "button" && n.text().includes("Thêm tiêu chí"))
+      .props.onClick();
+    await view.flush();
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["38", "25", "12", "25"],
+    );
+    assert.ok(view.text().includes("100/100"));
+    assert.equal(
+      latestDef.criteria[3].evidence_requirement,
+      DEFAULT_EVIDENCE_REQUIREMENT,
+    );
+    assert.deepEqual(latestDef.criteria[3].source_ids, [SAMPLE_SOURCE.id]);
+  } finally {
+    view.unmount();
+  }
+
+  // Three criteria all set to 'Rất quan trọng' stay 'Rất quan trọng' on screen without jumping.
+  const allVeryView = mount(ImportanceHarness, { initial: threeEqual });
+  const allVeryRows = () =>
+    allVeryView.findAll(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+    );
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      if (i > 0) {
+        allVeryRows()[i].props.onClick();
+        await allVeryView.flush();
+      }
+      allVeryView
+        .find(
+          (n) =>
+            n.props?.role === "option" && n.props?.["data-value"] === "very",
+        )
+        .props.onClick();
+      await allVeryView.flush();
+    }
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["34", "33", "33"],
+    );
+    assert.equal(
+      allVeryRows().filter((b) => b.text().includes("Rất quan trọng")).length,
+      3,
+    );
+  } finally {
+    allVeryView.unmount();
+  }
+});
+
+test("B3: RubricForm exact mode keeps 70.25/29.75 untouched on mount, converts comma on blur, and switches to 75/25", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+
+  const exactDef = {
+    ...SAMPLE_DEFINITION,
+    criteria: [
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "a",
+        title: "Tiêu chí A",
+        weight: "70.25",
+      },
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "b",
+        title: "Tiêu chí B",
+        weight: "29.75",
+      },
+    ],
+  };
+
+  let changeCalls = 0;
+  let latestDef = exactDef;
+  function ExactHarness() {
+    const [def, setDef] = HarnessReact.useState(exactDef);
+    latestDef = def;
+    const rows = harnessUseRubricRows(def.criteria.length);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: (next) => {
+        changeCalls += 1;
+        setDef(next);
+      },
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+
+  const view = mount(ExactHarness, {});
+  try {
+    assert.equal(changeCalls, 0, "change must not be called on mount");
+    const weightInput = () =>
+      view.find(
+        (n) =>
+          n.type === "input" &&
+          typeof n.props?.id === "string" &&
+          n.props.id.endsWith("-weight"),
+      );
+    assert.equal(weightInput().props.value, "70.25");
+
+    // Decimal comma converts on blur via decimalInput.
+    weightInput().props.onChange({ target: { value: "70,25" } });
+    await view.flush();
+    weightInput().props.onBlur({ target: { value: "70,25" } });
+    await view.flush();
+    assert.equal(latestDef.criteria[0].weight, "70.25");
+
+    // Switching back to importance mode gives 75/25.
+    view
+      .find((n) => n.type === "button" && n.text() === "Dùng mức quan trọng")
+      .props.onClick();
+    await view.flush();
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["75", "25"],
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("B3: single open criterion row keeps typed text across switches, shows Chưa xem/gaps, hides technical jargon, and handles month ranges and banners", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+
+  // Check criterionGaps directly.
+  assert.deepEqual(
+    criterionGaps(
+      SAMPLE_DEFINITION.criteria[0],
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    criterionGaps(
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        title: " ",
+        description: "",
+        evidence_requirement: "",
+        source_ids: [],
+        levels: [1, 2, 3, 4, 5].map((level) => ({
+          level,
+          description: level === 1 ? "Có" : "",
+          duration: null,
+        })),
+      },
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    [
+      "tên tiêu chí",
+      "yêu cầu công việc",
+      "bằng chứng",
+      "nguồn",
+      "mô tả mức 2",
+      "mô tả mức 3",
+      "mô tả mức 4",
+      "mô tả mức 5",
+    ],
+  );
+
+  // Check HTML contains neither Mã tiêu chí nor Mã cấu hình chấm điểm, and history uses Cách chấm.
+  const jd1 = { ...SAMPLE_JD, id: "jd-1", version: 1 };
+  const jd2 = { ...SAMPLE_JD, id: "jd-2", version: 2 };
+  const formHtml = render(
+    h(FormWithRows, {
+      value: { ...SAMPLE_DEFINITION, jd_id: "jd-2" },
+      change: noop,
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: "jd-2",
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      copiedFromJd: "jd-1",
+      aiWeights: ["60", "40"],
+    }),
+  );
+  assert.equal(formHtml.includes("Mã tiêu chí"), false);
+  assert.equal(formHtml.includes("Mã cấu hình chấm điểm"), false);
+  assert.equal(formHtml.includes("Trọng số chính xác"), false);
+  assert.ok(
+    formHtml.includes(
+      "Bộ này soạn theo JD bản 1. JD đang dùng là bản 2: kiểm tra lại từng tiêu chí theo JD mới.",
+    ),
+  );
+  assert.ok(
+    formHtml.includes("Trọng số do AI gợi ý, khách hàng chưa xác nhận."),
+  );
+
+  const historyHtml = render(
+    h(RubricHistoryDetails, {
+      rubrics: [
+        {
+          ...SAMPLE_RUBRIC,
+          definition: {
+            ...SAMPLE_DEFINITION,
+            declared_engine: DEFAULT_ENGINE,
+          },
+        },
+      ],
+      rubricAfter: null,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      disabled: false,
+      onUseRubric: noop,
+      onMore: noop,
+    }),
+  );
+  assert.ok(
+    historyHtml.includes(`Cách chấm: ${DEFAULT_ENGINE.profile_reference}`),
+  );
+  assert.equal(historyHtml.includes("Mã cấu hình chấm điểm dự kiến"), false);
+
+  // Check month range formatting and auto-opening Nâng cao when a criterion has saved durations.
+  assert.equal(
+    formatDurationRange({
+      unit: "months",
+      lower: "12",
+      upper: "24",
+      lower_closed: true,
+      upper_closed: false,
+    }),
+    "từ 12 tháng đến dưới 24 tháng",
+  );
+  assert.equal(
+    formatDurationRange({
+      unit: "months",
+      lower: "12",
+      upper: "24",
+      lower_closed: false,
+      upper_closed: true,
+    }),
+    "trên 12 tháng đến hết 24 tháng",
+  );
+  assert.equal(
+    formatDurationRange({
+      unit: "months",
+      lower: "60",
+      upper: null,
+      lower_closed: true,
+      upper_closed: false,
+    }),
+    "từ 60 tháng trở lên",
+  );
+
+  const durationCriterion = {
+    ...SAMPLE_DEFINITION.criteria[0],
+    levels: SAMPLE_DEFINITION.criteria[0].levels.map((anchor) => ({
+      ...anchor,
+      duration:
+        anchor.level === 1
+          ? {
+              unit: "months",
+              lower: "0",
+              upper: "12",
+              lower_closed: true,
+              upper_closed: false,
+            }
+          : {
+              unit: "months",
+              lower: "12",
+              upper: "24",
+              lower_closed: false,
+              upper_closed: true,
+            },
+    })),
+  };
+  const durationHtml = render(
+    h(FormWithRows, {
+      value: { ...SAMPLE_DEFINITION, criteria: [durationCriterion] },
+      change: noop,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(durationHtml.includes("từ 0 tháng đến dưới 12 tháng"));
+  assert.ok(durationHtml.includes("trên 12 tháng đến hết 24 tháng"));
+  assert.equal(durationHtml.includes("gồm cận dưới"), false);
+  assert.equal(durationHtml.includes("gồm cận trên"), false);
+
+  // Only the opened row has aria-expanded=true; opening another closes it and keeps typed text.
+  function RowSwitchHarness() {
+    const [def, setDef] = HarnessReact.useState(SAMPLE_DEFINITION);
+    const rows = harnessUseRubricRows(def.criteria.length);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: setDef,
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: "jd-2",
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+  const view = mount(RowSwitchHarness, {});
+  const rowButtons = () =>
+    view.findAll(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+    );
+  try {
+    assert.deepEqual(
+      rowButtons().map((b) => b.props["aria-expanded"]),
+      [true, false],
+    );
+    assert.equal(rowButtons()[0].text().includes("Chưa xem"), false);
+    assert.equal(rowButtons()[1].text().includes("Chưa xem"), true);
+
+    // Type in row 0, open row 1, then return to row 0: text is preserved.
+    const titleInput = () =>
+      view.find(
+        (n) =>
+          n.type === "input" &&
+          n.props?.value !== SAMPLE_DEFINITION.title &&
+          typeof n.props?.id === "string" &&
+          n.props.id.endsWith("-title"),
+      );
+    titleInput().props.onChange({
+      target: { value: "Kinh nghiệm Python nâng cao" },
+    });
+    await view.flush();
+
+    rowButtons()[1].props.onClick();
+    await view.flush();
+    assert.deepEqual(
+      rowButtons().map((b) => b.props["aria-expanded"]),
+      [false, true],
+    );
+    assert.equal(rowButtons()[1].text().includes("Chưa xem"), false);
+
+    rowButtons()[0].props.onClick();
+    await view.flush();
+    assert.deepEqual(
+      rowButtons().map((b) => b.props["aria-expanded"]),
+      [true, false],
+    );
+    assert.equal(titleInput().props.value, "Kinh nghiệm Python nâng cao");
+
+    // Switching JD to current via "Dùng JD bản 2 đang dùng".
+    const useCurrentJdBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Dùng JD bản 2 đang dùng",
+    );
+    assert.ok(useCurrentJdBtn);
+    useCurrentJdBtn.props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Theo JD bản 2 (đang dùng)"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("RubricForm round-trips 50/25/25 between importance and exact weights without changing weights or levels", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+
+  const initialDef = {
+    ...SAMPLE_DEFINITION,
+    criteria: [
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "a",
+        title: "Tiêu chí A",
+        weight: "50",
+      },
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "b",
+        title: "Tiêu chí B",
+        weight: "25",
+      },
+      {
+        ...SAMPLE_DEFINITION.criteria[0],
+        key: "c",
+        title: "Tiêu chí C",
+        weight: "25",
+      },
+    ],
+  };
+
+  let latestDef = initialDef;
+  let latestRows = null;
+  function RoundTripHarness() {
+    const [def, setDef] = HarnessReact.useState(initialDef);
+    latestDef = def;
+    const rows = harnessUseRubricRows(def.criteria.length);
+    latestRows = rows;
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: setDef,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+
+  const view = mount(RoundTripHarness, {});
+  const rowTexts = () =>
+    view
+      .findAll(
+        (n) =>
+          n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+      )
+      .map((b) => b.text());
+  try {
+    assert.equal("openAt" in latestRows, false);
+    assert.ok(rowTexts()[0].includes("Quan trọng"));
+    assert.ok(rowTexts()[1].includes("Có thì tốt"));
+    assert.ok(rowTexts()[2].includes("Có thì tốt"));
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Nhập trọng số cụ thể")
+      .props.onClick();
+    await view.flush();
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Dùng mức quan trọng")
+      .props.onClick();
+    await view.flush();
+
+    assert.deepEqual(
+      latestDef.criteria.map((c) => c.weight),
+      ["50", "25", "25"],
+    );
+    assert.ok(rowTexts()[0].includes("Quan trọng"));
+    assert.ok(rowTexts()[1].includes("Có thì tốt"));
+    assert.ok(rowTexts()[2].includes("Có thì tốt"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("RubricForm moves focus to the moved criterion's fold button when promoting the second criterion to the top", async () => {
+  const { RubricForm: HarnessRubricForm } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-form.tsx",
+  );
+  const { useRubricRows: harnessUseRubricRows } = loadTsxModule(
+    "apps/desktop/src/positions/use-rubric-rows.ts",
+  );
+
+  function MoveFocusHarness() {
+    const [def, setDef] = HarnessReact.useState(SAMPLE_DEFINITION);
+    const rows = harnessUseRubricRows(def.criteria.length);
+    return HarnessReact.createElement(HarnessRubricForm, {
+      value: def,
+      change: setDef,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+      rows,
+    });
+  }
+
+  const view = mount(MoveFocusHarness, {});
+  try {
+    const moveSecondUp = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.props?.["aria-label"] === "Đưa lên — Kỹ năng PostgreSQL",
+    );
+    assert.ok(moveSecondUp);
+    moveSecondUp.props.onClick();
+    await view.flush();
+
+    const active = globalThis.document.activeElement;
+    assert.ok(active, "focus must not be dropped");
+    assert.equal(active.props?.["data-fold"], "criterion-row");
+    assert.ok(active.text().includes("Kỹ năng PostgreSQL"));
+    assert.notEqual(
+      active.props?.["aria-label"],
+      "Bỏ tiêu chí — Kỹ năng PostgreSQL",
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("RubricForm shows unloaded current or historical JD status instead of Chưa chọn JD", () => {
+  const jd1 = { ...SAMPLE_JD, id: "jd-1", version: 1 };
+
+  const unloadedCurrentHtml = render(
+    h(FormWithRows, {
+      value: { ...SAMPLE_DEFINITION, jd_id: "jd-21" },
+      change: noop,
+      jds: [jd1],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: "jd-21",
+      copiedFromJd: "jd-1",
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(unloadedCurrentHtml.includes("Theo JD đang dùng của vị trí."));
+  assert.equal(unloadedCurrentHtml.includes("Chưa chọn JD."), false);
+  assert.ok(
+    unloadedCurrentHtml.includes(
+      "Bộ này soạn theo JD bản 1. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới.",
+    ),
+  );
+
+  const unloadedOtherHtml = render(
+    h(FormWithRows, {
+      value: { ...SAMPLE_DEFINITION, jd_id: "jd-15" },
+      change: noop,
+      jds: [jd1],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: "jd-21",
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(unloadedOtherHtml.includes("Theo một bản JD cũ chưa tải."));
+  assert.equal(unloadedOtherHtml.includes("Chưa chọn JD."), false);
+  assert.ok(unloadedOtherHtml.includes("Dùng JD đang dùng của vị trí"));
+
+  const emptyJdHtml = render(
+    h(FormWithRows, {
+      value: { ...SAMPLE_DEFINITION, jd_id: "" },
+      change: noop,
+      jds: [jd1],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: "jd-21",
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(emptyJdHtml.includes("Chưa chọn JD."));
+});
+
+test("RubricForm flags empty or invalid exact weights per row without confusing blank with 0%", () => {
+  assert.deepEqual(
+    criterionGaps(
+      { ...SAMPLE_DEFINITION.criteria[0], weight: "" },
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    ["trọng số"],
+  );
+  assert.deepEqual(
+    criterionGaps(
+      { ...SAMPLE_DEFINITION.criteria[0], weight: "30%" },
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    ["trọng số"],
+  );
+  assert.deepEqual(
+    criterionGaps(
+      { ...SAMPLE_DEFINITION.criteria[0], weight: "70,25" },
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    criterionGaps(
+      { ...SAMPLE_DEFINITION.criteria[0], weight: "100.000000000" },
+      SAMPLE_BOUNDS.decimal_characters,
+    ),
+    ["trọng số"],
+  );
+
+  const blankWeightHtml = render(
+    h(FormWithRows, {
+      value: {
+        ...SAMPLE_DEFINITION,
+        criteria: [
+          { ...SAMPLE_DEFINITION.criteria[0], weight: "" },
+          { ...SAMPLE_DEFINITION.criteria[1], weight: "0" },
+        ],
+      },
+      change: noop,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      currentJdId: SAMPLE_JD.id,
+      bounds: SAMPLE_BOUNDS,
+      disabled: false,
+    }),
+  );
+  assert.ok(blankWeightHtml.includes("Chưa nhập trọng số"));
+  assert.ok(blankWeightHtml.includes("0%"));
+  assert.ok(blankWeightHtml.includes("Còn thiếu: trọng số"));
+  assert.ok(
+    blankWeightHtml.includes(
+      "Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.",
+    ),
+  );
+});
+
+test("CriterionDuration disables upper boundary kind when upper is null and clears upper_closed on empty or spaces", async () => {
+  const { CriterionDuration: HarnessCriterionDuration } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-duration.tsx",
+  );
+  const initialLevels = SAMPLE_DEFINITION.criteria[0].levels.map((anchor) => ({
+    ...anchor,
+    duration:
+      anchor.level === 1
+        ? {
+            unit: "months",
+            lower: "60",
+            upper: null,
+            lower_closed: true,
+            upper_closed: false,
+          }
+        : null,
+  }));
+
+  let latestLevels = initialLevels;
+  function DurationHarness() {
+    const [levels, setLevels] = HarnessReact.useState(initialLevels);
+    latestLevels = levels;
+    return HarnessReact.createElement(HarnessCriterionDuration, {
+      levels,
+      decimalCharacters: SAMPLE_BOUNDS.decimal_characters,
+      disabled: false,
+      onChange: setLevels,
+    });
+  }
+
+  const view = mount(DurationHarness, {});
+  const upperInput = () =>
+    view.find(
+      (n) =>
+        n.type === "input" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-dur-hi-1"),
+    );
+  const upperKindTrigger = () =>
+    view.find(
+      (n) =>
+        n.props?.role === "combobox" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-dur-hi-kind-1"),
+    );
+  const throughOption = () =>
+    view.find(
+      (n) =>
+        n.props?.role === "option" && n.props?.["data-value"] === "through",
+    );
+
+  try {
+    // Upper is null: upper kind select is disabled.
+    assert.equal(upperKindTrigger().props.disabled, true);
+    throughOption().props.onClick();
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper_closed, false);
+
+    // Typing a value enables upper kind select and allows "Đến hết".
+    upperInput().props.onChange({ target: { value: "72,5" } });
+    await view.flush();
+    assert.equal(upperKindTrigger().props.disabled, false);
+    throughOption().props.onClick();
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper_closed, true);
+
+    // Blur normalizes comma decimal.
+    upperInput().props.onBlur({ target: { value: "72,5" } });
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper, "72.5");
+    assert.equal(latestLevels[0].duration.upper_closed, true);
+
+    // Spaces-only clears upper to null and resets upper_closed to false.
+    upperInput().props.onChange({ target: { value: "   " } });
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper, null);
+    assert.equal(latestLevels[0].duration.upper_closed, false);
+    assert.equal(upperKindTrigger().props.disabled, true);
+
+    // Clearing to empty string also resets upper_closed to false.
+    upperInput().props.onChange({ target: { value: "84" } });
+    await view.flush();
+    throughOption().props.onClick();
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper_closed, true);
+    upperInput().props.onChange({ target: { value: "" } });
+    await view.flush();
+    assert.equal(latestLevels[0].duration.upper, null);
+    assert.equal(latestLevels[0].duration.upper_closed, false);
+    assert.equal(upperKindTrigger().props.disabled, true);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("usePositionDraft drops stale report when copying fills null policy or engine, keeps it for complete rubrics, and retains AI labels across remount", async () => {
+  const { usePositionDraft } = loadTsxModule(
+    "apps/desktop/src/positions/use-position-draft.ts",
+  );
+  const { RubricEditorBlock: HarnessRubricEditorBlock } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-panel.tsx",
+  );
+  const { draftStore } = loadTsxModule(
+    "apps/desktop/src/positions/workspace-store.ts",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const authority = `${session.identity()?.instance_id}:${session.identity()?.tenant_id}:${session.identity()?.user_id}`;
+  const scopeKey = JSON.stringify([authority, "comp-1"]);
+  const store = draftStore(session);
+
+  const policyMissingQuality = {
+    weight_total: "100",
+    approval_ready: false,
+    execution_ready: false,
+    issues: [
+      {
+        id: "POLICY_MISSING",
+        code: "POLICY_MISSING",
+        criterion_key: null,
+        field: "policy",
+        severity: "error",
+        message: "Thêm các khoảng điểm ở phần Chính sách khuyến nghị.",
+      },
+    ],
+  };
+  const completeQuality = {
+    weight_total: "100",
+    approval_ready: true,
+    execution_ready: false,
+    issues: [],
+  };
+  const rubricWithoutPolicy = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-no-policy",
+    definition: {
+      ...structuredClone(SAMPLE_DEFINITION),
+      policy: null,
+      declared_engine: DEFAULT_ENGINE,
+    },
+    quality: policyMissingQuality,
+  };
+  const rubricWithoutEngine = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-no-engine",
+    definition: {
+      ...structuredClone(SAMPLE_DEFINITION),
+      declared_engine: null,
+    },
+    quality: policyMissingQuality,
+  };
+  const completeRubric = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-complete",
+    definition: {
+      ...structuredClone(SAMPLE_DEFINITION),
+      declared_engine: DEFAULT_ENGINE,
+    },
+    quality: completeQuality,
+  };
+  const aiDef = {
+    ...structuredClone(SAMPLE_DEFINITION),
+    title: "Bản AI nháp",
+    policy: null,
+    declared_engine: null,
+  };
+  const aiResult = {
+    prompt_version: "rd-v1",
+    turn: 1,
+    definition: aiDef,
+    notes_vi: "",
+    quality: policyMissingQuality,
+  };
+
+  let latest = null;
+  function DraftAndEditor() {
+    const initial = HarnessReact.useRef(store.get(scopeKey)).current;
+    latest = usePositionDraft({
+      session,
+      authority,
+      scopeKey,
+      store,
+      initial,
+      selected: SAMPLE_POSITION.id,
+      position: SAMPLE_POSITION,
+      jds: [SAMPLE_JD],
+      sources: [SAMPLE_SOURCE],
+      rubrics: [rubricWithoutPolicy, rubricWithoutEngine, completeRubric],
+    });
+    return latest.rubricEditor
+      ? HarnessReact.createElement(HarnessRubricEditorBlock, {
+          aiDraft: latest.aiDraft,
+          definition: latest.definition,
+          copiedFromJd: latest.copiedFromJd,
+          jds: [SAMPLE_JD],
+          sources: [SAMPLE_SOURCE],
+          currentJdId: SAMPLE_POSITION.current_jd_id,
+          bounds: SAMPLE_BOUNDS,
+          disabled: false,
+          conflict: false,
+          report: latest.report,
+          reviewed: latest.reviewed,
+          onDefinitionChange: latest.setDefinition,
+          onToggleReviewed: noop,
+          onSave: noop,
+        })
+      : null;
+  }
+
+  const firstView = mount(DraftAndEditor, {});
+  try {
+    assert.equal("definitionStart" in latest, false);
+
+    // Copying a rubric with null policy drops the stale report.
+    latest.useRubric(rubricWithoutPolicy);
+    await firstView.flush();
+    assert.equal(latest.report, null);
+
+    // Copying a rubric with null declared_engine also drops the stale report.
+    latest.useRubric(rubricWithoutEngine);
+    await firstView.flush();
+    assert.equal(latest.report, null);
+
+    // Copying a complete rubric keeps its stored report.
+    latest.useRubric(completeRubric);
+    await firstView.flush();
+    assert.deepEqual(latest.report, completeQuality);
+
+    // Applying an AI draft shows both labels and survives unmount/remount.
+    latest.applyAiDraft(aiDef, aiResult);
+    await firstView.flush();
+    assert.ok(firstView.text().includes("Bản nháp do AI đề xuất — cần duyệt"));
+    assert.ok(
+      firstView
+        .text()
+        .includes("Trọng số do AI gợi ý, khách hàng chưa xác nhận."),
+    );
+  } finally {
+    firstView.unmount();
+  }
+
+  const remountedView = mount(DraftAndEditor, {});
+  try {
+    assert.ok(
+      remountedView.text().includes("Bản nháp do AI đề xuất — cần duyệt"),
+    );
+    assert.ok(
+      remountedView
+        .text()
+        .includes("Trọng số do AI gợi ý, khách hàng chưa xác nhận."),
+    );
+  } finally {
+    remountedView.unmount();
+  }
+});
+
+test("PositionWorkspace clears dirty after trimmed draft save and avoids colliding with historical criterion keys", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const { session, access } = makeSessionAndAccess([
+    "position.read",
+    "position.write",
+  ]);
+  const sqlRubricV1 = {
+    ...SAMPLE_RUBRIC,
+    id: "rub-sql-1",
+    version: 1,
+    status: "approved",
+    definition: {
+      ...structuredClone(SAMPLE_DEFINITION),
+      declared_engine: DEFAULT_ENGINE,
+      criteria: [
+        {
+          ...structuredClone(SAMPLE_DEFINITION.criteria[0]),
+          key: "sql",
+          title: "SQL",
+          weight: "100",
+        },
+      ],
+    },
+  };
+  let currentPosition = {
+    ...SAMPLE_POSITION,
+    revision: 3,
+    readiness: {
+      ...SAMPLE_POSITION.readiness,
+      rubric_id: sqlRubricV1.id,
+    },
+  };
+  let savedRubrics = [sqlRubricV1];
+  const postedRubrics = [];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { ...SAMPLE_PAGE, items: [currentPosition] },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: currentPosition,
+        };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [SAMPLE_JD], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [SAMPLE_SOURCE], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: savedRubrics,
+            next_after_version: null,
+            bounds: SAMPLE_BOUNDS,
+          },
+        };
+      }
+      return {
+        response: { ok: false, status: 404 },
+        error: { code: "NOT_FOUND", message: "unexpected GET" },
+      };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/rubric-definitions")) {
+        postedRubrics.push(structuredClone(options.body));
+        const version = savedRubrics.length + 1;
+        // Mirror server definition_text normalization (trim + LF).
+        const normalized = structuredClone(options.body.definition);
+        normalized.title = normalized.title.replaceAll("\r\n", "\n").trim();
+        normalized.criteria = normalized.criteria.map((c) => ({
+          ...c,
+          title: c.title.replaceAll("\r\n", "\n").trim(),
+          description: c.description.replaceAll("\r\n", "\n").trim(),
+          evidence_requirement: c.evidence_requirement
+            .replaceAll("\r\n", "\n")
+            .trim(),
+          levels: c.levels.map((l) => ({
+            ...l,
+            description: l.description.replaceAll("\r\n", "\n").trim(),
+          })),
+        }));
+        const rubric = {
+          ...SAMPLE_RUBRIC,
+          id: `rub-sql-${String(version)}`,
+          version,
+          previous_id: options.body.previous_id,
+          status: options.body.status,
+          definition: normalized,
+          quality: { weight_total: "100", issues: [] },
+        };
+        savedRubrics = [...savedRubrics, rubric];
+        currentPosition = {
+          ...currentPosition,
+          revision: currentPosition.revision + 1,
+        };
+        return {
+          response: { ok: true, status: 201 },
+          data: { position_revision: currentPosition.revision, rubric },
+        };
+      }
+      return {
+        response: { ok: false, status: 404 },
+        error: { code: "NOT_FOUND", message: "unexpected POST" },
+      };
+    },
+  });
+
+  const view = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+    openRequest: { companyId: "comp-1", positionId: currentPosition.id },
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props?.role === "tab" && n.text() === "Tiêu chí") !==
+          null && !view.text().includes("Đang tải danh sách vị trí"),
+    );
+    view
+      .find((n) => n.props?.role === "tab" && n.text() === "Tiêu chí")
+      .props.onClick();
+    await view.flush();
+
+    // Copy v1 ("SQL" with key "sql"), remove it, add a new "SQL" with trailing newline, and save draft.
+    view
+      .find(
+        (n) =>
+          n.type === "button" && n.text() === "Soạn bản mới từ bộ tiêu chí 1",
+      )
+      .props.onClick();
+    await view.flush();
+
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props?.["aria-label"] === "Bỏ tiêu chí — SQL",
+      )
+      .props.onClick();
+    await view.flush();
+
+    view
+      .find((n) => n.type === "button" && n.text().includes("Thêm tiêu chí"))
+      .props.onClick();
+    await view.flush();
+
+    const critTitle = view.find(
+      (n) =>
+        n.type === "input" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-title") &&
+        n.props.value === "",
+    );
+    assert.ok(critTitle);
+    critTitle.props.onChange({ target: { value: "SQL" } });
+    await view.flush();
+
+    const critDesc = view.find(
+      (n) =>
+        n.type === "textarea" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-desc"),
+    );
+    assert.ok(critDesc);
+    critDesc.props.onChange({ target: { value: "Lập báo cáo thuế\n" } });
+    await view.flush();
+    assert.ok(view.text().includes("Có nội dung chưa lưu."));
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view
+          .text()
+          .includes(
+            "Đã lưu nháp bộ tiêu chí bản 2. Bản nháp chưa dùng để chấm.",
+          ) && !view.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    // Historical key "sql" from v1 is not reused for the new criterion.
+    assert.equal(postedRubrics.length, 1);
+    assert.equal(postedRubrics[0].definition.criteria[0].key, "sql_2");
+
+    // Server trimmed the trailing newline; form synced to saved definition so dirty is false.
+    assert.equal(view.text().includes("Có nội dung chưa lưu."), false);
+    const syncedDesc = view.find(
+      (n) =>
+        n.type === "textarea" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith("-desc"),
+    );
+    assert.equal(syncedDesc?.props.value, "Lập báo cáo thuế");
   } finally {
     view.unmount();
   }

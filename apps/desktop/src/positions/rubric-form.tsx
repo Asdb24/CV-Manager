@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef } from "react";
-import { IconArrowUp, IconPlus, IconTrash } from "@tabler/icons-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { IconPlus } from "@tabler/icons-react";
 import type {
   Bounds,
   Definition,
@@ -18,12 +18,40 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@cv/ui/components/ui/select";
+import { neighbourAfterRemoval } from "../focus";
+import { FoldButton } from "../fold-button";
 import {
   CriterionAuthor,
+  DEFAULT_EVIDENCE_REQUIREMENT,
   IntervalAuthor,
   PolicyIntervalRow,
 } from "./rubric-criterion";
-import { weightTotal } from "./rubric-weights";
+import { RubricCriterionRow } from "./rubric-criterion-row";
+import {
+  IMPORTANCE_OPTIONS,
+  importanceOf,
+  sameWeights,
+  suggestedImportance,
+  weightTotal,
+  weightsByImportance,
+  type Importance,
+} from "./rubric-weights";
+import type { useRubricRows } from "./use-rubric-rows";
+
+const IMPORTANCE_LABELS = new Map(
+  IMPORTANCE_OPTIONS.map((option) => [option.value, option.label]),
+);
+
+function applyImportanceWeights(
+  criteria: Definition["criteria"],
+  choices: readonly Importance[],
+): Definition["criteria"] {
+  const weights = weightsByImportance(choices);
+  return criteria.map((criterion, index) => ({
+    ...criterion,
+    weight: weights[index] ?? "0",
+  }));
+}
 
 export function RubricForm({
   value,
@@ -34,6 +62,9 @@ export function RubricForm({
   bounds,
   disabled,
   initialDefinition = null,
+  rows,
+  copiedFromJd = null,
+  aiWeights = null,
 }: {
   value: Definition;
   change: (value: Definition) => void;
@@ -45,29 +76,56 @@ export function RubricForm({
   /** The draft the rubric assistant proposed, when `value` started from one: the form then
    * says it still needs staff review. */
   initialDefinition?: Definition | null;
+  rows: ReturnType<typeof useRubricRows>;
+  copiedFromJd?: string | null | undefined;
+  aiWeights?: readonly string[] | null | undefined;
 }) {
   const idPrefix = useId();
-  const criterionRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());
+  const criterionRemoveButtons = useRef(new Map<string, HTMLButtonElement>());
   const addCriterionButton = useRef<HTMLButtonElement>(null);
-  const focusCriterionIndex = useRef<number | null>(null);
+  const focusCriterion = useRef<{
+    kind: "fold" | "remove";
+    rowId: string;
+  } | null>(null);
   const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
   const intervalLowerInput = useRef<HTMLInputElement>(null);
   const focusIntervalIndex = useRef<number | null>(null);
+
+  const currentWeights = value.criteria.map((criterion) => criterion.weight);
+  const [weightMode, setWeightMode] = useState<"importance" | "exact">(() =>
+    importanceOf(currentWeights) !== null ? "importance" : "exact",
+  );
+  const [keptChoices, setKeptChoices] = useState<Importance[] | null>(() =>
+    importanceOf(currentWeights),
+  );
+  const [formAdvancedOpen, setFormAdvancedOpen] = useState(
+    () => value.jd_id === "" && jds.length > 0,
+  );
+
+  const effectiveChoices: Importance[] =
+    keptChoices !== null && sameWeights(keptChoices, currentWeights)
+      ? keptChoices
+      : (importanceOf(currentWeights) ?? suggestedImportance(currentWeights));
+
   const update = (patch: Partial<Definition>) => {
     change({ ...value, ...patch });
   };
 
+  const rowOrder = rows.ids.join(" ");
   useEffect(() => {
-    const target = focusCriterionIndex.current;
+    const target = focusCriterion.current;
     if (target === null) return;
-    focusCriterionIndex.current = null;
+    focusCriterion.current = null;
     const node =
-      target >= 0
-        ? (criterionRemoveButtons.current.get(target) ??
-          addCriterionButton.current)
-        : addCriterionButton.current;
+      target.kind === "fold"
+        ? criterionFoldButtons.current.get(target.rowId)
+        : target.rowId !== ""
+          ? (criterionRemoveButtons.current.get(target.rowId) ??
+            addCriterionButton.current)
+          : addCriterionButton.current;
     node?.focus();
-  }, [value.criteria.length]);
+  }, [rowOrder]);
 
   const intervalCount = value.policy?.intervals.length ?? 0;
   useEffect(() => {
@@ -83,12 +141,30 @@ export function RubricForm({
   }, [intervalCount]);
 
   const total = weightTotal(value.criteria, bounds.decimal_characters);
+  const selectedJd = jds.find((jd) => jd.id === value.jd_id);
+  const currentJd = currentJdId
+    ? jds.find((jd) => jd.id === currentJdId)
+    : undefined;
+  const copiedJd = copiedFromJd
+    ? jds.find((jd) => jd.id === copiedFromJd)
+    : undefined;
+
+  const scoredChoices = effectiveChoices.filter((level) => level !== "info");
+  const allEqualImportance =
+    weightMode === "importance" &&
+    scoredChoices.length >= 2 &&
+    new Set(scoredChoices).size === 1;
+  const showsAiWeights =
+    aiWeights !== null &&
+    aiWeights.length > 0 &&
+    aiWeights.length === currentWeights.length &&
+    aiWeights.every((weight, index) => weight === currentWeights[index]);
+
+  const isCurrentJd = value.jd_id !== "" && value.jd_id === currentJdId;
+  const formAdvancedId = `${idPrefix}-form-advanced`;
 
   return (
-    <fieldset
-      disabled={disabled}
-      className="grid min-w-0 gap-4 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/15 p-4"
-    >
+    <fieldset className="grid min-w-0 gap-4 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/15 p-4">
       <legend className="px-1.5 text-sm font-semibold text-foreground">
         Bộ tiêu chí đánh giá
       </legend>
@@ -106,12 +182,33 @@ export function RubricForm({
         </UiStateNotice>
       )}
 
-      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
+      {copiedFromJd !== null &&
+        currentJdId !== null &&
+        currentJdId !== "" &&
+        copiedFromJd !== currentJdId && (
+          <UiStateNotice
+            kind="info"
+            live={false}
+            className="my-0"
+            title={
+              currentJd
+                ? copiedJd
+                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
+                  : `Bộ này soạn theo JD cũ hơn. JD đang dùng là bản ${String(currentJd.version)}: kiểm tra lại từng tiêu chí theo JD mới.`
+                : copiedJd
+                  ? `Bộ này soạn theo JD bản ${String(copiedJd.version)}. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới.`
+                  : "Bộ này soạn theo JD cũ hơn. Vị trí đã có JD mới hơn: kiểm tra lại từng tiêu chí theo JD mới."
+            }
+          />
+        )}
+
+      <div className="grid gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-title`}>Tên bộ tiêu chí</Label>
           <Input
             id={`${idPrefix}-title`}
             value={value.title}
+            disabled={disabled}
             maxLength={bounds.text_characters}
             onChange={(event) => {
               update({ title: event.target.value });
@@ -119,89 +216,250 @@ export function RubricForm({
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-jd`}>JD được tham chiếu</Label>
-          <Select
-            value={value.jd_id}
-            disabled={disabled}
-            onValueChange={(nextValue) => {
-              update({ jd_id: nextValue });
-            }}
-          >
-            <SelectTrigger id={`${idPrefix}-jd`}>
-              <SelectValue placeholder="Chọn một bản JD" />
-            </SelectTrigger>
-            <SelectContent data-cv-screen="" position="popper">
-              {jds.map((jd) => (
-                <SelectItem key={jd.id} value={jd.id}>
-                  JD {jd.version} (
-                  {jd.status === "approved" ? "đã duyệt" : "nháp"}
-                  {currentJdId !== null && jd.id === currentJdId
-                    ? ", hiện hành"
-                    : ""}
-                  )
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          {isCurrentJd ? (
+            <p className="m-0 text-muted-foreground">
+              {currentJd
+                ? `Theo JD bản ${String(currentJd.version)} (đang dùng)`
+                : "Theo JD đang dùng của vị trí."}
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 text-muted-foreground">
+                {selectedJd
+                  ? `Theo JD bản ${String(selectedJd.version)}`
+                  : value.jd_id !== ""
+                    ? "Theo một bản JD cũ chưa tải."
+                    : jds.length === 0
+                      ? "Vị trí chưa có JD."
+                      : "Chưa chọn JD."}
+              </p>
+              {currentJdId !== null && currentJdId !== "" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => {
+                    update({ jd_id: currentJdId });
+                  }}
+                >
+                  {currentJd
+                    ? `Dùng JD bản ${String(currentJd.version)} đang dùng`
+                    : "Dùng JD đang dùng của vị trí"}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-engine`}>
-            Mã cấu hình chấm điểm dự kiến
-          </Label>
-          <Input
-            id={`${idPrefix}-engine`}
-            value={value.declared_engine?.profile_reference ?? ""}
-            maxLength={bounds.text_characters}
-            onChange={(event) => {
-              const nextValue = event.target.value;
-              update({
-                declared_engine: nextValue
-                  ? {
-                      profile_reference: nextValue,
-                      rating_contract: "ordinal-1-5-unknown-v1",
-                      execution_state: "unqualified",
-                    }
-                  : null,
-              });
+        <div className="rounded-[var(--radius,0.5rem)] border border-border bg-card">
+          <FoldButton
+            open={formAdvancedOpen}
+            onToggle={() => {
+              setFormAdvancedOpen((was) => !was);
             }}
-          />
-          <p className="m-0 text-xs text-muted-foreground">
-            Chỉ ghi nhận để tham chiếu. Điểm luôn do hệ thống tính từ mức nhân
-            viên đã chấm.
-          </p>
+            controls={formAdvancedId}
+            data-fold="rubric-advanced"
+            className="w-full px-3 py-2"
+          >
+            <span>Nâng cao</span>
+          </FoldButton>
+          <div id={formAdvancedId} hidden={!formAdvancedOpen}>
+            {formAdvancedOpen ? (
+              <div className="border-t border-border p-3">
+                <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={`${idPrefix}-jd`}>JD được tham chiếu</Label>
+                  <Select
+                    value={value.jd_id}
+                    disabled={disabled}
+                    onValueChange={(nextValue) => {
+                      update({ jd_id: nextValue });
+                    }}
+                  >
+                    <SelectTrigger id={`${idPrefix}-jd`}>
+                      <SelectValue placeholder="Chọn một bản JD" />
+                    </SelectTrigger>
+                    <SelectContent data-cv-screen="" position="popper">
+                      {jds.map((jd) => (
+                        <SelectItem key={jd.id} value={jd.id}>
+                          JD {jd.version} (
+                          {jd.status === "approved" ? "đã duyệt" : "nháp"}
+                          {currentJdId !== null && jd.id === currentJdId
+                            ? ", hiện hành"
+                            : ""}
+                          )
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="m-0 text-sm text-muted-foreground">
-            Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
-            tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có điểm
-            tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ mức
-            nhân viên đã chấm.
+      <div className="grid gap-2.5 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="m-0 text-sm text-muted-foreground">
+              Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
+              tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có
+              điểm tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ
+              mức nhân viên đã chấm.
+            </p>
+            {total === null && (
+              <p className="m-0 text-xs text-muted-foreground">
+                Có tiêu chí chưa nhập đúng trọng số. Nhập số như 30 hoặc 30,5.
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={total === "100" ? "success" : "warning"}>
+              Tổng trọng số:{" "}
+              <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
+            </Badge>
+            {weightMode === "importance" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => {
+                  setWeightMode("exact");
+                }}
+              >
+                Nhập trọng số cụ thể
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled}
+                onClick={() => {
+                  const nextChoices = effectiveChoices;
+                  setKeptChoices(nextChoices);
+                  setWeightMode("importance");
+                  update({
+                    criteria: applyImportanceWeights(
+                      value.criteria,
+                      nextChoices,
+                    ),
+                  });
+                }}
+              >
+                Dùng mức quan trọng
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-1 text-xs text-muted-foreground">
+          {allEqualImportance && (
+            <p className="m-0 font-medium text-warning">
+              Khách hàng chưa nêu mức quan trọng; đang chia đều, hãy hỏi lại
+              khách hàng.
+            </p>
+          )}
+          {showsAiWeights && (
+            <p className="m-0 font-medium text-warning">
+              Trọng số do AI gợi ý, khách hàng chưa xác nhận.
+            </p>
+          )}
+          <p className="m-0">
+            Điều bắt buộc phải có thì đặt ở “Điều kiện bắt buộc”, không tăng mức
+            quan trọng.
           </p>
-          {total === null && (
-            <p className="m-0 text-xs text-muted-foreground">
-              Trọng số phải là số thập phân chính xác không âm, không chứa
-              khoảng trắng hay số 0 đứng đầu thừa (tối đa{" "}
-              {String(bounds.decimal_characters)} ký tự).
+          {weightMode === "importance" && (
+            <p className="m-0">
+              Tiêu chí “Có thì tốt” vẫn tính điểm: chỉ cần một tiêu chí còn
+              “Chưa rõ” là CV chưa có điểm tổng. Điều chỉ để tham khảo thì chọn
+              “Chỉ để tham khảo”.
             </p>
           )}
         </div>
-        <Badge variant={total === "100" ? "success" : "warning"}>
-          Tổng trọng số:{" "}
-          <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
-        </Badge>
       </div>
 
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-3">
         {value.criteria.map((criterion, index) => {
-          const criterionName =
-            criterion.title.trim() || `tiêu chí ${String(index + 1)}`;
+          const rowId = rows.ids[index] ?? String(index);
+          const importance = effectiveChoices[index] ?? "important";
+          const importanceLabel =
+            weightMode === "importance"
+              ? IMPORTANCE_LABELS.get(importance)
+              : undefined;
           return (
-            <section key={index} className="grid min-w-0 gap-2">
+            <RubricCriterionRow
+              key={rowId}
+              index={index}
+              criterion={criterion}
+              decimalCharacters={bounds.decimal_characters}
+              importanceLabel={importanceLabel}
+              open={rows.openId === rowId}
+              seen={rows.isSeen(rowId)}
+              disabled={disabled}
+              onToggle={() => {
+                rows.toggle(rowId);
+              }}
+              onMoveUp={() => {
+                if (index <= 0) return;
+                const next = [...value.criteria];
+                const previous = next[index - 1];
+                const current = next[index];
+                if (!previous || !current) return;
+                if (index === 1) {
+                  focusCriterion.current = { kind: "fold", rowId };
+                }
+                [next[index - 1], next[index]] = [current, previous];
+                rows.movedUp(index);
+                if (weightMode === "importance") {
+                  const nextChoices = [...effectiveChoices];
+                  const prevChoice = nextChoices[index - 1];
+                  const currChoice = nextChoices[index];
+                  if (prevChoice !== undefined && currChoice !== undefined) {
+                    [nextChoices[index - 1], nextChoices[index]] = [
+                      currChoice,
+                      prevChoice,
+                    ];
+                    setKeptChoices(nextChoices);
+                    update({
+                      criteria: applyImportanceWeights(next, nextChoices),
+                    });
+                    return;
+                  }
+                }
+                update({ criteria: next });
+              }}
+              onRemove={() => {
+                focusCriterion.current = {
+                  kind: "remove",
+                  rowId: neighbourAfterRemoval(rows.ids, rowId) ?? "",
+                };
+                const next = value.criteria.filter((_, at) => at !== index);
+                rows.removed(index);
+                if (weightMode === "importance") {
+                  const nextChoices = effectiveChoices.filter(
+                    (_, at) => at !== index,
+                  );
+                  setKeptChoices(nextChoices);
+                  update({
+                    criteria: applyImportanceWeights(next, nextChoices),
+                  });
+                  return;
+                }
+                update({ criteria: next });
+              }}
+              foldRef={(node) => {
+                if (node) criterionFoldButtons.current.set(rowId, node);
+                else criterionFoldButtons.current.delete(rowId);
+              }}
+              removeRef={(node) => {
+                if (node) criterionRemoveButtons.current.set(rowId, node);
+                else criterionRemoveButtons.current.delete(rowId);
+              }}
+            >
               <CriterionAuthor
                 value={criterion}
                 change={(next) => {
@@ -214,50 +472,22 @@ export function RubricForm({
                 sources={sources}
                 bounds={bounds}
                 disabled={disabled}
+                weightMode={weightMode}
+                importance={importance}
+                onImportanceChange={(nextLevel) => {
+                  const nextChoices = effectiveChoices.map((level, at) =>
+                    at === index ? nextLevel : level,
+                  );
+                  setKeptChoices(nextChoices);
+                  update({
+                    criteria: applyImportanceWeights(
+                      value.criteria,
+                      nextChoices,
+                    ),
+                  });
+                }}
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Đưa lên — ${criterionName}`}
-                  disabled={disabled || index === 0}
-                  onClick={() => {
-                    const next = [...value.criteria];
-                    const previous = next[index - 1];
-                    const current = next[index];
-                    if (!previous || !current) return;
-                    [next[index - 1], next[index]] = [current, previous];
-                    update({ criteria: next });
-                  }}
-                >
-                  <IconArrowUp className="size-4" aria-hidden="true" />
-                  Đưa lên
-                </Button>
-                <Button
-                  ref={(node) => {
-                    if (node) criterionRemoveButtons.current.set(index, node);
-                    else criterionRemoveButtons.current.delete(index);
-                  }}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Bỏ tiêu chí — ${criterionName}`}
-                  disabled={disabled}
-                  onClick={() => {
-                    const nextCount = value.criteria.length - 1;
-                    focusCriterionIndex.current =
-                      nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
-                    update({
-                      criteria: value.criteria.filter((_, at) => at !== index),
-                    });
-                  }}
-                >
-                  <IconTrash className="size-4" aria-hidden="true" />
-                  Bỏ tiêu chí
-                </Button>
-              </div>
-            </section>
+            </RubricCriterionRow>
           );
         })}
       </div>
@@ -269,26 +499,42 @@ export function RubricForm({
           variant="outline"
           disabled={disabled || value.criteria.length >= bounds.criteria_limit}
           onClick={() => {
-            update({
-              criteria: [
-                ...value.criteria,
-                {
-                  key: "",
-                  title: "",
-                  description: "",
-                  feature_kind: "job_requirement",
-                  weight: "0",
-                  levels: [1, 2, 3, 4, 5].map((level) => ({
-                    level,
-                    description: "",
-                    duration: null,
-                  })),
-                  evidence_requirement: "",
-                  source_ids: [],
-                  mandatory: null,
-                },
-              ],
-            });
+            const approvedSources = sources.filter(
+              (source) => source.status === "approved",
+            );
+            const singleApproved =
+              approvedSources.length === 1 && approvedSources[0]
+                ? [approvedSources[0].id]
+                : [];
+            const addedCriterion = {
+              key: "",
+              title: "",
+              description: "",
+              feature_kind: "job_requirement" as const,
+              weight: "0",
+              levels: [1, 2, 3, 4, 5].map((level) => ({
+                level,
+                description: "",
+                duration: null,
+              })),
+              evidence_requirement: DEFAULT_EVIDENCE_REQUIREMENT,
+              source_ids: singleApproved,
+              mandatory: null,
+            };
+            const next = [...value.criteria, addedCriterion];
+            rows.added();
+            if (weightMode === "importance") {
+              const nextChoices: Importance[] = [
+                ...effectiveChoices,
+                "important",
+              ];
+              setKeptChoices(nextChoices);
+              update({
+                criteria: applyImportanceWeights(next, nextChoices),
+              });
+              return;
+            }
+            update({ criteria: next });
           }}
         >
           <IconPlus className="size-4" aria-hidden="true" />
