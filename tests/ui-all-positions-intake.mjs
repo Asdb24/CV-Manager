@@ -2378,3 +2378,723 @@ test("PositionsSection remembers search and page across open/return, focuses h1 
     session.clear();
   }
 });
+
+test("AllPositionsPage steps back automatically when a remembered later page comes back empty without flashing empty copy", async () => {
+  // 1) Unfiltered remembered page 2 comes back empty -> steps back to page 1 without flashing empty copy.
+  {
+    const posPage1 = samplePosition({
+      id: "pos-p1",
+      title: "Kỹ sư Hệ thống",
+    });
+    const posPage2 = samplePosition({
+      id: "pos-p2",
+      title: "Chuyên viên Dữ liệu",
+    });
+    const queries = [];
+    let page2Archived = false;
+    let emptyPage2Gate = null;
+    let refetchPage1Gate = null;
+    const { session, accessSnapshot } = makeSessionAndAccess(
+      ["position.read", "position.write"],
+      async (apiPath, options) => {
+        if (apiPath === "/staff/v1/positions") {
+          const query = options?.params?.query ?? {};
+          queries.push(query);
+          if (page2Archived) {
+            if (query.after === "cur-2") {
+              return emptyPage2Gate.promise;
+            }
+            return refetchPage1Gate.promise;
+          }
+          if (query.after === "cur-2") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([posPage2], null),
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([posPage1], "cur-2"),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const props = {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      accessErrorMessage: "",
+      blocked: false,
+      onAccessRecheck: async () => true,
+      onOpenPosition: noop,
+      onOpenCompany: noop,
+    };
+
+    let view = mount(AllPositionsPage, props);
+    try {
+      const nextBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+        );
+      await view.waitFor(
+        () =>
+          view.text().includes("Kỹ sư Hệ thống") &&
+          nextBtn()?.props.disabled === false,
+      );
+      nextBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Chuyên viên Dữ liệu"));
+
+      view.unmount();
+      page2Archived = true;
+      emptyPage2Gate = deferred();
+      refetchPage1Gate = deferred();
+      const queriesBeforeReturn = queries.length;
+
+      view = mount(AllPositionsPage, props);
+      const statusNode = () =>
+        view.find((n) => n.type === "p" && n.props.role === "status");
+      const prevBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang trước",
+        );
+
+      assert.equal(queries.length, queriesBeforeReturn + 1);
+      assert.equal(queries.at(-1).after, "cur-2");
+      assert.equal(statusNode().text().trim(), "Đang tải danh sách vị trí…");
+
+      emptyPage2Gate.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      await view.waitFor(
+        () =>
+          queries.length === queriesBeforeReturn + 2 ||
+          view.text().includes("Chưa có vị trí nào"),
+      );
+      assert.equal(queries.length, queriesBeforeReturn + 2);
+      assert.equal("after" in queries.at(-1), false);
+      assert.equal(view.text().includes("Chưa có vị trí nào"), false);
+      assert.equal(view.text().includes("Trang 2: 0 vị trí"), false);
+      assert.equal(statusNode().text().trim(), "Đang tải danh sách vị trí…");
+
+      refetchPage1Gate.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([posPage1], null),
+      });
+      await view.waitFor(() => view.text().includes("Kỹ sư Hệ thống"));
+      assert.equal(statusNode().text().trim(), "Trang 1: 1 vị trí");
+      assert.equal(prevBtn().props.disabled, true);
+      assert.equal(nextBtn().props.disabled, true);
+      assert.equal(view.text().includes("Chưa có vị trí nào"), false);
+    } finally {
+      emptyPage2Gate?.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      refetchPage1Gate?.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // 2) Filtered remembered page 2 comes back empty -> keeps query and shows page 1 matches without flashing empty search.
+  {
+    const otherPos = samplePosition({
+      id: "pos-other",
+      title: "Kỹ sư Backend",
+    });
+    const ktPage1 = samplePosition({ id: "pos-kt-1", title: "Kế toán viên" });
+    const ktPage2 = samplePosition({
+      id: "pos-kt-2",
+      title: "Kế toán tổng hợp",
+    });
+    const queries = [];
+    let page2Archived = false;
+    let emptyPage2Gate = null;
+    let refetchPage1Gate = null;
+    const { session, accessSnapshot } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath, options) => {
+        if (apiPath === "/staff/v1/positions") {
+          const query = options?.params?.query ?? {};
+          queries.push(query);
+          if (page2Archived && query.q === "kế toán") {
+            if (query.after === "cur-kt-2") {
+              return emptyPage2Gate.promise;
+            }
+            return refetchPage1Gate.promise;
+          }
+          if (query.q === "kế toán" && query.after === "cur-kt-2") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([ktPage2], null),
+            };
+          }
+          if (query.q === "kế toán") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([ktPage1], "cur-kt-2"),
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([otherPos], null),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const props = {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      accessErrorMessage: "",
+      blocked: false,
+      onAccessRecheck: async () => true,
+      onOpenPosition: noop,
+      onOpenCompany: noop,
+    };
+
+    let view = mount(AllPositionsPage, props);
+    try {
+      const searchInput = () =>
+        view.find((n) => n.type === "input" && n.props.type === "search");
+      const searchForm = () =>
+        view.find(
+          (n) =>
+            n.type === "form" &&
+            n.props["aria-label"] === "Tìm vị trí tuyển dụng",
+        );
+      const nextBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+        );
+
+      await view.waitFor(() => view.text().includes("Kỹ sư Backend"));
+      searchInput().props.onChange({ target: { value: "kế toán" } });
+      await view.flush();
+      searchForm().props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(
+        () =>
+          view.text().includes("Kế toán viên") &&
+          nextBtn()?.props.disabled === false &&
+          nextBtn()?.props["aria-disabled"] === undefined,
+      );
+      nextBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Kế toán tổng hợp"));
+
+      view.unmount();
+      page2Archived = true;
+      emptyPage2Gate = deferred();
+      refetchPage1Gate = deferred();
+      const queriesBeforeReturn = queries.length;
+
+      view = mount(AllPositionsPage, props);
+      const statusNode = () =>
+        view.find((n) => n.type === "p" && n.props.role === "status");
+      assert.equal(queries.at(-1).q, "kế toán");
+      assert.equal(queries.at(-1).after, "cur-kt-2");
+
+      emptyPage2Gate.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      await view.waitFor(
+        () =>
+          queries.length === queriesBeforeReturn + 2 ||
+          view.text().includes("Không tìm thấy vị trí phù hợp."),
+      );
+      assert.equal(queries.length, queriesBeforeReturn + 2);
+      assert.equal(queries.at(-1).q, "kế toán");
+      assert.equal("after" in queries.at(-1), false);
+      assert.equal(
+        view.text().includes("Không tìm thấy vị trí phù hợp."),
+        false,
+      );
+
+      refetchPage1Gate.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([ktPage1], null),
+      });
+      await view.waitFor(() => view.text().includes("Kế toán viên"));
+      assert.equal(searchInput().props.value, "kế toán");
+      assert.equal(statusNode().text().trim(), "Trang 1: 1 vị trí");
+    } finally {
+      emptyPage2Gate?.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      refetchPage1Gate?.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([], null),
+      });
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // 3) Remembered page 2 is empty and page 1 is also empty -> stops at page 1 and shows the empty notice.
+  {
+    const posPage1 = samplePosition({ id: "pos-e1", title: "Vị trí 1" });
+    const posPage2 = samplePosition({ id: "pos-e2", title: "Vị trí 2" });
+    const queries = [];
+    let allArchived = false;
+    const { session, accessSnapshot } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath, options) => {
+        if (apiPath === "/staff/v1/positions") {
+          const query = options?.params?.query ?? {};
+          queries.push(query);
+          if (allArchived) {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([], null),
+            };
+          }
+          if (query.after === "cur-2") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([posPage2], null),
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([posPage1], "cur-2"),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+    const props = {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      accessErrorMessage: "",
+      blocked: false,
+      onAccessRecheck: async () => true,
+      onOpenPosition: noop,
+      onOpenCompany: noop,
+    };
+
+    let view = mount(AllPositionsPage, props);
+    try {
+      const nextBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+        );
+      await view.waitFor(() => nextBtn()?.props.disabled === false);
+      nextBtn().props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Vị trí 2"));
+
+      view.unmount();
+      allArchived = true;
+      const queriesBeforeReturn = queries.length;
+
+      view = mount(AllPositionsPage, props);
+      await view.waitFor(() =>
+        view.text().includes("Chưa có vị trí nào đang hoạt động."),
+      );
+      assert.deepEqual(
+        queries.slice(queriesBeforeReturn).map((q) => q.after ?? null),
+        ["cur-2", null],
+      );
+      const statusNode = view.find(
+        (n) => n.type === "p" && n.props.role === "status",
+      );
+      assert.equal(statusNode.text().trim(), "Trang 1: 0 vị trí");
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("AllPositionsPage and IntakePositionDialog keep focus on paging buttons with aria-disabled while loading, announce pages via status, and focus search on Xóa từ khóa", async () => {
+  const pos1 = samplePosition({ id: "pos-1", title: "Vị trí 1" });
+  const pos2 = samplePosition({ id: "pos-2", title: "Vị trí 2" });
+  const pos3 = samplePosition({ id: "pos-3", title: "Vị trí 3" });
+
+  // Part 1: AllPositionsPage paging focus, loading guard, status announcements, and Xóa từ khóa focus.
+  {
+    const queries = [];
+    const gates = [];
+    let pendingGate = null;
+    const queueGate = () => {
+      const gate = deferred();
+      gates.push(gate);
+      pendingGate = gate;
+      return gate;
+    };
+    const gate1 = queueGate();
+    const { session, accessSnapshot } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath, options) => {
+        if (apiPath === "/staff/v1/positions") {
+          const query = options?.params?.query ?? {};
+          queries.push(query);
+          if (pendingGate !== null) {
+            const gate = pendingGate;
+            pendingGate = null;
+            return gate.promise;
+          }
+          if (query.q === "Không khớp") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([], null),
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([pos1], "cur-2"),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+
+    const view = mount(AllPositionsPage, {
+      session,
+      accessSnapshot,
+      accessState: "ready",
+      accessErrorMessage: "",
+      blocked: false,
+      onAccessRecheck: async () => true,
+      onOpenPosition: noop,
+      onOpenCompany: noop,
+    });
+    try {
+      const findStatus = () =>
+        view.find((n) => n.type === "p" && n.props.role === "status");
+      const prevBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang trước",
+        );
+      const nextBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+        );
+      const searchInput = () =>
+        view.find((n) => n.type === "input" && n.props.type === "search");
+      const searchForm = () =>
+        view.find(
+          (n) =>
+            n.type === "form" &&
+            n.props["aria-label"] === "Tìm vị trí tuyển dụng",
+        );
+
+      const statusNode = findStatus();
+      assert.ok(statusNode);
+      assert.equal(statusNode.text().trim(), "Đang tải danh sách vị trí…");
+
+      gate1.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos1], "cur-2"),
+      });
+      await view.waitFor(() => view.text().includes("Vị trí 1"));
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 1: 1 vị trí");
+      assert.equal(prevBtn().props.disabled, true);
+      assert.equal(prevBtn().props["aria-disabled"], undefined);
+      assert.equal(nextBtn().props.disabled, false);
+      assert.equal(nextBtn().props["aria-disabled"], undefined);
+
+      const nextButton = nextBtn();
+      nextButton.focus();
+      assert.equal(globalThis.document.activeElement, nextButton);
+
+      const gate2 = queueGate();
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 2);
+      assert.equal(queries.at(-1).after, "cur-2");
+      assert.equal(nextBtn(), nextButton);
+      assert.equal(nextButton.props.disabled, false);
+      assert.equal(nextButton.props["aria-disabled"], true);
+      assert.equal(globalThis.document.activeElement, nextButton);
+      assert.equal(statusNode.text().trim(), "Đang tải danh sách vị trí…");
+
+      // A second Enter while loading must not push the same cursor twice.
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 2);
+
+      gate2.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos2], "cur-3"),
+      });
+      await view.waitFor(
+        () =>
+          view.text().includes("Vị trí 2") &&
+          nextBtn().props["aria-disabled"] === undefined,
+      );
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 2: 1 vị trí");
+      assert.equal(globalThis.document.activeElement, nextButton);
+      assert.equal(nextButton.props.disabled, false);
+
+      const gate3 = queueGate();
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 3);
+      assert.equal(queries.at(-1).after, "cur-3");
+
+      gate3.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos3], null),
+      });
+      await view.waitFor(() => view.text().includes("Vị trí 3"));
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 3: 1 vị trí");
+      assert.equal(nextBtn().props.disabled, true);
+      assert.equal(nextBtn().props["aria-disabled"], undefined);
+
+      const prevButton = prevBtn();
+      prevButton.focus();
+      const gateBack2 = queueGate();
+      prevButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 4);
+      assert.equal(queries.at(-1).after, "cur-2");
+      assert.equal(prevButton.props.disabled, false);
+      assert.equal(prevButton.props["aria-disabled"], true);
+      assert.equal(globalThis.document.activeElement, prevButton);
+      assert.equal(statusNode.text().trim(), "Đang tải danh sách vị trí…");
+
+      // A second Enter on Trang trước while loading must not skip to page 1.
+      prevButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 4);
+
+      gateBack2.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos2], "cur-3"),
+      });
+      await view.waitFor(
+        () =>
+          view.text().includes("Vị trí 2") &&
+          prevBtn().props["aria-disabled"] === undefined,
+      );
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 2: 1 vị trí");
+      assert.equal(globalThis.document.activeElement, prevButton);
+
+      // Clearing an empty search moves focus back to the search input.
+      searchInput().props.onChange({ target: { value: "Không khớp" } });
+      await view.flush();
+      searchForm().props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Không tìm thấy vị trí phù hợp."),
+      );
+      const clearBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Xóa từ khóa",
+      );
+      assert.ok(clearBtn);
+      clearBtn.focus();
+      assert.equal(globalThis.document.activeElement, clearBtn);
+
+      clearBtn.props.onClick();
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, searchInput());
+      await view.waitFor(() => view.text().includes("Vị trí 1"));
+      assert.equal(globalThis.document.activeElement, searchInput());
+      assert.equal(statusNode.text().trim(), "Trang 1: 1 vị trí");
+    } finally {
+      for (const gate of gates) {
+        gate.resolve({
+          response: { ok: true, status: 200 },
+          data: positionsPage([], null),
+        });
+      }
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // Part 2: IntakePositionDialog paging focus, loading guard, status announcements, and Xóa từ khóa focus.
+  {
+    const queries = [];
+    const gates = [];
+    let pendingGate = null;
+    const queueGate = () => {
+      const gate = deferred();
+      gates.push(gate);
+      pendingGate = gate;
+      return gate;
+    };
+    const gate1 = queueGate();
+    const { session } = makeSessionAndAccess(
+      ["position.read"],
+      async (apiPath, options) => {
+        if (apiPath === "/staff/v1/positions") {
+          const query = options?.params?.query ?? {};
+          queries.push(query);
+          if (pendingGate !== null) {
+            const gate = pendingGate;
+            pendingGate = null;
+            return gate.promise;
+          }
+          if (query.q === "Không khớp") {
+            return {
+              response: { ok: true, status: 200 },
+              data: positionsPage([], null),
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([pos1], "cur-2"),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+
+    const view = mount(IntakePositionDialog, {
+      session,
+      onClose: noop,
+      onSelect: noop,
+      onOpenPositions: noop,
+    });
+    try {
+      const findStatus = () =>
+        view.find((n) => n.type === "p" && n.props.role === "status");
+      const prevBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang trước",
+        );
+      const nextBtn = () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+        );
+      const searchInput = () =>
+        view.find((n) => n.type === "input" && n.props.type === "search");
+      const searchForm = () => view.find((n) => n.type === "form");
+
+      const statusNode = findStatus();
+      assert.ok(statusNode);
+      assert.equal(statusNode.text().trim(), "Đang tải danh sách vị trí…");
+
+      gate1.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos1], "cur-2"),
+      });
+      await view.waitFor(() => view.text().includes("Vị trí 1"));
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 1: 1 vị trí");
+      assert.equal(prevBtn().props.disabled, true);
+      assert.equal(prevBtn().props["aria-disabled"], undefined);
+      assert.equal(nextBtn().props.disabled, false);
+      assert.equal(nextBtn().props["aria-disabled"], undefined);
+
+      const nextButton = nextBtn();
+      nextButton.focus();
+      const gate2 = queueGate();
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 2);
+      assert.equal(queries.at(-1).after, "cur-2");
+      assert.equal(nextBtn(), nextButton);
+      assert.equal(nextButton.props.disabled, false);
+      assert.equal(nextButton.props["aria-disabled"], true);
+      assert.equal(globalThis.document.activeElement, nextButton);
+      assert.equal(statusNode.text().trim(), "Đang tải danh sách vị trí…");
+
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 2);
+
+      gate2.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos2], "cur-3"),
+      });
+      await view.waitFor(
+        () =>
+          view.text().includes("Vị trí 2") &&
+          nextBtn().props["aria-disabled"] === undefined,
+      );
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 2: 1 vị trí");
+      assert.equal(globalThis.document.activeElement, nextButton);
+
+      const gate3 = queueGate();
+      nextButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 3);
+      assert.equal(queries.at(-1).after, "cur-3");
+
+      gate3.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos3], null),
+      });
+      await view.waitFor(() => view.text().includes("Vị trí 3"));
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 3: 1 vị trí");
+      assert.equal(nextBtn().props.disabled, true);
+      assert.equal(nextBtn().props["aria-disabled"], undefined);
+
+      const prevButton = prevBtn();
+      prevButton.focus();
+      const gateBack2 = queueGate();
+      prevButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 4);
+      assert.equal(queries.at(-1).after, "cur-2");
+      assert.equal(prevButton.props.disabled, false);
+      assert.equal(prevButton.props["aria-disabled"], true);
+      assert.equal(globalThis.document.activeElement, prevButton);
+
+      prevButton.props.onClick();
+      await view.flush();
+      assert.equal(queries.length, 4);
+
+      gateBack2.resolve({
+        response: { ok: true, status: 200 },
+        data: positionsPage([pos2], "cur-3"),
+      });
+      await view.waitFor(
+        () =>
+          view.text().includes("Vị trí 2") &&
+          prevBtn().props["aria-disabled"] === undefined,
+      );
+      assert.equal(findStatus(), statusNode);
+      assert.equal(statusNode.text().trim(), "Trang 2: 1 vị trí");
+      assert.equal(globalThis.document.activeElement, prevButton);
+
+      searchInput().props.onChange({ target: { value: "Không khớp" } });
+      await view.flush();
+      searchForm().props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(() =>
+        view.text().includes("Không tìm thấy vị trí phù hợp."),
+      );
+      const clearBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Xóa từ khóa",
+      );
+      assert.ok(clearBtn);
+      clearBtn.focus();
+      clearBtn.props.onClick();
+      await view.flush();
+      assert.equal(globalThis.document.activeElement, searchInput());
+      await view.waitFor(() => view.text().includes("Vị trí 1"));
+      assert.equal(globalThis.document.activeElement, searchInput());
+      assert.equal(statusNode.text().trim(), "Trang 1: 1 vị trí");
+    } finally {
+      for (const gate of gates) {
+        gate.resolve({
+          response: { ok: true, status: 200 },
+          data: positionsPage([], null),
+        });
+      }
+      view.unmount();
+      session.clear();
+    }
+  }
+});

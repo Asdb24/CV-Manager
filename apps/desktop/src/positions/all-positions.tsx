@@ -1,8 +1,8 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { staffAccessMatches, type StaffAccess } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { UiStateNotice } from "@cv/ui";
+import { UiStateNotice, cn } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
@@ -48,6 +48,7 @@ export function AllPositionsPage({
 }) {
   const searchInputId = useId();
   const archivedCheckboxId = useId();
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const matchedAccess =
     accessSnapshot !== null && staffAccessMatches(session, accessSnapshot)
       ? accessSnapshot
@@ -68,6 +69,8 @@ export function AllPositionsPage({
   });
 
   const page = list.page;
+  const prevBusy = list.hasPrevious && list.loading;
+  const nextBusy = list.hasNext && list.loading;
   const maxSearchCharacters = page?.constraints.search_characters;
   const accessErrorTitle =
     accessErrorMessage.trim() !== ""
@@ -183,6 +186,7 @@ export function AllPositionsPage({
                       aria-hidden="true"
                     />
                     <Input
+                      ref={searchInputRef}
                       id={searchInputId}
                       type="search"
                       aria-label="Tìm theo tên vị trí hoặc tên công ty"
@@ -233,12 +237,6 @@ export function AllPositionsPage({
                   </Button>
                 }
               />
-            )}
-
-            {list.loading && page === null && (
-              <p role="status" className="m-0 text-sm text-muted-foreground">
-                Đang tải danh sách vị trí…
-              </p>
             )}
 
             {page !== null && page.items.length > 0 && (
@@ -304,7 +302,10 @@ export function AllPositionsPage({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={list.clear}
+                      onClick={() => {
+                        list.clear();
+                        searchInputRef.current?.focus();
+                      }}
                     >
                       Xóa từ khóa
                     </Button>
@@ -318,29 +319,41 @@ export function AllPositionsPage({
                 />
               ))}
 
-            {page !== null && (
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-                  {page.items.length} vị trí trong trang
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!list.hasPrevious || list.loading}
-                  onClick={list.previous}
-                >
-                  Trang trước
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!list.hasNext || list.loading}
-                  onClick={list.next}
-                >
-                  Trang tiếp
-                </Button>
-              </div>
-            )}
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-end gap-2.5 pt-1",
+                list.statusText === "" && page === null && "sr-only",
+              )}
+            >
+              <p
+                role="status"
+                className="m-0 mr-auto text-sm text-muted-foreground tabular-nums"
+              >
+                {list.statusText}
+              </p>
+              {page !== null && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!list.hasPrevious}
+                    aria-disabled={prevBusy || undefined}
+                    onClick={list.previous}
+                  >
+                    Trang trước
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!list.hasNext}
+                    aria-disabled={nextBusy || undefined}
+                    onClick={list.next}
+                  >
+                    Trang tiếp
+                  </Button>
+                </>
+              )}
+            </div>
           </CardContent>
         </Card>
       )}
