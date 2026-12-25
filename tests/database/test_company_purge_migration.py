@@ -109,37 +109,14 @@ def test_0069_upgrade_downgrade_and_reupgrade(
                 "ORDER BY 1",
                 (list((*NEW_FUNCTIONS, "immutable_row()")),),
             ).fetchall()
+            # The runtime may call the new functions; the trigger function stays internal.
+            path = ["search_path=pg_catalog, cv"]
             assert rows == [
-                (
-                    NEW_FUNCTIONS[0],
-                    "cv_guard",
-                    True,
-                    ["search_path=pg_catalog, cv"],
-                    False,
-                    True,
-                    False,
-                    False,
+                *(
+                    (name, "cv_guard", True, path, False, True, False, False)
+                    for name in NEW_FUNCTIONS
                 ),
-                (
-                    NEW_FUNCTIONS[1],
-                    "cv_guard",
-                    True,
-                    ["search_path=pg_catalog, cv"],
-                    False,
-                    True,
-                    False,
-                    False,
-                ),
-                (
-                    "immutable_row()",
-                    "cv_guard",
-                    True,
-                    ["search_path=pg_catalog, cv"],
-                    False,
-                    False,
-                    False,
-                    False,
-                ),
+                ("immutable_row()", "cv_guard", True, path, False, False, False, False),
             ]
             for table in GRANTED_DELETE_TABLES:
                 assert db.execute(
