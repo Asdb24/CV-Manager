@@ -30,6 +30,7 @@ import {
   ErrorNote,
 } from "../deletion/dialog-parts";
 import {
+  DELETE_FAILED,
   deletedIds,
   finished,
   keptIds,
@@ -41,6 +42,8 @@ import { useDeleteRun } from "../deletion/use-delete-run";
 import { intakeRunning, subscribeIntake } from "../screening/store";
 import {
   INTAKE_RUNNING_NOTICE,
+  UNSUPPORTED_COMPANY_REASON,
+  companyTarget,
   deleteOneCompany,
   keptPeopleLine,
   previewLines,
@@ -67,7 +70,11 @@ export function DeleteCompaniesDialog({
 }: {
   session: MemorySessionState;
   targets: readonly DeleteTarget[];
-  onClose: (deletedIds: readonly string[], keptIds: readonly string[]) => void;
+  onClose: (
+    deletedIds: readonly string[],
+    keptIds: readonly string[],
+    missingIds: readonly string[],
+  ) => void;
   onReload?: (() => void) | undefined;
 }) {
   const repository = useMemo(() => new CompanyRepository(session), [session]);
@@ -89,37 +96,70 @@ export function DeleteCompaniesDialog({
   const [changedNotice, setChangedNotice] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [plannedPeople, setPlannedPeople] = useState<readonly DeleteTarget[]>(
+    [],
+  );
+
+  const readyPreview =
+    previewState.kind === "ready" ? previewState.preview : null;
+  const deletableCompanies = useMemo(
+    () =>
+      readyPreview
+        ? readyPreview.companies.filter((company) => !company.unsupported)
+        : [],
+    [readyPreview],
+  );
+  const unsupportedCompanies = useMemo(
+    () =>
+      readyPreview
+        ? readyPreview.companies.filter((company) => company.unsupported)
+        : [],
+    [readyPreview],
+  );
+  const missingIds = useMemo(() => {
+    if (!readyPreview) return [];
+    const present = new Set(
+      readyPreview.companies.map((company) => company.id),
+    );
+    return targetIds.filter((id) => !present.has(id));
+  }, [readyPreview, targetIds]);
 
   const confirmedCompaniesRef = useRef<Map<string, CompanyDeleteItem>>(
     new Map(),
   );
+  const deletedCompanyIdsRef = useRef<readonly string[]>([]);
+  const plannedPeopleRef = useRef<readonly DeleteTarget[]>(plannedPeople);
+  plannedPeopleRef.current = plannedPeople;
+  const missingIdsRef = useRef<readonly string[]>(missingIds);
+  missingIdsRef.current = missingIds;
   const inActionRef = useRef(false);
   const aliveRef = useRef(true);
   const closedRef = useRef(false);
   const isAlive = () => aliveRef.current;
 
-  const removePerson = useCallback(
-    (target: DeleteTarget): Promise<DeleteOutcome> =>
-      removeCandidate(session, target, targetIds),
-    [session, targetIds],
-  );
-  const peopleRunner = useDeleteRun(removePerson);
-
   const removeCompany = useCallback(
-    (target: DeleteTarget): Promise<DeleteOutcome> =>
-      deleteOneCompany(
-        repository,
-        confirmedCompaniesRef.current.get(target.id),
-        retryKey,
-      ),
+    (target: DeleteTarget): Promise<DeleteOutcome> => {
+      const item = confirmedCompaniesRef.current.get(target.id);
+      if (!item) {
+        return Promise.resolve({ kind: "interrupted", reason: DELETE_FAILED });
+      }
+      return deleteOneCompany(repository, item, retryKey);
+    },
     [repository, retryKey],
   );
   const companyRunner = useDeleteRun(removeCompany);
 
+  const removePerson = useCallback(
+    (target: DeleteTarget): Promise<DeleteOutcome> =>
+      removeCandidate(session, target, deletedCompanyIdsRef.current),
+    [session],
+  );
+  const peopleRunner = useDeleteRun(removePerson);
+
   const companyRunRef = useRef(companyRunner.run);
   companyRunRef.current = companyRunner.run;
   const runningRef = useRef(false);
-  runningRef.current = peopleRunner.running || companyRunner.running;
+  runningRef.current = companyRunner.running || peopleRunner.running;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -127,17 +167,18 @@ export function DeleteCompaniesDialog({
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
-      peopleRunner.stop();
       companyRunner.stop();
+      peopleRunner.stop();
       if (!closedRef.current && runningRef.current) {
         closedRef.current = true;
         onCloseRef.current(
           companyRunRef.current ? deletedIds(companyRunRef.current) : [],
           companyRunRef.current ? keptIds(companyRunRef.current) : [],
+          missingIdsRef.current,
         );
       }
     };
-  }, [peopleRunner.stop, companyRunner.stop]);
+  }, [companyRunner.stop, peopleRunner.stop]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,31 +203,41 @@ export function DeleteCompaniesDialog({
     };
   }, [repository, targetIds, previewAttempt]);
 
-  const busy = checking || peopleRunner.running || companyRunner.running;
+  const busy = checking || companyRunner.running || peopleRunner.running;
 
   function handleClose() {
     if (busy || closedRef.current) return;
     closedRef.current = true;
     const ids = companyRunner.run ? deletedIds(companyRunner.run) : [];
     const kept = companyRunner.run ? keptIds(companyRunner.run) : [];
-    onClose(ids, kept);
+    onClose(ids, kept, missingIds);
     if (
       ids.length === 0 &&
-      (peopleRunner.run !== null || companyRunner.run !== null)
+      (companyRunner.run !== null || missingIds.length > 0)
     ) {
       onReload?.();
     }
   }
 
-  function startCompaniesStep() {
-    if (intakeRunning(session)) return Promise.resolve(undefined);
-    return companyRunner.start(targets);
+  function startPeopleStep(
+    leavingTargets: readonly DeleteTarget[],
+    removedCompanies: readonly string[],
+  ) {
+    if (
+      leavingTargets.length === 0 ||
+      removedCompanies.length === 0 ||
+      intakeRunning(session)
+    )
+      return Promise.resolve(undefined);
+    deletedCompanyIdsRef.current = removedCompanies;
+    return peopleRunner.start(leavingTargets);
   }
 
   async function handleSubmit() {
     if (
       inActionRef.current ||
       previewState.kind !== "ready" ||
+      deletableCompanies.length === 0 ||
       !confirmationMatches(typed) ||
       intakeRunning(session)
     )
@@ -205,25 +256,38 @@ export function DeleteCompaniesDialog({
       if (!samePreview(displayed, fresh)) {
         setPreviewState({ kind: "ready", preview: fresh });
         setTyped("");
-        if (fresh.leaving.length === 0) setDeleteLeaving(false);
-        setChangedNotice(true);
+        const freshDeletable = fresh.companies.filter(
+          (item) => !item.unsupported,
+        );
+        if (fresh.leaving.length === 0 || freshDeletable.length === 0) {
+          setDeleteLeaving(false);
+        }
+        setChangedNotice(freshDeletable.length > 0);
         return;
       }
       if (intakeRunning(session)) return;
+      const deletable = fresh.companies.filter((item) => !item.unsupported);
+      if (deletable.length === 0) return;
       confirmedCompaniesRef.current = new Map(
-        fresh.companies.map((item) => [item.id, item]),
+        deletable.map((item) => [item.id, item]),
       );
+      const leavingTargets: DeleteTarget[] =
+        deleteLeaving && fresh.leaving.length > 0
+          ? fresh.leaving.map(candidateTarget)
+          : [];
+      plannedPeopleRef.current = leavingTargets;
+      setPlannedPeople(leavingTargets);
       setChecking(false);
-      if (deleteLeaving && fresh.leaving.length > 0) {
-        const leavingTargets: DeleteTarget[] =
-          fresh.leaving.map(candidateTarget);
-        const peopleResult = await peopleRunner.start(leavingTargets);
-        if (!isAlive()) return;
-        if (finished(peopleResult) && !peopleResult.stopped) {
-          await startCompaniesStep();
-        }
-      } else {
-        await startCompaniesStep();
+      const companyResult = await companyRunner.start(
+        deletable.map(companyTarget),
+      );
+      if (!isAlive()) return;
+      if (
+        leavingTargets.length > 0 &&
+        finished(companyResult) &&
+        !companyResult.stopped
+      ) {
+        await startPeopleStep(leavingTargets, deletedIds(companyResult));
       }
     } catch (error) {
       if (isAlive()) {
@@ -240,15 +304,19 @@ export function DeleteCompaniesDialog({
     inActionRef.current = true;
     setActionError(null);
     try {
-      if (companyRunner.run !== null) {
-        await companyRunner.resume();
+      if (peopleRunner.run !== null) {
+        await peopleRunner.resume();
         return;
       }
-      if (peopleRunner.run === null) return;
-      const cleared = await peopleRunner.resume();
+      if (companyRunner.run === null) return;
+      const cleared = await companyRunner.resume();
       if (!isAlive()) return;
-      if (finished(cleared) && !cleared.stopped) {
-        await startCompaniesStep();
+      if (
+        plannedPeopleRef.current.length > 0 &&
+        finished(cleared) &&
+        !cleared.stopped
+      ) {
+        await startPeopleStep(plannedPeopleRef.current, deletedIds(cleared));
       }
     } finally {
       inActionRef.current = false;
@@ -256,26 +324,43 @@ export function DeleteCompaniesDialog({
     }
   }
 
-  const single = targets.length === 1;
-  const started = peopleRunner.run !== null || companyRunner.run !== null;
+  const companyRun = companyRunner.run;
+  const peopleRun = peopleRunner.run;
+  const activeCount = readyPreview ? deletableCompanies.length : targets.length;
+  const single = activeCount === 1;
+  const singleCompanyName =
+    deletableCompanies[0]?.name ?? targets[0]?.label ?? "";
+  const twoStep = plannedPeople.length > 0;
+  const hasDeletedCompany =
+    companyRun !== null && deletedIds(companyRun).length > 0;
+
+  const dialogTitle =
+    readyPreview && deletableCompanies.length === 0
+      ? targets.length === 1
+        ? "Xóa vĩnh viễn công ty"
+        : `Xóa vĩnh viễn ${String(targets.length)} công ty`
+      : single
+        ? "Xóa vĩnh viễn công ty"
+        : `Xóa vĩnh viễn ${String(activeCount)} công ty`;
+
+  const dialogDescription =
+    readyPreview && deletableCompanies.length === 0
+      ? unsupportedCompanies.length > 0
+        ? "Không có công ty nào xóa được trong lần chọn này."
+        : "Không có công ty nào để xóa."
+      : single
+        ? `Xóa ${singleCompanyName}. Không thể hoàn tác.`
+        : `Xóa ${String(activeCount)} công ty đã chọn. Không thể hoàn tác.`;
 
   return (
     <DeleteDialog
       className="company-delete-dialog"
-      title={
-        single
-          ? "Xóa vĩnh viễn công ty"
-          : `Xóa vĩnh viễn ${String(targets.length)} công ty`
-      }
-      description={
-        single
-          ? `Xóa ${targets[0]?.label ?? ""}. Không thể hoàn tác.`
-          : `Xóa ${String(targets.length)} công ty đã chọn. Không thể hoàn tác.`
-      }
+      title={dialogTitle}
+      description={dialogDescription}
       busy={busy}
       onClose={handleClose}
     >
-      {!started ? (
+      {companyRun === null ? (
         previewState.kind === "loading" ? (
           <>
             <p role="status" className="m-0 text-sm text-muted-foreground">
@@ -320,6 +405,57 @@ export function DeleteCompaniesDialog({
         ) : (
           (() => {
             const { preview } = previewState;
+            const unsupportedBlock =
+              unsupportedCompanies.length > 0 ? (
+                <div className="space-y-2">
+                  <ErrorNote>
+                    {unsupportedCompanies.length === 1
+                      ? `${unsupportedCompanies[0]?.name ?? ""} không xóa được và không tính vào số liệu xóa: ${UNSUPPORTED_COMPANY_REASON}`
+                      : `${String(unsupportedCompanies.length)} công ty sau không xóa được và không tính vào số liệu xóa: ${UNSUPPORTED_COMPANY_REASON}`}
+                  </ErrorNote>
+                  {unsupportedCompanies.length > 1 && (
+                    <DeleteTargetList
+                      label="Danh sách công ty chưa xóa được"
+                      items={unsupportedCompanies.map((company) => ({
+                        id: company.id,
+                        text: company.name,
+                      }))}
+                    />
+                  )}
+                </div>
+              ) : null;
+            const missingBlock =
+              missingIds.length > 0 ? (
+                <p role="status" className="m-0 text-sm text-muted-foreground">
+                  {deletableCompanies.length === 0 &&
+                  unsupportedCompanies.length === 0
+                    ? targets.length === 1
+                      ? "Công ty đã chọn không còn tồn tại."
+                      : "Các công ty đã chọn không còn tồn tại."
+                    : missingIds.length === 1
+                      ? "1 công ty đã chọn không còn tồn tại nên không tính vào lần xóa này."
+                      : `${String(missingIds.length)} công ty đã chọn không còn tồn tại nên không tính vào lần xóa này.`}
+                </p>
+              ) : null;
+            if (deletableCompanies.length === 0) {
+              return (
+                <div className="space-y-3">
+                  {unsupportedBlock}
+                  {missingBlock}
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        handleClose();
+                      }}
+                    >
+                      Đóng
+                    </Button>
+                  </DialogFooter>
+                </div>
+              );
+            }
             const lines = previewLines(preview);
             const keptLine = keptPeopleLine(preview, deleteLeaving);
             const emptyCompany = preview.totals.positions === 0;
@@ -331,15 +467,17 @@ export function DeleteCompaniesDialog({
                   void handleSubmit();
                 }}
               >
-                {!single && preview.companies.length > 0 && (
+                {!single && (
                   <DeleteTargetList
                     label="Danh sách công ty sẽ bị xóa"
-                    items={preview.companies.map((company) => ({
+                    items={deletableCompanies.map((company) => ({
                       id: company.id,
                       text: `${company.name} — ${String(company.positions)} vị trí, ${String(company.applications)} hồ sơ`,
                     }))}
                   />
                 )}
+                {unsupportedBlock}
+                {missingBlock}
                 {emptyCompany ? (
                   <p className="m-0 text-sm text-foreground">
                     {single
@@ -436,7 +574,7 @@ export function DeleteCompaniesDialog({
                   >
                     {single
                       ? "Xóa công ty"
-                      : `Xóa ${String(targets.length)} công ty`}
+                      : `Xóa ${String(deletableCompanies.length)} công ty`}
                   </Button>
                 </DialogFooter>
               </form>
@@ -447,46 +585,46 @@ export function DeleteCompaniesDialog({
         <div className="space-y-4">
           {intakeBusy && <ErrorNote>{INTAKE_RUNNING_NOTICE}</ErrorNote>}
           {actionError && <ErrorNote>{actionError}</ErrorNote>}
-          {peopleRunner.run !== null && (
+          <div className="space-y-2">
+            {twoStep && (
+              <p className="m-0 text-sm font-semibold text-foreground">
+                Bước 1 trên 2: xóa công ty
+              </p>
+            )}
+            <DeleteRunView
+              run={companyRun}
+              running={companyRunner.running}
+              stopping={companyRunner.stopping}
+              noun="công ty"
+              hasNextStep={twoStep && peopleRun === null && hasDeletedCompany}
+              resumeDisabled={busy || intakeBusy}
+              onStop={companyRunner.stop}
+              onResume={() => {
+                void handleResume();
+              }}
+            />
+            {twoStep && peopleRun === null && !companyRunner.running && (
+              <p className="m-0 text-sm text-muted-foreground">
+                {!finished(companyRun)
+                  ? "Chưa xóa ứng viên nào vì chưa xóa hết công ty."
+                  : hasDeletedCompany
+                    ? "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên."
+                    : "Không xóa được công ty nào nên không xóa ứng viên nào."}
+              </p>
+            )}
+          </div>
+          {peopleRun !== null && (
             <div className="space-y-2">
               <p className="m-0 text-sm font-semibold text-foreground">
-                Bước 1 trên 2: xóa ứng viên
+                Bước 2 trên 2: xóa ứng viên
               </p>
               <DeleteRunView
-                run={peopleRunner.run}
+                run={peopleRun}
                 running={peopleRunner.running}
                 stopping={peopleRunner.stopping}
                 noun="ứng viên"
-                hasNextStep={companyRunner.run === null}
                 resumeDisabled={busy || intakeBusy}
                 onStop={peopleRunner.stop}
-                onResume={() => {
-                  void handleResume();
-                }}
-              />
-              {companyRunner.run === null && !peopleRunner.running && (
-                <p className="m-0 text-sm text-muted-foreground">
-                  {finished(peopleRunner.run)
-                    ? "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty."
-                    : "Chưa xóa công ty nào vì chưa xóa hết ứng viên."}
-                </p>
-              )}
-            </div>
-          )}
-          {companyRunner.run !== null && (
-            <div className="space-y-2">
-              {peopleRunner.run !== null && (
-                <p className="m-0 text-sm font-semibold text-foreground">
-                  Bước 2 trên 2: xóa công ty
-                </p>
-              )}
-              <DeleteRunView
-                run={companyRunner.run}
-                running={companyRunner.running}
-                stopping={companyRunner.stopping}
-                noun="công ty"
-                resumeDisabled={busy || intakeBusy}
-                onStop={companyRunner.stop}
                 onResume={() => {
                   void handleResume();
                 }}

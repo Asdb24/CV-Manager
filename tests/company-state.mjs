@@ -752,6 +752,7 @@ async function withDeleteWorkspace(initialCompany, options, run) {
                   revision: currentCompany.revision,
                   positions: 0,
                   applications: 0,
+                  unsupported: false,
                 },
               ],
           totals: {
@@ -1237,6 +1238,7 @@ await withDeleteWorkspace(
               revision: 1,
               positions: 0,
               applications: 0,
+              unsupported: false,
             },
           ],
           totals: {
@@ -1550,6 +1552,7 @@ await withDeleteWorkspace(
               revision: compP2.revision,
               positions: 0,
               applications: 0,
+              unsupported: false,
             },
           ],
           totals: {
@@ -1675,6 +1678,255 @@ await withDeleteWorkspace(
     remountView?.unmount();
     clearScreenMemory();
     pageSession.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
+// (d10) Archiving or renaming a selected company out of the current filter clears it from SelectionBar.
+for (const action of ["archive", "rename"]) {
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  let companyRecord = makeCompanyRecord({
+    id: "comp-alpha",
+    name: "Alpha Tech",
+    revision: 1,
+    archived_at: null,
+  });
+  let activeIdentity = null;
+  const listQueries = [];
+  const apiServer = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions: ["company.read", "company.write", "staff.manage"],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      listQueries.push(url.searchParams.get("q") ?? "");
+      const includeArchived =
+        url.searchParams.get("include_archived") === "true";
+      const matches =
+        (includeArchived || companyRecord.archived_at === null) &&
+        (q === "" || companyRecord.name.toLowerCase().includes(q));
+      response.end(
+        JSON.stringify({
+          items: matches ? [companyRecord] : [],
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${companyRecord.id}`
+    ) {
+      response.end(JSON.stringify(companyRecord));
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${companyRecord.id}/positions`
+    ) {
+      response.end(
+        JSON.stringify({
+          items: [],
+          next_after: null,
+          limit: 20,
+          constraints: {
+            version: "v1",
+            title_characters: 200,
+            jd_content_characters: 20000,
+            jd_source_characters: 500,
+            page_size: 20,
+            max_page_size: 200,
+            search_characters: 120,
+          },
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === `/staff/v1/companies/${companyRecord.id}/archive`
+    ) {
+      companyRecord = {
+        ...companyRecord,
+        revision: companyRecord.revision + 1,
+        archived_at: "2026-12-25T10:00:00Z",
+      };
+      response.end(
+        JSON.stringify({
+          company: companyRecord,
+          duplicate_suggestions: [],
+          replayed: false,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === `/staff/v1/companies/${companyRecord.id}`
+    ) {
+      const body = await readJson(request);
+      companyRecord = {
+        ...companyRecord,
+        name: body.name,
+        revision: companyRecord.revision + 1,
+      };
+      response.end(
+        JSON.stringify({
+          company: companyRecord,
+          duplicate_suggestions: [],
+          replayed: false,
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  activeIdentity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: `admin-prune-${action}`,
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const pruneSession = new HarnessSessionState({
+    instanceId: activeIdentity.instance_id,
+    realmKey: `synthetic-prune-${action}`,
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  pruneSession.accept(pruneSession.ticket(), {
+    token: `synthetic-prune-token-${action}`,
+    identity: activeIdentity,
+  });
+
+  function PruneProbe() {
+    const [selectedId, setSelectedId] = HarnessReact.useState(null);
+    return h(CompanyWorkspace, {
+      session: pruneSession,
+      access: { recheck: async () => true },
+      selectedId,
+      onSelect: setSelectedId,
+      blocked: false,
+      presentation: "companies",
+      onOpenPosition: () => {},
+    });
+  }
+
+  clearScreenMemory();
+  const view = mount(PruneProbe, {});
+  try {
+    await view.waitFor(() =>
+      view.find((n) => n.props["aria-label"] === "Chọn Alpha Tech"),
+    );
+
+    // Filter with q = "Alpha".
+    const searchInput = view.find(
+      (n) =>
+        n.type === "input" &&
+        n.props["aria-label"] === "Tìm theo tên hoặc địa điểm",
+    );
+    assert.ok(searchInput);
+    searchInput.props.onChange({ target: { value: "Alpha" } });
+    await view.flush();
+    view
+      .find((n) => n.type === "form" && n.props["aria-label"] === "Tìm công ty")
+      .props.onSubmit({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        listQueries.at(-1) === "Alpha" &&
+        view.find((n) => n.props["aria-label"] === "Chọn Alpha Tech") !== null,
+    );
+
+    // Select C1 -> SelectionBar appears.
+    view
+      .find((n) => n.props["aria-label"] === "Chọn Alpha Tech")
+      .props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Đã chọn 1"));
+
+    // Open C1 detail and archive or rename it out of the filter.
+    view
+      .find((n) => n.type === "a" && n.text().trim() === "Alpha Tech")
+      .props.onClick({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(() =>
+      findButton(
+        view,
+        action === "archive" ? "Lưu trữ công ty" : "Sửa công ty",
+      ),
+    );
+
+    if (action === "archive") {
+      findButton(view, "Lưu trữ công ty").props.onClick();
+      await view.flush();
+      await view.waitFor(() => findButton(view, "Lưu trữ") !== null);
+      findButton(view, "Lưu trữ").props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Đã lưu trữ công ty."));
+    } else {
+      findButton(view, "Sửa công ty").props.onClick();
+      await view.flush();
+      await view.waitFor(() => view.find((n) => n.props.role === "dialog"));
+      const dialog = view.find((n) => n.props.role === "dialog");
+      const nameInput = view.find(
+        (n) => n.type === "input" && n.props.value === "Alpha Tech",
+      );
+      assert.ok(dialog && nameInput);
+      nameInput.props.onChange({ target: { value: "Beta Keep" } });
+      await view.flush();
+      const editForm = view.find(
+        (n) =>
+          n.type === "form" && n.props["aria-label"] === "Thông tin công ty",
+      );
+      assert.ok(editForm);
+      editForm.props.onSubmit({ preventDefault() {} });
+      await view.flush();
+      await view.waitFor(() => view.text().includes("Đã cập nhật công ty."));
+    }
+
+    // Return to list: list is empty for q="Alpha", and SelectionBar must be gone.
+    findButton(view, "Về danh sách").props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Không tìm thấy công ty phù hợp"),
+    );
+    assert.equal(view.text().includes("Đã chọn"), false, action);
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "Các mục đã chọn"),
+      null,
+      action,
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    pruneSession.clear();
     apiServer.closeAllConnections();
     await new Promise((resolve) => apiServer.close(resolve));
   }

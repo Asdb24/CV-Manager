@@ -387,6 +387,7 @@ test("deleteOneCompany preserves RetryKey on 409 RETRY_TRANSACTION and resends t
     revision: 1,
     positions: 2,
     applications: 5,
+    unsupported: false,
   };
 
   const first = await deleteOneCompany(fakeRepo, item, retry);

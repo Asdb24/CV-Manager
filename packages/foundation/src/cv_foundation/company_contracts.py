@@ -72,6 +72,7 @@ class CompanyDeleteItem(ClosedModel):
     revision: int
     positions: int
     applications: int
+    unsupported: bool
 
 
 class CompanyDeleteTotals(ClosedModel):

@@ -3538,6 +3538,10 @@
           "revision": {
             "title": "Revision",
             "type": "integer"
+          },
+          "unsupported": {
+            "title": "Unsupported",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3545,7 +3549,8 @@
           "name",
           "revision",
           "positions",
-          "applications"
+          "applications",
+          "unsupported"
         ],
         "title": "CompanyDeleteItem",
         "type": "object"

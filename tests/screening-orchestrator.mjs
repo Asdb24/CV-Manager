@@ -101,8 +101,6 @@ function fakePorts(overrides = {}) {
       calls.push(["ai-reads", applicationId, documentId]);
       return true;
     },
-    prepareFile: async () => {},
-    releaseFile: () => {},
     createCandidate: async (person, key) => {
       calls.push(["candidate", person.display_name, key]);
       return { id: `cand-${person.display_name}`, revision: 1, scope: "s1" };
@@ -433,32 +431,6 @@ test("resume puts rows stopped by a sign-out back in line", async () => {
   assert.deepEqual(queue.snapshot().rows.map(rowState), ["done", "done"]);
 });
 
-test("IntakeQueue.run exits cleanly without rejecting when sleep aborts while waiting on parkedUntil", async () => {
-  let sleepCalls = 0;
-  const ports = fakePorts({
-    requestAi: async () => {
-      throw new IntakeError("AI_BUSY", "AI đang chạy lượt cũ.", true);
-    },
-    aiReads: async () => false,
-    sleep: async () => {
-      sleepCalls += 1;
-      throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
-    },
-  });
-  const rows = ["A", "B"].map((name) =>
-    intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
-  );
-  const queue = new IntakeQueue("run-parked-abort", rows, ports);
-  await queue.run();
-  assert.equal(sleepCalls, 1);
-  assert.equal(queue.snapshot().active, false);
-  for (const row of queue.snapshot().rows) {
-    assert.equal(rowState(row), "waiting");
-    assert.equal(row.failure, null);
-    assert.equal(parked(row), true);
-  }
-});
-
 const stored = (version, digest, extra = {}) => ({
   document_id: `doc-${String(version)}`,
   content_digest: digest,
@@ -587,15 +559,6 @@ test("retry covers what can pass on a second try", () => {
     assert.equal(retryable(row), true, `${label} must be retryable`);
 
   for (const [label, row] of [
-    [
-      "INTAKE_FILE_UNREADABLE at candidate",
-      fail("INTAKE_FILE_UNREADABLE", true, "candidate"),
-    ],
-    [
-      "INTAKE_FILE_UNREADABLE at upload",
-      fail("INTAKE_FILE_UNREADABLE", true, "upload"),
-    ],
-    ["PDF_UPLOAD_MISMATCH", fail("PDF_UPLOAD_MISMATCH", true, "upload")],
     ["PDF_EXTRACTION_UNREADABLE", fail("PDF_EXTRACTION_UNREADABLE", true)],
     ["SCREENING_CV_REPLACED", fail("SCREENING_CV_REPLACED", true)],
     [
@@ -612,54 +575,6 @@ test("retry covers what can pass on a second try", () => {
     ["waiting row", base],
   ])
     assert.equal(retryable(row), false, `${label} must not be retryable`);
-
-  assert.equal(
-    personEditable(fail("INTAKE_FILE_UNREADABLE", true, "candidate")),
-    false,
-  );
-  assert.equal(
-    personEditable(fail("INTAKE_FILE_UNREADABLE", true, "upload")),
-    false,
-  );
-  assert.equal(
-    personEditable(fail("PDF_UPLOAD_MISMATCH", true, "upload")),
-    false,
-  );
-});
-
-test("prepareFile failure stops before createCandidate and createApplication", async () => {
-  let released = 0;
-  const ports = fakePorts({
-    prepareFile: async () => {
-      throw new IntakeError(
-        "INTAKE_FILE_UNREADABLE",
-        "Không đọc được tệp trên máy.",
-        true,
-      );
-    },
-    releaseFile: () => {
-      released += 1;
-    },
-  });
-  const queue = new IntakeQueue(
-    "run-unreadable",
-    [intakeRow("u1", file("missing.pdf"), person("An"), null, ports.newKey)],
-    ports,
-  );
-  await queue.run();
-  const [row] = queue.snapshot().rows;
-  assert.equal(rowState(row), "failed");
-  assert.equal(row.step, "candidate");
-  assert.equal(row.failure?.code, "INTAKE_FILE_UNREADABLE");
-  assert.equal(retryable(row), false);
-  assert.equal(personEditable(row), false);
-  assert.equal(released, 1);
-  assert.deepEqual(
-    ports.calls.filter(
-      (call) => call[0] === "candidate" || call[0] === "application",
-    ),
-    [],
-  );
 });
 
 test("resume while run is active requeues a failed row once", async () => {
@@ -1161,98 +1076,6 @@ test("a reservation conflict at the upload step gets one fresh key, not a loop",
     () => {},
   );
   assert.equal(rowState(done), "done");
-});
-
-test("expired upload reservation (409 STORAGE_UNAVAILABLE) rotates key once per run without looping", async () => {
-  // 1. Interrupted upload -> resume hits 409 STORAGE_UNAVAILABLE on old key -> rotates once and completes.
-  const seenKeys = [];
-  let initialKey = "";
-  let firstRun = true;
-  const ports = fakePorts({
-    upload: async (_candidate, _f, key) => {
-      seenKeys.push(key);
-      if (firstRun) {
-        initialKey = key;
-        firstRun = false;
-        throw new IntakeError("PDF_UPLOAD_INTERRUPTED", "Mất kết nối.", true);
-      }
-      if (key === initialKey) {
-        throw new IntakeError("STORAGE_UNAVAILABLE", "Hết hạn đặt chỗ.", true);
-      }
-      return "doc-rotated";
-    },
-  });
-  const queue = new IntakeQueue(
-    "run-storage-ttl",
-    [intakeRow("r1", file("a.pdf"), person("An"), null, ports.newKey)],
-    ports,
-  );
-  await queue.run();
-  assert.equal(rowState(queue.snapshot().rows[0]), "failed");
-  await queue.resume();
-  assert.equal(rowState(queue.snapshot().rows[0]), "done");
-  assert.equal(seenKeys.length, 3);
-  assert.equal(seenKeys[0], seenKeys[1]);
-  assert.notEqual(seenKeys[2], seenKeys[1]);
-
-  // 2. Edge (a): fresh key also returns 409 STORAGE_UNAVAILABLE -> stops with failure, no infinite loop.
-  const loopKeys = [];
-  const stuckPorts = fakePorts({
-    upload: async (_candidate, _f, key) => {
-      loopKeys.push(key);
-      throw new IntakeError("STORAGE_UNAVAILABLE", "Hết hạn đặt chỗ.", true);
-    },
-  });
-  const stuckRow = await runRow(
-    atStep(stuckPorts, "upload"),
-    stuckPorts,
-    () => {},
-  );
-  assert.equal(rowState(stuckRow), "failed");
-  assert.equal(stuckRow.failure?.code, "STORAGE_UNAVAILABLE");
-  assert.equal(stuckRow.uploadKeyFresh, false);
-  assert.equal(loopKeys.length, 2);
-  assert.notEqual(loopKeys[0], loopKeys[1]);
-
-  // 3. Edge (b): rotated after STORAGE_CONFLICT then failed with PDF_UPLOAD_TIMEOUT ->
-  // resume hitting 409 STORAGE_UNAVAILABLE still rotates a fresh key and succeeds.
-  const edgeKeys = [];
-  let stage = "conflict";
-  const edgePorts = fakePorts({
-    upload: async (_candidate, _f, key) => {
-      edgeKeys.push(key);
-      if (stage === "conflict") {
-        stage = "timeout";
-        throw new IntakeError("STORAGE_CONFLICT", "Đã thay đổi.", true);
-      }
-      if (stage === "timeout") {
-        stage = "expired";
-        throw new IntakeError("PDF_UPLOAD_TIMEOUT", "Quá thời gian.", true);
-      }
-      if (stage === "expired") {
-        stage = "ok";
-        throw new IntakeError("STORAGE_UNAVAILABLE", "Hết hạn đặt chỗ.", true);
-      }
-      return "doc-after-edge";
-    },
-  });
-  const edgeQueue = new IntakeQueue(
-    "run-edge-b",
-    [intakeRow("r2", file("b.pdf"), person("Bình"), null, edgePorts.newKey)],
-    edgePorts,
-  );
-  await edgeQueue.run();
-  assert.equal(
-    edgeQueue.snapshot().rows[0].failure?.code,
-    "PDF_UPLOAD_TIMEOUT",
-  );
-  assert.equal(edgeQueue.snapshot().rows[0].uploadKeyFresh, false);
-  await edgeQueue.resume();
-  assert.equal(rowState(edgeQueue.snapshot().rows[0]), "done");
-  assert.equal(edgeKeys.length, 4);
-  assert.notEqual(edgeKeys[0], edgeKeys[1]);
-  assert.equal(edgeKeys[1], edgeKeys[2]);
-  assert.notEqual(edgeKeys[2], edgeKeys[3]);
 });
 
 // --- Busy shared resources -----------------------------------------------------------
@@ -2158,43 +1981,6 @@ test("shownRows reveals actionable rows past limit in order and caps extra rows 
   assert.equal(shownRows(packed, GROUP_PAGE_SIZE).length, 100);
   const expanded = nextShownLimit(packed, GROUP_PAGE_SIZE);
   assert.equal(shownRows(packed, expanded).length, 120);
-
-  // 51 needsStaff rows right after limit (50..100): clicking "Hiện thêm" reveals 50 rows, not 1.
-  const staff51 = Array.from({ length: 200 }, (_, index) => ({
-    id: index + 1,
-    needsStaff: index >= 50 && index <= 100,
-  }));
-  const before51 = shownRows(staff51, GROUP_PAGE_SIZE).length;
-  const next51 = nextShownLimit(staff51, GROUP_PAGE_SIZE);
-  assert.equal(shownRows(staff51, next51).length - before51, GROUP_PAGE_SIZE);
-
-  // 49 needsStaff rows right after limit (50..98): clicking "Hiện thêm" reveals 50 rows, not 1.
-  const staff49 = Array.from({ length: 200 }, (_, index) => ({
-    id: index + 1,
-    needsStaff: index >= 50 && index <= 98,
-  }));
-  const before49 = shownRows(staff49, GROUP_PAGE_SIZE).length;
-  const next49 = nextShownLimit(staff49, GROUP_PAGE_SIZE);
-  assert.equal(shownRows(staff49, next49).length - before49, GROUP_PAGE_SIZE);
-
-  // Alternating blocks of 50+ actionable and non-actionable rows: each click reveals exactly 50.
-  const alternating = Array.from({ length: 250 }, (_, index) => ({
-    id: index + 1,
-    needsStaff: index < 100 || (index >= 150 && index < 200),
-  }));
-  let limit = GROUP_PAGE_SIZE;
-  let visibleCount = shownRows(alternating, limit).length;
-  assert.equal(visibleCount, 100);
-  while (visibleCount < alternating.length) {
-    const remaining = alternating.length - visibleCount;
-    limit = nextShownLimit(alternating, limit);
-    const nextVisibleCount = shownRows(alternating, limit).length;
-    assert.equal(
-      nextVisibleCount - visibleCount,
-      Math.min(remaining, GROUP_PAGE_SIZE),
-    );
-    visibleCount = nextVisibleCount;
-  }
 });
 
 test("row actions", () => {

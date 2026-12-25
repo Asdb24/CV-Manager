@@ -492,9 +492,6 @@ export function IntakeDialog({
           onFocus={(event) => {
             drafts.hold(draftRowIdOf(event.target));
           }}
-          onBlur={(event) => {
-            drafts.hold(draftRowIdOf(event.relatedTarget));
-          }}
           onSubmit={(event) => {
             event.preventDefault();
             void start();
@@ -628,9 +625,6 @@ export function IntakeDialog({
                 drafts.update(withReused);
               }}
               onRemove={handleRemove}
-              onRowHold={(id) => {
-                drafts.hold(id);
-              }}
             />
           )}
 

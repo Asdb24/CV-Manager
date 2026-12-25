@@ -39,7 +39,6 @@ import {
 } from "./estimate";
 import {
   GROUP_PAGE_SIZE,
-  nextShownLimit,
   progressText,
   rankChangeText,
   rankDetailText,
@@ -562,13 +561,12 @@ export function PendingTable({
                       remaining={remaining}
                       onMore={() => {
                         const shown = new Set(visible);
-                        const firstNew = shownRows(
-                          items,
-                          nextShownLimit(items, limit),
-                        ).find((item) => !shown.has(item));
+                        const firstHidden = items.find(
+                          (item) => !shown.has(item),
+                        );
                         focusMore(
-                          firstNew
-                            ? `[data-board-open="${firstNew.row.application_id}"]`
+                          firstHidden
+                            ? `[data-board-open="${firstHidden.row.application_id}"]`
                             : null,
                         );
                         onMoreBand(band);

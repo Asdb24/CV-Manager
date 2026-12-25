@@ -10,6 +10,7 @@ const h = HarnessReact.createElement;
 
 const {
   INTAKE_RUNNING_NOTICE,
+  UNSUPPORTED_COMPANY_REASON,
   companyTarget,
   keptPeopleLine,
   previewLines,
@@ -17,6 +18,9 @@ const {
 } = loadTsxModule("apps/desktop/src/companies/delete-model.ts");
 const { DeleteCompaniesDialog } = loadTsxModule(
   "apps/desktop/src/companies/delete-company.tsx",
+);
+const { CompanyRepository, LARGE_OPERATION_TIMEOUT_MS } = loadTsxModule(
+  "packages/api-client/src/company.ts",
 );
 const { shortCandidateId } = loadTsxModule(
   "apps/desktop/src/candidates/erasure-model.ts",
@@ -37,6 +41,7 @@ function makePreview(overrides = {}) {
         revision: 1,
         positions: 2,
         applications: 5,
+        unsupported: false,
       },
     ],
     totals: {
@@ -162,6 +167,13 @@ test("previewLines, keptPeopleLine and samePreview follow exact wording and fiel
   assert.equal(
     samePreview(base, {
       ...base,
+      companies: [{ ...base.companies[0], unsupported: true }],
+    }),
+    false,
+  );
+  assert.equal(
+    samePreview(base, {
+      ...base,
       leaving: [
         { id: "11111111-1111-4111-8111-111111111111", revision: 9 },
         base.leaving[1],
@@ -264,7 +276,7 @@ test("leaving checkbox starts unchecked, updates kept-people line, and unchecked
   }
 });
 
-test("checked leaving deletes people first in order and still deletes company when the server keeps one person", async () => {
+test("checked leaving deletes companies first, sends deleted company ids in only_in_companies, and finishes when server keeps one person", async () => {
   const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
   const preview = makePreview();
@@ -275,6 +287,13 @@ test("checked leaving deletes people first in order and still deletes company wh
       if (apiPath === "/staff/v1/companies/delete-preview") {
         order.push("delete-preview");
         return { response: { ok: true, status: 200 }, data: preview };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+        order.push(`delete:${options.params.path.company_id}`);
+        return {
+          response: { ok: true, status: 200 },
+          data: { id: "comp-1", replayed: false },
+        };
       }
       if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
         const id = options.params.path.candidate_id;
@@ -294,13 +313,6 @@ test("checked leaving deletes people first in order and still deletes company wh
           data: { candidate_id: id, requests: [], complete: true },
         };
       }
-      if (apiPath === "/staff/v1/companies/{company_id}/delete") {
-        order.push(`delete:${options.params.path.company_id}`);
-        return {
-          response: { ok: true, status: 200 },
-          data: { id: "comp-1", replayed: false },
-        };
-      }
       throw new Error(`Unexpected POST ${apiPath}`);
     },
   });
@@ -326,15 +338,18 @@ test("checked leaving deletes people first in order and still deletes company wh
       });
 
     await view.waitFor(() =>
-      view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
+      view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
     );
     assert.deepEqual(order, [
       "delete-preview",
       "delete-preview",
+      "delete:comp-1",
       `erasure:${c1}:1`,
       `erasure:${c2}:2`,
-      "delete:comp-1",
     ]);
+    assert.ok(view.text().includes("Bước 1 trên 2: xóa công ty"));
+    assert.ok(view.text().includes("Bước 2 trên 2: xóa ứng viên"));
+    assert.ok(view.text().includes("Đã xóa vĩnh viễn 1 công ty."));
     assert.ok(view.text().includes(shortCandidateId(c1)));
     assert.ok(view.text().includes("Vừa có hồ sơ ở công ty khác."));
   } finally {
@@ -342,24 +357,32 @@ test("checked leaving deletes people first in order and still deletes company wh
   }
 });
 
-test("503 on second leaving person blocks company delete; resume retries c2 only and then deletes company", async () => {
+test("503 on company step blocks people erasures; resume retries company and then erases leaving people (including step-2 503 resume)", async () => {
   const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
   const preview = makePreview();
   const erasures = [];
   const companyDeletes = [];
+  let failCompany = true;
   let failC2 = true;
   const session = makeFakeSession({
     GET: async () => ({ response: { ok: false, status: 404 } }),
     POST: async (apiPath, options) => {
       if (apiPath === "/staff/v1/companies/delete-preview") {
+        return { response: { ok: true, status: 200 }, data: preview };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+        companyDeletes.push(options.body);
+        if (failCompany) {
+          failCompany = false;
+          return {
+            response: { ok: false, status: 503 },
+            error: { code: "DATABASE_UNAVAILABLE", message: "Mất kết nối." },
+          };
+        }
         return {
           response: { ok: true, status: 200 },
-          data: failC2
-            ? preview
-            : makePreview({
-                leaving: [{ id: c2, revision: 2 }],
-              }),
+          data: { id: "comp-1", replayed: false },
         };
       }
       if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
@@ -377,13 +400,6 @@ test("503 on second leaving person blocks company delete; resume retries c2 only
           data: { candidate_id: id, requests: [], complete: true },
         };
       }
-      if (apiPath === "/staff/v1/companies/{company_id}/delete") {
-        companyDeletes.push(options.body);
-        return {
-          response: { ok: true, status: 200 },
-          data: { id: "comp-1", replayed: false },
-        };
-      }
       throw new Error(`Unexpected POST ${apiPath}`);
     },
   });
@@ -409,34 +425,46 @@ test("503 on second leaving person blocks company delete; resume retries c2 only
       });
 
     await view.waitFor(() =>
-      view.text().includes("Chưa xóa công ty nào vì chưa xóa hết ứng viên."),
+      view.text().includes("Chưa xóa ứng viên nào vì chưa xóa hết công ty."),
     );
-    assert.deepEqual(companyDeletes, []);
+    assert.deepEqual(erasures, []);
+    assert.equal(companyDeletes.length, 1);
+
+    // Resume Step 1: company succeeds, Step 2 runs and hits 503 on c2.
+    findButton(view, "Tiếp tục xóa").props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("Bước 2 trên 2: xóa ứng viên") &&
+        view.text().includes("Mất kết nối."),
+    );
+    assert.equal(companyDeletes.length, 2);
     assert.deepEqual(erasures, [c1, c2]);
 
+    // Resume Step 2: retries c2 only without re-deleting company.
     findButton(view, "Tiếp tục xóa").props.onClick();
+    await view.flush();
     await view.waitFor(() =>
-      view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
+      view.text().includes("Đã xóa vĩnh viễn 2 ứng viên."),
     );
+    assert.equal(companyDeletes.length, 2);
     assert.deepEqual(erasures, [c1, c2, c2]);
-    assert.deepEqual(companyDeletes, [
-      { expected_revision: 1, positions: 2, applications: 5 },
-    ]);
   } finally {
     view.unmount();
   }
 });
 
-test("stopping during the last leaving person halts before company delete until Tiếp tục xóa is pressed", async () => {
+test("stopping during the last company halts before people erasures until Tiếp tục xóa is pressed", async () => {
   const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
   const preview = makePreview();
-  let releaseC2;
-  let c2Started;
-  const c2Arrived = new Promise((resolve) => {
-    c2Started = resolve;
+  let releaseCompany;
+  let companyStarted;
+  const companyArrived = new Promise((resolve) => {
+    companyStarted = resolve;
   });
   const companyDeletes = [];
+  const erasures = [];
 
   const session = makeFakeSession({
     GET: async () => ({ response: { ok: false, status: 404 } }),
@@ -444,24 +472,23 @@ test("stopping during the last leaving person halts before company delete until 
       if (apiPath === "/staff/v1/companies/delete-preview") {
         return { response: { ok: true, status: 200 }, data: preview };
       }
-      if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
-        const id = options.params.path.candidate_id;
-        if (id === c2) {
-          c2Started();
-          await new Promise((resolve) => {
-            releaseC2 = resolve;
-          });
-        }
-        return {
-          response: { ok: true, status: 200 },
-          data: { candidate_id: id, requests: [], complete: true },
-        };
-      }
       if (apiPath === "/staff/v1/companies/{company_id}/delete") {
         companyDeletes.push(options.params.path.company_id);
+        companyStarted();
+        await new Promise((resolve) => {
+          releaseCompany = resolve;
+        });
         return {
           response: { ok: true, status: 200 },
           data: { id: "comp-1", replayed: false },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
+        const id = options.params.path.candidate_id;
+        erasures.push(id);
+        return {
+          response: { ok: true, status: 200 },
+          data: { candidate_id: id, requests: [], complete: true },
         };
       }
       throw new Error(`Unexpected POST ${apiPath}`);
@@ -488,33 +515,35 @@ test("stopping during the last leaving person halts before company delete until 
         preventDefault() {},
       });
 
-    await c2Arrived;
+    await companyArrived;
     await view.flush();
     findButton(view, "Dừng").props.onClick();
     await view.flush();
-    releaseC2();
+    releaseCompany();
 
     await view.waitFor(
       () =>
-        view.text().includes("Đã xóa vĩnh viễn 2 ứng viên.") &&
+        view.text().includes("Đã xóa vĩnh viễn 1 công ty.") &&
         view
           .text()
           .includes(
-            "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty.",
+            "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên.",
           ) &&
         findButton(view, "Tiếp tục xóa") !== null,
     );
     assert.equal(view.text().includes("còn 0 chưa xóa"), false);
-    assert.equal(view.text().includes("vì chưa xóa hết ứng viên"), false);
-    assert.deepEqual(companyDeletes, []);
+    assert.equal(view.text().includes("vì chưa xóa hết công ty"), false);
+    assert.deepEqual(erasures, []);
 
     findButton(view, "Tiếp tục xóa").props.onClick();
     await view.flush();
     await view.waitFor(() =>
-      view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
+      view.text().includes("Đã xóa vĩnh viễn 2 ứng viên."),
     );
     assert.deepEqual(companyDeletes, ["comp-1"]);
+    assert.deepEqual(erasures, [c1, c2]);
   } finally {
+    releaseCompany?.();
     view.unmount();
   }
 });
@@ -598,6 +627,7 @@ test("multi-company delete continues past 409 COMPANY_CONTENTS_CHANGED and sends
               revision: 1,
               positions: 0,
               applications: 0,
+              unsupported: false,
             })),
             totals: {
               positions: 0,
@@ -670,11 +700,6 @@ test("multi-company delete continues past 409 COMPANY_CONTENTS_CHANGED and sends
 
 test("running CV intake disables company delete until the queue finishes", async () => {
   let releaseCandidate;
-  let askedCandidate;
-  // The CV is read before the first request, so that request comes a moment later.
-  const askedCandidateRequest = new Promise((resolve) => {
-    askedCandidate = resolve;
-  });
   const deleteCalls = [];
   const session = makeFakeSession(
     {
@@ -683,7 +708,6 @@ test("running CV intake disables company delete until the queue finishes", async
         if (apiPath === "/staff/v1/candidates") {
           return new Promise((resolve) => {
             releaseCandidate = resolve;
-            askedCandidate();
           });
         }
         if (apiPath === "/staff/v1/companies/delete-preview") {
@@ -744,7 +768,6 @@ test("running CV intake disables company delete until the queue finishes", async
     await view.flush();
     assert.deepEqual(deleteCalls, []);
 
-    await askedCandidateRequest;
     queue.stop();
     releaseCandidate({
       response: { ok: false, status: 422 },
@@ -780,6 +803,7 @@ test("multi-company confirmation lists every company name from preview with coun
         revision: 2,
         positions: 3,
         applications: 7,
+        unsupported: false,
       },
       {
         id: "comp-2",
@@ -787,6 +811,7 @@ test("multi-company confirmation lists every company name from preview with coun
         revision: 1,
         positions: 0,
         applications: 0,
+        unsupported: false,
       },
     ],
     totals: {
@@ -959,26 +984,30 @@ test("DeleteCompaniesDialog calls onReload when closing with 0 companies deleted
     }
   }
 
-  // 3. Step 1 deletes people then stops before companies -> closing calls onReload.
+  // 3. Step 1 company refused with 409 skips people erasures and closing calls onReload.
   {
     let reloaded = 0;
+    const erasures = [];
     const session = makeFakeSession({
       GET: async () => ({ response: { ok: false, status: 404 } }),
-      POST: async (apiPath, options) => {
+      POST: async (apiPath) => {
         if (apiPath === "/staff/v1/companies/delete-preview") {
           return { response: { ok: true, status: 200 }, data: makePreview() };
         }
+        if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "COMPANY_PURGE_UNSUPPORTED",
+              message: UNSUPPORTED_COMPANY_REASON,
+            },
+          };
+        }
         if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
-          const id = options.params.path.candidate_id;
-          if (id === "22222222-2222-4222-8222-222222222222") {
-            return {
-              response: { ok: false, status: 503 },
-              error: { code: "DATABASE_UNAVAILABLE", message: "Mất kết nối." },
-            };
-          }
+          erasures.push(apiPath);
           return {
             response: { ok: true, status: 200 },
-            data: { candidate_id: id, requests: [], complete: true },
+            data: { candidate_id: "c", requests: [], complete: true },
           };
         }
         throw new Error(`Unexpected POST ${apiPath}`);
@@ -1006,9 +1035,12 @@ test("DeleteCompaniesDialog calls onReload when closing with 0 companies deleted
         () =>
           view
             .text()
-            .includes("Chưa xóa công ty nào vì chưa xóa hết ứng viên.") &&
-          findButton(view, "Đóng") !== null,
+            .includes(
+              "Không xóa được công ty nào nên không xóa ứng viên nào.",
+            ) && findButton(view, "Đóng") !== null,
       );
+      assert.deepEqual(erasures, []);
+      assert.equal(findButton(view, "Tiếp tục xóa"), null);
       findButton(view, "Đóng").props.onClick();
       await view.flush();
       assert.equal(reloaded, 1);
@@ -1034,6 +1066,7 @@ test("DeleteCompaniesDialog calls onReload when closing with 0 companies deleted
                   revision: 1,
                   positions: 0,
                   applications: 0,
+                  unsupported: false,
                 },
                 {
                   id: "c2",
@@ -1041,6 +1074,7 @@ test("DeleteCompaniesDialog calls onReload when closing with 0 companies deleted
                   revision: 1,
                   positions: 0,
                   applications: 0,
+                  unsupported: false,
                 },
               ],
               totals: {
@@ -1165,20 +1199,16 @@ test("re-checking preview on submit shows status text and keeps XÓA input readO
   }
 });
 
-test("intake starting during people step holds company step with finished-people text and one Tiếp tục xóa button", async () => {
+test("intake starting during company step holds people step with finished-company text and one Tiếp tục xóa button", async () => {
+  const c1 = "11111111-1111-4111-8111-111111111111";
   const c2 = "22222222-2222-4222-8222-222222222222";
-  let releaseC2;
-  let c2Started;
-  const waitC2 = new Promise((resolve) => {
-    c2Started = resolve;
+  let releaseCompany;
+  let companyStarted;
+  const waitCompany = new Promise((resolve) => {
+    companyStarted = resolve;
   });
   let releaseIntake;
-  let askedIntake;
-  // The CV is read before the first request, so that request comes a moment later.
-  const askedIntakeRequest = new Promise((resolve) => {
-    askedIntake = resolve;
-  });
-  const companyDeletes = [];
+  const erasures = [];
   const session = makeFakeSession(
     {
       GET: async () => ({ response: { ok: false, status: 404 } }),
@@ -1186,30 +1216,27 @@ test("intake starting during people step holds company step with finished-people
         if (apiPath === "/staff/v1/candidates") {
           return new Promise((resolve) => {
             releaseIntake = resolve;
-            askedIntake();
           });
         }
         if (apiPath === "/staff/v1/companies/delete-preview") {
           return { response: { ok: true, status: 200 }, data: makePreview() };
         }
-        if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
-          const id = options.params.path.candidate_id;
-          if (id === c2) {
-            c2Started();
-            await new Promise((resolve) => {
-              releaseC2 = resolve;
-            });
-          }
-          return {
-            response: { ok: true, status: 200 },
-            data: { candidate_id: id, requests: [], complete: true },
-          };
-        }
         if (apiPath === "/staff/v1/companies/{company_id}/delete") {
-          companyDeletes.push(options.params.path.company_id);
+          companyStarted();
+          await new Promise((resolve) => {
+            releaseCompany = resolve;
+          });
           return {
             response: { ok: true, status: 200 },
             data: { id: "comp-1", replayed: false },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
+          const id = options.params.path.candidate_id;
+          erasures.push(id);
+          return {
+            response: { ok: true, status: 200 },
+            data: { candidate_id: id, requests: [], complete: true },
           };
         }
         throw new Error(`Unexpected POST ${apiPath}`);
@@ -1233,7 +1260,7 @@ test("intake starting during people step holds company step with finished-people
     await view.flush();
     view.find((n) => n.type === "form").props.onSubmit({ preventDefault() {} });
 
-    await waitC2;
+    await waitCompany;
     queue = startIntake(
       session,
       {
@@ -1252,14 +1279,14 @@ test("intake starting during people step holds company step with finished-people
         ),
       ],
     );
-    releaseC2();
+    releaseCompany();
 
     await view.waitFor(
       () =>
         view
           .text()
           .includes(
-            "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty.",
+            "Đã xử lý hết công ty, chưa xóa ứng viên nào. Bấm Tiếp tục xóa để xóa ứng viên.",
           ) && view.text().includes(INTAKE_RUNNING_NOTICE),
     );
     const resumeButtons = view.findAll(
@@ -1267,9 +1294,8 @@ test("intake starting during people step holds company step with finished-people
     );
     assert.equal(resumeButtons.length, 1);
     assert.equal(resumeButtons[0].props.disabled, true);
-    assert.deepEqual(companyDeletes, []);
+    assert.deepEqual(erasures, []);
 
-    await askedIntakeRequest;
     queue.stop();
     releaseIntake({
       response: { ok: false, status: 422 },
@@ -1281,12 +1307,12 @@ test("intake starting during people step holds company step with finished-people
     findButton(view, "Tiếp tục xóa").props.onClick();
     await view.flush();
     await view.waitFor(() =>
-      view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
+      view.text().includes("Đã xóa vĩnh viễn 2 ứng viên."),
     );
-    assert.deepEqual(companyDeletes, ["comp-1"]);
+    assert.deepEqual(erasures, [c1, c2]);
   } finally {
     queue?.stop();
-    releaseC2?.();
+    releaseCompany?.();
     releaseIntake?.({
       response: { ok: false, status: 422 },
       error: { code: "CANDIDATE_INPUT_INVALID", message: "Dừng thử" },
@@ -1358,4 +1384,405 @@ test("DeleteCompaniesDialog focuses screen heading when opener is gone on close"
     globalThis.document.querySelector = prevQuery;
     view.unmount();
   }
+});
+
+test("DeleteCompaniesDialog blocks unsupported legacy companies, excludes them from counts, and sends only deleted companies in only_in_companies", async () => {
+  // 1. All selected companies unsupported -> shows name + reason, no XÓA input, no submit button.
+  {
+    const posts = [];
+    const session = makeFakeSession({
+      GET: async () => ({ response: { ok: false, status: 404 } }),
+      POST: async (apiPath) => {
+        posts.push(apiPath);
+        if (apiPath === "/staff/v1/companies/delete-preview") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              companies: [
+                {
+                  id: "comp-legacy",
+                  name: "Công ty Bản Cũ",
+                  revision: 1,
+                  positions: 1,
+                  applications: 2,
+                  unsupported: true,
+                },
+              ],
+              totals: {
+                positions: 0,
+                applications: 0,
+                screening_runs: 0,
+                assessments: 0,
+                ai_proposals: 0,
+                messages: 0,
+                people: 0,
+              },
+              leaving: [],
+            },
+          };
+        }
+        throw new Error(`Unexpected POST ${apiPath}`);
+      },
+    });
+    const view = mount(DeleteCompaniesDialog, {
+      session,
+      targets: [{ id: "comp-legacy", label: "Công ty Bản Cũ" }],
+      onClose: () => {},
+    });
+    try {
+      await view.waitFor(() =>
+        view.text().includes(UNSUPPORTED_COMPANY_REASON),
+      );
+      assert.ok(view.text().includes("Công ty Bản Cũ"));
+      assert.equal(
+        view.find((n) => n.type === "input"),
+        null,
+      );
+      assert.equal(findButton(view, "Xóa công ty"), null);
+      assert.deepEqual(posts, ["/staff/v1/companies/delete-preview"]);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Mixed batch [legacy, deletable]: deletes only deletable company; and when a batch [c1(409), c2(200)] runs with leaving checked, only_in_companies sends only ["comp-2"].
+  {
+    const c1 = "11111111-1111-4111-8111-111111111111";
+    const deletedCompanies = [];
+    const erasureBodies = [];
+    const session = makeFakeSession({
+      GET: async () => ({ response: { ok: false, status: 404 } }),
+      POST: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/companies/delete-preview") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              companies: [
+                {
+                  id: "comp-legacy",
+                  name: "Công ty Cũ",
+                  revision: 1,
+                  positions: 1,
+                  applications: 1,
+                  unsupported: true,
+                },
+                {
+                  id: "comp-1",
+                  name: "Công ty Giữ Lại",
+                  revision: 1,
+                  positions: 1,
+                  applications: 1,
+                  unsupported: false,
+                },
+                {
+                  id: "comp-2",
+                  name: "Công ty Xóa Được",
+                  revision: 1,
+                  positions: 1,
+                  applications: 1,
+                  unsupported: false,
+                },
+              ],
+              totals: {
+                positions: 2,
+                applications: 2,
+                screening_runs: 0,
+                assessments: 0,
+                ai_proposals: 0,
+                messages: 0,
+                people: 1,
+              },
+              leaving: [{ id: c1, revision: 1 }],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+          const id = options.params.path.company_id;
+          deletedCompanies.push(id);
+          if (id === "comp-1") {
+            return {
+              response: { ok: false, status: 409 },
+              error: {
+                code: "COMPANY_CONTENTS_CHANGED",
+                message: "Công ty vừa đổi.",
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: { id, replayed: false },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
+          erasureBodies.push(options.body);
+          return {
+            response: { ok: true, status: 200 },
+            data: { candidate_id: c1, requests: [], complete: true },
+          };
+        }
+        throw new Error(`Unexpected POST ${apiPath}`);
+      },
+    });
+    const view = mount(DeleteCompaniesDialog, {
+      session,
+      targets: [
+        { id: "comp-legacy", label: "Công ty Cũ" },
+        { id: "comp-1", label: "Công ty Giữ Lại" },
+        { id: "comp-2", label: "Công ty Xóa Được" },
+      ],
+      onClose: () => {},
+    });
+    try {
+      await view.waitFor(() => findButton(view, "Xóa 2 công ty") !== null);
+      assert.ok(view.text().includes("Công ty Cũ"));
+      assert.ok(view.text().includes(UNSUPPORTED_COMPANY_REASON));
+
+      view.find((n) => n.props.role === "checkbox").props.onClick();
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view.flush();
+
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+      );
+      assert.deepEqual(deletedCompanies, ["comp-1", "comp-2"]);
+      assert.deepEqual(erasureBodies, [
+        { expected_revision: 1, only_in_companies: ["comp-2"] },
+      ]);
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("DeleteCompaniesDialog uses fresh preview name for single company and handles missing companies accurately", async () => {
+  // 1. Single company renamed between list and preview -> description shows fresh name "Beta Keep".
+  {
+    const session = makeFakeSession({
+      GET: async () => ({ response: { ok: false, status: 404 } }),
+      POST: async () => ({
+        response: { ok: true, status: 200 },
+        data: makePreview({
+          companies: [
+            {
+              id: "comp-1",
+              name: "Beta Keep",
+              revision: 2,
+              positions: 0,
+              applications: 0,
+              unsupported: false,
+            },
+          ],
+          totals: {
+            positions: 0,
+            applications: 0,
+            screening_runs: 0,
+            assessments: 0,
+            ai_proposals: 0,
+            messages: 0,
+            people: 0,
+          },
+          leaving: [],
+        }),
+      }),
+    });
+    const view = mount(DeleteCompaniesDialog, {
+      session,
+      targets: [{ id: "comp-1", label: "Alpha Tech" }],
+      onClose: () => {},
+    });
+    try {
+      await view.waitFor(() => view.find((n) => n.type === "input") !== null);
+      assert.ok(view.text().includes("Beta Keep"));
+      assert.equal(view.text().includes("Alpha Tech"), false);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Single target already deleted (preview.companies: []) -> no XÓA form, 0 /delete POSTs, onClose gets missingIds and calls onReload.
+  {
+    const deleteCalls = [];
+    const closed = [];
+    let reloaded = 0;
+    const session = makeFakeSession({
+      GET: async () => ({ response: { ok: false, status: 404 } }),
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/companies/delete-preview") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              companies: [],
+              totals: {
+                positions: 0,
+                applications: 0,
+                screening_runs: 0,
+                assessments: 0,
+                ai_proposals: 0,
+                messages: 0,
+                people: 0,
+              },
+              leaving: [],
+            },
+          };
+        }
+        deleteCalls.push(apiPath);
+        return { response: { ok: true, status: 200 }, data: {} };
+      },
+    });
+    const view = mount(DeleteCompaniesDialog, {
+      session,
+      targets: [{ id: "comp-a", label: "Công ty A" }],
+      onClose: (ids, kept, missing) => {
+        closed.push({ ids, kept, missing });
+      },
+      onReload: () => {
+        reloaded += 1;
+      },
+    });
+    try {
+      await view.waitFor(() =>
+        view.text().includes("Công ty đã chọn không còn tồn tại."),
+      );
+      assert.equal(
+        view.find((n) => n.type === "input"),
+        null,
+      );
+      assert.equal(findButton(view, "Xóa công ty"), null);
+      assert.deepEqual(deleteCalls, []);
+
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      assert.deepEqual(closed, [{ ids: [], kept: [], missing: ["comp-a"] }]);
+      assert.equal(reloaded, 1);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 3. Targets [A, B, C] where preview returns [A, B] and both return 409 -> button says "Xóa 2 công ty", only 2 /delete POSTs, reports 0 deleted + 2 kept + missing C.
+  {
+    const deleteIds = [];
+    const closed = [];
+    let reloaded = 0;
+    const session = makeFakeSession({
+      GET: async () => ({ response: { ok: false, status: 404 } }),
+      POST: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/companies/delete-preview") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              companies: [
+                {
+                  id: "comp-a",
+                  name: "Công ty A",
+                  revision: 1,
+                  positions: 0,
+                  applications: 0,
+                  unsupported: false,
+                },
+                {
+                  id: "comp-b",
+                  name: "Công ty B",
+                  revision: 1,
+                  positions: 0,
+                  applications: 0,
+                  unsupported: false,
+                },
+              ],
+              totals: {
+                positions: 0,
+                applications: 0,
+                screening_runs: 0,
+                assessments: 0,
+                ai_proposals: 0,
+                messages: 0,
+                people: 0,
+              },
+              leaving: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/companies/{company_id}/delete") {
+          deleteIds.push(options.params.path.company_id);
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "COMPANY_CONTENTS_CHANGED",
+              message: "Công ty vừa thay đổi.",
+            },
+          };
+        }
+        throw new Error(`Unexpected POST ${apiPath}`);
+      },
+    });
+    const view = mount(DeleteCompaniesDialog, {
+      session,
+      targets: [
+        { id: "comp-a", label: "Công ty A" },
+        { id: "comp-b", label: "Công ty B" },
+        { id: "comp-c", label: "Công ty C" },
+      ],
+      onClose: (ids, kept, missing) => {
+        closed.push({ ids, kept, missing });
+      },
+      onReload: () => {
+        reloaded += 1;
+      },
+    });
+    try {
+      await view.waitFor(() => findButton(view, "Xóa 2 công ty") !== null);
+      assert.equal(findButton(view, "Xóa 3 công ty"), null);
+      assert.ok(view.text().includes("1 công ty đã chọn không còn tồn tại"));
+
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view.flush();
+
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn 0 công ty."),
+      );
+      assert.deepEqual(deleteIds, ["comp-a", "comp-b"]);
+      assert.ok(view.text().includes("2 công ty chưa xóa được:"));
+
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      assert.deepEqual(closed, [
+        { ids: [], kept: ["comp-a", "comp-b"], missing: ["comp-c"] },
+      ]);
+      assert.equal(reloaded, 1);
+    } finally {
+      view.unmount();
+    }
+  }
+});
+
+test("CompanyRepository.deletePreview passes LARGE_OPERATION_TIMEOUT_MS to session.client", async () => {
+  const seenOptions = [];
+  const fakeSession = {
+    client(options) {
+      seenOptions.push(options);
+      return {
+        POST: async () => ({
+          response: { ok: true, status: 200 },
+          data: makePreview(),
+        }),
+      };
+    },
+  };
+  const repo = new CompanyRepository(fakeSession);
+  await repo.deletePreview(["comp-1"], new AbortController().signal);
+  assert.equal(seenOptions.length, 1);
+  assert.equal(seenOptions[0]?.timeoutMs, LARGE_OPERATION_TIMEOUT_MS);
+  assert.equal(LARGE_OPERATION_TIMEOUT_MS, 130_000);
 });

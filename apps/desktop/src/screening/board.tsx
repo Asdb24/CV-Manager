@@ -12,21 +12,16 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
+import { candidateName } from "../applications/blind";
 import {
   BlindNotice,
   BlindToggle,
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
-import { authorityLost } from "../refresh";
 import { takeScreen } from "../screen-memory";
 import { CONSENT_WARNING_DAYS, consentLeft } from "../format";
 import { AiStatus } from "./ai-status";
-import {
-  formatBoardNotice,
-  type BoardNotice,
-  type NoticeSubject,
-} from "./board-notice";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
@@ -60,10 +55,40 @@ type State =
   | { kind: "ready"; board: ScreeningBoard }
   | { kind: "failed"; message: string; board: ScreeningBoard | null };
 
-type AccessState =
-  | { kind: "loading" }
-  | { kind: "ready"; canWrite: boolean }
-  | { kind: "failed" };
+type NoticeSubject = Pick<BoardRow, "application_id" | "candidate_name">;
+
+type BoardNotice =
+  | {
+      kind:
+        | "ai_started"
+        | "ai_queued"
+        | "read_started"
+        | "read_done"
+        | "read_unreadable";
+      subject: NoticeSubject;
+    }
+  | { kind: "text"; text: string };
+
+function formatBoardNotice(
+  notice: BoardNotice | null,
+  blindOn: boolean,
+): string {
+  if (!notice) return "";
+  if (notice.kind === "text") return notice.text;
+  const name = candidateName(notice.subject, blindOn, "ứng viên");
+  switch (notice.kind) {
+    case "ai_started":
+      return `Đang gửi yêu cầu AI cho hồ sơ của ${name}…`;
+    case "ai_queued":
+      return `Đã xếp hàng AI cho hồ sơ của ${name}.`;
+    case "read_started":
+      return `Đang đọc CV của ${name}…`;
+    case "read_done":
+      return `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`;
+    case "read_unreadable":
+      return `Không đọc được chữ trong CV của ${name}. Chọn Chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+  }
+}
 
 /** One run's board: staff-confirmed scores and AI estimates in separate sections. */
 export function ScreeningBoardPage({
@@ -95,8 +120,7 @@ export function ScreeningBoardPage({
   const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [access, setAccess] = useState<AccessState>({ kind: "loading" });
-  const accessFailedRef = useRef(false);
+  const [canWrite, setCanWrite] = useState<boolean | null>(null);
   const [source, setSource] = useState<ScreeningBoard | null>(null);
   const [confirmedOpen, setConfirmedOpen] = useState(true);
   const [confirmedLimit, setConfirmedLimit] = useState(GROUP_PAGE_SIZE);
@@ -148,10 +172,6 @@ export function ScreeningBoardPage({
         latest = board;
         setState({ kind: "ready", board });
         setNow(Date.now());
-        if (accessFailedRef.current) {
-          accessFailedRef.current = false;
-          setAccessAttempt((value) => value + 1);
-        }
       } catch (error) {
         lastLoadMs = Math.max(0, Date.now() - started);
         if (controller.signal.aborted) return;
@@ -185,30 +205,17 @@ export function ScreeningBoardPage({
   useEffect(() => {
     if (blocked) return;
     const controller = new AbortController();
-    accessFailedRef.current = false;
-    setAccess((previous) =>
-      previous.kind === "failed" ? { kind: "loading" } : previous,
-    );
     void readStaffAccess(session, controller.signal).then(
-      (result) => {
+      (access) => {
         if (controller.signal.aborted) return;
-        accessFailedRef.current = false;
-        setAccess({
-          kind: "ready",
-          canWrite:
-            staffAccessMatches(session, result) &&
-            result.permissions.includes("candidate.write"),
-        });
+        setCanWrite(
+          staffAccessMatches(session, access) &&
+            access.permissions.includes("candidate.write"),
+        );
       },
-      (error: unknown) => {
+      () => {
         if (controller.signal.aborted) return;
-        if (authorityLost(error) || !session.identity()) {
-          accessFailedRef.current = false;
-          setAccess({ kind: "ready", canWrite: false });
-        } else {
-          accessFailedRef.current = true;
-          setAccess({ kind: "failed" });
-        }
+        setCanWrite(false);
       },
     );
     return () => {
@@ -288,7 +295,7 @@ export function ScreeningBoardPage({
     };
   }, [session, sourceId, blocked]);
 
-  const writer = access.kind === "ready" && access.canWrite;
+  const writer = canWrite === true;
   const autoQueue = !!sourceId && writer && !blocked;
   const scope = useMemo(() => ({ all: autoQueue, asked }), [autoQueue, asked]);
   const sending = autoQueue || (asked.size > 0 && writer && !blocked);
@@ -520,26 +527,6 @@ export function ScreeningBoardPage({
             </Button>
           </div>
         </UiStateNotice>
-      )}
-
-      {state.kind === "ready" && access.kind === "failed" && (
-        <UiStateNotice
-          kind="error"
-          className="my-0"
-          title="Chưa xác minh được quyền thao tác. Kiểm tra kết nối rồi thử lại để mở các nút thao tác."
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setAccessAttempt((value) => value + 1);
-              }}
-            >
-              Thử lại
-            </Button>
-          }
-        />
       )}
 
       {queue && intake && (

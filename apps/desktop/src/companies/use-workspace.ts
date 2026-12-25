@@ -311,7 +311,6 @@ export function useCompanyWorkspace({
     setEditor(null);
     setFormError(null);
     setConflict(null);
-    header.current?.focus();
   }
 
   function matchesAction(operation: Pending, kind: CompanyActionKind) {

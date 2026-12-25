@@ -74,9 +74,7 @@ export type IntakeState = "waiting" | "running" | "failed" | "done";
 
 /** Refusals that retrying the same row cannot fix; staff must act outside the queue. */
 const FINAL_CODES = new Set([
-  "INTAKE_FILE_UNREADABLE",
   "PDF_EXTRACTION_UNREADABLE",
-  "PDF_UPLOAD_MISMATCH",
   "SCREENING_CV_REPLACED",
   "SCREENING_CANDIDATE_CORRECTED",
   "SCREENING_PDF_LIST_TOO_LONG",
@@ -140,10 +138,6 @@ export interface IntakePorts {
   aiReads(applicationId: string, documentId: string): Promise<boolean>;
   /** The candidate's current revision, after a storage step was refused as stale. */
   reloadCandidate(candidateId: string): Promise<CandidateRef>;
-  /** Read the row's PDF once, before any record is made for it, and keep it for `upload`. */
-  prepareFile(file: File): Promise<void>;
-  /** Let go of the PDF kept by `prepareFile`. */
-  releaseFile(): void;
   sleep(ms: number): Promise<void>;
   now(): number;
   newKey(): string;
@@ -210,10 +204,7 @@ export function personEditable(row: IntakeRow): boolean {
   return (
     row.step === "candidate" &&
     !row.running &&
-    (row.failure === null ||
-      (row.failure.refused &&
-        !refusesFile(row.failure.code) &&
-        !FINAL_CODES.has(row.failure.code)))
+    (row.failure === null || row.failure.refused)
   );
 }
 
@@ -434,31 +425,13 @@ export async function advance(
       return { ...row, step: "upload" };
     case "upload":
       return onCurrentRevision(row, ports, async (candidate) => {
-        try {
-          const documentId = await untilFree(
-            ports,
-            ["PDF_UPLOAD_BUSY"],
-            () => ports.upload(candidate, row.file, row.keys.upload),
-            intakeTiming.uploadBusyTries,
-          );
-          return { ...row, documentId, step: "extract", uploadKeyFresh: false };
-        } catch (error) {
-          if (
-            error instanceof IntakeError &&
-            error.code === "STORAGE_UNAVAILABLE" &&
-            error.refused &&
-            !row.uploadKeyFresh
-          ) {
-            return {
-              ...row,
-              step: "upload",
-              documentId: null,
-              keys: { ...row.keys, upload: ports.newKey() },
-              uploadKeyFresh: true,
-            };
-          }
-          throw error;
-        }
+        const documentId = await untilFree(
+          ports,
+          ["PDF_UPLOAD_BUSY"],
+          () => ports.upload(candidate, row.file, row.keys.upload),
+          intakeTiming.uploadBusyTries,
+        );
+        return { ...row, documentId, step: "extract", uploadKeyFresh: false };
       });
     case "extract":
       return onCurrentRevision(row, ports, (candidate) =>
@@ -505,57 +478,41 @@ export async function runRow(
     parkedUntil: null,
   };
   update(current);
-  let prepared = false;
-  try {
-    while (current.step !== "done") {
-      if (stopped()) {
-        current = {
-          ...current,
-          running: false,
-          failure: stoppedFailure,
-          uploadKeyFresh: false,
-        };
-        update(current);
-        return current;
-      }
-      try {
-        if (!prepared && current.documentId === null) {
-          await ports.prepareFile(current.file);
-          prepared = true;
-        }
-        current = { ...(await advance(current, ports)), running: true };
-      } catch (error) {
-        current =
-          error instanceof IntakeError &&
-          error.code === "AI_BUSY" &&
-          current.aiBusyCount + 1 < intakeTiming.aiBusyTries
-            ? {
-                ...current,
-                running: false,
-                parkedUntil: ports.now() + intakeTiming.aiBusyRetryMs,
-                aiBusyCount: current.aiBusyCount + 1,
-                uploadKeyFresh: false,
-              }
-            : {
-                ...current,
-                running: false,
-                failure:
-                  error instanceof IntakeError && error.code === "AI_BUSY"
-                    ? aiStillBusy
-                    : intakeFailure(error),
-                uploadKeyFresh: false,
-              };
-        update(current);
-        return current;
-      }
+  while (current.step !== "done") {
+    if (stopped()) {
+      current = { ...current, running: false, failure: stoppedFailure };
       update(current);
+      return current;
     }
-    current = { ...current, running: false };
+    try {
+      current = { ...(await advance(current, ports)), running: true };
+    } catch (error) {
+      current =
+        error instanceof IntakeError &&
+        error.code === "AI_BUSY" &&
+        current.aiBusyCount + 1 < intakeTiming.aiBusyTries
+          ? {
+              ...current,
+              running: false,
+              parkedUntil: ports.now() + intakeTiming.aiBusyRetryMs,
+              aiBusyCount: current.aiBusyCount + 1,
+            }
+          : {
+              ...current,
+              running: false,
+              failure:
+                error instanceof IntakeError && error.code === "AI_BUSY"
+                  ? aiStillBusy
+                  : intakeFailure(error),
+            };
+      update(current);
+      return current;
+    }
     update(current);
-    return current;
-  } finally {
-    ports.releaseFile();
   }
+  current = { ...current, running: false };
+  update(current);
+  return current;
 }
 
 export type QueueSnapshot = Readonly<{
@@ -624,16 +581,7 @@ export class IntakeQueue {
         if (!next) {
           const due = waiting.map((row) => row.parkedUntil ?? now);
           if (due.length === 0) break;
-          try {
-            await this.#ports.sleep(Math.max(Math.min(...due) - now, 0));
-          } catch (error) {
-            if (
-              this.stopping() ||
-              (error instanceof DOMException && error.name === "AbortError")
-            )
-              break;
-            throw error;
-          }
+          await this.#ports.sleep(Math.max(Math.min(...due) - now, 0));
           continue;
         }
         await runRow(

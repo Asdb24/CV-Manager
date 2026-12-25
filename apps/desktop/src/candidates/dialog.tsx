@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
+import { restoreDialogFocus } from "../focus";
 
 export function CandidateDialog({
   title,
@@ -21,9 +22,10 @@ export function CandidateDialog({
   pending?: boolean | undefined;
   size?: "default" | "wide" | undefined;
 }) {
-  const opener = useRef(
+  const opener = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialog = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -32,6 +34,7 @@ export function CandidateDialog({
       }}
     >
       <DialogContent
+        ref={dialog}
         data-cv-screen=""
         showCloseButton={false}
         className={cn(
@@ -48,13 +51,7 @@ export function CandidateDialog({
           event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          if (
-            opener.current instanceof HTMLElement &&
-            opener.current.isConnected
-          ) {
-            event.preventDefault();
-            opener.current.focus();
-          }
+          restoreDialogFocus(event, opener.current, dialog.current);
         }}
       >
         <DialogHeader className="pr-0">

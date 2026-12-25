@@ -4149,70 +4149,6 @@ test("missing source and ticks produce field errors, mark checkboxes invalid, an
   );
   assert.equal(onlyTicks.message, "Đánh dấu ô này nếu ứng viên đã đồng ý.");
 
-  // Batch consent rejects past expiry, > 7 days, and expiry later than any chosen policy.
-  const now = Date.parse("2026-12-25T10:00:00+07:00");
-  const DAY_MS = 24 * 60 * 60 * 1000;
-  const readyBatchDraft = {
-    ...emptyDraft,
-    source_kind: "candidate_provided",
-    source_description: "Ứng viên tự gửi CV.",
-    consent_confirmed: true,
-    synthetic: true,
-  };
-  for (const [label, draftCase, metaCase] of [
-    [
-      "past expiry",
-      {
-        ...readyBatchDraft,
-        consent_expires_at: new Date(now - 60_000).toISOString(),
-      },
-      metadata,
-    ],
-    [
-      "beyond 7 days",
-      {
-        ...readyBatchDraft,
-        consent_expires_at: new Date(now + 10 * DAY_MS).toISOString(),
-      },
-      metadata,
-    ],
-    [
-      "later than chosen policy expires_at",
-      {
-        ...readyBatchDraft,
-        consent_expires_at: new Date(now + 4 * DAY_MS).toISOString(),
-      },
-      {
-        ...metadata,
-        policies: metadata.policies.map((item) =>
-          item.kind === "retention"
-            ? { ...item, expires_at: new Date(now + 2 * DAY_MS).toISOString() }
-            : item,
-        ),
-      },
-    ],
-  ]) {
-    const result = batchCandidateConsent(draftCase, metaCase, true, now);
-    assert.equal(result.ok, false, `${label} must fail`);
-    assert.equal(result.failure.field, "consent_expires_at", label);
-    assert.equal(
-      result.failure.errors?.[0]?.field,
-      "consent_expires_at",
-      label,
-    );
-    assert.equal(result.failure.errors?.[0]?.code, "VALUE_INVALID", label);
-  }
-  const validConsent = batchCandidateConsent(
-    {
-      ...readyBatchDraft,
-      consent_expires_at: new Date(now + 3 * DAY_MS).toISOString(),
-    },
-    metadata,
-    true,
-    now,
-  );
-  assert.equal(validConsent.ok, true);
-
   // CandidateForm renders errors next to checkboxes with aria-invalid/describedby and focuses first error.
   const formProps = {
     draft: {
@@ -6211,6 +6147,45 @@ test("renewal end follows the policy and the pins", () => {
     ),
     null,
   );
+
+  // Near policy ceiling (< 5 min left): suggestion is empty rather than <= current expiry.
+  const nearMaxRecord = {
+    ...baseRecord,
+    consent_expires_at: new Date(sevenDaysLater - 2 * MINUTE_MS).toISOString(),
+  };
+  assert.equal(suggestedRenewalEnd(nearMaxRecord, now), "");
+
+  // Near policy pin ceiling (< 5 min left): suggestion is empty.
+  const nearPinRecord = {
+    ...pinnedRecord,
+    consent_expires_at: new Date(
+      Date.parse(twoDaysPin) - 2 * MINUTE_MS,
+    ).toISOString(),
+  };
+  assert.equal(suggestedRenewalEnd(nearPinRecord, now), "");
+
+  // Already renewed to the suggested minute: reopening in the same minute suggests empty.
+  const alreadySuggestedRecord = {
+    ...baseRecord,
+    consent_expires_at: suggested,
+  };
+  assert.equal(suggestedRenewalEnd(alreadySuggestedRecord, now), "");
+  assert.equal(suggestedRenewalEnd(alreadySuggestedRecord, now + 30_000), "");
+
+  // Invariant: whenever a renewal end is suggested, renewalEndProblem accepts it.
+  for (const candidate of [
+    baseRecord,
+    pinnedRecord,
+    noMaxRecord,
+    nearMaxRecord,
+    nearPinRecord,
+    alreadySuggestedRecord,
+  ]) {
+    const pick = suggestedRenewalEnd(candidate, now);
+    if (pick !== "") {
+      assert.equal(renewalEndProblem(candidate, pick, now), null);
+    }
+  }
 });
 
 test("buildCandidateCommand renews", () => {

@@ -684,28 +684,17 @@ export function shownRows<T extends Readonly<{ needsStaff: boolean }>>(
   return result;
 }
 
-/** Next page limit for a group using `shownRows`, ensuring "Hiện thêm" reveals a full page. */
+/** Next page limit for a group using `shownRows`, ensuring "Hiện thêm" always reveals hidden rows. */
 export function nextShownLimit(
   items: readonly Readonly<{ needsStaff: boolean }>[],
   limit: number,
 ): number {
-  const start = Math.max(limit, 0);
-  if (start >= items.length) return start;
-  let remainingStaff = 0;
-  for (let index = start; index < items.length; index += 1) {
-    if (items[index]?.needsStaff) remainingStaff += 1;
-  }
-  let shown = start + Math.min(GROUP_PAGE_SIZE, remainingStaff);
-  const target = Math.min(items.length, shown + GROUP_PAGE_SIZE);
-  let next = start;
-  while (next < items.length && shown < target) {
-    if (items[next]?.needsStaff) {
-      remainingStaff -= 1;
-      if (remainingStaff >= GROUP_PAGE_SIZE) shown += 1;
-    } else {
-      shown += 1;
-    }
-    next += 1;
+  const next = limit + GROUP_PAGE_SIZE;
+  const shown = new Set(shownRows(items, limit));
+  const firstHiddenIndex = items.findIndex((item) => !shown.has(item));
+  const firstHidden = items[firstHiddenIndex];
+  if (firstHiddenIndex === next && firstHidden && !firstHidden.needsStaff) {
+    return next + GROUP_PAGE_SIZE;
   }
   return next;
 }

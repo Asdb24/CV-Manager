@@ -38,6 +38,8 @@ from cv_api.integrity import IntegrityError
 logger = logging.getLogger(__name__)
 
 DUE_LIMIT = 200
+# Maximum ids accepted per cv.erasure_status_v1 call (0058_candidate_erasure.sql).
+STATUS_BATCH = 100
 # Final request states: files deleted and checked (verified), or none to delete
 # (database_purged).
 DONE = frozenset({"verified", "database_purged"})
@@ -155,11 +157,14 @@ class Erasure:
         # Committed: from here on the answer is a receipt, whatever fails.
         try:
             self.maintain(proof)
+            states: list[ErasureRequestState] = []
             with self.transaction(proof) as tx:
-                states = [
-                    ErasureRequestState.model_validate(state)
-                    for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (requests,))
-                ]
+                for start in range(0, len(requests), STATUS_BATCH):
+                    batch = requests[start : start + STATUS_BATCH]
+                    states.extend(
+                        ErasureRequestState.model_validate(state)
+                        for state in self.value(tx, "SELECT cv.erasure_status_v1(%s)", (batch,))
+                    )
         except Exception as error:
             # Also a lost session or a database that went away: the erasure itself stands.
             logger.warning("ERASURE_STATUS_UNREAD error=%s", type(error).__name__)

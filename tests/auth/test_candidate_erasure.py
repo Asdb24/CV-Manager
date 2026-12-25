@@ -361,3 +361,46 @@ def test_function_privileges(recruitment: Recruitment) -> None:
         assert runtime_ok == (name not in {"erasure_authority_v1", "candidate_erase_v1"}), name
         if name != "erasure_authority_v1":
             assert "staff_require_v2('staff.manage')" in body, name
+
+
+def test_erasure_with_more_than_100_edits_reports_complete(recruitment: Recruitment) -> None:
+    r = recruitment
+    person = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Ứng viên Nhiều Hiệu Chỉnh (hư cấu)",
+        email=f"many-edits-{uuid4().hex[:8]}@example.invalid",
+    )
+    candidate = str(person["id"])
+    pins = {pin["kind"]: pin["id"] for pin in person["policy_pins"]}
+    for revision in range(1, 101):
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate}",
+                headers=r.recruiter.headers(),
+                json={
+                    "display_name": f"Ứng viên Nhiều Hiệu Chỉnh {revision} (hư cấu)",
+                    "email": person["email"],
+                    "phone": None,
+                    "source_kind": person["source_kind"],
+                    "source_description": person["source_description"],
+                    "source_policy_id": pins["source"],
+                    "consent_policy_id": pins["consent"],
+                    "retention_policy_id": pins["retention"],
+                    "erasure_policy_id": pins["erasure"],
+                    "resource_policy_id": pins["resource"],
+                    "consent_expires_at": person["consent_expires_at"],
+                    "consent_confirmed": True,
+                    "synthetic": True,
+                    "expected_revision": revision,
+                    "correction_reason": f"Hiệu chỉnh lần {revision} (hư cấu)",
+                },
+            )
+        )
+    assert len(scopes_of(r, candidate)) == 101
+    receipt = checked(erase(r, candidate, expected_revision=101))
+    assert receipt["complete"] is True
+    assert len(receipt["requests"]) == 101
+    assert {state["status"] for state in receipt["requests"]} == {"database_purged"}
+    assert footprint(r, candidate)["scopes"] == 0
+    assert due(r)["files_pending"] == 0

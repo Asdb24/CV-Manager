@@ -10,7 +10,8 @@ SET ROLE cv_guard;
 
 DROP FUNCTION cv.candidate_only_in_companies_v1(uuid,uuid[]),
  cv.company_delete_v2(uuid,integer,integer,integer,uuid),
- cv.company_delete_preview_v1(uuid[]);
+ cv.company_delete_preview_v1(uuid[]),
+ cv.company_purge_unsupported_positions_v1(uuid,uuid[]);
 
 CREATE FUNCTION cv.company_delete_v1(target uuid,expected integer,key uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$

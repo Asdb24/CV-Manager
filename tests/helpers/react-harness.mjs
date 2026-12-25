@@ -48,6 +48,11 @@ class HostNode {
   setAttribute(name, value) {
     this.attributes = { ...this.attributes, [name]: String(value) };
   }
+  contains(node) {
+    return (
+      node === this || this.children.some((child) => child?.contains?.(node))
+    );
+  }
   /** The first host inside this one that `pred` accepts. */
   find(pred) {
     return collectHosts(this.children, pred)[0] ?? null;

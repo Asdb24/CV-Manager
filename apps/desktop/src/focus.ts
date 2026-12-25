@@ -33,3 +33,32 @@ export function focusScreenHeading(): void {
     document.querySelector<HTMLElement>("h1")
   )?.focus();
 }
+
+/**
+ * Restores keyboard focus when a dialog closes: back to its opener while it is
+ * connected and enabled, otherwise to the screen heading when focus would be lost.
+ */
+export function restoreDialogFocus(
+  event: { preventDefault: () => void },
+  opener: Element | null,
+  dialog: Element | null = null,
+): void {
+  event.preventDefault();
+  if (typeof document === "undefined") return;
+  if (
+    opener instanceof HTMLElement &&
+    opener.isConnected &&
+    opener !== document.body &&
+    !opener.matches(":disabled")
+  ) {
+    opener.focus();
+    if (document.activeElement === opener) return;
+  }
+  if (
+    focusLost(document.activeElement, document.body) ||
+    document.activeElement === opener ||
+    dialog?.contains(document.activeElement)
+  ) {
+    focusScreenHeading();
+  }
+}

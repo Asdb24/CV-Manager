@@ -61,7 +61,9 @@ export function suggestedRenewalEnd(
   if (latest === null) return "";
   const target = latest - CLOCK_SKEW_BUFFER_MS;
   const floored = Math.floor(target / 60_000) * 60_000;
-  if (floored <= now) return "";
+  const current = Date.parse(record.consent_expires_at);
+  const floor = Number.isFinite(current) ? Math.max(now, current) : now;
+  if (floored <= floor) return "";
   const local = localDateTimeOf(new Date(floored).toISOString());
   return local ? zonedTimestampOf(local) : "";
 }

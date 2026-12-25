@@ -29,20 +29,12 @@ const { CandidateRequestError } = loadTsxModule(
 const { candidateCommands } = loadTsxModule(
   "apps/desktop/src/candidates/commands.ts",
 );
-const { PdfUploads, usePdfUploads } = loadTsxModule(
-  "apps/desktop/src/documents/uploads.tsx",
-);
+const { PdfUploads } = loadTsxModule("apps/desktop/src/documents/uploads.tsx");
 const { RescoreAction } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
 const { IntakeDialog } = loadTsxModule(
   "apps/desktop/src/screening/intake-dialog.tsx",
-);
-const { intakePorts, previewDraftRow } = loadTsxModule(
-  "apps/desktop/src/screening/client.ts",
-);
-const { IntakeError } = loadTsxModule(
-  "apps/desktop/src/screening/orchestrator.ts",
 );
 const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
@@ -2039,6 +2031,435 @@ test("a consent renewal keeps its Idempotency-Key and body when retried after 50
   }
 });
 
+test("CandidateWorkspace resumes observing an in-flight or settled renewal after remount or temporary blocked state", async () => {
+  function setupRenewScenario(renewImpl) {
+    const { session, identity } = makeSession("http://127.0.0.1:1");
+    session.client = () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity,
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { max_bytes: 10_000_000, queue_size: 10 },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (apiPath === "/staff/v1/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [],
+              next_after: null,
+              limit: 25,
+              constraints: {
+                max_page_size: 100,
+                page_size: 25,
+                reason_characters: 500,
+              },
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const metadata = {
+      next_after: null,
+      source_kinds: ["candidate_provided"],
+      constraints: {
+        version: "v1",
+        name_characters: 120,
+        email_characters: 160,
+        phone_characters: 40,
+        source_characters: 500,
+        reason_characters: 500,
+        search_characters: 120,
+        page_size: 20,
+        max_page_size: 50,
+        duplicate_limit: 10,
+      },
+      policies: [],
+      limit: 10,
+      actual_erasure: "later_owner_required",
+    };
+    const state = {
+      current: {
+        id: "cand-reattach",
+        scope_id: "scope-1",
+        privacy_epoch: "epoch-1",
+        revision: 2,
+        display_name: "Trần Thị Quay Lại",
+        email: "quaylai@example.com",
+        phone: "0901234567",
+        source_kind: "candidate_provided",
+        source_description: "Ứng viên tự gửi CV.",
+        consent_status: "active",
+        consent_expires_at: new Date(
+          Date.now() + 2 * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+        consent_max_seconds: 604800,
+        archived_at: null,
+        policy_pins: [
+          {
+            id: "pol-source",
+            kind: "source",
+            version: "v1",
+            owner_role: "agency-admin",
+            expires_at: "2099-01-01T00:00:00+07:00",
+          },
+        ],
+        eligibility: {
+          can_edit: true,
+          can_archive: true,
+          can_restore: false,
+          can_withdraw: true,
+          can_renew: true,
+          can_request_erasure: false,
+        },
+        score: null,
+      },
+    };
+    const renewCalls = [];
+    const client = {
+      metadata: async () => metadata,
+      list: async () => ({
+        constraints: metadata.constraints,
+        items: [state.current],
+        next_after: null,
+        limit: 10,
+      }),
+      get: async () => state.current,
+      history: async () => ({
+        items: [],
+        next_after_revision: null,
+        limit: 10,
+      }),
+      duplicates: async () => ({
+        items: [],
+        limit: 10,
+        automatic_merge: false,
+      }),
+      create: async () => {
+        throw new Error("unexpected");
+      },
+      edit: async () => {
+        throw new Error("unexpected");
+      },
+      archive: async () => {
+        throw new Error("unexpected");
+      },
+      restore: async () => {
+        throw new Error("unexpected");
+      },
+      withdraw: async () => {
+        throw new Error("unexpected");
+      },
+      renew: async (id, body, key) => {
+        renewCalls.push({ id, body: structuredClone(body), key });
+        return renewImpl(state, renewCalls.length, body);
+      },
+    };
+    const access = {
+      session,
+      recheck: async () => true,
+      snapshot: () =>
+        Object.freeze({
+          state: "active",
+          message: "",
+          pending: false,
+          identity,
+        }),
+      subscribe: () => () => {},
+    };
+    return { session, client, access, state, renewCalls };
+  }
+
+  function findIn(node, pred) {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  async function submitRenewalForm(view) {
+    await view.waitFor(() => {
+      const btn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+      );
+      return btn !== null && !btn.props.disabled;
+    });
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() => view.find((n) => n.props?.role === "dialog"));
+    const dialog = view.find((n) => n.props?.role === "dialog");
+    findIn(
+      dialog,
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+    ).props.onChange({
+      target: { value: "Ứng viên đồng ý qua email" },
+    });
+    await view.flush();
+    findIn(
+      dialog,
+      (n) => n.props?.["data-field"] === "consent_confirmed",
+    ).props.onClick();
+    await view.flush();
+    findIn(
+      dialog,
+      (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+    ).props.onSubmit({ preventDefault() {} });
+    await view.flush();
+  }
+
+  // (1) Unmount + remount while renew POST is in-flight -> resolving 200 OK clears banner and unlocks buttons.
+  {
+    const deferred = createDeferred();
+    const { session, client, access, state, renewCalls } = setupRenewScenario(
+      async (s, _attempt, body) => {
+        await deferred.promise;
+        s.current = {
+          ...s.current,
+          revision: 3,
+          consent_expires_at: body.consent_expires_at,
+        };
+        return { candidate: s.current, replayed: false };
+      },
+    );
+    const renderWorkspace = (blocked) =>
+      h(
+        PdfUploads,
+        { session, progressIntervalMs: 1000 },
+        h(CandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: state.current.id,
+          onSelect() {},
+          blocked,
+        }),
+      );
+
+    const firstView = mount(({ blocked }) => renderWorkspace(blocked), {
+      blocked: false,
+    });
+    let secondView = null;
+    try {
+      await submitRenewalForm(firstView);
+      assert.equal(renewCalls.length, 1);
+
+      // Leave screen and return while POST is still pending.
+      firstView.unmount();
+      secondView = mount(({ blocked }) => renderWorkspace(blocked), {
+        blocked: false,
+      });
+      await secondView.waitFor(() =>
+        secondView.text().includes("Đang chờ kết quả lưu"),
+      );
+
+      deferred.resolve();
+      await secondView.flush();
+      await secondView.waitFor(
+        () =>
+          !secondView.text().includes("Chưa biết đã lưu được chưa") &&
+          secondView.text().includes("Đã gia hạn đồng ý đến"),
+      );
+      await secondView.waitFor(
+        () =>
+          secondView.find(
+            (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+          )?.props.disabled === false,
+      );
+      assert.equal(renewCalls.length, 1);
+    } finally {
+      deferred.resolve();
+      candidateCommands.purge(session);
+      firstView.unmount();
+      secondView?.unmount();
+      session.clear();
+    }
+  }
+
+  // (1b) Temporary blocked=true -> false while POST resolves 200 OK clears banner and unlocks buttons.
+  {
+    const deferred = createDeferred();
+    const { session, client, access, state, renewCalls } = setupRenewScenario(
+      async (s, _attempt, body) => {
+        await deferred.promise;
+        s.current = {
+          ...s.current,
+          revision: 3,
+          consent_expires_at: body.consent_expires_at,
+        };
+        return { candidate: s.current, replayed: false };
+      },
+    );
+    const view = mount(
+      ({ blocked }) =>
+        h(
+          PdfUploads,
+          { session, progressIntervalMs: 1000 },
+          h(CandidateWorkspace, {
+            session,
+            client,
+            access,
+            selectedId: state.current.id,
+            onSelect() {},
+            blocked,
+          }),
+        ),
+      { blocked: false },
+    );
+    try {
+      await submitRenewalForm(view);
+      assert.equal(renewCalls.length, 1);
+
+      view.rerender({ blocked: true });
+      await view.flush();
+      deferred.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      view.rerender({ blocked: false });
+      await view.flush();
+      await view.waitFor(
+        () =>
+          !view.text().includes("Chưa biết đã lưu được chưa") &&
+          view.text().includes("Đã gia hạn đồng ý đến"),
+      );
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+          )?.props.disabled === false,
+      );
+      assert.equal(renewCalls.length, 1);
+    } finally {
+      deferred.resolve();
+      candidateCommands.purge(session);
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // (2) 503 arrives while unmounted, and also while blocked -> on return, 1 click on "Kiểm tra lại" sends 2nd POST with same key.
+  for (const mode of ["unmount", "blocked"]) {
+    const firstReply = createDeferred();
+    const { session, client, access, state, renewCalls } = setupRenewScenario(
+      async (s, attempt, body) => {
+        if (attempt === 1) {
+          await firstReply.promise;
+          throw new CandidateRequestError(503, {
+            code: "DATABASE_UNAVAILABLE",
+            message:
+              "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+            field: null,
+            action: "retry_same_command",
+            errors: [],
+          });
+        }
+        s.current = {
+          ...s.current,
+          revision: 3,
+          consent_expires_at: body.consent_expires_at,
+        };
+        return { candidate: s.current, replayed: false };
+      },
+    );
+    const renderWorkspace = ({ blocked }) =>
+      h(
+        PdfUploads,
+        { session, progressIntervalMs: 1000 },
+        h(CandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: state.current.id,
+          onSelect() {},
+          blocked,
+        }),
+      );
+
+    let view = mount(renderWorkspace, { blocked: false });
+    try {
+      await submitRenewalForm(view);
+      assert.equal(renewCalls.length, 1);
+
+      if (mode === "unmount") {
+        view.unmount();
+      } else {
+        view.rerender({ blocked: true });
+        await view.flush();
+      }
+
+      // 503 settles while away/blocked.
+      firstReply.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(candidateCommands.current(session)?.active, false, mode);
+
+      if (mode === "unmount") {
+        view = mount(renderWorkspace, { blocked: false });
+      } else {
+        view.rerender({ blocked: false });
+      }
+      await view.flush();
+
+      await view.waitFor(() => {
+        const btn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+        );
+        return (
+          btn !== null &&
+          !btn.props.disabled &&
+          view
+            .text()
+            .includes(
+              "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+            )
+        );
+      });
+      assert.equal(renewCalls.length, 1);
+
+      // Single click on "Kiểm tra lại" immediately issues the 2nd renew request with the same Idempotency-Key.
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Kiểm tra lại")
+        .props.onClick();
+      await view.flush();
+
+      await view.waitFor(
+        () =>
+          !view.text().includes("Chưa biết đã lưu được chưa") &&
+          view.text().includes("Đã gia hạn đồng ý đến"),
+      );
+      assert.equal(renewCalls.length, 2, mode);
+      assert.equal(renewCalls[1].key, renewCalls[0].key, mode);
+      assert.deepEqual(renewCalls[1].body, renewCalls[0].body, mode);
+    } finally {
+      firstReply.resolve();
+      candidateCommands.purge(session);
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
 test("D5: an uncertain stage move started in StageControl resumes in ApplicationsWorkspace with the same Idempotency-Key", async () => {
   const stagePosts = [];
   let appRecord = {
@@ -2212,354 +2633,6 @@ test("D5: an uncertain stage move started in StageControl resumes in Application
         applicationCommands.purge(session);
         stageView.unmount();
         wsView?.unmount();
-        session.clear();
-      }
-    },
-  );
-});
-
-test("UploadQueue rotates expired reservation key once on 409 STORAGE_UNAVAILABLE, reuses saved PDF, and avoids looping", async () => {
-  const bytes = new TextEncoder().encode("%PDF-1.4\n%upload-retry\n");
-  const hashBuf = await crypto.subtle.digest("SHA-256", bytes);
-  const digest = Array.from(new Uint8Array(hashBuf), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  const makePdfRecord = (id) => ({
-    id,
-    document_id: id,
-    revision: 1,
-    state: "finalized",
-    byte_count: bytes.byteLength,
-    content_digest: digest,
-    integrity_verified_at: "2026-12-20T09:00:00Z",
-    security_state: "not_required",
-    parser_state: "pending",
-    removed_at: null,
-    invalidated_at: null,
-    file_name: "retry.pdf",
-    page_count: 1,
-    version_number: 1,
-  });
-
-  async function runScenario(mode) {
-    const uploadKeys = [];
-    let putCalls = 0;
-    await withHttpServer(
-      async (req, res) => {
-        res.setHeader("Content-Type", "application/json");
-        if (req.method === "POST" && req.url.includes("/pdfs/uploads")) {
-          const key = req.headers["idempotency-key"];
-          await readJson(req);
-          uploadKeys.push(key);
-          if (uploadKeys.length === 1) {
-            res.end("{}");
-            return;
-          }
-          if (mode === "loop" || key === uploadKeys[0]) {
-            res.statusCode = 409;
-            res.end(
-              JSON.stringify({
-                code: "STORAGE_UNAVAILABLE",
-                message: "Đặt chỗ tải lên đã hết hạn.",
-              }),
-            );
-            return;
-          }
-          res.end("{}");
-          return;
-        }
-        if (req.method === "PUT" && req.url.includes("/bytes")) {
-          for await (const _chunk of req) {
-            // Drain upload bytes before answering.
-          }
-          putCalls += 1;
-          if (putCalls === 1) {
-            res.statusCode = 503;
-            res.end(
-              JSON.stringify({
-                code: "PDF_UPLOAD_INTERRUPTED",
-                message: "Gián đoạn khi gửi tệp.",
-              }),
-            );
-            return;
-          }
-          res.end(JSON.stringify(makePdfRecord("doc-rotated")));
-          return;
-        }
-        if (req.method === "GET" && req.url.includes("/progress")) {
-          res.end(JSON.stringify({ received_bytes: 0 }));
-          return;
-        }
-        if (req.method === "GET" && req.url.includes("/pdfs?")) {
-          res.end(
-            JSON.stringify({
-              items: mode === "reuse" ? [makePdfRecord("doc-saved")] : [],
-              next_after: null,
-            }),
-          );
-          return;
-        }
-        if (req.method === "GET" && req.url === "/staff/v1/candidates/cand-1") {
-          res.end(
-            JSON.stringify({
-              id: "cand-1",
-              revision: 1,
-              scope_id: "scope-1",
-            }),
-          );
-          return;
-        }
-        if (req.method === "POST" && req.url.includes("/extraction")) {
-          res.end(JSON.stringify({ state: "complete" }));
-          return;
-        }
-        res.statusCode = 404;
-        res.end("{}");
-      },
-      async (origin) => {
-        const { session } = makeSession(origin);
-        let queueRef = null;
-        function Probe() {
-          queueRef = usePdfUploads();
-          const items = HarnessReact.useSyncExternalStore(
-            queueRef.subscribe,
-            queueRef.snapshot,
-            queueRef.snapshot,
-          );
-          return h("div", null, items.map((item) => item.phase).join(","));
-        }
-        const view = mount(
-          () => h(PdfUploads, { session, progressIntervalMs: 5000 }, h(Probe)),
-          {},
-        );
-        try {
-          const pdf = new File([bytes], "retry.pdf", {
-            type: "application/pdf",
-          });
-          queueRef.add({ candidate_id: "cand-1", revision: 1 }, [pdf], 1e6, 5);
-          await view.waitFor(
-            () => queueRef.snapshot()[0]?.phase === "failed",
-            5000,
-          );
-          const id = queueRef.snapshot()[0].id;
-          queueRef.retry(id);
-          await view.flush();
-          if (mode === "loop") {
-            await view.waitFor(
-              () =>
-                uploadKeys.length === 3 &&
-                queueRef.snapshot()[0]?.phase === "failed",
-              5000,
-            );
-          } else {
-            await view.waitFor(
-              () => queueRef.snapshot()[0]?.phase === "complete",
-              5000,
-            );
-          }
-          if (mode === "rotate") {
-            assert.equal(uploadKeys.length, 3);
-            assert.equal(uploadKeys[0], uploadKeys[1]);
-            assert.notEqual(uploadKeys[2], uploadKeys[1]);
-            assert.equal(putCalls, 2);
-          } else if (mode === "loop") {
-            assert.equal(uploadKeys.length, 3);
-            assert.notEqual(uploadKeys[2], uploadKeys[1]);
-            assert.equal(putCalls, 1);
-          } else if (mode === "reuse") {
-            assert.equal(uploadKeys.length, 2);
-            assert.equal(putCalls, 1);
-            assert.equal(queueRef.snapshot()[0]?.record?.id, "doc-saved");
-          }
-        } finally {
-          view.unmount();
-          session.clear();
-        }
-      },
-    );
-  }
-
-  await runScenario("rotate");
-  await runScenario("loop");
-  await runScenario("reuse");
-});
-
-test("unreadable local PDFs fail with INTAKE_FILE_UNREADABLE and uploadPdf reads bytes once matching byte_count", async () => {
-  // 1. Unreadable file blocks previewDraftRow, rejects intakePorts with INTAKE_FILE_UNREADABLE, and drops Retry in UploadQueue.
-  const unreadable = new File(["%PDF-1.4"], "gone.pdf", {
-    type: "application/pdf",
-  });
-  unreadable.arrayBuffer = async () => {
-    throw new DOMException("Not readable", "NotReadableError");
-  };
-
-  let previewCalls = 0;
-  const { session: offlineSession } = makeSession("http://127.0.0.1:1");
-  offlineSession.client = () => ({
-    POST: async (apiPath) => {
-      if (apiPath === "/staff/v1/intake/preview") previewCalls += 1;
-      return { response: { ok: true, status: 200 }, data: {} };
-    },
-  });
-  const drafted = await previewDraftRow(
-    offlineSession,
-    unreadable,
-    10_000_000,
-    new AbortController().signal,
-  );
-  assert.ok(drafted);
-  assert.ok(drafted.blocked !== null);
-  assert.ok(drafted.blocked.includes("Không đọc được tệp trên máy"));
-  assert.equal(previewCalls, 0);
-
-  const ports = intakePorts(offlineSession, {
-    runId: "run-unreadable",
-    positionId: "pos-1",
-    candidate: {
-      source_kind: "staff_entry",
-      source_description: "Nạp thử.",
-      source_policy_id: "pol-source",
-      consent_policy_id: "pol-consent",
-      retention_policy_id: "pol-retention",
-      erasure_policy_id: "pol-erasure",
-      resource_policy_id: "pol-resource",
-      consent_confirmed: true,
-      consent_expires_at: "2099-01-01T00:00:00Z",
-      synthetic: true,
-    },
-    progressIntervalMs: 5000,
-  });
-  await assert.rejects(
-    () => ports.prepareFile(unreadable),
-    (err) =>
-      err instanceof IntakeError &&
-      err.code === "INTAKE_FILE_UNREADABLE" &&
-      err.refused === true,
-  );
-  await assert.rejects(
-    () => ports.upload({ id: "c1", revision: 1, scope: "s1" }, unreadable, "k"),
-    (err) =>
-      err instanceof IntakeError &&
-      err.code === "INTAKE_FILE_UNREADABLE" &&
-      err.refused === true,
-  );
-
-  let uploadQueueRef = null;
-  function QueueProbe() {
-    uploadQueueRef = usePdfUploads();
-    const items = HarnessReact.useSyncExternalStore(
-      uploadQueueRef.subscribe,
-      uploadQueueRef.snapshot,
-      uploadQueueRef.snapshot,
-    );
-    return h("div", null, items.map((item) => item.phase).join(","));
-  }
-  const queueView = mount(
-    () =>
-      h(
-        PdfUploads,
-        { session: offlineSession, progressIntervalMs: 5000 },
-        h(QueueProbe),
-      ),
-    {},
-  );
-  try {
-    uploadQueueRef.add(
-      { candidate_id: "cand-1", revision: 1 },
-      [unreadable],
-      1e6,
-      5,
-    );
-    await queueView.waitFor(
-      () => uploadQueueRef.snapshot()[0]?.phase === "failed",
-    );
-    const failedItem = uploadQueueRef.snapshot()[0];
-    assert.equal(failedItem.file, undefined);
-    assert.ok(failedItem.message?.includes("Không đọc được tệp trên máy"));
-  } finally {
-    queueView.unmount();
-    offlineSession.clear();
-  }
-
-  // 2. File whose bytes differ in length from file.size is read once and PUT matches byte_count.
-  const actualBytes = new TextEncoder().encode("%PDF-1.4\n%longer-payload\n");
-  const changed = new File(["%PDF-1.4"], "changed.pdf", {
-    type: "application/pdf",
-  });
-  assert.notEqual(changed.size, actualBytes.byteLength);
-  let arrayBufferCalls = 0;
-  changed.arrayBuffer = async () => {
-    arrayBufferCalls += 1;
-    return actualBytes.buffer.slice(0);
-  };
-
-  let reservedByteCount = null;
-  let receivedPutBytes = 0;
-  await withHttpServer(
-    async (req, res) => {
-      res.setHeader("Content-Type", "application/json");
-      if (req.method === "GET" && req.url.includes("/pdfs?")) {
-        res.end(JSON.stringify({ items: [], next_after: null }));
-        return;
-      }
-      if (req.method === "POST" && req.url.includes("/pdfs/uploads")) {
-        const body = await readJson(req);
-        reservedByteCount = body.byte_count;
-        res.end("{}");
-        return;
-      }
-      if (req.method === "GET" && req.url.includes("/progress")) {
-        res.end(JSON.stringify({ received_bytes: 0 }));
-        return;
-      }
-      if (req.method === "PUT" && req.url.includes("/bytes")) {
-        for await (const chunk of req) {
-          receivedPutBytes += chunk.length;
-        }
-        res.end(
-          JSON.stringify({
-            id: "doc-once",
-            document_id: "doc-once",
-            revision: 1,
-          }),
-        );
-        return;
-      }
-      res.statusCode = 404;
-      res.end("{}");
-    },
-    async (origin) => {
-      const { session } = makeSession(origin);
-      try {
-        const livePorts = intakePorts(session, {
-          runId: "run-once",
-          positionId: "pos-1",
-          candidate: {
-            source_kind: "staff_entry",
-            source_description: "Nạp thử.",
-            source_policy_id: "pol-source",
-            consent_policy_id: "pol-consent",
-            retention_policy_id: "pol-retention",
-            erasure_policy_id: "pol-erasure",
-            resource_policy_id: "pol-resource",
-            consent_confirmed: true,
-            consent_expires_at: "2099-01-01T00:00:00Z",
-            synthetic: true,
-          },
-          progressIntervalMs: 5000,
-        });
-        await livePorts.prepareFile(changed);
-        const docId = await livePorts.upload(
-          { id: "cand-1", revision: 1, scope: "s1" },
-          changed,
-          "k-once",
-        );
-        livePorts.releaseFile();
-        assert.equal(docId, "doc-once");
-        assert.equal(arrayBufferCalls, 1);
-        assert.equal(reservedByteCount, actualBytes.byteLength);
-        assert.equal(receivedPutBytes, actualBytes.byteLength);
-      } finally {
         session.clear();
       }
     },

@@ -56,6 +56,19 @@ BEGIN
  RAISE EXCEPTION 'IMMUTABLE_HISTORY' USING ERRCODE='23514';
 END $$;
 
+CREATE FUNCTION cv.company_purge_unsupported_positions_v1(tenant uuid,spots uuid[])
+RETURNS TABLE(position_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT rv.position_id FROM cv.rubric_version rv
+  WHERE rv.tenant_id=tenant AND rv.position_id=ANY(spots)
+ UNION
+ SELECT ps.position_id FROM cv.publication_snapshot ps
+  WHERE ps.tenant_id=tenant AND ps.position_id=ANY(spots)
+ UNION
+ SELECT m.position_id FROM cv.advisory_manifest m
+  WHERE m.tenant_id=tenant AND m.position_id=ANY(spots);
+$$;
+
 CREATE FUNCTION cv.company_delete_v2(
  target uuid,expected integer,max_positions integer,max_applications integer,key uuid
 ) RETURNS jsonb
@@ -94,9 +107,7 @@ BEGIN
   WHERE ap.tenant_id=t AND ap.position_id=ANY(spots) ORDER BY ap.id FOR UPDATE;
  PERFORM 1 FROM cv.position p
   WHERE p.tenant_id=t AND p.id=ANY(spots) ORDER BY p.id FOR UPDATE;
- IF EXISTS(SELECT 1 FROM cv.rubric_version rv WHERE rv.tenant_id=t AND rv.position_id=ANY(spots))
-  OR EXISTS(SELECT 1 FROM cv.publication_snapshot ps WHERE ps.tenant_id=t AND ps.position_id=ANY(spots))
-  OR EXISTS(SELECT 1 FROM cv.advisory_manifest m WHERE m.tenant_id=t AND m.position_id=ANY(spots)) THEN
+ IF EXISTS(SELECT 1 FROM cv.company_purge_unsupported_positions_v1(t,spots)) THEN
   RAISE EXCEPTION 'COMPANY_PURGE_UNSUPPORTED' USING ERRCODE='P0712';
  END IF;
  SELECT count(*)::integer INTO app_count FROM cv.application ap
@@ -148,25 +159,43 @@ BEGIN
   FROM cv.company c
   WHERE c.tenant_id=t AND c.id=ANY(targets)
  ),
- spot AS MATERIALIZED (
+ all_spot AS MATERIALIZED (
   SELECT p.id,p.company_id
   FROM cv.position p
   JOIN picked c ON c.id=p.company_id
   WHERE p.tenant_id=t
  ),
- app AS MATERIALIZED (
+ all_app AS MATERIALIZED (
   SELECT x.id,x.scope_id,x.candidate_id,x.position_id,s.company_id
   FROM cv.application x
-  JOIN spot s ON s.id=x.position_id
+  JOIN all_spot s ON s.id=x.position_id
   WHERE x.tenant_id=t
+ ),
+ unsupported_company AS MATERIALIZED (
+  SELECT DISTINCT s.company_id
+  FROM all_spot s
+  JOIN cv.company_purge_unsupported_positions_v1(
+   t,ARRAY(SELECT id FROM all_spot)
+  ) u ON u.position_id=s.id
+ ),
+ spot AS MATERIALIZED (
+  SELECT s.id,s.company_id
+  FROM all_spot s
+  WHERE NOT EXISTS(SELECT 1 FROM unsupported_company u WHERE u.company_id=s.company_id)
+ ),
+ app AS MATERIALIZED (
+  SELECT x.id,x.scope_id,x.candidate_id,x.position_id,x.company_id
+  FROM all_app x
+  WHERE NOT EXISTS(SELECT 1 FROM unsupported_company u WHERE u.company_id=x.company_id)
  ),
  company_counts AS (
   SELECT c.id,c.name,c.revision,
-   coalesce(s.total,0) AS positions,coalesce(x.total,0) AS applications
+   coalesce(s.total,0) AS positions,coalesce(x.total,0) AS applications,
+   EXISTS(SELECT 1 FROM unsupported_company u WHERE u.company_id=c.id) AS unsupported
   FROM picked c
-  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM spot GROUP BY company_id) s
+  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM all_spot GROUP BY company_id) s
    ON s.company_id=c.id
-  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM app GROUP BY company_id) x
+  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM all_app GROUP BY company_id) x
    ON x.company_id=c.id
  ),
  leaving_ids AS (
@@ -183,7 +212,8 @@ BEGIN
    SELECT jsonb_agg(
     jsonb_build_object(
      'id',cc.id,'name',cc.name,'revision',cc.revision,
-     'positions',cc.positions,'applications',cc.applications
+     'positions',cc.positions,'applications',cc.applications,
+     'unsupported',cc.unsupported
     ) ORDER BY cc.name,cc.id
    )
    FROM company_counts cc
@@ -215,12 +245,13 @@ BEGIN
  RETURN result;
 END $$;
 
--- Whether a candidate applied only to positions of the companies being deleted (`leaving` of the
--- preview). Called right before candidate_erase_v2, in its transaction and with its locks: a new
--- application locks the profile first, so it commits before the check or waits for the erasure.
+-- Whether a candidate has no applications outside `companies`. Called right before
+-- candidate_erase_v2, in its transaction and with its locks: a new application locks the profile
+-- first, so it commits before the check or waits for the erasure. Works both before and after
+-- `companies` (and their applications) have been deleted.
 CREATE FUNCTION cv.candidate_only_in_companies_v1(target uuid,companies uuid[]) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE a jsonb; t uuid;
+DECLARE a jsonb; t uuid; all_inside boolean;
 BEGIN
  a:=cv.staff_require_v2('staff.manage'); t:=(a->>'tenant_id')::uuid;
  IF companies IS NULL OR array_ndims(companies) IS DISTINCT FROM 1
@@ -230,9 +261,17 @@ BEGIN
  PERFORM 1 FROM cv.candidate WHERE (tenant_id,id)=(t,target) FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'CANDIDATE_NOT_FOUND' USING ERRCODE='P1108'; END IF;
  PERFORM 1 FROM cv.candidate_profile_v2 WHERE (tenant_id,candidate_id)=(t,target) FOR UPDATE;
- IF (SELECT bool_and(p.company_id=ANY(companies)) FROM cv.application x
+ SELECT bool_and(p.company_id=ANY(companies)) INTO all_inside
+  FROM cv.application x
   JOIN cv.position p ON (p.tenant_id,p.id)=(x.tenant_id,x.position_id)
-  WHERE (x.tenant_id,x.candidate_id)=(t,target)) IS NOT TRUE THEN
+  WHERE (x.tenant_id,x.candidate_id)=(t,target);
+ IF all_inside IS FALSE THEN
+  RAISE EXCEPTION 'CANDIDATE_APPLIED_ELSEWHERE' USING ERRCODE='P1963';
+ END IF;
+ IF all_inside IS NULL AND NOT EXISTS(
+  SELECT 1 FROM cv.audit_event e
+  WHERE e.tenant_id=t AND e.action='company.delete' AND e.record_id=ANY(companies)
+ ) THEN
   RAISE EXCEPTION 'CANDIDATE_APPLIED_ELSEWHERE' USING ERRCODE='P1963';
  END IF;
  RETURN true;
@@ -241,7 +280,8 @@ END $$;
 REVOKE ALL ON FUNCTION
  cv.candidate_only_in_companies_v1(uuid,uuid[]),
  cv.company_delete_v2(uuid,integer,integer,integer,uuid),
- cv.company_delete_preview_v1(uuid[])
+ cv.company_delete_preview_v1(uuid[]),
+ cv.company_purge_unsupported_positions_v1(uuid,uuid[])
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION
  cv.candidate_only_in_companies_v1(uuid,uuid[]),
