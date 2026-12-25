@@ -309,7 +309,6 @@ export function CandidateWorkspace({
               loading={loading}
               page={page}
               selectedId={selectedId}
-              syntheticAttestation={syntheticAttestation}
               onSelect={select}
               onDelete={
                 canErase

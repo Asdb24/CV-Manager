@@ -484,12 +484,11 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
       loading: true,
       page: { items: [], next_after: null },
       selectedId: null,
-      syntheticAttestation: true,
       onSelect: noop,
     }),
   );
   assert.ok(emptyListHtml.includes('aria-label="Đang tải hồ sơ ứng viên"'));
-  assert.ok(emptyListHtml.includes("Không có hồ sơ trong kết quả hiện tại"));
+  assert.ok(emptyListHtml.includes("Chưa có ứng viên nào"));
 
   const listHtml = render(
     h(CandidateListView, {
@@ -518,7 +517,6 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
         next_after: null,
       },
       selectedId: "cand-1",
-      syntheticAttestation: false,
       onSelect: noop,
     }),
   );
@@ -563,7 +561,6 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
         next_after: null,
       },
       selectedId: null,
-      syntheticAttestation: false,
       onSelect: noop,
       onDelete: noop,
       selecting: {
@@ -5969,7 +5966,6 @@ test("an empty contact is not a hidden one", () => {
       loading: false,
       page: { items: [activeNoContact], next_after: null },
       selectedId: null,
-      syntheticAttestation: false,
       onSelect: noop,
     }),
   );
@@ -6032,7 +6028,6 @@ test("only a live consent counts down", () => {
         loading: false,
         page: { items, next_after: null },
         selectedId: null,
-        syntheticAttestation: false,
         onSelect: noop,
       }),
     );
@@ -6194,7 +6189,6 @@ test("buildCandidateCommand renews", () => {
     reason: "Trả lời email",
     session,
     authority: "auth-1",
-    syntheticAttestation: false,
     constraints: metadata.constraints,
   });
   assert.equal(unconfirmed.ok, false);
@@ -6211,7 +6205,6 @@ test("buildCandidateCommand renews", () => {
     reason: "  \n ",
     session,
     authority: "auth-1",
-    syntheticAttestation: false,
     constraints: metadata.constraints,
   });
   assert.equal(expiredMissing.ok, false);

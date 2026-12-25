@@ -682,7 +682,7 @@ test("real create form keeps source and consent explicit, then supports search a
     .fill(`SYNTHETIC-NO-MATCH-${randomUUID()}`);
   await page.getByRole("button", { name: "Tìm", exact: true }).click();
   await expect(
-    page.getByText("Không có hồ sơ trong kết quả hiện tại", { exact: true }),
+    page.getByText("Không tìm thấy ứng viên nào", { exact: true }),
   ).toBeVisible();
 });
 
