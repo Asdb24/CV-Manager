@@ -1411,3 +1411,243 @@ test("screening client appends shared local-AI unavailability reason with next s
     },
   );
 });
+
+test("the board returns to the application just scored", async () => {
+  const { rememberScreen, clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+
+  const findHostIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findHostIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const attachBoardQuery = (view, scrolled) => {
+    const root = view.find(
+      (n) => n.type === "div" && n.props["data-cv-screen"] !== undefined,
+    );
+    assert.ok(root);
+    root.querySelector = (selector) => {
+      const match = /^\[data-application-id="([^"]+)"\]$/u.exec(selector);
+      if (!match) return null;
+      const target = findHostIn(
+        root,
+        (n) => n.props?.["data-application-id"] === match[1],
+      );
+      if (target && !target.scrollIntoView) {
+        target.scrollIntoView = (opts) => {
+          scrolled.push({ id: match[1], opts });
+        };
+      }
+      return target;
+    };
+  };
+
+  const makeBoard = (runId, items) => ({
+    run: {
+      id: runId,
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: `Lô ${runId}`,
+      rubric_version: 2,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items,
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+  });
+
+  const confirmedApp2 = {
+    ...fullBoardRow({
+      applicationId: "app-2",
+      candidateId: "cand-2",
+      candidateName: "Trần Thị Hai",
+      documentId: "doc-2",
+      extraction: "complete",
+    }),
+    confirmed: {
+      kind: "staff_confirmed",
+      revision: 1,
+      total: "4.10",
+      exact_total: "4.10",
+      recommendation: "tot",
+      rubric_version: 2,
+      assessed_at: "2026-12-10T09:00:00Z",
+      ai_assisted: false,
+    },
+  };
+  const pendingApp1 = {
+    ...fullBoardRow({
+      applicationId: "app-1",
+      candidateId: "cand-1",
+      candidateName: "Nguyễn Văn Một",
+      documentId: "doc-1",
+      extraction: "complete",
+    }),
+    ai_estimate: {
+      kind: "ai_estimate",
+      proposal_id: "prop-1",
+      total: "4.50",
+      exact_total: "4.50",
+    },
+  };
+  const foldedBand1App = {
+    ...fullBoardRow({
+      applicationId: "app-folded",
+      candidateId: "cand-3",
+      candidateName: "Lê Văn Gập",
+      documentId: "doc-3",
+      extraction: "complete",
+    }),
+    ai_coverage: {
+      known: 1,
+      weighted: 3,
+      known_weight_percent: 30,
+      exact_share: "0.3",
+      unknown: [{ key: "sql", title: "SQL" }],
+      mandatory_unknown: [],
+      mandatory_below: [],
+    },
+  };
+
+  // 1. Remembered app-2 moved to Confirmed: focused and scrolled once, never refocused on refresh.
+  let boardLoads = 0;
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  const session = fakeBoardSession({
+    getHandler: async (apiPath, options, identity) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        const runId = options.params.path.run_id;
+        boardLoads += 1;
+        if (boardLoads === 1) await firstGate;
+        if (runId === "run-ret-3") {
+          return {
+            response: { ok: true, status: 200 },
+            data: makeBoard(runId, [pendingApp1, foldedBand1App]),
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: makeBoard(runId, [pendingApp1, confirmedApp2]),
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    postHandler: async () => ({
+      response: { ok: false, status: 404 },
+      error: {},
+    }),
+  });
+
+  const visibilityListeners = new Set();
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    ...makeBoardDocument(),
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.delete(fn);
+    },
+  };
+
+  clearScreenMemory();
+  rememberScreen(session, "screening.return:run-ret-1", "app-2");
+  const scrolled = [];
+  const view1 = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-ret-1",
+    blocked: false,
+    pollMs: 25,
+    aiQueueOrder: "arrival",
+  });
+  try {
+    attachBoardQuery(view1, scrolled);
+    releaseFirst();
+    await view1.waitFor(
+      () =>
+        globalThis.document.activeElement?.props?.["data-application-id"] ===
+        "app-2",
+    );
+    assert.deepEqual(scrolled, [{ id: "app-2", opts: { block: "center" } }]);
+
+    // Trigger a refresh via visibilitychange after moving focus away: must not steal focus back.
+    globalThis.document.activeElement = null;
+    globalThis.document.hidden = false;
+    const loadsBeforeRefresh = boardLoads;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    for (const fn of visibilityListeners) fn();
+    await view1.waitFor(() => boardLoads > loadsBeforeRefresh);
+    await view1.flush();
+    assert.equal(globalThis.document.activeElement, null);
+  } finally {
+    view1.unmount();
+  }
+
+  // 2. Missing application id leaves focus untouched (no row link focused).
+  globalThis.document.activeElement = null;
+  rememberScreen(session, "screening.return:run-ret-2", "app-gone");
+  const view2 = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-ret-2",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  try {
+    attachBoardQuery(view2, []);
+    await view2.waitFor(() => view2.text().includes("Trần Thị Hai"));
+    await view2.flush();
+    assert.equal(globalThis.document.activeElement, null);
+  } finally {
+    view2.unmount();
+  }
+
+  // 3. Remembered row inside a folded band opens that band and focuses the row.
+  globalThis.document.activeElement = null;
+  rememberScreen(session, "screening.return:run-ret-3", "app-folded");
+  const scrolledFolded = [];
+  const view3 = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-ret-3",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+  });
+  try {
+    attachBoardQuery(view3, scrolledFolded);
+    await view3.waitFor(
+      () =>
+        globalThis.document.activeElement?.props?.["data-application-id"] ===
+        "app-folded",
+    );
+    assert.ok(view3.text().includes("Lê Văn Gập"));
+    assert.deepEqual(scrolledFolded, [
+      { id: "app-folded", opts: { block: "center" } },
+    ]);
+  } finally {
+    view3.unmount();
+    clearScreenMemory();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});

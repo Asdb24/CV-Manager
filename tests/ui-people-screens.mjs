@@ -419,7 +419,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
     h(CandidateListView, {
       search: "",
       onSearchChange: noop,
-      query: { text: "", archived: false, after: null },
+      query: { text: "", archived: false, after: null, before: [] },
       onQueryChange: noop,
       metadata,
       loading: true,
@@ -436,7 +436,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
     h(CandidateListView, {
       search: "",
       onSearchChange: noop,
-      query: { text: "", archived: false, after: null },
+      query: { text: "", archived: false, after: null, before: [] },
       onQueryChange: noop,
       metadata,
       loading: false,
@@ -468,7 +468,7 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
     h(CandidateListView, {
       search: "",
       onSearchChange: noop,
-      query: { text: "", archived: false, after: null },
+      query: { text: "", archived: false, after: null, before: [] },
       onQueryChange: noop,
       metadata,
       loading: false,
@@ -785,10 +785,16 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     h(CompanyListView, {
       search: "Không thấy",
       onSearchChange: noop,
-      query: { q: "Không thấy", archived: false, after: null, serial: 0 },
+      query: {
+        q: "Không thấy",
+        archived: false,
+        after: null,
+        before: [],
+        serial: 0,
+      },
       onSearchSubmit: noop,
       onToggleArchived: noop,
-      onPageChange: noop,
+      onQueryChange: noop,
       page: { items: [], next_after: null, constraints: COMPANY_CONSTRAINTS },
       owners: OWNERS,
       canWrite: true,
@@ -801,10 +807,10 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     h(CompanyListView, {
       search: "",
       onSearchChange: noop,
-      query: { q: "", archived: false, after: null, serial: 0 },
+      query: { q: "", archived: false, after: null, before: [], serial: 0 },
       onSearchSubmit: noop,
       onToggleArchived: noop,
-      onPageChange: noop,
+      onQueryChange: noop,
       page: {
         items: [
           sampleCompany(),
@@ -833,10 +839,10 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     h(CompanyListView, {
       search: "",
       onSearchChange: noop,
-      query: { q: "", archived: false, after: null, serial: 0 },
+      query: { q: "", archived: false, after: null, before: [], serial: 0 },
       onSearchSubmit: noop,
       onToggleArchived: noop,
-      onPageChange: noop,
+      onQueryChange: noop,
       page: {
         items: [
           sampleCompany(),
@@ -6310,5 +6316,230 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
       restoreRect();
       view.unmount();
     }
+  }
+});
+
+test("the candidate list keeps its search and page after a profile was opened", async () => {
+  const { CandidateSection: HarnessCandidateSection } = loadTsxModule(
+    "apps/desktop/src/shell-workspace-routes.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { MemorySessionState: HarnessMemorySessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  const prevStorage = globalThis.localStorage;
+  const storageMap = new Map();
+  globalThis.localStorage = {
+    get length() {
+      return storageMap.size;
+    },
+    key: (index) => [...storageMap.keys()][index] ?? null,
+    getItem: (key) => storageMap.get(String(key)) ?? null,
+    setItem: (key, value) => {
+      storageMap.set(String(key), String(value));
+    },
+    removeItem: (key) => {
+      storageMap.delete(String(key));
+    },
+    clear: () => {
+      storageMap.clear();
+    },
+  };
+
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000099",
+    login_name: "recruiter.memory",
+    display_name: "Nhân viên Bộ Nhớ",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const session = new HarnessMemorySessionState({
+    instanceId: identity.instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: TEST_CONFIG.api_origin,
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), { token: "synthetic-token", identity });
+
+  const candidateQueries = [];
+  const meta = sampleMetadata();
+  session.client = () => ({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return { response: { ok: true, status: 200 }, data: meta };
+      }
+      if (apiPath === "/staff/v1/candidates") {
+        const query = options?.params?.query ?? {};
+        candidateQueries.push({ ...query });
+        if (query.after === "cursor-page-2") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [
+                sampleCandidate({
+                  id: "cand-p2",
+                  display_name: "Nguyễn An Trang 2",
+                  score: null,
+                }),
+              ],
+              next_after: null,
+              constraints: meta.constraints,
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              sampleCandidate({
+                id: "cand-p1",
+                display_name: "Nguyễn An Trang 1",
+                score: null,
+              }),
+            ],
+            next_after: "cursor-page-2",
+            constraints: meta.constraints,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async () => ({ response: { ok: false, status: 404 }, error: {} }),
+  });
+
+  const access = {
+    configuration: TEST_CONFIG,
+    session,
+    policiesPending: false,
+    initialize: noop,
+    recheck: async () => true,
+    snapshot: () =>
+      Object.freeze({
+        state: "active",
+        message: "",
+        pending: false,
+        identity,
+      }),
+    subscribe: () => noop,
+  };
+
+  const mountSection = () =>
+    mount(
+      () =>
+        HarnessReact.createElement(
+          HarnessPdfUploads,
+          { session, progressIntervalMs: 1000 },
+          HarnessReact.createElement(HarnessCandidateSection, {
+            access,
+            selectedId: null,
+            onSelect: noop,
+          }),
+        ),
+      {},
+    );
+
+  clearScreenMemory();
+  let view1 = null;
+  let view2 = null;
+  try {
+    view1 = mountSection();
+    await view1.waitFor(() => view1.text().includes("Nguyễn An Trang 1"));
+
+    const searchInput = () =>
+      view1.find(
+        (n) =>
+          n.type === "input" &&
+          n.props["aria-label"] === "Tìm theo tên hoặc liên hệ",
+      );
+    searchInput().props.onChange({ target: { value: "an" } });
+    await view1.flush();
+    view1
+      .find((n) => n.type === "form")
+      .props.onSubmit({ preventDefault() {} });
+    await view1.waitFor(() =>
+      candidateQueries.some((q) => q.q === "an" && !q.after),
+    );
+
+    // Search term (which may be a candidate's name) must never touch localStorage.
+    for (const [k, v] of storageMap) {
+      assert.equal(k.toLowerCase().includes("an"), false);
+      assert.equal(v.toLowerCase().includes("an"), false);
+    }
+
+    const nextPageButton = () =>
+      view1.find(
+        (n) => n.type === "button" && n.text().trim() === "Trang tiếp",
+      );
+    await view1.waitFor(() => nextPageButton() !== null);
+    nextPageButton().props.onClick();
+    await view1.waitFor(() => view1.text().includes("Nguyễn An Trang 2"));
+
+    view1.unmount();
+    view1 = null;
+
+    // Remounting with the same signed-in session restores search and page on the very first GET.
+    candidateQueries.length = 0;
+    view2 = mountSection();
+    await view2.waitFor(
+      () =>
+        candidateQueries.length >= 1 &&
+        view2.text().includes("Nguyễn An Trang 2"),
+    );
+
+    const restoredInput = view2.find(
+      (n) =>
+        n.type === "input" &&
+        n.props["aria-label"] === "Tìm theo tên hoặc liên hệ",
+    );
+    assert.equal(restoredInput?.props.value, "an");
+    assert.equal(candidateQueries[0].q, "an");
+    assert.equal(candidateQueries[0].after, "cursor-page-2");
+
+    // Clicking "Trang trước" requests page 1 without an `after` cursor.
+    const countBeforeBack = candidateQueries.length;
+    const prevButton = view2.find(
+      (n) => n.type === "button" && n.text().trim() === "Trang trước",
+    );
+    assert.ok(prevButton);
+    assert.equal(prevButton.props.disabled, false);
+    prevButton.props.onClick();
+    await view2.waitFor(
+      () =>
+        candidateQueries.length > countBeforeBack &&
+        view2.text().includes("Nguyễn An Trang 1"),
+    );
+    assert.equal(candidateQueries.at(-1).q, "an");
+    assert.equal(candidateQueries.at(-1).after, undefined);
+
+    for (const [k, v] of storageMap) {
+      assert.equal(k.toLowerCase().includes("an"), false);
+      assert.equal(v.toLowerCase().includes("an"), false);
+    }
+  } finally {
+    view1?.unmount();
+    view2?.unmount();
+    clearScreenMemory();
+    session.clear();
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
   }
 });

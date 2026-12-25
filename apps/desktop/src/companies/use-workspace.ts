@@ -24,7 +24,9 @@ import {
 } from "@cv/api-client/company";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { FIRST_PAGE, firstPage } from "../cursor-pages";
 import { describeRestore } from "../restore-summary";
+import { useScreenMemory } from "../screen-memory";
 import { draftOf, type CompanyDraft } from "./form";
 import { authorityLost } from "../refresh";
 import {
@@ -70,13 +72,12 @@ export function useCompanyWorkspace({
   const leavingDeleted = selectedId !== null && selectedId === deletedId;
   const [owners, setOwners] = useState<CompanyOwner[]>([]);
   const [ownerAfter, setOwnerAfter] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState<CompanyListQuery>({
-    q: "",
-    archived: false,
-    after: null,
-    serial: 0,
-  });
+  const [search, setSearch] = useScreenMemory(session, "companies.search", "");
+  const [query, setQuery] = useScreenMemory<CompanyListQuery>(
+    session,
+    "companies.query",
+    { ...FIRST_PAGE, q: "", archived: false, serial: 0 },
+  );
   const [page, setPage] = useState<CompanyPage | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
@@ -351,8 +352,7 @@ export function useCompanyWorkspace({
       return;
     }
     setQuery((previous) => ({
-      ...previous,
-      after: null,
+      ...firstPage(previous),
       serial: previous.serial + 1,
     }));
   }

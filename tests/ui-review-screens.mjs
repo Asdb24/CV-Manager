@@ -396,6 +396,7 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
     setReason() {},
     message: null,
     saving: false,
+    savedCount: 0,
     appliedProposal: null,
     overrideError: null,
     dirty: false,
@@ -671,6 +672,22 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
     assessment: null,
     ai_job_state: null,
   });
+  const assessedUnknownRow = sampleRow({
+    application_id: "11111111-1111-4111-8111-111111111109",
+    candidate_name: "Phạm Thị Chưa Rõ (giả định)",
+    score_group: "insufficient",
+    assessment: {
+      revision: 1,
+      total: null,
+      exact_total: null,
+      recommendation: "pending",
+      mandatory: "unknown",
+      rubric_version: 2,
+      assessed_at: "2026-12-10T09:30:00+07:00",
+      ai_assisted: false,
+    },
+    ai_job_state: null,
+  });
 
   const select = {
     chosen: (row) => row.application_id === APP_1,
@@ -695,18 +712,24 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
 
   const tableHtml = renderWithUi(
     React.createElement(ReportTable, {
-      rows: [scoredRow, unknownRow],
+      rows: [scoredRow, assessedUnknownRow, unknownRow],
       showPosition: true,
       label: "Hồ sơ ứng tuyển trong báo cáo",
       select,
     }),
   );
   assert.ok(tableHtml.includes("4,20"));
-  assert.ok(tableHtml.includes("Chưa xác định"));
+  assert.ok(tableHtml.includes("Đã chấm, còn mục Chưa rõ (1)"));
+  assert.ok(tableHtml.includes("Chưa có tổng"));
+  assert.ok(tableHtml.includes("Chưa chấm (1)"));
+  assert.equal(tableHtml.includes("Chưa đủ dữ liệu"), false);
+  assert.equal(tableHtml.includes("Chưa xác định"), false);
   assert.equal(
-    /<td\b[^>]*font-mono[^>]*>Chưa xác định<\/td>/u.test(tableHtml),
+    /<td\b[^>]*font-mono[^>]*>(?:Chưa chấm|Chưa có tổng)<\/td>/u.test(
+      tableHtml,
+    ),
     false,
-    "'Chưa xác định' in ReportTable must not use font-mono",
+    "Vietnamese total placeholders in ReportTable must not use font-mono",
   );
   assert.ok(
     tableHtml.includes('aria-disabled="true"'),
@@ -744,7 +767,7 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
           candidate: { id: "cand-1", display_name: REAL_NAME },
           canWriteBase: true,
         },
-        candidateId: "cand-1",
+        runId: null,
         blocked: false,
         blindOn: true,
         timelineReport: null,
@@ -753,6 +776,11 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
       }),
     );
     assert.ok(blindHeaderHtml.includes(blindAlias(APP_1)));
+    assert.ok(
+      blindHeaderHtml.includes(
+        `aria-label="Mở hồ sơ ứng viên ${blindAlias(APP_1)}"`,
+      ),
+    );
     assert.equal(blindHeaderHtml.includes("Nguyễn Minh Anh"), false);
 
     const ctx1 = sampleContext({
@@ -871,6 +899,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/integrity-badge.tsx",
     "apps/desktop/src/applications/print-sheet.tsx",
     "apps/desktop/src/applications/review.tsx",
+    "apps/desktop/src/applications/review-route.ts",
     "apps/desktop/src/applications/stage-dialog.tsx",
     "apps/desktop/src/applications/workspace.tsx",
     "apps/desktop/src/applications/workspace-sections.tsx",
@@ -886,6 +915,8 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review/interview-kit-model.ts",
     "apps/desktop/src/applications/review/interview-kit-print.tsx",
     "apps/desktop/src/applications/review/level-segments.tsx",
+    "apps/desktop/src/applications/review/next-application.ts",
+    "apps/desktop/src/applications/review/next-application-view.tsx",
     "apps/desktop/src/applications/review/report-print.tsx",
     "apps/desktop/src/applications/review/review-header.tsx",
     "apps/desktop/src/applications/review/score-bar.tsx",
@@ -896,8 +927,10 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/compare/shortlist-model.ts",
     "apps/desktop/src/compare/shortlist-print.tsx",
     "apps/desktop/src/compare/table.tsx",
+    "apps/desktop/src/reports/list.tsx",
     "apps/desktop/src/reports/page.tsx",
     "apps/desktop/src/reports/position-applications.tsx",
+    "apps/desktop/src/reports/row-filter.ts",
     "apps/desktop/src/reports/rubric-health.tsx",
     "apps/desktop/src/reports/table.tsx",
     "apps/desktop/src/reports/use-rows.ts",
@@ -1819,7 +1852,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
           candidate: { id: "cand-1", display_name: REAL_NAME },
           canWriteBase: true,
         },
-        candidateId: "cand-1",
+        runId: null,
         blocked: false,
         blindOn: false,
         timelineReport: null,
@@ -1839,8 +1872,16 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
   );
   try {
     const backLink = headerView.find(
-      (n) => n.type === "a" && n.text().includes("Về hồ sơ ứng viên"),
+      (n) => n.type === "a" && n.text().includes("Về danh sách chấm điểm"),
     );
+    assert.ok(backLink);
+    const nameLink = headerView.find(
+      (n) =>
+        n.type === "a" &&
+        n.props["aria-label"] === `Mở hồ sơ ứng viên ${REAL_NAME}`,
+    );
+    assert.ok(nameLink);
+    assert.equal(nameLink.props.href, "#candidates/cand-1");
     const follow = async () => {
       backLink.focus();
       window.location.hash = backLink.props.href;
@@ -1865,7 +1906,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     assert.equal(route(), "");
     await follow();
     await press("Rời màn hình");
-    assert.equal(route(), "#candidates/cand-1");
+    assert.equal(route(), "#review");
   } finally {
     headerView.unmount();
   }
@@ -2419,9 +2460,7 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
 
     // Save -> 409 conflict -> reloads rev2 and drops bound AI proposal, override reasons, and reason.
     view
-      .find(
-        (n) => n.type === "button" && n.text().includes("Lưu phiên bản mới"),
-      )
+      .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
       .props.onClick();
     await view.waitFor(() =>
       view
@@ -2444,10 +2483,11 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       "409 conflict must remove stale AI override reason input",
     );
     assert.equal(
-      view.find((n) => n.type === "input")?.props.value,
-      "",
-      "409 conflict must clear revision reason",
+      view.find((n) => n.type === "input"),
+      null,
+      "409 conflict reload must collapse the revision reason input once draft is clean",
     );
+    assert.ok(view.text().includes("Đã lưu."));
     assert.equal(
       view.text().includes("Bản đang sửa"),
       false,
@@ -2595,15 +2635,16 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     canWrite: true,
   });
   try {
+    // Modify a criterion so the revision reason field and save button open.
+    await view2.waitFor(() => view2.find((n) => n.props.role === "checkbox"));
+    view2.find((n) => n.props.role === "checkbox").props.onClick();
     await view2.waitFor(() => view2.find((n) => n.type === "input"));
     view2
       .find((n) => n.type === "input")
       .props.onChange({ target: { value: "Cập nhật điểm" } });
     await view2.flush();
     view2
-      .find(
-        (n) => n.type === "button" && n.text().includes("Lưu phiên bản mới"),
-      )
+      .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
       .props.onClick();
     await view2.waitFor(() =>
       view2.text().includes("chưa đọc lại được phiên bản đó"),
@@ -5425,5 +5466,741 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     applicationCommands.purge(appSession);
     wsView.unmount();
     appSession.clear();
+  }
+});
+
+test("the shared list shows 25 rows and grows by 25", async () => {
+  const { ReportList: HarnessReportList } = loadTsxModule(
+    "apps/desktop/src/reports/list.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+  const session = new HarnessSessionState({
+    instanceId: "inst-list",
+    realmKey: "synthetic-list",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), {
+    token: "tok",
+    identity: {
+      instance_id: "inst-list",
+      tenant_id: "t1",
+      user_id: "u1",
+      session_id: "s-list-1",
+      login_name: "recruiter.list",
+      role: "recruiter",
+      expires_at: "2099-01-01T00:00:00Z",
+    },
+  });
+
+  const rows = [
+    ...Array.from({ length: 20 }, (_, i) =>
+      sampleRow({
+        application_id: `scored-${String(i + 1)}`,
+        candidate_name: `Ứng viên Đã Chấm ${String(i + 1)}`,
+      }),
+    ),
+    ...Array.from({ length: 40 }, (_, i) =>
+      sampleRow({
+        application_id: `pending-${String(i + 1)}`,
+        candidate_name: `Ứng viên Chưa Chấm ${String(i + 1)}`,
+        score_group: "insufficient",
+        assessment: null,
+        ai_job_state: null,
+      }),
+    ),
+  ];
+
+  clearScreenMemory();
+  const view = mount(HarnessReportList, {
+    session,
+    memoryKey: "reports.list",
+    rows,
+    showPosition: true,
+    label: "Hồ sơ ứng tuyển",
+    initialFilter: "all",
+    comparable: false,
+  });
+  try {
+    const openLinks = () =>
+      view.findAll(
+        (n) => n.type === "a" && n.props["data-report-open"] !== undefined,
+      );
+    assert.equal(openLinks().length, 25);
+    assert.ok(view.text().includes("Chưa chấm (40)"));
+    assert.ok(view.text().includes("Đang hiện 25 trên 60 hồ sơ"));
+
+    const more1 = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Xem thêm 25 hồ sơ",
+    );
+    assert.ok(more1);
+    more1.props.onClick();
+    await view.flush();
+    assert.equal(openLinks().length, 50);
+    assert.ok(view.text().includes("Đang hiện 50 trên 60 hồ sơ"));
+
+    const more2 = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Xem thêm 10 hồ sơ",
+    );
+    assert.ok(more2);
+    more2.props.onClick();
+    await view.flush();
+    assert.equal(openLinks().length, 60);
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text().includes("Xem thêm")),
+      null,
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ticks survive a filter", async () => {
+  const { ReportList: HarnessReportList } = loadTsxModule(
+    "apps/desktop/src/reports/list.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+  const session = new HarnessSessionState({
+    instanceId: "inst-ticks",
+    realmKey: "synthetic-ticks",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), {
+    token: "tok",
+    identity: {
+      instance_id: "inst-ticks",
+      tenant_id: "t1",
+      user_id: "u1",
+      session_id: "s-ticks-1",
+      login_name: "recruiter.ticks",
+      role: "recruiter",
+      expires_at: "2099-01-01T00:00:00Z",
+    },
+  });
+
+  const rows = [
+    sampleRow({
+      application_id: APP_1,
+      candidate_name: "Nguyễn Minh Anh",
+    }),
+    sampleRow({
+      application_id: APP_2,
+      candidate_name: "Trần Quốc Bảo",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: null,
+    }),
+  ];
+
+  clearScreenMemory();
+  const view = mount(HarnessReportList, {
+    session,
+    memoryKey: "position.list:pos-1",
+    rows,
+    showPosition: false,
+    label: "Hồ sơ gắn với vị trí",
+    initialFilter: "all",
+    comparable: true,
+  });
+  try {
+    // Compare checkboxes and CompareBar stay hidden until "So sánh ứng viên" is pressed.
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 0);
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "So sánh hồ sơ"),
+      null,
+    );
+
+    const toggleCompare = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "So sánh ứng viên",
+      );
+    assert.ok(toggleCompare());
+    toggleCompare().props.onClick();
+    await view.flush();
+
+    const boxes = view.findAll((n) => n.props.role === "checkbox");
+    assert.equal(boxes.length, 2);
+    boxes[0].props.onClick();
+    await view.flush();
+    view.findAll((n) => n.props.role === "checkbox")[1].props.onClick();
+    await view.flush();
+    assert.ok(
+      view.find((n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ"),
+    );
+
+    // Turning compare mode off and back on preserves ticked rows.
+    toggleCompare().props.onClick();
+    await view.flush();
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 0);
+    toggleCompare().props.onClick();
+    await view.flush();
+    assert.ok(
+      view.find((n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ"),
+    );
+
+    // Filtering to "Đã chấm (1)" hides row 2 from the table, yet CompareBar still keeps 2 ticked.
+    const scoredRadio = view.find(
+      (n) => n.props.role === "radio" && n.text().includes("Đã chấm (1)"),
+    );
+    assert.ok(scoredRadio);
+    scoredRadio.props.onClick();
+    await view.flush();
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 1);
+    assert.ok(
+      view.find((n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ"),
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("the scoring list opens on waiting applications", async () => {
+  const { ReviewStart: HarnessReviewStart } = loadTsxModule(
+    "apps/desktop/src/unavailable-views.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+  const session = new HarnessSessionState({
+    instanceId: "inst-review-start",
+    realmKey: "synthetic-review-start",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), {
+    token: "tok",
+    identity: {
+      instance_id: "inst-review-start",
+      tenant_id: "t1",
+      user_id: "u1",
+      session_id: "s-rs-1",
+      login_name: "recruiter.rs",
+      role: "recruiter",
+      expires_at: "2099-01-01T00:00:00Z",
+    },
+  });
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            items: [
+              sampleRow({
+                application_id: APP_1,
+                candidate_name: "Nguyễn Đã Chấm",
+              }),
+              sampleRow({
+                application_id: APP_2,
+                candidate_name: "Trần Chờ Chấm",
+                score_group: "insufficient",
+                assessment: null,
+                ai_job_state: null,
+              }),
+            ],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  const view = mount(HarnessReviewStart, {
+    session,
+    openCandidates: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Trần Chờ Chấm"));
+    const pendingBtn = view.find(
+      (n) => n.props.role === "radio" && n.text().includes("Chờ chấm (1)"),
+    );
+    assert.ok(pendingBtn);
+    assert.equal(pendingBtn.props["aria-checked"], true);
+    assert.equal(pendingBtn.props["data-state"], "on");
+    assert.equal(view.text().includes("Nguyễn Đã Chấm"), false);
+    // Compare controls stay opt-in on ReviewStart.
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 0);
+    assert.ok(
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "So sánh ứng viên",
+      ),
+    );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("after a save the scoring bar offers the next application", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+
+  let savedRevision = 0;
+  let boardCalls = 0;
+  let boardStatus = 200;
+  const opened = [];
+
+  const makeCtx = () =>
+    sampleContext({
+      application_id: APP_1,
+      current_revision: savedRevision,
+      history:
+        savedRevision > 0
+          ? [
+              {
+                ...sampleContext().history[0],
+                revision: savedRevision,
+              },
+            ]
+          : [],
+      facts: [],
+      reviewable_facts: 0,
+    });
+
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+            constraints: { reason_characters: 500 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return { response: { ok: true, status: 200 }, data: makeCtx() };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "none",
+            document_id: null,
+            version_number: null,
+            version: "tl-v1",
+            as_of: { year: 2026, month: 12 },
+            work_months: 0,
+            omitted: 0,
+            notes_omitted: 0,
+            spans: [],
+            notes: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "none",
+            document_id: null,
+            version_number: null,
+            version: "ig-v1",
+            items: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        boardCalls += 1;
+        if (boardStatus !== 200) {
+          return { response: { ok: false, status: boardStatus }, error: {} };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            run: {
+              id: "run-1",
+              company_id: "comp-1",
+              position_id: POS_1,
+              position_title: "Kỹ sư Backend",
+              title: "Lô 1",
+              rubric_version: 2,
+              created_at: "2026-12-10T08:00:00Z",
+              source: null,
+            },
+            items: [
+              {
+                application_id: APP_1,
+                candidate_id: "cand-1",
+                candidate_name: REAL_NAME,
+                added_at: "2026-12-10T08:00:00Z",
+                stage: "evaluating",
+                integrity: null,
+                rubric_version: 2,
+                rubric_matches_run: true,
+                document: {
+                  upload: "ready",
+                  document_id: null,
+                  extraction: "complete",
+                },
+                confirmed: { total: null, exact_total: null },
+                confirmed_elsewhere: null,
+                ai_job: null,
+                pinned_job: null,
+                ai_proposal: null,
+                ai_estimate: null,
+                ai_partial_estimate: null,
+                ai_coverage: null,
+              },
+              {
+                application_id: "app-2",
+                candidate_id: "cand-2",
+                candidate_name: "Trần Bình",
+                added_at: "2026-12-10T08:01:00Z",
+                stage: "received",
+                integrity: null,
+                rubric_version: 2,
+                rubric_matches_run: true,
+                document: {
+                  upload: "ready",
+                  document_id: null,
+                  extraction: "complete",
+                },
+                confirmed: null,
+                confirmed_elsewhere: null,
+                ai_job: null,
+                pinned_job: null,
+                ai_proposal: null,
+                ai_estimate: { total: "4.10", exact_total: "4.10" },
+                ai_partial_estimate: null,
+                ai_coverage: null,
+              },
+            ],
+            partial_rule: { min_weight_percent: 60, min_known: 2 },
+            ai_median_ms: null,
+            newer_rubric: null,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        savedRevision += 1;
+        return {
+          response: { ok: true, status: 201 },
+          data: {
+            assessment: {
+              id: `rev-${String(savedRevision)}`,
+              revision: savedRevision,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  setHarnessBlind(false);
+  clearScreenMemory();
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    runId: "run-1",
+    openReview: (appId, rId) => {
+      opened.push([appId, rId]);
+    },
+    blocked: false,
+  });
+  try {
+    // 1. Before saving: no "Hồ sơ tiếp theo", back link points to screening run.
+    await view.waitFor(() =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Lưu đánh giá"),
+      ),
+    );
+    assert.equal(view.text().includes("Hồ sơ tiếp theo"), false);
+    assert.equal(boardCalls, 0);
+    const backLink = view.find(
+      (n) => n.type === "a" && n.text().includes("Về lượt sàng lọc"),
+    );
+    assert.ok(backLink);
+    assert.equal(backLink.props.href, "#screening/run-1");
+
+    // 2. Save succeeds: reason field & save button hide, focus moves to "Đã lưu.", GET board called once.
+    view
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view.waitFor(() =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes("Hồ sơ tiếp theo: Trần Bình"),
+      ),
+    );
+    assert.equal(boardCalls, 1);
+    assert.equal(
+      view.find((n) => n.type === "input"),
+      null,
+    );
+    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu.");
+
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes("Hồ sơ tiếp theo: Trần Bình"),
+      )
+      .props.onClick();
+    assert.deepEqual(opened, [["app-2", "run-1"]]);
+
+    // 3. Blind mode shows alias instead of real name on the next-application button.
+    setHarnessBlind(true);
+    await view.flush();
+    assert.ok(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes(`Hồ sơ tiếp theo: ${harnessAlias("app-2")}`),
+      ),
+    );
+    assert.equal(view.text().includes("Trần Bình"), false);
+    setHarnessBlind(false);
+    await view.flush();
+
+    // 4. Editing again opens reason field & "Lưu điểm đã sửa"; reverting back to clean keeps field open.
+    const sqlCheckbox = () =>
+      view.findAll((n) => n.props.role === "checkbox")[1];
+    assert.ok(sqlCheckbox());
+    sqlCheckbox().props.onClick();
+    await view.waitFor(() => view.find((n) => n.type === "input"));
+    assert.ok(view.text().includes("Vì sao bạn sửa điểm? (bắt buộc)"));
+    assert.ok(
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"),
+      ),
+    );
+    assert.ok(view.text().includes("Ghi vì sao sửa rồi mới lưu được."));
+    // Revert checkbox so draft is no longer dirty; latched reason field stays open under cursor.
+    sqlCheckbox().props.onClick();
+    await view.flush();
+    assert.equal(view.text().includes("Bản đang sửa"), false);
+    assert.ok(view.find((n) => n.type === "input"));
+
+    // 5. Saving again when board returns 500 keeps "Đã lưu đánh giá." and offers "Thử lại".
+    boardStatus = 500;
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "Bổ sung nhận xét" } });
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
+      .props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Chưa tìm được hồ sơ tiếp theo."),
+    );
+    assert.ok(view.text().includes("Đã lưu đánh giá."));
+    assert.ok(
+      view.find((n) => n.type === "button" && n.text().trim() === "Thử lại"),
+    );
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+    clearScreenMemory();
+  }
+});
+
+test("compare start picks the position with the most scored applications when no position is in the route", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  const session = new HarnessSessionState({
+    instanceId: "inst-cmp-n2",
+    realmKey: "synthetic-cmp-n2",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), {
+    token: "tok",
+    identity: {
+      instance_id: "inst-cmp-n2",
+      tenant_id: "t1",
+      user_id: "u1",
+      session_id: "s-cmp-n2",
+      login_name: "recruiter.cmp",
+      role: "recruiter",
+      expires_at: "2099-01-01T00:00:00Z",
+    },
+  });
+
+  const rows = [
+    sampleRow({
+      application_id: "pos-a-1",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "An A1",
+    }),
+    sampleRow({
+      application_id: "pos-a-2",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "Bình A2",
+      score_group: "insufficient",
+      assessment: null,
+    }),
+    sampleRow({
+      application_id: "pos-b-1",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Chi B1",
+    }),
+    sampleRow({
+      application_id: "pos-b-2",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Dũng B2",
+    }),
+  ];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 50,
+            next_after: null,
+            items: rows,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  let wentReview = 0;
+  clearScreenMemory();
+  const view = mount(HarnessComparePage, {
+    session,
+    positionId: null,
+    applicationIds: [],
+    onGoReview: () => {
+      wentReview += 1;
+    },
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chi B1"));
+    // Preselected position B (2 scored > 1 scored), filter starts at "Đã chấm", compare checkboxes shown immediately.
+    assert.ok(view.text().includes("Dũng B2"));
+    assert.equal(view.text().includes("An A1"), false);
+    const scoredRadio = view.find(
+      (n) => n.props.role === "radio" && n.text().includes("Đã chấm (2)"),
+    );
+    assert.ok(scoredRadio);
+    assert.equal(scoredRadio.props["aria-checked"], true);
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 2);
+
+    // Switching to position A (only 1 scored) shows the N2 too-few message and "Đi chấm điểm" button.
+    const posAOption = view.find(
+      (n) => n.props.role === "option" && n.props["data-value"] === "pos-a",
+    );
+    assert.ok(posAOption);
+    posAOption.props.onClick();
+    await view.flush();
+    assert.ok(view.text().includes("Vị trí này chưa đủ 2 hồ sơ đã chấm."));
+    const goReviewBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Đi chấm điểm",
+    );
+    assert.ok(goReviewBtn);
+    goReviewBtn.props.onClick();
+    assert.equal(wentReview, 1);
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
   }
 });

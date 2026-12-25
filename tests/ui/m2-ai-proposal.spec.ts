@@ -1580,13 +1580,13 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       panel.getByText("Cần lý do khi mức khác đề xuất AI."),
     ).toHaveCount(0);
-    // No second override message in a status line: the only status that
-    // mentions a reason is the "saving with the AI proposal" help.
+    // No second override message in a status line; only the concise AI-reference note appears.
     await expect(
       panel.getByRole("status").filter({ hasText: /lý do/u }),
-    ).toHaveText([
-      /^Đang lưu kèm đề xuất AI\. Tiêu chí có mức khác AI được ghi vào lịch sử/u,
-    ]);
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("status").filter({ hasText: "Có tham khảo đề xuất AI." }),
+    ).toHaveCount(1);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();
     await expectLevel(panel, "Kinh nghiệm Python", 4);

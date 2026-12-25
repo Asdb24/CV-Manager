@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconCpu } from "@tabler/icons-react";
@@ -114,6 +114,7 @@ function ScoreTab({
   reviewFirst,
   onOpenFacts,
   shownFacts,
+  afterSave,
 }: {
   context: AssessmentContext;
   review: AssessmentDraft;
@@ -122,6 +123,7 @@ function ScoreTab({
   reviewFirst: boolean;
   onOpenFacts: (() => void) | undefined;
   shownFacts: number | null;
+  afterSave?: ReactNode;
 }) {
   if (context.unavailable_reason)
     return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
@@ -195,7 +197,16 @@ function ScoreTab({
       <p className="m-0 text-[0.8125rem] text-muted-foreground">
         Khuyến nghị chỉ để tham khảo. Nhân viên quyết định giai đoạn tuyển dụng.
       </p>
-      <ScoreBar context={context} review={review} editable={editable} />
+      <ScoreBar
+        context={context}
+        review={review}
+        editable={editable}
+        afterSave={
+          review.savedCount > 0 && !review.dirty && afterSave ? (
+            <Fragment key={review.savedCount}>{afterSave}</Fragment>
+          ) : undefined
+        }
+      />
     </div>
   );
 }
@@ -217,6 +228,7 @@ export function AssessmentPanel({
   integrityCount = 0,
   openIntegrity = 0,
   shownFacts = null,
+  afterSave,
 }: {
   session: MemorySessionState;
   applicationId: string;
@@ -235,6 +247,7 @@ export function AssessmentPanel({
   openIntegrity?: number;
   /** How many facts the "Dữ kiện" tab lists (the CV the host shows); null: unknown. */
   shownFacts?: number | null;
+  afterSave?: ReactNode;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
@@ -380,6 +393,7 @@ export function AssessmentPanel({
               reviewFirst={reviewFirst}
               onOpenFacts={openFacts}
               shownFacts={shownFacts}
+              afterSave={afterSave}
             />
           </TabsContent>
           <TabsContent {...panel("ai")}>

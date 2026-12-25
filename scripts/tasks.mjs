@@ -194,6 +194,7 @@ switch (task) {
     run(process.execPath, ["tests/staff-accounts-view.mjs"]);
     run(process.execPath, ["tests/password-change-view.mjs"]);
     run(process.execPath, ["tests/ui-people-screens.mjs"]);
+    run(process.execPath, ["tests/ui-lists.mjs"]);
     run(process.execPath, ["tests/ui-settings-screens.mjs"]);
     run(process.execPath, ["tests/ui-positions-screens.mjs"]);
     run(process.execPath, ["tests/ui-screening-screens.mjs"]);

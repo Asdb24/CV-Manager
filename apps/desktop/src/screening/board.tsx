@@ -18,6 +18,7 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
+import { takeScreen } from "../screen-memory";
 import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
@@ -30,6 +31,7 @@ import {
   aiBatchProgress,
   aiBatchProgressText,
   confirmedRows,
+  estimateBand,
   GROUP_PAGE_SIZE,
   nextPollMs,
   nextShownLimit,
@@ -110,14 +112,20 @@ export function ScreeningBoardPage({
   blocked,
   pollMs,
   aiQueueOrder,
+  onOpenPosition,
 }: {
   session: MemorySessionState;
   runId: string;
   blocked: boolean;
   pollMs: number;
   aiQueueOrder: AiQueueOrder;
+  onOpenPosition?:
+    ((companyId: string, positionId: string) => void) | undefined;
 }) {
   const confirmedPanelId = useId();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const returnCheckedFor = useRef<string | null>(null);
+  const [returnTarget, setReturnTarget] = useState<string | null>(null);
   const [state, setState] = useState<State>({ kind: "loading" });
   const blindOn = useBlindScoring();
   const [attempt, setAttempt] = useState(0);
@@ -231,6 +239,59 @@ export function ScreeningBoardPage({
 
   const board = state.kind === "loading" ? null : state.board;
   const sourceId = board?.run.source?.id ?? null;
+
+  useEffect(() => {
+    if (!board || returnCheckedFor.current === runId) return;
+    returnCheckedFor.current = runId;
+    const saved = takeScreen(session, `screening.return:${runId}`);
+    if (typeof saved !== "string") return;
+    const inConfirmed = confirmedRows(board.items);
+    const confirmedIndex = inConfirmed.findIndex(
+      (row) => row.application_id === saved,
+    );
+    if (confirmedIndex >= 0) {
+      setConfirmedOpen(true);
+      setConfirmedLimit((current) =>
+        confirmedIndex >= current ? confirmedIndex + 1 : current,
+      );
+      setReturnTarget(saved);
+      return;
+    }
+    const inPending = pendingRows(board.items);
+    const pendingRow = inPending.find((row) => row.application_id === saved);
+    if (!pendingRow) return;
+    const band = estimateBand(pendingRow);
+    setBandOpen((current) => {
+      if (current.get(band) === true) return current;
+      const next = new Map(current);
+      next.set(band, true);
+      return next;
+    });
+    const bandIndex = inPending
+      .filter((row) => estimateBand(row) === band)
+      .findIndex((row) => row.application_id === saved);
+    setBandLimits((current) => {
+      const existing = current[band] ?? GROUP_PAGE_SIZE;
+      return bandIndex >= existing
+        ? { ...current, [band]: bandIndex + 1 }
+        : current;
+    });
+    setReturnTarget(saved);
+  }, [board, runId, session]);
+
+  useEffect(() => {
+    if (returnTarget === null) return;
+    const target = returnTarget;
+    setReturnTarget(null);
+    const escaped = target.replace(/["\\]/gu, "\\$&");
+    const link = boardRef.current?.querySelector<HTMLElement>(
+      `[data-application-id="${escaped}"]`,
+    );
+    if (!link) return;
+    const scrollable: Partial<Pick<HTMLElement, "scrollIntoView">> = link;
+    scrollable.scrollIntoView?.({ block: "center" });
+    link.focus();
+  }, [returnTarget]);
 
   useEffect(() => {
     setSource((prev) => (prev?.run.id === sourceId ? prev : null));
@@ -369,6 +430,7 @@ export function ScreeningBoardPage({
 
   return (
     <div
+      ref={boardRef}
       data-cv-screen=""
       className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
     >
@@ -414,18 +476,31 @@ export function ScreeningBoardPage({
               blocked={blocked}
             />
           )}
-          <Button variant="outline" asChild>
-            <a
-              href={
-                board
-                  ? `#positions/${encodeURIComponent(board.run.company_id)}`
-                  : "#positions"
-              }
+          {board && onOpenPosition ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onOpenPosition(board.run.company_id, board.run.position_id);
+              }}
             >
               <IconArrowLeft className="size-4" aria-hidden="true" />
               Về vị trí tuyển dụng
-            </a>
-          </Button>
+            </Button>
+          ) : (
+            <Button variant="outline" asChild>
+              <a
+                href={
+                  board
+                    ? `#positions/${encodeURIComponent(board.run.company_id)}`
+                    : "#positions"
+                }
+              >
+                <IconArrowLeft className="size-4" aria-hidden="true" />
+                Về vị trí tuyển dụng
+              </a>
+            </Button>
+          )}
         </div>
       </header>
 
@@ -555,6 +630,7 @@ export function ScreeningBoardPage({
                     onMore={() => {
                       setConfirmedLimit((current) => current + GROUP_PAGE_SIZE);
                     }}
+                    runId={runId}
                   />
                 )}
               </div>
@@ -597,6 +673,7 @@ export function ScreeningBoardPage({
                 onToggleGroup={toggleBand}
                 bandLimits={bandLimits}
                 onMoreBand={moreBand}
+                runId={runId}
               />
             )}
           </section>

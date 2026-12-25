@@ -64,12 +64,15 @@ export function SecondaryRouteContent({
   snapshot,
   activeShellAccess,
   applicationId,
+  reviewRunId,
   runId,
   compare,
   supportThreadId,
   unreadAnnouncementsCount,
   livePollTick,
   navigate,
+  openReview,
+  onOpenPosition,
   onSelectSupportThread,
   onAccessRecheck,
   onUnreadChanged,
@@ -80,12 +83,15 @@ export function SecondaryRouteContent({
   snapshot: AccessSnapshot;
   activeShellAccess: ShellAccessState;
   applicationId: string | null;
+  reviewRunId: string | null;
   runId: string | null;
   compare: CompareTarget;
   supportThreadId: string | null;
   unreadAnnouncementsCount: number;
   livePollTick: number;
   navigate: (next: StaffRoute) => void;
+  openReview: (applicationId: string, runId: string | null) => void;
+  onOpenPosition: (companyId: string, positionId: string) => void;
   onSelectSupportThread: (
     id: string | null,
     options?: { replace?: boolean },
@@ -100,6 +106,8 @@ export function SecondaryRouteContent({
         key={applicationId}
         session={access.session}
         applicationId={applicationId}
+        runId={reviewRunId}
+        openReview={openReview}
         blocked={!!snapshot.message}
       />
     ) : (
@@ -127,6 +135,7 @@ export function SecondaryRouteContent({
         blocked={!!snapshot.message}
         pollMs={configuration.screening.board_poll_ms}
         aiQueueOrder={configuration.screening.ai_queue_order}
+        onOpenPosition={onOpenPosition}
       />
     ) : (
       <RouteHeading
@@ -149,6 +158,9 @@ export function SecondaryRouteContent({
             session={access.session}
             positionId={compare.positionId}
             applicationIds={compare.applicationIds}
+            onGoReview={() => {
+              navigate("review");
+            }}
           />
         )}
       </>

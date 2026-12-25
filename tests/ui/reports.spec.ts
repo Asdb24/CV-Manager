@@ -399,14 +399,20 @@ test.describe.serial("Reports", () => {
     expect(seen.rows.length).toBeGreaterThanOrEqual(2);
     expect(seen.rows.at(-1)?.searchParams.get("after_id")).toBe(IDS.low);
     expect(seen.rows.at(-1)?.searchParams.get("after_total")).toBe("2");
-    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
-      "Chưa đủ dữ liệu (2)",
-    );
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText([
+      "Đã chấm, còn mục Chưa rõ (1)",
+      "Chưa chấm (1)",
+    ]);
     const unknown = table.getByRole("row", { name: /Lê Văn Chưa Rõ/u });
-    // A missing total is "Chưa xác định", never 0.
-    await expect(unknown.getByRole("cell").nth(3)).toHaveText("Chưa xác định");
+    // A missing total is "Chưa có tổng" or "Chưa chấm", never 0.
+    await expect(unknown.getByRole("cell").nth(3)).toHaveText("Chưa có tổng");
     await expect(unknown).not.toContainText("0,00");
     await expect(unknown).toContainText("AI lỗi");
+    const fresh = table.getByRole("row", { name: /Phạm Thị Mới/u });
+    await expect(fresh.getByRole("cell").nth(3)).toHaveText("Chưa chấm");
+    await expect(fresh).not.toContainText("0,00");
+    await expect(table).not.toContainText("Chưa đủ dữ liệu");
+    await expect(table).not.toContainText("Chưa xác định");
     const high = table.getByRole("row", { name: /Nguyễn Văn Cao/u });
     await expect(high.getByRole("cell").nth(3)).toHaveText("4,25");
     await expect(high).toContainText("Tuyển");
@@ -493,7 +499,7 @@ test.describe.serial("Reports", () => {
     await expect(detail.getByRole("heading", { level: 2 })).toBeVisible();
     await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
     const table = detail.getByRole("table");
-    await expect(table.locator("tbody tr:has(td) td:nth-child(2)")).toHaveText([
+    await expect(table.locator("tbody tr:has(td) td:nth-child(1)")).toHaveText([
       "Nguyễn Văn Cao (hư cấu)",
       "Trần Thị Thấp (hư cấu)",
       "Lê Văn Chưa Rõ (hư cấu)",
@@ -502,9 +508,10 @@ test.describe.serial("Reports", () => {
     await expect(table.locator("caption")).toContainText(
       "Sắp xếp theo tổng điểm đã chấm",
     );
-    await expect(table.locator('th[scope="colgroup"]')).toHaveText(
-      "Chưa đủ dữ liệu (2)",
-    );
+    await expect(table.locator('th[scope="colgroup"]')).toHaveText([
+      "Đã chấm, còn mục Chưa rõ (1)",
+      "Chưa chấm (1)",
+    ]);
     // The tab reads only the selected position.
     expect(seen.rows.at(-1)?.searchParams.get("position_id")).toBeTruthy();
     expect(seen.rows.at(-1)?.searchParams.get("company_id")).toBeNull();

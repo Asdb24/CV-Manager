@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { firstPage } from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
@@ -298,23 +299,20 @@ export function CompanyWorkspace({
                 onSearchSubmit={() => {
                   setSuccess("");
                   setQuery((previous) => ({
-                    ...previous,
+                    ...firstPage(previous),
                     q: search,
-                    after: null,
                     serial: previous.serial + 1,
                   }));
                 }}
                 onToggleArchived={(archived) => {
                   setSuccess("");
                   setQuery((previous) => ({
-                    ...previous,
+                    ...firstPage(previous),
                     archived,
-                    after: null,
                   }));
                 }}
-                onPageChange={(after) => {
-                  setQuery((previous) => ({ ...previous, after }));
-                }}
+                onQueryChange={setQuery}
+                loading={loading}
                 page={page}
                 owners={owners}
                 canWrite={canWrite}

@@ -25,22 +25,26 @@ export function useMoreFocus(
   };
 }
 
-/** Renders "Hiện thêm {step} {unit}" while more rows remain in a paginated list or group. */
+/** Renders "{verb} {step} {unit}" while more rows remain in a paginated list or group. */
 export function ShowMoreRows({
   remaining,
   unit = "hồ sơ",
+  stepSize = GROUP_PAGE_SIZE,
+  verb = "Hiện thêm",
   onMore,
 }: {
   remaining: number;
   unit?: string;
+  stepSize?: number;
+  verb?: string;
   onMore: () => void;
 }) {
   if (remaining <= 0) return null;
-  const step = Math.min(remaining, GROUP_PAGE_SIZE);
+  const step = Math.min(remaining, stepSize);
   return (
     <div>
       <Button type="button" variant="outline" size="sm" onClick={onMore}>
-        Hiện thêm {String(step)} {unit}
+        {verb} {String(step)} {unit}
       </Button>
     </div>
   );

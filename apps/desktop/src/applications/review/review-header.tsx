@@ -83,7 +83,7 @@ function ReviewPrintGroup({
 export function ReviewHeader({
   session,
   loaded,
-  candidateId,
+  runId = null,
   blocked,
   blindOn,
   timelineReport,
@@ -93,7 +93,7 @@ export function ReviewHeader({
 }: {
   session: MemorySessionState;
   loaded: ReviewHeaderTarget | null;
-  candidateId: string | null;
+  runId?: string | null | undefined;
   blocked: boolean;
   blindOn: boolean;
   timelineReport: TimelineReport | null;
@@ -101,10 +101,10 @@ export function ReviewHeader({
   reportsLoading?: boolean;
   onOpenIntegrity: () => void;
 }) {
-  const backHref = candidateId
-    ? `#candidates/${encodeURIComponent(candidateId)}`
+  const backHref = runId
+    ? `#screening/${encodeURIComponent(runId)}`
     : "#review";
-  const backLabel = candidateId ? "Về hồ sơ ứng viên" : "Về danh sách đánh giá";
+  const backLabel = runId ? "Về lượt sàng lọc" : "Về danh sách chấm điểm";
   const displayName = loaded
     ? blindOn
       ? blindAlias(loaded.application.id)
@@ -129,9 +129,13 @@ export function ReviewHeader({
         </div>
         {loaded && displayName !== null && (
           <p className="m-0 text-[0.8125rem] leading-[1.45] text-muted-foreground">
-            <strong className="font-semibold text-foreground">
+            <a
+              href={`#candidates/${encodeURIComponent(loaded.candidate.id)}`}
+              aria-label={`Mở hồ sơ ứng viên ${displayName}`}
+              className="font-semibold text-foreground underline-offset-4 hover:text-[var(--brand-text)] hover:underline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
               {displayName}
-            </strong>{" "}
+            </a>{" "}
             · {loaded.application.position_title} ·{" "}
             {loaded.application.company_name} · Giai đoạn:{" "}
             {loaded.application.stage_label}
