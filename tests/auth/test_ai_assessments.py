@@ -876,10 +876,12 @@ def skill_of(inp: EvaluationInput) -> str:
     return inp.pages[0].splitlines()[1]
 
 
-def run_request(r: Recruitment, run: str, application: dict[str, Any]) -> Any:
+def run_request(
+    r: Recruitment, run: str, application: dict[str, Any], key: str | None = None
+) -> Any:
     return r.workspace.client.post(
         f"{RUNS}/{run}/items/{application_id(application)}/ai-assessments",
-        headers=r.recruiter.headers(),
+        headers=r.recruiter.headers(key),
     )
 
 
@@ -1364,6 +1366,104 @@ def test_an_outcome_the_database_missed_is_recorded_later(
         assert done["job"]["state"] == "completed" and done["proposal"]["job_id"] == job["id"]
     assert len(ai.stub.inputs) == 1
     checked(request_ai(r, application), 202)
+
+
+@pytest.mark.parametrize("route", ["single", "run"])
+def test_commit_response_lost_still_runs_job_and_accepts_retry(
+    ai: AiCase, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    run_id: str | None = None
+    if route == "run":
+        run_id = checked(open_run(r), 201)["run"]["id"]
+        checked(add(r, run_id, application))
+
+    def send(key: str | None = None) -> Any:
+        if run_id is None:
+            return request_ai(r, application, key)
+        return run_request(r, run_id, application, key)
+
+    database = ai.runner._authentication.database
+    assert database is not None
+    original = database._connection
+    armed = [True]
+
+    @contextmanager
+    def lost_commit_response() -> Iterator[Any]:
+        fail_after = False
+        with original() as connection:
+            yield connection
+            if armed[0] and threading.current_thread().name != "local-ai-runner":
+                armed[0] = False
+                fail_after = True
+        if fail_after:
+            raise PersistenceError("DATABASE_UNAVAILABLE")
+
+    monkeypatch.setattr(database, "_connection", lost_commit_response)
+    key = str(uuid4())
+    assert send(key).status_code == 503
+    replayed = checked(send(key), 202)
+    done = wait_done(r, application)
+    assert done["job"]["id"] == replayed["id"]
+    assert done["job"]["state"] == "completed"
+    assert done["proposal"]["job_id"] == replayed["id"]
+    checked(send(), 202)
+
+
+@pytest.mark.parametrize("route", ["single", "run"])
+def test_rolled_back_503_drops_held_input_and_allows_retry_with_same_key(
+    ai: AiCase, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    run_id: str | None = None
+    if route == "run":
+        run_id = checked(open_run(r), 201)["run"]["id"]
+        checked(add(r, run_id, application))
+
+    def send(key: str | None = None) -> Any:
+        if run_id is None:
+            return request_ai(r, application, key)
+        return run_request(r, run_id, application, key)
+
+    submitted: list[UUID] = []
+    real_submit = ai.runner.submit
+
+    def track_submit(
+        job: UUID, secret: bytes, inp: EvaluationInput, *, run: UUID | None = None
+    ) -> None:
+        submitted.append(job)
+        real_submit(job, secret, inp, run=run)
+
+    monkeypatch.setattr(ai.runner, "submit", track_submit)
+    database = ai.runner._authentication.database
+    assert database is not None
+    original = database._connection
+    armed = [True]
+
+    @contextmanager
+    def rollback_with_503() -> Iterator[Any]:
+        with original() as connection:
+            yield connection
+            if armed[0] and threading.current_thread().name != "local-ai-runner":
+                armed[0] = False
+                raise PersistenceError("DATABASE_UNAVAILABLE")
+
+    monkeypatch.setattr(database, "_connection", rollback_with_503)
+    key = str(uuid4())
+    assert send(key).status_code == 503
+    assert len(submitted) == 1
+    wait_for(lambda: not ai.runner.holds(submitted[0]))
+    assert ai.stub.inputs == []
+    created = checked(send(key), 202)
+    assert created["id"] != str(submitted[0])
+    done = wait_done(r, application)
+    assert done["job"]["id"] == created["id"]
+    assert done["job"]["state"] == "completed"
+    assert done["proposal"]["job_id"] == created["id"]
 
 
 def test_an_erased_queued_job_leaves_no_input_behind(ai: AiCase) -> None:

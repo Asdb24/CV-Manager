@@ -71,6 +71,7 @@ from cv_worker.local_ai.manifest import (
     DEFAULT_CACHE,
     AssetRole,
     HashCache,
+    HashCancelled,
     LocalAIManifest,
     VerificationState,
     verify_launch,
@@ -178,8 +179,47 @@ class Launcher(Protocol):
     def __call__(self, argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]: ...
 
 
+class StopSignal:
+    """The request, from another thread, to end a supervisor's work for good. It reaches what
+    runs before a model does: hashing asks `asked` between two blocks, and a process listing
+    the devices is killed (`ends`)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._asked = False
+        self._process: subprocess.Popen[bytes] | None = None
+
+    def asked(self) -> bool:
+        with self._lock:
+            return self._asked
+
+    def check(self) -> None:
+        """Raise AI_INTERRUPTED once a stop was asked for."""
+        if self.asked():
+            raise LocalAIError(INTERRUPTED)
+
+    def ask(self) -> None:
+        with self._lock:
+            self._asked = True
+            if self._process is not None:
+                self._process.kill()
+
+    @contextmanager
+    def ends(self, process: subprocess.Popen[bytes]) -> Iterator[None]:
+        """A stop asked for before or during the block kills `process`."""
+        with self._lock:
+            self._process = process
+            if self._asked:
+                process.kill()
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._process = None
+
+
 # Checks the pinned files right before `role`'s process starts; raises LocalAIError if not.
-Preflight = Callable[[ModelRole], None]
+Preflight = Callable[[ModelRole, StopSignal], None]
 LAUNCH_CODES = {
     # A runtime that differs from the pinned build is not the runtime we qualified.
     VerificationState.RUNTIME_MISSING: "AI_RUNTIME_MISSING",
@@ -198,8 +238,13 @@ def pinned_preflight(
     """`manifest.verify_launch` before every start: a digest readiness remembers is never
     enough to run a file, since a file can change without changing what readiness compares."""
 
-    def preflight(role: ModelRole) -> None:
-        result = verify_launch(manifest, runtime_root, model_root, role.value, cache=cache)
+    def preflight(role: ModelRole, stop: StopSignal) -> None:
+        try:
+            result = verify_launch(
+                manifest, runtime_root, model_root, role.value, cache=cache, cancelled=stop.asked
+            )
+        except HashCancelled:
+            raise LocalAIError(INTERRUPTED) from None
         if result.state != VerificationState.READY:
             raise LocalAIError(LAUNCH_CODES[result.state])
 
@@ -696,11 +741,13 @@ def _free_port() -> int:
         return port
 
 
-def runtime_devices(server: Path) -> list[Device]:
+def runtime_devices(server: Path, stop: StopSignal) -> list[Device]:
     """The devices a GPU build of the runtime sees (`--list-devices`, which loads no model),
     run like a model process: argv only, the allowlisted environment, in its own folder. Raises
-    LocalAIError('AI_START_TIMEOUT') when listing times out; returns [] when it cannot run or
-    says nothing readable. Call it only after the runtime was rehashed."""
+    LocalAIError('AI_START_TIMEOUT') when listing times out and 'AI_INTERRUPTED' when a stop
+    ended it; returns [] when it cannot run or says nothing readable. Call it only after the
+    runtime was rehashed."""
+    stop.check()
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     try:
         process = subprocess.Popen(  # noqa: S603 - manifest-pinned runtime, argv list, no shell
@@ -716,13 +763,17 @@ def runtime_devices(server: Path) -> list[Device]:
     except OSError:
         return []
     try:
-        stdout, _ = process.communicate(timeout=LIST_DEVICES_TIMEOUT_S)
+        with stop.ends(process):
+            stdout, _ = process.communicate(timeout=LIST_DEVICES_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         _stop(process, 0.0)
+        stop.check()
         raise LocalAIError("AI_START_TIMEOUT") from None
     except OSError:
         _stop(process, 0.0)
+        stop.check()
         return []
+    stop.check()
     return parse_devices(stdout.decode("utf-8", errors="replace"))
 
 
@@ -738,7 +789,7 @@ class GpuBackend:
     probe: ProbeAnswer
     provenance: Provenance
     preflight: Preflight | None = None
-    list_devices: Callable[[Path], list[Device]] = runtime_devices
+    list_devices: Callable[[Path, StopSignal], list[Device]] = runtime_devices
 
 
 @dataclass(frozen=True)
@@ -817,10 +868,10 @@ class Supervisor:
         self.admissions: list[Admission] = []
         self._lock = threading.Lock()
         self._job = _new_job()
-        # Guards `_active` and `_stopping` between the caller and `stop`.
+        self._stopping = StopSignal()
+        # Guards `_active` between the caller and `stop`.
         self._state = threading.Lock()
         self._active: _Run | None = None
-        self._stopping = False
         self._last: RunReport | None = None
 
     @property
@@ -945,20 +996,22 @@ class Supervisor:
         whether every non-retired device it lists passed. A Vulkan build lists an integrated GPU
         too, often first; any device that passes beats the CPU (owner, 05/12/2026), the fastest
         of them is the strongest."""
+        self._stopping.check()
         try:
             if gpu.preflight is not None:
-                gpu.preflight(ModelRole.AI2)
+                gpu.preflight(ModelRole.AI2, self._stopping)
         except LocalAIError as error:
-            if error.code == INTERRUPTED:
-                raise
+            # What a stop ended says nothing about the card.
+            self._stopping.check()
             logger.info("AI_DEVICE_REFUSED backend=%s code=%s", gpu.kind, error.code)
             if not explicit:
                 self._devices.note_failure(gpu.kind, None)
             return None, False
         need = gpu.paths.models[ModelRole.AI2].bytes + self._settings.vram_headroom_bytes
         try:
-            listed = gpu.list_devices(gpu.paths.server)
+            listed = gpu.list_devices(gpu.paths.server, self._stopping)
         except LocalAIError as error:
+            self._stopping.check()
             logger.info("AI_DEVICE_REFUSED backend=%s code=%s", gpu.kind, error.code)
             if not explicit:
                 if error.code in TIMEOUTS:
@@ -1046,6 +1099,7 @@ class Supervisor:
         except LocalAIError as error:
             if error.code in (INTERRUPTED, MEMORY_UNAVAILABLE):
                 raise
+            self._stopping.check()
             self._admitted(gpu.kind, target.device, None, None, error.code)
             return None, "strike" if error.code in TIMEOUTS else "failure"
         matched = probe_matches(gpu.probe, body, settings.probe_tolerance)
@@ -1095,10 +1149,10 @@ class Supervisor:
         logger.info("AI_DEVICE_REFUSED backend=%s device=%s code=%s", backend, device.id, code)
 
     def stop(self) -> None:
-        """Kill the running model, if any, and start no other, e.g. on API shutdown. The caller
-        of a running or later `model` block sees AI_INTERRUPTED."""
+        """Kill the running model or device listing, if any, and start no other, e.g. on API
+        shutdown. The caller of a running or later `batch` or `model` block sees AI_INTERRUPTED."""
+        self._stopping.ask()
         with self._state:
-            self._stopping = True
             run = self._active
         if run is not None:
             run.fail(INTERRUPTED)
@@ -1194,8 +1248,7 @@ class Supervisor:
             run: _Run | None = None
             code: str | None = None
             try:
-                if self._stopping:
-                    raise LocalAIError(INTERRUPTED)
+                self._stopping.check()
                 server = target.paths.server
                 model = target.paths.models[role]
                 if not server.is_file():
@@ -1203,10 +1256,7 @@ class Supervisor:
                 if not model.path.is_file():
                     raise LocalAIError("AI_MODEL_MISSING")
                 if target.preflight is not None:
-                    target.preflight(role)
-                    # A stop asked for while the files were hashed starts no process.
-                    if self._stopping:
-                        raise LocalAIError(INTERRUPTED)
+                    target.preflight(role, self._stopping)
                     # Hashing is not loading: load_ms and the startup timeout start after it.
                     started = time.monotonic()
                 available = available_memory_bytes()
@@ -1218,9 +1268,13 @@ class Supervisor:
                     # Windows spills a model that does not fit into shared memory silently.
                     # Match both id and name so a card swap on battery never runs unprobed.
                     need = model.bytes + self._settings.vram_headroom_bytes
-                    free = {(d.id, d.name): d.free_mib for d in target.gpu.list_devices(server)}
+                    listed = target.gpu.list_devices(server, self._stopping)
+                    free = {(d.id, d.name): d.free_mib for d in listed}
                     if free.get((target.device.id, target.device.name), 0) * MIB < need:
                         raise LocalAIError(DEVICE_UNAVAILABLE)
+                # A stop asked for while the files were hashed or the devices listed starts no
+                # process.
+                self._stopping.check()
                 # Hex, so the key never starts with "-" and reads as an option.
                 port, api_key = _free_port(), secrets.token_hex(API_KEY_BYTES)
                 target.paths.log_root.mkdir(parents=True, exist_ok=True)
@@ -1234,8 +1288,7 @@ class Supervisor:
                     record.append(run)
                 with self._state:
                     self._active = run
-                    stopping = self._stopping
-                if stopping:
+                if self._stopping.asked():
                     run.fail(INTERRUPTED)
                 try:
                     with self._sampled(run):

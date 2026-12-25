@@ -14,9 +14,11 @@ from cv_api.ai_assessments import supervised_evaluator
 from cv_api.app import create_app
 from cv_foundation.settings import Component, LocalAISettings, Profile, Settings, load_settings
 from cv_worker.local_ai import ai1, ai2
+from cv_worker.local_ai import manifest as manifest_module
 from cv_worker.local_ai.ai1 import RepairReason, ai1_requests, criterion_groups
 from cv_worker.local_ai.manifest import (
     HashCache,
+    HashCancelled,
     LocalAIManifest,
     LocalAIReadiness,
     ModelKey,
@@ -36,7 +38,7 @@ from cv_worker.local_ai.qualification import (
     prompt_digests,
     recall_probe,
 )
-from cv_worker.local_ai.supervisor import LocalAIError
+from cv_worker.local_ai.supervisor import LocalAIError, ModelRole, StopSignal, pinned_preflight
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from test_local_ai_ai1 import is_closing
@@ -480,9 +482,15 @@ class SlowCache(HashCache):
         super().__init__()
         self.release = threading.Event()
 
-    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
+    def sha256(
+        self,
+        path: Path,
+        *,
+        rehash: bool = False,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> str | None:
         self.release.wait(30)
-        return super().sha256(path, rehash=rehash)
+        return super().sha256(path, rehash=rehash, cancelled=cancelled)
 
 
 def test_readiness_never_waits_for_hashing(tmp_path: Path, roots: tuple[Path, Path]) -> None:
@@ -587,8 +595,14 @@ class SwapDuringHashCache(HashCache):
         self._replacement = replacement
         self.swapped = threading.Event()
 
-    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
-        digest = super().sha256(path, rehash=rehash)
+    def sha256(
+        self,
+        path: Path,
+        *,
+        rehash: bool = False,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> str | None:
+        digest = super().sha256(path, rehash=rehash, cancelled=cancelled)
         if not self.swapped.is_set() and path.resolve() == self._target:
             replace_file(self._target, self._replacement)
             self.swapped.set()
@@ -644,6 +658,36 @@ def test_unreadable_manifest_stops_startup(tmp_path: Path, roots: tuple[Path, Pa
     Path(settings.dependencies.model_manifest).write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="LOCAL_AI_MANIFEST_INVALID"):
         create_app(settings)
+
+
+def test_hashing_and_preflight_stop_mid_file_when_cancelled(
+    roots: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(manifest_module, "HASH_CHUNK_BYTES", 4)
+    cache = HashCache()
+    checks = 0
+
+    def cancel_mid_read() -> bool:
+        nonlocal checks
+        checks += 1
+        return checks >= 4
+
+    with pytest.raises(HashCancelled):
+        cache.sha256(roots[1] / "writer.gguf", cancelled=cancel_mid_read)
+    assert cache.hashed == 0
+
+    manifest = LocalAIManifest.model_validate(manifest_document())
+
+    class StopMidFile(StopSignal):
+        checks = 0
+
+        def asked(self) -> bool:
+            self.checks += 1
+            return self.checks >= 6
+
+    with pytest.raises(LocalAIError) as caught:
+        pinned_preflight(manifest, *roots, cache=HashCache())(ModelRole.AI1, StopMidFile())
+    assert caught.value.code == "AI_INTERRUPTED"
 
 
 def test_the_design_doc_names_the_pinned_prompt_version_and_digests() -> None:
