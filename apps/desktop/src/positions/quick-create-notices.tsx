@@ -5,7 +5,7 @@ import {
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
   type QuickCreateCheckpoint,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import type { QuickPositionError } from "./quick-create-types";
 
 export function QuickPositionFeedbackNotices({
@@ -17,6 +17,7 @@ export function QuickPositionFeedbackNotices({
   newCompanyLocationError,
   positionFieldError,
   jdFieldError,
+  jdUsageRightError = false,
   closeConfirmVisible,
   errorSummaryRef,
   closeConfirmRef,
@@ -31,6 +32,7 @@ export function QuickPositionFeedbackNotices({
   newCompanyLocationError: boolean;
   positionFieldError: boolean;
   jdFieldError: boolean;
+  jdUsageRightError?: boolean | undefined;
   closeConfirmVisible: boolean;
   errorSummaryRef?: RefObject<HTMLDivElement | null> | undefined;
   closeConfirmRef?: RefObject<HTMLDivElement | null> | undefined;
@@ -67,8 +69,8 @@ export function QuickPositionFeedbackNotices({
             title="Đã tạo công ty, nhưng chưa tạo được vị trí"
           >
             <p className="m-0 text-sm text-muted-foreground">
-              Bấm “Thử lại tạo vị trí” để tiếp tục với cùng công ty và khóa thao
-              tác mà không tạo trùng công ty.
+              Bấm “Thử lại tạo vị trí” để tiếp tục với cùng công ty mà không tạo
+              trùng công ty.
             </p>
             {!positionFieldError &&
               error.message !== QUICK_CREATE_POSITION_ERROR && (
@@ -109,7 +111,7 @@ export function QuickPositionFeedbackNotices({
             <p className="m-0 text-sm text-muted-foreground">
               {jdStale
                 ? "Vị trí vừa tạo đã được lưu trữ, đã thay đổi hoặc không còn, nên thử lại cũng không lưu được mô tả công việc này. Chọn “Mở vị trí vừa tạo” để kiểm tra, hoặc “Bắt đầu lại từ đầu” để tạo vị trí mới."
-                : "Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc bằng cùng khóa thao tác mà không tạo trùng vị trí."}
+                : "Bấm “Thử lại lưu JD” để lưu tiếp mô tả công việc mà không tạo trùng vị trí."}
             </p>
             {!jdFieldError && error.message !== QUICK_CREATE_JD_ERROR && (
               <p className="mt-1 mb-0 text-sm text-muted-foreground">
@@ -168,6 +170,16 @@ export function QuickPositionFeedbackNotices({
         )}
 
       {error?.step === "jd" && !jdPartialFailure && !jdFieldError && (
+        <div
+          ref={errorSummaryRef}
+          tabIndex={-1}
+          className="focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <UiStateNotice kind="error" className="my-0" title={error.message} />
+        </div>
+      )}
+
+      {error?.step === "source" && !jdUsageRightError && (
         <div
           ref={errorSummaryRef}
           tabIndex={-1}

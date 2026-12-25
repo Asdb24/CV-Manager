@@ -4,6 +4,7 @@ interface RubricRows {
   ids: readonly string[];
   openId: string | null;
   isSeen: (id: string) => boolean;
+  open: (id: string) => void;
   toggle: (id: string) => void;
   added: () => void;
   removed: (index: number) => void;
@@ -11,7 +12,7 @@ interface RubricRows {
 }
 
 /** Tracks stable row ids, the single expanded criterion, and rows staff have opened. */
-export function useRubricRows(count: number): RubricRows {
+export function useRubricRows(count: number, startFolded = false): RubricRows {
   const seq = useRef(0);
   const nextId = () => `criterion-${String(++seq.current)}`;
 
@@ -21,7 +22,7 @@ export function useRubricRows(count: number): RubricRows {
     seen: ReadonlySet<string>;
   }>(() => {
     const ids = Array.from({ length: count }, nextId);
-    const first = ids[0] ?? null;
+    const first = startFolded ? null : (ids[0] ?? null);
     return {
       ids,
       openId: first,
@@ -58,6 +59,15 @@ export function useRubricRows(count: number): RubricRows {
   }
 
   const isSeen = useCallback((id: string) => state.seen.has(id), [state.seen]);
+
+  const open = useCallback((id: string) => {
+    setState((old) => {
+      if (old.openId === id && old.seen.has(id)) return old;
+      const seen = new Set(old.seen);
+      seen.add(id);
+      return { ...old, openId: id, seen };
+    });
+  }, []);
 
   const toggle = useCallback((id: string) => {
     setState((old) => {
@@ -115,6 +125,7 @@ export function useRubricRows(count: number): RubricRows {
     ids,
     openId: state.openId,
     isSeen,
+    open,
     toggle,
     added,
     removed,

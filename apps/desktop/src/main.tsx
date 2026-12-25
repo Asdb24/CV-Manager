@@ -567,9 +567,14 @@ function Shell() {
             ) : (
               <OverviewDesk
                 session={access.session}
+                permissions={activeShellAccess.value?.permissions ?? []}
                 navigate={navigate}
                 openReview={(applicationId) => {
                   go(`review/${encodeURIComponent(applicationId)}`);
+                }}
+                openPosition={openPosition}
+                openCompany={(companyId) => {
+                  go(companyHash("positions", companyId), focusHeading);
                 }}
                 onSummaryLoaded={setUnassessedCount}
               />

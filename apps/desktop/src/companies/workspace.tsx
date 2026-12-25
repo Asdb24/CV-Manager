@@ -255,6 +255,10 @@ export function CompanyWorkspace({
                       archived={company.archived_at !== null}
                       openRequest={positionRequest}
                       onOpenRequestTaken={onPositionRequestTaken}
+                      onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
                       companyHeader={
                         mergePositionHeader
                           ? {
@@ -277,8 +281,12 @@ export function CompanyWorkspace({
                       session={session}
                       access={roleAccess}
                       companyId={company.id}
+                      companyName={company.name}
                       archived={company.archived_at !== null}
                       onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
                     />
                   ))}
               </div>

@@ -25,6 +25,8 @@ import {
   type RowsState,
 } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
+import type { PermissionCollection } from "./positions/quick-create-handoff";
+import { QuickCreateLauncher } from "./positions/quick-create-launcher";
 
 /** The cursor just before the first row without a total. */
 const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
@@ -34,8 +36,11 @@ const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
 
 export type OverviewDeskProps = {
   session: MemorySessionState | undefined;
+  permissions?: PermissionCollection | undefined;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
+  openPosition?: ((companyId: string, positionId: string) => void) | undefined;
+  openCompany?: ((companyId: string) => void) | undefined;
   onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
 };
 
@@ -45,8 +50,11 @@ export type OverviewDeskProps = {
  */
 export function OverviewDesk({
   session,
+  permissions,
   navigate,
   openReview,
+  openPosition,
+  openCompany,
   onSummaryLoaded,
 }: OverviewDeskProps) {
   const [attempt, setAttempt] = useState(0);
@@ -168,15 +176,22 @@ export function OverviewDesk({
           </InfoHint>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => {
-              navigate("positions");
-            }}
-          >
-            <IconPlus className="size-4" aria-hidden="true" />
-            Tạo vị trí
-          </Button>
+          {session && permissions && (
+            <QuickCreateLauncher
+              session={session}
+              permissions={permissions}
+              buttonVariant="outline"
+              buttonIcon={<IconPlus className="size-4" aria-hidden="true" />}
+              onCreated={(created) => {
+                if (openPosition) {
+                  openPosition(created.companyId, created.positionId);
+                } else {
+                  navigate("positions");
+                }
+              }}
+              onOpenCreatedCompany={openCompany}
+            />
+          )}
           <Button
             variant="outline"
             onClick={() => {

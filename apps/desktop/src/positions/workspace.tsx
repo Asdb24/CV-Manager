@@ -9,10 +9,12 @@ import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { PositionApplications } from "../reports/position-applications";
 import { ScreeningEntry } from "../screening/entry";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
+import { canUseJdAsSource } from "./jd-source";
 import { QuickPositionDialog } from "./quick-create";
+import { readyForApplications } from "./readiness";
 import { LivePositionDetails } from "./reference-details";
-import { RubricAssistant } from "./rubric-assistant";
-import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import { rubricSourceBlocksApproval } from "./rubric-panel";
+import { RubricTab } from "./rubric-tab";
 import { SourcesDetails } from "./sources-panel";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
@@ -21,6 +23,7 @@ import {
   PositionConflictNotice,
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
+  PositionSourceRetryNotice,
 } from "./workspace-notices";
 import {
   equalContent,
@@ -48,6 +51,8 @@ export function PositionWorkspace({
   companyHeader,
   openRequest = null,
   onOpenRequestTaken,
+  onOpenPosition,
+  onOpenCompany,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
@@ -56,6 +61,9 @@ export function PositionWorkspace({
   companyHeader?: PositionCompanyHeader | undefined;
   openRequest?: PositionOpenRequest | null | undefined;
   onOpenRequestTaken?: (() => void) | undefined;
+  onOpenPosition?:
+    ((companyId: string, positionId: string) => void) | undefined;
+  onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const ws = usePositionWorkspace({
     session,
@@ -64,6 +72,8 @@ export function PositionWorkspace({
     archived,
     openRequest,
     onOpenRequestTaken,
+    onOpenPosition,
+    onOpenCompany,
   });
 
   const companyHeaderRow =
@@ -231,10 +241,19 @@ export function PositionWorkspace({
       ws.setReviewed([]);
     }
   };
-  const handleToggleReviewed = (issueId: string, checked: boolean) => {
-    ws.setReviewed((old) =>
-      checked ? [...old, issueId] : old.filter((id) => id !== issueId),
-    );
+  const handleToggleReviewed = (
+    issueIds: readonly string[],
+    checked: boolean,
+  ) => {
+    ws.setReviewed((old) => {
+      if (checked) {
+        const next = new Set(old);
+        for (const id of issueIds) next.add(id);
+        return [...next];
+      }
+      const remove = new Set(issueIds);
+      return old.filter((id) => !remove.has(id));
+    });
   };
 
   const conflictBanner =
@@ -251,6 +270,22 @@ export function PositionWorkspace({
 
   const activePosition =
     ws.position && ws.position.id === ws.selected ? ws.position : null;
+  const currentJd = activePosition?.current_jd_id
+    ? (ws.jds.find(
+        (jd) =>
+          jd.id === activePosition.current_jd_id &&
+          jd.position_id === activePosition.id,
+      ) ?? null)
+    : null;
+  const jdSourceAvailable = canUseJdAsSource({
+    currentJd,
+    sources: ws.sources,
+    hasSourceRetry: ws.sourceRetry !== null,
+  });
+  const sourceBlocksApproval =
+    ws.rubricEditor &&
+    !jdSourceAvailable &&
+    rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
 
   return (
     <div
@@ -284,6 +319,12 @@ export function PositionWorkspace({
       )}
       {deferredQuickNoticeView}
       {quickProgressNotice}
+      <PositionSourceRetryNotice
+        retry={ws.sourceRetry}
+        busy={ws.busy}
+        disabled={ws.disabled || activePosition === null}
+        onRetry={ws.retryQuickSource}
+      />
       {ws.uncertain && (
         <UiStateNotice
           kind="info"
@@ -356,8 +397,11 @@ export function PositionWorkspace({
         unavailable={ws.readFailed}
         disabled={ws.busy || ws.uncertain}
         canWrite={ws.canWrite}
+        canIntake={ws.canIntake}
         companyArchived={archived}
         dirty={ws.dirty}
+        requestedTab={ws.requestedTab}
+        sourceBlocksApproval={sourceBlocksApproval}
         onSearch={(value) => {
           ws.setSearch(value);
           ws.setAfter(null);
@@ -379,6 +423,13 @@ export function PositionWorkspace({
           ws.setAfter(null);
         }}
         onRefresh={ws.refresh}
+        onOpenJd={() => {
+          if (!ws.jdContent && !ws.jdSource && !ws.referenceDate && currentJd) {
+            ws.useJd(currentJd);
+          } else {
+            ws.openJdEditor();
+          }
+        }}
         onRename={() => {
           if (!activePosition) return;
           // A name typed before a conflict or a closed dialog is still the draft.
@@ -395,11 +446,22 @@ export function PositionWorkspace({
           activePosition ? (
             <>
               <JdComposerFieldset
+                key={activePosition.id}
                 disabled={ws.disabled}
                 jdContent={ws.jdContent}
                 jdSource={ws.jdSource}
                 referenceDate={ws.referenceDate}
                 constraints={ws.page?.constraints}
+                currentJd={currentJd}
+                currentJdUnapproved={
+                  activePosition.current_jd_id !== null &&
+                  activePosition.readiness.authored_requirements !== "approved"
+                }
+                hasCurrentJd={activePosition.current_jd_id !== null}
+                hasUnsaved={ws.jdDirty}
+                saveSerial={ws.jdSaveSerial}
+                openSerial={ws.jdOpenSerial}
+                onUseCurrentJd={ws.useJd}
                 onJdContentChange={ws.setJdContent}
                 onJdSourceChange={ws.setJdSource}
                 onReferenceDateChange={ws.setReferenceDate}
@@ -441,63 +503,47 @@ export function PositionWorkspace({
         currentRubricHeadingRef={ws.currentRubricHeadingRef}
         rubricPanel={
           activePosition ? (
-            <>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onClick={ws.startBlankRubric}
-                >
-                  Soạn bộ tiêu chí mới
-                </Button>
-              </div>
-              {ws.canWrite && !activePosition.archived_at && (
-                <RubricAssistant
-                  key={activePosition.id}
-                  session={session}
-                  companyId={companyId}
-                  positionId={activePosition.id}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  defaultJdId={
-                    activePosition.current_jd_id ?? ws.jds.at(-1)?.id ?? ""
-                  }
-                  disabled={ws.disabled || ws.rubricAfter !== null}
-                  onApply={ws.applyAiDraft}
-                />
-              )}
-              {ws.rubricEditor && ws.bounds && (
-                <RubricEditorBlock
-                  key={ws.rubricFormSerial}
-                  aiDraft={ws.aiDraft}
-                  definition={ws.definition}
-                  copiedFromJd={ws.copiedFromJd}
-                  jds={ws.jds}
-                  sources={ws.sources}
-                  currentJdId={activePosition.current_jd_id}
-                  bounds={ws.bounds}
-                  disabled={ws.disabled}
-                  conflict={ws.conflict}
-                  report={ws.report}
-                  reviewed={ws.reviewed}
-                  onDefinitionChange={handleDefinitionChange}
-                  onToggleReviewed={handleToggleReviewed}
-                  onSave={ws.submitRubric}
-                />
-              )}
-              <RubricHistoryDetails
-                rubrics={ws.rubrics}
-                rubricAfter={ws.rubricAfter}
-                jds={ws.jds}
-                sources={ws.sources}
-                disabled={ws.disabled}
-                onUseRubric={ws.useRubric}
-                onMore={() => {
-                  void ws.more("rubric");
-                }}
-              />
-            </>
+            <RubricTab
+              key={activePosition.id}
+              session={session}
+              companyId={companyId}
+              position={activePosition}
+              canWrite={ws.canWrite}
+              archived={archived || activePosition.archived_at !== null}
+              currentJdId={activePosition.current_jd_id}
+              jds={ws.jds}
+              sources={ws.sources}
+              sourceRetry={ws.sourceRetry}
+              rubrics={ws.rubrics}
+              rubricAfter={ws.rubricAfter}
+              bounds={ws.bounds}
+              disabled={ws.disabled}
+              conflict={ws.conflict}
+              rubricEditor={ws.rubricEditor}
+              rubricFormSerial={ws.rubricFormSerial}
+              rubricDirty={ws.rubricDirty}
+              aiDraft={ws.aiDraft}
+              reused={ws.reused}
+              definition={ws.definition}
+              cutoffs={ws.cutoffs}
+              copiedFromJd={ws.copiedFromJd}
+              report={ws.report}
+              reviewed={ws.reviewed}
+              lastResult={ws.rubricResult}
+              checksHeadingRef={ws.rubricChecksHeadingRef}
+              onStartBlank={ws.startBlankRubric}
+              onApplyAiDraft={ws.applyAiDraft}
+              onReuseRubric={ws.reuseRubric}
+              onDefinitionChange={handleDefinitionChange}
+              onCutoffsChange={ws.setCutoffs}
+              onToggleReviewed={handleToggleReviewed}
+              onSaveRubric={ws.submitRubric}
+              onUseRubric={ws.useRubric}
+              onMoreRubrics={() => {
+                void ws.more("rubric");
+              }}
+              onSubmitJdSource={ws.submitJdSource}
+            />
           ) : null
         }
         applicants={
@@ -522,6 +568,9 @@ export function PositionWorkspace({
                   session={session}
                   positionId={activePosition.id}
                   positionTitle={activePosition.title}
+                  canIntake={
+                    ws.canIntake && readyForApplications(activePosition)
+                  }
                 />
               </>
             )

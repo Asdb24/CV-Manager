@@ -889,6 +889,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     }),
   );
   assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
+  assert.equal(detailHtml.includes("Sửa công ty"), false);
   assert.equal(detailHtml.includes("Xóa vĩnh viễn công ty"), false);
   assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
 
@@ -901,6 +902,10 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
       onOpen: noop,
       onDelete: noop,
     }),
+  );
+  assert.match(
+    adminActiveDetailHtml,
+    /<button\b[^>]*data-variant="outline"[^>]*>Sửa công ty<\/button>/u,
   );
   assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn công ty"));
   assertNoVietnameseInFontMono(

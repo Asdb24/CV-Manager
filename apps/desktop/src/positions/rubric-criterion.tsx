@@ -1,12 +1,5 @@
-import { useId, useState, type RefObject } from "react";
-import { IconPlus, IconTrash } from "@tabler/icons-react";
-import type {
-  Bounds,
-  Criterion,
-  JobSource,
-  Policy,
-} from "@cv/api-client/position";
-import { Button } from "@cv/ui/components/ui/button";
+import { useId, useState } from "react";
+import type { Bounds, Criterion, JobSource } from "@cv/api-client/position";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
@@ -18,7 +11,6 @@ import {
   SelectValue,
 } from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
-import { recommendationLabel } from "../format";
 import { FoldButton } from "../fold-button";
 import { decimalInput } from "./exact-decimal";
 import { CriterionDuration } from "./rubric-duration";
@@ -26,152 +18,6 @@ import { IMPORTANCE_OPTIONS, type Importance } from "./rubric-weights";
 
 export const DEFAULT_EVIDENCE_REQUIREMENT =
   "Tìm dự án, công việc hoặc kết quả cụ thể trong CV; nếu CV không nêu rõ thì để Chưa rõ.";
-
-export type PolicyInterval = Policy["intervals"][number];
-
-export function IntervalAuthor({
-  onAdd,
-  disabled,
-  decimalCharacters,
-  lowerInputRef,
-}: {
-  onAdd: (value: PolicyInterval) => void;
-  disabled: boolean;
-  decimalCharacters: number;
-  lowerInputRef?: RefObject<HTMLInputElement | null> | undefined;
-}) {
-  const idPrefix = useId();
-  const [lower, setLower] = useState("");
-  const [upper, setUpper] = useState("");
-  const [lowerEdge, setLowerEdge] = useState("");
-  const [upperEdge, setUpperEdge] = useState("");
-  const [label, setLabel] = useState("");
-
-  const canAdd =
-    lower !== "" &&
-    upper !== "" &&
-    lowerEdge !== "" &&
-    upperEdge !== "" &&
-    (label === "loai" || label === "xem_xet" || label === "tot");
-
-  return (
-    <fieldset
-      disabled={disabled}
-      className="grid min-w-0 gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3.5"
-    >
-      <legend className="px-1 text-sm font-semibold text-foreground">
-        Thêm khoảng khuyến nghị
-      </legend>
-      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))]">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-lower`}>Cận dưới chính xác</Label>
-          <Input
-            ref={lowerInputRef}
-            id={`${idPrefix}-lower`}
-            value={lower}
-            maxLength={decimalCharacters}
-            inputMode="decimal"
-            onChange={(event) => {
-              setLower(event.target.value);
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-upper`}>Cận trên chính xác</Label>
-          <Input
-            id={`${idPrefix}-upper`}
-            value={upper}
-            maxLength={decimalCharacters}
-            inputMode="decimal"
-            onChange={(event) => {
-              setUpper(event.target.value);
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-lower-edge`}>
-            Cận dưới có thuộc khoảng
-          </Label>
-          <Select
-            value={lowerEdge}
-            disabled={disabled}
-            onValueChange={setLowerEdge}
-          >
-            <SelectTrigger id={`${idPrefix}-lower-edge`}>
-              <SelectValue placeholder="Chọn ranh giới" />
-            </SelectTrigger>
-            <SelectContent data-cv-screen="" position="popper">
-              <SelectItem value="yes">Có</SelectItem>
-              <SelectItem value="no">Không</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-upper-edge`}>
-            Cận trên có thuộc khoảng
-          </Label>
-          <Select
-            value={upperEdge}
-            disabled={disabled}
-            onValueChange={setUpperEdge}
-          >
-            <SelectTrigger id={`${idPrefix}-upper-edge`}>
-              <SelectValue placeholder="Chọn ranh giới" />
-            </SelectTrigger>
-            <SelectContent data-cv-screen="" position="popper">
-              <SelectItem value="yes">Có</SelectItem>
-              <SelectItem value="no">Không</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-label`}>Khuyến nghị của khoảng</Label>
-          <Select value={label} disabled={disabled} onValueChange={setLabel}>
-            <SelectTrigger id={`${idPrefix}-label`}>
-              <SelectValue placeholder="Chọn khuyến nghị" />
-            </SelectTrigger>
-            <SelectContent data-cv-screen="" position="popper">
-              <SelectItem value="loai">
-                {recommendationLabel("loai")}
-              </SelectItem>
-              <SelectItem value="xem_xet">
-                {recommendationLabel("xem_xet")}
-              </SelectItem>
-              <SelectItem value="tot">{recommendationLabel("tot")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || !canAdd}
-          onClick={() => {
-            if (label !== "loai" && label !== "xem_xet" && label !== "tot") {
-              return;
-            }
-            onAdd({
-              lower,
-              upper,
-              lower_closed: lowerEdge === "yes",
-              upper_closed: upperEdge === "yes",
-              recommendation: label,
-            });
-            setLower("");
-            setUpper("");
-            setLowerEdge("");
-            setUpperEdge("");
-            setLabel("");
-          }}
-        >
-          <IconPlus className="size-4" aria-hidden="true" />
-          Thêm khoảng
-        </Button>
-      </div>
-    </fieldset>
-  );
-}
 
 export function CriterionAuthor({
   value,
@@ -182,6 +28,7 @@ export function CriterionAuthor({
   weightMode,
   importance,
   onImportanceChange,
+  titleInputRef,
 }: {
   value: Criterion;
   change: (value: Criterion) => void;
@@ -191,6 +38,7 @@ export function CriterionAuthor({
   weightMode: "importance" | "exact";
   importance: Importance;
   onImportanceChange: (next: Importance) => void;
+  titleInputRef?: ((node: HTMLInputElement | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const update = (patch: Partial<Criterion>) => {
@@ -212,6 +60,7 @@ export function CriterionAuthor({
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={`${idPrefix}-title`}>Tên tiêu chí</Label>
           <Input
+            ref={titleInputRef}
             id={`${idPrefix}-title`}
             value={value.title}
             disabled={disabled}
@@ -476,43 +325,5 @@ export function CriterionAuthor({
         </div>
       </div>
     </fieldset>
-  );
-}
-
-export function PolicyIntervalRow({
-  interval,
-  index,
-  disabled,
-  onRemove,
-  removeRef,
-}: {
-  interval: PolicyInterval;
-  index: number;
-  disabled: boolean;
-  onRemove: () => void;
-  removeRef?: ((node: HTMLButtonElement | null) => void) | undefined;
-}) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-sm">
-      <span>
-        <span className="font-mono tabular-nums">
-          {interval.lower_closed ? "[" : "("}
-          {interval.lower}; {interval.upper}
-          {interval.upper_closed ? "]" : ")"}
-        </span>
-        : {recommendationLabel(interval.recommendation)}
-      </span>
-      <Button
-        ref={removeRef}
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={onRemove}
-      >
-        <IconTrash className="size-4" aria-hidden="true" />
-        Bỏ khoảng {index + 1}
-      </Button>
-    </li>
   );
 }

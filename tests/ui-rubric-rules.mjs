@@ -73,7 +73,9 @@ const {
   DEFAULT_POLICY,
   bandedPolicy,
   cutoffProblem,
+  initialCutoffs,
   policyCutoffs,
+  policyIntervalText,
   policySentence,
 } = await import("../apps/desktop/src/positions/rubric-policy.ts");
 const { reusedKeys, withCriterionKeys } =
@@ -236,6 +238,84 @@ test("policyCutoffs, cutoffProblem, and policySentence enforce exact policy boun
     policySentence(bandedPolicy(DEFAULT_CUTOFFS, "loai")),
     "Khuyến nghị: dưới 2,5 Loại; từ 2,5 đến dưới 3,75 Xem xét; từ 3,75 Tuyển. Không đạt điều kiện bắt buộc: Loại.",
   );
+
+  // Non-decimal cut-offs (decimal comma or free text) return null so compareExact is never called on them.
+  assert.equal(
+    policyCutoffs(bandedPolicy({ review: "2,5", hire: "3,75" }, "xem_xet")),
+    null,
+  );
+  assert.equal(
+    policyCutoffs(bandedPolicy({ review: "abc", hire: "3.75" }, "xem_xet")),
+    null,
+  );
+  assert.deepEqual(initialCutoffs(DEFAULT_POLICY), {
+    review: "2,5",
+    hire: "3,75",
+  });
+  assert.equal(initialCutoffs(null), null);
+  assert.equal(initialCutoffs(openFinalEdge), null);
+
+  // Plain-Vietnamese interval descriptions cover every boundary combination without brackets.
+  assert.equal(
+    policyIntervalText({
+      lower: "1",
+      upper: "2.5",
+      lower_closed: true,
+      upper_closed: false,
+      recommendation: "loai",
+    }),
+    "từ 1 đến dưới 2,5",
+  );
+  assert.equal(
+    policyIntervalText({
+      lower: "2.5",
+      upper: "3.75",
+      lower_closed: false,
+      upper_closed: true,
+      recommendation: "xem_xet",
+    }),
+    "trên 2,5 đến hết 3,75",
+  );
+  const fourBandPolicy = {
+    ...DEFAULT_POLICY,
+    intervals: [
+      {
+        lower: "1",
+        upper: "2",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "loai",
+      },
+      {
+        lower: "2",
+        upper: "2.5",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "loai",
+      },
+      {
+        lower: "2.5",
+        upper: "3.75",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "xem_xet",
+      },
+      {
+        lower: "3.75",
+        upper: "5",
+        lower_closed: true,
+        upper_closed: true,
+        recommendation: "tot",
+      },
+    ],
+  };
+  const fourSentence = policySentence(fourBandPolicy);
+  assert.equal(
+    fourSentence,
+    "Khuyến nghị: từ 1 đến dưới 2 Loại; từ 2 đến dưới 2,5 Loại; từ 2,5 đến dưới 3,75 Xem xét; từ 3,75 đến hết 5 Tuyển. Không đạt điều kiện bắt buộc: Xem xét.",
+  );
+  assert.equal(fourSentence.includes("["), false);
+  assert.equal(fourSentence.includes("("), false);
 });
 
 test("decimalInput, isExactDecimal, sumExact, and compareExact handle exact decimals", () => {

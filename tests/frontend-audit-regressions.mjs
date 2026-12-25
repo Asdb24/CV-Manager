@@ -733,7 +733,7 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
     sources: [],
     defaultJdId: "jd-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await view.flush();
 
@@ -745,7 +745,7 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
   await view.flush();
 
   const sendBtn = view.find(
-    (n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"),
+    (n) => n.type === "button" && n.text().includes("Để AI soạn"),
   );
   assert.ok(sendBtn);
   // Rapid double-click in same tick -> only ONE POST call.
@@ -770,7 +770,7 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
     sources: [],
     defaultJdId: "jd-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await view2.flush();
   assert.equal(view2.text().includes("draft-stale"), false);
@@ -1009,7 +1009,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     sources: [],
     defaultJdId: "jd-pos-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await rubricView.flush();
   rubricView
@@ -1017,7 +1017,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     .props.onChange({ target: { value: "Yêu cầu vị trí 1" } });
   await rubricView.flush();
   rubricView
-    .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
+    .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
     .props.onClick();
   await rubricView.waitFor(() =>
     rubricView.text().includes("Yêu cầu vị trí 1"),
@@ -1033,7 +1033,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     sources: [],
     defaultJdId: "jd-pos-2",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await rubricView2.flush();
   assert.equal(rubricView2.text().includes("Yêu cầu vị trí 1"), false);
@@ -1042,7 +1042,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     .props.onChange({ target: { value: "Yêu cầu vị trí 2" } });
   await rubricView2.flush();
   rubricView2
-    .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
+    .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
     .props.onClick();
   await rubricView2.waitFor(() => sentBodies.length === 2);
   assert.equal(sentBodies[1].positionId, "pos-2");

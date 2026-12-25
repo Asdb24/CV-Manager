@@ -73,11 +73,28 @@ function canonical(value: unknown): unknown {
 export function policyCutoffs(policy: Policy): Cutoffs | null {
   const [first, second] = policy.intervals;
   if (!first || !second) return null;
+  if (
+    !isExactDecimal(first.upper, first.upper.length) ||
+    !isExactDecimal(second.upper, second.upper.length)
+  ) {
+    return null;
+  }
   const cutoffs: Cutoffs = { review: first.upper, hire: second.upper };
   const expected = bandedPolicy(cutoffs, policy.mandatory_fail);
   const same =
     JSON.stringify(canonical(policy)) === JSON.stringify(canonical(expected));
   return same ? cutoffs : null;
+}
+
+/** Converts a standard 3-band policy's stored cut-offs to Vietnamese decimal display text. */
+export function initialCutoffs(policy: Policy | null): Cutoffs | null {
+  const parsed = policy ? policyCutoffs(policy) : null;
+  return parsed
+    ? {
+        review: parsed.review.replace(".", ","),
+        hire: parsed.hire.replace(".", ","),
+      }
+    : null;
 }
 
 export function cutoffProblem(
@@ -104,6 +121,16 @@ function viDecimal(value: string): string {
   return value.replace(".", ",");
 }
 
+export function policyIntervalText(
+  interval: Policy["intervals"][number],
+): string {
+  const lower = viDecimal(interval.lower);
+  const upper = viDecimal(interval.upper);
+  const from = interval.lower_closed ? `từ ${lower}` : `trên ${lower}`;
+  const to = interval.upper_closed ? `đến hết ${upper}` : `đến dưới ${upper}`;
+  return `${from} ${to}`;
+}
+
 export function policySentence(policy: Policy): string {
   const failLabel = recommendationLabel(policy.mandatory_fail);
   const mandatory = `Không đạt điều kiện bắt buộc: ${failLabel}.`;
@@ -121,14 +148,10 @@ export function policySentence(policy: Policy): string {
     return `Chưa khai báo khoảng khuyến nghị. ${mandatory}`;
   }
   const parts = policy.intervals
-    .map((interval) => {
-      const open = interval.lower_closed ? "[" : "(";
-      const close = interval.upper_closed ? "]" : ")";
-      const lower = viDecimal(interval.lower);
-      const upper = viDecimal(interval.upper);
-      const label = recommendationLabel(interval.recommendation);
-      return `${open}${lower}; ${upper}${close} ${label}`;
-    })
+    .map(
+      (interval) =>
+        `${policyIntervalText(interval)} ${recommendationLabel(interval.recommendation)}`,
+    )
     .join("; ");
   return `Khuyến nghị: ${parts}. ${mandatory}`;
 }

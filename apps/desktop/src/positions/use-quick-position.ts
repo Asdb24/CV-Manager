@@ -1,34 +1,39 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { CompanyRepository } from "@cv/api-client/company";
+import { QUICK_CREATE_JD_USAGE_RIGHT } from "./jd-source";
+import { runQuickCreateFlow } from "./quick-create-flow";
+import { canCreateCompanyInQuickPosition } from "./quick-create-handoff";
 import {
-  canCreateCompanyInQuickPosition,
   createQuickCreateCheckpoint,
-  isQuickCreateStaleFailure,
-  QUICK_CREATE_JD_ERROR,
-  QUICK_CREATE_POSITION_ERROR,
-  QuickCreateApiError,
-  QuickCreateStaleError,
-  readQuickCreateErrorMessage,
-  runQuickCreateFlow,
   type QuickCreateCheckpoint,
   type QuickCreateConstraints,
   type QuickCreateField,
-  type QuickCreateTransport,
-} from "./quick-create-flow";
+  type QuickCreateInput,
+} from "./quick-create-validation";
 import {
-  SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT,
+  afterPaint,
+  dialogContains,
+  focusQuickCreateErrorTarget,
+  quickCreateOutcomeToCreated,
+} from "./quick-create-focus";
+import { createQuickCreateTransport } from "./quick-create-transport";
+import {
+  companyListAnnouncement,
   type QuickPositionCreated,
   type QuickPositionDialogProps,
   type QuickPositionDraft,
   type QuickPositionError,
   type QuickPositionFormContentProps,
 } from "./quick-create-types";
-import { useQuickCompanyList } from "./use-quick-company-list";
+import {
+  useQuickCompanyList,
+  useQuickPositionConstraints,
+} from "./use-quick-company-list";
 
 export function useQuickPositionDialog({
   session,
   permissions,
   defaultCompanyId = null,
+  defaultCompany = null,
   constraints = null,
   checkpoint: checkpointProp,
   onCheckpointChange,
@@ -45,12 +50,13 @@ export function useQuickPositionDialog({
   const titleId = `${idPrefix}-dialog-title`;
   const descriptionId = `${idPrefix}-dialog-description`;
   const contentRef = useRef<HTMLDivElement>(null);
-  const companySelectRef = useRef<HTMLButtonElement>(null);
+  const companyInputRef = useRef<HTMLInputElement>(null);
   const newCompanyNameRef = useRef<HTMLInputElement>(null);
   const newCompanyLocationRef = useRef<HTMLInputElement>(null);
   const positionTitleRef = useRef<HTMLInputElement>(null);
   const jdContentRef = useRef<HTMLTextAreaElement>(null);
   const jdSourceRef = useRef<HTMLInputElement>(null);
+  const jdUsageRightRef = useRef<HTMLInputElement>(null);
   const referenceDateRef = useRef<HTMLInputElement>(null);
   const advancedDetailsRef = useRef<HTMLDetailsElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +75,9 @@ export function useQuickPositionDialog({
   const submittingRef = useRef(false);
 
   const canCreateCompany = canCreateCompanyInQuickPosition(permissions);
+  const effectiveDefaultCompanyId = defaultCompany?.id ?? defaultCompanyId;
+  const hasCompactCompany =
+    defaultCompany !== null && defaultCompany.name.trim() !== "";
 
   const [localCheckpoint, setLocalCheckpoint] = useState<QuickCreateCheckpoint>(
     () => createQuickCreateCheckpoint(),
@@ -83,6 +92,25 @@ export function useQuickPositionDialog({
     }
   };
 
+  const [companyChanging, setCompanyChanging] = useState(
+    () =>
+      defaultCompany === null ||
+      defaultCompany.name.trim() === "" ||
+      (draft !== null &&
+        (draft.companyMode === "new" ||
+          (draft.existingCompanyId !== "" &&
+            draft.existingCompanyId !== defaultCompany.id))),
+  );
+  const [companyListOpen, setCompanyListOpenState] = useState(false);
+  const companyListOpenRef = useRef(false);
+  const setCompanyListOpen = useCallback((next: boolean) => {
+    companyListOpenRef.current = next;
+    setCompanyListOpenState(next);
+  }, []);
+  const closeCompanyList = useCallback(() => {
+    setCompanyListOpen(false);
+  }, [setCompanyListOpen]);
+
   const [newCompanyName, setNewCompanyName] = useState(
     draft?.newCompanyName ?? "",
   );
@@ -92,11 +120,11 @@ export function useQuickPositionDialog({
   const [title, setTitle] = useState(draft?.title ?? "");
   const [jdContent, setJdContent] = useState(draft?.jdContent ?? "");
   const [jdSource, setJdSource] = useState(draft?.jdSource ?? "");
+  const [jdUsageRight, setJdUsageRight] = useState(
+    draft?.jdUsageRight ?? QUICK_CREATE_JD_USAGE_RIGHT,
+  );
   const [referenceDate, setReferenceDate] = useState(
     draft?.referenceDate ?? "",
-  );
-  const [jdStatus, setJdStatus] = useState<"approved" | "draft">(
-    draft?.jdStatus ?? "approved",
   );
 
   const [pending, setPending] = useState(false);
@@ -105,9 +133,12 @@ export function useQuickPositionDialog({
   const [closeConfirmVisible, setCloseConfirmVisible] = useState(false);
   const [successAnnouncement, setSuccessAnnouncement] = useState("");
 
+  const skipListLoad = hasCompactCompany && !companyChanging;
   const companyList = useQuickCompanyList({
     session,
-    defaultCompanyId,
+    defaultCompanyId: effectiveDefaultCompanyId,
+    defaultCompany,
+    skipListLoad,
     canCreateCompany,
     companyStepLocked,
     draft,
@@ -115,19 +146,56 @@ export function useQuickPositionDialog({
     mountedRef,
   });
 
+  const constraintsCompanyId =
+    (effectiveDefaultCompanyId !== null &&
+    effectiveDefaultCompanyId.trim() !== ""
+      ? effectiveDefaultCompanyId
+      : null) ??
+    (companyList.existingCompanyId.trim() !== ""
+      ? companyList.existingCompanyId
+      : null) ??
+    companyList.companies[0]?.id ??
+    null;
+  const effectiveConstraints = useQuickPositionConstraints(
+    session,
+    constraints,
+    constraintsCompanyId,
+  );
+
   const hasPartialCreation =
     checkpoint.companyId !== null || checkpoint.positionId !== null;
   const effectiveCompanyMode: "existing" | "new" =
     canCreateCompany || checkpoint.companyId !== null
       ? companyList.companyMode
       : "existing";
+  const compactCompanyMode =
+    !companyStepLocked &&
+    effectiveCompanyMode === "existing" &&
+    !companyList.savedCompanyUnavailable &&
+    defaultCompany !== null &&
+    defaultCompany.name.trim() !== "" &&
+    !companyChanging &&
+    companyList.existingCompanyId === defaultCompany.id;
   const searchHasNoMatches =
     effectiveCompanyMode === "existing" &&
     checkpoint.companyId === null &&
-    !companyList.companiesLoading &&
+    !compactCompanyMode &&
+    !companyList.listStale &&
     companyList.companiesError === null &&
     companyList.debouncedCompanySearch.trim() !== "" &&
     companyList.companies.length === 0;
+  const selectedCompanyName =
+    companyList.companies.find(
+      (item) => item.id === companyList.existingCompanyId,
+    )?.name ??
+    (companyList.selectedCompanyOption !== null &&
+    companyList.selectedCompanyOption.id === companyList.existingCompanyId
+      ? companyList.selectedCompanyOption.name
+      : undefined) ??
+    (defaultCompany !== null &&
+    defaultCompany.id === companyList.existingCompanyId
+      ? defaultCompany.name
+      : "");
 
   const restoreFocusOnClose = useCallback(() => {
     if (skipRestoreFocusRef.current) return;
@@ -153,8 +221,8 @@ export function useQuickPositionDialog({
       title,
       jdContent,
       jdSource,
+      jdUsageRight,
       referenceDate,
-      jdStatus,
     });
   }, [
     onDraftChange,
@@ -166,8 +234,8 @@ export function useQuickPositionDialog({
     title,
     jdContent,
     jdSource,
+    jdUsageRight,
     referenceDate,
-    jdStatus,
   ]);
 
   useEffect(() => {
@@ -189,31 +257,35 @@ export function useQuickPositionDialog({
       active !== null &&
       active !== document.body &&
       active !== dialog &&
-      dialog.contains(active)
+      dialogContains(dialog, active)
     )
       return;
     const target = companyStepLocked
       ? positionTitleRef.current
       : effectiveCompanyMode === "new"
         ? newCompanyNameRef.current
-        : (companySelectRef.current ??
-          dialog.querySelector<HTMLInputElement>('input[type="search"]'));
+        : compactCompanyMode
+          ? positionTitleRef.current
+          : companyInputRef.current;
     target?.focus();
-    if (!dialog.contains(document.activeElement)) titleRef.current?.focus();
+    if (!dialogContains(dialog, document.activeElement)) {
+      titleRef.current?.focus();
+    }
   }, [
     companyList.companiesError,
     companyList.companiesLoading,
     effectiveCompanyMode,
     companyStepLocked,
+    compactCompanyMode,
   ]);
 
   const mergedConstraints: QuickCreateConstraints = {
     companyNameMaxLength: companyList.companyConstraints?.name_characters,
     companyLocationMaxLength:
       companyList.companyConstraints?.location_characters,
-    titleMaxLength: constraints?.title_characters,
-    jdContentMaxLength: constraints?.jd_content_characters,
-    jdSourceMaxLength: constraints?.jd_source_characters,
+    titleMaxLength: effectiveConstraints?.title_characters,
+    jdContentMaxLength: effectiveConstraints?.jd_content_characters,
+    jdSourceMaxLength: effectiveConstraints?.jd_source_characters,
   };
 
   function focusErrorTarget(
@@ -226,71 +298,33 @@ export function useQuickPositionDialog({
         advancedDetailsRef.current.open = true;
       }
     }
-    requestAnimationFrame(() => {
-      if (!mountedRef.current) return;
-      if (
-        field === "companyLocation" &&
-        nextCheckpoint.companyId === null &&
-        effectiveCompanyMode === "new"
-      ) {
-        newCompanyLocationRef.current?.focus();
-        return;
-      }
-      if (
-        field === "companyName" &&
-        nextCheckpoint.companyId === null &&
-        effectiveCompanyMode === "new"
-      ) {
-        newCompanyNameRef.current?.focus();
-        return;
-      }
-      if (
-        field === "existingCompany" &&
-        nextCheckpoint.companyId === null &&
-        effectiveCompanyMode === "existing"
-      ) {
-        if (companySelectRef.current && !companySelectRef.current.disabled) {
-          companySelectRef.current.focus();
-          return;
-        }
-      }
-      if (field === "title" && nextCheckpoint.positionId === null) {
-        if (positionTitleRef.current && !positionTitleRef.current.disabled) {
-          positionTitleRef.current.focus();
-          return;
-        }
-      }
-      if (field === "referenceDate" && !nextCheckpoint.jdSaved) {
-        if (advancedDetailsRef.current) {
-          advancedDetailsRef.current.open = true;
-        }
-        if (referenceDateRef.current && !referenceDateRef.current.disabled) {
-          referenceDateRef.current.focus();
-          return;
-        }
-      }
-      if (field === "jdSource" && !nextCheckpoint.jdSaved) {
-        if (advancedDetailsRef.current) {
-          advancedDetailsRef.current.open = true;
-        }
-        if (jdSourceRef.current && !jdSourceRef.current.disabled) {
-          jdSourceRef.current.focus();
-          return;
-        }
-      }
-      if (field === "jdContent" && !nextCheckpoint.jdSaved) {
-        if (jdContentRef.current && !jdContentRef.current.disabled) {
-          jdContentRef.current.focus();
-          return;
-        }
-      }
-      errorSummaryRef.current?.focus();
+    if (field === "existingCompany" && !companyChanging) {
+      setCompanyChanging(true);
+    }
+    focusQuickCreateErrorTarget({
+      field,
+      nextCheckpoint,
+      effectiveCompanyMode,
+      refs: {
+        mountedRef,
+        companyInputRef,
+        newCompanyNameRef,
+        newCompanyLocationRef,
+        positionTitleRef,
+        jdContentRef,
+        jdSourceRef,
+        jdUsageRightRef,
+        referenceDateRef,
+        advancedDetailsRef,
+        errorSummaryRef,
+      },
     });
   }
 
   async function handleSubmit() {
     if (pending || submittingRef.current || searchHasNoMatches) return;
     submittingRef.current = true;
+    setCompanyListOpen(false);
     (
       submitButtonRef.current ??
       contentRef.current?.querySelector<HTMLButtonElement>(
@@ -303,74 +337,20 @@ export function useQuickPositionDialog({
     setSuccessAnnouncement("");
 
     const ticket = session.ticket();
-    const repo = new CompanyRepository(session);
-    const selectedCompanyName =
-      companyList.companies.find(
-        (item) => item.id === companyList.existingCompanyId,
-      )?.name ??
-      (companyList.selectedCompanyOption?.id === companyList.existingCompanyId
-        ? companyList.selectedCompanyOption.name
-        : undefined);
+    const chosenCompanyName = selectedCompanyName || undefined;
+    const transport = createQuickCreateTransport(session);
 
-    const transport: QuickCreateTransport = {
-      createCompany: async (body, key) => {
-        const result = await repo.create(
-          {
-            name: body.name,
-            office_location: body.office_location,
-          },
-          key,
-          new AbortController().signal,
-        );
-        return { id: result.company.id, name: result.company.name };
-      },
-      createPosition: async (companyId, body, key) => {
-        const result = await session
-          .client()
-          .POST("/staff/v1/companies/{company_id}/positions", {
-            params: {
-              path: { company_id: companyId },
-              header: { "Idempotency-Key": key },
-            },
-            body: { title: body.title },
-          });
-        if (!result.response.ok || !result.data) {
-          throw new QuickCreateApiError(
-            readQuickCreateErrorMessage(
-              { record: result.error },
-              QUICK_CREATE_POSITION_ERROR,
-            ),
-          );
-        }
-        return {
-          id: result.data.position.id,
-          revision: result.data.position.revision,
-        };
-      },
-      createJd: async (companyId, positionId, body, key) => {
-        const result = await session
-          .client()
-          .POST(
-            "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
-            {
-              params: {
-                path: { company_id: companyId, position_id: positionId },
-                header: { "Idempotency-Key": key },
-              },
-              body,
-            },
-          );
-        if (!result.response.ok || !result.data) {
-          const message = readQuickCreateErrorMessage(
-            { record: result.error },
-            QUICK_CREATE_JD_ERROR,
-          );
-          throw isQuickCreateStaleFailure(result.response.status, result.error)
-            ? new QuickCreateStaleError(message)
-            : new QuickCreateApiError(message);
-        }
-        return result.data;
-      },
+    const submittedInput: QuickCreateInput = {
+      companyMode: effectiveCompanyMode,
+      existingCompanyId: companyList.existingCompanyId,
+      existingCompanyName: chosenCompanyName,
+      newCompanyName,
+      newCompanyLocation,
+      title,
+      jdContent,
+      jdSource,
+      jdUsageRight,
+      referenceDate,
     };
 
     const submittedDraft: QuickPositionDraft = {
@@ -382,8 +362,8 @@ export function useQuickPositionDialog({
       title,
       jdContent,
       jdSource,
+      jdUsageRight,
       referenceDate,
-      jdStatus,
     };
     const keepProgress = (next: QuickCreateCheckpoint) => {
       if (!session.isCurrent(ticket)) return;
@@ -398,18 +378,7 @@ export function useQuickPositionDialog({
 
     try {
       const outcome = await runQuickCreateFlow(
-        {
-          companyMode: effectiveCompanyMode,
-          existingCompanyId: companyList.existingCompanyId,
-          existingCompanyName: selectedCompanyName,
-          newCompanyName,
-          newCompanyLocation,
-          title,
-          jdContent,
-          jdSource,
-          referenceDate,
-          jdStatus,
-        },
+        submittedInput,
         checkpoint,
         transport,
         permissions,
@@ -418,16 +387,14 @@ export function useQuickPositionDialog({
         keepProgress,
       );
       if (!session.isCurrent(ticket)) return;
-      const created: QuickPositionCreated | null = outcome.ok
-        ? {
-            companyId: outcome.companyId,
-            companyName: outcome.companyName,
-            positionId: outcome.positionId,
-            jdId: outcome.jdId,
-            hasJd: outcome.hasJd,
-            jdStatus: outcome.jdStatus,
-          }
-        : null;
+      const created = quickCreateOutcomeToCreated(
+        outcome,
+        submittedInput,
+        effectiveCompanyMode === "new"
+          ? newCompanyName.trim()
+          : selectedCompanyName,
+      );
+
       if (created !== null) {
         progressStore?.keep(null);
       } else {
@@ -472,9 +439,10 @@ export function useQuickPositionDialog({
 
   function handleRequestClose() {
     if (pending) return;
+    setCompanyListOpen(false);
     if (hasPartialCreation) {
       setCloseConfirmVisible(true);
-      requestAnimationFrame(() => {
+      afterPaint(() => {
         closeConfirmRef.current?.focus();
       });
       return;
@@ -504,12 +472,14 @@ export function useQuickPositionDialog({
     setTitle("");
     setJdContent("");
     setJdSource("");
+    setJdUsageRight(QUICK_CREATE_JD_USAGE_RIGHT);
     setReferenceDate("");
-    setJdStatus("approved");
     setAdvancedOpen(false);
+    setCompanyListOpen(false);
+    setCompanyChanging(!hasCompactCompany);
     companyList.resetCompanySelection();
     onDraftChange?.(null);
-    requestAnimationFrame(() => {
+    afterPaint(() => {
       if (!mountedRef.current) return;
       titleRef.current?.focus();
     });
@@ -525,11 +495,26 @@ export function useQuickPositionDialog({
         checkpoint.companyName ??
         companyList.companies.find((item) => item.id === checkpoint.companyId)
           ?.name ??
+        (defaultCompany?.id === checkpoint.companyId
+          ? defaultCompany.name
+          : undefined) ??
         newCompanyName.trim(),
       positionId: checkpoint.positionId,
       jdId: checkpoint.jdId,
+      sourceId: checkpoint.sourceId,
       hasJd: checkpoint.jdSaved,
-      jdStatus: checkpoint.jdSaved ? jdStatus : "blank",
+      sourceSaved: checkpoint.sourceSaved,
+      sourceFailure: null,
+    });
+  }
+
+  function handleStartChangeCompany() {
+    if (pending) return;
+    setCompanyChanging(true);
+    setCompanyListOpen(true);
+    afterPaint(() => {
+      if (!mountedRef.current) return;
+      companyInputRef.current?.focus();
     });
   }
 
@@ -537,17 +522,21 @@ export function useQuickPositionDialog({
     ? "Đang lưu thông tin vị trí..."
     : successAnnouncement !== ""
       ? successAnnouncement
-      : companyStepLocked
+      : companyStepLocked || compactCompanyMode
         ? ""
-        : companyList.companiesLoading
-          ? "Đang tải danh sách công ty..."
-          : companyList.loadingMoreCompanies
-            ? "Đang tải thêm danh sách công ty..."
-            : (companyList.companiesError ??
-              (companyList.savedCompanyUnavailable &&
-              companyList.announceUnavailableCompany
-                ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
-                : ""));
+        : companyListAnnouncement({
+            mode: effectiveCompanyMode,
+            loading: companyList.companiesLoading,
+            loadingMore: companyList.loadingMoreCompanies,
+            error: companyList.companiesError,
+            savedCompanyGone:
+              companyList.savedCompanyUnavailable &&
+              companyList.announceUnavailableCompany,
+            listOpen: companyListOpen,
+            search: companyList.companySearch,
+            count: companyList.companies.length,
+            nextAfter: companyList.companiesNextAfter,
+          });
 
   const formProps: QuickPositionFormContentProps = {
     titleId,
@@ -555,6 +544,7 @@ export function useQuickPositionDialog({
     canCreateCompany,
     companies: companyList.companies,
     companiesLoading: companyList.companiesLoading,
+    companyListStale: companyList.listStale,
     companiesError: companyList.companiesError,
     companySearch: companyList.companySearch,
     searchHasNoMatches,
@@ -562,7 +552,11 @@ export function useQuickPositionDialog({
     loadingMoreCompanies: companyList.loadingMoreCompanies,
     loadMoreError: companyList.loadMoreError,
     savedCompanyUnavailable: companyList.savedCompanyUnavailable,
-    defaultCompanyId,
+    defaultCompanyId: effectiveDefaultCompanyId,
+    defaultCompany,
+    compactCompanyMode,
+    companyListOpen,
+    selectedCompanyName,
     companyMode: effectiveCompanyMode,
     existingCompanyId: companyList.existingCompanyId,
     newCompanyName,
@@ -570,8 +564,8 @@ export function useQuickPositionDialog({
     title,
     jdContent,
     jdSource,
+    jdUsageRight,
     referenceDate,
-    jdStatus,
     checkpoint,
     pending,
     error,
@@ -579,12 +573,13 @@ export function useQuickPositionDialog({
     closeConfirmVisible,
     statusAnnouncement,
     constraints: mergedConstraints,
-    companySelectRef,
+    companyInputRef,
     newCompanyNameRef,
     newCompanyLocationRef,
     positionTitleRef,
     jdContentRef,
     jdSourceRef,
+    jdUsageRightRef,
     referenceDateRef,
     advancedDetailsRef,
     submitButtonRef,
@@ -605,8 +600,11 @@ export function useQuickPositionDialog({
       onOpenCreatedCompany?.(targetCompanyId);
     },
     onOpenCreatedPosition: handleOpenCreatedPosition,
+    onStartChangeCompany: handleStartChangeCompany,
+    onCompanyListOpenChange: setCompanyListOpen,
     onCompanySearchChange: (value) => {
       companyList.setCompanySearch(value);
+      if (value !== "") companyList.selectExistingCompany("");
       if (error?.step === "company") setError(null);
     },
     onClearCompanySearch: () => {
@@ -619,6 +617,7 @@ export function useQuickPositionDialog({
     onRetryCompanies: companyList.retryCompanies,
     onUseDefaultCompany: companyList.useDefaultCompany,
     onCompanyModeChange: (mode) => {
+      setCompanyListOpen(false);
       companyList.changeMode(mode);
       if (error?.step === "company") setError(null);
     },
@@ -656,6 +655,12 @@ export function useQuickPositionDialog({
         setError(null);
       }
     },
+    onJdUsageRightChange: (value) => {
+      setJdUsageRight(value);
+      if (error?.step === "source" && error.field === "jdUsageRight") {
+        setError(null);
+      }
+    },
     onReferenceDateChange: (value) => {
       setReferenceDate(value);
       if (
@@ -665,7 +670,6 @@ export function useQuickPositionDialog({
         setError(null);
       }
     },
-    onJdStatusChange: setJdStatus,
     onAdvancedOpenChange: setAdvancedOpen,
   };
 
@@ -673,8 +677,8 @@ export function useQuickPositionDialog({
     titleId,
     descriptionId,
     contentRef,
-    pending,
-    hasPartialCreation,
+    companyListOpenRef,
+    closeCompanyList,
     handleRequestClose,
     restoreFocusOnClose,
     formProps,

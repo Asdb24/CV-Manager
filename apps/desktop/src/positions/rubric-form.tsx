@@ -23,10 +23,10 @@ import { FoldButton } from "../fold-button";
 import {
   CriterionAuthor,
   DEFAULT_EVIDENCE_REQUIREMENT,
-  IntervalAuthor,
-  PolicyIntervalRow,
 } from "./rubric-criterion";
 import { RubricCriterionRow } from "./rubric-criterion-row";
+import type { Cutoffs } from "./rubric-policy";
+import { RubricPolicyEditor } from "./rubric-policy-editor";
 import {
   IMPORTANCE_OPTIONS,
   importanceOf,
@@ -65,6 +65,9 @@ export function RubricForm({
   rows,
   copiedFromJd = null,
   aiWeights = null,
+  cutoffs,
+  onCutoffsChange,
+  registerFirstInput,
 }: {
   value: Definition;
   change: (value: Definition) => void;
@@ -79,6 +82,10 @@ export function RubricForm({
   rows: ReturnType<typeof useRubricRows>;
   copiedFromJd?: string | null | undefined;
   aiWeights?: readonly string[] | null | undefined;
+  cutoffs: Cutoffs | null;
+  onCutoffsChange: (next: Cutoffs | null) => void;
+  registerFirstInput?:
+    ((rowId: string, node: HTMLInputElement | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -88,9 +95,6 @@ export function RubricForm({
     kind: "fold" | "remove";
     rowId: string;
   } | null>(null);
-  const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
-  const intervalLowerInput = useRef<HTMLInputElement>(null);
-  const focusIntervalIndex = useRef<number | null>(null);
 
   const currentWeights = value.criteria.map((criterion) => criterion.weight);
   const [weightMode, setWeightMode] = useState<"importance" | "exact">(() =>
@@ -99,6 +103,7 @@ export function RubricForm({
   const [keptChoices, setKeptChoices] = useState<Importance[] | null>(() =>
     importanceOf(currentWeights),
   );
+  const [weightsEdited, setWeightsEdited] = useState(false);
   const [formAdvancedOpen, setFormAdvancedOpen] = useState(
     () => value.jd_id === "" && jds.length > 0,
   );
@@ -127,19 +132,6 @@ export function RubricForm({
     node?.focus();
   }, [rowOrder]);
 
-  const intervalCount = value.policy?.intervals.length ?? 0;
-  useEffect(() => {
-    const target = focusIntervalIndex.current;
-    if (target === null) return;
-    focusIntervalIndex.current = null;
-    const node =
-      target >= 0
-        ? (intervalRemoveButtons.current.get(target) ??
-          intervalLowerInput.current)
-        : intervalLowerInput.current;
-    node?.focus();
-  }, [intervalCount]);
-
   const total = weightTotal(value.criteria, bounds.decimal_characters);
   const selectedJd = jds.find((jd) => jd.id === value.jd_id);
   const currentJd = currentJdId
@@ -155,6 +147,7 @@ export function RubricForm({
     scoredChoices.length >= 2 &&
     new Set(scoredChoices).size === 1;
   const showsAiWeights =
+    !weightsEdited &&
     aiWeights !== null &&
     aiWeights.length > 0 &&
     aiWeights.length === currentWeights.length &&
@@ -342,6 +335,7 @@ export function RubricForm({
                   const nextChoices = effectiveChoices;
                   setKeptChoices(nextChoices);
                   setWeightMode("importance");
+                  setWeightsEdited(true);
                   update({
                     criteria: applyImportanceWeights(
                       value.criteria,
@@ -365,7 +359,8 @@ export function RubricForm({
           )}
           {showsAiWeights && (
             <p className="m-0 font-medium text-warning">
-              Trọng số do AI gợi ý, khách hàng chưa xác nhận.
+              Trọng số AI gợi ý, khách hàng chưa xác nhận: sửa trong biểu mẫu
+              nếu khách hàng nêu khác.
             </p>
           )}
           <p className="m-0">
@@ -439,6 +434,7 @@ export function RubricForm({
                 };
                 const next = value.criteria.filter((_, at) => at !== index);
                 rows.removed(index);
+                setWeightsEdited(true);
                 if (weightMode === "importance") {
                   const nextChoices = effectiveChoices.filter(
                     (_, at) => at !== index,
@@ -463,6 +459,9 @@ export function RubricForm({
               <CriterionAuthor
                 value={criterion}
                 change={(next) => {
+                  if (next.weight !== criterion.weight) {
+                    setWeightsEdited(true);
+                  }
                   update({
                     criteria: value.criteria.map((item, at) =>
                       at === index ? next : item,
@@ -474,7 +473,15 @@ export function RubricForm({
                 disabled={disabled}
                 weightMode={weightMode}
                 importance={importance}
+                titleInputRef={
+                  registerFirstInput
+                    ? (node) => {
+                        registerFirstInput(rowId, node);
+                      }
+                    : undefined
+                }
                 onImportanceChange={(nextLevel) => {
+                  setWeightsEdited(true);
                   const nextChoices = effectiveChoices.map((level, at) =>
                     at === index ? nextLevel : level,
                   );
@@ -523,6 +530,7 @@ export function RubricForm({
             };
             const next = [...value.criteria, addedCriterion];
             rows.added();
+            setWeightsEdited(true);
             if (weightMode === "importance") {
               const nextChoices: Importance[] = [
                 ...effectiveChoices,
@@ -542,104 +550,16 @@ export function RubricForm({
         </Button>
       </div>
 
-      <fieldset className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
-        <legend className="px-1.5 text-sm font-semibold text-foreground">
-          Chính sách khuyến nghị do nhân viên khai báo
-        </legend>
-
-        <div className="flex max-w-sm min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-mandatory-fail`}>
-            Khi không đạt điều kiện bắt buộc
-          </Label>
-          <Select
-            value={value.policy?.mandatory_fail ?? ""}
-            disabled={disabled}
-            onValueChange={(nextValue) => {
-              if (nextValue === "loai" || nextValue === "xem_xet") {
-                update({
-                  policy: {
-                    intervals: value.policy?.intervals ?? [],
-                    mandatory_fail: nextValue,
-                    mandatory_unknown: "pending",
-                    weighted_unknown: "pending",
-                    precedence:
-                      "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
-                    missing_policy: "pending",
-                  },
-                });
-              }
-            }}
-          >
-            <SelectTrigger id={`${idPrefix}-mandatory-fail`}>
-              <SelectValue placeholder="Chưa có chính sách" />
-            </SelectTrigger>
-            <SelectContent data-cv-screen="" position="popper">
-              <SelectItem value="loai">Khuyến nghị loại</SelectItem>
-              <SelectItem value="xem_xet">Khuyến nghị xem xét</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <p className="m-0 text-sm text-muted-foreground">
-          Thiếu chính sách, tiêu chí có trọng số chưa xác định hoặc điều kiện
-          bắt buộc chưa rõ đều chờ xem xét. Khuyến nghị không tự thay đổi giai
-          đoạn tuyển dụng.
-        </p>
-
-        {value.policy && (
-          <div className="grid min-w-0 gap-3">
-            {value.policy.intervals.length > 0 && (
-              <ol className="m-0 grid list-none gap-2 p-0">
-                {value.policy.intervals.map((interval, index) => (
-                  <PolicyIntervalRow
-                    key={index}
-                    interval={interval}
-                    index={index}
-                    disabled={disabled}
-                    removeRef={(node) => {
-                      if (node) intervalRemoveButtons.current.set(index, node);
-                      else intervalRemoveButtons.current.delete(index);
-                    }}
-                    onRemove={() => {
-                      if (value.policy) {
-                        const nextCount = value.policy.intervals.length - 1;
-                        focusIntervalIndex.current =
-                          nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
-                        update({
-                          policy: {
-                            ...value.policy,
-                            intervals: value.policy.intervals.filter(
-                              (_, at) => at !== index,
-                            ),
-                          },
-                        });
-                      }
-                    }}
-                  />
-                ))}
-              </ol>
-            )}
-            <IntervalAuthor
-              decimalCharacters={bounds.decimal_characters}
-              lowerInputRef={intervalLowerInput}
-              disabled={
-                disabled ||
-                value.policy.intervals.length >= bounds.interval_limit
-              }
-              onAdd={(interval) => {
-                if (value.policy) {
-                  update({
-                    policy: {
-                      ...value.policy,
-                      intervals: [...value.policy.intervals, interval],
-                    },
-                  });
-                }
-              }}
-            />
-          </div>
-        )}
-      </fieldset>
+      <RubricPolicyEditor
+        policy={value.policy}
+        onChange={(policy) => {
+          update({ policy });
+        }}
+        bounds={bounds}
+        disabled={disabled}
+        cutoffs={cutoffs}
+        onCutoffsChange={onCutoffsChange}
+      />
     </fieldset>
   );
 }

@@ -85,6 +85,7 @@ for (const width of [1280, 1024]) {
     const content =
       "SYNTHETIC yêu cầu công việc được ghi nhận, không phải năng lực ứng viên đã xác minh.";
     await detail.getByLabel("Nội dung JD", { exact: true }).fill(content);
+    await detail.locator('[data-fold="jd-advanced"]').click();
     await detail
       .getByLabel("Nguồn JD", { exact: true })
       .fill("SYNTHETIC staff authored source");

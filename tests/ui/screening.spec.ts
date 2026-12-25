@@ -394,7 +394,7 @@ async function openIntakeDialog(page: Page) {
   await positionList.locator("button[aria-pressed]").first().click();
   const detail = page.getByRole("article");
   await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
-  await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
+  await detail.getByRole("button", { name: "Nạp CV", exact: true }).click();
   return page.getByRole("dialog", { name: /Sàng lọc lô/u });
 }
 
@@ -923,7 +923,7 @@ test.describe.serial("Batch screening", () => {
 
     await page
       .getByRole("article")
-      .getByRole("button", { name: "Sàng lọc lô" })
+      .getByRole("button", { name: "Nạp CV", exact: true })
       .click();
     await expect(dialog).toBeVisible();
     await dialog
