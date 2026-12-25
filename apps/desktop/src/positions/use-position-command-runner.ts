@@ -154,6 +154,7 @@ export function usePositionCommandRunner({
               ? {
                   rubricEditor: false,
                   aiDraft: null,
+                  reused: null,
                   definition: blankDefinition(),
                   definitionBase: null,
                   definitionStart: null,

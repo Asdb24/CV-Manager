@@ -35,9 +35,11 @@ export async function fetchPositionPage(
   session: MemorySessionState,
   companyId: string,
   params: { after: string | null; query: string; includeArchived: boolean },
+  signal?: AbortSignal,
 ): Promise<PositionPage> {
   const list = await read(
     session.client().GET("/staff/v1/companies/{company_id}/positions", {
+      ...(signal ? { signal } : {}),
       params: {
         path: { company_id: companyId },
         query: {
@@ -160,6 +162,33 @@ export async function fetchMoreRubricHistory(
     items: result.items.map(rubricRecord),
     next_after_version: result.next_after_version,
   };
+}
+
+export async function fetchRubric(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string,
+  rubricId: string,
+  signal?: AbortSignal,
+): Promise<Rubric> {
+  const record = await read(
+    session
+      .client()
+      .GET(
+        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions/{rubric_id}",
+        {
+          ...(signal ? { signal } : {}),
+          params: {
+            path: {
+              company_id: companyId,
+              position_id: positionId,
+              rubric_id: rubricId,
+            },
+          },
+        },
+      ),
+  );
+  return rubricRecord(record);
 }
 
 export function renamePositionCommand(

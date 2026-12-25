@@ -5,6 +5,7 @@ import type {
   Definition,
   JD,
   JobSource,
+  Position,
   Quality,
   Rubric,
   RubricDraftResult,
@@ -14,11 +15,14 @@ import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { RubricAssistant } from "./rubric-assistant";
 import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import type { ReusedRubric } from "./rubric-reuse";
+import { REUSED_NOTICE_ID, RubricReuse } from "./rubric-reuse-dialog";
 
 export function RubricTab({
   session,
   companyId,
   positionId,
+  position,
   canWrite,
   archived,
   currentJdId,
@@ -31,7 +35,9 @@ export function RubricTab({
   conflict,
   rubricEditor,
   rubricFormSerial,
+  rubricDirty = false,
   aiDraft,
+  reused = null,
   definition,
   copiedFromJd,
   report,
@@ -40,6 +46,7 @@ export function RubricTab({
   checksHeadingRef,
   onStartBlank,
   onApplyAiDraft,
+  onReuseRubric,
   onDefinitionChange,
   onToggleReviewed,
   onSaveRubric,
@@ -49,6 +56,7 @@ export function RubricTab({
   session: MemorySessionState;
   companyId: string;
   positionId: string;
+  position?: Position | undefined;
   canWrite: boolean;
   archived: boolean;
   currentJdId: string | null;
@@ -61,7 +69,9 @@ export function RubricTab({
   conflict: boolean;
   rubricEditor: boolean;
   rubricFormSerial: number;
+  rubricDirty?: boolean | undefined;
   aiDraft: Definition | null;
+  reused?: ReusedRubric | null | undefined;
   definition: Definition;
   copiedFromJd: string | null;
   report: Quality | null;
@@ -70,6 +80,7 @@ export function RubricTab({
   checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onStartBlank: () => void;
   onApplyAiDraft: (definition: Definition, result: RubricDraftResult) => void;
+  onReuseRubric?: ((rubric: Rubric, from: ReusedRubric) => unknown) | undefined;
   onDefinitionChange: (next: Definition) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSaveRubric: (status: "draft" | "approved") => void;
@@ -81,6 +92,7 @@ export function RubricTab({
   const [assistantUnavailable, setAssistantUnavailable] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(() => !rubricEditor);
   const editorHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const reusedNoticeRef = useRef<HTMLDivElement | null>(null);
   const lastOpenedSerial = useRef<number | null>(
     rubricEditor ? rubricFormSerial : null,
   );
@@ -94,8 +106,20 @@ export function RubricTab({
     if (lastOpenedSerial.current === rubricFormSerial) return;
     lastOpenedSerial.current = rubricFormSerial;
     setAssistantOpen(false);
+    if (reused !== null) {
+      const notice =
+        typeof document === "undefined"
+          ? null
+          : document.getElementById(REUSED_NOTICE_ID);
+      if (notice instanceof HTMLElement) {
+        notice.focus();
+      } else {
+        reusedNoticeRef.current?.focus();
+      }
+      return;
+    }
     editorHeadingRef.current?.focus();
-  }, [rubricEditor, rubricFormSerial]);
+  }, [rubricEditor, rubricFormSerial, reused]);
 
   const canAuthor = canWrite && !archived;
 
@@ -109,16 +133,30 @@ export function RubricTab({
           title="Trợ lý AI chưa sẵn sàng. Bạn vẫn soạn bộ tiêu chí được."
         />
       )}
-      {!rubricEditor && (
-        <div>
-          <Button
-            type="button"
-            variant={assistantUnavailable ? "default" : "outline"}
-            disabled={disabled || rubricAfter !== null}
-            onClick={onStartBlank}
-          >
-            Tự soạn, không dùng AI
-          </Button>
+      {(!rubricEditor ||
+        (position !== undefined && onReuseRubric !== undefined)) && (
+        <div className="flex flex-wrap items-start gap-2">
+          {!rubricEditor && (
+            <Button
+              type="button"
+              variant={assistantUnavailable ? "default" : "outline"}
+              disabled={disabled || rubricAfter !== null}
+              onClick={onStartBlank}
+            >
+              Tự soạn, không dùng AI
+            </Button>
+          )}
+          {position && onReuseRubric && (
+            <RubricReuse
+              key={position.id}
+              session={session}
+              companyId={companyId}
+              position={position}
+              rubricDirty={rubricDirty}
+              disabled={disabled || rubricAfter !== null}
+              onReuse={onReuseRubric}
+            />
+          )}
         </div>
       )}
     </div>
@@ -173,6 +211,7 @@ export function RubricTab({
         <RubricEditorBlock
           key={rubricFormSerial}
           aiDraft={aiDraft}
+          reused={reused}
           definition={definition}
           copiedFromJd={copiedFromJd}
           jds={jds}
@@ -185,6 +224,7 @@ export function RubricTab({
           reviewed={reviewed}
           lastResult={lastResult}
           editorHeadingRef={editorHeadingRef}
+          reusedNoticeRef={reusedNoticeRef}
           checksHeadingRef={checksHeadingRef}
           onDefinitionChange={onDefinitionChange}
           onToggleReviewed={onToggleReviewed}

@@ -17,6 +17,7 @@ import {
   saveQuickPositionHandoff,
 } from "./quick-create-flow";
 import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import type { ReusedRubric } from "./rubric-reuse";
 import type { PositionTab } from "./use-position-tab";
 import type {
   QuickPositionCreated,
@@ -129,6 +130,10 @@ export type Pending = {
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
 export const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
 
+export function defaultRubricTitle(positionTitle: string): string {
+  return positionTitle ? `Bộ tiêu chí ${positionTitle}` : "";
+}
+
 export function blankDefinition(jdId = "", title = ""): Definition {
   return {
     title,
@@ -173,6 +178,7 @@ export type DraftSnapshot = {
   reviewed: string[];
   rubricEditor: boolean;
   aiDraft: Definition | null;
+  reused: ReusedRubric | null;
   conflict: boolean;
 };
 
