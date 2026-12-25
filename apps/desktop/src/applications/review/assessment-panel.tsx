@@ -322,7 +322,10 @@ function ScoreTab({
         review={review}
         editable={editable}
         afterSave={
-          review.savedCount > 0 && !review.dirty && afterSave ? (
+          review.savedCount > 0 &&
+          !review.dirty &&
+          !review.conflict &&
+          afterSave ? (
             <Fragment key={review.savedCount}>{afterSave}</Fragment>
           ) : undefined
         }

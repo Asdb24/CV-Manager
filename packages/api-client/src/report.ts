@@ -18,6 +18,12 @@ export type ReportScope = {
   positionId: string | null;
 };
 
+/** The cursor just before the first row without a total. */
+export const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
+  id: "00000000-0000-0000-0000-000000000000",
+  total: null,
+};
+
 /** A refusal the server explained, or a lost response (status 0). */
 export class ReportRequestError extends Error {
   constructor(

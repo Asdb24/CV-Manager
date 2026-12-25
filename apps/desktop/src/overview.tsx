@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconPlus } from "@tabler/icons-react";
 import {
+  BEFORE_ROWS_WITHOUT_TOTAL,
   ReportRepository,
   ReportRequestError,
-  type ReportCursor,
 } from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { StaffRoute } from "@cv/ui";
@@ -21,12 +21,6 @@ import {
 } from "./positions/quick-create-handoff";
 import { QuickCreateLauncher } from "./positions/quick-create-launcher";
 import { isPendingRow } from "./reports/row-filter";
-
-/** The cursor just before the first row without a total. */
-const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
-  id: "00000000-0000-0000-0000-000000000000",
-  total: null,
-};
 
 export type OverviewDeskProps = {
   session: MemorySessionState | undefined;

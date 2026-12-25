@@ -56,6 +56,8 @@ export function useAssessmentDraft(
   const [draft, setDraft] = useState<Draft>({});
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [conflictCount, setConflictCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
   const [appliedProposal, setAppliedProposal] = useState<AiProposal | null>(
@@ -81,9 +83,11 @@ export function useAssessmentDraft(
         setContext(value);
         setDraft(draftFrom(value));
         setMessage(null);
+        setConflict(false);
         return true;
       } catch (error) {
         if (signal?.aborted) return false;
+        setConflict(false);
         setMessage(
           error instanceof AssessmentRequestError
             ? error.detail
@@ -110,6 +114,8 @@ export function useAssessmentDraft(
       setDraft({});
       setReason("");
       setMessage(null);
+      setConflict(false);
+      setConflictCount(0);
       setSavedCount(0);
       setAppliedProposal(null);
       setAppliedCriteria(new Set());
@@ -194,6 +200,7 @@ export function useAssessmentDraft(
     if (switching) setOverrideReasons({});
     setOverrideError(null);
     setMessage(null);
+    setConflict(false);
     const applied = applyProposal(
       context,
       draft,
@@ -234,6 +241,7 @@ export function useAssessmentDraft(
     setOverrideError(null);
     setSaving(true);
     setMessage(null);
+    setConflict(false);
     try {
       await repository.write(applicationId, pendingKey.current.for(body), body);
       if (signal?.aborted) return;
@@ -261,6 +269,8 @@ export function useAssessmentDraft(
         // load() replaces the draft and clears the message, so explain afterwards.
         const loaded = await load(signal);
         if (signal?.aborted) return;
+        setConflict(true);
+        setConflictCount((count) => count + 1);
         setMessage(
           loaded
             ? "Đánh giá vừa được người khác lưu phiên bản mới. Bảng đang hiện phiên bản đó; nhập lại thay đổi của bạn nếu vẫn cần."
@@ -322,6 +332,8 @@ export function useAssessmentDraft(
     reason,
     setReason,
     message,
+    conflict,
+    conflictCount,
     saving,
     savedCount,
     appliedProposal,
@@ -333,6 +345,7 @@ export function useAssessmentDraft(
     dirty,
     retry: () => {
       setMessage(null);
+      setConflict(false);
       void load(lifetimeRef.current?.signal);
     },
     setLevel,

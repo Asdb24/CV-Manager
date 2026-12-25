@@ -172,7 +172,7 @@ export function ReviewHeader({
               onOpen={onOpenIntegrity}
             />
           )}
-          {!blindOn && <BlindToggle />}
+          <BlindToggle />
           {loaded && displayName !== null && (
             <ReviewPrintGroup
               session={session}
@@ -195,7 +195,7 @@ export function ReviewHeader({
           </Button>
         </div>
       </div>
-      <BlindNotice on={blindOn} />
+      <BlindNotice />
     </header>
   );
 }

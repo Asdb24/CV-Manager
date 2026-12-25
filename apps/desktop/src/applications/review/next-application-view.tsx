@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconArrowRight } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
@@ -24,6 +24,7 @@ export function NextApplicationLine({
 }): JSX.Element {
   const [state, setState] = useState<NextState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const blindOn = useBlindScoring();
   const { applicationId, positionId } = current;
 
@@ -48,61 +49,65 @@ export function NextApplicationLine({
     };
   }, [session, applicationId, positionId, runId, attempt]);
 
-  if (state.kind === "loading") {
-    return (
-      <p role="status" className="m-0 text-sm text-muted-foreground">
-        Đang tìm hồ sơ tiếp theo…
-      </p>
-    );
-  }
+  const statusText =
+    state.kind === "loading"
+      ? "Đang tìm hồ sơ tiếp theo…"
+      : state.kind === "failed"
+        ? "Chưa tìm được hồ sơ tiếp theo."
+        : state.next === null
+          ? runId !== null
+            ? "Đã chấm hết hồ sơ của lượt này."
+            : "Không còn hồ sơ chưa chấm của vị trí này."
+          : "";
+  const next = state.kind === "ready" ? state.next : null;
 
-  if (state.kind === "failed") {
-    return (
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Chưa tìm được hồ sơ tiếp theo.</span>
+  return (
+    <div className="relative flex flex-wrap items-center gap-2">
+      <p
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+        className={
+          statusText
+            ? "m-0 text-sm text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+            : "sr-only"
+        }
+      >
+        {statusText}
+      </p>
+      {state.kind === "failed" && (
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={() => {
+            statusRef.current?.focus();
             setAttempt((value) => value + 1);
           }}
         >
           Thử lại
         </Button>
-      </div>
-    );
-  }
-
-  if (state.next === null) {
-    return (
-      <p className="m-0 text-sm text-muted-foreground">
-        {runId !== null
-          ? "Đã chấm hết hồ sơ của lượt này."
-          : "Không còn hồ sơ chưa chấm của vị trí này."}
-      </p>
-    );
-  }
-
-  const { next } = state;
-  const displayName = candidateName(
-    {
-      application_id: next.applicationId,
-      candidate_name: next.candidateName,
-    },
-    blindOn,
-    "ứng viên",
-  );
-  return (
-    <Button
-      type="button"
-      size="sm"
-      onClick={() => {
-        open(next.applicationId);
-      }}
-    >
-      Hồ sơ tiếp theo: {displayName}
-      <IconArrowRight className="size-4" aria-hidden="true" />
-    </Button>
+      )}
+      {next !== null && (
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            open(next.applicationId);
+          }}
+        >
+          Hồ sơ tiếp theo:{" "}
+          {candidateName(
+            {
+              application_id: next.applicationId,
+              candidate_name: next.candidateName,
+            },
+            blindOn,
+            "ứng viên",
+          )}
+          <IconArrowRight className="size-4" aria-hidden="true" />
+        </Button>
+      )}
+    </div>
   );
 }

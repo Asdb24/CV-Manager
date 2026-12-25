@@ -281,6 +281,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     React.createElement(ReviewScreen, {
       session,
       applicationId: APP_1,
+      openReview() {},
       blocked: false,
     }),
   );
@@ -369,6 +370,20 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     ),
   );
 
+  const { CONSENT_EXPIRED_NOTICE } = loadTsxModule(
+    "apps/desktop/src/candidates/consent.ts",
+  );
+  const workspaceExpiredHtml = renderWithUi(
+    React.createElement(ApplicationsWorkspace, {
+      session,
+      candidate: { ...candidate, consent_status: "expired" },
+      access,
+      blocked: false,
+      onOpenCandidate() {},
+    }),
+  );
+  assert.ok(workspaceExpiredHtml.includes(CONSENT_EXPIRED_NOTICE));
+
   const workspaceReadyHtml = renderWithUi(
     React.createElement(ApplicationsWorkspace, {
       session,
@@ -392,6 +407,8 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
     reason: "",
     setReason() {},
     message: null,
+    conflict: false,
+    conflictCount: 0,
     saving: false,
     savedCount: 0,
     appliedProposal: null,
@@ -421,15 +438,26 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
       editable: true,
     }),
   );
-  assert.ok(unknownBarHtml.includes("Chưa đủ dữ kiện để tính tổng"));
+  assert.ok(unknownBarHtml.includes("Chưa đủ thông tin để tính tổng"));
+  assert.equal(unknownBarHtml.includes("Chưa đủ dữ kiện"), false);
   assert.ok(unknownBarHtml.includes("Còn tiêu chí Chưa rõ nên chưa tính tổng"));
   assert.equal(
-    /<dd\b[^>]*font-mono[^>]*>Chưa đủ dữ kiện để tính tổng<\/dd>/u.test(
+    /<dd\b[^>]*font-mono[^>]*>Chưa đủ thông tin để tính tổng<\/dd>/u.test(
       unknownBarHtml,
     ),
     false,
     "Vietnamese placeholder must not use font-mono",
   );
+
+  const cleanScoredBarHtml = renderWithUi(
+    React.createElement(ScoreBar, {
+      context: unknownTotalCtx,
+      review: unassessedReview,
+      editable: true,
+    }),
+  );
+  assert.ok(cleanScoredBarHtml.includes("Đã chấm"));
+  assert.equal(cleanScoredBarHtml.includes("Đã lưu."), false);
 
   const historyHtml = renderWithUi(
     React.createElement(HistoryTab, {
@@ -799,6 +827,7 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
             id: "cand-1",
             display_name: REAL_NAME,
             consent_status: "active",
+            consent_expires_at: "2099-01-01T00:00:00Z",
             archived_at: null,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
@@ -815,6 +844,7 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
         timelineReport: null,
         integrityReport: null,
         onOpenIntegrity() {},
+        onMoved() {},
       }),
     );
     assert.ok(blindHeaderHtml.includes(blindAlias(APP_1)));
@@ -2395,7 +2425,21 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       null,
       "409 conflict reload must collapse the revision reason input once draft is clean",
     );
-    assert.ok(view.text().includes("Đã lưu."));
+    assert.equal(
+      view.text().includes("Đã lưu."),
+      false,
+      "409 conflict must never announce Đã lưu.",
+    );
+    assert.ok(view.text().includes("Đã chấm"));
+    const conflictAlert = view.find(
+      (n) =>
+        n.type === "p" &&
+        n.props.role === "alert" &&
+        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+    );
+    assert.ok(conflictAlert);
+    assert.equal(conflictAlert.props.tabIndex, -1);
+    assert.equal(globalThis.document.activeElement, conflictAlert);
     assert.equal(
       view.text().includes("Bản đang sửa"),
       false,
@@ -2403,6 +2447,223 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
     );
   } finally {
     view.unmount();
+  }
+});
+
+test("409 conflict on first save or after an earlier save never shows Đã lưu. or Hồ sơ tiếp theo and focuses the conflict alert", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const rev0 = sampleContext({
+    application_id: APP_1,
+    current_revision: 0,
+    history: [],
+    facts: [],
+    reviewable_facts: 0,
+  });
+  const rev1 = sampleContext({
+    application_id: APP_1,
+    current_revision: 1,
+    facts: [],
+    reviewable_facts: 0,
+  });
+  const rev2 = sampleContext({
+    application_id: APP_1,
+    current_revision: 2,
+    facts: [],
+    reviewable_facts: 0,
+    history: [
+      { ...rev1.history[0], id: "rev-2", revision: 2, previous_id: "rev-1" },
+      ...rev1.history,
+    ],
+  });
+
+  // 1. First save (rev 0 -> 1) refused with 409.
+  let getCallsFirst = 0;
+  const firstConflictSession = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCallsFirst += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data: getCallsFirst === 1 ? rev0 : rev1,
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Xung đột phiên bản.",
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view1 = mount(HarnessAssessmentPanel, {
+    session: firstConflictSession,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
+    afterSave: HarnessReact.createElement(
+      "button",
+      { type: "button" },
+      "Hồ sơ tiếp theo: Mẫu",
+    ),
+  });
+  try {
+    await view1.waitFor(() =>
+      view1.find(
+        (n) => n.type === "button" && n.text().includes("Lưu đánh giá"),
+      ),
+    );
+    view1
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view1.waitFor(() =>
+      view1.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+    );
+    assert.equal(view1.text().includes("Đã lưu."), false);
+    assert.equal(view1.text().includes("Hồ sơ tiếp theo"), false);
+    assert.ok(view1.text().includes("Đã chấm"));
+    const conflictAlert = view1.find(
+      (n) =>
+        n.type === "p" &&
+        n.props.role === "alert" &&
+        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+    );
+    assert.ok(conflictAlert);
+    assert.equal(conflictAlert.props.tabIndex, -1);
+    assert.equal(globalThis.document.activeElement, conflictAlert);
+  } finally {
+    view1.unmount();
+  }
+
+  // 2. First save succeeds (savedCount becomes 1), then second save hits 409.
+  let getCallsSecond = 0;
+  let postCallsSecond = 0;
+  const secondConflictSession = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        getCallsSecond += 1;
+        return {
+          response: { ok: true, status: 200 },
+          data:
+            getCallsSecond === 1 ? rev0 : getCallsSecond === 2 ? rev1 : rev2,
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        postCallsSecond += 1;
+        if (postCallsSecond === 1) {
+          return {
+            response: { ok: true, status: 201 },
+            data: { assessment: { id: "rev-1", revision: 1 } },
+          };
+        }
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Xung đột phiên bản.",
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view2 = mount(HarnessAssessmentPanel, {
+    session: secondConflictSession,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
+    afterSave: HarnessReact.createElement(
+      "button",
+      { type: "button" },
+      "Hồ sơ tiếp theo: Mẫu",
+    ),
+  });
+  try {
+    await view2.waitFor(() =>
+      view2.find(
+        (n) => n.type === "button" && n.text().includes("Lưu đánh giá"),
+      ),
+    );
+    view2
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view2.waitFor(
+      () =>
+        view2.text().includes("Đã lưu.") &&
+        view2.text().includes("Hồ sơ tiếp theo: Mẫu"),
+    );
+    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu.");
+    await view2.flush(); // the levels open again once the save has settled
+
+    view2
+      .find(
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 5",
+      )
+      .props.onClick();
+    await view2.waitFor(() => view2.find((n) => n.type === "input"));
+    view2
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "Sửa điểm lần 2" } });
+    await view2.flush();
+    view2
+      .find((n) => n.type === "button" && n.text().includes("Lưu điểm đã sửa"))
+      .props.onClick();
+    await view2.waitFor(() =>
+      view2.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+    );
+    assert.equal(view2.text().includes("Đã lưu."), false);
+    assert.equal(view2.text().includes("Hồ sơ tiếp theo"), false);
+    assert.ok(view2.text().includes("Đã chấm"));
+    const conflictAlert = view2.find(
+      (n) =>
+        n.type === "p" &&
+        n.props.role === "alert" &&
+        n.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
+    );
+    assert.ok(conflictAlert);
+    assert.equal(conflictAlert.props.tabIndex, -1);
+    assert.equal(globalThis.document.activeElement, conflictAlert);
+  } finally {
+    view2.unmount();
   }
 });
 
@@ -2807,6 +3068,7 @@ test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, 
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   try {
@@ -2837,6 +3099,48 @@ test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, 
   } finally {
     view.unmount();
     setHarnessBlind(false);
+  }
+});
+
+test("BlindPane unavailable state points to tab Thông tin trong CV instead of tab Dữ kiện", async () => {
+  const { BlindPane: HarnessBlindPane } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/blind-pages") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "unavailable",
+            document_id: null,
+            version_number: null,
+            marker: "[đã ẩn]",
+            pages: [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+  const view = mount(HarnessBlindPane, {
+    session,
+    applicationId: APP_1,
+    refreshKey: 0,
+    documentId: null,
+    page: 1,
+    jump: 0,
+    quote: null,
+    aiSource: null,
+    clearQuote() {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chưa có bản chữ của CV"));
+    assert.ok(view.text().includes("tab Thông tin trong CV."));
+    assert.equal(view.text().includes("tab Dữ kiện"), false);
+  } finally {
+    view.unmount();
   }
 });
 
@@ -2879,6 +3183,7 @@ test("ReviewScreen distinguishes 500/503 service errors (with Retry) from 403/40
   const outageView = mount(HarnessReviewScreen, {
     session: outageSession,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   try {
@@ -2940,6 +3245,7 @@ test("ReviewScreen distinguishes 500/503 service errors (with Retry) from 403/40
     const deniedView = mount(HarnessReviewScreen, {
       session: deniedSession,
       applicationId: APP_1,
+      openReview: () => {},
       blocked: false,
     });
     try {
@@ -4726,6 +5032,7 @@ test("ReviewHeader shares one print controller between InterviewKitButton and Re
             id: "cand-1",
             display_name: REAL_NAME,
             consent_status: "active",
+            consent_expires_at: "2099-01-01T00:00:00Z",
             archived_at: null,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
@@ -4743,6 +5050,7 @@ test("ReviewHeader shares one print controller between InterviewKitButton and Re
         integrityReport: null,
         reportsLoading,
         onOpenIntegrity: () => {},
+        onMoved: () => {},
       }),
     );
   }
@@ -6043,6 +6351,119 @@ test("after a save the scoring bar offers the next application", async () => {
   }
 });
 
+test("NextApplicationLine keeps a live status region for loading, error and empty states and moves focus there on Thử lại", async () => {
+  const { NextApplicationLine: HarnessNextLine } = loadTsxModule(
+    "apps/desktop/src/applications/review/next-application-view.tsx",
+  );
+  let boardCalls = 0;
+  let releaseRetry;
+  const retryGate = new Promise((resolve) => {
+    releaseRetry = resolve;
+  });
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        boardCalls += 1;
+        if (boardCalls === 1) {
+          return { response: { ok: false, status: 500 }, error: {} };
+        }
+        await retryGate;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            run: {
+              id: "run-1",
+              company_id: "comp-1",
+              position_id: POS_1,
+              position_title: "Kỹ sư Backend",
+              title: "Lô mẫu",
+              rubric_version: 2,
+              created_at: "2026-12-10T08:00:00Z",
+              source: null,
+            },
+            items: [],
+            partial_rule: { min_weight_percent: 60, min_known: 2 },
+            ai_median_ms: null,
+            newer_rubric: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessNextLine, {
+    session,
+    current: { applicationId: APP_1, positionId: POS_1 },
+    runId: "run-1",
+    open() {},
+  });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Chưa tìm được hồ sơ tiếp theo."),
+    );
+    const statusNode = view.find((n) => n.props.role === "status");
+    assert.ok(statusNode);
+    assert.equal(statusNode.props.tabIndex, -1);
+    assert.equal(statusNode.text(), "Chưa tìm được hồ sơ tiếp theo.");
+
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+    retryBtn.focus();
+    retryBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text().trim() === "Thử lại"),
+      null,
+    );
+    assert.equal(globalThis.document.activeElement, statusNode);
+    assert.equal(statusNode.isConnected, true);
+    assert.equal(statusNode.text(), "Đang tìm hồ sơ tiếp theo…");
+
+    releaseRetry();
+    await view.waitFor(() =>
+      view.text().includes("Đã chấm hết hồ sơ của lượt này."),
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "status"),
+      statusNode,
+    );
+    assert.equal(statusNode.text(), "Đã chấm hết hồ sơ của lượt này.");
+  } finally {
+    releaseRetry();
+    view.unmount();
+  }
+
+  const posView = mount(HarnessNextLine, {
+    session,
+    current: { applicationId: APP_1, positionId: POS_1 },
+    runId: null,
+    open() {},
+  });
+  try {
+    await posView.waitFor(() =>
+      posView.text().includes("Không còn hồ sơ chưa chấm của vị trí này."),
+    );
+    const statusNode = posView.find((n) => n.props.role === "status");
+    assert.ok(statusNode);
+    assert.equal(
+      statusNode.text(),
+      "Không còn hồ sơ chưa chấm của vị trí này.",
+    );
+  } finally {
+    posView.unmount();
+  }
+});
+
 test("compare start picks the position with the most scored applications when no position is in the route", async () => {
   const { ComparePage: HarnessComparePage } = loadTsxModule(
     "apps/desktop/src/compare/page.tsx",
@@ -6223,11 +6644,20 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
   assert.equal(laterHtml.includes("Đồng ý của ứng viên"), false);
   assert.equal(laterHtml.includes("Gia hạn trong hồ sơ ứng viên"), false);
 
-  // Active consent ending in 30 hours with blindOn=true keeps warning, hides real name, and renders "Hiện lại tên ứng viên" beside the blind notice.
-  const blindSoonHtml = renderHeader({
-    consentExpiresAt: soonIso,
-    blindOn: true,
-  });
+  // Active consent ending in 30 hours with blind scoring ON keeps warning, hides real name, and renders "Hiện lại tên ứng viên" in place with BLIND_NOTE in role="status".
+  const { BLIND_NOTE } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  setBlindScoring(true);
+  let blindSoonHtml;
+  try {
+    blindSoonHtml = renderHeader({
+      consentExpiresAt: soonIso,
+      blindOn: true,
+    });
+  } finally {
+    setBlindScoring(false);
+  }
   assert.ok(blindSoonHtml.includes(warningText));
   assert.equal(blindSoonHtml.includes(REAL_NAME), false);
   assert.equal(blindSoonHtml.includes("Nguyễn Minh Anh"), false);
@@ -6235,6 +6665,111 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
   assert.ok(blindSoonHtml.includes("Hiện lại tên ứng viên"));
   assert.equal(blindSoonHtml.includes("Ẩn tên khi chấm"), false);
   assert.equal(blindSoonHtml.includes("aria-pressed"), false);
+  assert.ok(blindSoonHtml.includes(BLIND_NOTE));
+  assert.equal(soonHtml.includes(BLIND_NOTE), false);
+});
+
+test("BlindToggle in ReviewHeader keeps focus on the same button and updates the always-mounted status notice", async () => {
+  const { ReviewHeader: HarnessReviewHeader } = loadTsxModule(
+    "apps/desktop/src/applications/review/review-header.tsx",
+  );
+  const { useBlindScoring: useHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/review/blind-pane.tsx",
+  );
+  const { BLIND_NOTE, setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const session = makeSession();
+  function Wrapper() {
+    const blindOn = useHarnessBlind();
+    return HarnessReact.createElement(HarnessReviewHeader, {
+      session,
+      loaded: {
+        application: {
+          id: APP_1,
+          candidate_id: "cand-1",
+          company_id: "comp-1",
+          company_name: "Công ty Mẫu Phương Đông",
+          position_id: POS_1,
+          position_title: "Kỹ sư Backend",
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 1,
+          score: null,
+        },
+        candidate: {
+          id: "cand-1",
+          display_name: REAL_NAME,
+          consent_status: "active",
+          consent_expires_at: "2099-01-01T00:00:00Z",
+          archived_at: null,
+          scope_id: "scope-1",
+          privacy_epoch: "epoch-1",
+          revision: 1,
+        },
+        access: {
+          identity: session.identity(),
+          permissions: ["candidate.read", "candidate.write"],
+          constraints: { reason_characters: 500 },
+        },
+      },
+      blocked: false,
+      blindOn,
+      timelineReport: null,
+      integrityReport: null,
+      onOpenIntegrity() {},
+      onMoved() {},
+    });
+  }
+
+  setHarnessBlind(false);
+  const view = mount(Wrapper);
+  try {
+    const toggleBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Ẩn tên khi chấm"),
+    );
+    const statusNode = view.find((n) => n.props.role === "status");
+    assert.ok(toggleBtn);
+    assert.ok(statusNode);
+    assert.equal(statusNode.text(), "");
+
+    toggleBtn.focus();
+    toggleBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(globalThis.document.activeElement, toggleBtn);
+    assert.equal(toggleBtn.isConnected, true);
+    assert.ok(toggleBtn.text().includes("Hiện lại tên ứng viên"));
+    assert.equal(
+      view.findAll(
+        (n) =>
+          n.type === "button" &&
+          (n.text().includes("Ẩn tên khi chấm") ||
+            n.text().includes("Hiện lại tên ứng viên")),
+      ).length,
+      1,
+    );
+    assert.equal(
+      view.find((n) => n.props.role === "status"),
+      statusNode,
+    );
+    assert.equal(statusNode.text(), BLIND_NOTE);
+
+    toggleBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(globalThis.document.activeElement, toggleBtn);
+    assert.equal(toggleBtn.isConnected, true);
+    assert.ok(toggleBtn.text().includes("Ẩn tên khi chấm"));
+    assert.equal(
+      view.find((n) => n.props.role === "status"),
+      statusNode,
+    );
+    assert.equal(statusNode.text(), "");
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
+  }
 });
 
 test("AssessmentPanel prompts through UnsavedDraftProvider when leaving while dirty, and switching AssessmentPanel tabs never prompts or drops the draft", async () => {
@@ -6575,6 +7110,7 @@ test("the stage changes from the scoring screen", async () => {
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   const firstCriterion = () => {
@@ -6771,6 +7307,7 @@ test("without the write permission the stage is only shown", async () => {
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   try {
@@ -6980,6 +7517,7 @@ test("facts are confirmed from the scoring tab", async () => {
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   const scorePanel = () =>
@@ -7291,6 +7829,7 @@ test("a stop halfway says how far it got", async () => {
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   const scorePanel = () =>
@@ -7570,6 +8109,7 @@ test("viewing an older CV hides confirm all and opens the newest CV facts", asyn
   const view = mount(HarnessReviewScreen, {
     session,
     applicationId: APP_1,
+    openReview: () => {},
     blocked: false,
   });
   const activePanel = () =>

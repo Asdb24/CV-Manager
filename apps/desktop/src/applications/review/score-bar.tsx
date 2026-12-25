@@ -6,7 +6,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { RECOMMENDATION_VARIANT, recommendationLabel } from "../../format";
-import { totalLabel, totalPreview } from "./draft";
+import { TOTAL_UNAVAILABLE_LABEL, totalLabel, totalPreview } from "./draft";
 import type { AssessmentDraft } from "./use-assessment-draft";
 
 /**
@@ -51,14 +51,51 @@ export function ScoreBar({
     });
   }
   const showControls = !revising || review.dirty || isLatched;
+  const [saveState, setSaveState] = useState(() => ({
+    showing: showControls,
+    baseSavedCount: review.savedCount,
+  }));
+  if (
+    saveState.showing !== showControls ||
+    review.savedCount < saveState.baseSavedCount
+  ) {
+    setSaveState({
+      showing: showControls,
+      baseSavedCount:
+        showControls || review.savedCount < saveState.baseSavedCount
+          ? review.savedCount
+          : saveState.baseSavedCount,
+    });
+  }
+  const savedHere =
+    !showControls &&
+    !review.conflict &&
+    review.savedCount > saveState.baseSavedCount;
   const savedRef = useRef<HTMLSpanElement>(null);
+  const conflictRef = useRef<HTMLParagraphElement>(null);
   const wasShowingControls = useRef(showControls);
+  const seenSavedCount = useRef(review.savedCount);
   useEffect(() => {
-    if (wasShowingControls.current && !showControls) {
+    if (
+      wasShowingControls.current &&
+      !showControls &&
+      !review.conflict &&
+      review.savedCount > seenSavedCount.current
+    ) {
       savedRef.current?.focus();
     }
     wasShowingControls.current = showControls;
-  }, [showControls]);
+    if (!showControls || review.savedCount < seenSavedCount.current) {
+      seenSavedCount.current = review.savedCount;
+    }
+  }, [showControls, review.savedCount, review.conflict]);
+  const seenConflictCount = useRef(review.conflictCount);
+  useEffect(() => {
+    if (review.conflictCount > seenConflictCount.current) {
+      conflictRef.current?.focus();
+    }
+    seenConflictCount.current = review.conflictCount;
+  }, [review.conflictCount]);
 
   return (
     <div
@@ -79,9 +116,7 @@ export function ScoreBar({
                   : "m-0 text-sm font-semibold leading-[1.3] text-muted-foreground"
               }
             >
-              {latest
-                ? (savedTotal ?? "Chưa đủ dữ kiện để tính tổng")
-                : "Chưa chấm"}
+              {latest ? (savedTotal ?? TOTAL_UNAVAILABLE_LABEL) : "Chưa chấm"}
             </dd>
           </div>
           <div className="flex flex-col gap-1 border-s border-border ps-3.5">
@@ -147,14 +182,22 @@ export function ScoreBar({
           </div>
         ) : (
           <div className="flex flex-auto flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            <span
-              ref={savedRef}
-              tabIndex={-1}
-              className="text-sm font-medium text-success focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Đã lưu.
-            </span>
-            {afterSave}
+            {savedHere ? (
+              <>
+                <span
+                  ref={savedRef}
+                  tabIndex={-1}
+                  className="text-sm font-medium text-success focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  Đã lưu.
+                </span>
+                {afterSave}
+              </>
+            ) : (
+              <span className="text-sm font-medium text-muted-foreground">
+                Đã chấm
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -176,11 +219,24 @@ export function ScoreBar({
           {review.overrideError}
         </p>
       )}
-      {review.message && (
-        <p role="status" className="m-0 text-[0.8125rem] text-muted-foreground">
-          {review.message}
-        </p>
-      )}
+      {review.message &&
+        (review.conflict ? (
+          <p
+            ref={conflictRef}
+            tabIndex={-1}
+            role="alert"
+            className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {review.message}
+          </p>
+        ) : (
+          <p
+            role="status"
+            className="m-0 text-[0.8125rem] text-muted-foreground"
+          >
+            {review.message}
+          </p>
+        ))}
     </div>
   );
 }

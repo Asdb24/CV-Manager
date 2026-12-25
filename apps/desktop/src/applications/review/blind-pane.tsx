@@ -51,13 +51,8 @@ export function useRedact(): (text: string) => string {
 }
 
 /** Turns blind scoring on or off for every scoring screen of this computer. */
-export function BlindToggle({
-  on: override,
-}: {
-  on?: boolean | undefined;
-} = {}) {
-  const storedOn = useBlindScoring();
-  const on = override ?? storedOn;
+export function BlindToggle() {
+  const on = useBlindScoring();
   return (
     <Button
       type="button"
@@ -74,34 +69,28 @@ export function BlindToggle({
   );
 }
 
-/** Notice shown while blind scoring is on, with details and the toggle right beside it. */
-export function BlindNotice({
-  on,
-  className,
-}: {
-  on?: boolean | undefined;
-  className?: string | undefined;
-} = {}) {
-  const storedOn = useBlindScoring();
-  const active = on ?? storedOn;
-  if (!active) return null;
+/** Notice shown while blind scoring is on, with a live region that stays mounted. */
+export function BlindNotice() {
+  const active = useBlindScoring();
   return (
     <div
       className={
-        className ??
-        "flex flex-wrap items-start justify-between gap-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_25%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_55%,var(--card))] px-3 py-2 text-xs text-foreground"
+        active
+          ? "grid min-w-0 gap-1 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--brand-mark)_25%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_55%,var(--card))] px-3 py-2 text-xs text-foreground"
+          : "sr-only"
       }
     >
-      <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
-        <p className="m-0 font-medium text-[var(--brand-text)]">{BLIND_NOTE}</p>
+      <p role="status" className="m-0 font-medium text-[var(--brand-text)]">
+        {active ? BLIND_NOTE : ""}
+      </p>
+      {active && (
         <details className="text-xs text-muted-foreground">
           <summary className="w-fit cursor-pointer font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
             Chi tiết
           </summary>
           <p className="mt-1 mb-0 leading-[1.5]">{BLIND_NOTE_DETAIL}</p>
         </details>
-      </div>
-      <BlindToggle on={active} />
+      )}
     </div>
   );
 }
@@ -245,7 +234,7 @@ export function BlindPane({
         </h2>
         <p className="m-0 text-muted-foreground">
           CV hiện tại chưa được đọc nên chưa có bản chữ để chấm ẩn danh. Tắt
-          chấm ẩn danh để xem tệp PDF và đọc CV ở tab Dữ kiện.
+          chấm ẩn danh để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
         </p>
       </div>
     );

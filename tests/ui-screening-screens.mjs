@@ -419,6 +419,7 @@ test("ScreeningEntry, ScreeningBoardPage, ConfirmedTable, PendingTable, IntakeDi
       blocked: false,
       pollMs: 5000,
       aiQueueOrder: "arrival",
+      onOpenPosition: noop,
     }),
   );
   assert.ok(boardHtml.includes('data-cv-screen=""'));
@@ -3831,6 +3832,7 @@ test("ScreeningBoardPage surfaces actionable rows beyond row 50 immediately, cap
       blocked: false,
       pollMs: 60_000,
       aiQueueOrder: "arrival",
+      onOpenPosition: noop,
     });
     try {
       await viewA.waitFor(() =>
@@ -3868,6 +3870,7 @@ test("ScreeningBoardPage surfaces actionable rows beyond row 50 immediately, cap
       blocked: false,
       pollMs: 60_000,
       aiQueueOrder: "arrival",
+      onOpenPosition: noop,
     });
     try {
       await viewB.waitFor(() =>
@@ -3919,6 +3922,7 @@ test("ScreeningBoardPage surfaces actionable rows beyond row 50 immediately, cap
       blocked: false,
       pollMs: 60_000,
       aiQueueOrder: "arrival",
+      onOpenPosition: noop,
     });
     try {
       await viewC.waitFor(() =>
@@ -3934,6 +3938,104 @@ test("ScreeningBoardPage surfaces actionable rows beyond row 50 immediately, cap
       viewC.unmount();
     }
   } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
+test("BlindToggle in ScreeningBoardPage keeps focus on the same button and updates the always-mounted status notice", async () => {
+  const { ScreeningBoardPage: HarnessBoardPage } = loadTsxModule(
+    "apps/desktop/src/screening/board.tsx",
+  );
+  const { BLIND_NOTE, setBlindScoring: setHarnessBlind } = loadTsxModule(
+    "apps/desktop/src/applications/blind.ts",
+  );
+  const { session } = makeSessionAndAccess([
+    "candidate.read",
+    "candidate.write",
+  ]);
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  };
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        return { response: { ok: true, status: 200 }, data: SAMPLE_BOARD };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  setHarnessBlind(false);
+  const view = mount(HarnessBoardPage, {
+    session,
+    runId: "run-1",
+    blocked: false,
+    pollMs: 60_000,
+    aiQueueOrder: "arrival",
+    onOpenPosition: noop,
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Lô 10/12/2026"));
+    const header = view.find((n) => n.type === "header");
+    assert.ok(header);
+    const toggleBtn = findHostIn(
+      header,
+      (n) => n.type === "button" && n.text().includes("Ẩn tên khi chấm"),
+    );
+    const statusNode = findHostIn(header, (n) => n.props?.role === "status");
+    assert.ok(toggleBtn);
+    assert.ok(statusNode);
+    assert.equal(statusNode.text(), "");
+
+    toggleBtn.focus();
+    toggleBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(globalThis.document.activeElement, toggleBtn);
+    assert.equal(toggleBtn.isConnected, true);
+    assert.ok(toggleBtn.text().includes("Hiện lại tên ứng viên"));
+    assert.equal(
+      findHostIn(header, (n) => n.props?.role === "status"),
+      statusNode,
+    );
+    assert.equal(statusNode.text(), BLIND_NOTE);
+
+    toggleBtn.props.onClick();
+    await view.flush();
+
+    assert.equal(globalThis.document.activeElement, toggleBtn);
+    assert.equal(toggleBtn.isConnected, true);
+    assert.ok(toggleBtn.text().includes("Ẩn tên khi chấm"));
+    assert.equal(statusNode.text(), "");
+  } finally {
+    view.unmount();
+    setHarnessBlind(false);
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
   }

@@ -32,7 +32,6 @@ import {
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
 import { rememberScreen } from "../screen-memory";
-import { reviewHash } from "./review-route";
 import { AssessmentPanel } from "./review/assessment-panel";
 import {
   BlindNameProvider,
@@ -100,8 +99,7 @@ export function ReviewScreen({
   session: MemorySessionState;
   applicationId: string;
   runId?: string | null | undefined;
-  openReview?:
-    ((applicationId: string, runId: string | null) => void) | undefined;
+  openReview: (applicationId: string, runId: string | null) => void;
   blocked: boolean;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -644,8 +642,7 @@ export function ReviewScreen({
                 }}
                 runId={runId}
                 open={(nextId) => {
-                  if (openReview) openReview(nextId, runId);
-                  else window.location.hash = reviewHash(nextId, runId);
+                  openReview(nextId, runId);
                 }}
               />
             }
