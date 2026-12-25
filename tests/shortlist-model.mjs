@@ -225,7 +225,7 @@ test("builds client proposal list with confirmed scores, Vietnamese labels, and 
   ]);
   assert.equal(
     SHORTLIST_NOTES[0],
-    "Danh sách chỉ gồm mức điểm và căn cứ nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
+    "Danh sách chỉ gồm mức điểm và bằng chứng nhân viên đã xác nhận. Mức “Chưa rõ” không được tính là 0.",
   );
   assert.deepEqual(dossier.notes, SHORTLIST_NOTES);
   assert.equal(
@@ -317,7 +317,7 @@ test("anonymous mode replaces names with blindAlias, scrubs real names everywher
   assert.equal(dossier.notes.includes(SHORTLIST_ANONYMOUS_NOTE), false);
   assert.equal(
     SHORTLIST_ANONYMOUS_NOTE,
-    "Tên được thay bằng bí danh. Trường học, nơi làm việc hoặc thông tin liên hệ trong căn cứ vẫn có thể cho biết ứng viên là ai; hãy đọc lại bản in trước khi gửi khách hàng.",
+    "Tên được thay bằng bí danh. Trường học, nơi làm việc hoặc thông tin liên hệ trong bằng chứng vẫn có thể cho biết ứng viên là ai; hãy đọc lại bản in trước khi gửi khách hàng.",
   );
   assert.equal(
     shortlistDocumentTitle(dossier),

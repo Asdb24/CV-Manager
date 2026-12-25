@@ -12,12 +12,13 @@ import {
 } from "@cv/ui/components/ui/tabs";
 import { TooltipProvider } from "@cv/ui/components/ui/tooltip";
 import { confirmAllLabel, type PdfFactsState } from "../../documents/facts";
+import { focusLost } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRegisterUnsavedDraft } from "../../unsaved-guard";
 import { AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
-import { citingFacts, overridden, unreviewedText } from "./draft";
+import { citingFacts, unreviewedText } from "./draft";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -27,6 +28,45 @@ import {
 } from "./use-assessment-draft";
 
 type Tab = "score" | "ai" | "facts" | "integrity" | "history";
+
+type CvVersionOption = {
+  id: string;
+  versionNumber: number;
+};
+
+function factsNoticeText({
+  shownUnreviewed,
+  allShownRejected,
+  shownHasNoFacts,
+  missing,
+  otherCount,
+  versionSuffix,
+  oldVersionExtra,
+}: {
+  shownUnreviewed: number | null;
+  allShownRejected: boolean;
+  shownHasNoFacts: boolean;
+  missing: boolean;
+  otherCount: number;
+  versionSuffix: string;
+  oldVersionExtra: string;
+}): string {
+  if (shownUnreviewed !== null && shownUnreviewed > 0) {
+    return `${unreviewedText(shownUnreviewed)} Xác nhận thông tin máy đọc từ CV, rồi chọn làm bằng chứng khi chấm.${oldVersionExtra}`;
+  }
+  if (allShownRejected) {
+    return `Mọi thông tin máy đọc từ CV đang xem${versionSuffix} đều đã bị bỏ nên chưa có bằng chứng để chấm. Mở danh sách để đổi quyết định nếu cần.${oldVersionExtra}`;
+  }
+  if (shownHasNoFacts) {
+    if (missing) {
+      return `Bản CV đang xem${versionSuffix} chưa được đọc; các mục cần xác nhận nằm ở bản CV khác.${oldVersionExtra}`;
+    }
+    return otherCount > 0
+      ? `Bản CV đang xem${versionSuffix} không có thông tin máy đọc được; các mục cần xác nhận nằm ở bản CV khác.${oldVersionExtra}`
+      : `Bản CV đang xem${versionSuffix} không có thông tin máy đọc được; các mục cần xác nhận thuộc bản CV khác không còn mở được ở đây.${oldVersionExtra}`;
+  }
+  return `${unreviewedText(null)} Xác nhận thông tin máy đọc từ CV, rồi chọn làm bằng chứng khi chấm.${oldVersionExtra}`;
+}
 
 const UNAVAILABLE: Record<string, string> = {
   RUBRIC_NOT_PINNED:
@@ -41,11 +81,13 @@ function ProposalStrip({
   ai,
   editable,
   reviewFirst,
+  mustAttest,
 }: {
   review: AssessmentDraft;
   ai: AiProposalState;
   editable: boolean;
   reviewFirst: boolean;
+  mustAttest: boolean;
 }) {
   const { proposal } = ai;
   const bound = review.appliedProposal;
@@ -75,7 +117,7 @@ function ProposalStrip({
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || reviewFirst}
+            disabled={busy || reviewFirst || mustAttest}
             onClick={() => {
               review.applyItems(proposal, proposal.criteria);
             }}
@@ -95,6 +137,15 @@ function ProposalStrip({
           </Button>
         )}
       </div>
+      {mustAttest && editable && proposal !== null && ai.rubricReady && (
+        <p
+          className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
+          role="note"
+        >
+          Đánh dấu ô “Tôi đã đọc CV và chấm theo CV này” bên dưới trước khi dùng
+          đề xuất AI.
+        </p>
+      )}
       {bound !== null && proposal !== null && bound.id !== proposal.id && (
         <p
           className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
@@ -114,62 +165,99 @@ function ScoreTab({
   ai,
   editable,
   reviewFirst,
+  mustAttest,
   factsState,
   factsVersionNumber,
   viewingNewestCv,
+  otherCvVersions,
+  onOpenCv,
   onOpenFacts,
   afterSave,
-  onOpenNewestFacts,
 }: {
   context: AssessmentContext;
   review: AssessmentDraft;
   ai: AiProposalState;
   editable: boolean;
   reviewFirst: boolean;
+  mustAttest: boolean;
   factsState: PdfFactsState | null;
   factsVersionNumber: number | null;
   viewingNewestCv: boolean;
-  onOpenFacts: (() => void) | undefined;
-  afterSave?: ReactNode;
-  onOpenNewestFacts: (() => void) | undefined;
+  otherCvVersions: readonly CvVersionOption[];
+  onOpenCv: ((documentId: string) => void) | null;
+  onOpenFacts: (() => void) | null;
+  afterSave: ReactNode | null;
 }) {
+  const noticeLineRef = useRef<HTMLParagraphElement>(null);
   const doneStatusRef = useRef<HTMLDivElement>(null);
+  const doneNotice = factsState?.doneNotice ?? "";
+  const showFactsNotice =
+    !context.unavailable_reason &&
+    (reviewFirst ||
+      (factsState !== null &&
+        (factsState.stoppedHalfway || factsState.progress !== null) &&
+        factsState.unreviewed.length > 0));
+
+  useEffect(() => {
+    if (
+      doneNotice &&
+      !showFactsNotice &&
+      typeof document !== "undefined" &&
+      focusLost(document.activeElement, document.body)
+    ) {
+      doneStatusRef.current?.focus();
+    }
+  }, [doneNotice, showFactsNotice]);
 
   if (context.unavailable_reason)
     return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
 
   const citing = citingFacts(context);
-  const doneNotice = factsState?.doneNotice ?? "";
-  const showFactsNotice =
-    reviewFirst ||
-    (factsState !== null &&
-      (factsState.stoppedHalfway || factsState.progress !== null) &&
-      factsState.unreviewed.length > 0);
-  const confirmableFacts =
-    editable &&
-    viewingNewestCv &&
+  const readyFacts =
     factsState !== null &&
-    !factsState.missing &&
-    factsState.list !== null &&
-    factsState.unreviewed.length > 0
-      ? factsState
-      : null;
-  const unreviewedCount =
-    viewingNewestCv &&
-    factsState !== null &&
+    !factsState.reading &&
     !factsState.missing &&
     factsState.list !== null
-      ? factsState.unreviewed.length
+      ? factsState
       : null;
-  const firstMissingOverrideKey =
-    context.criteria.find(
-      (c) =>
-        overridden(
-          review.appliedProposal,
-          c.key,
-          review.draft[c.key]?.level ?? null,
-        ) && !(review.overrideReasons[c.key] ?? "").trim(),
-    )?.key ?? null;
+  const loadedFacts = readyFacts?.list?.facts ?? null;
+  const shownUnreviewed = readyFacts ? readyFacts.unreviewed.length : null;
+  const confirmableFacts =
+    editable && readyFacts !== null && readyFacts.confirmable.length > 0
+      ? readyFacts
+      : null;
+  const allShownRejected =
+    readyFacts !== null &&
+    loadedFacts !== null &&
+    loadedFacts.length > 0 &&
+    readyFacts.unreviewed.length === 0 &&
+    loadedFacts.every((f) => f.history[0]?.decision === "rejected");
+  const shownHasNoFacts =
+    factsState !== null &&
+    !factsState.reading &&
+    (factsState.missing || (loadedFacts !== null && loadedFacts.length === 0));
+  const editingDraft = factsState?.draft ?? null;
+  const editingUnreviewed =
+    editingDraft !== null &&
+    factsState !== null &&
+    factsState.unreviewed.some((f) => f.item === editingDraft.item);
+  const versionSuffix =
+    factsVersionNumber !== null ? ` (bản ${String(factsVersionNumber)})` : "";
+  const oldVersionExtra = !viewingNewestCv
+    ? ` Bạn đang xem CV bản cũ${versionSuffix}.`
+    : "";
+  const hasUnreviewed = shownUnreviewed !== null && shownUnreviewed > 0;
+  const noticeText = factsNoticeText({
+    shownUnreviewed,
+    allShownRejected,
+    shownHasNoFacts,
+    missing: factsState?.missing === true,
+    otherCount: otherCvVersions.length,
+    versionSuffix,
+    oldVersionExtra,
+  });
+  const newestOther = !viewingNewestCv ? otherCvVersions.slice(0, 1) : [];
+  const shownOtherVersions = hasUnreviewed ? newestOther : otherCvVersions;
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
@@ -182,7 +270,7 @@ function ScoreTab({
       {citing && (
         <div
           ref={doneStatusRef}
-          tabIndex={-1}
+          tabIndex={doneNotice ? -1 : undefined}
           role="status"
           aria-live="polite"
           className={
@@ -196,68 +284,68 @@ function ScoreTab({
       )}
       {showFactsNotice && (
         <div className="m-0 grid gap-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning">
-          {!viewingNewestCv ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="m-0 flex-[1_1_16rem]">
-                {unreviewedText(null)} Bạn đang xem CV bản cũ
-                {factsVersionNumber !== null
-                  ? ` (bản ${String(factsVersionNumber)})`
-                  : ""}
-                . Mở bản mới nhất để xem và xác nhận thông tin máy đọc từ CV,
-                rồi chọn làm bằng chứng khi chấm.
-              </p>
-              {onOpenNewestFacts && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p
+              ref={noticeLineRef}
+              tabIndex={-1}
+              className="m-0 flex-[1_1_16rem] focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {noticeText}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasUnreviewed && confirmableFacts !== null && (
+                <>
+                  {factsVersionNumber !== null && (
+                    <span className="text-xs font-medium text-muted-foreground">
+                      CV bản {factsVersionNumber}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={confirmableFacts.busy}
+                    onClick={() => {
+                      noticeLineRef.current?.focus();
+                      void confirmableFacts.confirmAll();
+                    }}
+                  >
+                    {confirmAllLabel(confirmableFacts)}
+                  </Button>
+                </>
+              )}
+              {onOpenFacts && (!shownHasNoFacts || factsState.missing) && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={onOpenNewestFacts}
+                  onClick={onOpenFacts}
                 >
                   Xem từng mục
                 </Button>
               )}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <p className="m-0 flex-[1_1_16rem]">
-                {unreviewedText(unreviewedCount)} Xác nhận thông tin máy đọc từ
-                CV, rồi chọn làm bằng chứng khi chấm.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {confirmableFacts !== null && (
-                  <>
-                    {factsVersionNumber !== null && (
-                      <span className="text-xs font-medium text-muted-foreground">
-                        CV bản {factsVersionNumber}
-                      </span>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={confirmableFacts.busy}
-                      onClick={() => {
-                        doneStatusRef.current?.focus();
-                        void confirmableFacts.confirmAll([
-                          ...confirmableFacts.unreviewed,
-                        ]);
-                      }}
-                    >
-                      {confirmAllLabel(confirmableFacts)}
-                    </Button>
-                  </>
-                )}
-                {onOpenFacts && (
+              {onOpenCv &&
+                shownOtherVersions.map((version) => (
                   <Button
+                    key={version.id}
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={onOpenFacts}
+                    onClick={() => {
+                      noticeLineRef.current?.focus();
+                      onOpenCv(version.id);
+                    }}
                   >
-                    Xem từng mục
+                    Mở CV bản {version.versionNumber}
                   </Button>
-                )}
-              </div>
+                ))}
             </div>
+          </div>
+          {editingDraft !== null && (
+            <p className="m-0 text-[0.8125rem] text-foreground">
+              {editingUnreviewed
+                ? "Đang sửa dở 1 mục trong tab Thông tin trong CV; xác nhận hàng loạt sẽ bỏ qua mục này và giữ nguyên nội dung đang gõ."
+                : "Đang sửa dở 1 mục trong tab Thông tin trong CV."}
+            </p>
           )}
           {factsState?.message && (
             <p
@@ -269,11 +357,29 @@ function ScoreTab({
           )}
         </div>
       )}
+      {!showFactsNotice && editingDraft !== null && (
+        <div className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-border bg-muted px-3.5 py-2.5 text-[0.8125rem] text-foreground">
+          <p className="m-0 flex-[1_1_16rem]">
+            Đang sửa dở 1 mục trong tab Thông tin trong CV.
+          </p>
+          {onOpenFacts && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onOpenFacts}
+            >
+              Xem từng mục
+            </Button>
+          )}
+        </div>
+      )}
       <ProposalStrip
         review={review}
         ai={ai}
         editable={editable}
         reviewFirst={reviewFirst}
+        mustAttest={mustAttest}
       />
       {ai.quotes.notice && (
         <p
@@ -310,7 +416,7 @@ function ScoreTab({
             ai={ai}
             editable={editable}
             reviewFirst={reviewFirst}
-            focusOverride={firstMissingOverrideKey === criterion.key}
+            mustAttest={mustAttest}
           />
         ))}
       </ol>
@@ -322,10 +428,7 @@ function ScoreTab({
         review={review}
         editable={editable}
         afterSave={
-          review.savedCount > 0 &&
-          !review.dirty &&
-          !review.conflict &&
-          afterSave ? (
+          review.savedHere && afterSave ? (
             <Fragment key={review.savedCount}>{afterSave}</Fragment>
           ) : undefined
         }
@@ -347,12 +450,13 @@ export function AssessmentPanel({
   refreshKey,
   facts,
   factsState,
-  factsVersionNumber = null,
-  viewingNewestCv = true,
-  onShowNewestCv,
+  factsVersionNumber,
+  viewingNewestCv,
+  otherCvVersions,
+  onOpenCv,
   integrity,
-  integrityCount = 0,
-  openIntegrity = 0,
+  integrityCount,
+  openIntegrity,
   afterSave,
 }: {
   session: MemorySessionState;
@@ -363,19 +467,21 @@ export function AssessmentPanel({
   /** Changed by the host after CV items were reviewed beside the panel: read them again. */
   refreshKey: number;
   /** The CV's extracted items review, shown as the "Thông tin trong CV" tab. */
-  facts: ((level: HeadingLevel) => ReactNode) | undefined;
+  facts: ((level: HeadingLevel) => ReactNode) | null;
   /** Shared extracted-items state for the CV currently shown beside the panel. */
   factsState: PdfFactsState | null;
-  factsVersionNumber?: number | null | undefined;
-  viewingNewestCv?: boolean | undefined;
-  onShowNewestCv?: (() => void) | undefined;
+  factsVersionNumber: number | null;
+  viewingNewestCv: boolean;
+  /** Other viewable CV versions on this screen, newest first. */
+  otherCvVersions: readonly CvVersionOption[];
+  onOpenCv: ((documentId: string) => void) | null;
   /** The current CV's review hints, shown as the "Kiểm tra CV" tab. */
-  integrity: ((level: HeadingLevel) => ReactNode) | undefined;
+  integrity: ((level: HeadingLevel) => ReactNode) | null;
   /** How many hints the tab lists; 0 adds no count to the tab. */
-  integrityCount?: number | undefined;
+  integrityCount: number;
   /** Raised by the host (its badge) to open the "Kiểm tra CV" tab. */
-  openIntegrity?: number | undefined;
-  afterSave?: ReactNode;
+  openIntegrity: number;
+  afterSave: ReactNode | null;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
@@ -438,7 +544,9 @@ export function AssessmentPanel({
     );
 
   // The CV has items to confirm but none is confirmed yet: confirmation comes first.
-  const reviewFirst = citingFacts(context) && context.facts.length === 0;
+  const citing = citingFacts(context);
+  const reviewFirst = citing && context.facts.length === 0;
+  const mustAttest = !citing && !review.attested;
   const openFacts = facts
     ? () => {
         setTab("facts");
@@ -446,14 +554,7 @@ export function AssessmentPanel({
           factsPanel.current?.focus();
         });
       }
-    : undefined;
-  const openNewestFacts =
-    openFacts || onShowNewestCv
-      ? () => {
-          onShowNewestCv?.();
-          openFacts?.();
-        }
-      : undefined;
+    : null;
   // Every panel stays mounted, so a tab keeps what it read and typed while hidden.
   const panel = (value: Tab) => ({
     value,
@@ -526,12 +627,14 @@ export function AssessmentPanel({
               ai={ai}
               editable={editable}
               reviewFirst={reviewFirst}
+              mustAttest={mustAttest}
               factsState={factsState}
               factsVersionNumber={factsVersionNumber}
               viewingNewestCv={viewingNewestCv}
+              otherCvVersions={otherCvVersions}
+              onOpenCv={onOpenCv}
               onOpenFacts={openFacts}
               afterSave={afterSave}
-              onOpenNewestFacts={openNewestFacts}
             />
           </TabsContent>
           <TabsContent {...panel("ai")}>
@@ -543,6 +646,7 @@ export function AssessmentPanel({
               context={context}
               editable={editable}
               reviewFirst={reviewFirst}
+              mustAttest={mustAttest}
               headingLevel={inner}
             />
           </TabsContent>

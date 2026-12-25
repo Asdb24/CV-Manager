@@ -25,7 +25,7 @@ export function ApplicationsTable({
   onSelect: (id: string) => void;
   onMove: (application: Application) => void;
   canWrite: boolean;
-  role?: string | undefined;
+  role: string;
 }) {
   return (
     <div
@@ -94,8 +94,7 @@ export function ApplicationsTable({
                     variant="outline"
                     size="sm"
                     disabled={
-                      !canWrite ||
-                      !stageChoices(item.stage, role ?? "recruiter").length
+                      !canWrite || !stageChoices(item.stage, role).length
                     }
                     aria-label={`Chuyển giai đoạn — ${item.position_title}`}
                     onClick={() => {

@@ -9,6 +9,7 @@ import {
   draftFrom,
   factActionLabel,
   factText,
+  hasUnbasedLevel,
   isAttested,
   keepDraft,
   kindLabel,
@@ -182,18 +183,32 @@ test("reading the context again keeps unsaved levels but drops citations that le
   assert.equal(draftChanged(before, kept), true);
 });
 
-test("removing citations lowers or clears the level; the attestation gates the level", () => {
+test("removing citations lowers or clears the level; unticking attestation keeps levels and marks them unbased", () => {
   const c = context();
   const entry = { level: 4, evidence: false, facts: ["w1", "w2"] };
   assert.deepEqual(withFacts(c, entry, ["w1"]).level, 3);
   assert.deepEqual(withFacts(c, entry, []).level, null);
-  assert.equal(
-    withEvidence({ level: 4, evidence: true, facts: [] }, false).level,
-    null,
+  assert.deepEqual(
+    withEvidence({ level: 4, evidence: true, facts: [] }, false),
+    { level: 4, evidence: false, facts: [] },
   );
+  assert.deepEqual(
+    withEvidence({ level: 4, evidence: false, facts: [] }, true),
+    { level: 4, evidence: true, facts: [] },
+  );
+
+  // Without citable facts, keepDraft preserves levels even while attestation is unticked.
+  const scan = context({ facts: [], reviewable_facts: 0 });
+  const unattestedWithLevels = {
+    python: { level: 4, evidence: false, facts: [] },
+    database: { level: null, evidence: false, facts: [] },
+    team: { level: 3, evidence: false, facts: [] },
+  };
+  assert.equal(hasUnbasedLevel(scan, unattestedWithLevels), true);
+  assert.deepEqual(keepDraft(scan, unattestedWithLevels), unattestedWithLevels);
   assert.equal(
-    withEvidence({ level: 4, evidence: false, facts: [] }, true).level,
-    4,
+    hasUnbasedLevel(scan, withAllEvidence(scan, unattestedWithLevels, true)),
+    false,
   );
 });
 
@@ -224,12 +239,30 @@ test("applying the AI cites suggested facts, caps the level and explains why", (
   assert.equal(hints.team, undefined, "Unknown clears an old hint");
 });
 
-test("without facts to cite, applying the AI attests the evidence", () => {
+test("without facts to cite, applying the AI never attests on the person's behalf", () => {
   const c = context({ facts: [], reviewable_facts: 0 });
-  const { draft } = applyProposal(c, draftFrom(c), {}, [
+  const unattested = applyProposal(c, draftFrom(c), {}, [
     { criterion_key: "python", level: 4, suggested_review_ids: [] },
   ]);
-  assert.deepEqual(draft.python, { level: 4, evidence: true, facts: [] });
+  assert.deepEqual(unattested.draft.python, {
+    level: null,
+    evidence: false,
+    facts: [],
+  });
+  assert.equal(isAttested(unattested.draft), false);
+  assert.ok(unattested.hints.python?.includes("Đánh dấu ô xác nhận"));
+
+  // Once the person ticks the box, applying the AI fills the level cleanly.
+  const attestedDraft = withAllEvidence(c, draftFrom(c), true);
+  const applied = applyProposal(c, attestedDraft, {}, [
+    { criterion_key: "python", level: 4, suggested_review_ids: [] },
+  ]);
+  assert.deepEqual(applied.draft.python, {
+    level: 4,
+    evidence: true,
+    facts: [],
+  });
+  assert.equal(applied.hints.python, undefined);
 });
 
 test("an override records the typed reason, else the revision reason, else the default", () => {
@@ -631,12 +664,20 @@ test("whole-CV attestation syncs across criteria when there are no extracted fac
     ],
   );
 
-  // Unchecking clears every level back to null and clears evidence everywhere.
-  const cleared = withAllEvidence(c, withLevels, false);
-  assert.equal(isAttested(cleared), false);
-  for (const key of ["python", "database", "team"]) {
-    assert.deepEqual(cleared[key], { level: null, evidence: false, facts: [] });
-  }
+  // Unchecking clears evidence everywhere while keeping chosen levels so nothing is lost.
+  const unticked = withAllEvidence(c, withLevels, false);
+  assert.equal(isAttested(unticked), false);
+  assert.equal(hasUnbasedLevel(c, unticked), true);
+  assert.deepEqual(unticked.python, { level: 4, evidence: false, facts: [] });
+  assert.deepEqual(unticked.database, { level: 3, evidence: false, facts: [] });
+  assert.deepEqual(unticked.team, { level: null, evidence: false, facts: [] });
+
+  // Re-checking restores the basis with the previously selected levels still intact.
+  const reticked = withAllEvidence(c, unticked, true);
+  assert.equal(isAttested(reticked), true);
+  assert.equal(hasUnbasedLevel(c, reticked), false);
+  assert.equal(reticked.python.level, 4);
+  assert.equal(reticked.database.level, 3);
 
   // draftFrom syncs evidence across all criteria if any saved criterion was attested.
   const savedCtx = context({
@@ -658,19 +699,22 @@ test("whole-CV attestation syncs across criteria when there are no extracted fac
   assert.equal(loaded.database.evidence, true);
   assert.equal(loaded.team.evidence, true);
 
-  // applyProposal when !citing turns evidence on for every criterion when any item has a level,
-  // and leaves an unattested draft unattested when every item is null.
-  const { draft: appliedWithLevel } = applyProposal(c, initial, {}, [
+  // applyProposal when !citing never ticks attestation for the user; it applies only when attested.
+  const { draft: unattestedApplied } = applyProposal(c, initial, {}, [
     { criterion_key: "python", level: 4, suggested_review_ids: [] },
     { criterion_key: "database", level: null, suggested_review_ids: [] },
   ]);
-  assert.equal(isAttested(appliedWithLevel), true);
-  assert.equal(appliedWithLevel.python.level, 4);
-  assert.equal(appliedWithLevel.database.evidence, true);
-  assert.equal(appliedWithLevel.team.evidence, true);
+  assert.equal(isAttested(unattestedApplied), false);
+  assert.equal(unattestedApplied.python.level, null);
+  assert.equal(unattestedApplied.database.evidence, false);
+  assert.equal(unattestedApplied.team.evidence, false);
 
-  const { draft: appliedAllNull } = applyProposal(c, initial, {}, [
-    { criterion_key: "python", level: null, suggested_review_ids: [] },
+  const { draft: attestedApplied } = applyProposal(c, attested, {}, [
+    { criterion_key: "python", level: 4, suggested_review_ids: [] },
+    { criterion_key: "database", level: null, suggested_review_ids: [] },
   ]);
-  assert.equal(isAttested(appliedAllNull), false);
+  assert.equal(isAttested(attestedApplied), true);
+  assert.equal(attestedApplied.python.level, 4);
+  assert.equal(attestedApplied.database.level, null);
+  assert.equal(attestedApplied.team.evidence, true);
 });

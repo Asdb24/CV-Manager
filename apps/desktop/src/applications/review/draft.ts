@@ -170,6 +170,20 @@ export function isBased(citing: boolean, entry: DraftEntry): boolean {
   return citing ? entry.facts.length > 0 : entry.evidence;
 }
 
+/** Any criterion holds a chosen level without a basis (for example after unticking the box). */
+export function hasUnbasedLevel(
+  context: AssessmentContext,
+  draft: Draft,
+): boolean {
+  const citing = citingFacts(context);
+  return context.criteria.some((criterion) => {
+    const entry = draft[criterion.key];
+    return (
+      entry !== undefined && entry.level !== null && !isBased(citing, entry)
+    );
+  });
+}
+
 /** The draft as the latest saved revision leaves it, with citations that are still usable. */
 export function draftFrom(context: AssessmentContext): Draft {
   const latest = context.history[0];
@@ -207,7 +221,8 @@ export function draftFrom(context: AssessmentContext): Draft {
 /**
  * The draft after the context was read again (for example once facts were reviewed beside
  * the panel): unsaved levels stay, citations that are no longer usable are dropped, and a
- * level left without a basis returns to Unknown, as in `draftFrom`.
+ * cited level left without a citation returns to Unknown. When the CV has nothing to cite,
+ * unsaved levels stay even if the attestation box is unticked.
  */
 export function keepDraft(context: AssessmentContext, previous: Draft): Draft {
   const fresh = draftFrom(context);
@@ -218,16 +233,17 @@ export function keepDraft(context: AssessmentContext, previous: Draft): Draft {
       const before = previous[criterion.key];
       if (!before) return [criterion.key, fresh[criterion.key] ?? EMPTY_ENTRY];
       const facts = before.facts.filter((id) => usable.has(id));
-      const based = citing ? facts.length > 0 : before.evidence;
+      const level = !citing
+        ? before.level
+        : facts.length > 0 && before.level !== null
+          ? Math.min(before.level, levelCap(context, facts))
+          : null;
       return [
         criterion.key,
         {
           evidence: before.evidence,
           facts,
-          level:
-            based && before.level !== null
-              ? Math.min(before.level, levelCap(context, facts))
-              : null,
+          level,
         },
       ];
     }),
@@ -254,9 +270,9 @@ export function withFacts(
   };
 }
 
-/** The attestation changed: without it the rating is Unknown. */
+/** The attestation changed; levels stay so unticking the box never erases unsaved work. */
 export function withEvidence(entry: DraftEntry, evidence: boolean): DraftEntry {
-  return { ...entry, evidence, level: evidence ? entry.level : null };
+  return { ...entry, evidence };
 }
 
 /** Whether the whole-CV attestation is checked (used when there are no facts to cite). */
@@ -343,18 +359,21 @@ export function applyProposal(
   const citing = citingFacts(context);
   const nextHints = new Map(Object.entries(hints));
   if (!citing) {
-    const attest = items.some((item) => item.level !== null);
-    const nextDraft: Draft = attest
-      ? withAllEvidence(context, draft, true)
-      : { ...draft };
+    const nextDraft: Draft = { ...draft };
     for (const item of items) {
       const key = item.criterion_key;
       const current = nextDraft[key] ?? EMPTY_ENTRY;
       nextHints.delete(key);
-      nextDraft[key] =
-        item.level === null
-          ? { ...current, level: null }
-          : { ...current, evidence: true, level: item.level };
+      if (item.level === null) {
+        nextDraft[key] = { ...current, level: null };
+      } else if (current.evidence) {
+        nextDraft[key] = { ...current, level: item.level };
+      } else {
+        nextHints.set(
+          key,
+          `AI đề xuất mức ${String(item.level)}/5. Đánh dấu ô xác nhận đã đọc CV ở trên để dùng mức này.`,
+        );
+      }
     }
     return { draft: nextDraft, hints: Object.fromEntries(nextHints) };
   }

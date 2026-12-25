@@ -297,10 +297,10 @@ export function RubricForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="m-0 text-sm text-muted-foreground">
-              Mức 1 đến 5; thiếu căn cứ thì để mức Chưa rõ, không tính là 0. Nếu
-              tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa có
-              điểm tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm từ
-              mức nhân viên đã chấm.
+              Mức 1 đến 5; thiếu bằng chứng thì để mức Chưa rõ, không tính là 0.
+              Nếu tiêu chí có trọng số lớn hơn 0 chưa có mức đánh giá thì chưa
+              có điểm tổng. Tổng trọng số phải đúng 100. Hệ thống tính tổng điểm
+              từ mức nhân viên đã chấm.
             </p>
             {total === null && (
               <p className="m-0 text-xs text-muted-foreground">

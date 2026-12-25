@@ -28,9 +28,11 @@ export function StageDialog({
   record,
   constraints,
   role,
+  writable,
   pending,
   locked,
   error,
+  notice,
   onClose,
   onReload,
   onRetry,
@@ -40,9 +42,11 @@ export function StageDialog({
   record: Application;
   constraints: ApplicationConstraints;
   role: string;
+  writable: boolean;
   pending: boolean;
   locked: boolean;
   error: ApplicationRequestError | null;
+  notice: string | null;
   onClose: () => void;
   onReload: () => void;
   onRetry: () => void;
@@ -58,10 +62,14 @@ export function StageDialog({
     "",
   );
   const [reason, setReason] = useState("");
-  const required = target ? stageReasonRequired(record.stage, target) : false;
+  const usableTarget: ApplicationMove["target_stage"] | "" =
+    target !== "" && choices.includes(target) ? target : "";
+  const required = usableTarget
+    ? stageReasonRequired(record.stage, usableTarget)
+    : false;
   const length = paragraphLength(reason);
   const overLimit = length > constraints.reason_characters;
-  const valid = !!target && !overLimit && (!required || length > 0);
+  const valid = !!usableTarget && !overLimit && (!required || length > 0);
   return (
     <Dialog
       open
@@ -77,6 +85,7 @@ export function StageDialog({
           event.preventDefault();
           if (
             invoker.current instanceof HTMLElement &&
+            invoker.current !== document.body &&
             invoker.current.isConnected &&
             !invoker.current.matches(":disabled")
           )
@@ -102,15 +111,15 @@ export function StageDialog({
           aria-busy={pending}
           onSubmit={(event) => {
             event.preventDefault();
-            if (pending) return;
+            if (pending || !writable) return;
             if (locked) {
               onRetry();
               return;
             }
-            if (target && valid)
+            if (usableTarget && valid)
               onSubmit({
                 expected_revision: record.revision,
-                target_stage: target,
+                target_stage: usableTarget,
                 reason: normalizeParagraph(reason) || null,
               });
           }}
@@ -121,7 +130,7 @@ export function StageDialog({
               type="single"
               className="max-w-full flex-wrap"
               aria-labelledby={id + "-stage-label"}
-              value={target}
+              value={usableTarget}
               disabled={locked || pending}
               onValueChange={(value) => {
                 const selected = choices.find((choice) => choice === value);
@@ -159,6 +168,23 @@ export function StageDialog({
               {required && "Nhập lý do để quay lại hoặc mở lại hồ sơ."}
             </ParagraphCount>
           </div>
+          {notice && (
+            <p
+              role="status"
+              className="m-0 rounded-[var(--radius)] border border-border bg-muted px-3 py-2 text-[0.8125rem] text-foreground"
+            >
+              {notice}
+            </p>
+          )}
+          {!writable && (
+            <p
+              role="status"
+              className="m-0 rounded-[var(--radius)] border border-border bg-muted px-3 py-2 text-[0.8125rem] text-foreground"
+            >
+              Đang mất kết nối. Lý do đã nhập vẫn giữ; gửi lại được khi có kết
+              nối.
+            </p>
+          )}
           {error && (
             <p
               role="alert"
@@ -182,11 +208,19 @@ export function StageDialog({
               Đóng
             </Button>
             {error?.status === 409 && !locked && (
-              <Button type="button" variant="outline" onClick={onReload}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || !writable}
+                onClick={onReload}
+              >
                 Tải lại
               </Button>
             )}
-            <Button type="submit" disabled={pending || (!locked && !valid)}>
+            <Button
+              type="submit"
+              disabled={pending || !writable || (!locked && !valid)}
+            >
               {pending
                 ? "Đang xác nhận…"
                 : locked

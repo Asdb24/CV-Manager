@@ -147,7 +147,7 @@ export function CriterionRow({
   ai,
   editable,
   reviewFirst,
-  focusOverride,
+  mustAttest,
 }: {
   context: AssessmentContext;
   criterion: Criterion;
@@ -156,7 +156,8 @@ export function CriterionRow({
   editable: boolean;
   /** The CV has facts to review but none is confirmed yet. */
   reviewFirst: boolean;
-  focusOverride?: boolean | undefined;
+  /** The CV has no citable facts and the person has not ticked the attestation box yet. */
+  mustAttest: boolean;
 }) {
   const id = useId();
   const citing = context.facts.length > 0 || context.reviewable_facts > 0;
@@ -205,24 +206,11 @@ export function CriterionRow({
   }, [overriding]);
 
   useEffect(() => {
-    if (review.overrideFocusSeq > 0 && overriding) {
-      setOverrideOpen(true);
-      if (focusOverride) {
-        if (overrideInput.current) {
-          overrideInput.current.focus();
-        } else {
-          wantFocus.current = true;
-        }
-      }
-    }
-  }, [review.overrideFocusSeq, overriding, focusOverride]);
-
-  useEffect(() => {
     if (showOverride && wantFocus.current) {
       wantFocus.current = false;
       overrideInput.current?.focus();
     }
-  }, [showOverride, review.overrideFocusSeq, focusOverride]);
+  }, [showOverride]);
 
   return (
     <li
@@ -257,6 +245,7 @@ export function CriterionRow({
               disabled={
                 busy ||
                 reviewFirst ||
+                mustAttest ||
                 (aiItem.level === null && usableSuggested === 0)
               }
               aria-label={`Dùng đề xuất cho ${criterion.title}`}

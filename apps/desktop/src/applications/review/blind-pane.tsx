@@ -16,6 +16,8 @@ import {
   BLIND_NOTE,
   BLIND_NOTE_DETAIL,
   BlindRequestError,
+  HIDE_NAMES_LABEL,
+  SHOW_NAMES_LABEL,
   blindPieces,
   blindScoring,
   getBlindPages,
@@ -64,7 +66,7 @@ export function BlindToggle() {
       }}
     >
       <IconEyeOff className="size-4" aria-hidden="true" />
-      {on ? "Hiện lại tên ứng viên" : "Ẩn tên khi chấm"}
+      {on ? SHOW_NAMES_LABEL : HIDE_NAMES_LABEL}
     </Button>
   );
 }
@@ -233,8 +235,8 @@ export function BlindPane({
           Chưa có bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">
-          CV hiện tại chưa được đọc nên chưa có bản chữ để chấm ẩn danh. Tắt
-          chấm ẩn danh để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
+          CV hiện tại chưa được đọc nên chưa có bản chữ để ẩn tên khi chấm. Bấm{" "}
+          {SHOW_NAMES_LABEL} để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
         </p>
       </div>
     );

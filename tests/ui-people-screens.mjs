@@ -194,8 +194,8 @@ const { CandidatePdfs } =
 const { PdfUploads } =
   await import("../apps/desktop/src/documents/uploads.tsx");
 const { PdfPane } = await import("../apps/desktop/src/documents/viewer.tsx");
-const { PdfFacts, PdfFactsView } =
-  await import("../apps/desktop/src/documents/facts.tsx");
+const factsModule = await import("../apps/desktop/src/documents/facts.tsx");
+const { PdfFacts } = factsModule;
 const { MemorySessionState } = await import("@cv/api-client/session");
 const { UIProvider } = await import("@cv/ui");
 
@@ -1150,7 +1150,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
   assert.ok(policiesHtml.includes("Chưa tạo được chính sách mặc định"));
 });
 
-test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietnamese copy", () => {
+test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietnamese copy", async () => {
   const { session } = makeSession();
   const pdfsHtml = render(
     h(
@@ -1219,56 +1219,183 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
   assert.ok(initialFacts.includes('data-cv-screen=""'));
   assert.ok(initialFacts.includes("Đang đọc thông tin trong CV…"));
 
-  const baseState = {
-    list: null,
-    missing: false,
-    reading: false,
-    message: "",
-    busy: false,
-    draft: null,
-    value: "",
-    setValue: noop,
-    note: "",
-    setNote: noop,
-    progress: null,
-    doneNotice: "",
-    stoppedHalfway: false,
-    unreviewed: [],
-    count: null,
-    extract: async () => {},
-    submit: async () => {},
-    confirmAll: async () => {},
-    startCorrection: noop,
-    cancel: noop,
-  };
-  const missingHtml = render(
-    h(PdfFactsView, {
-      state: { ...baseState, missing: true, message: "Chưa trích xuất được." },
-      canWrite: true,
-      goTo: noop,
-    }),
+  assert.equal(
+    "PdfFactsView" in factsModule,
+    false,
+    "PdfFactsView must stay module-private",
   );
-  assert.ok(missingHtml.includes("CV này chưa được đọc."));
-  assert.ok(missingHtml.includes("Đọc CV"));
-  assert.ok(missingHtml.includes('role="alert"'));
+  const { PdfFacts: HarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
 
-  const factsHtml = render(
-    h(PdfFactsView, {
-      state: {
-        ...baseState,
-        list: {
-          facts: [
-            {
-              item: 1,
-              assertion: {
-                kind: "skill",
-                alias: "Python",
-                quote: "5 năm Python",
-                polarity: "asserted",
-                locator: { page: 1 },
-                quantity: null,
+  // Missing extraction state tested through PdfFacts.
+  const missingSession = makeSession().session;
+  missingSession.client = () => ({
+    GET: async () => ({
+      response: { ok: false, status: 409 },
+      error: {
+        code: "FACT_EXTRACTION_REQUIRED",
+        message: "Chưa đọc CV.",
+      },
+    }),
+    POST: async () => ({
+      response: { ok: false, status: 500 },
+      error: {
+        code: "PDF_EXTRACTION_FAILED",
+        message: "Chưa trích xuất được.",
+      },
+    }),
+  });
+  const missingView = mount(HarnessPdfFacts, {
+    session: missingSession,
+    target: { candidate_id: "cand-1", revision: 3 },
+    documentId: "doc-missing",
+    canWrite: true,
+    goTo: noop,
+  });
+  try {
+    await missingView.waitFor(() =>
+      missingView.text().includes("CV này chưa được đọc."),
+    );
+    const readBtn = missingView.find(
+      (n) => n.type === "button" && n.text().trim() === "Đọc CV",
+    );
+    assert.ok(readBtn);
+    readBtn.props.onClick();
+    await missingView.waitFor(
+      () =>
+        missingView.find((n) => n.props.role === "alert") !== null &&
+        missingView.text().includes("Chưa trích xuất được."),
+    );
+  } finally {
+    missingView.unmount();
+  }
+
+  // Loaded facts state tested through PdfFacts.
+  const loadedSession = makeSession().session;
+  loadedSession.client = () => ({
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        facts: [
+          {
+            item: 1,
+            assertion: {
+              kind: "skill",
+              alias: "Python",
+              quote: "5 năm Python",
+              polarity: "asserted",
+              locator: { page: 1 },
+              quantity: null,
+            },
+            history: [
+              {
+                revision: 1,
+                decision: "confirmed",
+                value: null,
+                note: null,
+                actor_login_name: "recruiter.anh",
+                created_at: "2026-12-20T09:00:00+07:00",
               },
-              history: [
+            ],
+          },
+          {
+            item: 2,
+            assertion: {
+              kind: "work_period",
+              alias: null,
+              quote: "Chưa có kinh nghiệm quản lý",
+              polarity: "negated",
+              locator: { page: 2 },
+              quantity: null,
+            },
+            history: [],
+          },
+        ],
+      },
+    }),
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+  const factsView = mount(HarnessPdfFacts, {
+    session: loadedSession,
+    target: { candidate_id: "cand-1", revision: 3 },
+    documentId: "doc-loaded",
+    canWrite: true,
+    goTo: noop,
+  });
+  try {
+    await factsView.waitFor(() => factsView.text().includes("Đã xem 1/2"));
+    const aside = factsView.find((n) => n.type === "aside");
+    assert.ok(aside);
+    assert.equal(aside.props["data-cv-screen"], "");
+    assert.equal(aside.props["aria-label"], "Thông tin trong CV");
+    const progressLine = factsView.find(
+      (n) =>
+        n.type === "p" &&
+        String(n.props.className ?? "").includes("pdf-facts-progress"),
+    );
+    assert.ok(progressLine);
+    assert.equal(progressLine.props.tabIndex, -1);
+    assert.ok(factsView.text().includes("Thông tin trong CV"));
+    assert.ok(factsView.text().includes("Chưa xem"));
+    assert.ok(factsView.text().includes("Xác nhận máy đọc đúng 1 mục"));
+    assert.ok(factsView.text().includes("CV nói không có điều này."));
+    const confirmedBtn = factsView.find(
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] === "Đã xác nhận: Kỹ năng Python",
+    );
+    assert.ok(confirmedBtn, "Reviewed button must keep factActionLabel");
+    assert.equal(confirmedBtn.props["aria-pressed"], true);
+    assert.equal(confirmedBtn.props["aria-disabled"], true);
+    assert.equal(Boolean(confirmedBtn.props.disabled), false);
+    assert.ok(
+      factsView.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] ===
+            "Đúng: Thời gian làm việc Chưa có kinh nghiệm quản lý",
+      ),
+    );
+    for (const mono of factsView.findAll((n) =>
+      String(n.props.className ?? "").includes("font-mono"),
+    )) {
+      for (const word of VIETNAMESE_FORBIDDEN_IN_MONO) {
+        assert.equal(
+          mono.text().includes(word),
+          false,
+          `PdfFacts must not render "${word}" in font-mono`,
+        );
+      }
+    }
+  } finally {
+    factsView.unmount();
+  }
+});
+
+test("PdfFacts confirmAll skips the item currently being corrected and keeps the typed correction", async () => {
+  const { PdfFacts: HarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
+  const postedItems = [];
+  const confirmed = new Set();
+  const { session } = makeSession();
+  session.client = () => ({
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        facts: [1, 2].map((item) => ({
+          item,
+          assertion: {
+            kind: "skill",
+            alias: item === 1 ? "Python" : "SQL",
+            quote: item === 1 ? "Python 3 năm" : "SQL 4 năm",
+            polarity: "asserted",
+            locator: { page: 1 },
+            quantity: null,
+          },
+          history: confirmed.has(item)
+            ? [
                 {
                   revision: 1,
                   decision: "confirmed",
@@ -1277,52 +1404,69 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
                   actor_login_name: "recruiter.anh",
                   created_at: "2026-12-20T09:00:00+07:00",
                 },
-              ],
-            },
-            {
-              item: 2,
-              assertion: {
-                kind: "work_period",
-                alias: null,
-                quote: "Chưa có kinh nghiệm quản lý",
-                polarity: "negated",
-                locator: { page: 2 },
-                quantity: null,
-              },
-              history: [],
-            },
-          ],
-        },
+              ]
+            : [],
+        })),
       },
-      canWrite: true,
-      goTo: noop,
     }),
-  );
-  assert.ok(factsHtml.includes('data-cv-screen=""'));
-  assert.ok(factsHtml.includes('aria-label="Thông tin trong CV"'));
-  assert.ok(factsHtml.includes("Thông tin trong CV"));
-  assert.match(
-    factsHtml,
-    /<p\b[^>]*tabindex="-1"[^>]*class="pdf-facts-progress/u,
-  );
-  assert.ok(factsHtml.includes("Đã xem 1/2"));
-  assert.ok(factsHtml.includes("Chưa xem"));
-  assert.ok(factsHtml.includes("Xác nhận máy đọc đúng 1 mục"));
-  assert.ok(factsHtml.includes("CV nói không có điều này."));
-  const confirmedBtn =
-    /<button\b[^>]*aria-label="Đã xác nhận: Kỹ năng Python"[^>]*>/u.exec(
-      factsHtml,
+    POST: async (_apiPath, options) => {
+      const item = options?.params?.path?.item;
+      postedItems.push(item);
+      confirmed.add(item);
+      return { response: { ok: true, status: 200 }, data: {} };
+    },
+  });
+
+  const view = mount(HarnessPdfFacts, {
+    session,
+    target: { candidate_id: "cand-1", revision: 3 },
+    documentId: "doc-edit-skip",
+    canWrite: true,
+    goTo: noop,
+  });
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Xác nhận máy đọc đúng 2 mục"),
     );
-  assert.ok(confirmedBtn, "Reviewed button must keep factActionLabel");
-  assert.ok(confirmedBtn[0].includes('aria-pressed="true"'));
-  assert.ok(confirmedBtn[0].includes('aria-disabled="true"'));
-  assert.equal(/\bdisabled(?:=""|\s|>)/u.test(confirmedBtn[0]), false);
-  assert.ok(
-    factsHtml.includes(
-      'aria-label="Đúng: Thời gian làm việc Chưa có kinh nghiệm quản lý"',
-    ),
-  );
-  assertNoVietnameseInFontMono(factsHtml, "PdfFactsView");
+
+    // Start correcting item 1 and type a new value without saving.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Sửa: Kỹ năng Python",
+      )
+      .props.onClick();
+    await view.flush();
+    const input = view.find((n) => n.type === "input");
+    assert.ok(input);
+    input.props.onChange({ target: { value: "Python 6 năm" } });
+    await view.flush();
+
+    // Bulk confirm now counts only item 2 and skips item 1 while keeping the typed value.
+    const bulkBtn = view.find(
+      (n) =>
+        n.type === "button" &&
+        n.text().trim() === "Xác nhận máy đọc đúng 1 mục",
+    );
+    assert.ok(bulkBtn);
+    bulkBtn.props.onClick();
+    await view.waitFor(() => view.text().includes("Đã xem 1/2"));
+    assert.deepEqual(postedItems, [2]);
+    assert.equal(
+      view.find((n) => n.type === "input")?.props.value,
+      "Python 6 năm",
+    );
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Xác nhận máy đọc đúng"),
+      ),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
 });
 
 const UNTOUCHED_COMPANIES = new Set([

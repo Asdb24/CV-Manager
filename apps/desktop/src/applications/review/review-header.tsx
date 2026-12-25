@@ -81,27 +81,27 @@ function ReviewPrintGroup({
 export function ReviewHeader({
   session,
   loaded,
-  runId = null,
+  runId,
   blocked,
   blindOn,
   timelineReport,
   integrityReport,
-  reportsLoading = false,
+  reportsLoading,
   onOpenIntegrity,
   onMoved,
   onAccessLost,
 }: {
   session: MemorySessionState;
   loaded: ReviewHeaderTarget | null;
-  runId?: string | null | undefined;
+  runId: string | null;
   blocked: boolean;
   blindOn: boolean;
   timelineReport: TimelineReport | null;
   integrityReport: IntegrityReport | null;
-  reportsLoading?: boolean;
+  reportsLoading: boolean;
   onOpenIntegrity: () => void;
   onMoved: (application: Application) => void;
-  onAccessLost?: (() => void) | undefined;
+  onAccessLost: () => void;
 }) {
   const backHref = runId
     ? `#screening/${encodeURIComponent(runId)}`

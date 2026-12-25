@@ -40,6 +40,7 @@ export function useApplicationCommand(options: {
   command: ApplicationCommand | null;
   working: boolean;
   failure: ApplicationRequestError | null;
+  failedCommand: ApplicationCommand | null;
   begin: (request: ApplicationRequest) => boolean;
   retry: () => "sent" | "other-candidate" | "none";
   clearFailure: () => void;
@@ -60,6 +61,9 @@ export function useApplicationCommand(options: {
   );
   const [working, setWorking] = useState(false);
   const [failure, setFailure] = useState<ApplicationRequestError | null>(null);
+  const [failedCommand, setFailedCommand] = useState<ApplicationCommand | null>(
+    null,
+  );
   const watched = useRef<ApplicationCommand | null>(null);
   const alive = useRef(true);
   const current = useRef({
@@ -91,6 +95,7 @@ export function useApplicationCommand(options: {
 
   useEffect(() => {
     setFailure(null);
+    setFailedCommand(null);
   }, [session, authority, candidate.id, candidate.privacy_epoch]);
 
   async function observe(operation: ApplicationCommand) {
@@ -108,6 +113,7 @@ export function useApplicationCommand(options: {
     watched.current = operation;
     setWorking(true);
     setFailure(null);
+    setFailedCommand(null);
     if (operation.completion === null) {
       operation.active = true;
       const signal = new AbortController().signal;
@@ -152,6 +158,7 @@ export function useApplicationCommand(options: {
       applicationCommands.complete(session, operation.candidateId, operation);
       setCommand(null);
       setFailure(null);
+      setFailedCommand(null);
       finished.onDone(operation, result.value);
       return;
     }
@@ -160,10 +167,12 @@ export function useApplicationCommand(options: {
       operation.completion = null;
       setCommand(operation);
       setFailure(error);
+      setFailedCommand(operation);
     } else {
       applicationCommands.complete(session, operation.candidateId, operation);
       setCommand(null);
       setFailure(error);
+      setFailedCommand(operation);
       finished.onFailed(error);
     }
   }
@@ -249,12 +258,14 @@ export function useApplicationCommand(options: {
 
   const clearFailure = useCallback(() => {
     setFailure(null);
+    setFailedCommand(null);
   }, []);
 
   return {
     command,
     working,
     failure,
+    failedCommand,
     begin,
     retry,
     clearFailure,

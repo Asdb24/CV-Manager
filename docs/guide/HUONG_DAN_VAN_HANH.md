@@ -679,7 +679,7 @@ tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy tr
 - Tệp CV PDF trong `documents\` bị xóa khỏi đĩa.
 - Nếu có tệp chưa xóa được, ứng dụng báo rằng một số tệp CV trên máy chưa xóa xong và sẽ xóa tiếp
   khi mở màn **Ứng viên**. Hãy mở lại danh sách **Hồ sơ hết hạn đồng ý** cho tới khi dòng "Còn {n}
-  tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp." biến mất.
+  lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp." biến mất.
 - Khi xóa ứng viên, công ty, vị trí, JD và bộ tiêu chí không bị xóa. Riêng thao tác **Xóa vĩnh viễn
   công ty** ở mục **Công ty** (chỉ quản trị viên) sẽ xóa công ty cùng mọi vị trí, JD, bộ tiêu chí,
   hồ sơ ứng tuyển, điểm chấm, đề xuất AI và lượt sàng lọc bên trong, và cho tùy chọn xóa luôn các

@@ -56,8 +56,8 @@ export function NextApplicationLine({
         ? "Chưa tìm được hồ sơ tiếp theo."
         : state.next === null
           ? runId !== null
-            ? "Đã chấm hết hồ sơ của lượt này."
-            : "Không còn hồ sơ chưa chấm của vị trí này."
+            ? "Không còn hồ sơ nào cần chấm tiếp trong lượt này."
+            : "Không còn hồ sơ nào cần chấm tiếp ở vị trí này."
           : "";
   const next = state.kind === "ready" ? state.next : null;
 

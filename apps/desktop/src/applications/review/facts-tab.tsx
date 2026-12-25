@@ -31,6 +31,7 @@ import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useBlindScoring, useRedact } from "./blind-pane";
+import { SHOW_NAMES_LABEL } from "../blind";
 import { FACT_VALUE_MAX_CHARS, factActionLabel, kindLabel } from "./draft";
 
 type Decision = "confirmed" | "corrected" | "rejected";
@@ -243,14 +244,14 @@ export function FactsTab({
               </SelectContent>
             </Select>
           )}
-          {canWrite && open.length > 0 && (
+          {canWrite && facts.confirmable.length > 0 && (
             <Button
               size="sm"
               disabled={busy}
               onClick={() => {
                 settle.current = null;
                 progressLine.current?.focus();
-                void facts.confirmAll([...facts.unreviewed]);
+                void facts.confirmAll();
               }}
             >
               {confirmAllLabel(facts)}
@@ -381,8 +382,8 @@ export function FactsTab({
                           <Tooltip key={decision}>
                             <TooltipTrigger asChild>{button}</TooltipTrigger>
                             <TooltipContent data-cv-screen="">
-                              Thông tin này có tên ứng viên: tắt chấm ẩn danh để
-                              sửa
+                              Thông tin này có tên ứng viên: bấm{" "}
+                              {SHOW_NAMES_LABEL} để sửa
                             </TooltipContent>
                           </Tooltip>
                         );

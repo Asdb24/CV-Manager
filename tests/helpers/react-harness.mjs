@@ -933,7 +933,14 @@ export function mount(Component, initialProps = {}) {
     if (typeof type === "string") {
       let host = hosts.get(seg);
       const isNew = !host || host.type !== type;
-      if (isNew) hosts.set(seg, (host = new HostNode(type, elProps)));
+      if (isNew) {
+        // Another element took this place: the one before it left the page.
+        if (host) {
+          host.isConnected = false;
+          setRef(host.props.ref, null);
+        }
+        hosts.set(seg, (host = new HostNode(type, elProps)));
+      }
       seenHost.add(seg);
       host.props = elProps;
       host.isConnected = true;

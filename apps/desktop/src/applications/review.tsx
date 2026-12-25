@@ -110,12 +110,14 @@ export function ReviewScreen({
   const [paneNotice, setPaneNotice] = useState<string | null>(null);
   const [factsVersion, setFactsVersion] = useState(0);
   const [blindDocumentId, setBlindDocumentId] = useState<string | null>(null);
+  const [blindPickedId, setBlindPickedId] = useState<string | null>(null);
   // Raised by the header badge to open the "Kiểm tra CV" tab.
   const [openIntegrity, setOpenIntegrity] = useState(0);
   const integrity = useIntegrityReport(session, applicationId, factsVersion);
   const blindOn = useBlindScoring();
   useEffect(() => {
     setBlindDocumentId(null);
+    setBlindPickedId(null);
   }, [applicationId, blindOn]);
   useEffect(() => {
     if (!runId) return;
@@ -135,7 +137,7 @@ export function ReviewScreen({
     ? records?.find((item) => item.id === shown.id)
     : undefined;
   const activeDocumentId = blindOn
-    ? (blindDocumentId ?? newest?.id ?? null)
+    ? (blindPickedId ?? blindDocumentId ?? newest?.id ?? null)
     : (pdfRecord?.id ?? null);
   const shownRecord = activeDocumentId
     ? records?.find((item) => item.id === activeDocumentId)
@@ -143,6 +145,11 @@ export function ReviewScreen({
   const viewingNewest =
     !newest || !activeDocumentId || activeDocumentId === newest.id;
   const shownVersion = shownRecord?.version_number ?? null;
+  const otherCvVersions = activeDocumentId
+    ? (records ?? [])
+        .filter((item) => item.id !== activeDocumentId)
+        .map((r) => ({ id: r.id, versionNumber: r.version_number }))
+    : [];
   const factsChanged = useCallback(() => {
     setFactsVersion((version) => version + 1);
   }, []);
@@ -152,13 +159,12 @@ export function ReviewScreen({
     documentId: activeDocumentId,
     onChanged: factsChanged,
   });
-  const showNewestCv = useCallback(() => {
-    if (!newest) return;
+  const openCv = useCallback((documentId: string) => {
     setPaneNotice(null);
     setReturnTo(null);
-    setBlindDocumentId(null);
-    setShown({ id: newest.id, page: 1, quote: null, seq: 0 });
-  }, [newest]);
+    setBlindPickedId(documentId);
+    setShown({ id: documentId, page: 1, quote: null, seq: 0 });
+  }, []);
   const handleMoved = useCallback((updated: Application) => {
     setLoaded((previous) =>
       previous && previous.application.id === updated.id
@@ -589,7 +595,8 @@ export function ReviewScreen({
             factsState={factsState}
             factsVersionNumber={shownVersion}
             viewingNewestCv={viewingNewest}
-            onShowNewestCv={newest ? showNewestCv : undefined}
+            otherCvVersions={otherCvVersions}
+            onOpenCv={openCv}
             facts={
               activeDocumentId !== null
                 ? (level) => (
@@ -617,7 +624,7 @@ export function ReviewScreen({
                       />
                     </div>
                   )
-                : undefined
+                : null
             }
             integrity={(level) => (
               <IntegrityTab

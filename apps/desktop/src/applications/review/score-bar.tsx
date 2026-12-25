@@ -6,7 +6,12 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { RECOMMENDATION_VARIANT, recommendationLabel } from "../../format";
-import { TOTAL_UNAVAILABLE_LABEL, totalLabel, totalPreview } from "./draft";
+import {
+  hasUnbasedLevel,
+  TOTAL_UNAVAILABLE_LABEL,
+  totalLabel,
+  totalPreview,
+} from "./draft";
 import type { AssessmentDraft } from "./use-assessment-draft";
 
 /**
@@ -31,6 +36,7 @@ export function ScoreBar({
   const revising = context.current_revision > 0;
   const complete = context.criteria.every((c) => c.key in review.draft);
   const missingReason = revising && review.reason.trim() === "";
+  const needsAttestation = hasUnbasedLevel(context, review.draft);
   const preview = totalLabel(totalPreview(context, review.draft));
   const [reasonOpenedFor, setReasonOpenedFor] = useState<{
     revision: number;
@@ -51,44 +57,13 @@ export function ScoreBar({
     });
   }
   const showControls = !revising || review.dirty || isLatched;
-  const [saveState, setSaveState] = useState(() => ({
-    showing: showControls,
-    baseSavedCount: review.savedCount,
-  }));
-  if (
-    saveState.showing !== showControls ||
-    review.savedCount < saveState.baseSavedCount
-  ) {
-    setSaveState({
-      showing: showControls,
-      baseSavedCount:
-        showControls || review.savedCount < saveState.baseSavedCount
-          ? review.savedCount
-          : saveState.baseSavedCount,
-    });
-  }
-  const savedHere =
-    !showControls &&
-    !review.conflict &&
-    review.savedCount > saveState.baseSavedCount;
   const savedRef = useRef<HTMLSpanElement>(null);
   const conflictRef = useRef<HTMLParagraphElement>(null);
-  const wasShowingControls = useRef(showControls);
-  const seenSavedCount = useRef(review.savedCount);
   useEffect(() => {
-    if (
-      wasShowingControls.current &&
-      !showControls &&
-      !review.conflict &&
-      review.savedCount > seenSavedCount.current
-    ) {
+    if (review.savedHere && !showControls) {
       savedRef.current?.focus();
     }
-    wasShowingControls.current = showControls;
-    if (!showControls || review.savedCount < seenSavedCount.current) {
-      seenSavedCount.current = review.savedCount;
-    }
-  }, [showControls, review.savedCount, review.conflict]);
+  }, [review.savedHere, showControls, review.savedCount]);
   const seenConflictCount = useRef(review.conflictCount);
   useEffect(() => {
     if (review.conflictCount > seenConflictCount.current) {
@@ -133,7 +108,7 @@ export function ScoreBar({
               )}
             </dd>
           </div>
-          {review.dirty && (
+          {review.dirty && !needsAttestation && (
             <div className="flex flex-col gap-1 border-s border-border ps-3.5">
               <dt className="text-xs font-semibold leading-[1.2] text-muted-foreground">
                 Bản đang sửa
@@ -170,7 +145,11 @@ export function ScoreBar({
               size="sm"
               className="shrink-0"
               disabled={
-                !editable || review.saving || !complete || missingReason
+                !editable ||
+                review.saving ||
+                !complete ||
+                missingReason ||
+                needsAttestation
               }
               onClick={() => {
                 void review.save();
@@ -182,7 +161,7 @@ export function ScoreBar({
           </div>
         ) : (
           <div className="flex flex-auto flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            {savedHere ? (
+            {review.savedHere ? (
               <>
                 <span
                   ref={savedRef}
@@ -201,6 +180,11 @@ export function ScoreBar({
           </div>
         )}
       </div>
+      {needsAttestation && editable && (
+        <p className="m-0 text-[0.8125rem] font-medium text-warning">
+          Đánh dấu ô xác nhận để lưu các mức đã chọn.
+        </p>
+      )}
       {showControls && missingReason && editable && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
           Ghi vì sao sửa rồi mới lưu được.
@@ -209,14 +193,6 @@ export function ScoreBar({
       {review.appliedProposal !== null && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="status">
           Có tham khảo đề xuất AI.
-        </p>
-      )}
-      {review.overrideError && (
-        <p
-          role="alert"
-          className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
-        >
-          {review.overrideError}
         </p>
       )}
       {review.message &&
