@@ -1889,7 +1889,7 @@
       },
       "BlindPagesReport": {
         "additionalProperties": false,
-        "description": "`unavailable` while the current CV has no readable extraction under the current parser:\nthen `document_id` is null and `pages` is empty.",
+        "description": "`unavailable` while the requested CV (or the current one when none is named) has no\nreadable extraction under the current parser: then `document_id` is null and `pages` is\nempty.",
         "properties": {
           "application_id": {
             "format": "uuid",
@@ -14553,6 +14553,23 @@
               "format": "uuid",
               "title": "Application Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
             }
           }
         ],

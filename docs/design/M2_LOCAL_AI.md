@@ -322,7 +322,9 @@ dừng khi có câu trả lời khác; xong thì nút chạy AI mở mà không 
 12. Mỗi việc AI có một bí mật 32 byte, chỉ nằm trong bộ nhớ API; DB lưu `runner_id` và SHA-256
     của bí mật. `claim`, `complete`, `fail`, `held` đều cần bí mật đó, nên một kết nối
     `cv_runtime` không giả được đề xuất. Thêm `ai_job_replay_v1` (gửi lại cùng khóa khi AI tắt vẫn
-    nhận 202 với việc cũ) và `ai_job_held_v1` (bỏ đầu vào của việc đã rời hàng đợi).
+    nhận 202 với việc cũ) và `ai_job_held_v1` (trả các việc còn chạy được, kể cả việc đã nhận
+    nhưng mất câu trả lời; việc bị rút quyền đọc hay đã rời hàng đợi thì bỏ đầu vào và ghi hỏng
+    `AI_JOB_WITHDRAWN` nếu dòng việc vẫn mở).
 13. Đầu vào đánh giá (trang CV đã ẩn, rubric, JD, dữ kiện) dựng ngay trong giao dịch tạo việc qua
     `ai_assessment_source_v1` và chỉ nằm trong bộ nhớ API. Vì vậy
     `ai_job_interrupt_running_v1(runner)` đánh hỏng cả việc `queued` lẫn `running` của tiến trình
@@ -409,9 +411,12 @@ dưới ngưỡng 26,33 cũ; chủ dự án bỏ ngưỡng này ngày 24/11/2026
       làm dừng tiến trình; vượt trần ngay sau khi nạp làm hỏng mọi CV của lần nạp; vượt trần chỉ
       thấy khi thoát làm hỏng CV chạy cuối (R2).
     - **Lease.** Đầu vào của mỗi việc chỉ được đưa ra sau khi DB xác nhận việc vẫn chạy cho
-      runner (`ai_job_running_v1(jobs, secrets)`, thêm vào 0052): lúc xếp lô, trước từng lượt
-      mô hình và trước từng request. Việc đã xóa hay đã kết thúc bị bỏ (`AI_JOB_WITHDRAWN`, không
-      ghi gì); DB bận hay mất kết nối trong chốc lát (mã trong `RETRYABLE`) thì runner hỏi lại
+      runner và hồ sơ/CV/đồng ý còn hiệu lực (`ai_job_running_v1(jobs, secrets)`, cập nhật ở
+      0071): lúc xếp lô, trước từng lượt mô hình và trước từng request. Việc bị rút quyền đọc (hồ
+      sơ, ứng viên, vị trí hay công ty lưu trữ, CV bị gỡ/vô hiệu, hoặc đồng ý/chính sách hết hiệu
+      lực) bị bỏ đầu vào và ghi hỏng `AI_JOB_WITHDRAWN` (việc đã xóa hay đã kết thúc nhận
+      `AI_JOB_NOT_FOUND`/`AI_JOB_CONFLICT` và được bỏ khỏi hàng chờ ghi); DB bận hay mất kết nối
+      trong chốc lát (mã trong `RETRYABLE`) thì runner hỏi lại
       sau 0,5 s, 1 s và 2 s (`LEASE_RETRY_S`, không chờ khi đang dừng), vẫn không trả lời hoặc
       từ chối thì `AI_RUNNER_FAILED`. Lý do (rà soát r5): lease được hỏi trước từng request, nên
       một lần nghẽn pool kết nối giữa lượt AI 2 làm mất cả lượt AI 1 đã chạy nhiều phút. Pipeline giữ một CV hỏng bằng lỗi mới chỉ

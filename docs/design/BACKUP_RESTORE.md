@@ -108,7 +108,7 @@ differs from the text above (section 10). **Where the two disagree, section 10 i
 | A file that fails its check on read is quarantined: `storage_invalidated_at` is set and the intent stays `finalized`. `storage_removed_at` (staff removal) is reversible and keeps the file. | `documents.py:417-425,455-467,499-510,545-570`; `0043…sql:25-47,727` |
 | `file_intent` rows without a storage instance are allowed (legacy shape). | `0043…sql:25-31` |
 | `cv.digest` is 64 lowercase hex. `object_key` is `gen_random_uuid()`. | `0001_core.sql:8`; `0043…sql:529` |
-| `SCHEMA_REVISION = "0070_ai_pace"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
+| `SCHEMA_REVISION = "0071_visible_work"` (it was `0058_candidate_erasure` when this table was written); the API refuses another revision. | `packages/foundation/src/cv_foundation/database.py:20`; `apps/api/src/cv_api/erasure.py:68-78` |
 | `release.json` holds exactly `{manifest_version, release_kind, owner}`; `ReleaseManifest` is a closed model (`extra="forbid"`) and is part of the API settings. | `infra/config/release-installed.json`; `packages/foundation/src/cv_foundation/settings.py:24-26,356-366`; `standalone/runtime.py:167` |
 | `realm_key` is the template constant `"local-workspace"`; only `instance_id` and the storage binding tell installations apart. | `infra/config/standalone.json:3` |
 | `windows_privacy.private(dir)` says whether the access list names this account only; it returns False when there is no list at all. | `packages/foundation/src/cv_foundation/windows_privacy.py:120,176-200` |
@@ -530,6 +530,15 @@ extend `cv.privacy_scope.consent_expires_at` only when a matching ledger row exi
   `cv.candidate_record_v2` (`can_renew`) also refuse renewal whenever any scope of the candidate
   has a `withdrawal` row in `cv.privacy_fence` (`CANDIDATE_CONSENT_WITHDRAWN`, 409). A contact
   correction alone writes no fence row and remains renewable.
+
+### 1.4d Migration `0071_visible_work`: replaying an erasure under another policy
+
+`cv.storage_require_candidate_erasure_v1` refuses an erasure whose erasure policy does not allow
+one. It now applies to an erasure asked for in the application only: a replayed one
+(`replayed_at` set, by `cv.privacy_fence_replay_v1` alone) was allowed when it was asked for. A
+candidate whose current scope had since been pinned to a policy without `candidate_erasure_allowed`
+made the whole restore fail with `ERASURE_POLICY_REQUIRED`. A restore upgrades the copy before it
+replays the journal, so a backup that failed for this reason can be restored now.
 
 ### 1.5 CLI (`python -m cv_api.standalone …`)
 

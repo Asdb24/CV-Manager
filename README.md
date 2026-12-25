@@ -183,7 +183,7 @@ flowchart LR
   lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ tự.
 - API (FastAPI) chỉ nghe ở 127.0.0.1, đọc PDF và xếp hàng các lượt AI.
 - PostgreSQL 18 giữ các quy tắc quan trọng ngay trong cơ sở dữ liệu: ai được xem gì, hồ sơ chuyển
-  giai đoạn ra sao, lịch sử không được sửa. Phần này có 70 migration (`0001`–`0070`) với khoảng 19.900 dòng SQL (kể
+  giai đoạn ra sao, lịch sử không được sửa. Phần này có 71 migration (`0001`–`0071`) với khoảng 20.800 dòng SQL (kể
   cả phần hoàn tác) và khoảng 280 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
   sở hữu hàm, nên API không cần quyền đọc ghi trực tiếp vào bảng.
 - llama.cpp chạy mô hình AI trên máy, mỗi lúc một mô hình, và tắt ngay khi xong việc để trả lại bộ

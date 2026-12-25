@@ -1027,3 +1027,113 @@ def test_step_two_erasure_after_company_delete_keeps_candidates_of_kept_company(
     )
     assert footprint(r, u_only_c1)["applications"] == 1
     assert footprint(r, u_both)["applications"] == 1
+
+
+def _strip_parens(expr: str) -> str:
+    expr = expr.strip()
+    while expr.startswith("(") and expr.endswith(")"):
+        depth = 0
+        enclosed = True
+        for index, ch in enumerate(expr):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and index < len(expr) - 1:
+                    enclosed = False
+                    break
+        if not enclosed:
+            break
+        expr = expr[1:-1].strip()
+    return expr
+
+
+def _split_top_and(expr: str) -> list[str]:
+    expr = _strip_parens(expr)
+    depth = 0
+    parts: list[str] = []
+    start = 0
+    i = 0
+    while i < len(expr):
+        ch = expr[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif depth == 0 and expr[i : i + 5] == " AND ":
+            parts.append(expr[start:i])
+            i += 5
+            start = i
+            continue
+        i += 1
+    parts.append(expr[start:])
+    return parts
+
+
+def _predicate_only_fk_not_null(predicate: str | None, fk_columns: set[str]) -> bool:
+    if predicate is None:
+        return True
+    parts = _split_top_and(predicate)
+    if len(parts) > 1:
+        return all(_predicate_only_fk_not_null(part, fk_columns) for part in parts)
+    atom = _strip_parens(parts[0])
+    suffix = " IS NOT NULL"
+    return atom.endswith(suffix) and atom[: -len(suffix)].strip() in fk_columns
+
+
+def test_every_reference_the_purge_checks_has_an_index(recruitment: Recruitment) -> None:
+    targets = [
+        "company",
+        "position",
+        "jd_version",
+        "job_source_version",
+        "recommendation_policy_version",
+        "rubric_definition",
+        "screening_run",
+        "application",
+    ]
+    with recruitment.workspace.connect() as db:
+        fks = db.execute(
+            "SELECT c.conrelid,rel.relname,"
+            "ARRAY(SELECT a.attname FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum,ord) "
+            " JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum "
+            " ORDER BY k.ord),"
+            "ARRAY(SELECT k.attnum FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum,ord) "
+            " ORDER BY k.ord) "
+            "FROM pg_constraint c "
+            "JOIN pg_class rel ON rel.oid=c.conrelid "
+            "JOIN pg_class ref ON ref.oid=c.confrelid "
+            "WHERE c.contype='f' AND c.connamespace='cv'::regnamespace "
+            "AND ref.relnamespace='cv'::regnamespace AND ref.relname=ANY(%s) "
+            "ORDER BY rel.relname,c.conname",
+            (targets,),
+        ).fetchall()
+        index_rows = db.execute(
+            "SELECT i.indrelid,"
+            "ARRAY(SELECT k.attnum "
+            " FROM unnest(i.indkey::smallint[]) WITH ORDINALITY AS k(attnum,ord) "
+            " WHERE k.ord<=i.indnkeyatts ORDER BY k.ord),"
+            "pg_get_expr(i.indpred,i.indrelid) "
+            "FROM pg_index i "
+            "JOIN pg_class rel ON rel.oid=i.indrelid "
+            "WHERE rel.relnamespace='cv'::regnamespace AND i.indisvalid"
+        ).fetchall()
+    assert fks
+    by_table: dict[int, list[tuple[list[int], str | None]]] = {}
+    for relid, key_attnums, predicate in index_rows:
+        pred = None if predicate is None else str(predicate)
+        by_table.setdefault(int(relid), []).append(([int(k) for k in key_attnums], pred))
+    uncovered: set[str] = set()
+    for relid, table_name, fk_col_names, fk_attnums in fks:
+        fk_col_set = {str(name) for name in fk_col_names}
+        fk_attnum_set = {int(attnum) for attnum in fk_attnums}
+        covered = any(
+            _predicate_only_fk_not_null(predicate, fk_col_set)
+            and len(key_attnums) >= 2
+            and len(set(key_attnums[:2])) == 2
+            and set(key_attnums[:2]) <= fk_attnum_set
+            for key_attnums, predicate in by_table.get(int(relid), [])
+        )
+        if not covered:
+            uncovered.add(str(table_name))
+    assert uncovered == {"rubric_engine_activation", "company_change"}

@@ -359,6 +359,9 @@ export function ReviewScreen({
         setPaneNotice(MISSING_UPLOAD);
         return;
       }
+      if (blindOn && record.id !== activeDocumentId) {
+        setBlindPickedId(record.id);
+      }
       setPaneNotice(null);
       jumps.current += 1;
       setShown({
@@ -377,7 +380,7 @@ export function ReviewScreen({
         pane.current?.scrollIntoView({ block: "start" });
       } else setReturnTo(null);
     },
-    [records, blindOn],
+    [records, blindOn, activeDocumentId],
   );
   const reportSource = useCallback((next: AiProposalSource) => {
     setSource((previous) => (sameSource(previous, next) ? previous : next));
@@ -512,6 +515,7 @@ export function ReviewScreen({
               key={application.id}
               session={session}
               applicationId={application.id}
+              requestedId={blindPickedId}
               refreshKey={factsVersion}
               documentId={shown && shown.seq > 0 ? shown.id : null}
               page={shown?.page ?? 1}

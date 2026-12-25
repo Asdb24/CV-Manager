@@ -13,9 +13,11 @@ the AI 2 stage for the rest. A proposal is advice: nothing here writes cv.assess
 
 A claimed job may wait several model runs for its turn. Right before each of its model turns,
 and again before every request of a turn, the runner asks the database whether the job is still
-running for it (one short transaction each; its time counts against the job's budget). A job
-erased with its privacy scope (or settled) meanwhile is dropped then: its input leaves memory at
-once (no error or outcome kept afterwards refers to it) and nothing of it reaches a model.
+running and live for it (one short transaction each; its time counts against the job's budget). A
+job withdrawn (application, candidate, position or company archived, CV removed, or consent ended),
+erased with its privacy scope, or settled meanwhile is dropped then: its input leaves memory at
+once (no error or outcome kept afterwards refers to it), nothing of it reaches a model, and a
+withdrawn job is recorded as failed (`AI_JOB_WITHDRAWN`).
 
 The runner has no staff session. Its authority over a job is a random secret drawn when the job
 is queued and held only in this process's memory; the job row stores its SHA-256. A restarted
@@ -102,8 +104,8 @@ CV_TEXT_MISSING = "AI_CV_TEXT_MISSING"
 CV_TEXT_INVALID = "AI_CV_TEXT_INVALID"
 INPUT_INVALID = "AI_INPUT_INVALID"
 RUNNER_FAILED = "AI_RUNNER_FAILED"
-# A claimed job that left the runner's hands before its turn: erased or settled meanwhile. Never
-# stored; the job row is gone or final.
+# A job that left the runner's hands before its turn: withdrawn (archived record, removed CV or
+# ended consent), erased or settled meanwhile. Recorded as failed when the job row is still open.
 WITHDRAWN = "AI_JOB_WITHDRAWN"
 # Readiness reason when the files are ready but no runner can take a job.
 RUNNER_STOPPED = "LOCAL_AI_RUNNER_STOPPED"
@@ -760,10 +762,10 @@ class AiJobRunner:
         self._settle()
 
     def _next(self) -> list[UUID]:
-        """The next held jobs still queued, at most one batch: the oldest ("arrival"), or the
-        front of the sealed cohorts ("keyword", _take). The input of every held job that left
-        the queue (erased with its privacy scope, or failed) is dropped here, between two
-        batches."""
+        """The next held jobs still eligible to run, at most one batch: the oldest ("arrival"),
+        or the front of the sealed cohorts ("keyword", _take). Every held job that left the queue
+        (withdrawn, erased with its privacy scope, or failed) drops its input here and is settled
+        as `AI_JOB_WITHDRAWN` before any new batch is claimed."""
         with self._held_lock:
             held = [(job, entry.secret) for job, entry in self._held.items()]
         if not held:
@@ -777,10 +779,14 @@ class AiJobRunner:
             logger.warning("AI_QUEUE_CHECK_FAILED code=%s", error)
             return []
         still = {UUID(str(job)) for job in queued}
-        for job, _ in held:
+        for job, secret in held:
             if job not in still:
                 logger.info("AI_INPUT_DROPPED job=%s", job)
                 self._drop(job)
+                self._record(job, secret, LocalAIError(WITHDRAWN))
+        # Now, not after the batch below: the application stays AI_BUSY until it is recorded.
+        if not self._settle():
+            return []
         live = [job for job, _ in held if job in still]
         if self._queue_order == "keyword":
             return self._take(live)
@@ -838,7 +844,7 @@ class AiJobRunner:
         if held is None:
             return "gone"
         try:
-            AiJob.model_validate(
+            claimed = AiJob.model_validate(
                 self._value("SELECT cv.ai_job_claim_v1(%s,%s)", (job, held.secret))
             )
         except (PersistenceError, AuthenticationError) as error:
@@ -847,6 +853,11 @@ class AiJobRunner:
                 return "gone"
             logger.warning("AI_CLAIM_FAILED job=%s code=%s", job, error)
             return "later"
+        if claimed.state != "running":
+            # Withdrawn before the claim: the database failed the job and gave nothing to run.
+            logger.info("AI_INPUT_DROPPED job=%s", job)
+            self._drop(job)
+            return "gone"
         # Claimed: the input leaves the queue and lives only as long as this batch.
         with self._held_lock:
             self._held.pop(job, None)
@@ -881,9 +892,10 @@ class AiJobRunner:
 
     def _lease(self, job: UUID, secret: bytes) -> Lease:
         """The input of a claimed job, given only while the database still has the job running
-        for this runner. Otherwise the input leaves memory and the job is withdrawn. A database
-        that cannot answer for a moment is asked again (_running_jobs); one that refuses, or
-        stays unavailable, fails the job.
+        and live for this runner. Otherwise the input leaves memory and WITHDRAWN is raised so
+        its failure is recorded if the job is still open. A database that cannot answer for a
+        moment is asked again (_running_jobs); one that refuses, or stays unavailable, fails the
+        job.
 
         The input is read only once the database said yes: a refused lease raises from a frame
         that never held it, so whoever keeps that error keeps no CV text."""
@@ -1027,9 +1039,8 @@ class AiJobRunner:
             )
 
     def _record(self, job: UUID, secret: bytes, outcome: Outcome) -> None:
-        """Queue an outcome for `_settle`; a withdrawn job has nothing left to record."""
-        if isinstance(outcome, LocalAIError) and outcome.code == WITHDRAWN:
-            return
+        """Queue an outcome for `_settle`, including `WITHDRAWN` (settled as failed if the job
+        is still open, or discarded as `SETTLED` if it is already gone or final)."""
         self._pending.append(self._outcome(job, secret, outcome))
 
     def _outcome(self, job: UUID, secret: bytes, outcome: Outcome) -> _Outcome:
@@ -1118,7 +1129,7 @@ class AiAssessments:
         if reason is not None or runner is None:
             return self._replay(proof, key, application, run, reason or RUNNER_STOPPED)
         secret = secrets.token_bytes(SECRET_BYTES)
-        with self.assessments.transaction(proof) as tx:
+        with self.assessments.transaction(proof, writing=True) as tx:
             created = self.assessments.value(
                 tx,
                 "SELECT cv.ai_job_create_v1(%s,%s,%s,%s)"
@@ -1127,6 +1138,7 @@ class AiAssessments:
                 (application, key, runner.runner_id, secret_digest(secret))
                 if run is None
                 else (application, run, key, runner.runner_id, secret_digest(secret)),
+                writing=True,
             )
             job = AiJob.model_validate(created["job"])
             if created["replayed"]:
@@ -1144,7 +1156,10 @@ class AiAssessments:
                 # Nothing to read: the job is recorded as failed, never left queued.
                 return AiJob.model_validate(
                     self.assessments.value(
-                        tx, "SELECT cv.ai_job_fail_v1(%s,%s,%s)", (job.id, secret, built)
+                        tx,
+                        "SELECT cv.ai_job_fail_v1(%s,%s,%s)",
+                        (job.id, secret, built),
+                        writing=True,
                     )
                 )
         # Handed over once committed: the runner only ever claims the jobs it holds.

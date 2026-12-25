@@ -2364,8 +2364,9 @@ export interface components {
         };
         /**
          * BlindPagesReport
-         * @description `unavailable` while the current CV has no readable extraction under the current parser:
-         *     then `document_id` is null and `pages` is empty.
+         * @description `unavailable` while the requested CV (or the current one when none is named) has no
+         *     readable extraction under the current parser: then `document_id` is null and `pages` is
+         *     empty.
          */
         BlindPagesReport: {
             /**
@@ -7592,7 +7593,9 @@ export interface operations {
     };
     getBlindPages: {
         parameters: {
-            query?: never;
+            query?: {
+                document_id?: string | null;
+            };
             header?: never;
             path: {
                 application_id: string;

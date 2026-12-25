@@ -14,8 +14,10 @@ import io
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from queue import Empty, Queue
 from typing import Any
 from uuid import uuid4
 
@@ -55,7 +57,7 @@ PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
 # The database's head: the ACL snapshot below is taken there (0055 to 0070 came after 0054).
-HEAD = "0070_ai_pace"
+HEAD = "0071_visible_work"
 
 
 @pytest.fixture
@@ -1348,7 +1350,7 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
                 ("screening_run_rescore_v2(uuid,text,uuid)", True),
                 ("screening_board_v4(uuid,cv.digest)", True),
                 ("screening_item_state_v1(uuid,uuid)", True),
-                ("screening_consent_v1(uuid)", True),
+                ("screening_consent_v1(uuid)", False),
                 ("screening_item_add_v1(uuid,uuid,uuid,integer)", False),
                 ("screening_run_rescore_v1(uuid,text,uuid,integer)", False),
                 ("screening_board_v3(uuid,cv.digest)", False),
@@ -1402,10 +1404,6 @@ def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
         row_of(shown, second)["consent_expires_at"]
     ) == datetime.fromisoformat(second_end)
 
-    raw = staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))
-    assert set(raw) == {app_id(first), app_id(second)}
-    assert "Gia Hạn" not in str(raw) and "example.invalid" not in str(raw)
-
     # Renewing consent updates the board's consent_expires_at on the same row.
     with r.workspace.connect() as db:
         later = db.execute("SELECT clock_timestamp() + interval '22 minutes'").fetchone()
@@ -1427,7 +1425,7 @@ def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
         row_of(board(r, run), first)["consent_expires_at"]
     ) == datetime.fromisoformat(renewed["consent_expires_at"])
 
-    # Withdrawing consent removes the row from the board and from screening_consent_v1.
+    # Withdrawing consent removes the row from the board.
     checked(
         r.workspace.client.post(
             f"/staff/v1/candidates/{second['application']['candidate_id']}/withdraw",
@@ -1436,14 +1434,14 @@ def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
         )
     )
     assert [x["application_id"] for x in board(r, run)["items"]] == [app_id(first)]
-    assert set(staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))) == {app_id(first)}
 
-    # Callers without candidate.read authority are refused just like the board.
+    # Callers without candidate.read authority are refused.
     assert r.workspace.client.get(f"{RUNS}/{run}/board").status_code == 401
+    definition = parser_digest_of(r)
     for role in ("cv_runtime", "cv_public", "cv_probe"):
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             with r.workspace.connect(role) as db:
-                db.execute("SELECT cv.screening_consent_v1(%s)", (run,))
+                db.execute("SELECT cv.screening_board_v4(%s,%s::cv.digest)", (run, definition))
     replacement = f"SYNTHETIC reset {uuid4().hex}"
     created = checked(
         r.workspace.client.post(
@@ -1472,8 +1470,167 @@ def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
         403,
         "PASSWORD_CHANGE_REQUIRED",
     )
+
+
+def test_consent_dates_come_only_with_visible_rows(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    visible = apply(r, "Nguyễn Thị Hiện Hữu (hư cấu)")
+    expired = apply(r, "Trần Văn Hết Hạn (hư cấu)")
+    archived = apply(r, "Lê Thị Lưu Trữ (hư cấu)")
+    corrected = apply(r, "Phạm Văn Sửa Liên Hệ (hư cấu)")
+    for application in (visible, expired, archived, corrected):
+        checked(add(r, run, application))
+
+    visible_record = checked(
+        r.workspace.client.get(
+            f"/staff/v1/candidates/{visible['application']['candidate_id']}",
+            headers=r.recruiter.headers(),
+        )
+    )
     with r.workspace.connect() as db:
-        body = db.execute(
-            "SELECT pg_get_functiondef('cv.screening_consent_v1(uuid)'::regprocedure)"
-        ).fetchone()
-    assert body is not None and "staff_require_v2('candidate.read')" in body[0]
+        db.execute("SET LOCAL session_replication_role=replica")
+        db.execute(
+            "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+            "consent_expires_at=clock_timestamp()-interval '1 day' WHERE candidate_id=%s",
+            (expired["application"]["candidate_id"],),
+        )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{archived['application']['candidate_id']}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Lưu trữ để kiểm tra ngày đồng ý (hư cấu)."},
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{corrected['application']['candidate_id']}",
+            headers=r.recruiter.headers(),
+            json={
+                **r.business.body,
+                "email": f"corrected-{uuid4().hex[:8]}@example.invalid",
+                "expected_revision": 1,
+                "correction_reason": "Sửa liên hệ để kiểm tra ngày đồng ý (hư cấu)",
+                "display_name": "Phạm Văn Đã Sửa (hư cấu)",
+            },
+        )
+    )
+
+    shown = board(r, run)
+    assert [row["application_id"] for row in shown["items"]] == [app_id(visible)]
+    assert datetime.fromisoformat(
+        shown["items"][0]["consent_expires_at"]
+    ) == datetime.fromisoformat(str(visible_record["consent_expires_at"]))
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))
+
+
+@pytest.mark.parametrize("reader", ["screening_board_v4", "screening_item_state_v1"])
+def test_company_deletion_and_board_never_deadlock(recruitment: Recruitment, reader: str) -> None:
+    r = recruitment
+    company = str(r.position["company_id"])
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Lê Văn Không Kẹt Khóa (hư cấu)")
+    checked(add(r, run, application))
+    company_record = checked(
+        r.workspace.client.get(f"/staff/v1/companies/{company}", headers=r.admin.headers())
+    )
+    revision = int(company_record["revision"])
+    definition = parser_digest_of(r)
+    timeout_s = r.workspace.configuration.lock_timeout_ms / 1000
+    wait_s = max(timeout_s * 2, r.workspace.configuration.connect_timeout_seconds + timeout_s)
+
+    pid1: Queue[int] = Queue(maxsize=1)
+    pid2: Queue[int] = Queue(maxsize=1)
+
+    def delete_company() -> Any:
+        with runtime(r, r.admin.token) as db:
+            row = db.execute("SELECT pg_backend_pid()").fetchone()
+            assert row is not None
+            pid1.put(int(row[0]))
+            deleted = db.execute(
+                "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
+                (company, revision, 1, 1, uuid4()),
+            ).fetchone()
+            db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            db.execute("SELECT cv.auth_validate_transaction()")
+        assert deleted is not None
+        return deleted[0]
+
+    def read_board() -> Any:
+        with runtime(r, r.recruiter.token) as db:
+            row = db.execute("SELECT pg_backend_pid()").fetchone()
+            assert row is not None
+            pid2.put(int(row[0]))
+            if reader == "screening_board_v4":
+                found = db.execute(
+                    "SELECT cv.screening_board_v4(%s,%s::cv.digest)", (run, definition)
+                ).fetchone()
+            else:
+                found = db.execute(
+                    "SELECT cv.screening_item_state_v1(%s,%s)", (run, app_id(application))
+                ).fetchone()
+            db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            db.execute("SELECT cv.auth_validate_transaction()")
+        assert found is not None
+        return found[0]
+
+    def wait_pid(queue: Queue[int], future: Future[Any]) -> int:
+        deadline = time.monotonic() + wait_s
+        while time.monotonic() < deadline:
+            try:
+                return queue.get(timeout=0.05)
+            except Empty:
+                if future.done():
+                    future.result()
+        raise AssertionError("worker did not report its backend pid in time")
+
+    def wait_locked(observer: psycopg.Connection[Any], pid: int, future: Future[Any]) -> bool:
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            if future.done():
+                return False
+            row = observer.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
+                "AND usename='cv_runtime' AND pid=%s AND wait_event_type='Lock'",
+                (pid,),
+            ).fetchone()
+            if row and row[0] > 0:
+                return True
+            time.sleep(0.01)
+        return False
+
+    conn0 = r.workspace.connect()
+    observer = r.workspace.connect()
+    observer.autocommit = True
+    try:
+        conn0.execute("SELECT 1 FROM cv.application WHERE id=%s FOR SHARE", (app_id(application),))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                f_delete = pool.submit(delete_company)
+                delete_pid = wait_pid(pid1, f_delete)
+                assert wait_locked(observer, delete_pid, f_delete), (
+                    "company_delete_v2 did not block on application lock"
+                )
+
+                f_read = pool.submit(read_board)
+                read_pid = wait_pid(pid2, f_read)
+                assert wait_locked(observer, read_pid, f_read), (
+                    f"{reader} did not block on company lock"
+                )
+            finally:
+                conn0.rollback()
+            deleted = f_delete.result(timeout=wait_s)
+            assert deleted == {"id": company, "replayed": False}
+            with pytest.raises(psycopg.Error, match="SCREENING_NOT_FOUND") as missing:
+                f_read.result(timeout=wait_s)
+            assert missing.value.sqlstate == "P1902"
+    finally:
+        conn0.rollback()
+        conn0.close()
+        observer.close()
+    with r.workspace.connect() as db:
+        assert db.execute("SELECT count(*) FROM cv.company WHERE id=%s", (company,)).fetchone() == (
+            0,
+        )

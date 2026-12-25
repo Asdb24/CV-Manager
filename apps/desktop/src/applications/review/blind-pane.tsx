@@ -103,13 +103,15 @@ type BlindState =
   | { kind: "failed"; message: string };
 
 /**
- * The left pane while blind scoring is on: the application's current CV as the AI reads it,
- * page by page, the hidden parts marked. A citation of that CV scrolls to its page and marks
- * the quote; a citation of another version only names its page, since its text is not here.
+ * The left pane while blind scoring is on: the CV version the reader opened (or the current
+ * one when none is picked) as the AI reads it, page by page, the hidden parts marked. A
+ * citation of that CV scrolls to its page and marks the quote; a citation of another version
+ * only names its page, since its text is not here.
  */
 export function BlindPane({
   session,
   applicationId,
+  requestedId,
   refreshKey,
   documentId,
   page,
@@ -122,6 +124,8 @@ export function BlindPane({
 }: {
   session: MemorySessionState;
   applicationId: string;
+  /** The CV version the reader opened, or null for the current one. */
+  requestedId: string | null;
   refreshKey: number;
   /** The CV upload the screen is on (a citation's), or null for the current one. */
   documentId: string | null;
@@ -143,15 +147,16 @@ export function BlindPane({
   const shownFor = useRef<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    if (shownFor.current !== applicationId) {
-      shownFor.current = applicationId;
+    const target = `${applicationId}:${requestedId ?? ""}`;
+    if (shownFor.current !== target) {
+      shownFor.current = target;
       setState({ kind: "loading" });
     } else {
       setState((previous) =>
         previous.kind === "ready" ? previous : { kind: "loading" },
       );
     }
-    getBlindPages(session, applicationId, controller.signal).then(
+    getBlindPages(session, applicationId, requestedId, controller.signal).then(
       (report) => {
         if (!controller.signal.aborted) setState({ kind: "ready", report });
       },
@@ -167,7 +172,7 @@ export function BlindPane({
     return () => {
       controller.abort();
     };
-  }, [session, applicationId, refreshKey, attempt]);
+  }, [session, applicationId, requestedId, refreshKey, attempt]);
   useEffect(() => {
     if (state.kind === "loading") return;
     onDocument?.(
@@ -235,7 +240,7 @@ export function BlindPane({
           Chưa có bản chữ của CV
         </h2>
         <p className="m-0 text-muted-foreground">
-          CV hiện tại chưa được đọc nên chưa có bản chữ để ẩn tên khi chấm. Bấm{" "}
+          Bản CV này chưa được đọc nên chưa có bản chữ để ẩn tên khi chấm. Bấm{" "}
           {SHOW_NAMES_LABEL} để xem tệp PDF và đọc CV ở tab Thông tin trong CV.
         </p>
       </div>
@@ -258,8 +263,8 @@ export function BlindPane({
         </p>
         {aiElsewhere && (
           <p className="pdf-pane-note">
-            Đây là bản CV hiện tại; đề xuất AI gần nhất đọc phiên bản{" "}
-            {aiSource.version}.
+            Đề xuất AI gần nhất đọc phiên bản {aiSource.version}, không phải bản
+            đang xem.
           </p>
         )}
       </header>

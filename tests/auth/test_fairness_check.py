@@ -20,7 +20,7 @@ from test_screening import acl_snapshot, app_id, apply
 
 __all__ = ["recruitment"]
 
-HEAD = "0070_ai_pace"
+HEAD = "0071_visible_work"
 PREDECESSOR = "0056_screening_rescore"
 NAME = "Y Moan Niê (hư cấu)"
 CV = [
@@ -192,6 +192,40 @@ def test_withdrawn_consent_closes_the_checks(recruitment: Recruitment) -> None:
         assert response.status_code in (403, 404)
         assert "swaps" not in response.text and "checks" not in response.text
     # A running check's next model turn is refused.
+    assert live(r, application, scope) is False
+
+
+@pytest.mark.parametrize("ending", ["position", "company", "policy"])
+def test_the_source_is_not_live_after_its_position_company_or_policy_ends(
+    recruitment: Recruitment, ending: str
+) -> None:
+    r = recruitment
+    application = read_application(r, "Đỗ Thị Dừng (hư cấu)", "d4" * 32)
+    scope = scope_of(r, application)
+    assert live(r, application, scope) is True
+    if ending == "position":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/companies/{r.position['company_id']}/positions/"
+                f"{r.position['position_id']}/archive",
+                headers=r.admin.headers(),
+                json={"expected_revision": r.position["position_revision"]},
+            )
+        )
+    elif ending == "company":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.company SET removed_at=clock_timestamp() WHERE id=%s",
+                (r.position["company_id"],),
+            )
+    else:
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute(
+                "UPDATE cv.policy_version SET activated_at=clock_timestamp()-interval '2 days',"
+                "expires_at=clock_timestamp()-interval '1 day' WHERE id=%s",
+                (r.business.body["consent_policy_id"],),
+            )
     assert live(r, application, scope) is False
 
 
