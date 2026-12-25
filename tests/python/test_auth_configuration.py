@@ -91,3 +91,75 @@ def test_personal_policy_and_missing_retention_rejected() -> None:
     raw["definition"]["synthetic_only"] = False
     with pytest.raises(ValidationError):
         PolicyActivate.model_validate(raw)
+
+
+def test_duplicate_origin_headers_cannot_bypass_auth_boundary() -> None:
+    import asyncio
+    from collections.abc import MutableMapping
+
+    from cv_api.auth_boundary import AuthenticationBoundary, pdf_slots
+
+    settings = Settings.model_validate_json(
+        Path("infra/config/test.json").read_text(encoding="utf-8")
+    )
+    policy = AuthenticationPolicy.model_validate_json(
+        Path(settings.dependencies.authentication_policy_file).read_text(encoding="utf-8")
+    )
+    allowed = settings.network.desktop_origin.encode("ascii")
+
+    async def inner(_scope: Any, _receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    boundary = AuthenticationBoundary(
+        inner,
+        settings=settings,
+        max_bytes=policy.request_max_bytes,
+        pdf_requests=pdf_slots(settings.resources),
+    )
+
+    async def call(headers: list[tuple[bytes, bytes]]) -> tuple[int, dict[str, Any]]:
+        status = 0
+        body = bytearray()
+
+        async def receive() -> MutableMapping[str, Any]:
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message: MutableMapping[str, Any]) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = int(message["status"])
+            elif message["type"] == "http.response.body":
+                body.extend(message.get("body", b""))
+
+        scope: MutableMapping[str, Any] = {
+            "type": "http",
+            "method": "GET",
+            "path": "/staff/v1/access",
+            "scheme": "http",
+            "headers": headers,
+        }
+        await boundary(scope, receive, send)
+        return status, json.loads(body.decode("utf-8"))
+
+    # Duplicate Origin headers (evil + empty, evil + allowed, or duplicate allowed) must fail.
+    for bad_headers in (
+        [(b"origin", b"https://evil.example"), (b"origin", b"")],
+        [(b"origin", b"https://evil.example"), (b"origin", allowed)],
+        [(b"origin", allowed), (b"origin", allowed)],
+    ):
+        status, payload = asyncio.run(call(bad_headers))
+        assert (status, payload.get("code")) == (403, "ORIGIN_DENIED")
+
+    # Single allowed Origin or no Origin continues to pass.
+    assert asyncio.run(call([(b"origin", allowed)]))[0] == 200
+    assert asyncio.run(call([]))[0] == 200
+
+
+def test_pdf_byte_range_rejects_empty_payload_suffix_range() -> None:
+    from cv_api.pdf_routes import byte_range, pdf_content
+
+    assert byte_range("bytes=-10", 0) is None
+    response = pdf_content(b"", "bytes=-10", False)
+    assert response.status_code == 416
+    assert response.headers["content-range"] == "bytes */0"

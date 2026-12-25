@@ -98,6 +98,58 @@ for (const entry of [
 // Without persistence nothing is restored, as before.
 assert.equal(await new MemorySessionState(context).restore(), false);
 
+// A concurrent live login must never be overwritten or wiped by an in-flight restore().
+{
+  const newerIdentity = {
+    ...identity,
+    user_id: "synthetic-user-2",
+    session_id: "synthetic-session-2",
+    login_name: "synthetic-user-2",
+  };
+  const newerResult = {
+    token: "synthetic-newer-login-token-not-real",
+    identity: newerIdentity,
+  };
+
+  // Case A: restore() verifies as 200 AFTER accept() logged in a newer session.
+  let resolveVerify;
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      resolveVerify = (status, body) =>
+        resolve(new Response(JSON.stringify(body), { status }));
+    });
+  const storeA = memoryStore(kept);
+  const stateA = new MemorySessionState(context, storeA);
+  const restoringA = stateA.restore();
+  assert.equal(stateA.accept(stateA.ticket(), newerResult), true);
+  resolveVerify(200, identity);
+  assert.equal(await restoringA, false);
+  assert.equal(stateA.identity()?.session_id, "synthetic-session-2");
+  assert.deepEqual(JSON.parse(storeA.value), newerResult);
+
+  // Case B: restore() fails with 401 AFTER accept() logged in a newer session.
+  // Persistence must keep the newer session instead of removing it.
+  const storeB = memoryStore(kept);
+  const stateB = new MemorySessionState(context, storeB);
+  const restoringB = stateB.restore();
+  assert.equal(stateB.accept(stateB.ticket(), newerResult), true);
+  resolveVerify(401, { code: "AUTH_DENIED" });
+  assert.equal(await restoringB, false);
+  assert.equal(stateB.identity()?.session_id, "synthetic-session-2");
+  assert.deepEqual(JSON.parse(storeB.value), newerResult);
+
+  // Case C: clear() + new accept() while restore() is in flight -> newer session survives.
+  const storeC = memoryStore(kept);
+  const stateC = new MemorySessionState(context, storeC);
+  const restoringC = stateC.restore();
+  stateC.clear();
+  assert.equal(stateC.accept(stateC.ticket(), newerResult), true);
+  resolveVerify(401, { code: "AUTH_DENIED" });
+  assert.equal(await restoringC, false);
+  assert.equal(stateC.identity()?.session_id, "synthetic-session-2");
+  assert.deepEqual(JSON.parse(storeC.value), newerResult);
+}
+
 // The desktop window keeps a session only across a reload of the same tab: a tab
 // reopened after it was closed (sessionStorage comes back) must sign in again.
 const { windowSessionStorage } =

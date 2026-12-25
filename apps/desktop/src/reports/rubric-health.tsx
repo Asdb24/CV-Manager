@@ -28,7 +28,10 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
-import { MANDATORY_RULE_LABELS } from "../applications/review/report-model";
+import {
+  formatWeight,
+  MANDATORY_RULE_LABELS,
+} from "../applications/review/report-model";
 import { formatTimestamp } from "../format";
 
 export const AI_DISCLAIMER_VI = "AI chưa được kiểm định độc lập";
@@ -477,7 +480,7 @@ function RubricHealthBody(p: {
             {report.criteria.map((row, i) => {
               const w = row.weight.trim();
               const weightMeta = w
-                ? `Trọng số ${w.replace(".", ",")}%`
+                ? `Trọng số ${formatWeight(w)}`
                 : "Chưa khai báo trọng số";
               const mandatoryMeta = row.mandatory_kind
                 ? ` · ${MANDATORY_RULE_LABELS[row.mandatory_kind]}`

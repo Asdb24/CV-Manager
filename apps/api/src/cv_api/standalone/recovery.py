@@ -228,7 +228,8 @@ def _declare(advapi: Any) -> None:
 def default_dacl_sids(advapi: Any, kernel: Any, token: int) -> list[str]:
     """Who the token's default access list names (string SIDs), for the recovery log and the
     tests."""
-    dacl = _first_pointer(_token_information(advapi, token, TOKEN_DEFAULT_DACL))
+    dacl_info = _token_information(advapi, token, TOKEN_DEFAULT_DACL)
+    dacl = _first_pointer(dacl_info)
     if not dacl:
         return []
     size = _AclSize()
@@ -256,7 +257,8 @@ def _add_user_to_default_dacl(advapi: Any, token: int) -> None:
     to Administrators and SYSTEM only, so once Administrators is disabled the program cannot
     open the objects it creates itself (its process, its events, its shared memory) and stops
     before it writes a word. The user is added to that list."""
-    old = _first_pointer(_token_information(advapi, token, TOKEN_DEFAULT_DACL))
+    old_info = _token_information(advapi, token, TOKEN_DEFAULT_DACL)
+    old = _first_pointer(old_info)
     user_info = _token_information(advapi, token, TOKEN_USER)
     user = _first_pointer(user_info)
     size = _AclSize(0, 8, 0)
@@ -337,7 +339,11 @@ def _restricted_token(advapi: Any, kernel: Any) -> int:
             "CreateRestrictedToken",
         )
         token = int(restricted.value or 0)
-        _add_user_to_default_dacl(advapi, token)
+        try:
+            _add_user_to_default_dacl(advapi, token)
+        except BaseException:
+            kernel.CloseHandle(token)
+            raise
         return token
     finally:
         for sid in sids:
@@ -417,52 +423,57 @@ def run_restricted(command: list[str], data: bytes, error_log: Path, seconds: fl
     advapi, kernel = libraries()
     token = _restricted_token(advapi, kernel)
     read_end, write_end = wintypes.HANDLE(), wintypes.HANDLE()
-    _check(
-        kernel.CreatePipe(ctypes.byref(read_end), ctypes.byref(write_end), None, 0), "CreatePipe"
-    )
     information = _ProcessInformation()
-    with error_log.open("wb") as log, open(os.devnull, "wb") as nothing:  # noqa: PTH123
-        inherited = []
-        try:
-            handles = []
-            for handle in (
-                int(read_end.value or 0),
-                msvcrt.get_osfhandle(nothing.fileno()),
-                msvcrt.get_osfhandle(log.fileno()),
-            ):
+    try:
+        _check(
+            kernel.CreatePipe(ctypes.byref(read_end), ctypes.byref(write_end), None, 0),
+            "CreatePipe",
+        )
+        with error_log.open("wb") as log, open(os.devnull, "wb") as nothing:  # noqa: PTH123
+            inherited = []
+            try:
+                handles = []
+                for handle in (
+                    int(read_end.value or 0),
+                    msvcrt.get_osfhandle(nothing.fileno()),
+                    msvcrt.get_osfhandle(log.fileno()),
+                ):
+                    _check(
+                        kernel.SetHandleInformation(
+                            handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT
+                        ),
+                        "SetHandleInformation",
+                    )
+                    inherited.append(handle)
+                    handles.append(handle)
+                startup_info = _StartupInfo()
+                startup_info.cb = ctypes.sizeof(_StartupInfo)
+                startup_info.dwFlags = STARTF_USESTDHANDLES
+                startup_info.hStdInput, startup_info.hStdOutput, startup_info.hStdError = handles
+                line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
                 _check(
-                    kernel.SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT),
-                    "SetHandleInformation",
+                    advapi.CreateProcessAsUserW(
+                        token,
+                        None,
+                        line,
+                        None,
+                        None,
+                        True,
+                        CREATE_SUSPENDED | CREATE_NO_WINDOW,
+                        None,
+                        None,
+                        ctypes.byref(startup_info),
+                        ctypes.byref(information),
+                    ),
+                    "CreateProcessAsUserW",
                 )
-                inherited.append(handle)
-                handles.append(handle)
-            startup_info = _StartupInfo()
-            startup_info.cb = ctypes.sizeof(_StartupInfo)
-            startup_info.dwFlags = STARTF_USESTDHANDLES
-            startup_info.hStdInput, startup_info.hStdOutput, startup_info.hStdError = handles
-            line = ctypes.create_unicode_buffer(subprocess.list2cmdline(command))
-            _check(
-                advapi.CreateProcessAsUserW(
-                    token,
-                    None,
-                    line,
-                    None,
-                    None,
-                    True,
-                    CREATE_SUSPENDED | CREATE_NO_WINDOW,
-                    None,
-                    None,
-                    ctypes.byref(startup_info),
-                    ctypes.byref(information),
-                ),
-                "CreateProcessAsUserW",
-            )
-        finally:
-            for handle in inherited:
-                kernel.SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0)
+            finally:
+                for handle in inherited:
+                    kernel.SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0)
             kernel.CloseHandle(read_end)
+            read_end = wintypes.HANDLE()
             kernel.CloseHandle(token)
-        try:
+            token = 0
             kernel.ResumeThread(information.hThread)
             stdin = msvcrt.open_osfhandle(int(write_end.value or 0), 0)
             write_end = wintypes.HANDLE()
@@ -485,10 +496,16 @@ def run_restricted(command: list[str], data: bytes, error_log: Path, seconds: fl
                 "GetExitCodeProcess",
             )
             return int(code.value)
-        finally:
-            if write_end.value:
-                kernel.CloseHandle(write_end)
+    finally:
+        if read_end.value:
+            kernel.CloseHandle(read_end)
+        if write_end.value:
+            kernel.CloseHandle(write_end)
+        if token:
+            kernel.CloseHandle(token)
+        if information.hThread:
             kernel.CloseHandle(information.hThread)
+        if information.hProcess:
             kernel.CloseHandle(information.hProcess)
 
 

@@ -27,7 +27,7 @@ import {
 } from "./draft";
 import { FactChips } from "./fact-chips";
 import { LevelSegments } from "./level-segments";
-import { mandatoryRule } from "./report-model";
+import { formatWeight, mandatoryRule } from "./report-model";
 import type { AiProposalState } from "./use-ai-proposal";
 import type { AssessmentDraft } from "./use-assessment-draft";
 import { useRedact } from "./blind-pane";
@@ -201,7 +201,7 @@ export function CriterionRow({
             {criterion.title}
           </span>
           <span className="text-[0.8125rem] text-muted-foreground">
-            Trọng số {criterion.weight.replace(".", ",")}%
+            Trọng số {formatWeight(criterion.weight)}
             {mandatory ? ` · ${mandatory}` : ""}
           </span>
         </div>

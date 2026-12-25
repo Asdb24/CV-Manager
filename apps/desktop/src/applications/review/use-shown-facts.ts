@@ -35,6 +35,7 @@ export function useShownFacts(
       controller.signal,
     ).then(
       (list) => {
+        if (controller.signal.aborted) return;
         setCount({ key, value: list.facts.length });
       },
       (error: unknown) => {

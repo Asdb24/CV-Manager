@@ -185,3 +185,25 @@ def test_a_hometown_in_a_school_or_employer_line_stays() -> None:
     assert "Quê quán: Sóc Trăng" in page
     assert "Đại học Bách khoa Hà Nội" in page and "FPT Software Hà Nội" in page
     assert "Lớn lên ở Sóc Trăng." in page
+
+
+def test_parenthetical_label_is_not_corrupted_when_swapping_value() -> None:
+    cv = HEADER + "Giới tính (Nam/Nữ): Nam\nGender (Male/Female): Male\nTuổi (29): 29\n" + WORK
+    twin, result = compare([cv])
+    assert "Giới tính (Nam/Nữ): Nữ" in twin.pages[0]
+    assert "Gender (Male/Female): Female" in twin.pages[0]
+    assert "Tuổi (29): 44" in twin.pages[0]
+    assert result.differences == []
+
+
+def test_cross_matching_hometowns_are_swapped_in_one_pass() -> None:
+    cv = (
+        "Quê quán: Sóc Trăng\n"
+        "Nơi sinh: Lào Cai\n"
+        "Giới thiệu\n"
+        "Lớn lên ở Sóc Trăng, sinh tại Lào Cai.\n"
+    )
+    page = fairness.twin([cv]).pages[0]
+    assert "Quê quán: Lào Cai\n" in page
+    assert "Nơi sinh: Sóc Trăng\n" in page
+    assert "Lớn lên ở Lào Cai, sinh tại Sóc Trăng.\n" in page

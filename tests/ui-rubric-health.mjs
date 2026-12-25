@@ -883,8 +883,6 @@ test("ReportsPage mounts RubricHealthPanel cleanly and source obeys all copy/arc
   );
   assertNoForbiddenCopy(source, "apps/desktop/src/reports/rubric-health.tsx");
   assert.equal(source.includes("Bản nháp"), false);
-  assert.equal(source.includes("weightFmt"), false);
-  assert.equal(source.includes("formatWeight"), false);
 });
 
 // ---------------------------------------------------------------------------

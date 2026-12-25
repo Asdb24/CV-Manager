@@ -101,6 +101,18 @@ export function mandatoryRule(
     : MANDATORY_RULE_LABELS[criterion.mandatory.kind];
 }
 
+/** Formats a rubric weight decimal string for Vietnamese display (e.g. "40.5" -> "40,5%"). */
+export function formatWeight(weight: string): string {
+  return `${weight.trim().replace(".", ",")}%`;
+}
+
+/** Plain Vietnamese label for a pinned rubric version. */
+export function rubricVersionLabel(version: number | null): string {
+  return version === null
+    ? "Chưa gắn bộ tiêu chí"
+    : `Bộ tiêu chí phiên bản ${String(version)}`;
+}
+
 /** The newest staff assessment made against the rubric the context is pinned to. */
 export function confirmedRecord(
   context: AssessmentContext,
@@ -122,10 +134,7 @@ export function buildReport(
     position: input.positionTitle,
     company: input.companyName,
     stage: input.stageLabel,
-    rubric:
-      context.rubric_version === null
-        ? "Chưa gắn bộ tiêu chí"
-        : `Bộ tiêu chí phiên bản ${String(context.rubric_version)}`,
+    rubric: rubricVersionLabel(context.rubric_version),
     assessment: record
       ? {
           revision: `Phiên bản đánh giá ${String(record.revision)}`,
@@ -147,7 +156,7 @@ export function buildReport(
       return {
         key: criterion.key,
         title: criterion.title,
-        weight: `${criterion.weight.replace(".", ",")}%`,
+        weight: formatWeight(criterion.weight),
         mandatory: mandatoryRule(criterion),
         mandatoryState:
           state && state !== "not_required"

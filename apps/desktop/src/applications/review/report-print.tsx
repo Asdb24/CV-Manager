@@ -1,120 +1,89 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
 import { IconPrinter } from "@tabler/icons-react";
-import {
-  AssessmentRepository,
-  type AssessmentContext,
-} from "@cv/api-client/assessment";
-import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp, recommendationLabel } from "../../format";
-import { useRedact } from "./blind-pane";
+import type { SavedAssessmentPrint } from "../print-sheet";
+import { useBlindScoring, useRedact } from "./blind-pane";
 import { factText } from "./draft";
 import {
   buildReport,
   reportTitle,
   type AssessmentReport,
 } from "./report-model";
-import "../print.css";
-
-type State =
-  | { kind: "idle" }
-  | { kind: "loading" }
-  | { kind: "ready"; context: AssessmentContext; printedAt: string }
-  | { kind: "failed" };
 
 /**
- * "In hoặc lưu PDF": reads the saved assessment again, lays it out as a report outside the app
- * (a print-only block under <body>) and opens the system print dialog, where staff print it or
- * choose "Save as PDF". Nothing is written by the app, so no export file is left behind.
+ * "In hoặc lưu PDF": reads the saved assessment again through the shared print controller,
+ * lays it out as a report outside the app (a print-only block under <body>) and opens the
+ * system print dialog, where staff print it or choose "Save as PDF". Nothing is written by
+ * the app, so no export file is left behind.
  */
 export function ReportPrintButton({
-  session,
-  applicationId,
+  print,
   candidateName,
   positionTitle,
   companyName,
   stageLabel,
 }: {
-  session: MemorySessionState;
-  applicationId: string;
+  print: SavedAssessmentPrint;
   /** The name the screen shows: the alias while blind scoring is on. */
   candidateName: string;
   positionTitle: string;
   companyName: string;
   stageLabel: string;
 }) {
-  const [state, setState] = useState<State>({ kind: "idle" });
+  const blindOn = useBlindScoring();
   const redact = useRedact();
-  const request = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      request.current?.abort();
-    },
-    [],
-  );
-  // Built from what the screen shows now: blind scoring may be turned on while the
-  // assessment is read.
-  const report = useMemo(
-    () =>
-      state.kind === "ready"
-        ? buildReport(
-            {
-              candidateName,
-              positionTitle,
-              companyName,
-              stageLabel,
-              context: state.context,
-              printedAt: state.printedAt,
-            },
-            {
-              factText,
-              recommendation: recommendationLabel,
-              time: formatTimestamp,
-              redact,
-            },
-          )
-        : null,
-    [state, candidateName, positionTitle, companyName, stageLabel, redact],
-  );
-  // Print once the report is in the page; the browser restores the title afterwards.
+
+  // Keep latest display/blind context in a ref so an in-flight fetch snapshots
+  // the current blind state when it settles, without triggering surprise re-prints.
+  const latestRef = useRef({
+    candidateName,
+    positionTitle,
+    companyName,
+    stageLabel,
+    blindOn,
+    redact,
+  });
   useEffect(() => {
-    if (!report) return;
-    const title = document.title;
-    document.title = reportTitle(report);
-    const done = () => {
-      document.title = title;
-      setState({ kind: "idle" });
+    latestRef.current = {
+      candidateName,
+      positionTitle,
+      companyName,
+      stageLabel,
+      blindOn,
+      redact,
     };
-    window.addEventListener("afterprint", done, { once: true });
-    window.print();
-    return () => {
-      window.removeEventListener("afterprint", done);
-      document.title = title;
-    };
-  }, [report]);
+  }, [candidateName, positionTitle, companyName, stageLabel, blindOn, redact]);
 
   function open() {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setState({ kind: "loading" });
-    new AssessmentRepository(session)
-      .context(applicationId, controller.signal)
-      .then(
-        (context) => {
-          if (controller.signal.aborted) return;
-          setState({
-            kind: "ready",
-            context,
-            printedAt: new Date().toISOString(),
-          });
+    print.start((context) => {
+      const current = latestRef.current;
+      const report = buildReport(
+        {
+          candidateName: current.candidateName,
+          positionTitle: current.positionTitle,
+          companyName: current.companyName,
+          stageLabel: current.stageLabel,
+          context,
+          printedAt: new Date().toISOString(),
         },
-        () => {
-          if (!controller.signal.aborted) setState({ kind: "failed" });
+        {
+          factText,
+          recommendation: recommendationLabel,
+          time: formatTimestamp,
+          redact: current.redact,
         },
       );
+      return {
+        title: reportTitle(report),
+        blind: current.blindOn,
+        content: <ReportSheet report={report} />,
+      };
+    }, "report");
   }
+
+  const loadingSelf = print.status === "loading" && print.source === "report";
+  const failedSelf = print.status === "failed" && print.source === "report";
 
   return (
     <>
@@ -122,18 +91,18 @@ export function ReportPrintButton({
         type="button"
         variant="outline"
         size="sm"
-        disabled={state.kind === "loading"}
+        disabled={print.status === "loading"}
+        aria-busy={loadingSelf}
         onClick={open}
       >
         <IconPrinter className="size-4" aria-hidden="true" />
         In hoặc lưu PDF
       </Button>
-      {state.kind === "failed" && (
+      {failedSelf && (
         <span role="alert" className="report-print-failed">
           Chưa tạo được báo cáo. Thử lại.
         </span>
       )}
-      {report && createPortal(<ReportSheet report={report} />, document.body)}
     </>
   );
 }

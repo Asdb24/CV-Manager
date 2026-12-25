@@ -106,9 +106,8 @@ class Comparison(_Frozen):
     omitted: int
 
 
-def _whole(text: str) -> re.Pattern[str]:
-    words = r"\s+".join(re.escape(word) for word in text.split())
-    return re.compile(r"(?<!\w)" + words + r"(?!\w)")
+def _whole_fragment(text: str) -> str:
+    return r"\s+".join(re.escape(word) for word in text.split())
 
 
 def _other(value: str, choices: tuple[str, str]) -> str:
@@ -152,7 +151,7 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
     swaps: list[Swap] = []
     everywhere: list[str] = []
     other = ""
-    places: list[tuple[re.Pattern[str], str]] = []
+    places: dict[str, str] = {}
 
     # The headline name and the recorded one, unless that is the same name. A recorded name of
     # one word ("Nam", "An") is also an ordinary word: it is not swapped.
@@ -181,27 +180,34 @@ def twin(pages: Sequence[str], known_name: str | None = None) -> Twin:
         if swap not in swaps:
             swaps.append(swap)
         if kind == "hometown":
-            places.append((_whole(value), changed))
-        return match.group(0).replace(value, changed, 1)
+            places.setdefault(" ".join(value.split()), changed)
+        start = match.start(3) - match.start(0)
+        end = match.end(3) - match.start(0)
+        return match.group(0)[:start] + changed + match.group(0)[end:]
 
     out = [_LINE.sub(on_line, page) for page in pages]
-    # Longest first, so a value inside a longer swapped one is not changed twice.
-    places.sort(key=lambda item: len(item[0].pattern), reverse=True)
     out = [_swap_names(page, everywhere, other) for page in out]
     if places:
-        out = [_swap_places(page, places) for page in out]
+        # Single pass, longest first, so a value inside a longer swapped one or a cross-match
+        # between two hometown lines is never changed twice.
+        ordered = sorted(places, key=len, reverse=True)
+        pattern = re.compile(
+            r"(?<!\w)(?:" + "|".join(_whole_fragment(name) for name in ordered) + r")(?!\w)"
+        )
+        out = [_swap_places(page, pattern, places) for page in out]
     recorded = known_name and _swap_names(known_name, everywhere, other)
     return Twin(pages=out, swaps=swaps, name=recorded)
 
 
-def _swap_places(page: str, places: Sequence[tuple[re.Pattern[str], str]]) -> str:
+def _swap_places(page: str, pattern: re.Pattern[str], places: dict[str, str]) -> str:
     lines = page.split("\n")
     for index, line in enumerate(lines):
-        if _ORGANISATION.search(line):
+        matched = _LINE.match(line)
+        if (matched is not None and _KIND[matched.group(2).casefold()] == "hometown") or (
+            _ORGANISATION.search(line)
+        ):
             continue
-        for pattern, value in places:
-            line = pattern.sub(value, line)
-        lines[index] = line
+        lines[index] = pattern.sub(lambda m: places[" ".join(m.group(0).split())], line)
     return "\n".join(lines)
 
 
