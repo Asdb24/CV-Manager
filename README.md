@@ -39,14 +39,14 @@ CV Manager xử lý theo cách sau:
 - Mỗi vị trí có một bộ tiêu chí với trọng số cộng lại đúng 100, mô tả cho từng mức 1–5 và có thể
   đặt tiêu chí bắt buộc. Bộ tiêu chí phải được duyệt trước khi dùng, và mỗi hồ sơ gắn cố định với
   phiên bản bộ tiêu chí lúc tạo.
-- Mỗi mức điểm phải dựa trên dữ kiện đã duyệt trích từ CV, có số trang. Thiếu căn cứ thì để "Chưa
+- Mỗi mức điểm phải dựa trên thông tin đã duyệt trong CV, có số trang. Thiếu bằng chứng thì để "Chưa
   rõ", và "Chưa rõ" không bao giờ tính là 0.
 - AI chạy trên máy và chỉ đề xuất. Đề xuất được lưu riêng, không tự thành điểm. Nhân viên xác nhận
   hoặc sửa từng mức; mức nào khác đề xuất đều vào lịch sử, kèm lý do nếu nhân viên nhập.
 - Tổng điểm và khuyến nghị (Tuyển / Xem xét / Loại) do API tính bằng phân số chính xác, làm
   tròn một lần.
 - Ứng dụng báo trang có thể bị giấu chữ, dòng giống lệnh gửi cho AI và kỹ năng bị nhồi. Có chế độ
-  chấm ẩn danh và chức năng kiểm tra công bằng.
+  ẩn tên khi chấm và chức năng kiểm tra công bằng.
 
 ## Tính năng
 
@@ -116,7 +116,7 @@ rõ (k/n tiêu chí) — chưa đủ"; mặc định cần ít nhất 2 tiêu ch
 - Gợi ý "Nên đọc kỹ CV" báo trang mà bộ đọc bỏ qua vì không chắc chữ hiển thị bình thường, dòng
   có nội dung giống lệnh gửi cho AI, và kỹ năng bị nhồi. Đây là quy tắc cố định, không dùng AI, và
   không ảnh hưởng điểm.
-- Chấm ẩn danh: bật công tắc thì tên ứng viên được thay bằng bí danh, ô CV hiện đúng phần chữ AI
+- Ẩn tên khi chấm: bật thì tên ứng viên được thay bằng bí danh, ô CV hiện đúng phần chữ AI
   đọc (đã ẩn tên và các dòng thông tin cá nhân có nhãn).
 - Kiểm tra công bằng: tạo một bản CV sinh đôi, giống hệt bản gốc trừ tên, giới tính, tuổi, ngày
   sinh, quê quán, so phần chữ AI đọc của hai bản và có thể cho AI chấm cả hai để đặt mức cạnh nhau. Chỉ lưu số
