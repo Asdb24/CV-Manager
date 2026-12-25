@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconBan, IconCheck, IconPencil } from "@tabler/icons-react";
-import type { MemorySessionState } from "@cv/api-client/session";
 import { cn } from "@cv/ui/lib/utils";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
@@ -21,8 +20,13 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@cv/ui/components/ui/tooltip";
-import type { FactView, PdfTarget } from "../../documents/client";
-import { DECISION, months, usePdfFacts } from "../../documents/facts";
+import type { FactView } from "../../documents/client";
+import {
+  confirmAllLabel,
+  DECISION,
+  months,
+  type PdfFactsState,
+} from "../../documents/facts";
 import { focusLost, neighbourAfterRemoval } from "../../focus";
 import { formatTimestamp } from "../../format";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
@@ -32,50 +36,55 @@ import { FACT_VALUE_MAX_CHARS, factActionLabel, kindLabel } from "./draft";
 type Decision = "confirmed" | "corrected" | "rejected";
 
 const ACTIONS: { decision: Decision; label: string; icon: ReactNode }[] = [
-  { decision: "confirmed", label: "Xác nhận", icon: <IconCheck /> },
-  { decision: "corrected", label: "Sửa", icon: <IconPencil /> },
-  { decision: "rejected", label: "Loại", icon: <IconBan /> },
+  {
+    decision: "confirmed",
+    label: "Đúng",
+    icon: <IconCheck aria-hidden="true" />,
+  },
+  {
+    decision: "corrected",
+    label: "Sửa",
+    icon: <IconPencil aria-hidden="true" />,
+  },
+  {
+    decision: "rejected",
+    label: "Bỏ",
+    icon: <IconBan aria-hidden="true" />,
+  },
 ];
 
 const ALL_KINDS = "all";
 
 function stateLead(fact: FactView): string {
   const latest = fact.history[0];
-  if (!latest) return "Chưa duyệt";
+  if (!latest) return "Chưa xem";
   return `${DECISION[latest.decision] ?? latest.decision}${
     latest.value ? `: ${latest.value}` : ""
   } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · `;
 }
 
 /**
- * The CV's extracted facts, one line each, beside the CV they come from. Staff confirm,
- * correct or reject each one, or confirm every fact not reviewed yet in one click.
+ * The CV's extracted items, one line each, beside the CV they come from. Staff confirm,
+ * correct or reject each one, or confirm every unreviewed item in one click.
  */
 export function FactsTab({
-  session,
-  target,
-  documentId,
+  facts,
   canWrite,
   goTo,
-  onChanged,
   headingLevel,
 }: {
-  session: MemorySessionState;
-  target: PdfTarget;
-  documentId: string;
+  facts: PdfFactsState;
   canWrite: boolean;
-  /** Opens the cited page; `quote` is the fact's text in the CV. */
+  /** Opens the cited page; `quote` is the item's text in the CV. */
   goTo: (page: number, quote?: string) => void;
-  onChanged: () => void;
   headingLevel: HeadingLevel;
 }) {
   const blindOn = useBlindScoring();
   const redact = useRedact();
-  const facts = usePdfFacts({ session, target, documentId, onChanged });
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [kind, setKind] = useState(ALL_KINDS);
   const { list, busy, draft } = facts;
-  // Focus is kept on this tab while facts are reviewed: a decision button stays focusable
+  // Focus is kept on this tab while items are reviewed: a decision button stays focusable
   // while it saves, the correction form takes focus and gives it back to its "Sửa", and a
   // line the filter takes away hands focus to the line after it.
   const lines = useRef(new Map<number, HTMLLIElement>());
@@ -91,7 +100,6 @@ export function FactsTab({
       return;
     }
     if (draft?.item === wanted.item) {
-      // A correction that was not saved: back to its value.
       valueInput.current?.focus();
       return;
     }
@@ -109,15 +117,28 @@ export function FactsTab({
       level={headingLevel}
       className="pdf-facts-title m-0 text-base font-bold text-foreground"
     >
-      Dữ kiện trong CV
+      Thông tin trong CV
     </LevelHeading>
   );
+
+  if (facts.reading)
+    return (
+      <aside
+        className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
+        aria-label="Thông tin trong CV"
+      >
+        {heading}
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          Đang đọc CV…
+        </p>
+      </aside>
+    );
 
   if (facts.missing)
     return (
       <aside
         className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
-        aria-label="Dữ kiện trích xuất"
+        aria-label="Thông tin trong CV"
       >
         {heading}
         <p className="m-0 text-sm text-muted-foreground">
@@ -149,28 +170,30 @@ export function FactsTab({
     return (
       <aside
         className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
-        aria-label="Dữ kiện trích xuất"
+        aria-label="Thông tin trong CV"
       >
         {heading}
         <p role="status" className="m-0 text-sm text-muted-foreground">
-          {facts.message || "Đang đọc dữ kiện…"}
+          {facts.message || "Đang đọc thông tin trong CV…"}
         </p>
       </aside>
     );
 
-  const reviewed = list.facts.filter((f) => f.history.length > 0).length;
-  const open = list.facts.filter((f) => f.history.length === 0);
+  const open = facts.unreviewed;
+  const reviewed = list.facts.length - open.length;
   const kinds = Array.from(new Set(list.facts.map((f) => f.assertion.kind)));
+  const activeKind =
+    kind === ALL_KINDS || kinds.includes(kind) ? kind : ALL_KINDS;
   const shown = list.facts.filter(
     (fact) =>
       (!onlyOpen || fact.history.length === 0) &&
-      (kind === ALL_KINDS || fact.assertion.kind === kind),
+      (activeKind === ALL_KINDS || fact.assertion.kind === activeKind),
   );
 
   return (
     <aside
       className="pdf-facts grid min-w-0 grid-cols-1! gap-2.5"
-      aria-label="Dữ kiện trích xuất"
+      aria-label="Thông tin trong CV"
     >
       {heading}
       <p
@@ -179,15 +202,16 @@ export function FactsTab({
         className="pdf-facts-progress m-0 text-[0.8125rem] text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
-        Đã duyệt {reviewed}/{list.facts.length} dữ kiện. Thông tin liên hệ và
-        thông tin riêng tư không hiện ở đây và không được dùng để chấm.
+        Đây là những gì máy đọc được từ CV. Bạn chỉ cần xem máy đọc có đúng CV
+        không. Đã xem {reviewed}/{list.facts.length}. Thông tin liên hệ và thông
+        tin riêng tư không hiện ở đây và không được dùng để chấm.
       </p>
       {list.facts.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
             size="sm"
-            aria-label="Lọc theo trạng thái duyệt"
+            aria-label="Lọc theo trạng thái xem"
             value={onlyOpen ? "open" : "all"}
             onValueChange={(value) => {
               if (value) setOnlyOpen(value === "open");
@@ -195,15 +219,15 @@ export function FactsTab({
           >
             <ToggleGroupItem value="all">Tất cả</ToggleGroupItem>
             <ToggleGroupItem value="open">
-              Chưa duyệt ({open.length})
+              Chưa xem ({open.length})
             </ToggleGroupItem>
           </ToggleGroup>
           {kinds.length > 1 && (
-            <Select value={kind} onValueChange={setKind}>
+            <Select value={activeKind} onValueChange={setKind}>
               <SelectTrigger
                 size="sm"
                 className="w-auto min-w-[9rem]"
-                aria-label="Loại dữ kiện"
+                aria-label="Loại thông tin"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -222,16 +246,12 @@ export function FactsTab({
               size="sm"
               disabled={busy}
               onClick={() => {
-                // This button is disabled, then gone once nothing is left to confirm: focus
-                // waits on the count it changes.
                 settle.current = null;
                 progressLine.current?.focus();
-                void facts.confirmAll(open);
+                void facts.confirmAll([...facts.unreviewed]);
               }}
             >
-              {busy
-                ? "Đang xác nhận…"
-                : `Xác nhận tất cả ${String(open.length)} dữ kiện chưa duyệt`}
+              {confirmAllLabel(facts)}
             </Button>
           )}
         </div>
@@ -253,15 +273,15 @@ export function FactsTab({
       )}
       {list.facts.length > 0 && shown.length === 0 && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Không có dữ kiện khớp bộ lọc.
+          Không có thông tin khớp bộ lọc.
         </p>
       )}
       <ol className="m-0 grid min-w-0 list-none grid-cols-1 border-t border-border p-0">
         {shown.map((fact) => {
           const latest = fact.history[0];
           const a = fact.assertion;
-          // A correction starts from the fact's own words, and saving it with the hidden name
-          // replaced would lose them: such a fact is corrected with blind scoring off.
+          // A correction starts from the item's own words, and saving it with the hidden name
+          // replaced would lose them: such an item is corrected with blind scoring off.
           const current = latest?.value ?? a.quote;
           const namesCandidate =
             blindOn &&
@@ -269,7 +289,6 @@ export function FactsTab({
           const editing = draft?.item === fact.item && !namesCandidate;
           const lead = redact(stateLead(fact));
           const kindText = kindLabel(a.kind);
-          // The line that takes focus if this one leaves the filtered list.
           const next = () =>
             neighbourAfterRemoval(
               shown.map((item) => item.item),
@@ -311,69 +330,62 @@ export function FactsTab({
                   <span className="ms-auto flex flex-none gap-1">
                     {ACTIONS.map(({ decision, label, icon }) => {
                       const chosen = latest?.decision === decision;
-                      // The current decision stays visibly selected and, except a
-                      // correction whose value can still be edited, is done. Unavailable
-                      // is aria-disabled, not disabled: the button pressed keeps focus.
                       const unavailable =
                         busy ||
                         (decision === "corrected" ? namesCandidate : chosen);
-                      return (
-                        <Tooltip key={decision}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              size="icon-xs"
-                              variant="outline"
-                              aria-label={factActionLabel(
-                                label,
-                                kindText,
-                                redact(a.alias ?? a.quote),
-                              )}
-                              aria-pressed={chosen}
-                              // Still hoverable, so the tooltip can name the decision.
-                              className={cn(
-                                "aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed",
-                                chosen &&
-                                  "pdf-fact-chosen border-primary bg-accent font-semibold text-foreground aria-disabled:opacity-100",
-                              )}
-                              aria-disabled={unavailable || undefined}
-                              ref={
-                                decision === "corrected"
-                                  ? (button) => {
-                                      if (button)
-                                        editButtons.current.set(
-                                          fact.item,
-                                          button,
-                                        );
-                                      else
-                                        editButtons.current.delete(fact.item);
-                                    }
-                                  : undefined
-                              }
-                              onClick={() => {
-                                if (unavailable) return;
-                                settle.current = {
-                                  item: fact.item,
-                                  next: next(),
-                                };
-                                // Confirming or rejecting saves at once; only a correction
-                                // needs the corrected value first.
-                                if (decision !== "corrected")
-                                  void facts.submit(fact, decision);
-                                else facts.startCorrection(fact);
-                              }}
-                            >
-                              {icon}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent data-cv-screen="">
-                            {decision === "corrected" && namesCandidate
-                              ? "Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"
-                              : chosen
-                                ? (DECISION[decision] ?? label)
-                                : label}
-                          </TooltipContent>
-                        </Tooltip>
+                      const button = (
+                        <Button
+                          key={decision}
+                          size="xs"
+                          variant="outline"
+                          aria-label={factActionLabel(
+                            label,
+                            kindText,
+                            redact(a.alias ?? a.quote),
+                          )}
+                          aria-pressed={chosen}
+                          className={cn(
+                            "aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed",
+                            chosen &&
+                              "pdf-fact-chosen border-primary bg-accent font-semibold text-foreground aria-disabled:opacity-100",
+                          )}
+                          aria-disabled={unavailable || undefined}
+                          ref={
+                            decision === "corrected"
+                              ? (el) => {
+                                  if (el)
+                                    editButtons.current.set(fact.item, el);
+                                  else editButtons.current.delete(fact.item);
+                                }
+                              : undefined
+                          }
+                          onClick={() => {
+                            if (unavailable) return;
+                            settle.current = {
+                              item: fact.item,
+                              next: next(),
+                            };
+                            if (decision !== "corrected")
+                              void facts.submit(fact, decision);
+                            else facts.startCorrection(fact);
+                          }}
+                        >
+                          {icon}
+                          {label}
+                        </Button>
                       );
+                      if (decision === "corrected" && namesCandidate) {
+                        return (
+                          <Tooltip key={decision}>
+                            <TooltipTrigger asChild>{button}</TooltipTrigger>
+                            <TooltipContent data-cv-screen="">
+                              Thông tin này có tên ứng viên: tắt chấm ẩn danh để
+                              sửa
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      }
+                      return button;
                     })}
                   </span>
                 )}
@@ -411,7 +423,6 @@ export function FactsTab({
                     Giá trị đúng
                     <Input
                       ref={valueInput}
-                      // The form replaces the buttons that opened it: its field takes focus.
                       autoFocus
                       value={facts.value}
                       maxLength={FACT_VALUE_MAX_CHARS}

@@ -103,7 +103,7 @@ export function FactChips({
       {chosen.length > 0 && (
         <ul
           className="m-0 contents list-none p-0"
-          aria-label={`Căn cứ của ${title}`}
+          aria-label={`Bằng chứng của ${title}`}
         >
           {chosen.map((fact) => {
             const text = redact(factText(fact));
@@ -147,7 +147,7 @@ export function FactChips({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Bỏ căn cứ: ${text}`}
+                    aria-label={`Bỏ bằng chứng: ${text}`}
                     disabled={disabled}
                     onClick={() => {
                       focusAfter.current = {
@@ -185,35 +185,37 @@ export function FactChips({
               disabled={disabled}
               aria-label={
                 chosen.length > 0
-                  ? `Thêm căn cứ — Chọn dữ kiện làm căn cứ cho ${title}`
-                  : `Chọn dữ kiện làm căn cứ cho ${title}`
+                  ? `Thêm bằng chứng cho ${title}`
+                  : `Chọn bằng chứng trong CV cho ${title}`
               }
             >
               <IconPlus aria-hidden="true" />
-              {chosen.length > 0 ? "Thêm căn cứ" : "Chọn dữ kiện làm căn cứ"}
+              {chosen.length > 0
+                ? "Thêm bằng chứng"
+                : "Chọn bằng chứng trong CV"}
             </Button>
           </PopoverTrigger>
           <PopoverContent
             data-cv-screen=""
-            aria-label={`Dữ kiện làm căn cứ cho ${title}`}
+            aria-label={`Bằng chứng trong CV cho ${title}`}
           >
             <div className="flex gap-1.5">
               <label className="sr-only" htmlFor={searchId}>
-                Tìm dữ kiện
+                Tìm thông tin trong CV
               </label>
               <Input
                 id={searchId}
                 type="search"
                 className="min-w-0 flex-auto"
                 value={query}
-                placeholder="Tìm dữ kiện"
+                placeholder="Tìm thông tin trong CV"
                 onChange={(event) => {
                   setQuery(event.target.value);
                 }}
               />
               {kinds.length > 1 && (
                 <Select value={kind} onValueChange={setKind}>
-                  <SelectTrigger aria-label="Loại dữ kiện">
+                  <SelectTrigger aria-label="Loại thông tin">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent data-cv-screen="" position="popper">
@@ -229,13 +231,13 @@ export function FactChips({
             </div>
             {atLimit && (
               <p role="status" className="m-0 text-xs font-medium text-warning">
-                Đã chọn tối đa {EVIDENCE_PER_CRITERION_MAX} căn cứ cho tiêu chí
-                này. Bỏ bớt để chọn dữ kiện khác.
+                Đã chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng cho tiêu
+                chí này. Bỏ bớt để chọn mục khác.
               </p>
             )}
             {!atLimit && context.facts.length > EVIDENCE_PER_CRITERION_MAX && (
               <p className="m-0 text-xs text-muted-foreground tabular-nums">
-                Đã chọn {cited.length}/{EVIDENCE_PER_CRITERION_MAX} căn cứ.
+                Đã chọn {cited.length}/{EVIDENCE_PER_CRITERION_MAX} bằng chứng.
               </p>
             )}
             {shown.length > 0 ? (
@@ -268,7 +270,7 @@ export function FactChips({
               </ul>
             ) : (
               <p className="m-0 text-muted-foreground">
-                Không có dữ kiện khớp bộ lọc.
+                Không có thông tin khớp bộ lọc.
               </p>
             )}
           </PopoverContent>

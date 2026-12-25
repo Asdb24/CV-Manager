@@ -24,16 +24,15 @@ const { useAssessmentDraft } = loadTsxModule(
 const { useAiProposal } = loadTsxModule(
   "apps/desktop/src/applications/review/use-ai-proposal.ts",
 );
-const { useShownFacts } = loadTsxModule(
-  "apps/desktop/src/applications/review/use-shown-facts.ts",
-);
 const { useCompanyWorkspace } = loadTsxModule(
   "apps/desktop/src/companies/use-workspace.ts",
 );
 const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
 );
-const { PdfFacts } = loadTsxModule("apps/desktop/src/documents/facts.tsx");
+const { PdfFacts, usePdfFacts } = loadTsxModule(
+  "apps/desktop/src/documents/facts.tsx",
+);
 const { RubricAssistant } = loadTsxModule(
   "apps/desktop/src/positions/rubric-assistant.tsx",
 );
@@ -322,48 +321,93 @@ test("useAiProposal prevents double-submit, resets idempotency key on app switch
   view.unmount();
 });
 
-test("useShownFacts ignores late-resolving aborted response from an earlier version", async () => {
+test("usePdfFacts hides stale document data on documentId switch and aborts old requests on switch or unmount", async () => {
   const pending = [];
   const session = makeSessionDouble("Facts", {
     GET: (_path, options) =>
       new Promise((resolve) => {
-        pending.push({ signal: options?.signal, resolve });
+        pending.push({
+          docId: options?.params?.path?.document_id,
+          signal: options?.signal,
+          resolve,
+        });
       }),
     POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
   });
   const target = { candidate_id: "cand-1", revision: 1 };
 
-  let shown = null;
-  function Harness({ version }) {
-    shown = useShownFacts(session, target, "doc-1", version);
-    return h("div", null, shown === null ? "null" : String(shown));
+  let latest = null;
+  function Harness({ documentId }) {
+    latest = usePdfFacts({ session, target, documentId });
+    return h(
+      "div",
+      null,
+      latest.count === null ? "null" : String(latest.count),
+    );
   }
 
-  const view = mount(Harness, { version: 1 });
+  const view = mount(Harness, { documentId: "doc-1" });
   await view.flush();
   const req1 = pending.shift();
+  assert.equal(req1.docId, "doc-1");
 
-  // Version bumps while req1 is still pending.
-  view.rerender({ version: 2 });
+  // Switching documentId while req1 is still pending aborts req1 and clears any count/list.
+  view.rerender({ documentId: "doc-2" });
   await view.flush();
   const req2 = pending.shift();
   assert.equal(req1.signal.aborted, true);
+  assert.equal(req2.docId, "doc-2");
+  assert.equal(latest.list, null);
+  assert.equal(latest.count, null);
 
-  // Newer response resolves with 5 facts first.
-  req2.resolve({
-    response: { ok: true, status: 200 },
-    data: { facts: Array.from({ length: 5 }, (_, i) => ({ item: i })) },
-  });
-  await view.waitFor(() => shown === 5);
-
-  // Stale aborted req1 resolves late with 1 fact -> MUST be ignored.
+  // Stale aborted req1 resolves late with doc-1 facts -> MUST NOT appear for doc-2.
   req1.resolve({
     response: { ok: true, status: 200 },
-    data: { facts: [{ item: 0 }] },
+    data: {
+      document_id: "doc-1",
+      version_number: 1,
+      facts: [
+        {
+          item: 1,
+          assertion: { kind: "skill", quote: "Cũ", locator: { page: 1 } },
+          history: [],
+        },
+      ],
+    },
   });
+  await new Promise((r) => setTimeout(r, 0));
   await view.flush();
-  assert.equal(shown, 5);
+  assert.equal(latest.list, null);
+  assert.equal(latest.count, null);
+
+  // Active req2 resolves -> doc-2 facts appear.
+  req2.resolve({
+    response: { ok: true, status: 200 },
+    data: {
+      document_id: "doc-2",
+      version_number: 2,
+      facts: [1, 2, 3].map((item) => ({
+        item,
+        assertion: {
+          kind: "skill",
+          quote: `Mới ${String(item)}`,
+          locator: { page: 1 },
+        },
+        history: [],
+      })),
+    },
+  });
+  await view.waitFor(() => latest.count === 3);
+  assert.equal(latest.list?.document_id, "doc-2");
+
+  // Switching to doc-3 then unmounting aborts req3.
+  view.rerender({ documentId: "doc-3" });
+  await view.flush();
+  const req3 = pending.shift();
+  assert.equal(req3.docId, "doc-3");
+  assert.equal(req3.signal.aborted, false);
   view.unmount();
+  assert.equal(req3.signal.aborted, true);
 });
 
 test("ScreeningBoardPage clears stale source board when switching from rescore run to normal run and ignores aborted source rejections", async () => {
@@ -617,10 +661,10 @@ test("PdfFacts finishes confirmAll and submit notifications after unmount withou
     response: { ok: true, status: 200 },
     data: factList([1, 2, 3]),
   });
-  await view.waitFor(() => view.text().includes("Xác nhận tất cả"));
+  await view.waitFor(() => view.text().includes("Xác nhận máy đọc đúng"));
 
   const confirmAllBtn = view.find(
-    (n) => n.type === "button" && n.text().includes("Xác nhận tất cả"),
+    (n) => n.type === "button" && n.text().includes("Xác nhận máy đọc đúng"),
   );
   assert.ok(confirmAllBtn);
   confirmAllBtn.props.onClick();
@@ -680,14 +724,14 @@ test("PdfFacts finishes confirmAll and submit notifications after unmount withou
       singleView.find(
         (n) =>
           n.type === "button" &&
-          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+          String(n.props["aria-label"] ?? "").startsWith("Đúng:"),
       ),
     );
     singleView
       .find(
         (n) =>
           n.type === "button" &&
-          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+          String(n.props["aria-label"] ?? "").startsWith("Đúng:"),
       )
       .props.onClick();
     await singleView.waitFor(() => pendingPosts.length === startPosts + 1);
@@ -777,17 +821,9 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
   view2.unmount();
 });
 
-test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across applicationId switch", async () => {
-  const pdfRequests = [];
+test("useAiProposal resets proposal, job, and notices across applicationId switch", async () => {
   const session = makeSessionDouble("AiSwitch", {
-    GET: (path, options) => {
-      if (path.includes("/applications/")) {
-        return new Promise((resolve) => {
-          pdfRequests.push({ signal: options?.signal, resolve });
-        });
-      }
-      return Promise.resolve({ response: { ok: true, status: 200 }, data: {} });
-    },
+    GET: async () => ({ response: { ok: true, status: 200 }, data: {} }),
     POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
   });
 
@@ -797,7 +833,7 @@ test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across
     job_id: "job-1",
     created_at: "2026-10-20T09:00:00Z",
     source: {
-      state: "ready",
+      state: "unavailable",
       document_id: "doc-1",
       version_number: 1,
     },
@@ -807,7 +843,9 @@ test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across
   };
 
   const repository = {
-    requestAi: async () => job1,
+    requestAi: async () => {
+      throw new Error("network down");
+    },
     latestAi: async (applicationId) =>
       applicationId === "app-1"
         ? { job: job1, proposal: prop1, busy: null }
@@ -842,26 +880,20 @@ test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across
   const view = mount(Harness, { appId: "app-1", ctx: ctx1 });
   await view.waitFor(() => latest.proposal?.id === "prop-1");
 
-  // Start opening a quote PDF (in flight) -> opening becomes true.
+  // Populate both quotes.notice (unavailable CV source) and run notice (failed start).
   latest.quotes.open(1, "trích dẫn");
-  await view.waitFor(() => latest.quotes.opening === true);
-  assert.equal(pdfRequests.length, 1);
+  await latest.run();
+  await view.flush();
+  assert.ok(latest.quotes.notice);
+  assert.ok(latest.notice);
 
-  // Switch to app-2 mid-flight -> PDF request aborts, openingPdf resets to false (not stuck),
-  // and app-1's proposal/job/viewer/notices are all cleared.
+  // Switch to app-2 -> app-1's proposal, job, and notices are all cleared.
   view.rerender({ appId: "app-2", ctx: ctx2 });
   await view.flush();
-  assert.equal(pdfRequests[0].signal.aborted, true);
-  assert.equal(latest.quotes.opening, false);
-  assert.equal(latest.quotes.viewer, null);
   assert.equal(latest.proposal, null);
   assert.equal(latest.job, null);
-
-  // Resolving aborted PDF lookup late must keep opening=false and viewer=null.
-  pdfRequests[0].resolve({ response: { ok: false, status: 500 }, data: null });
-  await view.flush();
-  assert.equal(latest.quotes.opening, false);
-  assert.equal(latest.quotes.viewer, null);
+  assert.equal(latest.quotes.notice, null);
+  assert.equal(latest.notice, null);
   view.unmount();
 });
 

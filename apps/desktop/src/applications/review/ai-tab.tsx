@@ -22,6 +22,7 @@ import { LOCAL_AI_UNAVAILABLE_REASONS } from "../../local-ai-reasons";
 import type { QuoteViewer } from "./quote-pdf";
 import type { AiProposalState } from "./use-ai-proposal";
 import { useRedact } from "./blind-pane";
+import { FairnessCheckButton } from "./fairness-dialog";
 
 const PROBABILITY_LEVELS = ["1", "2", "3", "4", "5"] as const;
 
@@ -60,7 +61,7 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_JOB_WITHDRAWN:
     "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
   AI_CV_TEXT_MISSING:
-    "AI chưa có chữ của CV để đọc: CV chưa được đọc, hoặc không trang nào đọc được. Nếu chưa đọc, bấm “Đọc CV” ở mục “Dữ kiện trong CV” rồi bấm “Chạy lại”. Nếu đã đọc mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
+    "AI chưa có chữ của CV để đọc: CV chưa được đọc, hoặc không trang nào đọc được. Nếu chưa đọc, bấm “Đọc CV” ở mục “Thông tin trong CV” rồi bấm “Chạy lại”. Nếu đã đọc mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:
     "Không kiểm chứng được phần chữ đã đọc từ CV; hãy chấm tay.",
   AI_INPUT_INVALID: "Bộ tiêu chí hoặc dữ liệu đầu vào không dùng được cho AI.",
@@ -141,16 +142,22 @@ export function AiTab({
   editable,
   reviewFirst,
   headingLevel,
+  session,
+  applicationId,
+  canWrite,
 }: {
   ai: AiProposalState;
   context: AssessmentContext;
   editable: boolean;
   /**
    * The CV has facts to review but none is confirmed yet. Every level needs a reviewed fact
-   * as its basis, so a proposal cannot be used until the facts are reviewed and AI runs again.
+   * as its basis, so a proposal cannot be used until the facts are reviewed.
    */
   reviewFirst: boolean;
   headingLevel: HeadingLevel;
+  session: MemorySessionState;
+  applicationId: string;
+  canWrite: boolean;
 }) {
   const redact = useRedact();
   // Focus goes here when a run is asked for: the button pressed is disabled until it ends.
@@ -162,12 +169,18 @@ export function AiTab({
       : editable && ai.rubricReady
         ? "Đã kiểm tra xong mô hình AI. Bạn có thể chạy đề xuất AI."
         : "Đã kiểm tra xong mô hình AI; AI đã sẵn sàng.";
+  const hasCurrentProposal =
+    proposal !== null && proposal.source.state === "current";
   const runLabel =
-    state === "failed"
-      ? "Chạy lại"
-      : state === "running"
-        ? "AI đang đánh giá…"
-        : "Chạy đề xuất AI";
+    state === "running"
+      ? "AI đang đánh giá…"
+      : state === "failed"
+        ? "Chạy lại"
+        : hasCurrentProposal
+          ? "Cho AI đọc lại"
+          : "Cho AI đọc CV này";
+  const runVariant =
+    state === "failed" || hasCurrentProposal ? "outline" : "default";
   const titles = new Map(context.criteria.map((c) => [c.key, c.title]));
   const sourceNotice = proposal === null ? null : sourceNote(proposal.source);
   const withProbabilities =
@@ -193,7 +206,7 @@ export function AiTab({
         <Button
           type="button"
           size="sm"
-          variant={state === "failed" ? "outline" : "default"}
+          variant={runVariant}
           disabled={ai.runDisabled}
           onClick={() => {
             liveRegion.current?.focus();
@@ -207,9 +220,8 @@ export function AiTab({
 
       {reviewFirst && editable && ai.rubricReady && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="note">
-          {proposal !== null
-            ? "Chưa dùng được đề xuất AI vì CV chưa có dữ kiện nào được duyệt, mà mỗi mức cần ít nhất một dữ kiện làm căn cứ. Duyệt dữ kiện ở mục “Dữ kiện trong CV” trước, rồi chạy lại AI để AI gắn căn cứ cho từng mức."
-            : "Nên duyệt dữ kiện ở mục “Dữ kiện trong CV” trước khi chạy AI. Mỗi mức cần ít nhất một dữ kiện đã duyệt làm căn cứ, nên đề xuất chạy khi chưa duyệt sẽ không dùng được."}
+          Xác nhận thông tin máy đọc từ CV ở tab Chấm điểm trước, rồi bấm “Dùng
+          tất cả đề xuất”.
         </p>
       )}
 
@@ -382,12 +394,11 @@ export function AiTab({
             </AccordionItem>
             {withProbabilities.length > 0 && (
               <AccordionItem value="probabilities">
-                <AccordionTrigger>
-                  Phân bố xác suất các mức 1–5
-                </AccordionTrigger>
+                <AccordionTrigger>Chi tiết kỹ thuật</AccordionTrigger>
                 <AccordionContent className="grid gap-2">
                   <p className="m-0 text-[0.8125rem] text-muted-foreground">
-                    Dấu ✓ đánh dấu mức AI chọn cho từng tiêu chí.
+                    Phân bố xác suất các mức 1–5. Dấu ✓ đánh dấu mức AI chọn cho
+                    từng tiêu chí.
                   </p>
                   <div
                     className="max-w-full overflow-x-auto focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -467,6 +478,17 @@ export function AiTab({
           </Accordion>
         </div>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <p className="m-0 text-[0.8125rem] text-muted-foreground">
+          Kiểm tra xem AI có đọc khác đi khi đổi thông tin cá nhân không.
+        </p>
+        <FairnessCheckButton
+          session={session}
+          applicationId={applicationId}
+          canWrite={canWrite}
+        />
+      </div>
     </section>
   );
 }
@@ -501,26 +523,6 @@ function QuotePdfAside({
       documentId={documentId}
       canWrite={canWrite}
       goTo={goTo}
-    />
-  );
-}
-
-/** Without the CV beside the panel, a quote opens the upload the AI read in a dialog. */
-export function AiQuoteViewer({
-  ai,
-  session,
-  canWrite,
-}: {
-  ai: AiProposalState;
-  session: MemorySessionState;
-  canWrite: boolean;
-}) {
-  return (
-    <QuotePdfDialog
-      viewer={ai.quotes.viewer}
-      close={ai.quotes.close}
-      session={session}
-      canWrite={canWrite}
     />
   );
 }

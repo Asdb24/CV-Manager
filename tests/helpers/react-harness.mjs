@@ -58,6 +58,9 @@ class HostNode {
   closest() {
     return null;
   }
+  matches(selector) {
+    return selector === ":disabled" ? Boolean(this.props?.disabled) : false;
+  }
   scrollTo() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
@@ -367,6 +370,12 @@ const SelectContext = createContext({
   onValueChange: undefined,
   disabled: false,
 });
+const ToggleGroupContext = createContext({
+  type: "single",
+  value: undefined,
+  onValueChange: undefined,
+  disabled: false,
+});
 
 function createRadixMock() {
   return {
@@ -516,6 +525,68 @@ function createRadixMock() {
       ScrollDownButton: ({ children, ...rest }) =>
         jsx("div", { ...rest, children }),
       Separator: ({ ...rest }) => jsx("div", { role: "separator", ...rest }),
+    },
+    ToggleGroup: {
+      Root: ({
+        children,
+        type = "single",
+        value,
+        onValueChange,
+        disabled,
+        ...rest
+      }) =>
+        jsx(ToggleGroupContext.Provider, {
+          value: { type, value, onValueChange, disabled: Boolean(disabled) },
+          children: jsx("div", { role: "group", ...rest, children }),
+        }),
+      Item: function ToggleGroupItem({
+        children,
+        value,
+        disabled,
+        asChild,
+        ...rest
+      }) {
+        const ctx = useContext(ToggleGroupContext);
+        const isDisabled = Boolean(disabled || ctx.disabled);
+        const active =
+          ctx.type === "multiple"
+            ? Array.isArray(ctx.value) && ctx.value.includes(value)
+            : ctx.value === value;
+        const handleClick = (event) => {
+          rest.onClick?.(event);
+          if (isDisabled) return;
+          if (ctx.type === "multiple") {
+            const list = Array.isArray(ctx.value) ? ctx.value : [];
+            const nextValue = active
+              ? list.filter((item) => item !== value)
+              : [...list, value];
+            ctx.onValueChange?.(nextValue);
+          } else {
+            ctx.onValueChange?.(active ? "" : value);
+          }
+        };
+        const itemProps = {
+          ...(ctx.type === "single"
+            ? { role: "radio", "aria-checked": active }
+            : { "aria-pressed": active }),
+          "data-state": active ? "on" : "off",
+          disabled: isDisabled,
+          ...rest,
+          onClick: handleClick,
+        };
+        if (asChild && isValidElement(children)) {
+          return jsx(
+            children.type,
+            mergeSlotProps(itemProps, children.props),
+            children.key,
+          );
+        }
+        return jsx("button", {
+          type: "button",
+          ...itemProps,
+          children,
+        });
+      },
     },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {

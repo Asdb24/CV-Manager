@@ -1,7 +1,7 @@
 import type { Application } from "@cv/api-client/application";
+import type { StaffAccess } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconArrowLeft } from "@tabler/icons-react";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../../candidates/client";
 import { BLIND_NOTE, blindAlias } from "../blind";
@@ -10,18 +10,17 @@ import { IntegrityBadge } from "../integrity-badge";
 import { useSavedAssessmentPrint } from "../print-sheet";
 import type { TimelineReport } from "../timeline";
 import { BlindToggle } from "./blind-pane";
-import { FairnessCheckButton } from "./fairness-dialog";
 import { InterviewKitButton } from "./interview-kit-print";
 import { ReportPrintButton } from "./report-print";
+import { StageControl } from "./stage-control";
 
 export type ReviewHeaderTarget = {
-  application: Pick<
-    Application,
-    "id" | "position_title" | "company_name" | "stage_label"
-  >;
-  candidate: Pick<Candidate, "id" | "display_name">;
-  canWriteBase: boolean;
+  application: Application;
+  candidate: Candidate;
+  access: StaffAccess;
 };
+
+const noop = () => undefined;
 
 function ReviewPrintGroup({
   session,
@@ -77,8 +76,8 @@ function ReviewPrintGroup({
 }
 
 /**
- * Top bar of the application review screen: title, stage, blind toggle, CV check badge,
- * fairness check, print report and the back link.
+ * Top bar of the application review screen: title, stage control, blind toggle, CV check
+ * badge, print actions and the back link.
  */
 export function ReviewHeader({
   session,
@@ -90,6 +89,8 @@ export function ReviewHeader({
   integrityReport,
   reportsLoading = false,
   onOpenIntegrity,
+  onMoved,
+  onAccessLost,
 }: {
   session: MemorySessionState;
   loaded: ReviewHeaderTarget | null;
@@ -100,6 +101,8 @@ export function ReviewHeader({
   integrityReport: IntegrityReport | null;
   reportsLoading?: boolean;
   onOpenIntegrity: () => void;
+  onMoved?: ((application: Application) => void) | undefined;
+  onAccessLost?: (() => void) | undefined;
 }) {
   const backHref = candidateId
     ? `#candidates/${encodeURIComponent(candidateId)}`
@@ -122,9 +125,15 @@ export function ReviewHeader({
             Đánh giá hồ sơ
           </h1>
           {loaded && (
-            <Badge variant="secondary" className="whitespace-nowrap">
-              {loaded.application.stage_label}
-            </Badge>
+            <StageControl
+              session={session}
+              application={loaded.application}
+              candidate={loaded.candidate}
+              access={loaded.access}
+              blocked={blocked}
+              onMoved={onMoved ?? noop}
+              onAccessLost={onAccessLost}
+            />
           )}
         </div>
         {loaded && displayName !== null && (
@@ -133,8 +142,7 @@ export function ReviewHeader({
               {displayName}
             </strong>{" "}
             · {loaded.application.position_title} ·{" "}
-            {loaded.application.company_name} · Giai đoạn:{" "}
-            {loaded.application.stage_label}
+            {loaded.application.company_name}
           </p>
         )}
         {blindOn && (
@@ -154,13 +162,6 @@ export function ReviewHeader({
           />
         )}
         <BlindToggle />
-        {loaded && (
-          <FairnessCheckButton
-            session={session}
-            applicationId={loaded.application.id}
-            canWrite={!blocked && loaded.canWriteBase}
-          />
-        )}
         {loaded && displayName !== null && (
           <ReviewPrintGroup
             session={session}

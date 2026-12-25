@@ -164,7 +164,7 @@ function ReportSheet({ report }: { report: AssessmentReport }) {
             <th scope="col">Tiêu chí</th>
             <th scope="col">Trọng số</th>
             <th scope="col">Mức</th>
-            <th scope="col">Căn cứ trong CV</th>
+            <th scope="col">Bằng chứng trong CV</th>
           </tr>
         </thead>
         <tbody>

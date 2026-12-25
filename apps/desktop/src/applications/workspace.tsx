@@ -5,7 +5,6 @@ import {
   applicationFailure,
   type Application,
   type ApplicationHistory,
-  type ApplicationMove,
   type ApplicationPage,
 } from "@cv/api-client/application";
 import {
@@ -13,20 +12,17 @@ import {
   staffAuthorityKey,
   type StaffAccess,
 } from "@cv/api-client/company";
-import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
 import { CandidateReadSlot } from "../candidates/lifecycle";
-import { useUnsavedDraft } from "../unsaved-guard";
-import {
-  applicationCommands,
-  currentApplicationCommand,
-  type ApplicationCommand,
-} from "./commands";
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
+import {
+  useApplicationCommand,
+  type ApplicationRequest,
+} from "./use-application-command";
 import {
   ApplicationDetailSection,
   ApplicationsTable,
@@ -47,7 +43,6 @@ export function ApplicationsWorkspace({
   blocked: boolean;
   onOpenCandidate: (id: string) => void;
 }) {
-  const unsaved = useUnsavedDraft();
   const authority = staffAuthorityKey(session);
   const canRead =
     !blocked &&
@@ -71,33 +66,19 @@ export function ApplicationsWorkspace({
   const [loadingList, setLoadingList] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
-  const [failure, setFailure] = useState<ApplicationRequestError | null>(null);
+  const [readFailure, setReadFailure] =
+    useState<ApplicationRequestError | null>(null);
   const [success, setSuccess] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [command, setCommand] = useState<ApplicationCommand | null>(() =>
-    currentApplicationCommand(session, candidate),
-  );
-  const [working, setWorking] = useState(false);
   const listReads = useRef(new CandidateReadSlot()).current;
   const detailReads = useRef(new CandidateReadSlot()).current;
   const historyReads = useRef(new CandidateReadSlot()).current;
   const listOperation = useRef<object | null>(null);
   const historyOperation = useRef<object | null>(null);
-  const watched = useRef<ApplicationCommand | null>(null);
   const alive = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
-  const current = useRef({
-    authority,
-    canRead,
-    canWrite,
-    selected,
-    candidate,
-  });
-  current.current = { authority, canRead, canWrite, selected, candidate };
-
-  function currentView() {
-    return current.current;
-  }
+  const current = useRef({ selected });
+  current.current = { selected };
 
   function clearProtectedViews() {
     listReads.clear();
@@ -113,11 +94,47 @@ export function ApplicationsWorkspace({
   function reportFailure(error: unknown) {
     if (!alive.current) return;
     const observed = applicationFailure(error);
-    setFailure(observed);
+    setReadFailure(observed);
     if (observed.status === 401 || observed.status === 403) {
       clearProtectedViews();
     }
   }
+
+  const cmd = useApplicationCommand({
+    session,
+    repository,
+    candidate,
+    canRead,
+    canWrite,
+    selection: selected,
+    onDone: (operation, result) => {
+      if (!alive.current) return;
+      setEditor(null);
+      setReadFailure(null);
+      setSuccess(
+        operation.kind === "create"
+          ? `Đã đưa vào vị trí ${result.application.position_title}. Bấm Chấm điểm để bắt đầu.`
+          : `Đã chuyển sang giai đoạn ${result.application.stage_label}.`,
+      );
+      if (
+        operation.kind === "create" &&
+        current.current.selected === operation.selectionAtStart
+      )
+        setSelected(result.application.id);
+      // Reload the currently selected record; a late result never replaces it.
+      setRefresh((value) => value + 1);
+    },
+    onFailed: (error) => {
+      if (!alive.current) return;
+      setSuccess("");
+      if (error.status === 401 || error.status === 403) {
+        clearProtectedViews();
+      }
+    },
+  });
+
+  const { command, working } = cmd;
+  const activeFailure = cmd.failure ?? readFailure;
 
   useEffect(() => {
     alive.current = true;
@@ -170,7 +187,7 @@ export function ApplicationsWorkspace({
 
   useEffect(() => {
     setPage(null);
-    setFailure(null);
+    setReadFailure(null);
     if (!canRead) {
       clearProtectedViews();
       return;
@@ -225,171 +242,27 @@ export function ApplicationsWorkspace({
     };
   }, [canRead, repository, candidate.id, selected, refresh]);
 
-  async function observe(operation: ApplicationCommand) {
-    const started = currentView();
-    if (
-      watched.current === operation ||
-      !session.isCurrent(operation.ticket) ||
-      !started.canWrite ||
-      operation.authority !== started.authority ||
-      operation.candidateId !== started.candidate.id ||
-      operation.scopeId !== started.candidate.scope_id ||
-      operation.privacyEpoch !== started.candidate.privacy_epoch
-    )
-      return;
-    watched.current = operation;
-    setWorking(true);
-    setFailure(null);
+  function begin(request: ApplicationRequest) {
+    if (!page) return;
+    if (!cmd.begin(request)) return;
+    setReadFailure(null);
+    cmd.clearFailure();
     setSuccess("");
-    if (operation.completion === null) {
-      operation.active = true;
-      const signal = new AbortController().signal;
-      const request =
-        operation.kind === "create"
-          ? repository.create(operation.body, operation.key, signal)
-          : repository.move(
-              operation.id,
-              operation.body,
-              operation.key,
-              signal,
-            );
-      operation.completion = request
-        .then(
-          (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ ok: false as const, error }),
-        )
-        .finally(() => {
-          operation.active = false;
-        });
-    }
-    const result = await operation.completion;
-    const finished = currentView();
-    const stillWatching = watched.current === operation;
-    if (stillWatching) watched.current = null;
-    if (
-      !alive.current ||
-      applicationCommands.current(session) !== operation ||
-      !session.isCurrent(operation.ticket) ||
-      !finished.canRead ||
-      !finished.canWrite ||
-      finished.authority !== operation.authority ||
-      finished.candidate.id !== operation.candidateId ||
-      finished.candidate.scope_id !== operation.scopeId ||
-      finished.candidate.privacy_epoch !== operation.privacyEpoch
-    ) {
-      if (alive.current && stillWatching) setWorking(false);
-      return;
-    }
-    setWorking(false);
-    if (result.ok) {
-      applicationCommands.complete(session, operation.candidateId, operation);
-      setCommand(null);
-      setEditor(null);
-      setFailure(null);
-      setSuccess("Đã xác nhận thao tác ứng tuyển.");
-      if (
-        operation.kind === "create" &&
-        current.current.selected === operation.selectionAtStart
-      )
-        setSelected(result.value.application.id);
-      // Reload the currently selected record; a late result never replaces it.
-      setRefresh((value) => value + 1);
-      return;
-    }
-    const error = applicationFailure(result.error);
-    if (outcomeUnknown(error.status)) {
-      operation.completion = null;
-      setCommand(operation);
-      setFailure(error);
-    } else {
-      applicationCommands.complete(session, operation.candidateId, operation);
-      setCommand(null);
-      reportFailure(error);
-    }
-  }
-
-  useEffect(() => {
-    const previous = currentApplicationCommand(session, candidate);
-    setCommand(previous);
-    if (
-      canRead &&
-      canWrite &&
-      previous?.candidateId === candidate.id &&
-      previous.completion
-    ) {
-      if (watched.current === previous) setWorking(true);
-      else void observe(previous);
-      return;
-    }
-    setWorking(false);
-  }, [
-    session,
-    authority,
-    canRead,
-    canWrite,
-    candidate.id,
-    candidate.scope_id,
-    candidate.privacy_epoch,
-    candidate.consent_status,
-  ]);
-
-  function begin(
-    request:
-      | { kind: "create"; positionId: string }
-      | { kind: "move"; base: Application; body: ApplicationMove },
-  ) {
-    if (
-      !canWrite ||
-      !authority ||
-      !page ||
-      currentApplicationCommand(session, candidate)
-    )
-      return;
-    const common = {
-      key: crypto.randomUUID(),
-      authority,
-      ticket: session.ticket(),
-      candidateId: candidate.id,
-      scopeId: candidate.scope_id,
-      privacyEpoch: candidate.privacy_epoch,
-      selectionAtStart: selected,
-      active: false,
-      completion: null,
-    };
-    const operation: ApplicationCommand =
-      request.kind === "create"
-        ? {
-            ...common,
-            kind: "create",
-            body: {
-              candidate_id: candidate.id,
-              position_id: request.positionId,
-            },
-          }
-        : {
-            ...common,
-            kind: "move",
-            id: request.base.id,
-            base: request.base,
-            body: request.body,
-          };
-    if (!applicationCommands.begin(session, candidate.id, operation)) return;
-    setCommand(operation);
-    void observe(operation);
   }
 
   function retry() {
-    const previous = currentApplicationCommand(session, candidate);
-    if (!previous) return;
-    setCommand(previous);
-    if (previous.candidateId !== candidate.id) {
-      onOpenCandidate(previous.candidateId);
+    const outcome = cmd.retry();
+    if (outcome === "other-candidate" && cmd.command) {
+      onOpenCandidate(cmd.command.candidateId);
       return;
     }
-    void observe(previous);
+    if (outcome === "sent") {
+      setReadFailure(null);
+      setSuccess("");
+    }
   }
 
-  function performSelect(id: string) {
+  function select(id: string) {
     const unchangedSelection = current.current.selected === id;
     current.current.selected = id;
     detailReads.clear();
@@ -398,19 +271,21 @@ export function ApplicationsWorkspace({
     setHistory(null);
     setSelected(id);
     if (unchangedSelection) setRefresh((value) => value + 1);
-    setFailure(null);
+    setReadFailure(null);
+    cmd.clearFailure();
     setSuccess("");
   }
 
-  function select(id: string) {
-    unsaved.confirmLeave(() => {
-      performSelect(id);
-    });
+  function openMove(base: Application) {
+    setReadFailure(null);
+    cmd.clearFailure();
+    setEditor({ kind: "move", base });
   }
 
   function reload() {
     setEditor(null);
-    setFailure(null);
+    setReadFailure(null);
+    cmd.clearFailure();
     setSuccess("");
     setRefresh((value) => value + 1);
   }
@@ -462,7 +337,7 @@ export function ApplicationsWorkspace({
         aria-label="Ứng tuyển của ứng viên"
       >
         <h3 className="mt-0 mb-2 text-lg font-semibold leading-[1.4] text-foreground [overflow-wrap:anywhere]">
-          Ứng tuyển
+          Vị trí đang ứng tuyển
         </h3>
         <p role="status">
           {candidate.archived_at
@@ -473,6 +348,7 @@ export function ApplicationsWorkspace({
     );
 
   const sameCandidate = command?.candidateId === candidate.id;
+  const canMoveFromTable = canWrite && !command && !working && !!page;
 
   return (
     <section
@@ -488,11 +364,8 @@ export function ApplicationsWorkspace({
             tabIndex={-1}
             className="mt-0 mb-1 text-lg font-semibold leading-[1.4] text-foreground"
           >
-            Ứng tuyển
+            Vị trí đang ứng tuyển
           </h3>
-          <p className="m-0 text-muted-foreground">
-            Mỗi vị trí có giai đoạn và lịch sử riêng.
-          </p>
         </div>
         <div className="flex flex-wrap items-start justify-start gap-2">
           <Button
@@ -500,9 +373,7 @@ export function ApplicationsWorkspace({
             variant="outline"
             size="sm"
             disabled={working || loadingList}
-            onClick={() => {
-              unsaved.confirmLeave(reload);
-            }}
+            onClick={reload}
           >
             <IconRefresh className="size-4" aria-hidden="true" />
             Tải lại ứng tuyển
@@ -514,22 +385,23 @@ export function ApplicationsWorkspace({
               !canWrite || !canChoosePosition || !page || !!command || working
             }
             onClick={() => {
-              setFailure(null);
+              setReadFailure(null);
+              cmd.clearFailure();
               setEditor({ kind: "create" });
             }}
           >
             <IconPlus className="size-4" aria-hidden="true" />
-            Tạo hồ sơ ứng tuyển
+            Đưa vào vị trí tuyển dụng
           </Button>
         </div>
       </header>
       {success && <p role="status">{success}</p>}
-      {failure && !editor && (
+      {activeFailure && !editor && (
         <p
           role="alert"
           className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2.5 text-[0.8125rem] font-medium text-destructive-soft-fg"
         >
-          {failure.record.message}
+          {activeFailure.record.message}
         </p>
       )}
       {command && (
@@ -556,13 +428,18 @@ export function ApplicationsWorkspace({
       )}
       {loadingList && <p role="status">Đang tải hồ sơ ứng tuyển…</p>}
       {page && !page.items.length && (
-        <p role="status">Chưa có hồ sơ ứng tuyển cho ứng viên này.</p>
+        <p role="status">
+          Ứng viên chưa được đưa vào vị trí nào nên chưa chấm điểm được.
+        </p>
       )}
       {!!page?.items.length && (
         <ApplicationsTable
           items={page.items}
           selected={selected}
           onSelect={select}
+          onMove={openMove}
+          canWrite={canMoveFromTable}
+          role={access.identity.role}
         />
       )}
       {page?.next_after && (
@@ -580,7 +457,6 @@ export function ApplicationsWorkspace({
       {loadingDetail && <p role="status">Đang đọc chi tiết ứng tuyển…</p>}
       {detail && (
         <ApplicationDetailSection
-          session={session}
           detail={detail}
           history={history}
           role={access.identity.role}
@@ -589,10 +465,7 @@ export function ApplicationsWorkspace({
           working={working}
           hasPage={!!page}
           loadingHistory={loadingHistory}
-          onMove={(base) => {
-            setFailure(null);
-            setEditor({ kind: "move", base });
-          }}
+          onMove={openMove}
           onMoreHistory={() => {
             void moreHistory();
           }}
@@ -604,7 +477,7 @@ export function ApplicationsWorkspace({
           repository={repository}
           pending={working}
           locked={!!command}
-          error={failure}
+          error={activeFailure}
           onClose={() => {
             if (!working) setEditor(null);
           }}
@@ -624,7 +497,7 @@ export function ApplicationsWorkspace({
           role={access.identity.role}
           pending={working}
           locked={!!command}
-          error={failure}
+          error={activeFailure}
           onClose={() => {
             if (!working) setEditor(null);
           }}

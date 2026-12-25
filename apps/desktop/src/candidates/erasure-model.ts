@@ -16,7 +16,7 @@ export type ErasureReceipt = components["schemas"]["ErasureReceipt"];
 export const ERASE_CONFIRMATION = "XÓA";
 
 export const ERASE_WARNING =
-  "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.";
+  "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, thông tin trong CV, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.";
 
 export function multiEraseWarning(count: number): string {
   return `Xóa vĩnh viễn mọi dữ liệu của ${String(count)} người dưới đây ở mọi công ty: thông tin liên hệ, tệp CV, hồ sơ ứng tuyển, điểm và kết quả AI. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.`;
