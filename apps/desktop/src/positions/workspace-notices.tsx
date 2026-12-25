@@ -204,14 +204,12 @@ export function PositionConflictNotice({
   restoreConflict,
   busy,
   loading,
-  reapplyBlocked,
   onRefresh,
   onReapply,
 }: {
   restoreConflict: boolean;
   busy: boolean;
   loading: boolean;
-  reapplyBlocked: boolean;
   onRefresh: () => void;
   onReapply: () => void;
 }) {
@@ -234,7 +232,7 @@ export function PositionConflictNotice({
         <Button
           type="button"
           variant="default"
-          disabled={busy || loading || reapplyBlocked}
+          disabled={busy || loading}
           onClick={onReapply}
         >
           Áp dụng lại

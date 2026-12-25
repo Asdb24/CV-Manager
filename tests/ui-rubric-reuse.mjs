@@ -28,7 +28,7 @@ const { MemorySessionState } = loadTsxModule(
 const { staffAuthorityKey } = loadTsxModule(
   "packages/api-client/src/company.ts",
 );
-const { reusedKeys } = loadTsxModule(
+const { reusedKeys, withCriterionKeys } = loadTsxModule(
   "apps/desktop/src/positions/criterion-key.ts",
 );
 const { DEFAULT_ENGINE, DEFAULT_POLICY } = loadTsxModule(
@@ -1242,14 +1242,14 @@ test("a copied rubric becomes an unsaved draft of this position", async () => {
       criteria: [makeCriterion({ key: "python_backend", weight: "100" })],
     }),
   });
-  const copiedFromOther = makeRubric({
-    id: "r-other",
+  const copiedFromSameCompany = makeRubric({
+    id: "r-same",
     position_id: "pos-other",
     version: 3,
     definition: makeDefinition(),
   });
-  const from = {
-    companyName: "Công ty B (mẫu)",
+  const sameFrom = {
+    companyName: null,
     positionTitle: "Kế toán (mẫu)",
     version: 3,
   };
@@ -1272,7 +1272,8 @@ test("a copied rubric becomes an unsaved draft of this position", async () => {
 
   const view = mount(Probe, {});
   try {
-    assert.equal(latest.reuseRubric(copiedFromOther, from), true);
+    // Reusing within the same company preserves keys (with collision suffix against history).
+    assert.equal(latest.reuseRubric(copiedFromSameCompany, sameFrom), true);
     await view.flush();
 
     assert.equal(latest.definition.jd_id, "jd-new");
@@ -1284,8 +1285,8 @@ test("a copied rubric becomes an unsaved draft of this position", async () => {
     assert.equal(latest.aiDraft, null);
     assert.equal(latest.dirty, true);
     assert.equal(latest.rubricDirty, true);
-    assert.deepEqual(latest.reused, from);
-    assert.deepEqual(store.get(scopeKey).reused, from);
+    assert.deepEqual(latest.reused, sameFrom);
+    assert.deepEqual(store.get(scopeKey).reused, sameFrom);
 
     // Existing overwrite guard in replaceRubric protects the unsaved copied draft.
     const prevConfirm = globalThis.window.confirm;
@@ -1296,15 +1297,34 @@ test("a copied rubric becomes an unsaved draft of this position", async () => {
     };
     try {
       assert.equal(
-        latest.reuseRubric(existing, { ...from, version: 9 }),
+        latest.reuseRubric(existing, { ...sameFrom, version: 9 }),
         false,
       );
       await view.flush();
       assert.equal(confirmCalls, 1);
-      assert.deepEqual(latest.reused, from);
+      assert.deepEqual(latest.reused, sameFrom);
     } finally {
       if (prevConfirm === undefined) delete globalThis.window.confirm;
       else globalThis.window.confirm = prevConfirm;
+    }
+
+    // Reusing from another company clears every criterion key so keys regenerate from edited titles.
+    const otherFrom = {
+      companyName: "Công ty B (mẫu)",
+      positionTitle: "Kế toán (mẫu)",
+      version: 3,
+    };
+    const prevConfirm2 = globalThis.window.confirm;
+    globalThis.window.confirm = () => true;
+    try {
+      assert.equal(latest.reuseRubric(copiedFromSameCompany, otherFrom), true);
+      await view.flush();
+      assert.equal(latest.definition.criteria[0].key, "");
+      assert.equal(latest.definition.criteria[1].key, "");
+      assert.deepEqual(latest.reused, otherFrom);
+    } finally {
+      if (prevConfirm2 === undefined) delete globalThis.window.confirm;
+      else globalThis.window.confirm = prevConfirm2;
     }
   } finally {
     view.unmount();
@@ -1692,7 +1712,6 @@ test("applying a reused rubric in RubricTab focuses the in-form notice and folds
       jds: [],
       sources: [makeSource("src-1", "approved")],
       rubrics: [],
-      rubricAfter: null,
       bounds: SAMPLE_BOUNDS,
       disabled: false,
       conflict: false,
@@ -1712,7 +1731,6 @@ test("applying a reused rubric in RubricTab focuses the in-form notice and folds
       onToggleReviewed: noop,
       onSaveRubric: noop,
       onUseRubric: draft.useRubric,
-      onMoreRubrics: noop,
     });
   }
 
@@ -1875,88 +1893,6 @@ test("Lỗi 19: dialog names the selected company even when off page one and kee
     assert.ok(view.text().includes("Vị trí: Kế toán (mẫu) — Công ty B (mẫu)"));
   } finally {
     globalThis.setTimeout = origSetTimeout;
-    view.unmount();
-  }
-});
-
-test("Lỗi 20: incomplete rubric history shows visible prompt with button calling onMoreRubrics and links aria-describedby", async () => {
-  const openPos = makePosition({ id: "pos-hist", company_id: "comp-1" });
-  const { session } = makeFakeSession(async () => ({
-    response: { ok: true, status: 200 },
-    data: {
-      items: [],
-      next_after: null,
-      constraints: { search_characters: 100 },
-    },
-  }));
-  let moreCalls = 0;
-  const view = mount(RubricTab, {
-    session,
-    companyId: "comp-1",
-    position: openPos,
-    canWrite: true,
-    archived: false,
-    currentJdId: openPos.current_jd_id,
-    jds: [],
-    sources: [makeSource("src-1", "approved")],
-    rubrics: [],
-    rubricAfter: 20,
-    bounds: SAMPLE_BOUNDS,
-    disabled: false,
-    conflict: false,
-    rubricEditor: false,
-    rubricFormSerial: 0,
-    rubricDirty: false,
-    aiDraft: null,
-    reused: null,
-    definition: blankDefinition(openPos.current_jd_id, "Bộ tiêu chí"),
-    cutoffs: null,
-    copiedFromJd: null,
-    report: null,
-    reviewed: [],
-    onStartBlank: noop,
-    onApplyAiDraft: () => true,
-    onReuseRubric: noop,
-    onDefinitionChange: noop,
-    onCutoffsChange: noop,
-    onToggleReviewed: noop,
-    onSaveRubric: noop,
-    onUseRubric: noop,
-    onMoreRubrics: () => {
-      moreCalls += 1;
-    },
-  });
-  try {
-    const prompt = view.find(
-      (n) =>
-        n.type === "p" &&
-        n.text() === "Cần tải hết lịch sử bộ tiêu chí trước khi soạn.",
-    );
-    assert.ok(prompt && prompt.props.id);
-
-    for (const label of [
-      "Tự soạn, không dùng AI",
-      "Dùng lại bộ tiêu chí của vị trí khác",
-      "Để AI soạn",
-    ]) {
-      const btn = view.find(
-        (n) => n.type === "button" && n.text().includes(label),
-      );
-      assert.ok(btn, `expected button ${label}`);
-      assert.equal(btn.props.disabled, true);
-      assert.ok(
-        String(btn.props["aria-describedby"] ?? "").includes(prompt.props.id),
-        `${label} must reference incomplete-history prompt via aria-describedby`,
-      );
-    }
-
-    const moreBtn = view.find(
-      (n) => n.type === "button" && n.text() === "Thêm lịch sử bộ tiêu chí",
-    );
-    assert.ok(moreBtn);
-    moreBtn.props.onClick();
-    assert.equal(moreCalls, 1);
-  } finally {
     view.unmount();
   }
 });
@@ -2295,4 +2231,459 @@ test("Lỗi 23 (3): remounting usePositionDraft with stored snapshot restores re
   } finally {
     view2.unmount();
   }
+});
+
+test("vitri-3: reusedDefinition clears keys only when copying from another company, and withCriterionKeys regenerates from the edited title", () => {
+  const source = makeDefinition({
+    criteria: [
+      makeCriterion({
+        key: "quy_trinh_ngan_hang_an_binh",
+        title: "Quy trình Ngân hàng An Bình",
+        weight: "100",
+      }),
+    ],
+  });
+  const targetBase = {
+    positionTitle: "Chuyên viên vận hành",
+    jdId: "jd-dong-a",
+    sources: [makeSource("src-dong-a", "approved")],
+    rubrics: [],
+  };
+
+  const otherCompanyCopy = reusedDefinition(source, {
+    ...targetBase,
+    otherCompany: true,
+  });
+  assert.equal(otherCompanyCopy.criteria[0].key, "");
+
+  const renamed = {
+    ...otherCompanyCopy,
+    criteria: [
+      {
+        ...otherCompanyCopy.criteria[0],
+        title: "Quy trình Ngân hàng Đông Á",
+      },
+    ],
+  };
+  assert.equal(
+    withCriterionKeys(renamed).criteria[0].key,
+    "quy_trinh_ngan_hang_dong_a",
+  );
+
+  const sameCompanyCopy = reusedDefinition(source, {
+    ...targetBase,
+    otherCompany: false,
+  });
+  assert.equal(sameCompanyCopy.criteria[0].key, "quy_trinh_ngan_hang_an_binh");
+});
+
+test("vitri-3: saving a draft before renaming still regenerates keys on approval while keeping approved keys of this position", async (t) => {
+  const hadWindow = "window" in globalThis;
+  if (!hadWindow) {
+    globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  }
+  const { PositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  if (!hadWindow) {
+    delete globalThis.window;
+  }
+
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const session = makeRealSession();
+  const identity = session.identity();
+  const access = {
+    identity,
+    permissions: ["company.read", "position.read", "position.write"],
+    staff_access_version: 1,
+  };
+
+  const compA = makeCompany("comp-a", "Ngân hàng An Bình");
+  const compB = makeCompany("comp-b", "Ngân hàng Đông Á");
+  const jdB = {
+    id: "jd-b",
+    position_id: "pos-b",
+    version: 1,
+    status: "approved",
+    content: "Mô tả công việc Ngân hàng Đông Á.",
+    source: "Nội bộ",
+    reference_date: null,
+    previous_jd_id: null,
+    author_id: "user-1",
+    approved_by: "user-2",
+    created_at: "2026-12-01T09:00:00Z",
+  };
+  const srcB = { ...makeSource("src-b", "approved"), position_id: "pos-b" };
+  const posA = makePosition({
+    id: "pos-a",
+    company_id: "comp-a",
+    title: "Chuyên viên vận hành An Bình",
+    readiness: {
+      ...makePosition().readiness,
+      rubric_id: "rub-a",
+    },
+  });
+  const rubA = makeRubric({
+    id: "rub-a",
+    position_id: "pos-a",
+    version: 1,
+    definition: makeDefinition({
+      title: "Bộ tiêu chí An Bình",
+      criteria: [
+        makeCriterion({
+          key: "quy_trinh_ngan_hang_an_binh",
+          title: "Quy trình Ngân hàng An Bình",
+          weight: "100",
+        }),
+      ],
+    }),
+  });
+
+  let currentPosition = makePosition({
+    id: "pos-b",
+    company_id: "comp-b",
+    title: "Chuyên viên vận hành Đông Á",
+    current_jd_id: "jd-b",
+    revision: 2,
+  });
+  let savedRubrics = [];
+  const postedRubrics = [];
+
+  session.client = () => ({
+    GET: async (apiPath, options = {}) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [compB, compA],
+            next_after: null,
+            constraints: { search_characters: 100 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        const cid = options.params?.path?.company_id;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: cid === "comp-a" ? [posA] : [currentPosition],
+            next_after: null,
+            constraints: {
+              title_characters: 120,
+              search_characters: 120,
+              jd_content_characters: 8000,
+              jd_source_characters: 200,
+              max_page_size: 200,
+              rubric_text_characters: 4000,
+            },
+          },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return { response: { ok: true, status: 200 }, data: currentPosition };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [jdB], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [srcB], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: savedRubrics,
+            next_after_version: null,
+            bounds: SAMPLE_BOUNDS,
+          },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions/{rubric_id}")) {
+        return { response: { ok: true, status: 200 }, data: rubA };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/rubric-definitions")) {
+        postedRubrics.push(structuredClone(options.body));
+        const version = savedRubrics.length + 1;
+        const firstKey = options.body.definition.criteria[0]?.key ?? "";
+        const rubric = makeRubric({
+          id: `rub-b-${String(version)}`,
+          position_id: "pos-b",
+          version,
+          status: options.body.status,
+          previous_id: options.body.previous_id,
+          definition: structuredClone(options.body.definition),
+          quality:
+            options.body.status === "draft"
+              ? {
+                  weight_total: "100",
+                  approval_ready: true,
+                  execution_ready: false,
+                  issues: [
+                    {
+                      id: `warn-${String(version)}`,
+                      severity: "warning",
+                      code: "CHECK_TITLE",
+                      message: "Kiểm tra lại tên tiêu chí.",
+                      criterion_key: firstKey,
+                    },
+                  ],
+                }
+              : {
+                  weight_total: "100",
+                  approval_ready: true,
+                  execution_ready: false,
+                  issues: [],
+                },
+        });
+        savedRubrics = [...savedRubrics, rubric];
+        currentPosition = {
+          ...currentPosition,
+          revision: currentPosition.revision + 1,
+          readiness: {
+            ...currentPosition.readiness,
+            rubric_id:
+              rubric.status === "approved"
+                ? rubric.id
+                : currentPosition.readiness.rubric_id,
+          },
+        };
+        return {
+          response: { ok: true, status: 201 },
+          data: { position_revision: currentPosition.revision, rubric },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(PositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-b",
+    archived: false,
+    openRequest: { companyId: "comp-b", positionId: "pos-b" },
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+        ) !== null && !view.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    // 1. Copy from Ngân hàng An Bình and save draft BEFORE renaming.
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+      )
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Ngân hàng An Bình"));
+
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Ngân hàng An Bình"),
+      )
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Chuyên viên vận hành An Bình"),
+    );
+
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes("Chuyên viên vận hành An Bình"),
+      )
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Quy trình Ngân hàng An Bình"),
+    );
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () => view.find((n) => n.props?.id === REUSED_NOTICE_ID) !== null,
+    );
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã lưu nháp bộ tiêu chí bản 1.") &&
+        view.find(
+          (n) =>
+            n.type === "button" && n.text() === "Soạn bản mới từ bộ tiêu chí 1",
+        ) !== null,
+    );
+    assert.equal(
+      postedRubrics[0].definition.criteria[0].key,
+      "quy_trinh_ngan_hang_an_binh",
+    );
+    assert.ok(view.text().includes("Kết quả kiểm tra"));
+
+    // 2. Rename criterion to Đông Á -> old unapproved key + stale report clear, approval gets clean key.
+    const rowBtn = view.find(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+    );
+    assert.ok(rowBtn);
+    if (rowBtn.props["aria-expanded"] === false) {
+      rowBtn.props.onClick();
+      await view.flush();
+    }
+    const titleInput = view.find(
+      (n) =>
+        n.type === "input" && n.props?.value === "Quy trình Ngân hàng An Bình",
+    );
+    assert.ok(titleInput);
+    titleInput.props.onChange({
+      target: { value: "Quy trình Ngân hàng Đông Á" },
+    });
+    await view.flush();
+    assert.equal(view.text().includes("Kết quả kiểm tra"), false);
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã duyệt bộ tiêu chí bản 2.") &&
+        view.find(
+          (n) =>
+            n.type === "button" && n.text() === "Soạn bản mới từ bộ tiêu chí 2",
+        ) !== null,
+    );
+    assert.equal(
+      postedRubrics[1].definition.criteria[0].key,
+      "quy_trinh_ngan_hang_dong_a",
+    );
+    assert.equal(
+      postedRubrics[1].definition.criteria[0].key.includes("an_binh"),
+      false,
+    );
+
+    // 3. Regression: renaming a criterion whose key belongs to an approved rubric of THIS position keeps its key.
+    const reuseOwnBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text() === "Soạn bản mới từ bộ tiêu chí 2",
+    );
+    assert.ok(reuseOwnBtn);
+    reuseOwnBtn.props.onClick();
+    await view.flush();
+
+    const rowBtn2 = view.find(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "criterion-row",
+    );
+    assert.ok(rowBtn2);
+    if (rowBtn2.props["aria-expanded"] === false) {
+      rowBtn2.props.onClick();
+      await view.flush();
+    }
+    const approvedTitleInput = view.find(
+      (n) =>
+        n.type === "input" && n.props?.value === "Quy trình Ngân hàng Đông Á",
+    );
+    assert.ok(approvedTitleInput);
+    approvedTitleInput.props.onChange({
+      target: { value: "Quy trình vận hành chuẩn hóa" },
+    });
+    await view.flush();
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới")
+      .props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã duyệt bộ tiêu chí bản 3.") &&
+        view.find(
+          (n) =>
+            n.type === "button" && n.text() === "Soạn bản mới từ bộ tiêu chí 3",
+        ) !== null,
+    );
+    assert.equal(
+      postedRubrics[2].definition.criteria[0].key,
+      "quy_trinh_ngan_hang_dong_a",
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("vitri-7: reusedDefinition fills missing policy.precedence while keeping custom intervals", () => {
+  const fourIntervals = [
+    {
+      lower: "1",
+      upper: "2",
+      lower_closed: true,
+      upper_closed: false,
+      recommendation: "loai",
+    },
+    {
+      lower: "2",
+      upper: "2.5",
+      lower_closed: true,
+      upper_closed: false,
+      recommendation: "loai",
+    },
+    {
+      lower: "2.5",
+      upper: "3.75",
+      lower_closed: true,
+      upper_closed: false,
+      recommendation: "xem_xet",
+    },
+    {
+      lower: "3.75",
+      upper: "5",
+      lower_closed: true,
+      upper_closed: true,
+      recommendation: "tot",
+    },
+  ];
+  const source = makeDefinition({
+    policy: {
+      ...DEFAULT_POLICY,
+      precedence: null,
+      intervals: fourIntervals,
+    },
+  });
+  const result = reusedDefinition(source, {
+    positionTitle: "Kỹ sư Backend",
+    jdId: "jd-new",
+    sources: [makeSource("src-1", "approved")],
+    rubrics: [],
+    otherCompany: false,
+  });
+  assert.equal(result.policy?.precedence, DEFAULT_POLICY.precedence);
+  assert.deepEqual(result.policy?.intervals, fourIntervals);
 });

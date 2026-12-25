@@ -48,6 +48,7 @@ const POSITION_CONSTRAINTS: PositionPage["constraints"] = {
   jd_source_characters: 200,
   max_page_size: 100,
   page_size: 20,
+  rubric_text_characters: 4000,
   search_characters: 100,
   title_characters: 200,
   version: "1",

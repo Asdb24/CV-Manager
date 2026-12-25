@@ -286,6 +286,7 @@ export function useQuickPositionDialog({
     titleMaxLength: effectiveConstraints?.title_characters,
     jdContentMaxLength: effectiveConstraints?.jd_content_characters,
     jdSourceMaxLength: effectiveConstraints?.jd_source_characters,
+    jdUsageRightMaxLength: effectiveConstraints?.rubric_text_characters,
   };
 
   function focusErrorTarget(
@@ -657,7 +658,7 @@ export function useQuickPositionDialog({
     },
     onJdUsageRightChange: (value) => {
       setJdUsageRight(value);
-      if (error?.step === "source" && error.field === "jdUsageRight") {
+      if (error?.step === "source") {
         setError(null);
       }
     },

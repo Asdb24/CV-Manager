@@ -6,20 +6,16 @@ import { policySentence } from "./rubric-policy";
 
 export function RubricHistoryDetails({
   rubrics,
-  rubricAfter,
   jds,
   sources,
   disabled,
   onUseRubric,
-  onMore,
 }: {
   rubrics: Rubric[];
-  rubricAfter: number | null;
   jds: JD[];
   sources: JobSource[];
   disabled: boolean;
   onUseRubric: (rubric: Rubric) => void;
-  onMore: () => void;
 }) {
   return (
     <details className="rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
@@ -298,7 +294,7 @@ export function RubricHistoryDetails({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={disabled || rubricAfter !== null}
+                    disabled={disabled}
                     onClick={() => {
                       onUseRubric(rubric);
                     }}
@@ -309,13 +305,6 @@ export function RubricHistoryDetails({
               </article>
             );
           })
-        )}
-        {rubricAfter !== null && (
-          <div>
-            <Button type="button" variant="outline" size="sm" onClick={onMore}>
-              Thêm lịch sử bộ tiêu chí
-            </Button>
-          </div>
         )}
       </div>
     </details>

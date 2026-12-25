@@ -49,6 +49,8 @@ export function quickCreateOutcomeToCreated(
   }
   if (
     outcome.step === "source" &&
+    outcome.status !== 422 &&
+    outcome.field === undefined &&
     outcome.checkpoint.companyId !== null &&
     outcome.checkpoint.positionId !== null &&
     outcome.checkpoint.jdSaved

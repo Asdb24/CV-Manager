@@ -7710,6 +7710,10 @@
             "title": "Page Size",
             "type": "integer"
           },
+          "rubric_text_characters": {
+            "title": "Rubric Text Characters",
+            "type": "integer"
+          },
           "search_characters": {
             "title": "Search Characters",
             "type": "integer"
@@ -7728,6 +7732,7 @@
           "title_characters",
           "jd_content_characters",
           "jd_source_characters",
+          "rubric_text_characters",
           "page_size",
           "max_page_size",
           "search_characters"

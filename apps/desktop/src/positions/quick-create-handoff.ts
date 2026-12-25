@@ -8,10 +8,12 @@ export type PermissionCollection = readonly string[] | ReadonlySet<string>;
  */
 export class QuickCreateApiError extends Error {
   readonly record: { message: string };
+  readonly status?: number | undefined;
 
-  constructor(message: string) {
+  constructor(message: string, status?: number) {
     super(message);
     this.record = { message };
+    this.status = status;
   }
 }
 

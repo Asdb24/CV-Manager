@@ -1,5 +1,10 @@
 import type { Definition } from "@cv/api-client/position";
-import { isExactDecimal, scaledExact, sumExact } from "./exact-decimal";
+import {
+  decimalInput,
+  isExactDecimal,
+  scaledExact,
+  sumExact,
+} from "./exact-decimal";
 
 export type Importance = "very" | "important" | "nice" | "info";
 
@@ -25,7 +30,7 @@ export function weightTotal(
   criteria: readonly Definition["criteria"][number][],
   decimalCharacters: number,
 ): string | null {
-  const weights = criteria.map((criterion) => criterion.weight);
+  const weights = criteria.map((criterion) => decimalInput(criterion.weight));
   if (weights.some((weight) => !isExactDecimal(weight, decimalCharacters))) {
     return null;
   }
@@ -141,9 +146,10 @@ export function importanceOf(weights: readonly string[]): Importance[] | null {
 }
 
 export function suggestedImportance(weights: readonly string[]): Importance[] {
-  const valid = weights.map((weight) =>
-    isExactDecimal(weight, weight.length) ? weight : "0",
-  );
+  const valid = weights.map((weight) => {
+    const normalized = decimalInput(weight);
+    return isExactDecimal(normalized, normalized.length) ? normalized : "0";
+  });
   const { values } = scaledExact(valid);
   const max = values.reduce((a, b) => (b > a ? b : a), 0n);
   if (max === 0n) return weights.map(() => "info");

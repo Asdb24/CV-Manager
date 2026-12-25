@@ -615,7 +615,6 @@ export function RubricReuse({
   position,
   rubricDirty,
   disabled,
-  disabledDescribedBy,
   onReuse,
 }: {
   session: MemorySessionState;
@@ -623,16 +622,11 @@ export function RubricReuse({
   position: Position;
   rubricDirty: boolean;
   disabled: boolean;
-  disabledDescribedBy?: string | undefined;
   onReuse: (rubric: Rubric, from: ReusedRubric) => unknown;
 }) {
   const [open, setOpen] = useState(false);
   const noJd = position.current_jd_id === null;
   const noJdId = useId();
-  const describedBy =
-    [noJd ? noJdId : null, disabledDescribedBy ?? null]
-      .filter((value): value is string => value !== null)
-      .join(" ") || undefined;
 
   return (
     <div className="grid gap-1">
@@ -641,7 +635,7 @@ export function RubricReuse({
           type="button"
           variant="link"
           disabled={disabled || noJd}
-          aria-describedby={describedBy}
+          aria-describedby={noJd ? noJdId : undefined}
           onClick={() => {
             setOpen(true);
           }}

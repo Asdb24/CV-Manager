@@ -17,6 +17,12 @@ export const QUICK_CREATE_SOURCE_INCOMPLETE_TITLE =
 
 export const QUICK_CREATE_SOURCE_ERROR = `${QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}.`;
 
+// resources.rubric_text_characters of the shipped configuration; used before position
+// constraints are loaded so step 4 never fails validation after steps 1–3 succeed.
+export const DEFAULT_RUBRIC_TEXT_CHARACTERS = 4000;
+
+const FORBIDDEN_SOURCE_CHAR = /(?![\n\t])[\p{Cc}\p{Cf}\p{Cs}]/u;
+
 export type QuickCreateStep = "company" | "position" | "jd" | "source";
 
 export type QuickCreateField =
@@ -36,6 +42,7 @@ export type QuickCreateConstraints = {
   titleMaxLength?: number | undefined;
   jdContentMaxLength?: number | undefined;
   jdSourceMaxLength?: number | undefined;
+  jdUsageRightMaxLength?: number | undefined;
 };
 
 export type QuickCreateCheckpoint = {
@@ -139,6 +146,7 @@ export type QuickCreateOutcome =
       step: QuickCreateStep;
       field?: QuickCreateField | undefined;
       message: string;
+      status?: number | undefined;
       /** The created position can no longer take this step: retrying cannot succeed. */
       stale?: boolean | undefined;
       checkpoint: QuickCreateCheckpoint;
@@ -390,6 +398,26 @@ export function validateQuickCreateInput(
         step: "source",
         field: "jdUsageRight",
         message: "Vui lòng nhập quyền sử dụng JD.",
+      };
+    }
+    const usageRightMaxLength =
+      constraints?.jdUsageRightMaxLength !== undefined &&
+      constraints.jdUsageRightMaxLength > 0
+        ? constraints.jdUsageRightMaxLength
+        : DEFAULT_RUBRIC_TEXT_CHARACTERS;
+    if (trimmedUsageRight.length > usageRightMaxLength) {
+      return {
+        step: "source",
+        field: "jdUsageRight",
+        message: `Quyền sử dụng JD tối đa ${String(usageRightMaxLength)} ký tự.`,
+      };
+    }
+    if (FORBIDDEN_SOURCE_CHAR.test(input.jdUsageRight)) {
+      return {
+        step: "source",
+        field: "jdUsageRight",
+        message:
+          "Quyền sử dụng JD chứa ký tự điều khiển hoặc định dạng ẩn không hợp lệ.",
       };
     }
   }

@@ -12,17 +12,13 @@ import { DEFAULT_JD_SOURCE, jdLengthProblem } from "./jd-source";
 export function JdHistoryDetails({
   position,
   jds,
-  jdAfter,
   disabled,
   onUseJd,
-  onMore,
 }: {
   position: Position;
   jds: JD[];
-  jdAfter: number | null;
   disabled: boolean;
   onUseJd: (jd: JD) => void;
-  onMore: () => void;
 }) {
   return (
     <details className="rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4">
@@ -90,13 +86,6 @@ export function JdHistoryDetails({
             </article>
           ))
         )}
-        {jdAfter !== null && (
-          <div>
-            <Button type="button" variant="outline" size="sm" onClick={onMore}>
-              Thêm lịch sử JD
-            </Button>
-          </div>
-        )}
       </div>
     </details>
   );
@@ -115,6 +104,7 @@ export function JdComposerFieldset({
   saveSerial = 0,
   openSerial = 0,
   onUseCurrentJd,
+  onClearJdDraft,
   onJdContentChange,
   onJdSourceChange,
   onReferenceDateChange,
@@ -132,6 +122,7 @@ export function JdComposerFieldset({
   saveSerial?: number | undefined;
   openSerial?: number | undefined;
   onUseCurrentJd?: ((jd: JD) => void) | undefined;
+  onClearJdDraft?: (() => void) | undefined;
   onJdContentChange: (value: string) => void;
   onJdSourceChange: (value: string) => void;
   onReferenceDateChange: (value: string) => void;
@@ -178,6 +169,7 @@ export function JdComposerFieldset({
 
   useEffect(() => {
     if (
+      !open ||
       !currentJdUnapproved ||
       !currentJd ||
       prefilledJdId.current === currentJd.id
@@ -188,7 +180,7 @@ export function JdComposerFieldset({
     if (fieldsEmptyRef.current) {
       onUseCurrentJdRef.current?.(currentJd);
     }
-  }, [currentJdUnapproved, currentJd]);
+  }, [open, currentJdUnapproved, currentJd]);
 
   const fieldset = (
     <fieldset
@@ -309,6 +301,14 @@ export function JdComposerFieldset({
           setOpen(next);
           if (next && currentJd && fieldsEmpty) {
             onUseCurrentJd?.(currentJd);
+          } else if (
+            !next &&
+            currentJd &&
+            jdContent === currentJd.content &&
+            jdSource === (currentJd.source ?? "") &&
+            referenceDate === (currentJd.reference_date ?? "")
+          ) {
+            onClearJdDraft?.();
           }
         }}
         controls={composerId}

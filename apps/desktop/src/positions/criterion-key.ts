@@ -43,6 +43,26 @@ export function reusedKeys(
   return keys.map((key) => (history.has(key) ? uniqueKey(key, used) : key));
 }
 
+/**
+ * Empties the key of each criterion that was renamed, so that the new name makes a new one:
+ * a key made from the old name could carry another client's. Keys in `kept` never change.
+ */
+export function withoutRenamedKeys(
+  previous: Definition["criteria"],
+  next: Definition["criteria"],
+  kept: ReadonlySet<string>,
+): Definition["criteria"] {
+  if (next.length !== previous.length) return next;
+  return next.map((criterion, index) => {
+    const before = previous[index];
+    return before?.key === criterion.key &&
+      before.title !== criterion.title &&
+      !kept.has(criterion.key)
+      ? { ...criterion, key: "" }
+      : criterion;
+  });
+}
+
 /** Fills only empty criterion keys, matching server `criterion_keys` and keeping existing keys. */
 export function withCriterionKeys(
   definition: Definition,

@@ -8,6 +8,7 @@ import { DEFAULT_JD_SOURCE } from "./jd-source";
 import { QuickPositionCompanySection } from "./quick-create-company";
 import { QuickPositionFeedbackNotices } from "./quick-create-notices";
 import type { QuickPositionFormContentProps } from "./quick-create-types";
+import { DEFAULT_RUBRIC_TEXT_CHARACTERS } from "./quick-create-validation";
 
 export function QuickPositionFormContent({
   titleId: titleIdProp,
@@ -148,7 +149,7 @@ export function QuickPositionFormContent({
     companyLocked && !positionLocked && checkpoint.companyId !== null;
   const canOpenCreatedPosition =
     positionLocked &&
-    !jdLocked &&
+    (!jdLocked || !sourceLocked) &&
     checkpoint.companyId !== null &&
     checkpoint.positionId !== null;
 
@@ -365,6 +366,10 @@ export function QuickPositionFormContent({
             disabled={sourceLocked}
             readOnly={pending}
             value={jdUsageRight}
+            maxLength={
+              constraints?.jdUsageRightMaxLength ??
+              DEFAULT_RUBRIC_TEXT_CHARACTERS
+            }
             aria-invalid={jdUsageRightError || undefined}
             aria-describedby={
               jdUsageRightError ? jdUsageRightErrorId : jdUsageRightHintId

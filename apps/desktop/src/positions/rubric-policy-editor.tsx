@@ -15,6 +15,7 @@ import { FoldButton } from "../fold-button";
 import { recommendationLabel } from "../format";
 import { compareExact, decimalInput, isExactDecimal } from "./exact-decimal";
 import {
+  authoredPolicy,
   bandedPolicy,
   cutoffProblem,
   DEFAULT_CUTOFFS,
@@ -331,7 +332,7 @@ export function RubricPolicyEditor({
       onChange(bandedPolicy(normalizedCutoffs, nextValue));
       return;
     }
-    onChange({ ...policy, mandatory_fail: nextValue });
+    onChange(authoredPolicy({ ...policy, mandatory_fail: nextValue }));
   };
 
   const mandatorySelect = (
@@ -505,12 +506,12 @@ export function RubricPolicyEditor({
                   }}
                   onRemove={() => {
                     const nextCount = policy.intervals.length - 1;
-                    const next: Policy = {
+                    const next: Policy = authoredPolicy({
                       ...policy,
                       intervals: policy.intervals.filter(
                         (_, at) => at !== index,
                       ),
-                    };
+                    });
                     if (policyCutoffs(next) !== null) {
                       focusCutoffFold.current = true;
                       focusIntervalIndex.current = null;
@@ -532,10 +533,10 @@ export function RubricPolicyEditor({
               disabled || policy.intervals.length >= bounds.interval_limit
             }
             onAdd={(interval) => {
-              const next: Policy = {
+              const next: Policy = authoredPolicy({
                 ...policy,
                 intervals: [...policy.intervals, interval],
-              };
+              });
               if (policyCutoffs(next) !== null) {
                 focusCutoffFold.current = true;
                 focusIntervalIndex.current = null;

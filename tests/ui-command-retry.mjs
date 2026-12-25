@@ -67,7 +67,7 @@ const { useAssessmentDraft } = loadTsxModule(
 const { usePositionCommandRunner } = loadTsxModule(
   "apps/desktop/src/positions/use-position-command-runner.ts",
 );
-const { RequestFailure } = loadTsxModule(
+const { RequestFailure, read } = loadTsxModule(
   "apps/desktop/src/positions/workspace-store.ts",
 );
 const { useCompanyWorkspace } = loadTsxModule(
@@ -2206,6 +2206,60 @@ test("D5: an uncertain stage move started in StageControl resumes in Application
         wsView?.unmount();
         session.clear();
       }
+    },
+  );
+});
+
+test("positions read() preserves server error codes on RequestFailure", async () => {
+  await assert.rejects(
+    read(
+      Promise.resolve({
+        response: { ok: false, status: 409 },
+        error: {
+          code: "POSITION_ARCHIVED",
+          message: "Vị trí đã lưu trữ.",
+        },
+      }),
+    ),
+    (error) => {
+      assert.ok(error instanceof RequestFailure);
+      assert.equal(error.status, 409);
+      assert.equal(error.code, "POSITION_ARCHIVED");
+      assert.equal(error.message, "Vị trí đã lưu trữ.");
+      return true;
+    },
+  );
+
+  await assert.rejects(
+    read(
+      Promise.resolve({
+        response: { ok: false, status: 409 },
+        error: {
+          code: "POSITION_REVISION_CONFLICT",
+          message: "Vị trí vừa thay đổi.",
+        },
+      }),
+    ),
+    (error) => {
+      assert.ok(error instanceof RequestFailure);
+      assert.equal(error.status, 409);
+      assert.equal(error.code, "POSITION_REVISION_CONFLICT");
+      return true;
+    },
+  );
+
+  await assert.rejects(
+    read(
+      Promise.resolve({
+        response: { ok: false, status: 503 },
+        error: { message: "Tạm lỗi." },
+      }),
+    ),
+    (error) => {
+      assert.ok(error instanceof RequestFailure);
+      assert.equal(error.status, 503);
+      assert.equal(error.code, undefined);
+      return true;
     },
   );
 });

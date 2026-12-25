@@ -632,12 +632,17 @@ def test_literal_search_pagination_and_effective_limits(
         position_search_characters=3,
         jd_content_characters=4,
         jd_source_characters=3,
+        rubric_text_characters=1234,
     )
     with TestClient(
         create_app(type(w.settings).model_validate(raw)), base_url=w.settings.network.api_origin
     ) as client:
         page = client.get(prefix(c), headers=a.headers(), params={}).json()
-        assert page["limit"] == 1 and page["constraints"]["title_characters"] == 3
+        assert (
+            page["limit"] == 1
+            and page["constraints"]["title_characters"] == 3
+            and page["constraints"]["rubric_text_characters"] == 1234
+        )
         assert client.get(prefix(c), headers=a.headers(), params={"limit": 3}).status_code == 422
         assert (
             client.post(prefix(c), headers=a.headers(), json={"title": "four"}).status_code == 422

@@ -65,12 +65,14 @@ const {
   importanceOf,
   sameWeights,
   suggestedImportance,
+  weightTotal,
   weightsByImportance,
 } = await import("../apps/desktop/src/positions/rubric-weights.ts");
 const {
   DEFAULT_CUTOFFS,
   DEFAULT_ENGINE,
   DEFAULT_POLICY,
+  authoredPolicy,
   bandedPolicy,
   cutoffProblem,
   initialCutoffs,
@@ -412,4 +414,72 @@ test("sameWeights checks both length and computed weights", () => {
     sameWeights(["important", "important", "important"], ["50", "50"]),
     false,
   );
+});
+
+test("authoredPolicy fills missing precedence while keeping custom intervals and cut-offs", () => {
+  const fourBandNoPrecedence = {
+    ...DEFAULT_POLICY,
+    precedence: null,
+    intervals: [
+      {
+        lower: "1",
+        upper: "2",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "loai",
+      },
+      {
+        lower: "2",
+        upper: "2.5",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "loai",
+      },
+      {
+        lower: "2.5",
+        upper: "3.75",
+        lower_closed: true,
+        upper_closed: false,
+        recommendation: "xem_xet",
+      },
+      {
+        lower: "3.75",
+        upper: "5",
+        lower_closed: true,
+        upper_closed: true,
+        recommendation: "tot",
+      },
+    ],
+  };
+  const authoredFour = authoredPolicy(fourBandNoPrecedence);
+  assert.equal(authoredFour.precedence, DEFAULT_POLICY.precedence);
+  assert.equal(authoredFour.intervals.length, 4);
+  assert.deepEqual(authoredFour.intervals, fourBandNoPrecedence.intervals);
+  assert.equal(
+    fourBandNoPrecedence.precedence,
+    null,
+    "authoredPolicy must not mutate the source policy",
+  );
+
+  const threeBandNoPrecedence = {
+    ...bandedPolicy({ review: "2", hire: "4" }, "loai"),
+    precedence: null,
+  };
+  assert.equal(policyCutoffs(threeBandNoPrecedence), null);
+  assert.deepEqual(policyCutoffs(authoredPolicy(threeBandNoPrecedence)), {
+    review: "2",
+    hire: "4",
+  });
+  assert.deepEqual(authoredPolicy(null), DEFAULT_POLICY);
+});
+
+test("weightTotal and suggestedImportance normalize decimal commas while isExactDecimal stays strict", () => {
+  assert.equal(
+    weightTotal([{ weight: "30,5" }, { weight: "69.5" }], 12),
+    "100",
+  );
+  assert.equal(weightTotal([{ weight: "30," }, { weight: "70" }], 12), null);
+  assert.deepEqual(suggestedImportance(["30,5", "69.5"]), ["nice", "very"]);
+  assert.equal(isExactDecimal("50 ", 12), false);
+  assert.equal(isExactDecimal("30,5", 12), false);
 });
