@@ -8,26 +8,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
-import {
-  SUPPORT_BODY_MAX_CHARS,
-  applyMessagePageArrival,
-  classifyComposerKeyDown,
-  classifySendError,
-  filterRecruitersForNewChat,
-  formatReferenceDisplay,
-  hasNonContiguousLatestGap,
-  highestSeq,
-  liveAnnouncementForArrival,
-  mergeOlderMessages,
-  nextFocusTargetAfterDelete,
-  reconcileLatestMessages,
-  resolveSendOperation,
-  resolveSupportThreadActivityStatus,
-  scrollTopAfterPrepend,
-  senderDisplayName,
-  shouldAutoScrollOnArrival,
-  validateChatBody,
-} from "../apps/desktop/src/support/model.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -131,6 +111,28 @@ registerHooks({
   },
 });
 
+const {
+  SUPPORT_BODY_MAX_CHARS,
+  applyMessagePageArrival,
+  classifyComposerKeyDown,
+  classifySendError,
+  filterRecruitersForNewChat,
+  formatReferenceDisplay,
+  hasNonContiguousLatestGap,
+  highestSeq,
+  liveAnnouncementForArrival,
+  mergeOlderMessages,
+  nextFocusTargetAfterDelete,
+  reconcileLatestMessages,
+  resolveSendOperation,
+  resolveSupportThreadActivityStatus,
+  scrollTopAfterPrepend,
+  senderDisplayName,
+  shouldAutoScrollOnArrival,
+  validateChatBody,
+} = await import("../apps/desktop/src/support/model.ts");
+const { reviewHash } =
+  await import("../apps/desktop/src/applications/review-route.ts");
 const { SupportWorkspaceView } =
   await import("../apps/desktop/src/support/workspace.tsx");
 const { createSupportController } =
@@ -277,8 +279,21 @@ test("senderDisplayName and formatReferenceDisplay render safe fallbacks without
       state: "visible",
       candidateName: "Tên trên màn hình: null",
       positionTitle: "Kỹ sư QA",
-      href: "#review/app%2F1",
+      href: `#${reviewHash("app/1")}`,
     },
+  );
+  assert.equal(
+    formatReferenceDisplay(
+      {
+        state: "visible",
+        application_id: "app/1",
+        candidate_id: "cand-1",
+        candidate_name: "An",
+        position_title: "Kỹ sư QA",
+      },
+      (reference) => reference.candidate_name ?? "",
+    )?.href,
+    "#review/app%2F1",
   );
 });
 

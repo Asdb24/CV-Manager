@@ -353,7 +353,7 @@ export function CompareTable({
       className="compare-scroll max-w-full overflow-x-auto rounded-[var(--radius-card)] border border-border bg-card shadow-[var(--shadow-xs)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       tabIndex={0}
       role="region"
-      aria-label="Bảng đối chiếu hồ sơ theo tiêu chí, có thể cuộn ngang"
+      aria-label="Bảng so sánh hồ sơ theo tiêu chí, có thể cuộn ngang"
     >
       <table
         className={`w-full ${tableMinWidth} table-fixed border-collapse [&_.fact-chip]:rounded-[var(--radius)] [&_.fact-chip]:pr-2.5 [&_.fact-chip-text]:max-w-full [&_.fact-chip-label]:whitespace-normal [&_.fact-chip-label]:[overflow-wrap:anywhere] [&_tbody_tr:last-child_th]:border-b-0 [&_tbody_tr:last-child_td]:border-b-0`}

@@ -346,15 +346,14 @@ export function useCompanyWorkspace({
         ? "Đã xóa vĩnh viễn công ty."
         : `Đã xóa vĩnh viễn ${String(ids.length)} công ty.`,
     );
-    if (selectedId !== null && ids.includes(selectedId)) {
-      setDeletedId(selectedId);
-      onSelect(null);
-      return;
-    }
     setQuery((previous) => ({
       ...firstPage(previous),
       serial: previous.serial + 1,
     }));
+    if (selectedId !== null && ids.includes(selectedId)) {
+      setDeletedId(selectedId);
+      onSelect(null);
+    }
   }
 
   function open(kind: CompanyEditor["kind"]) {

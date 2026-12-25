@@ -1,5 +1,5 @@
 import {
-  useEffect,
+  useCallback,
   useRef,
   useState,
   type Dispatch,
@@ -17,22 +17,11 @@ const memory = new Map<string, unknown>();
 const subscribedSessions = new WeakSet<MemorySessionState>();
 
 function scopeOf(session: MemorySessionState | undefined): string | null {
-  if (!session) return null;
-  const candidate: Partial<MemorySessionState> = session;
-  if (
-    typeof candidate.identity !== "function" ||
-    typeof candidate.ticket !== "function" ||
-    candidate.context === undefined
-  ) {
-    return null;
-  }
-  return staffAuthorityKey(session);
+  return session ? staffAuthorityKey(session) : null;
 }
 
 function watchSession(session: MemorySessionState): void {
   if (subscribedSessions.has(session)) return;
-  const candidate: Partial<MemorySessionState> = session;
-  if (typeof candidate.subscribe !== "function") return;
   subscribedSessions.add(session);
   session.subscribe(() => {
     if (activeSession === session && scopeOf(session) !== activeScope) {
@@ -89,7 +78,8 @@ export function takeScreen(
 /**
  * State backed by per-account RAM memory. Reads once in `useState`'s initializer so a
  * remounted screen fetches with its remembered filter on the first request, and writes
- * updates in an effect. Without a signed-in authority it behaves like plain `useState`.
+ * only values passed to the setter so defaults are never remembered. Without a signed-in
+ * authority it behaves like plain `useState`.
  */
 export function useScreenMemory<T>(
   session: MemorySessionState | undefined,
@@ -102,17 +92,31 @@ export function useScreenMemory<T>(
     return memory.has(key) ? (memory.get(key) as T) : initial;
   });
   const tracked = useRef({ scope, key });
+  let current = value;
   if (tracked.current.scope !== scope || tracked.current.key !== key) {
     tracked.current = { scope, key };
-    const next =
+    current =
       syncScope(scope, session) && memory.has(key)
         ? (memory.get(key) as T)
         : initial;
-    if (!Object.is(value, next)) setValue(() => next);
+    if (!Object.is(value, current)) setValue(() => current);
   }
-  useEffect(() => {
-    if (!syncScope(scope, session)) return;
-    memory.set(key, value);
-  }, [scope, session, key, value]);
-  return [value, setValue];
+  const latest = useRef(current);
+  latest.current = current;
+  const setRemembered = useCallback<Dispatch<SetStateAction<T>>>(
+    (action) => {
+      const next =
+        typeof action === "function"
+          ? (action as (previous: T) => T)(latest.current)
+          : action;
+      latest.current = next;
+      const currentScope = scopeOf(session);
+      if (syncScope(currentScope, session)) {
+        memory.set(key, next);
+      }
+      setValue(() => next);
+    },
+    [session, key],
+  );
+  return [current, setRemembered];
 }
