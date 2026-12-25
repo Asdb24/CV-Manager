@@ -2748,6 +2748,7 @@ test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, 
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -5609,6 +5610,7 @@ test("the stage changes from the scoring screen", async () => {
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -5885,6 +5887,7 @@ test("without the write permission the stage is only shown", async () => {
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -6005,6 +6008,7 @@ test("facts are confirmed from the scoring tab", async () => {
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -6319,6 +6323,7 @@ test("a stop halfway says how far it got", async () => {
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -6586,6 +6591,7 @@ test("viewing an older CV hides confirm all and opens the newest CV facts", asyn
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }

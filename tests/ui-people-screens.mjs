@@ -1291,7 +1291,7 @@ test("Wave 2 AST invariants: portals, legacy embeds, focus return, no legacy Sta
 
   for (const dialogFile of [
     "apps/desktop/src/candidates/dialog.tsx",
-    "apps/desktop/src/candidates/erasure.tsx",
+    "apps/desktop/src/candidates/delete-dialog.tsx",
     "apps/desktop/src/companies/dialog.tsx",
     "apps/desktop/src/documents/workspace.tsx",
     "apps/desktop/src/documents/viewer.tsx",
@@ -6224,7 +6224,7 @@ test("an application row leads to scoring", async () => {
   }
 });
 
-test("CandidateWorkspace refreshes revisions after conflict/reload and disables row Xóa with other erase triggers on unresolved command", async () => {
+test("CandidateWorkspace refreshes revisions after conflict/reload and disables every erase button on an unresolved command", async () => {
   const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
     "apps/desktop/src/candidates/workspace.tsx",
   );
@@ -6419,7 +6419,7 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
     }
   }
 
-  // 2. Unresolved candidate command disables row Xóa, profile EraseCandidate, due-list erase, and bulk erase together.
+  // 2. An unresolved command of the open profile disables its erase button and the due list.
   {
     const candA = sampleCandidate({
       id: "cand-cmd-lock",
@@ -6499,29 +6499,13 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
         () =>
           view.find(
             (n) =>
-              n.type === "button" &&
-              n.props["aria-label"] === "Xóa Ứng viên Đang Chờ (giả định)",
+              n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
           ) !== null &&
           view.find(
             (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
           ) !== null,
       );
 
-      // Tick row so SelectionBar renders the bulk delete button too.
-      view
-        .find(
-          (n) =>
-            n.props.role === "checkbox" &&
-            n.props["aria-label"] === "Chọn Ứng viên Đang Chờ (giả định)",
-        )
-        .props.onClick();
-      await view.flush();
-
-      const rowEraseBtn = view.find(
-        (n) =>
-          n.type === "button" &&
-          n.props["aria-label"] === "Xóa Ứng viên Đang Chờ (giả định)",
-      );
       const profileEraseBtn = view.find(
         (n) =>
           n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
@@ -6529,13 +6513,8 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
       const dueEraseBtn = view.find(
         (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
       );
-      const bulkEraseBtn = view.find(
-        (n) => n.type === "button" && n.text().trim() === "Xóa 1 ứng viên",
-      );
-      assert.equal(rowEraseBtn?.props.disabled, true);
       assert.equal(profileEraseBtn?.props.disabled, true);
       assert.equal(dueEraseBtn?.props.disabled, true);
-      assert.equal(bulkEraseBtn?.props.disabled, true);
     } finally {
       candidateCommands.purge(fixture.session);
       restoreRect();

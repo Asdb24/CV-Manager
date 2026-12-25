@@ -200,14 +200,18 @@ export function usePdfFacts({
     task: (
       t: PdfTarget,
       id: string,
-      k: string,
+      /** Writes to the CV the task began on; nothing once it has left the screen. */
+      save: (fields: Partial<DocFields>) => void,
       s: AbortSignal,
     ) => Promise<void>,
   ) {
     const s = lifetimeRef.current?.signal;
     if (!s || s.aborted || busyRef.current || !target || !documentId) return;
+    const save = (fields: Partial<DocFields>) => {
+      if (!s.aborted) patch(key, fields);
+    };
     busyRef.current = true;
-    patch(key, {
+    save({
       busy: true,
       message: "",
       doneNotice: "",
@@ -215,30 +219,28 @@ export function usePdfFacts({
       ...init,
     });
     try {
-      await task(target, documentId, key, s);
+      await task(target, documentId, save, s);
     } finally {
-      if (!s.aborted) {
-        busyRef.current = false;
-        patch(key, { busy: false });
-      }
+      if (lifetimeRef.current?.signal === s) busyRef.current = false;
+      save({ busy: false });
     }
   }
 
   const extract = () =>
-    runBusy({}, async (active, docId, k, signal) => {
+    runBusy({}, async (active, docId, save, signal) => {
       try {
         const { state } = await runPdfExtraction(session, active, docId);
         onChanged?.();
         if (signal.aborted) return;
         await load(signal);
-        if (!signal.aborted && (state === "unreadable" || state === "failed"))
-          patch(k, {
+        if (state === "unreadable" || state === "failed")
+          save({
             message:
               state === "unreadable" ? PDF_UNREADABLE_MESSAGE : READ_FAILED_MSG,
           });
       } catch (error) {
         if (!signal.aborted)
-          patch(k, {
+          save({
             message: errText(
               error,
               "Chưa đọc được CV. Kiểm tra kết nối rồi thử lại.",
@@ -252,7 +254,7 @@ export function usePdfFacts({
     decision: FactReviewWrite["decision"],
     typed = { note: "", value: "" },
   ) =>
-    runBusy({}, async (active, docId, k, signal) => {
+    runBusy({}, async (active, docId, save, signal) => {
       const body: FactReviewWrite = {
         expected_revision: fact.history[0]?.revision ?? 0,
         decision,
@@ -273,7 +275,7 @@ export function usePdfFacts({
         onChanged?.();
         if (signal.aborted) return;
         pending.current.settle();
-        patch(k, CLEAR_DRAFT);
+        save(CLEAR_DRAFT);
         await load(signal);
       } catch (error) {
         const code = error instanceof PdfRequestError ? error.code : null;
@@ -282,17 +284,16 @@ export function usePdfFacts({
         if (signal.aborted) return;
         if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
         if (conflict) await load(signal);
-        if (!signal.aborted)
-          patch(k, {
-            message: conflict ? CONFLICT_MSG : errText(error, RETRY_MSG),
-          });
+        save({
+          message: conflict ? CONFLICT_MSG : errText(error, RETRY_MSG),
+        });
       }
     });
 
   const confirmAll = (open: FactView[]) =>
     runBusy(
       { ...CLEAR_DRAFT, progress: { done: 0, total: open.length } },
-      async (active, docId, k, signal) => {
+      async (active, docId, save, signal) => {
         let done = 0;
         let fail: string | null = null;
         try {
@@ -306,16 +307,14 @@ export function usePdfFacts({
               CONFIRM_BODY,
             );
             done += 1;
-            if (!signal.aborted)
-              patch(k, { progress: { done, total: open.length } });
+            save({ progress: { done, total: open.length } });
           }
         } catch (error) {
           fail = errText(error, "Chưa nhận được kết quả.");
         } finally {
           if (!signal.aborted) {
             await load(signal);
-            if (!signal.aborted)
-              patch(k, confirmSummary(done, open.length, fail));
+            save(confirmSummary(done, open.length, fail));
           }
           onChanged?.();
         }
