@@ -22,7 +22,7 @@ const { MemorySessionState } = loadTsxModule(
 const { AllPositionsPage } = loadTsxModule(
   "apps/desktop/src/positions/all-positions.tsx",
 );
-const { IntakePositionDialog, intakeProgressIntervalMs } = loadTsxModule(
+const { IntakePositionDialog } = loadTsxModule(
   "apps/desktop/src/screening/intake-position-dialog.tsx",
 );
 const { CandidateWorkspace } = loadTsxModule(
@@ -1035,12 +1035,7 @@ test("IntakePositionDialog empty and no-ready-positions states show notice and M
   }
 });
 
-test("CandidateWorkspace Nạp CV flow opens picker then IntakeDialog titled Nạp CV · <positionTitle> and respects permissions and clientConfiguration", async () => {
-  assert.equal(
-    intakeProgressIntervalMs(60_000),
-    TEST_CONFIG.company_ui.session_recheck_ms,
-  );
-
+test("CandidateWorkspace Nạp CV flow opens picker then IntakeDialog titled Nạp CV · <positionTitle> and respects permissions", async () => {
   // Part 1: with position.read -> Nạp CV primary button opens picker, then IntakeDialog.
   {
     const metadata = sampleMetadata();

@@ -14,7 +14,6 @@ import {
 } from "@cv/ui/components/ui/dialog";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { clientConfiguration } from "../client-configuration";
 import {
   NO_READY_POSITION_MESSAGE,
   OPEN_POSITIONS_LABEL,
@@ -45,14 +44,6 @@ function toLoadError(error: unknown): LoadError {
     status: 0,
     message: "Chưa tải được danh sách vị trí tuyển dụng. Kiểm tra kết nối.",
   };
-}
-
-export function intakeProgressIntervalMs(fallbackMs?: number): number {
-  try {
-    return clientConfiguration().company_ui.session_recheck_ms;
-  } catch {
-    return fallbackMs ?? 60_000;
-  }
 }
 
 export function IntakePositionDialog({

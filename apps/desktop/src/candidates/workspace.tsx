@@ -4,10 +4,7 @@ import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
 import { SYNTHETIC_ONLY } from "../refresh";
 import { IntakeDialog } from "../screening/intake-dialog";
-import {
-  IntakePositionDialog,
-  intakeProgressIntervalMs,
-} from "../screening/intake-position-dialog";
+import { IntakePositionDialog } from "../screening/intake-position-dialog";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
 import type { CandidateClient } from "./client";
@@ -372,9 +369,9 @@ export function CandidateWorkspace({
           session={session}
           positionId={intake.positionId}
           positionTitle={intake.positionTitle}
-          progressIntervalMs={intakeProgressIntervalMs(
-            access.configuration.company_ui.session_recheck_ms,
-          )}
+          progressIntervalMs={
+            access.configuration.company_ui.session_recheck_ms
+          }
           syntheticAttestation={SYNTHETIC_ONLY}
           onClose={() => {
             setIntakeState(null);
