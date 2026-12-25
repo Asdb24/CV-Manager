@@ -30,8 +30,7 @@ const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
 // longer requirement against its own setting.
 export const REQUIREMENT_MAX = 1500;
-export const DEFAULT_AI_REQUIREMENT =
-  "Soạn bộ tiêu chí theo mô tả công việc.";
+export const DEFAULT_AI_REQUIREMENT = "Soạn bộ tiêu chí theo mô tả công việc.";
 
 // Why the assistant cannot run now (the `reason` of RUBRIC_ASSIST_UNAVAILABLE).
 const REASONS: Record<string, string> = {

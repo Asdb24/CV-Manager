@@ -272,7 +272,9 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
   await form
     .getByRole("combobox", { name: "Mức quan trọng", exact: true })
     .click();
-  await page.getByRole("option", { name: "Rất quan trọng", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Rất quan trọng", exact: true })
+    .click();
   await expect(aiWeightsLine).toHaveCount(0);
 
   // A follow-up continues the finished draft.

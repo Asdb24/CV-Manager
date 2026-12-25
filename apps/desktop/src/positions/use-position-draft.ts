@@ -10,9 +10,11 @@ import type {
   RubricDraftResult,
 } from "@cv/api-client/position";
 import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import { reusedDefinition, type ReusedRubric } from "./rubric-reuse";
 import {
   blankDefinition,
   blankSource,
+  defaultRubricTitle,
   equalContent,
   type DraftSnapshot,
   type SourceDraft,
@@ -137,6 +139,9 @@ export function usePositionDraft({
   const [aiDraft, setAiDraft] = useState<Definition | null>(
     initial?.aiDraft ?? null,
   );
+  const [reused, setReused] = useState<ReusedRubric | null>(
+    initial?.reused ?? null,
+  );
 
   const jdEntered = !!(jdContent || jdSource || referenceDate);
   const jdSaved = jds.some(
@@ -203,6 +208,7 @@ export function usePositionDraft({
       reviewed,
       rubricEditor,
       aiDraft,
+      reused,
       conflict,
     });
   }, [
@@ -228,12 +234,14 @@ export function usePositionDraft({
     reviewed,
     rubricEditor,
     aiDraft,
+    reused,
     conflict,
   ]);
 
   const clearRubricDraft = useCallback(() => {
     setRubricEditor(false);
     setAiDraft(null);
+    setReused(null);
     setDefinition(blankDefinition());
     setDefinitionBase(null);
     setDefinitionStart(null);
@@ -280,12 +288,14 @@ export function usePositionDraft({
       start,
       copiedFrom,
       nextAiDraft,
+      nextReused,
       nextReport,
     }: {
       next: Definition;
       start: Definition | null;
       copiedFrom: string | null;
       nextAiDraft: Definition | null;
+      nextReused: ReusedRubric | null;
       nextReport: Quality | null;
     }): boolean => {
       if (
@@ -300,6 +310,7 @@ export function usePositionDraft({
       setDefinitionStart(start);
       setCopiedFromJd(copiedFrom);
       setAiDraft(nextAiDraft);
+      setReused(nextReused);
       setDefinitionBase(rubrics.at(-1)?.id ?? null);
       setReportState(nextReport);
       setReviewed([]);
@@ -311,13 +322,16 @@ export function usePositionDraft({
   );
 
   const startBlankRubric = useCallback(() => {
-    const defaultTitle = position?.title ? `Bộ tiêu chí ${position.title}` : "";
-    const next = blankDefinition(position?.current_jd_id ?? "", defaultTitle);
+    const next = blankDefinition(
+      position?.current_jd_id ?? "",
+      defaultRubricTitle(position?.title ?? ""),
+    );
     return replaceRubric({
       next,
       start: structuredClone(next),
       copiedFrom: null,
       nextAiDraft: null,
+      nextReused: null,
       nextReport: null,
     });
   }, [position?.current_jd_id, position?.title, replaceRubric]);
@@ -333,6 +347,7 @@ export function usePositionDraft({
         start: structuredClone(next),
         copiedFrom,
         nextAiDraft: null,
+        nextReused: null,
         nextReport:
           rubric.definition.policy === null ||
           rubric.definition.declared_engine === null
@@ -354,10 +369,32 @@ export function usePositionDraft({
         start: null,
         copiedFrom,
         nextAiDraft: structuredClone(next),
+        nextReused: null,
         nextReport: result.quality,
       });
     },
     [position?.current_jd_id, replaceRubric],
+  );
+
+  const reuseRubric = useCallback(
+    (rubric: Rubric, from: ReusedRubric) => {
+      if (!position?.current_jd_id) return false;
+      const next = reusedDefinition(rubric.definition, {
+        positionTitle: position.title,
+        jdId: position.current_jd_id,
+        sources,
+        rubrics,
+      });
+      return replaceRubric({
+        next,
+        start: null,
+        copiedFrom: null,
+        nextAiDraft: null,
+        nextReused: from,
+        nextReport: null,
+      });
+    },
+    [position?.current_jd_id, position?.title, sources, rubrics, replaceRubric],
   );
 
   return {
@@ -391,7 +428,9 @@ export function usePositionDraft({
     rubricEditor,
     aiDraft,
     setAiDraft,
+    reused,
     jdDirty,
+    rubricDirty,
     dirty,
     dirtyRef,
     aiDraftRef,
@@ -403,5 +442,6 @@ export function usePositionDraft({
     startBlankRubric,
     useRubric,
     applyAiDraft,
+    reuseRubric,
   };
 }

@@ -44,10 +44,12 @@ declare global {
 }
 
 type FixtureRoute =
-  | { view: "overview" }
-  | { view: "positions"; companyId: string };
+  { view: "overview" } | { view: "positions"; companyId: string };
 
-function parseFixtureHash(hash: string, fallbackCompanyId: string): FixtureRoute {
+function parseFixtureHash(
+  hash: string,
+  fallbackCompanyId: string,
+): FixtureRoute {
   const cleaned = hash.replace(/^#/u, "");
   const [section, encodedId] = cleaned.split("/");
   if (section === "overview") return { view: "overview" };
@@ -72,8 +74,7 @@ const session = new MemorySessionState({
 let root: Root | null = null;
 let openPositionRef: ((request: PositionOpenRequest) => void) | null = null;
 let updatePermissionsRef:
-  | ((permissions: QuickPositionPermissions) => void)
-  | null = null;
+  ((permissions: QuickPositionPermissions) => void) | null = null;
 
 function Harness({
   initialRoute,
@@ -114,7 +115,9 @@ function Harness({
       setRoute((previous) =>
         parseFixtureHash(
           window.location.hash,
-          previous.view === "positions" ? previous.companyId : fallbackCompanyId,
+          previous.view === "positions"
+            ? previous.companyId
+            : fallbackCompanyId,
         ),
       );
     };

@@ -30,7 +30,8 @@ export function usePositionTab(
     tab: PositionTab;
   }>(() => ({
     positionId,
-    settled: positionId !== null && (requestedTab !== null || readiness !== null),
+    settled:
+      positionId !== null && (requestedTab !== null || readiness !== null),
     requestedTab,
     tab: defaultTabFor(readiness, requestedTab),
   }));

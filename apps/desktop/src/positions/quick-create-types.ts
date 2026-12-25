@@ -137,8 +137,7 @@ export type QuickPositionDialogProps = {
   constraints?: PositionPage["constraints"] | null | undefined;
   checkpoint?: QuickCreateCheckpoint | undefined;
   onCheckpointChange?:
-    | ((checkpoint: QuickCreateCheckpoint) => void)
-    | undefined;
+    ((checkpoint: QuickCreateCheckpoint) => void) | undefined;
   draft?: QuickPositionDraft | null | undefined;
   onDraftChange?: ((draft: QuickPositionDraft | null) => void) | undefined;
   onOpenChange: (open: boolean) => void;

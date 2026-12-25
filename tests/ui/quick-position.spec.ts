@@ -841,10 +841,9 @@ test("case 2: 4-step create company + position + approved JD + approved source o
     assistant.getByRole("button", { name: "Để AI soạn", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.",
-      { exact: true },
-    ),
+    page.getByText("Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   await page.getByRole("tab", { name: "Mô tả", exact: true }).click();
@@ -3368,10 +3367,9 @@ test("C3: overview launcher creates a position and opens #positions/comp-alpha o
     page.getByRole("button", { name: "Để AI soạn", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.",
-      { exact: true },
-    ),
+    page.getByText("Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn.", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   const positionPosts = backend.seen.filter(

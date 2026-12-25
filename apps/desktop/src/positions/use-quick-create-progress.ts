@@ -22,8 +22,7 @@ export interface UseQuickCreateProgressOptions {
   onBeforeOpen?: (() => void) | undefined;
   onPartialSaved?: ((checkpoint: QuickCreateCheckpoint) => void) | undefined;
   onBackgroundSettled?:
-    | ((created: QuickPositionCreated | null) => void)
-    | undefined;
+    ((created: QuickPositionCreated | null) => void) | undefined;
 }
 
 /**
@@ -74,9 +73,7 @@ export function useQuickCreateProgress(
     syncedRef.current = { session, scope };
     const kept = keptQuickPositionProgress(session, scope);
     setQuickCreateOpen(false);
-    setQuickCreateCheckpoint(
-      kept?.checkpoint ?? createQuickCreateCheckpoint(),
-    );
+    setQuickCreateCheckpoint(kept?.checkpoint ?? createQuickCreateCheckpoint());
     setQuickCreateDraft(kept?.draft ?? null);
     setQuickRun(pendingQuickPositionRun(session, scope));
     setQuickRunFailure(quickPositionFailure(session, scope));

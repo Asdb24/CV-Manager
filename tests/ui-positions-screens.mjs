@@ -493,9 +493,7 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   assert.ok(detailHtml.includes("Kỹ sư Backend (mẫu)"));
   assert.ok(detailHtml.includes("Nhận được CV"));
   assert.ok(
-    detailHtml.includes(
-      "Hồ sơ ứng tuyển được chấm theo bộ tiêu chí đã duyệt.",
-    ),
+    detailHtml.includes("Hồ sơ ứng tuyển được chấm theo bộ tiêu chí đã duyệt."),
   );
   assert.equal(detailHtml.includes("Đang hoạt động"), false);
   assert.equal(detailHtml.includes("Đã có bộ tiêu chí hiện hành"), false);
@@ -520,7 +518,10 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
     }),
   );
   assert.equal(emptyMetaHtml.includes("<dl"), false);
-  assert.equal(emptyMetaHtml.includes("Tính số năm kinh nghiệm đến ngày"), false);
+  assert.equal(
+    emptyMetaHtml.includes("Tính số năm kinh nghiệm đến ngày"),
+    false,
+  );
 
   const unavailableHtml = render(
     h(LivePositionDetails, { ...baseProps, unavailable: true }),
@@ -3995,7 +3996,10 @@ test("B5: usePositionDraft drops removed reviewed warnings on report replacement
       weight_total: "100",
       approval_ready: false,
       execution_ready: false,
-      issues: [warn("SEMANTIC_REVIEW:a"), warn("DURATION_GAP:a", "DURATION_GAP")],
+      issues: [
+        warn("SEMANTIC_REVIEW:a"),
+        warn("DURATION_GAP:a", "DURATION_GAP"),
+      ],
     });
     latest.setReviewed(["SEMANTIC_REVIEW:a", "DURATION_GAP:a"]);
     await draftView.flush();
@@ -4232,7 +4236,9 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
       .props.onChange({ target: { value: "Thêm SQL" } });
     await view.flush();
     view
-      .find((n) => n.type === "button" && n.text().includes("Gửi yêu cầu chỉnh"))
+      .find(
+        (n) => n.type === "button" && n.text().includes("Gửi yêu cầu chỉnh"),
+      )
       .props.onClick();
     await view.waitFor(() => posted.length === 2);
     assert.equal(posted[1].jd_id, "jd-2");
@@ -4342,7 +4348,9 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
   };
   const tabView = mount(HarnessDetails, detailBase);
   const activeTabName = (v) =>
-    v.find((n) => n.props?.role === "tab" && n.props?.["aria-selected"])?.text();
+    v
+      .find((n) => n.props?.role === "tab" && n.props?.["aria-selected"])
+      ?.text();
   try {
     assert.equal(activeTabName(tabView), "Tiêu chí");
     assert.equal(
@@ -4528,10 +4536,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     after[0].props.onClick();
     await rtView.flush();
     assert.equal(globalThis.document.activeElement?.type, "h4");
-    assert.equal(
-      globalThis.document.activeElement?.text(),
-      "Soạn bộ tiêu chí",
-    );
+    assert.equal(globalThis.document.activeElement?.text(), "Soạn bộ tiêu chí");
     const reopenFold = rtView.find(
       (n) =>
         n.type === "button" && n.props?.["data-fold"] === "rubric-assistant",
@@ -4572,7 +4577,10 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
       );
     assert.equal(foldBtn().text(), "Sửa JD");
     assert.equal(foldBtn().props["aria-expanded"], false);
-    assert.equal(foldedJdView.find((n) => n.type === "textarea"), null);
+    assert.equal(
+      foldedJdView.find((n) => n.type === "textarea"),
+      null,
+    );
 
     foldBtn().props.onClick();
     await foldedJdView.flush();
@@ -4688,8 +4696,18 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     "position.read",
     "position.write",
   ]);
-  const approvedJd = { ...SAMPLE_JD, id: "jd-c5", version: 3, status: "approved" };
-  const draftJd = { ...SAMPLE_JD, id: "jd-c5-draft", version: 3, status: "draft" };
+  const approvedJd = {
+    ...SAMPLE_JD,
+    id: "jd-c5",
+    version: 3,
+    status: "approved",
+  };
+  const draftJd = {
+    ...SAMPLE_JD,
+    id: "jd-c5-draft",
+    version: 3,
+    status: "draft",
+  };
   const tabBase = {
     session,
     companyId: "comp-1",
@@ -4767,12 +4785,12 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
         ),
     );
     const fieldset = c5View.find(
-      (n) => n.type === "fieldset" && n.text().includes("Dùng JD đã duyệt làm nguồn"),
+      (n) =>
+        n.type === "fieldset" &&
+        n.text().includes("Dùng JD đã duyệt làm nguồn"),
     );
     assert.ok(fieldset);
-    const c5Textareas = c5View
-      .findAll((n) => n.type === "textarea")
-      .slice(-4);
+    const c5Textareas = c5View.findAll((n) => n.type === "textarea").slice(-4);
     assert.equal(c5Textareas[0].props.value, "JD bản 3");
     assert.equal(
       c5Textareas[1].props.value,
@@ -4786,8 +4804,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
 
     const submitBtn = () =>
       c5View.find(
-        (n) =>
-          n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+        (n) => n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
       );
     assert.equal(submitBtn().props.disabled, false);
 

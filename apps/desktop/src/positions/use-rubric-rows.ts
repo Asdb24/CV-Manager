@@ -12,7 +12,7 @@ interface RubricRows {
 }
 
 /** Tracks stable row ids, the single expanded criterion, and rows staff have opened. */
-export function useRubricRows(count: number): RubricRows {
+export function useRubricRows(count: number, startFolded = false): RubricRows {
   const seq = useRef(0);
   const nextId = () => `criterion-${String(++seq.current)}`;
 
@@ -22,7 +22,7 @@ export function useRubricRows(count: number): RubricRows {
     seen: ReadonlySet<string>;
   }>(() => {
     const ids = Array.from({ length: count }, nextId);
-    const first = ids[0] ?? null;
+    const first = startFolded ? null : (ids[0] ?? null);
     return {
       ids,
       openId: first,

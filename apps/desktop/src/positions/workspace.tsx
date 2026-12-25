@@ -484,6 +484,7 @@ export function PositionWorkspace({
               session={session}
               companyId={companyId}
               positionId={activePosition.id}
+              position={activePosition}
               canWrite={ws.canWrite}
               archived={archived || activePosition.archived_at !== null}
               currentJdId={activePosition.current_jd_id}
@@ -496,7 +497,9 @@ export function PositionWorkspace({
               conflict={ws.conflict}
               rubricEditor={ws.rubricEditor}
               rubricFormSerial={ws.rubricFormSerial}
+              rubricDirty={ws.rubricDirty}
               aiDraft={ws.aiDraft}
+              reused={ws.reused}
               definition={ws.definition}
               copiedFromJd={ws.copiedFromJd}
               report={ws.report}
@@ -505,6 +508,7 @@ export function PositionWorkspace({
               checksHeadingRef={ws.rubricChecksHeadingRef}
               onStartBlank={ws.startBlankRubric}
               onApplyAiDraft={ws.applyAiDraft}
+              onReuseRubric={ws.reuseRubric}
               onDefinitionChange={handleDefinitionChange}
               onToggleReviewed={handleToggleReviewed}
               onSaveRubric={ws.submitRubric}

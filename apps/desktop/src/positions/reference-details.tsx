@@ -477,16 +477,17 @@ export function LivePositionDetails({
                           (jd.reference_date !== null &&
                             jd.reference_date.trim() !== "") ? (
                             <dl className="m-0 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
-                              {jd.source !== null && jd.source.trim() !== "" && (
-                                <div>
-                                  <dt className="text-xs font-semibold text-muted-foreground">
-                                    Nguồn
-                                  </dt>
-                                  <dd className="mt-0.5 ml-0 text-sm text-foreground">
-                                    {jd.source}
-                                  </dd>
-                                </div>
-                              )}
+                              {jd.source !== null &&
+                                jd.source.trim() !== "" && (
+                                  <div>
+                                    <dt className="text-xs font-semibold text-muted-foreground">
+                                      Nguồn
+                                    </dt>
+                                    <dd className="mt-0.5 ml-0 text-sm text-foreground">
+                                      {jd.source}
+                                    </dd>
+                                  </div>
+                                )}
                               {jd.reference_date !== null &&
                                 jd.reference_date.trim() !== "" && (
                                   <div>

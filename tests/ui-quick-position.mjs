@@ -724,9 +724,12 @@ test("partial failure retry with unchanged inputs skips completed steps and reus
     jdContent: "Kinh nghiệm Python.",
     jdSource: "Email khách hàng",
   });
-  const srcFirst = await runQuickCreateFlow(srcInput, srcInitial, srcTransport, [
-    "position.write",
-  ]);
+  const srcFirst = await runQuickCreateFlow(
+    srcInput,
+    srcInitial,
+    srcTransport,
+    ["position.write"],
+  );
   assert.equal(srcFirst.ok, false);
   assert.equal(srcFirst.step, "source");
   assert.equal(srcFirst.message, "Máy chủ bận khi ghi nguồn.");
@@ -1394,7 +1397,10 @@ test("V11: readQuickCreateErrorMessage and runQuickCreateFlow show only structur
           return { id: "pos-v11-src", revision: 1 };
         },
         async createJd() {
-          return { jd: { id: "jd-v11", version: 1 }, position: { revision: 2 } };
+          return {
+            jd: { id: "jd-v11", version: 1 },
+            position: { revision: 2 },
+          };
         },
         async createSource() {
           throw rawError;
@@ -2986,10 +2992,7 @@ test("SSR quick position: a kept company that is gone is not replaced; the user 
     "",
     "no other company is selected in its place",
   );
-  assert.equal(
-    combobox.attrs.placeholder,
-    "Tìm và chọn công ty khách hàng...",
-  );
+  assert.equal(combobox.attrs.placeholder, "Tìm và chọn công ty khách hàng...");
 
   // Choosing a company again clears the notice and the block.
   const chosen = render({

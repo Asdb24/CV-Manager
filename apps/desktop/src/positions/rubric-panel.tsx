@@ -26,6 +26,8 @@ import { RubricForm } from "./rubric-form";
 import { policySentence, type Cutoffs } from "./rubric-policy";
 import { initialCutoffs } from "./rubric-policy-editor";
 import { rubricProblems } from "./rubric-problems";
+import type { ReusedRubric } from "./rubric-reuse";
+import { ReusedRubricNotice } from "./rubric-reuse-notice";
 import { weightTotal } from "./rubric-weights";
 import { useRubricRows } from "./use-rubric-rows";
 
@@ -351,7 +353,9 @@ export function rubricSourceBlocksApproval(
     definition.criteria.flatMap((criterion) => criterion.source_ids),
   );
   if (
-    sources.some((source) => cited.has(source.id) && source.status !== "approved")
+    sources.some(
+      (source) => cited.has(source.id) && source.status !== "approved",
+    )
   ) {
     return true;
   }
@@ -393,6 +397,7 @@ export function rubricApprovalBlocker(
 
 export function RubricEditorBlock({
   aiDraft,
+  reused = null,
   definition,
   copiedFromJd = null,
   jds,
@@ -405,12 +410,14 @@ export function RubricEditorBlock({
   reviewed,
   lastResult = null,
   editorHeadingRef,
+  reusedNoticeRef,
   checksHeadingRef,
   onDefinitionChange,
   onToggleReviewed,
   onSave,
 }: {
   aiDraft: Definition | null;
+  reused?: ReusedRubric | null | undefined;
   definition: Definition;
   copiedFromJd?: string | null | undefined;
   jds: JD[];
@@ -423,13 +430,14 @@ export function RubricEditorBlock({
   reviewed: string[];
   lastResult?: string | null | undefined;
   editorHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
+  reusedNoticeRef?: RefObject<HTMLDivElement | null> | undefined;
   checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onDefinitionChange: (next: Definition) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
-  const rows = useRubricRows(definition.criteria.length);
+  const rows = useRubricRows(definition.criteria.length, reused !== null);
   const [cutoffs, setCutoffs] = useState<Cutoffs | null>(() =>
     initialCutoffs(definition.policy),
   );
@@ -486,7 +494,9 @@ export function RubricEditorBlock({
       .filter((item): item is string => item !== null)
       .join(" ") || null;
 
-  const warningGroups = report ? qualityWarnings(report.issues, definition) : [];
+  const warningGroups = report
+    ? qualityWarnings(report.issues, definition)
+    : [];
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -497,6 +507,14 @@ export function RubricEditorBlock({
       >
         Soạn bộ tiêu chí
       </h4>
+
+      {reused && (
+        <ReusedRubricNotice
+          reused={reused}
+          definition={definition}
+          noticeRef={reusedNoticeRef}
+        />
+      )}
 
       <RubricForm
         initialDefinition={aiDraft}

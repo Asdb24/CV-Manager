@@ -17,6 +17,7 @@ import {
   saveQuickPositionHandoff,
 } from "./quick-create-flow";
 import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import type { ReusedRubric } from "./rubric-reuse";
 import type { PositionTab } from "./use-position-tab";
 import type {
   QuickPositionCreated,
@@ -88,12 +89,12 @@ export async function read<T>(
     result.response.status,
     onlyWarningsMissing
       ? "Còn phải xác nhận đã kiểm tra nội dung tiêu chí, rồi bấm Duyệt lại."
-      : (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
+      : ((typeof error?.code === "string" && Object.hasOwn(messages, error.code)
           ? messages[error.code]
           : undefined) ??
           (typeof error?.message === "string"
             ? error.message
-            : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
+            : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối.")),
     error?.quality ?? undefined,
   );
 }
@@ -134,6 +135,10 @@ export type Pending = {
 // Memory-only commands stay bound to the exact session generation and company/record authority.
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
 export const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
+
+export function defaultRubricTitle(positionTitle: string): string {
+  return positionTitle ? `Bộ tiêu chí ${positionTitle}` : "";
+}
 
 export function blankDefinition(jdId = "", title = ""): Definition {
   return {
@@ -179,6 +184,7 @@ export type DraftSnapshot = {
   reviewed: string[];
   rubricEditor: boolean;
   aiDraft: Definition | null;
+  reused: ReusedRubric | null;
   conflict: boolean;
 };
 

@@ -85,8 +85,7 @@ export function RubricForm({
   cutoffs?: Cutoffs | null | undefined;
   onCutoffsChange?: ((next: Cutoffs | null) => void) | undefined;
   registerFirstInput?:
-    | ((rowId: string, node: HTMLInputElement | null) => void)
-    | undefined;
+    ((rowId: string, node: HTMLInputElement | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());

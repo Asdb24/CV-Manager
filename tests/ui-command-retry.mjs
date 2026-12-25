@@ -1630,10 +1630,7 @@ test("the rubric assistant takes a job description written after it opened and p
       try {
         const box = view.find((n) => n.type === "textarea");
         assert.ok(box);
-        assert.equal(
-          box.props.value,
-          "Soạn bộ tiêu chí theo mô tả công việc.",
-        );
+        assert.equal(box.props.value, "Soạn bộ tiêu chí theo mô tả công việc.");
         box.props.onChange({ target: { value: "Cần 3 năm Python" } });
         await view.flush();
         assert.equal(sendBtn().props.disabled, true);

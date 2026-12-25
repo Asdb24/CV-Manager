@@ -278,8 +278,7 @@ export function RubricPolicyEditor({
   };
 
   const parsed = policy ? policyCutoffs(policy) : null;
-  const shownCutoffs: Cutoffs =
-    activeCutoffs ??
+  const shownCutoffs: Cutoffs = activeCutoffs ??
     initialCutoffs(policy) ?? {
       review: DEFAULT_CUTOFFS.review.replace(".", ","),
       hire: DEFAULT_CUTOFFS.hire.replace(".", ","),
