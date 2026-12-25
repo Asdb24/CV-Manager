@@ -288,7 +288,7 @@ def test_two_rubrics_in_one_batch_report_original_index_for_on_done_and_on_step(
 
 
 def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     launcher = FakeLauncher(FAKE_LLAMA_GPU_CRASH_TEXT="TWIN-FAIL")
     vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
@@ -314,18 +314,22 @@ def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
         backend="cpu", name=None
     )
 
-    # Through AiJobRunner._run_task: EvaluationTask passes whole=True on a fresh GPU supervisor.
-    runner_dir = tmp_path / "runner"
-    runner_dir.mkdir()
-    launcher_runner = FakeLauncher(FAKE_LLAMA_GPU_CRASH_TEXT="TWIN-FAIL")
-    vulkan_runner = gpu(runner_dir, "vulkan", lister([device("Vulkan0")]))
-    evaluator_runner, _ = make_evaluator(runner_dir, launcher_runner, gpus=[vulkan_runner])
+
+@pytest.mark.parametrize(("batch_max_jobs", "loads"), [(5, 1), (1, 2)])
+def test_a_twin_that_fails_on_the_card_moves_the_whole_task_to_the_cpu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, batch_max_jobs: int, loads: int
+) -> None:
+    """Also when the CV and its twin are too many for one model load (batch_max_jobs=1): a
+    difference between the two must never come from the device."""
+    launcher = FakeLauncher(FAKE_LLAMA_GPU_CRASH_TEXT="TWIN-FAIL")
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    evaluator, _ = make_evaluator(tmp_path, launcher, gpus=[vulkan], batch_max_jobs=batch_max_jobs)
     runner = AiJobRunner(
         object(),  # type: ignore[arg-type]
-        evaluator_runner,
+        evaluator,
         runtime_tag="b11681",
         manifest_digest="0" * 64,
-        batch_max_jobs=5,
+        batch_max_jobs=batch_max_jobs,
         idle_poll_s=0.02,
         task_ttl_s=60.0,
     )
@@ -333,8 +337,9 @@ def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
         runner, "_value", lambda statement, _params=(): "fairness_source_live_v1" in statement
     )
     owner = uuid4()
+    inputs = (cv_input(2, "ORIGINAL"), cv_input(2, "TWIN-FAIL"))
     task_id = runner.submit_task(
-        EvaluationTask(owner=owner, source=(uuid4(), uuid4()), inputs=tuple(inputs), context="fc")
+        EvaluationTask(owner=owner, source=(uuid4(), uuid4()), inputs=inputs, context="fc")
     )
     runner.start()
     try:
@@ -343,10 +348,28 @@ def test_fairness_whole_batch_redoes_both_original_and_twin_on_cpu_once_each(
         runner.stop()
     assert isinstance(finished.result, list) and len(finished.result) == 2
     assert all(isinstance(item, AiProposalDraft) for item in finished.result)
-    # GPU was tried and failed on the twin, then both original and twin ran on the CPU.
-    assert ("ai1", "99", "Vulkan0") in started_on(launcher_runner)
-    assert ("ai1", "0", None) in started_on(launcher_runner)
-    assert ("ai2", "0", None) in started_on(launcher_runner)
+    # The card was tried and failed on the twin, then the original and the twin both ran on the CPU.
+    started = started_on(launcher)
+    assert ("ai1", "99", "Vulkan0") in started
+    assert started.count(("ai1", "0", None)) == loads
+    assert started.count(("ai2", "0", None)) == loads
+
+
+def test_more_cvs_than_one_load_takes_keep_their_own_index(tmp_path: Path) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_GPU_CRASH_TEXT="CRASH-GPU-2")
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    evaluator, _ = make_evaluator(tmp_path, launcher, gpus=[vulkan], batch_max_jobs=1)
+    told: list[tuple[int, str | None]] = []
+    evaluator.listen(lambda index, step: told.append((index, backend_of(evaluator))))
+    done: list[tuple[int, str | None]] = []
+    inputs = [cv_input(1, "FIRST"), cv_input(2, "CRASH-GPU-2"), cv_input(3, "THIRD")]
+    outcomes = evaluator(
+        fixed_leases(inputs), lambda index, _: done.append((index, backend_of(evaluator)))
+    )
+    assert all(isinstance(outcome, AiProposalDraft) for outcome in outcomes)
+    assert done == [(0, "vulkan"), (2, "vulkan"), (1, "cpu")]
+    assert {index for index, backend in told if backend == "cpu"} == {1}
+    assert {index for index, backend in told if backend == "vulkan"} == {0, 1, 2}
 
 
 def test_memory_limit_on_card_redoes_cv_on_cpu_and_leaves_card_out(

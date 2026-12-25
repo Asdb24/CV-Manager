@@ -400,7 +400,7 @@ def test_no_score_or_report_module_reads_a_fairness_check(path: str) -> None:
 def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     """An evaluation task of two inputs on a real runner with batch_max_jobs=1, the database
     answering `live` to each check in turn. Returns the task state, what the evaluator was
-    given, and the batch sizes."""
+    given, and how many inputs each call had."""
     from cv_api.ai_assessments import AiJobRunner
     from test_local_ai_rubric_draft import TaskEvaluator, wait_state
 
@@ -458,10 +458,10 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     return done, given, sizes
 
 
-def test_an_evaluation_task_runs_in_batches_the_runner_allows() -> None:
-    # batch_max_jobs=1 is valid: the CV and its twin then run one after the other.
+def test_an_evaluation_task_reaches_the_evaluator_in_one_call() -> None:
+    # Also with batch_max_jobs=1: only the evaluator can keep the CV and its twin on one device.
     done, given, sizes = run_task([True, True])
-    assert sizes == [1, 1]
+    assert sizes == [2]
     assert given == ["cv", "twin"]
     assert [c.level for o in done.result for c in o.criteria] == [1, 2]
 
