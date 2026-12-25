@@ -491,9 +491,7 @@ export function QuickPositionCompanySection({
                       type="button"
                       variant="outline"
                       size="sm"
-                      aria-disabled={pending || undefined}
                       onClick={() => {
-                        if (pending) return;
                         setTypingSearch(false);
                         onClearCompanySearch?.();
                         companyInputRef?.current?.focus();
@@ -507,11 +505,9 @@ export function QuickPositionCompanySection({
                       type="button"
                       variant="outline"
                       size="sm"
-                      aria-disabled={
-                        pending || loadingMoreCompanies || undefined
-                      }
+                      aria-disabled={loadingMoreCompanies || undefined}
                       onClick={() => {
-                        if (pending || loadingMoreCompanies) return;
+                        if (loadingMoreCompanies) return;
                         onLoadMoreCompanies?.();
                       }}
                     >
@@ -523,9 +519,7 @@ export function QuickPositionCompanySection({
                       type="button"
                       variant="outline"
                       size="sm"
-                      aria-disabled={pending || undefined}
                       onClick={() => {
-                        if (pending) return;
                         setListOpen(false);
                         onCompanyModeChange?.("new");
                       }}

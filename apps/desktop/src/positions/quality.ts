@@ -27,10 +27,15 @@ export function qualityText(
 function groupByCode(
   issues: readonly Issue[],
   severity: Issue["severity"],
+  definition: Definition,
 ): [string, [Issue, ...Issue[]]][] {
+  const present = new Set(
+    definition.criteria.map((criterion) => criterion.key),
+  );
   const byCode = new Map<string, [Issue, ...Issue[]]>();
   for (const issue of issues) {
     if (issue.severity !== severity) continue;
+    if (issue.criterion_key && !present.has(issue.criterion_key)) continue;
     const same = byCode.get(issue.code);
     if (same) same.push(issue);
     else byCode.set(issue.code, [issue]);
@@ -43,7 +48,7 @@ export function qualityErrors(
   issues: readonly Issue[],
   definition: Definition,
 ): { code: string; text: string; keys: string[] }[] {
-  return groupByCode(issues, "error").map(([code, same]) => ({
+  return groupByCode(issues, "error", definition).map(([code, same]) => ({
     code,
     text: qualityText(same, definition),
     keys: issueKeys(same),
@@ -55,7 +60,7 @@ export function qualityWarnings(
   issues: readonly Issue[],
   definition: Definition,
 ): { code: string; ids: string[]; text: string; keys: string[] }[] {
-  return groupByCode(issues, "warning").map(([code, same]) => {
+  return groupByCode(issues, "warning", definition).map(([code, same]) => {
     const ids = [...new Set(same.map((issue) => issue.id))];
     const text =
       code === "SEMANTIC_REVIEW"

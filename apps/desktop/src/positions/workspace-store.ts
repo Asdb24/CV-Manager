@@ -16,7 +16,7 @@ import {
   clearQuickPositionHandoff,
   saveQuickPositionHandoff,
 } from "./quick-create-flow";
-import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import { DEFAULT_ENGINE, DEFAULT_POLICY, type Cutoffs } from "./rubric-policy";
 import type { ReusedRubric } from "./rubric-reuse";
 import type { PositionTab } from "./use-position-tab";
 import type {
@@ -120,6 +120,11 @@ export type TransportResult = {
 export type Completion =
   { ok: true; value: CommandResult } | { ok: false; error: unknown };
 
+export type RubricCommandResult = {
+  kind: "success" | "error";
+  text: string;
+};
+
 export type Pending = {
   authority: string | null;
   key: string;
@@ -128,7 +133,7 @@ export type Pending = {
   execute: () => Promise<TransportResult>;
   completion: Promise<Completion> | null;
   active: boolean;
-  kind: "write" | "restore";
+  kind: "write" | "restore" | "rubric";
   attachSource?: boolean | undefined;
 };
 
@@ -178,6 +183,7 @@ export type DraftSnapshot = {
   definition: Definition;
   definitionBase: string | null;
   definitionStart: Definition | null;
+  cutoffs: Cutoffs | null;
   copiedFromJd: string | null;
   rubricFormSerial: number;
   report: Quality | null;

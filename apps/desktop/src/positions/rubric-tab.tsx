@@ -14,11 +14,13 @@ import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { RubricAssistant } from "./rubric-assistant";
-import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
-import { RubricSourceFromJd } from "./rubric-source-from-jd";
-import type { SourceDraft } from "./workspace-store";
+import { RubricHistoryDetails } from "./rubric-history";
+import { RubricEditorBlock } from "./rubric-panel";
+import type { Cutoffs } from "./rubric-policy";
 import type { ReusedRubric } from "./rubric-reuse";
 import { REUSED_NOTICE_ID, RubricReuse } from "./rubric-reuse-dialog";
+import { RubricSourceFromJd } from "./rubric-source-from-jd";
+import type { SourceDraft } from "./workspace-store";
 
 export function RubricTab({
   session,
@@ -41,6 +43,7 @@ export function RubricTab({
   aiDraft,
   reused = null,
   definition,
+  cutoffs,
   copiedFromJd,
   report,
   reviewed,
@@ -50,6 +53,7 @@ export function RubricTab({
   onApplyAiDraft,
   onReuseRubric,
   onDefinitionChange,
+  onCutoffsChange,
   onToggleReviewed,
   onSaveRubric,
   onUseRubric,
@@ -76,6 +80,7 @@ export function RubricTab({
   aiDraft: Definition | null;
   reused?: ReusedRubric | null | undefined;
   definition: Definition;
+  cutoffs: Cutoffs | null;
   copiedFromJd: string | null;
   report: Quality | null;
   reviewed: string[];
@@ -85,6 +90,7 @@ export function RubricTab({
   onApplyAiDraft: (definition: Definition, result: RubricDraftResult) => void;
   onReuseRubric?: ((rubric: Rubric, from: ReusedRubric) => unknown) | undefined;
   onDefinitionChange: (next: Definition) => void;
+  onCutoffsChange: (next: Cutoffs | null) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSaveRubric: (status: "draft" | "approved") => void;
   onUseRubric: (rubric: Rubric) => void;
@@ -132,6 +138,14 @@ export function RubricTab({
   const currentApprovedJd = currentJdId
     ? jds.find((jd) => jd.id === currentJdId && jd.status === "approved")
     : undefined;
+  const latestRubric = rubrics.at(-1);
+  const draftRubric =
+    canAuthor &&
+    !rubricEditor &&
+    rubricAfter === null &&
+    latestRubric?.status === "draft"
+      ? latestRubric
+      : null;
 
   const manualBlock = canAuthor ? (
     <div key="manual" className="grid gap-2">
@@ -149,7 +163,10 @@ export function RubricTab({
           {!rubricEditor && (
             <Button
               type="button"
-              variant={assistantUnavailable ? "default" : "outline"}
+              variant={
+                assistantUnavailable && !draftRubric ? "default" : "outline"
+              }
+              data-next-step-target=""
               disabled={disabled || rubricAfter !== null}
               onClick={onStartBlank}
             >
@@ -199,8 +216,8 @@ export function RubricTab({
           defaultJdId={currentJdId ?? jds.at(-1)?.id ?? ""}
           disabled={disabled || rubricAfter !== null}
           onApply={onApplyAiDraft}
-          onUnavailable={() => {
-            setAssistantUnavailable(true);
+          onAvailabilityChange={(available) => {
+            setAssistantUnavailable(!available);
           }}
         />
       </div>
@@ -209,6 +226,25 @@ export function RubricTab({
 
   return (
     <div className="grid min-w-0 gap-4">
+      {draftRubric && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card,0.75rem)] border border-border bg-card px-4 py-3">
+          <p className="m-0 text-sm text-foreground">
+            Có bộ tiêu chí bản {String(draftRubric.version)} đang là bản nháp.
+          </p>
+          <Button
+            type="button"
+            variant="default"
+            data-next-step-target=""
+            disabled={disabled}
+            onClick={() => {
+              onUseRubric(draftRubric);
+            }}
+          >
+            Tiếp tục bản nháp {String(draftRubric.version)}
+          </Button>
+        </div>
+      )}
+
       {canAuthor && (
         <div className="grid min-w-0 gap-4">
           {assistantUnavailable
@@ -223,6 +259,7 @@ export function RubricTab({
           aiDraft={aiDraft}
           reused={reused}
           definition={definition}
+          cutoffs={cutoffs}
           copiedFromJd={copiedFromJd}
           jds={jds}
           sources={sources}
@@ -237,6 +274,7 @@ export function RubricTab({
           reusedNoticeRef={reusedNoticeRef}
           checksHeadingRef={checksHeadingRef}
           onDefinitionChange={onDefinitionChange}
+          onCutoffsChange={onCutoffsChange}
           onToggleReviewed={onToggleReviewed}
           onSave={onSaveRubric}
         />

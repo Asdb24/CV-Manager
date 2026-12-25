@@ -110,10 +110,9 @@ for (const width of [1280, 1024]) {
     await expect(
       tabs.getByRole("tab", { name: "Hồ sơ", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
-    // A new position has no applications yet; the tab reads them from the report API.
-    await expect(detail).toContainText(
-      "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
-    );
+    // A new position without an approved rubric cannot accept CVs yet.
+    await expect(detail).toContainText("Chưa có hồ sơ nào.");
+    await expect(detail).not.toContainText("Bấm Nạp CV ở trên");
     await page.keyboard.press("Home");
     await expect(
       tabs.getByRole("tab", { name: "Mô tả", exact: true }),
@@ -1927,5 +1926,78 @@ test("C5: new position with approved JD to approved rubric without opening the N
     workspace.getByText("Đã duyệt bộ tiêu chí bản 2.", { exact: true }),
   ).toBeVisible();
   await expect(sourcesFold).toHaveAttribute("aria-expanded", "false");
+  expect(errors).toEqual([]);
+});
+
+test("tabbing through the five level descriptions keeps each focused field above the sticky rubric bar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  const title = "SYNTHETIC sticky scroll " + randomUUID();
+  const created = await createPositionByApi(page, title);
+  const jdRes = await page.request.post(
+    `${positionsURL}/${created.id}/jd-versions`,
+    {
+      headers: {
+        Authorization: `Bearer ${fixture.admin_token}`,
+        "Idempotency-Key": randomUUID(),
+      },
+      data: {
+        expected_revision: created.revision,
+        previous_jd_id: null,
+        content: "SYNTHETIC JD for sticky rubric bar focus scrolling.",
+        source: "SYNTHETIC",
+        reference_date: null,
+        status: "approved",
+      },
+    },
+  );
+  expect(jdRes.status()).toBe(201);
+
+  const workspace = await openPositionWorkspace(page);
+  await selectPosition(workspace, title);
+  await workspace
+    .getByRole("button", { name: "Tự soạn, không dùng AI", exact: true })
+    .click();
+  const form = workspace.getByRole("group", {
+    name: "Bộ tiêu chí đánh giá",
+    exact: true,
+  });
+  await form
+    .getByRole("button", { name: "Thêm tiêu chí", exact: true })
+    .click();
+
+  const stickyBar = workspace
+    .locator("div.sticky")
+    .filter({
+      has: workspace.getByRole("button", {
+        name: "Lưu nháp bộ tiêu chí",
+        exact: true,
+      }),
+    })
+    .first();
+  await expect(stickyBar).toBeVisible();
+
+  await form
+    .getByLabel("Tìm bằng chứng ở đâu trong CV", { exact: true })
+    .focus();
+  for (const level of [1, 2, 3, 4, 5]) {
+    await page.keyboard.press("Tab");
+    const field = form.getByLabel(`Mô tả mức ${String(level)}`, {
+      exact: true,
+    });
+    await expect(field).toBeFocused();
+    const fieldBottom = await field.evaluate(
+      (el) => el.getBoundingClientRect().bottom,
+    );
+    const barTop = await stickyBar.evaluate(
+      (el) => el.getBoundingClientRect().top,
+    );
+    expect(fieldBottom).toBeLessThanOrEqual(barTop + 1);
+  }
   expect(errors).toEqual([]);
 });

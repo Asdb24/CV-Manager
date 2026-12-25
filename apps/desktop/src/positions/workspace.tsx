@@ -10,6 +10,7 @@ import { PositionApplications } from "../reports/position-applications";
 import { ScreeningEntry } from "../screening/entry";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { QuickPositionDialog } from "./quick-create";
+import { readyForApplications } from "./readiness";
 import { LivePositionDetails } from "./reference-details";
 import { rubricSourceBlocksApproval } from "./rubric-panel";
 import { RubricTab } from "./rubric-tab";
@@ -273,6 +274,13 @@ export function PositionWorkspace({
   const sourceBlocksApproval =
     ws.rubricEditor &&
     rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
+  const currentJd = activePosition?.current_jd_id
+    ? (ws.jds.find(
+        (jd) =>
+          jd.id === activePosition.current_jd_id &&
+          jd.position_id === activePosition.id,
+      ) ?? null)
+    : null;
 
   return (
     <div
@@ -412,6 +420,13 @@ export function PositionWorkspace({
           ws.setAfter(null);
         }}
         onRefresh={ws.refresh}
+        onOpenJd={() => {
+          if (!ws.jdContent && !ws.jdSource && !ws.referenceDate && currentJd) {
+            ws.useJd(currentJd);
+          } else {
+            ws.openJdEditor();
+          }
+        }}
         onRename={() => {
           if (!activePosition) return;
           // A name typed before a conflict or a closed dialog is still the draft.
@@ -434,10 +449,16 @@ export function PositionWorkspace({
                 jdSource={ws.jdSource}
                 referenceDate={ws.referenceDate}
                 constraints={ws.page?.constraints}
+                currentJd={currentJd}
+                currentJdUnapproved={
+                  activePosition.current_jd_id !== null &&
+                  activePosition.readiness.authored_requirements !== "approved"
+                }
                 hasCurrentJd={activePosition.current_jd_id !== null}
                 hasUnsaved={ws.jdDirty}
                 saveSerial={ws.jdSaveSerial}
                 openSerial={ws.jdOpenSerial}
+                onUseCurrentJd={ws.useJd}
                 onJdContentChange={ws.setJdContent}
                 onJdSourceChange={ws.setJdSource}
                 onReferenceDateChange={ws.setReferenceDate}
@@ -501,15 +522,17 @@ export function PositionWorkspace({
               aiDraft={ws.aiDraft}
               reused={ws.reused}
               definition={ws.definition}
+              cutoffs={ws.cutoffs}
               copiedFromJd={ws.copiedFromJd}
               report={ws.report}
               reviewed={ws.reviewed}
-              lastResult={ws.message || ws.successMessage || null}
+              lastResult={ws.rubricResult}
               checksHeadingRef={ws.rubricChecksHeadingRef}
               onStartBlank={ws.startBlankRubric}
               onApplyAiDraft={ws.applyAiDraft}
               onReuseRubric={ws.reuseRubric}
               onDefinitionChange={handleDefinitionChange}
+              onCutoffsChange={ws.setCutoffs}
               onToggleReviewed={handleToggleReviewed}
               onSaveRubric={ws.submitRubric}
               onUseRubric={ws.useRubric}
@@ -542,6 +565,9 @@ export function PositionWorkspace({
                   session={session}
                   positionId={activePosition.id}
                   positionTitle={activePosition.title}
+                  canIntake={
+                    ws.canIntake && readyForApplications(activePosition)
+                  }
                 />
               </>
             )

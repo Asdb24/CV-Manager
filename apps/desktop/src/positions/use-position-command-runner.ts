@@ -17,6 +17,7 @@ import {
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import { initialCutoffs } from "./rubric-policy";
 import { attachSourceToDefinition } from "./use-position-draft";
 import {
   RequestFailure,
@@ -26,6 +27,7 @@ import {
   type Completion,
   type DraftSnapshot,
   type Pending,
+  type RubricCommandResult,
   type SourceDraft,
   type TransportResult,
 } from "./workspace-store";
@@ -72,6 +74,7 @@ export function usePositionCommandRunner({
   onSetLoading,
   onSetMessage,
   onSetSuccess,
+  onSetRubricResult,
   onSetRestoredResult,
   onRefresh,
 }: {
@@ -100,6 +103,8 @@ export function usePositionCommandRunner({
   onSetLoading: (loading: boolean) => void;
   onSetMessage: (message: string) => void;
   onSetSuccess: (message: string) => void;
+  onSetRubricResult?:
+    ((result: RubricCommandResult | null) => void) | undefined;
   onSetRestoredResult: (
     result: { id: string; summary: PositionRestoreCommand["restore"] } | null,
   ) => void;
@@ -169,6 +174,7 @@ export function usePositionCommandRunner({
                   definition: blankDefinition(),
                   definitionBase: null,
                   definitionStart: null,
+                  cutoffs: null,
                   copiedFromJd: null,
                   report: null,
                   reviewed: [],
@@ -178,6 +184,7 @@ export function usePositionCommandRunner({
                   definition: structuredClone(saved.rubric.definition),
                   definitionBase: saved.rubric.id,
                   definitionStart: structuredClone(saved.rubric.definition),
+                  cutoffs: initialCutoffs(saved.rubric.definition.policy),
                   report: saved.rubric.quality,
                   reviewed: [],
                 }
@@ -209,7 +216,11 @@ export function usePositionCommandRunner({
             ? { id: saved.position.id, summary: saved.restore }
             : null,
         );
-        onSetSuccess(commandSuccessText(saved));
+        const successText = commandSuccessText(saved);
+        onSetSuccess(successText);
+        onSetRubricResult?.(
+          saved.rubric ? { kind: "success", text: successText } : null,
+        );
         onRefresh();
       } else {
         const error = outcome.error;
@@ -217,10 +228,13 @@ export function usePositionCommandRunner({
           !(error instanceof RequestFailure) || outcomeUnknown(error.status);
         if (!unknown) map.delete(scopeKey);
         setUncertain(unknown);
-        onSetMessage(
+        const errorText =
           error instanceof RequestFailure
             ? error.message
-            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
+            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.";
+        onSetMessage(errorText);
+        onSetRubricResult?.(
+          command.kind === "rubric" ? { kind: "error", text: errorText } : null,
         );
         if (error instanceof RequestFailure) {
           if (error.quality != null) {
@@ -251,6 +265,7 @@ export function usePositionCommandRunner({
       onSetMessage,
       onSetReport,
       onSetRestoredResult,
+      onSetRubricResult,
       onSetSuccess,
       onAttachSource,
       onSourceSaved,
@@ -327,6 +342,7 @@ export function usePositionCommandRunner({
     setBusy(true);
     onSetMessage("");
     onSetSuccess("");
+    onSetRubricResult?.(null);
     onSetRestoredResult(null);
     onSetConflict(false);
     const pending = command;

@@ -1294,6 +1294,69 @@ test("a copied rubric becomes an unsaved draft of this position", async () => {
   }
 });
 
+test("a copied rubric and an AI draft bring their own cut-offs over the text typed before", async () => {
+  const fakeSession = { ticket: () => 1 };
+  const policy = structuredClone(DEFAULT_POLICY);
+  policy.intervals[0].upper = "3";
+  policy.intervals[1].lower = "3";
+  policy.intervals[1].upper = "4.5";
+  policy.intervals[2].lower = "4.5";
+  const banded = makeRubric({ definition: makeDefinition({ policy }) });
+  const store = new Map();
+  let latest = null;
+  function Probe() {
+    latest = usePositionDraft({
+      session: fakeSession,
+      authority: "auth-1",
+      scopeKey: "scope-cutoffs",
+      store,
+      initial: undefined,
+      selected: "pos-1",
+      position: makePosition({ id: "pos-1", current_jd_id: "jd-new" }),
+      jds: [],
+      sources: [],
+      rubrics: [],
+    });
+    return null;
+  }
+
+  const view = mount(Probe, {});
+  const prevConfirm = globalThis.window.confirm;
+  globalThis.window.confirm = () => true;
+  try {
+    for (const action of [
+      () =>
+        latest.reuseRubric(banded, {
+          companyName: null,
+          positionTitle: "Vị trí khác (mẫu)",
+          version: 1,
+        }),
+      () =>
+        latest.applyAiDraft(banded.definition, {
+          prompt_version: "rd-v1",
+          turn: 1,
+          definition: banded.definition,
+          notes_vi: "",
+          quality: banded.quality,
+        }),
+    ]) {
+      latest.startBlankRubric();
+      await view.flush();
+      latest.setCutoffs({ review: "2,5", hire: "4," });
+      await view.flush();
+      assert.equal(latest.rubricDirty, true);
+      action();
+      await view.flush();
+      assert.deepEqual(latest.cutoffs, { review: "3", hire: "4,5" });
+      assert.deepEqual(store.get("scope-cutoffs").cutoffs, latest.cutoffs);
+    }
+  } finally {
+    if (prevConfirm === undefined) delete globalThis.window.confirm;
+    else globalThis.window.confirm = prevConfirm;
+    view.unmount();
+  }
+});
+
 test("starting another way drops the copy mark", async () => {
   const fakeSession = { ticket: () => 1 };
   const store = new Map();

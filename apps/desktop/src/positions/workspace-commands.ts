@@ -442,6 +442,7 @@ export function buildPositionSubmitActions({
   send,
   setJdAsked,
   setMessage,
+  clearRubricResult,
 }: {
   session: MemorySessionState;
   companyId: string;
@@ -472,6 +473,7 @@ export function buildPositionSubmitActions({
   ) => Promise<void>;
   setJdAsked: (status: "draft" | "approved" | null) => void;
   setMessage: (message: string) => void;
+  clearRubricResult: () => void;
 }) {
   const saveJd = (status: "draft" | "approved") => {
     if (!position) return;
@@ -563,6 +565,7 @@ export function buildPositionSubmitActions({
           definition: keyed,
           reviewedWarnings: draft.reviewed,
         }),
+        "rubric",
       );
     },
     reapplyConflict: () => {
@@ -572,6 +575,7 @@ export function buildPositionSubmitActions({
       draft.setReviewed([]);
       draft.setConflict(false);
       draft.setRestoreConflict(false);
+      clearRubricResult();
       setMessage(
         "Đã chọn áp dụng lại trên phiên bản đang hiển thị. Kiểm tra nội dung rồi bấm lưu.",
       );

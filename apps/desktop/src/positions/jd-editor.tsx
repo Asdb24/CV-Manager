@@ -107,10 +107,13 @@ export function JdComposerFieldset({
   jdSource,
   referenceDate,
   constraints,
+  currentJd = null,
+  currentJdUnapproved = false,
   hasCurrentJd = false,
   hasUnsaved = false,
   saveSerial = 0,
   openSerial = 0,
+  onUseCurrentJd,
   onJdContentChange,
   onJdSourceChange,
   onReferenceDateChange,
@@ -121,10 +124,13 @@ export function JdComposerFieldset({
   jdSource: string;
   referenceDate: string;
   constraints: PositionPage["constraints"] | undefined;
+  currentJd?: JD | null | undefined;
+  currentJdUnapproved?: boolean | undefined;
   hasCurrentJd?: boolean | undefined;
   hasUnsaved?: boolean | undefined;
   saveSerial?: number | undefined;
   openSerial?: number | undefined;
+  onUseCurrentJd?: ((jd: JD) => void) | undefined;
   onJdContentChange: (value: string) => void;
   onJdSourceChange: (value: string) => void;
   onReferenceDateChange: (value: string) => void;
@@ -133,24 +139,50 @@ export function JdComposerFieldset({
   const idPrefix = useId();
   const composerId = `${idPrefix}-composer`;
   const advancedId = `${idPrefix}-advanced`;
-  const [open, setOpen] = useState(() => !hasCurrentJd || hasUnsaved);
+  const [open, setOpen] = useState(
+    () => !hasCurrentJd || hasUnsaved || currentJdUnapproved,
+  );
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [prevSaveSerial, setPrevSaveSerial] = useState(saveSerial);
+  const [prevOpenSerial, setPrevOpenSerial] = useState(openSerial);
   const lastSaveSerial = useRef(saveSerial);
-  const lastOpenSerial = useRef(openSerial);
+  const foldButtonRef = useRef<HTMLButtonElement>(null);
+  const prefilledJdId = useRef<string | null>(null);
+  const fieldsEmpty = !jdContent && !jdSource && !referenceDate;
+  const fieldsEmptyRef = useRef(fieldsEmpty);
+  fieldsEmptyRef.current = fieldsEmpty;
+  const onUseCurrentJdRef = useRef(onUseCurrentJd);
+  onUseCurrentJdRef.current = onUseCurrentJd;
+
+  if (saveSerial !== prevSaveSerial) {
+    setPrevSaveSerial(saveSerial);
+    setOpen(false);
+  }
+  if (openSerial !== prevOpenSerial) {
+    setPrevOpenSerial(openSerial);
+    setOpen(true);
+  }
 
   useEffect(() => {
     if (saveSerial !== lastSaveSerial.current) {
       lastSaveSerial.current = saveSerial;
-      setOpen(false);
+      foldButtonRef.current?.focus();
     }
   }, [saveSerial]);
 
   useEffect(() => {
-    if (openSerial !== lastOpenSerial.current) {
-      lastOpenSerial.current = openSerial;
-      setOpen(true);
+    if (
+      !currentJdUnapproved ||
+      !currentJd ||
+      prefilledJdId.current === currentJd.id
+    ) {
+      return;
     }
-  }, [openSerial]);
+    prefilledJdId.current = currentJd.id;
+    if (fieldsEmptyRef.current) {
+      onUseCurrentJdRef.current?.(currentJd);
+    }
+  }, [currentJdUnapproved, currentJd]);
 
   const fieldset = (
     <fieldset
@@ -164,6 +196,7 @@ export function JdComposerFieldset({
         <Label htmlFor={`${idPrefix}-content`}>Nội dung JD</Label>
         <Textarea
           id={`${idPrefix}-content`}
+          data-next-step-target=""
           rows={5}
           value={jdContent}
           maxLength={constraints?.jd_content_characters}
@@ -250,9 +283,14 @@ export function JdComposerFieldset({
   return (
     <div className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card">
       <FoldButton
+        ref={foldButtonRef}
         open={open}
         onToggle={() => {
-          setOpen((was) => !was);
+          const next = !open;
+          setOpen(next);
+          if (next && currentJd && fieldsEmpty) {
+            onUseCurrentJd?.(currentJd);
+          }
         }}
         controls={composerId}
         data-fold="jd-editor"

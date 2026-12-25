@@ -149,7 +149,7 @@ export function RubricAssistant({
   defaultJdId,
   disabled,
   onApply,
-  onUnavailable,
+  onAvailabilityChange,
 }: {
   session: MemorySessionState;
   companyId: string;
@@ -159,7 +159,7 @@ export function RubricAssistant({
   defaultJdId: string;
   disabled: boolean;
   onApply: (definition: Definition, result: RubricDraftResult) => void;
-  onUnavailable?: (() => void) | undefined;
+  onAvailabilityChange?: ((available: boolean) => void) | undefined;
 }) {
   const idPrefix = useId();
   const sourcesPanelId = `${idPrefix}-assistant-sources`;
@@ -168,8 +168,8 @@ export function RubricAssistant({
   const jdId = conversationJdId ?? defaultJdId;
   const onApplyRef = useRef(onApply);
   onApplyRef.current = onApply;
-  const onUnavailableRef = useRef(onUnavailable);
-  onUnavailableRef.current = onUnavailable;
+  const onAvailabilityChangeRef = useRef(onAvailabilityChange);
+  onAvailabilityChangeRef.current = onAvailabilityChange;
   const autoAppliedRef = useRef(new Set<string>());
   // Every approved source is sent by default; when two or more exist, staff can
   // narrow them inside "Nâng cao".
@@ -242,28 +242,26 @@ export function RubricAssistant({
               turn.draftId === draftId ? { ...turn, state } : turn,
             ),
           );
-          if (
-            state.state === "completed" &&
-            state.result &&
-            !autoAppliedRef.current.has(draftId)
-          ) {
-            autoAppliedRef.current.add(draftId);
-            onApplyRef.current(
-              structuredClone(state.result.definition),
-              state.result,
-            );
-          }
-          if (
+          if (state.state === "completed") {
+            onAvailabilityChangeRef.current?.(true);
+            if (state.result && !autoAppliedRef.current.has(draftId)) {
+              autoAppliedRef.current.add(draftId);
+              onApplyRef.current(
+                structuredClone(state.result.definition),
+                state.result,
+              );
+            }
+          } else if (
             state.state === "failed" &&
             state.error_code === "RUBRIC_ASSIST_UNAVAILABLE"
           ) {
-            onUnavailableRef.current?.();
+            onAvailabilityChangeRef.current?.(false);
           }
           if (state.state !== "queued" && state.state !== "running") return;
         } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
           if (isUnavailableError(result.error)) {
-            onUnavailableRef.current?.();
+            onAvailabilityChangeRef.current?.(false);
           }
           const error = failure(result.error);
           setTurns((old) =>
@@ -325,7 +323,7 @@ export function RubricAssistant({
         setText("");
       } else {
         if (isUnavailableError(result.error)) {
-          onUnavailableRef.current?.();
+          onAvailabilityChangeRef.current?.(false);
         }
         setTurns((old) => [
           ...old,
@@ -549,6 +547,7 @@ export function RubricAssistant({
             <Textarea
               ref={requirementBox}
               id={`${idPrefix}-requirement`}
+              data-next-step-target=""
               rows={3}
               value={text}
               maxLength={REQUIREMENT_MAX}

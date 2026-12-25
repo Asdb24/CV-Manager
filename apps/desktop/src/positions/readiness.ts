@@ -1,4 +1,4 @@
-import type { Position } from "@cv/api-client/position";
+import type { JD, Position } from "@cv/api-client/position";
 
 export type PositionReadiness = Pick<
   Position["readiness"],
@@ -66,4 +66,11 @@ export function positionStatusBadge(
     return { label: "Nhận được CV", variant: "success" };
   }
   return { label: "Chưa nhận được CV", variant: "warning" };
+}
+
+/** How a saved JD or rubric version is named to staff. */
+export function authoredStatusLabel(status: JD["status"]): string {
+  if (status === "approved") return "Đã duyệt";
+  if (status === "draft") return "Bản nháp";
+  return "Chưa ghi nhận trạng thái";
 }

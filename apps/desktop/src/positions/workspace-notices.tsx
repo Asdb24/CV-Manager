@@ -4,6 +4,7 @@ import {
   QUICK_CREATE_SOURCE_ERROR,
   type QuickCreateCheckpoint,
 } from "./quick-create-flow";
+import { SOURCES_FOLD_PLACE } from "./sources-panel";
 import type {
   DeferredQuickNotice,
   QuickPositionSourceFailure,
@@ -29,7 +30,7 @@ export function PositionSourceRetryNotice({
     >
       <p className="m-0 text-sm text-muted-foreground">
         {retry.stale
-          ? "Vị trí đã thay đổi hoặc đã lưu trữ nên không thể thử lại bước ghi nguồn. Mở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí để kiểm tra."
+          ? `Vị trí đã thay đổi hoặc đã lưu trữ nên không thể thử lại bước ghi nguồn. Mở ${SOURCES_FOLD_PLACE} để kiểm tra.`
           : "Vị trí và mô tả công việc đã được lưu. Bấm “Thử lại ghi nguồn” để ghi tiếp mô tả công việc làm nguồn đã duyệt."}
       </p>
       {retry.message !== QUICK_CREATE_SOURCE_ERROR && (

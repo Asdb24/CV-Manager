@@ -11,23 +11,42 @@ import {
   type QuickPositionFormContentProps,
 } from "./quick-create-types";
 
-export function companyResultCountAnnouncement({
-  companiesCount,
-  companySearch,
-  companiesNextAfter,
+/** What the status line reads about the company list. A failed list and its retry are
+ * read in both modes: the retry is offered while a new company is typed too. */
+export function companyListAnnouncement({
+  mode,
+  loading,
+  loadingMore,
+  error,
+  savedCompanyGone,
+  listOpen,
+  search,
+  count,
+  nextAfter,
 }: {
-  companiesCount: number;
-  companySearch: string;
-  companiesNextAfter: string | null;
+  mode: "existing" | "new";
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  savedCompanyGone: boolean;
+  listOpen: boolean;
+  search: string;
+  count: number;
+  nextAfter: string | null;
 }): string {
-  const searched = companySearch.trim() !== "";
-  if (companiesCount === 0) {
+  if (loading) return "Đang tải danh sách công ty...";
+  if (loadingMore) return "Đang tải thêm danh sách công ty...";
+  if (error !== null) return error;
+  if (savedCompanyGone) return SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[mode];
+  const searched = search.trim() !== "";
+  if (mode === "new" || (!listOpen && !searched)) return "";
+  if (count === 0) {
     return searched ? "Không tìm thấy công ty nào." : "Không có công ty nào.";
   }
-  const suffix = companiesNextAfter !== null ? ", còn thêm kết quả." : ".";
+  const suffix = nextAfter !== null ? ", còn thêm kết quả." : ".";
   return searched
-    ? `Tìm thấy ${String(companiesCount)} công ty${suffix}`
-    : `Có ${String(companiesCount)} công ty${suffix}`;
+    ? `Tìm thấy ${String(count)} công ty${suffix}`
+    : `Có ${String(count)} công ty${suffix}`;
 }
 
 export function QuickPositionFormContent({
@@ -224,22 +243,17 @@ export function QuickPositionFormContent({
       ? "Đang lưu thông tin vị trí..."
       : companyLocked || compactCompanyMode
         ? ""
-        : effectiveCompanyMode === "existing" && companiesLoading
-          ? "Đang tải danh sách công ty..."
-          : effectiveCompanyMode === "existing" && loadingMoreCompanies
-            ? "Đang tải thêm danh sách công ty..."
-            : effectiveCompanyMode === "existing" && companiesError !== null
-              ? companiesError
-              : savedCompanyNoticeVisible
-                ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
-                : effectiveCompanyMode === "existing" &&
-                    (companyListOpen || companySearch.trim() !== "")
-                  ? companyResultCountAnnouncement({
-                      companiesCount: companies.length,
-                      companySearch,
-                      companiesNextAfter,
-                    })
-                  : "");
+        : companyListAnnouncement({
+            mode: effectiveCompanyMode,
+            loading: companiesLoading,
+            loadingMore: loadingMoreCompanies,
+            error: companiesError,
+            savedCompanyGone: savedCompanyNoticeVisible,
+            listOpen: companyListOpen,
+            search: companySearch,
+            count: companies.length,
+            nextAfter: companiesNextAfter,
+          }));
 
   return (
     <div className="grid min-w-0 gap-4">

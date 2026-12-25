@@ -137,7 +137,13 @@ function fakeSession(handler) {
       role: "recruiter",
       login_name: "nv.overview",
     }),
-    ticket: () => 1,
+    context: {
+      realmKey: "synthetic-overview",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+      instanceId: "00000000-0000-4000-8000-000000000001",
+    },
+    ticket: () => ({ generation: 1 }),
     isCurrent: () => true,
     subscribe: () => () => {},
     client: () => ({

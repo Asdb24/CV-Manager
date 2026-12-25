@@ -280,11 +280,7 @@ function Shell() {
     tab?: PositionTab,
   ) {
     go(companyHash("positions", companyId), () => {
-      setPositionRequest(
-        tab !== undefined
-          ? { companyId, positionId, tab }
-          : { companyId, positionId },
-      );
+      setPositionRequest({ companyId, positionId, tab });
       focusHeading();
     });
   }

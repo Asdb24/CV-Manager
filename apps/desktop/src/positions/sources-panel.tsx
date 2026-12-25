@@ -7,6 +7,10 @@ import { Textarea } from "@cv/ui/components/ui/textarea";
 import { formatTimestamp } from "../format";
 import type { SourceDraft } from "./workspace-store";
 
+/** The fold that holds the sources, and where the messages send staff to find it. */
+export const SOURCES_FOLD_LABEL = "Nâng cao: nguồn tham khảo";
+export const SOURCES_FOLD_PLACE = `mục “${SOURCES_FOLD_LABEL}” ở tab Tiêu chí`;
+
 const SOURCE_FIELDS = [
   { key: "title", label: "Tên nguồn", rows: 2 },
   { key: "content", label: "Nội dung nguồn", rows: 4 },

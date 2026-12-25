@@ -2,22 +2,14 @@ import { useId } from "react";
 import type { Policy } from "@cv/api-client/position";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
-import { policyCutoffs, policySentence } from "./rubric-policy";
-
-function barPolicySummary(policy: Policy | null): string {
-  if (!policy) return "Chưa khai báo chính sách khuyến nghị.";
-  if (policyCutoffs(policy) !== null || policy.intervals.length === 0) {
-    return policySentence(policy);
-  }
-  return "Chính sách dùng các khoảng riêng.";
-}
+import { policySentence } from "./rubric-policy";
 
 export function RubricBar({
   total,
   policy,
   disabled,
   conflict,
-  hasProblems,
+  sendBlocker,
   approvalBlocker,
   lastResult = null,
   onSave,
@@ -26,14 +18,15 @@ export function RubricBar({
   policy: Policy | null;
   disabled: boolean;
   conflict: boolean;
-  hasProblems: boolean;
+  sendBlocker: string | null;
   approvalBlocker: string | null;
   lastResult?: string | null | undefined;
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
-  const blockerId = `${idPrefix}-approve-blocker`;
-  const draftDisabled = disabled || conflict || hasProblems;
+  const blockerId = `${idPrefix}-blocker`;
+  const blockerText = sendBlocker ?? approvalBlocker;
+  const draftDisabled = disabled || conflict || sendBlocker !== null;
   const approveDisabled = draftDisabled || approvalBlocker !== null;
 
   return (
@@ -45,7 +38,9 @@ export function RubricBar({
             <span className="font-mono tabular-nums">{total ?? "—"}/100</span>
           </Badge>
           <p className="m-0 min-w-0 text-xs text-muted-foreground">
-            {barPolicySummary(policy)}
+            {policy
+              ? policySentence(policy)
+              : "Chưa khai báo chính sách khuyến nghị."}
           </p>
         </div>
 
@@ -54,6 +49,7 @@ export function RubricBar({
             type="button"
             variant="outline"
             disabled={draftDisabled}
+            aria-describedby={sendBlocker ? blockerId : undefined}
             onClick={() => {
               if (!draftDisabled) onSave("draft");
             }}
@@ -64,7 +60,7 @@ export function RubricBar({
             type="button"
             variant="default"
             disabled={approveDisabled}
-            aria-describedby={approvalBlocker ? blockerId : undefined}
+            aria-describedby={blockerText ? blockerId : undefined}
             onClick={() => {
               if (!approveDisabled) onSave("approved");
             }}
@@ -74,9 +70,9 @@ export function RubricBar({
         </div>
       </div>
 
-      {approvalBlocker && (
+      {blockerText && (
         <p id={blockerId} className="m-0 text-sm text-muted-foreground">
-          {approvalBlocker}
+          {blockerText}
         </p>
       )}
 

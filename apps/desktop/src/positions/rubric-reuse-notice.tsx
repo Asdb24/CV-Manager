@@ -3,6 +3,7 @@ import type { Definition } from "@cv/api-client/position";
 import { UiStateNotice } from "@cv/ui";
 import type { ReusedRubric } from "./rubric-reuse";
 import { REUSED_NOTICE_ID } from "./rubric-reuse-dialog";
+import { SOURCES_FOLD_PLACE } from "./sources-panel";
 
 export function ReusedRubricNotice({
   reused,
@@ -45,8 +46,8 @@ export function ReusedRubricNotice({
           )}
           {missingSource && (
             <p className="m-0">
-              Có tiêu chí chưa gắn nguồn của vị trí này. Duyệt nguồn ở thẻ
-              Nguồn, rồi đánh dấu nguồn ở từng tiêu chí.
+              Có tiêu chí chưa gắn nguồn của vị trí này. Duyệt nguồn ở{" "}
+              {SOURCES_FOLD_PLACE}, rồi đánh dấu nguồn ở từng tiêu chí.
             </p>
           )}
         </div>

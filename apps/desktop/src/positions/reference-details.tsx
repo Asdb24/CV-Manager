@@ -1,6 +1,8 @@
 import {
+  Fragment,
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -34,7 +36,13 @@ import {
 } from "@cv/ui/components/ui/tabs";
 import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
-import { positionNextStep, positionStatusBadge } from "./readiness";
+import { CurrentRubricSection } from "./current-rubric-section";
+import {
+  authoredStatusLabel,
+  positionNextStep,
+  positionStatusBadge,
+} from "./readiness";
+import { SOURCES_FOLD_LABEL } from "./sources-panel";
 import { PositionMasterList } from "./reference-master-list";
 import { usePositionTab, type PositionTab } from "./use-position-tab";
 
@@ -67,16 +75,11 @@ export type LivePositionDetailsProps = {
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
   onRefresh: () => void;
+  onOpenJd?: (() => void) | undefined;
   onRename?: () => void;
   onArchive?: () => void;
   onRestore?: () => void;
 };
-
-function statusLabel(status: JD["status"]): string {
-  if (status === "approved") return "Đã duyệt";
-  if (status === "draft") return "Bản nháp";
-  return "Chưa ghi nhận trạng thái";
-}
 
 const keptPanel = {
   forceMount: true as const,
@@ -113,6 +116,7 @@ export function LivePositionDetails({
   includeArchived,
   onArchived,
   onRefresh,
+  onOpenJd,
   onRename,
   onArchive,
   onRestore,
@@ -120,6 +124,15 @@ export function LivePositionDetails({
   const id = useId();
   const [query, setQuery] = useState(search);
   const [sourcesOpen, setSourcesOpen] = useState(sourceBlocksApproval);
+  const panelRefs = useRef<Partial<Record<PositionTab, HTMLDivElement | null>>>(
+    {},
+  );
+  const pendingNextStepTab = useRef<PositionTab | null>(null);
+  const [nextStepSerial, setNextStepSerial] = useState(0);
+
+  const panelRef = (name: PositionTab) => (node: HTMLDivElement | null) => {
+    panelRefs.current[name] = node;
+  };
 
   useEffect(() => {
     setQuery(search);
@@ -127,6 +140,7 @@ export function LivePositionDetails({
 
   useEffect(() => {
     setSourcesOpen(sourceBlocksApproval);
+    pendingNextStepTab.current = null;
   }, [selected]);
 
   useEffect(() => {
@@ -143,6 +157,24 @@ export function LivePositionDetails({
     current?.readiness ?? null,
     requestedTab,
   );
+
+  useEffect(() => {
+    const targetTab = pendingNextStepTab.current;
+    if (targetTab === null || tab !== targetTab) return;
+    const panel = panelRefs.current[tab];
+    if (!panel) return;
+    const candidates = [
+      ...panel.querySelectorAll<HTMLElement>("[data-next-step-target]"),
+    ];
+    const target =
+      candidates.find(
+        (node) => !node.closest("[hidden]") && !node.matches(":disabled"),
+      ) ?? candidates.find((node) => !node.closest("[hidden]"));
+    if (!target) return;
+    pendingNextStepTab.current = null;
+    target.scrollIntoView({ block: "nearest" });
+    target.focus();
+  }, [nextStepSerial, tab, loading, jdPanel, rubricPanel, applicants]);
   const unavailableNotice = unavailable ? (
     <UiStateNotice
       kind="error"
@@ -199,6 +231,24 @@ export function LivePositionDetails({
   function pendingText(settled: string) {
     return loading ? "Đang tải…" : settled;
   }
+
+  const rubricSection = <Fragment key="editor">{rubricPanel}</Fragment>;
+  const currentRubricSection = (
+    <CurrentRubricSection
+      key="current"
+      rubric={matchingRubric}
+      headingRef={currentRubricHeadingRef}
+      emptyText={
+        rubric
+          ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Kiểm tra lịch sử bộ tiêu chí bên dưới trước khi sử dụng."
+          : current?.readiness.rubric_id
+            ? pendingText(
+                "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản.",
+              )
+            : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."
+      }
+    />
+  );
 
   function clearSearch() {
     if (disabled) return;
@@ -423,7 +473,13 @@ export function LivePositionDetails({
                         size="sm"
                         disabled={disabled}
                         onClick={() => {
-                          setTab(nextStep ? nextStep.tab : "applicants");
+                          const targetTab: PositionTab = nextStep
+                            ? nextStep.tab
+                            : "applicants";
+                          setTab(targetTab);
+                          if (targetTab === "description") onOpenJd?.();
+                          pendingNextStepTab.current = targetTab;
+                          setNextStepSerial((value) => value + 1);
                         }}
                       >
                         {nextStep ? nextStep.action : "Nạp CV"}
@@ -448,6 +504,7 @@ export function LivePositionDetails({
                       next === "criteria" ||
                       next === "applicants"
                     ) {
+                      pendingNextStepTab.current = null;
                       setTab(next);
                     }
                   }}
@@ -463,11 +520,24 @@ export function LivePositionDetails({
 
                   {/* Mounted while another tab shows, so an exchange with the assistant, an
                       opened history and typed text survive a look at another tab. */}
-                  <TabsContent value="description" {...keptPanel}>
+                  <TabsContent
+                    value="description"
+                    ref={panelRef("description")}
+                    {...keptPanel}
+                  >
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
-                      <h3 className="m-0 text-base font-semibold text-foreground">
-                        Mô tả công việc hiện tại
-                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="m-0 text-base font-semibold text-foreground">
+                          Mô tả công việc hiện tại
+                        </h3>
+                        {current.current_jd_id !== null &&
+                          current.readiness.authored_requirements !==
+                            "approved" && (
+                            <Badge variant="secondary" size="sm">
+                              {authoredStatusLabel(jd?.status ?? "draft")}
+                            </Badge>
+                          )}
+                      </div>
                       {jd ? (
                         <>
                           <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
@@ -515,81 +585,16 @@ export function LivePositionDetails({
                     {jdPanel}
                   </TabsContent>
 
-                  <TabsContent value="criteria" {...keptPanel}>
-                    {!matchingRubric && rubricPanel}
-                    <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
-                      <h3
-                        ref={currentRubricHeadingRef}
-                        tabIndex={-1}
-                        className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        {matchingRubric
-                          ? matchingRubric.definition.title
-                          : "Bộ tiêu chí hiện hành"}
-                      </h3>
-                      {matchingRubric ? (
-                        <>
-                          <p className="m-0 text-sm text-muted-foreground">
-                            Phiên bản {matchingRubric.version} ·{" "}
-                            {statusLabel(matchingRubric.status)}. Hồ sơ ứng
-                            tuyển ghim bộ tiêu chí đã duyệt khi được tạo; nhân
-                            viên chấm từng tiêu chí trong màn hình đánh giá hồ
-                            sơ.
-                          </p>
-                          <div className="grid gap-2.5">
-                            {matchingRubric.definition.criteria.map(
-                              (criterion) => (
-                                <div
-                                  key={criterion.key}
-                                  className="flex flex-wrap items-start justify-between gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-card p-3"
-                                >
-                                  <div className="grid min-w-0 flex-1 gap-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <strong className="text-sm font-semibold text-foreground">
-                                        {criterion.title}
-                                      </strong>
-                                      <Badge
-                                        variant={
-                                          criterion.mandatory
-                                            ? "warning"
-                                            : "secondary"
-                                        }
-                                        size="sm"
-                                      >
-                                        {criterion.mandatory
-                                          ? "Tiêu chí bắt buộc"
-                                          : "Tiêu chí không bắt buộc"}
-                                      </Badge>
-                                    </div>
-                                    <small className="text-xs text-foreground">
-                                      {criterion.description}
-                                    </small>
-                                    <small className="text-xs text-muted-foreground">
-                                      Yêu cầu bằng chứng:{" "}
-                                      {criterion.evidence_requirement}
-                                    </small>
-                                  </div>
-                                  <strong className="font-mono text-sm font-semibold text-foreground tabular-nums">
-                                    {criterion.weight}%
-                                  </strong>
-                                </div>
-                              ),
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <p className="m-0 text-sm text-muted-foreground">
-                          {rubric
-                            ? "Bộ tiêu chí không khớp mô tả công việc hiện tại. Kiểm tra lịch sử bộ tiêu chí bên dưới trước khi sử dụng."
-                            : current.readiness.rubric_id
-                              ? pendingText(
-                                  "Chưa tải được bộ tiêu chí hiện hành. Xem lịch sử bên dưới để kiểm tra đúng phiên bản.",
-                                )
-                              : "Vị trí chưa có bộ tiêu chí hiện hành. Chưa có điểm theo vị trí."}
-                        </p>
-                      )}
-                    </section>
-                    {matchingRubric && rubricPanel}
+                  <TabsContent
+                    value="criteria"
+                    ref={panelRef("criteria")}
+                    {...keptPanel}
+                  >
+                    {/* Keyed, so approving a rubric moves the panel without losing what is
+                        typed in it. */}
+                    {matchingRubric
+                      ? [currentRubricSection, rubricSection]
+                      : [rubricSection, currentRubricSection]}
                     {sourcesPanel && (
                       <section
                         aria-label="Nguồn tham khảo của vị trí"
@@ -604,7 +609,7 @@ export function LivePositionDetails({
                           data-fold="position-sources"
                           className="w-full px-4 py-2.5"
                         >
-                          <span>Nâng cao: nguồn tham khảo</span>
+                          <span>{SOURCES_FOLD_LABEL}</span>
                         </FoldButton>
                         <div
                           id={`${id}-sources-panel`}
@@ -617,7 +622,11 @@ export function LivePositionDetails({
                     )}
                   </TabsContent>
 
-                  <TabsContent value="applicants" className="grid gap-4">
+                  <TabsContent
+                    value="applicants"
+                    ref={panelRef("applicants")}
+                    className="grid gap-4"
+                  >
                     {loading ? null : applicants}
                   </TabsContent>
                 </Tabs>

@@ -15,10 +15,9 @@ import {
   focusQuickCreateErrorTarget,
   quickCreateOutcomeToCreated,
 } from "./quick-create-focus";
-import { companyResultCountAnnouncement } from "./quick-create-form";
+import { companyListAnnouncement } from "./quick-create-form";
 import { createQuickCreateTransport } from "./quick-create-transport";
 import {
-  SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT,
   type QuickPositionCreated,
   type QuickPositionDialogProps,
   type QuickPositionDraft,
@@ -494,25 +493,19 @@ export function useQuickPositionDialog({
       ? successAnnouncement
       : companyStepLocked || compactCompanyMode
         ? ""
-        : effectiveCompanyMode === "existing" && companyList.companiesLoading
-          ? "Đang tải danh sách công ty..."
-          : effectiveCompanyMode === "existing" &&
-              companyList.loadingMoreCompanies
-            ? "Đang tải thêm danh sách công ty..."
-            : effectiveCompanyMode === "existing" &&
-                companyList.companiesError !== null
-              ? companyList.companiesError
-              : companyList.savedCompanyUnavailable &&
-                  companyList.announceUnavailableCompany
-                ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
-                : effectiveCompanyMode === "existing" &&
-                    (companyListOpen || companyList.companySearch.trim() !== "")
-                  ? companyResultCountAnnouncement({
-                      companiesCount: companyList.companies.length,
-                      companySearch: companyList.companySearch,
-                      companiesNextAfter: companyList.companiesNextAfter,
-                    })
-                  : "";
+        : companyListAnnouncement({
+            mode: effectiveCompanyMode,
+            loading: companyList.companiesLoading,
+            loadingMore: companyList.loadingMoreCompanies,
+            error: companyList.companiesError,
+            savedCompanyGone:
+              companyList.savedCompanyUnavailable &&
+              companyList.announceUnavailableCompany,
+            listOpen: companyListOpen,
+            search: companyList.companySearch,
+            count: companyList.companies.length,
+            nextAfter: companyList.companiesNextAfter,
+          });
 
   const formProps: QuickPositionFormContentProps = {
     titleId,
