@@ -14,8 +14,10 @@ import psycopg
 import pytest
 from cv_api import pdf_extraction
 from cv_api.errors import UNKNOWN_OUTCOME_MESSAGE
+from cv_foundation.candidate_contracts import candidate_constraints
 from cv_worker.pdf_extract import definition_digest, parser_definition, run_pdf_extraction
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 from role_business_fixture import create_candidate, headers
 from role_business_matrix_fixture import bind, revoke_policy
 from test_ai_proposal_sql import assess, completed_proposal, document_of, store_upload
@@ -1174,3 +1176,118 @@ def test_renewal_closes_running_pdf_extraction_lease(
     # And a new HTTP extraction on revision 2 starts at once and completes.
     retried = checked(client.post(extraction_url + "?revision=2", headers=auth))
     assert retried["state"] == "complete"
+
+
+def test_expired_profile_matches_only_exact_contact_and_stays_masked(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    expired_email = f"anna-exact-{uuid4().hex[:8]}@example.invalid"
+    expired_phone = "+84 (91) 234-5678"
+    expired = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Anna Hết Hạn Tìm Kiếm (hư cấu)",
+        email=expired_email,
+        phone=expired_phone,
+    )
+    expired_id = str(expired["id"])
+    expire(r, expired_id)
+
+    withdrawn_email = f"withdrawn-exact-{uuid4().hex[:8]}@example.invalid"
+    withdrawn_phone = "+84 (92) 345-6789"
+    withdrawn = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Bình Rút Đồng Ý (hư cấu)",
+        email=withdrawn_email,
+        phone=withdrawn_phone,
+    )
+    withdrawn_id = str(withdrawn["id"])
+    checked(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{withdrawn_id}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+
+    fenced_email = f"fenced-exact-{uuid4().hex[:8]}@example.invalid"
+    fenced = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Châu Rào Chắn (hư cấu)",
+        email=fenced_email,
+        phone=None,
+    )
+    fenced_id = str(fenced["id"])
+    [fenced_scope] = scopes_of(r, fenced_id)
+    expire(r, fenced_id)
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.privacy_fence(kind,tenant_id,subject_id,at) "
+            "VALUES('withdrawal',%s,%s,clock_timestamp())",
+            (r.admin.tenant, fenced_scope),
+        )
+
+    def http_search(term: str) -> list[dict[str, Any]]:
+        page = checked(
+            r.workspace.client.get(
+                CANDIDATES, headers=r.recruiter.headers(), params={"q": term, "limit": 25}
+            )
+        )
+        return list(page["items"])
+
+    def sql_search(term: str) -> list[dict[str, Any]]:
+        bounds = candidate_constraints(r.workspace.settings.resources).model_dump()
+        with r.workspace.connect("cv_runtime") as db:
+            db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.recruiter.token))
+            row = db.execute(
+                "SELECT cv.candidate_page_v2(NULL,%s,false,25,%s)", (term, Jsonb(bounds))
+            ).fetchone()
+            assert row is not None
+            db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            db.execute("SELECT cv.auth_validate_transaction()")
+            return list(row[0]["items"])
+
+    # Exact email (case/whitespace normalized) and exact phone (punctuation normalized) match,
+    # while the returned record stays masked.
+    for term in (
+        expired_email,
+        f"  {expired_email.upper()}  ",
+        expired_phone,
+        "+84912345678",
+        "+84 91.234-5678",
+    ):
+        for reader in (http_search, sql_search):
+            items = reader(term)
+            assert [item["id"] for item in items] == [expired_id], term
+            [found] = items
+            assert found["consent_status"] == "expired"
+            assert found["display_name"] is None
+            assert found["email"] is None
+            assert found["phone"] is None
+            assert found["source_kind"] is None
+            assert found["source_description"] is None
+
+    # Partial email, partial phone, name, wildcards, withdrawn and withdrawal-fenced never match.
+    for term in (
+        expired_email[:-1],
+        expired_email.split("@", 1)[0],
+        "@example.invalid",
+        "912345678",
+        "+8491234567",
+        "Anna Hết Hạn Tìm Kiếm (hư cấu)",
+        "Anna",
+        "%",
+        "_",
+        withdrawn_email,
+        withdrawn_phone,
+        "+84923456789",
+        fenced_email,
+    ):
+        for reader in (http_search, sql_search):
+            ids = [item["id"] for item in reader(term)]
+            assert expired_id not in ids, term
+            assert withdrawn_id not in ids, term
+            assert fenced_id not in ids, term

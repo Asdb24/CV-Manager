@@ -292,6 +292,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     React.createElement(ReviewStart, {
       session,
       openCandidates() {},
+      openPositions() {},
     }),
   );
   assert.ok(startHtml.includes("data-cv-screen="));
@@ -6087,6 +6088,7 @@ test("the scoring list opens on waiting applications", async () => {
   const view = mount(HarnessReviewStart, {
     session,
     openCandidates: () => {},
+    openPositions: () => {},
   });
   try {
     await view.waitFor(() => view.text().includes("Trần Chờ Chấm"));
@@ -6108,6 +6110,178 @@ test("the scoring list opens on waiting applications", async () => {
     view.unmount();
     clearScreenMemory();
     session.clear();
+  }
+});
+
+test("ReviewStart checks locked_by_consent before using newcomer empty text", async () => {
+  const { ReviewStart: HarnessReviewStart } = loadTsxModule(
+    "apps/desktop/src/unavailable-views.tsx",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  function makeEmptySession(getSummary) {
+    const session = new HarnessSessionState({
+      instanceId: "inst-review-empty",
+      realmKey: "synthetic-review-empty",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+      timeoutMs: 1000,
+    });
+    session.accept(session.ticket(), {
+      token: "tok",
+      identity: {
+        instance_id: "inst-review-empty",
+        tenant_id: "t1",
+        user_id: "u1",
+        session_id: "s-re-1",
+        login_name: "recruiter.re",
+        role: "recruiter",
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+    });
+    session.client = () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/reports/applications") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-22T02:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              items: [],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/summary") {
+          return getSummary();
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    return session;
+  }
+
+  const zeroSummary = (lockedByConsent) => ({
+    response: { ok: true, status: 200 },
+    data: {
+      as_of: "2026-12-22T02:00:00Z",
+      filter: {
+        company_id: null,
+        company_name: null,
+        position_id: null,
+        position_title: null,
+      },
+      applications: 0,
+      locked_by_consent: lockedByConsent,
+      stages: {
+        received: 0,
+        evaluating: 0,
+        interview: 0,
+        hired: 0,
+        not_continuing: 0,
+      },
+      assessments: {
+        scored: 0,
+        total_unknown: 0,
+        not_assessed: 0,
+        ai_assisted: 0,
+      },
+      recommendations: { tot: 0, xem_xet: 0, loai: 0, pending: 0 },
+      mandatory: { passed: 0, failed: 0, unknown: 0, not_required: 0 },
+      ai_jobs: { none: 0, queued: 0, running: 0, completed: 0, failed: 0 },
+      rubric_versions: [],
+    },
+  });
+
+  // 1. Locked profiles > 0: shows expired-consent notice and button to Ứng viên.
+  {
+    let candidatesOpened = 0;
+    let resolveSummary;
+    const summaryPromise = new Promise((resolve) => {
+      resolveSummary = resolve;
+    });
+    const session = makeEmptySession(() => summaryPromise);
+    const view = mount(HarnessReviewStart, {
+      session,
+      openCandidates: () => {
+        candidatesOpened += 1;
+      },
+      openPositions: () => {},
+    });
+    try {
+      await view.flush();
+      assert.equal(view.text().includes("Chưa có CV nào để chấm"), false);
+
+      resolveSummary(zeroSummary(4));
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes(
+            "4 hồ sơ đang khóa vì đồng ý đã hết hạn. Mở Ứng viên để gia hạn.",
+          ),
+      );
+      assert.equal(view.text().includes("Chưa có CV nào để chấm"), false);
+      const openBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Mở Ứng viên",
+      );
+      assert.ok(openBtn);
+      openBtn.props.onClick();
+      assert.equal(candidatesOpened, 1);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  // 2. Locked profiles === 0: shows newcomer copy and opens positions.
+  {
+    let positionsOpened = 0;
+    let summaryCalls = 0;
+    const session = makeEmptySession(async () => {
+      summaryCalls += 1;
+      if (summaryCalls === 1) {
+        return {
+          response: { ok: false, status: 503 },
+          error: { code: "REPORT_UNAVAILABLE", message: "Tạm gián đoạn." },
+        };
+      }
+      return zeroSummary(0);
+    });
+    const view = mount(HarnessReviewStart, {
+      session,
+      openCandidates: () => {},
+      openPositions: () => {
+        positionsOpened += 1;
+      },
+    });
+    try {
+      await view.waitFor(() => view.text().includes("Tạm gián đoạn."));
+      const retryBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Thử lại",
+      );
+      assert.ok(retryBtn);
+      retryBtn.props.onClick();
+      await view.flush();
+
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes("Chưa có CV nào để chấm. Mở một vị trí rồi bấm Nạp CV."),
+      );
+      const posBtn = view.find(
+        (n) =>
+          n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
+      );
+      assert.ok(posBtn);
+      posBtn.props.onClick();
+      assert.equal(positionsOpened, 1);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
   }
 });
 

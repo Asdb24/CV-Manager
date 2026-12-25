@@ -162,6 +162,7 @@ const SUMMARY: ReportSummary = {
     position_title: null,
   },
   applications: 4,
+  locked_by_consent: 0,
   stages: {
     received: 2,
     evaluating: 1,

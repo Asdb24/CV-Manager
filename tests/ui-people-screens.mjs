@@ -509,6 +509,11 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
             phone: null,
             consent_status: "expired",
           }),
+          sampleCandidate({
+            id: "cand-3",
+            display_name: "Lê Minh Đã Gỡ (giả định)",
+            archived_at: "2026-12-21T08:00:00+07:00",
+          }),
         ],
         next_after: null,
       },
@@ -521,6 +526,13 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(listHtml.includes(shortCandidateId("cand-2")));
   assert.ok(listHtml.includes("Không hiển thị"));
   assert.equal(listHtml.includes("Trong danh sách"), false);
+  assert.equal((listHtml.match(/Đã gỡ khỏi danh sách/gu) ?? []).length, 1);
+  assert.ok(
+    listHtml.includes(
+      "Hồ sơ đã hết hạn đồng ý chỉ tìm được khi nhập đúng toàn bộ email hoặc số điện thoại để gia hạn; hồ sơ vẫn ẩn thông tin cho tới khi gia hạn xong.",
+    ),
+  );
+  assert.match(listHtml, /aria-describedby="[^"]*-search-hint"/u);
   assert.equal((listHtml.match(/role="checkbox"/gu) ?? []).length, 1);
   assert.equal(listHtml.includes('aria-label="Xóa '), false);
   assertNoVietnameseInFontMono(listHtml, "CandidateListView");
@@ -790,7 +802,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   const emptyHtml = renderToStaticMarkup(
     h(ErasureDueView, {
       ...dueBase,
-      state: { kind: "ready", due: { files_pending: 0, items: [] } },
+      state: { kind: "ready", due: { files_pending: 0, total: 0, items: [] } },
     }),
   );
   assert.equal(emptyHtml, "");
@@ -800,6 +812,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
     kind: "ready",
     due: {
       files_pending: 2,
+      total: 2,
       items: [
         {
           candidate_id: dueId,
@@ -831,6 +844,11 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
     }),
   );
   assert.ok(readyHtml.includes("Hồ sơ hết hạn đồng ý (2)"));
+  assert.ok(
+    readyHtml.includes(
+      "Còn 2 lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp.",
+    ),
+  );
   assert.equal(readyHtml.includes(shortCandidateId(dueId)), false);
   assert.equal(readyHtml.includes("Mở hồ sơ"), false);
   assertNoVietnameseInFontMono(readyHtml, "ErasureDueView");
@@ -857,7 +875,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
     assert.ok(expandedText.includes(shortCandidateId(closedDueId)));
     assert.ok(
       expandedText.includes(
-        "Còn 2 tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp.",
+        "Còn 2 lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp.",
       ),
     );
     assert.equal(
@@ -1717,7 +1735,7 @@ function makeWorkspaceFixture({
         if (onDue) return onDue();
         return {
           response: { ok: true, status: 200 },
-          data: { files_pending: 0, items: [] },
+          data: { files_pending: 0, total: 0, items: [] },
         };
       }
       return { response: { ok: false, status: 404 }, error: {} };
@@ -3208,7 +3226,7 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
       dueCount += 1;
       return {
         response: { ok: true, status: 200 },
-        data: { files_pending: 0, items: dueItems },
+        data: { files_pending: 0, total: dueItems.length, items: dueItems },
       };
     },
     onErase: (candidateId, body) => {
@@ -7840,6 +7858,7 @@ test("CandidateWorkspace skips list and erasure-due requests while a profile loa
         response: { ok: true, status: 200 },
         data: {
           files_pending: 0,
+          total: 1,
           items: [
             {
               candidate_id: "22222222-2222-4222-8222-222222222222",
@@ -8319,6 +8338,7 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
         response: { ok: true, status: 200 },
         data: {
           files_pending: 0,
+          total: 1,
           items: [
             {
               candidate_id: "33333333-3333-4333-8333-333333333333",

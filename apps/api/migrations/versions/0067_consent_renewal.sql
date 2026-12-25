@@ -372,10 +372,132 @@ BEGIN
  RETURN keys;
 END $$;
 
--- 0065's due list, adding each item's current profile revision for guarded permanent erasure.
+-- 0065's page: an expired, not withdrawn profile also matches when the whole term equals
+-- its normalized email or phone key, staying masked so staff can open and renew the right row.
+CREATE OR REPLACE FUNCTION cv.candidate_page_v2(after_id uuid,term text,archived boolean,cap integer,bounds jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;t uuid;listed uuid;c cv.candidate_profile_v2;items jsonb:='[]';next_id uuid;count_rows integer:=0;
+ exact_term text;literal text;phone_term text;phone_literal text;instant timestamptz;record jsonb;BEGIN
+ a:=cv.staff_require_v2('candidate.read');t:=(a->>'tenant_id')::uuid;
+ IF bounds IS DISTINCT FROM (cv.candidate_installed_limits()->'definition') THEN
+  RAISE EXCEPTION 'CANDIDATE_CONFIGURATION_INVALID' USING ERRCODE='P1107';END IF;
+ PERFORM cv.candidate_read_cap_v2(t,cap,'candidate_max_page_size');
+ IF term IS NOT NULL AND term<>'' THEN PERFORM cv.candidate_read_cap_v2(t,char_length(term),'candidate_search_characters');END IF;
+ IF archived IS NULL OR (term IS NOT NULL AND term ~ '[[:cntrl:]]') THEN
+  RAISE EXCEPTION 'CANDIDATE_INPUT_INVALID' USING ERRCODE='P1101';END IF;
+ exact_term:=cv.company_comparison_v1(term);
+ literal:=replace(replace(replace(exact_term,E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ phone_term:=regexp_replace(normalize(term,NFKC),'[[:space:]().-]','','g');
+ phone_literal:=replace(replace(replace(phone_term,E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ instant:=clock_timestamp();
+ FOR listed IN SELECT x.candidate_id FROM cv.candidate_profile_v2 x JOIN cv.privacy_scope s
+ ON (s.tenant_id,s.id)=(x.tenant_id,x.current_scope_id)
+ LEFT JOIN cv.candidate_normalization n ON (n.tenant_id,n.scope_id)=(x.tenant_id,x.current_scope_id)
+ WHERE x.tenant_id=t AND (after_id IS NULL OR x.candidate_id>after_id) AND (archived OR x.archived_at IS NULL)
+ AND cv.authority_policies_live(t,to_jsonb(s),instant)
+ AND (term IS NULL OR term='' OR (s.revoked_at IS NULL AND (
+  (s.consent_expires_at>instant
+   AND (n.name_key LIKE '%'||literal||'%' OR n.email_key LIKE '%'||literal||'%'
+    OR (phone_term<>'' AND n.phone_key LIKE '%'||phone_literal||'%')))
+  OR (s.consent_expires_at<=instant
+   AND NOT EXISTS(
+    SELECT 1 FROM cv.privacy_fence f JOIN cv.privacy_scope o
+     ON (o.tenant_id,o.id)=(f.tenant_id,f.subject_id)
+    WHERE f.kind='withdrawal' AND f.tenant_id=t AND o.candidate_id=x.candidate_id)
+   AND ((exact_term<>'' AND n.email_key=exact_term)
+    OR (phone_term<>'' AND n.phone_key=phone_term)))
+ )))
+ ORDER BY x.candidate_id LIMIT cap+1 LOOP
+  count_rows:=count_rows+1;IF count_rows>cap THEN EXIT;END IF;next_id:=listed;
+  c:=cv.candidate_profile_current_v1(t,listed);
+  -- Erased, or archived, since the page was selected: the cursor still moves past it.
+  CONTINUE WHEN c.candidate_id IS NULL OR (c.archived_at IS NOT NULL AND NOT archived);
+  record:=cv.candidate_read_record_v2(c);
+  CONTINUE WHEN term IS NOT NULL AND term<>'' AND record->>'consent_status'='withdrawn';
+  items:=items||jsonb_build_array(record);
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'next_after',CASE WHEN count_rows>cap THEN next_id ELSE NULL END,'limit',cap,'constraints',bounds);
+END $$;
+
+-- 0056's summary, adding `locked_by_consent`: non-removed applications in live positions
+-- whose candidate is not archived, not withdrawn and whose pinned policies are live,
+-- hidden only because consent has expired.
+CREATE OR REPLACE FUNCTION cv.report_summary_v2(filter_company uuid,filter_position uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; filter jsonb; result jsonb; instant timestamptz;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ filter:=cv.report_filter_v1(t,filter_company,filter_position);
+ instant:=clock_timestamp();
+ WITH b AS MATERIALIZED (SELECT * FROM cv.report_base_v2(t,filter_company,filter_position))
+ SELECT jsonb_build_object(
+  'as_of',instant,'filter',filter,
+  'applications',(SELECT count(*) FROM b),
+  'locked_by_consent',(SELECT count(*)
+   FROM cv.application a
+   JOIN cv.position p ON (p.tenant_id,p.id)=(a.tenant_id,a.position_id)
+   JOIN cv.company c ON (c.tenant_id,c.id)=(p.tenant_id,p.company_id)
+   JOIN cv.candidate cand ON (cand.tenant_id,cand.id)=(a.tenant_id,a.candidate_id)
+   JOIN cv.privacy_scope sa ON (sa.tenant_id,sa.id)=(a.tenant_id,a.scope_id)
+   LEFT JOIN cv.candidate_profile_v2 pr ON (pr.tenant_id,pr.candidate_id)=(a.tenant_id,a.candidate_id)
+   LEFT JOIN cv.privacy_scope sp ON (sp.tenant_id,sp.id)=(pr.tenant_id,pr.current_scope_id)
+   WHERE a.tenant_id=t AND a.removed_at IS NULL AND p.removed_at IS NULL
+    AND c.removed_at IS NULL AND cand.removed_at IS NULL
+    AND (filter_company IS NULL OR p.company_id=filter_company)
+    AND (filter_position IS NULL OR a.position_id=filter_position)
+    AND NOT EXISTS(SELECT 1 FROM b WHERE b.application_id=a.id)
+    AND sa.revoked_at IS NULL
+    AND cv.authority_policies_live(t,to_jsonb(sa),clock_timestamp())
+    AND ((pr.candidate_id IS NOT NULL
+      AND pr.archived_at IS NULL
+      AND sp.id IS NOT NULL
+      AND sp.revoked_at IS NULL
+      AND cv.authority_policies_live(t,to_jsonb(sp),clock_timestamp()))
+     OR (pr.candidate_id IS NULL AND a.rubric_definition_id IS NULL))
+    AND NOT EXISTS(
+     SELECT 1 FROM cv.privacy_fence f JOIN cv.privacy_scope o
+      ON (o.tenant_id,o.id)=(f.tenant_id,f.subject_id)
+     WHERE f.kind='withdrawal' AND f.tenant_id=t AND o.candidate_id=a.candidate_id)
+    AND (sa.consent_expires_at<=clock_timestamp()
+     OR (sp.id IS NOT NULL AND sp.consent_expires_at<=clock_timestamp()))),
+  'stages',jsonb_build_object(
+   'received',(SELECT count(*) FROM b WHERE stage='received'),
+   'evaluating',(SELECT count(*) FROM b WHERE stage='evaluating'),
+   'interview',(SELECT count(*) FROM b WHERE stage='interview'),
+   'hired',(SELECT count(*) FROM b WHERE stage='hired'),
+   'not_continuing',(SELECT count(*) FROM b WHERE stage='not_continuing')),
+  'assessments',jsonb_build_object(
+   'scored',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NOT NULL),
+   'total_unknown',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NULL),
+   'not_assessed',(SELECT count(*) FROM b WHERE assessment_revision IS NULL),
+   'ai_assisted',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND ai_assisted)),
+  'recommendations',jsonb_build_object(
+   'tot',(SELECT count(*) FROM b WHERE recommendation='tot'),
+   'xem_xet',(SELECT count(*) FROM b WHERE recommendation='xem_xet'),
+   'loai',(SELECT count(*) FROM b WHERE recommendation='loai'),
+   'pending',(SELECT count(*) FROM b WHERE recommendation='pending')),
+  'mandatory',jsonb_build_object(
+   'passed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='pass'),
+   'failed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='fail'),
+   'unknown',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='unknown'),
+   'not_required',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='not_required')),
+  'ai_jobs',jsonb_build_object(
+   'none',(SELECT count(*) FROM b WHERE ai_job_state IS NULL),
+   'queued',(SELECT count(*) FROM b WHERE ai_job_state='queued'),
+   'running',(SELECT count(*) FROM b WHERE ai_job_state='running'),
+   'completed',(SELECT count(*) FROM b WHERE ai_job_state='completed'),
+   'failed',(SELECT count(*) FROM b WHERE ai_job_state='failed')),
+  'rubric_versions',coalesce((SELECT jsonb_agg(v ORDER BY v) FROM
+   (SELECT DISTINCT rubric_version v FROM b WHERE rubric_version IS NOT NULL) versions),'[]'::jsonb))
+ INTO result;
+ RETURN result;
+END $$;
+
+-- 0065's due list, adding each item's current profile revision for guarded permanent erasure
+-- and `total`, the uncapped due count over the same snapshot.
 CREATE OR REPLACE FUNCTION cv.erasure_due_v1(cap integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
-DECLARE a jsonb; t uuid; instant timestamptz:=clock_timestamp();
+DECLARE a jsonb; t uuid; instant timestamptz:=clock_timestamp(); result jsonb;
 BEGIN
  a:=cv.staff_require_v2('staff.manage');t:=(a->>'tenant_id')::uuid;
  IF cap IS NULL OR cap NOT BETWEEN 1 AND 500 THEN
@@ -383,7 +505,27 @@ BEGIN
  END IF;
  -- Due: consent withdrawn or expired, or a pinned policy no longer live. `openable` tells
  -- whether staff can still open the record (candidate_profile_guard_v2: authority_policies_live).
- RETURN jsonb_build_object(
+ WITH due AS MATERIALIZED (
+  SELECT p.candidate_id,s.erasure_policy_id,
+   CASE WHEN s.revoked_at IS NOT NULL THEN 'withdrawn'
+    WHEN s.consent_expires_at<=instant THEN 'expired'
+    -- A policy that ended counts first: setting the clock right brings none back.
+    WHEN EXISTS(SELECT 1 FROM cv.policy_version v WHERE v.tenant_id=t
+     AND v.id IN (s.source_policy_id,s.consent_policy_id,s.retention_policy_id,
+      s.erasure_policy_id,s.resource_policy_id)
+     AND (v.expires_at<=instant OR EXISTS(SELECT 1 FROM cv.policy_revocation r
+      WHERE (r.tenant_id,r.policy_id)=(t,v.id)))) THEN 'policy_ended'
+    ELSE 'policy_not_started' END state,
+   CASE WHEN s.revoked_at IS NOT NULL THEN s.revoked_at
+    WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended,
+   cv.authority_policies_live(t,to_jsonb(s),instant) openable,
+   p.revision
+  FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s
+   ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id)
+  WHERE p.tenant_id=t AND (s.revoked_at IS NOT NULL OR s.consent_expires_at<=instant
+   OR NOT cv.authority_policies_live(t,to_jsonb(s),instant))
+ )
+ SELECT jsonb_build_object(
   'items',coalesce((SELECT jsonb_agg(d.item ORDER BY d.n) FROM (
    SELECT row_number() OVER (ORDER BY d0.ended NULLS LAST,d0.candidate_id) n,
     jsonb_build_object('candidate_id',d0.candidate_id,'revision',d0.revision,
@@ -397,27 +539,12 @@ BEGIN
      'erasure_allowed',coalesce((SELECT v.definition->'candidate_erasure_allowed'='true'::jsonb
       FROM cv.policy_version v WHERE (v.tenant_id,v.id)=(t,d0.erasure_policy_id)),false),
      'openable',d0.openable) item
-   FROM (SELECT p.candidate_id,s.erasure_policy_id,
-     CASE WHEN s.revoked_at IS NOT NULL THEN 'withdrawn'
-      WHEN s.consent_expires_at<=instant THEN 'expired'
-      -- A policy that ended counts first: setting the clock right brings none back.
-      WHEN EXISTS(SELECT 1 FROM cv.policy_version v WHERE v.tenant_id=t
-       AND v.id IN (s.source_policy_id,s.consent_policy_id,s.retention_policy_id,
-        s.erasure_policy_id,s.resource_policy_id)
-       AND (v.expires_at<=instant OR EXISTS(SELECT 1 FROM cv.policy_revocation r
-        WHERE (r.tenant_id,r.policy_id)=(t,v.id)))) THEN 'policy_ended'
-      ELSE 'policy_not_started' END state,
-     CASE WHEN s.revoked_at IS NOT NULL THEN s.revoked_at
-      WHEN s.consent_expires_at<=instant THEN s.consent_expires_at END ended,
-     cv.authority_policies_live(t,to_jsonb(s),instant) openable,
-     p.revision
-    FROM cv.candidate_profile_v2 p JOIN cv.privacy_scope s
-     ON (s.tenant_id,s.id)=(p.tenant_id,p.current_scope_id)
-    WHERE p.tenant_id=t AND (s.revoked_at IS NOT NULL OR s.consent_expires_at<=instant
-     OR NOT cv.authority_policies_live(t,to_jsonb(s),instant))
-    ORDER BY 4 NULLS LAST,1 LIMIT cap) d0) d),'[]'::jsonb),
+   FROM (SELECT * FROM due ORDER BY ended NULLS LAST,candidate_id LIMIT cap) d0) d),'[]'::jsonb),
+  'total',(SELECT count(*) FROM due),
   'files_pending',(SELECT count(*) FROM cv.erasure_request r
-   WHERE r.tenant_id=t AND r.status='files_pending'));
+   WHERE r.tenant_id=t AND r.status='files_pending'))
+ INTO result;
+ RETURN result;
 END $$;
 
 -- 0058's candidate_erase_v1 with a revision check so a stale due row or open page cannot erase

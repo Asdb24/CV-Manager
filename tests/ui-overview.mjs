@@ -5,6 +5,18 @@ import test from "node:test";
 import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 const { OverviewDesk } = loadTsxModule("apps/desktop/src/overview.tsx");
+const pendingQueueModule = loadTsxModule(
+  "apps/desktop/src/overview/pending-queue.tsx",
+);
+const { reviewHash } = loadTsxModule(
+  "apps/desktop/src/applications/review-route.ts",
+);
+const { clearScreenMemory, rememberScreen, takeScreen } = loadTsxModule(
+  "apps/desktop/src/screen-memory.ts",
+);
+const { REVIEW_LIST_MEMORY_KEY } = loadTsxModule(
+  "apps/desktop/src/unavailable-views.tsx",
+);
 const { blindAlias, setBlindScoring } = loadTsxModule(
   "apps/desktop/src/applications/blind.ts",
 );
@@ -31,6 +43,7 @@ function sampleSummary(overrides = {}) {
       position_title: null,
     },
     applications: 12,
+    locked_by_consent: 0,
     rubric_versions: [1],
     stages: {
       received: 3,
@@ -536,6 +549,9 @@ test("PendingQueueCard computes clean initials in normal & blind modes, wraps lo
       (n) => n.type === "a" && n.text().includes("Chấm điểm"),
     );
     assert.equal(links.length, 2);
+    assert.equal("isPendingRow" in pendingQueueModule, false);
+    assert.equal(links[0].props.href, `#${reviewHash("app-paren-1")}`);
+    assert.equal(links[1].props.href, `#${reviewHash("app-long-2")}`);
     assert.equal(
       links[0].props["aria-label"],
       "Chấm điểm — Mở màn hình chấm điểm của Nguyễn Minh Anh (giả định)",
@@ -910,16 +926,27 @@ test("waiting applications come before the charts", async () => {
       null,
     );
 
+    clearScreenMemory();
+    rememberScreen(session, REVIEW_LIST_MEMORY_KEY, {
+      filter: "scored",
+      term: "cũ",
+    });
     const pendingMetricBtn = view.find(
       (n) =>
         n.type === "button" &&
-        String(n.props["aria-label"] ?? "").startsWith(
-          "Chờ chấm điểm: 4. Mở danh sách chờ chấm",
-        ),
+        n.text().includes("Chờ chấm điểm") &&
+        n.text().includes("Mở danh sách chờ chấm"),
     );
     assert.ok(pendingMetricBtn);
+    assert.equal(pendingMetricBtn.props["aria-label"], undefined);
+    assert.match(pendingMetricBtn.text(), /Chưa rõ:\s*3/u);
     pendingMetricBtn.props.onClick();
     assert.equal(navigated.at(-1), "review");
+    assert.deepEqual(takeScreen(session, REVIEW_LIST_MEMORY_KEY), {
+      filter: "pending",
+      term: "",
+      blind: false,
+    });
 
     const seeAllBtn = view.find(
       (n) => n.type === "button" && n.text().trim() === "Xem tất cả",
@@ -928,6 +955,7 @@ test("waiting applications come before the charts", async () => {
     seeAllBtn.props.onClick();
     assert.deepEqual(navigated, ["review", "review"]);
   } finally {
+    clearScreenMemory();
     view.unmount();
   }
 });
@@ -1200,6 +1228,96 @@ test("an empty workspace hides zero metrics and charts and points to Nạp CV", 
     assert.match(activeView.text(), /Đang chạy:\s*1/u);
   } finally {
     activeView.unmount();
+  }
+});
+
+test("when every consent has expired, Overview stays out of empty-workspace mode and points to Ứng viên", async () => {
+  setBlindScoring(false);
+  const navigated = [];
+  let resolveSummary;
+  const summaryPromise = new Promise((resolve) => {
+    resolveSummary = resolve;
+  });
+
+  const lockedSummary = sampleSummary({
+    applications: 0,
+    locked_by_consent: 5,
+    stages: {
+      received: 0,
+      evaluating: 0,
+      interview: 0,
+      hired: 0,
+      not_continuing: 0,
+    },
+    assessments: {
+      scored: 0,
+      not_assessed: 0,
+      total_unknown: 0,
+      ai_assisted: 0,
+    },
+    recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+    ai_jobs: { completed: 0, queued: 0, running: 0, none: 0, failed: 0 },
+  });
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return summaryPromise;
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: [],
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: (route) => navigated.push(route),
+    openReview: () => {},
+    permissions: [],
+    openPosition: () => {},
+    openCompany: () => {},
+  });
+  try {
+    // Rows resolved empty before summary: must wait for summary instead of flashing newcomer text.
+    await view.flush();
+    assert.equal(view.text().includes("Chưa có CV nào để chấm"), false);
+
+    resolveSummary({
+      response: { ok: true, status: 200 },
+      data: lockedSummary,
+    });
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "5 hồ sơ đang khóa vì đồng ý đã hết hạn. Mở Ứng viên để gia hạn.",
+        ),
+    );
+    const text = view.text();
+    assert.equal(text.includes("Chưa có CV nào để chấm"), false);
+    assert.ok(text.includes("Tổng hồ sơ ứng tuyển"));
+    assert.equal(
+      view.findAll((n) => n.props["data-slot"] === "cv-donut-chart").length,
+      2,
+    );
+
+    const openCandidatesBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Mở Ứng viên",
+    );
+    assert.ok(openCandidatesBtn);
+    openCandidatesBtn.props.onClick();
+    assert.equal(navigated.at(-1), "candidates");
+  } finally {
+    view.unmount();
   }
 });
 

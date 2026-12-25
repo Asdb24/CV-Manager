@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StrictBool, StrictInt, StrictStr
+from pydantic import Field, StrictBool, StrictInt, StrictStr, model_validator
 
 from cv_foundation.position_contracts import Revision
 from cv_foundation.settings import ClosedModel
@@ -48,8 +48,16 @@ class ErasureDueItem(ClosedModel):
 
 class ErasureDue(ClosedModel):
     items: list[ErasureDueItem]
+    # Uncapped count of candidates due for erasure; may exceed len(items) at DUE_LIMIT.
+    total: Annotated[StrictInt, Field(ge=0)]
     # Erasures whose files are still being deleted (finished on the next maintenance pass).
     files_pending: Annotated[StrictInt, Field(ge=0)]
+
+    @model_validator(mode="after")
+    def total_covers_items(self) -> ErasureDue:
+        if self.total < len(self.items):
+            raise ValueError("ERASURE_TOTAL_INCONSISTENT")
+        return self
 
 
 class ErasureRequestState(ClosedModel):

@@ -279,6 +279,82 @@ BEGIN
  RETURN keys;
 END $$;
 
+CREATE OR REPLACE FUNCTION cv.candidate_page_v2(after_id uuid,term text,archived boolean,cap integer,bounds jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;t uuid;listed uuid;c cv.candidate_profile_v2;items jsonb:='[]';next_id uuid;count_rows integer:=0;
+ literal text;phone_term text;phone_literal text;BEGIN
+ a:=cv.staff_require_v2('candidate.read');t:=(a->>'tenant_id')::uuid;
+ IF bounds IS DISTINCT FROM (cv.candidate_installed_limits()->'definition') THEN
+  RAISE EXCEPTION 'CANDIDATE_CONFIGURATION_INVALID' USING ERRCODE='P1107';END IF;
+ PERFORM cv.candidate_read_cap_v2(t,cap,'candidate_max_page_size');
+ IF term IS NOT NULL AND term<>'' THEN PERFORM cv.candidate_read_cap_v2(t,char_length(term),'candidate_search_characters');END IF;
+ IF archived IS NULL OR (term IS NOT NULL AND term ~ '[[:cntrl:]]') THEN
+  RAISE EXCEPTION 'CANDIDATE_INPUT_INVALID' USING ERRCODE='P1101';END IF;
+ literal:=replace(replace(replace(cv.company_comparison_v1(term),E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ phone_term:=regexp_replace(normalize(term,NFKC),'[[:space:]().-]','','g');
+ phone_literal:=replace(replace(replace(phone_term,E'\\',E'\\\\'),'%',E'\\%'),'_',E'\\_');
+ FOR listed IN SELECT x.candidate_id FROM cv.candidate_profile_v2 x JOIN cv.privacy_scope s
+ ON (s.tenant_id,s.id)=(x.tenant_id,x.current_scope_id)
+ LEFT JOIN cv.candidate_normalization n ON (n.tenant_id,n.scope_id)=(x.tenant_id,x.current_scope_id)
+ WHERE x.tenant_id=t AND (after_id IS NULL OR x.candidate_id>after_id) AND (archived OR x.archived_at IS NULL)
+ AND cv.authority_policies_live(t,to_jsonb(s),clock_timestamp())
+ AND (term IS NULL OR term='' OR (s.revoked_at IS NULL AND s.consent_expires_at>clock_timestamp()
+ AND (n.name_key LIKE '%'||literal||'%' OR n.email_key LIKE '%'||literal||'%'
+ OR (phone_term<>'' AND n.phone_key LIKE '%'||phone_literal||'%'))))
+ ORDER BY x.candidate_id LIMIT cap+1 LOOP
+  count_rows:=count_rows+1;IF count_rows>cap THEN EXIT;END IF;next_id:=listed;
+  c:=cv.candidate_profile_current_v1(t,listed);
+  -- Erased, or archived, since the page was selected: the cursor still moves past it.
+  CONTINUE WHEN c.candidate_id IS NULL OR (c.archived_at IS NOT NULL AND NOT archived);
+  items:=items||jsonb_build_array(cv.candidate_read_record_v2(c));
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'next_after',CASE WHEN count_rows>cap THEN next_id ELSE NULL END,'limit',cap,'constraints',bounds);
+END $$;
+
+CREATE OR REPLACE FUNCTION cv.report_summary_v2(filter_company uuid,filter_position uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; filter jsonb; result jsonb; instant timestamptz;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ filter:=cv.report_filter_v1(t,filter_company,filter_position);
+ instant:=clock_timestamp();
+ WITH b AS (SELECT * FROM cv.report_base_v2(t,filter_company,filter_position))
+ SELECT jsonb_build_object(
+  'as_of',instant,'filter',filter,
+  'applications',(SELECT count(*) FROM b),
+  'stages',jsonb_build_object(
+   'received',(SELECT count(*) FROM b WHERE stage='received'),
+   'evaluating',(SELECT count(*) FROM b WHERE stage='evaluating'),
+   'interview',(SELECT count(*) FROM b WHERE stage='interview'),
+   'hired',(SELECT count(*) FROM b WHERE stage='hired'),
+   'not_continuing',(SELECT count(*) FROM b WHERE stage='not_continuing')),
+  'assessments',jsonb_build_object(
+   'scored',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NOT NULL),
+   'total_unknown',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND total IS NULL),
+   'not_assessed',(SELECT count(*) FROM b WHERE assessment_revision IS NULL),
+   'ai_assisted',(SELECT count(*) FROM b WHERE assessment_revision IS NOT NULL AND ai_assisted)),
+  'recommendations',jsonb_build_object(
+   'tot',(SELECT count(*) FROM b WHERE recommendation='tot'),
+   'xem_xet',(SELECT count(*) FROM b WHERE recommendation='xem_xet'),
+   'loai',(SELECT count(*) FROM b WHERE recommendation='loai'),
+   'pending',(SELECT count(*) FROM b WHERE recommendation='pending')),
+  'mandatory',jsonb_build_object(
+   'passed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='pass'),
+   'failed',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='fail'),
+   'unknown',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='unknown'),
+   'not_required',(SELECT count(*) FROM b WHERE cv.report_mandatory_v1(mandatory)='not_required')),
+  'ai_jobs',jsonb_build_object(
+   'none',(SELECT count(*) FROM b WHERE ai_job_state IS NULL),
+   'queued',(SELECT count(*) FROM b WHERE ai_job_state='queued'),
+   'running',(SELECT count(*) FROM b WHERE ai_job_state='running'),
+   'completed',(SELECT count(*) FROM b WHERE ai_job_state='completed'),
+   'failed',(SELECT count(*) FROM b WHERE ai_job_state='failed')),
+  'rubric_versions',coalesce((SELECT jsonb_agg(v ORDER BY v) FROM
+   (SELECT DISTINCT rubric_version v FROM b WHERE rubric_version IS NOT NULL) versions),'[]'::jsonb))
+ INTO result;
+ RETURN result;
+END $$;
+
 CREATE OR REPLACE FUNCTION cv.erasure_due_v1(cap integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
 DECLARE a jsonb; t uuid; instant timestamptz:=clock_timestamp();

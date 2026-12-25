@@ -15,7 +15,7 @@ from cv_api.app import create_app
 from cv_api.documents import DocumentError
 from cv_api.erasure import MAINTENANCE_PASSES, Erasure
 from cv_api.erasure_routes import validation_record as erasure_validation
-from cv_foundation.erasure_contracts import CandidateErase, ErasureDueItem
+from cv_foundation.erasure_contracts import CandidateErase, ErasureDue, ErasureDueItem
 from cv_foundation.settings import Component, Profile, load_settings
 from fastapi import APIRouter
 from fastapi.exceptions import RequestValidationError
@@ -25,9 +25,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FakeTx:
-    def __init__(self, statuses: list[str], due: list[dict[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        statuses: list[str],
+        due: list[dict[str, Any]] | None = None,
+        total: int | None = None,
+    ) -> None:
         self.statuses = statuses
         self.due = [] if due is None else due
+        self.total = len(self.due) if total is None else total
         self.requests: list[UUID] = []
         self.statements: list[str] = []
         self.parameters: list[tuple[Any, ...]] = []
@@ -44,7 +50,7 @@ class FakeTx:
                 for request, status in zip(self.requests, self.statuses, strict=True)
             ]
         elif "erasure_due_v1" in statement:
-            value = {"items": self.due, "files_pending": 0}
+            value = {"items": self.due, "total": self.total, "files_pending": 0}
         else:
             raise AssertionError(statement)
         return SimpleNamespace(fetchone=lambda: (value,))
@@ -102,7 +108,7 @@ def test_the_due_list_finishes_earlier_maintenance_first() -> None:
     tx = FakeTx([])
     due = Service(tx, documents).due("proof")
     assert documents.calls == 2
-    assert (due.items, due.files_pending) == ([], 0)
+    assert (due.items, due.total, due.files_pending) == ([], 0, 0)
     assert tx.statements == ["SELECT cv.erasure_due_v1(%s)"]
 
 
@@ -131,13 +137,22 @@ def test_the_due_list_reports_openable_and_requires_a_strict_boolean() -> None:
             "openable": False,
         },
     ]
-    due = Service(FakeTx([], due=raw_items), FakeDocuments([0])).due("proof")
+    due = Service(FakeTx([], due=raw_items, total=250), FakeDocuments([0])).due("proof")
+    assert due.total == 250
     assert [
         (item.candidate_id, item.revision, item.consent_status, item.openable) for item in due.items
     ] == [
         (openable_id, 2, "expired", True),
         (closed_id, 1, "expired", False),
     ]
+
+    with pytest.raises(ValidationError):
+        ErasureDue.model_validate({"items": raw_items, "files_pending": 0})
+    with pytest.raises(ValidationError, match="ERASURE_TOTAL_INCONSISTENT"):
+        ErasureDue.model_validate({"items": raw_items, "total": 1, "files_pending": 0})
+    for bad_total in (-1, "2", True, 2.5, None):
+        with pytest.raises(ValidationError):
+            ErasureDue.model_validate({"items": [], "total": bad_total, "files_pending": 0})
 
     missing = {k: v for k, v in raw_items[0].items() if k != "openable"}
     with pytest.raises(ValidationError):
@@ -169,6 +184,9 @@ def test_the_api_serves_the_erasure_operations() -> None:
     erase = paths["/staff/v1/candidates/{candidate_id}/erasure"]
     assert set(erase) == {"post"} and erase["post"]["operationId"] == "eraseCandidate"
     assert erase["post"]["requestBody"]["required"] is True
+    due_schema = live["components"]["schemas"]["ErasureDue"]
+    assert due_schema["properties"]["total"]["type"] == "integer"
+    assert "total" in due_schema["required"]
     due_item = live["components"]["schemas"]["ErasureDueItem"]
     assert due_item["properties"]["openable"]["type"] == "boolean"
     assert due_item["properties"]["revision"]["type"] == "integer"

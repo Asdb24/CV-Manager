@@ -16,18 +16,16 @@ import {
 } from "@cv/ui/components/ui/table";
 import { cn } from "@cv/ui/lib/utils";
 import { candidateName } from "../applications/blind";
+import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { candidateInitials } from "../candidates/detail";
 import { AI_JOB_STATE_LABELS } from "../format";
+import { EmptyApplicationsNotice } from "./empty-applications";
 
 const scoreFormat = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-
-export function isPendingRow(row: ReportRow): boolean {
-  return !row.assessment || row.assessment.total === null;
-}
 
 export type RowsState =
   | { kind: "loading" }
@@ -41,6 +39,8 @@ export function PendingQueueCard({
   pendingRows,
   counts,
   aiCompleted,
+  lockedByConsent,
+  summaryLoading,
   navigate,
   openReview,
   onRetry,
@@ -55,6 +55,9 @@ export function PendingQueueCard({
   > | null;
   /** Finished AI proposals in the whole scope; null while the summary is unread. */
   aiCompleted: number | null;
+  /** Non-removed applications hidden only because consent expired. */
+  lockedByConsent: number;
+  summaryLoading: boolean;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
   onRetry: () => void;
@@ -190,26 +193,45 @@ export function PendingQueueCard({
           </div>
         )}
 
-        {rowsState.kind === "ready" && queueRows.length === 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
-            <p className="m-0 text-sm text-muted-foreground">
-              {rows.length === 0
-                ? "Chưa có CV nào để chấm. Mở một vị trí rồi bấm Nạp CV."
-                : queueTab === "ai" && aiCompleted !== 0
+        {rowsState.kind === "ready" &&
+          queueRows.length === 0 &&
+          (rows.length === 0 ? (
+            summaryLoading ? (
+              <p
+                role="status"
+                className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground"
+              >
+                Đang tải danh sách hồ sơ…
+              </p>
+            ) : (
+              <EmptyApplicationsNotice
+                lockedByConsent={lockedByConsent}
+                onOpenCandidates={() => {
+                  navigate("candidates");
+                }}
+                onOpenPositions={() => {
+                  navigate("positions");
+                }}
+              />
+            )
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
+              <p className="m-0 text-sm text-muted-foreground">
+                {queueTab === "ai" && aiCompleted !== 0
                   ? "Chưa có hồ sơ có đề xuất AI trong số hồ sơ đã tải ở đây. Mở mục Báo cáo để xem toàn bộ."
                   : "Không có hồ sơ nào trong bộ lọc này."}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigate("positions");
-              }}
-            >
-              Mở vị trí tuyển dụng
-            </Button>
-          </div>
-        )}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  navigate("positions");
+                }}
+              >
+                Mở vị trí tuyển dụng
+              </Button>
+            </div>
+          ))}
 
         {rowsState.kind === "ready" && queueRows.length > 0 && (
           <Table containerLabel="Danh sách hồ sơ đang chờ chấm">
@@ -234,7 +256,7 @@ export function PendingQueueCard({
                   row.assessment?.total != null
                     ? Number(row.assessment.total)
                     : null;
-                const reviewHref = `#review/${encodeURIComponent(row.application_id)}`;
+                const reviewHref = `#${reviewHash(row.application_id)}`;
 
                 return (
                   <TableRow key={row.application_id}>

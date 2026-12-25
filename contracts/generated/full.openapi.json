@@ -4968,10 +4968,16 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
           "items",
+          "total",
           "files_pending"
         ],
         "title": "ErasureDue",
@@ -9304,6 +9310,11 @@
           "filter": {
             "$ref": "#/components/schemas/ReportFilterRecord"
           },
+          "locked_by_consent": {
+            "minimum": 0.0,
+            "title": "Locked By Consent",
+            "type": "integer"
+          },
           "mandatory": {
             "$ref": "#/components/schemas/MandatoryCounts"
           },
@@ -9325,6 +9336,7 @@
           "as_of",
           "filter",
           "applications",
+          "locked_by_consent",
           "stages",
           "assessments",
           "recommendations",
