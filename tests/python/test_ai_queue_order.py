@@ -241,7 +241,9 @@ class Recording:
         self.started = threading.Event()
         self.release = threading.Event()
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
         self.batches.append([lease().pages[0] for lease in leases])
         if len(self.batches) == 1:
             self.started.set()

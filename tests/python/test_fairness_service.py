@@ -408,7 +408,7 @@ def run_task(live: list[bool]) -> tuple[Any, list[Any], list[int]]:
     sizes: list[int] = []
 
     class Batches(TaskEvaluator):
-        def __call__(self, leases: Any, on_done: Any) -> list[Any]:
+        def __call__(self, leases: Any, on_done: Any, *, whole: bool = False) -> list[Any]:
             sizes.append(len(leases))
             outcomes: list[Any] = []
             for lease in leases:

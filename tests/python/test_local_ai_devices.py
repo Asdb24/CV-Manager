@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import subprocess
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -19,12 +20,15 @@ from cv_worker.local_ai import qualification
 from cv_worker.local_ai import supervisor as supervisor_module
 from cv_worker.local_ai.backends import gpu_backends
 from cv_worker.local_ai.devices import (
+    DEVICE_FILE,
     Device,
+    DeviceInUse,
     GpuKind,
     ProbeAnswer,
     Provenance,
     parse_devices,
     probe_matches,
+    read_device_in_use,
 )
 from cv_worker.local_ai.manifest import LocalAIManifest
 from cv_worker.local_ai.supervisor import (
@@ -34,13 +38,15 @@ from cv_worker.local_ai.supervisor import (
     ModelFile,
     ModelRole,
     Supervisor,
+    popen_launcher,
+    runtime_devices,
     server_options,
 )
 from pydantic import ValidationError
 from test_ai_check import draft_of
 from test_local_ai_manifest import PROMPTS, local_ai, manifest_document, raw_config
 from test_local_ai_manifest import roots as roots  # noqa: F401 - a pytest fixture
-from test_local_ai_supervisor import SYSTEMONE, FakeLauncher, chat, option
+from test_local_ai_supervisor import PYTHON, SYSTEMONE, FakeLauncher, chat, option
 
 ROOT = Path(__file__).resolve().parents[2]
 MIB = 1024 * 1024
@@ -323,12 +329,14 @@ def test_auto_tries_the_gpus_again_after_the_retry_time(
     launcher = FakeLauncher()
     devices = lister([], [device("CUDA0")])
     cuda = gpu(tmp_path, "cuda", devices)
+    now = [0.0]
     supervisor = Supervisor(
-        settings(device="auto", gpu_retry_ms=3000),
+        settings(device="auto", gpu_retry_ms=600_000),
         cpu_paths,
         launcher,
         gpus=[cuda],
         provenance=CPU,
+        clock=lambda: now[0],
     )
     for _ in range(2):
         with supervisor.batch(), supervisor.model(ModelRole.AI1):
@@ -336,7 +344,7 @@ def test_auto_tries_the_gpus_again_after_the_retry_time(
     # Within the retry time the CPU is kept without asking the GPU build again.
     assert started_on(launcher) == [("ai1", "0", None), ("ai1", "0", None)]
     assert len(devices.calls) == 1  # type: ignore[attr-defined]
-    time.sleep(3.2)
+    now[0] += 601.0
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert started_on(launcher)[-2:] == [("ai2", "99", "CUDA0"), ("ai1", "99", "CUDA0")]
@@ -351,19 +359,24 @@ def test_auto_moves_back_to_a_stronger_gpu_after_the_retry_time(
     launcher = FakeLauncher()
     cuda = gpu(tmp_path, "cuda", lister([], [device("CUDA0")]))
     vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    now = [0.0]
     supervisor = Supervisor(
-        settings(device="auto", gpu_retry_ms=3000), cpu_paths, launcher, gpus=[cuda, vulkan]
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[cuda, vulkan],
+        clock=lambda: now[0],
     )
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert started_on(launcher)[-1] == ("ai1", "99", "Vulkan0")
-    time.sleep(3.2)
+    now[0] += 601.0
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert started_on(launcher)[-1] == ("ai1", "99", "CUDA0")
     # On the strongest backend with every device admitted, nothing is probed again.
     count = len(launcher.calls)
-    time.sleep(3.2)
+    now[0] += 601.0
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
     assert len(launcher.calls) == count + 1
@@ -394,12 +407,11 @@ def test_a_gpu_that_crashed_during_a_request_is_left_out_by_the_next_batch(
     assert started_on(launcher)[-1] == ("ai1", "0", None) and supervisor.provenance == CPU
 
 
-def test_a_fallback_never_tries_a_backend_twice_even_without_a_retry_time(
+def test_a_first_start_vram_failure_raises_without_switching_batch(
     tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # d1 fits the GPU and passes the probe, AI 1 does not fit; with gpu_retry_ms 0 the failure
-    # expires at once, yet the fallback must go on to the CPU (Codex review of PR #31).
-    # The 3 GiB model's CPU start checks free RAM; the machine running the tests may be busy.
+    # d1 fits the GPU and passes the probe, AI 1 does not fit: a batch never switches backend
+    # inside model(), so the error goes up for SupervisedEvaluator to redo on the CPU.
     monkeypatch.setattr(supervisor_module, "available_memory_bytes", lambda: 64 * 1024**3)
     large = {
         ModelRole.AI1: cpu_paths.models[ModelRole.AI1].model_copy(update={"bytes": 3 * 1024**3}),
@@ -415,10 +427,15 @@ def test_a_fallback_never_tries_a_backend_twice_even_without_a_retry_time(
         gpus=[cuda],
         provenance=CPU,
     )
-    with supervisor.batch(), supervisor.model(ModelRole.AI1, deadline=time.monotonic() + 60):
+    with (
+        pytest.raises(LocalAIError) as caught,
+        supervisor.batch(),
+        supervisor.model(ModelRole.AI1, deadline=time.monotonic() + 60),
+    ):
         pass
-    assert started_on(launcher) == [("ai2", "99", "CUDA0"), ("ai1", "0", None)]
-    assert supervisor.provenance == CPU
+    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert started_on(launcher) == [("ai2", "99", "CUDA0")]
+    assert supervisor.provenance == cuda.provenance.model_copy(update={"device": "CUDA0"})
 
 
 def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIPaths) -> None:
@@ -437,25 +454,36 @@ def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIP
     assert caught.value.code == "AI_DEVICE_UNAVAILABLE"
 
 
-def test_a_failed_first_start_falls_back_before_the_batch_has_run(
+def test_a_failed_first_start_raises_and_next_batch_picks_next_backend(
     tmp_path: Path, cpu_paths: LocalAIPaths
 ) -> None:
     # The probe sees enough VRAM; by the batch's first start another program has taken it.
     launcher = FakeLauncher()
     devices = lister([device("CUDA0")], [device("CUDA0")], [device("CUDA0", free_mib=0)])
     cuda = gpu(tmp_path, "cuda", devices)
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    now = [0.0]
     supervisor = Supervisor(
-        settings(device="auto"), cpu_paths, launcher, gpus=[cuda], provenance=CPU
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[cuda, vulkan],
+        provenance=CPU,
+        clock=lambda: now[0],
     )
-    with supervisor.batch():
-        with supervisor.model(ModelRole.AI1):
-            pass
-    assert started_on(launcher) == [("ai2", "99", "CUDA0"), ("ai1", "0", None)]
-    assert supervisor.provenance == CPU
-    # CUDA is left out from now on: no probe in the next batch.
+    with pytest.raises(LocalAIError) as caught, supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert started_on(launcher) == [("ai2", "99", "CUDA0")]
+    # CUDA0 is left out from now on: the next batch picks Vulkan0 without probing CUDA0 again.
     with supervisor.batch(), supervisor.model(ModelRole.AI2):
         pass
-    assert started_on(launcher)[-1] == ("ai2", "0", None) and len(launcher.calls) == 3
+    assert started_on(launcher) == [
+        ("ai2", "99", "CUDA0"),
+        ("ai2", "99", "Vulkan0"),
+        ("ai2", "99", "Vulkan0"),
+    ]
+    assert supervisor.provenance == vulkan.provenance.model_copy(update={"device": "Vulkan0"})
 
 
 def test_a_batch_that_has_run_on_a_gpu_never_switches(
@@ -589,3 +617,509 @@ def test_a_proposal_records_the_build_its_batch_ran_on() -> None:
         "b11681-cuda",
         "2" * 64,
     )
+
+
+# --- H3: bounded hangs, per-card memory, two-strike retirement ---
+
+
+def test_listing_timeout_falls_back_to_cpu_and_retires_after_two_strikes(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    calls: list[int] = []
+
+    def hanging_list(_server: Path) -> list[Device]:
+        calls.append(1)
+        raise LocalAIError("AI_START_TIMEOUT")
+
+    launcher = FakeLauncher()
+    vulkan = gpu(tmp_path, "vulkan", hanging_list)
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=0),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+    )
+    # Strike 1 (retry_ms=0 expires immediately), strike 2 retires listing, batch 3 skips listing.
+    for _ in range(3):
+        with supervisor.batch(), supervisor.model(ModelRole.AI1):
+            pass
+    assert started_on(launcher) == [("ai1", "0", None)] * 3
+    assert len(calls) == 2
+    assert supervisor.provenance == CPU
+
+
+def test_probe_timeout_is_bounded_and_retires_card_on_second_strike(
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "PROBE_ANSWERS_S", 0.2)
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_SLOW="Vulkan0", FAKE_LLAMA_SLOW_MS="600")
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    now = [0.0]
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+        clock=lambda: now[0],
+    )
+    started = time.monotonic()
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert time.monotonic() - started < 3.0
+    assert started_on(launcher) == [("ai2", "99", "Vulkan0"), ("ai1", "0", None)]
+
+    # Within retry time: CPU without re-probing.
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert len(launcher.calls) == 3
+
+    # After retry time: tried a second time, times out again -> retired until a new Supervisor.
+    now[0] += 601.0
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-2:] == [("ai2", "99", "Vulkan0"), ("ai1", "0", None)]
+
+    now[0] += 601.0
+    before = len(launcher.calls)
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert len(launcher.calls) == before + 1
+    assert started_on(launcher)[-1] == ("ai1", "0", None)
+
+    # A fresh Supervisor tries the card again.
+    fresh = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+    )
+    with fresh.batch(), fresh.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-2:] == [("ai2", "99", "Vulkan0"), ("ai1", "0", None)]
+
+
+def test_gpu_server_that_never_becomes_healthy_falls_back_to_cpu(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_SLOW_START="Vulkan0")
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    supervisor = Supervisor(
+        settings(device="auto", startup_timeout_ms=900),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    # Probe timed out once on Vulkan0, fell back to CPU, and batch 2 did not retry Vulkan0.
+    assert started_on(launcher) == [
+        ("ai2", "99", "Vulkan0"),
+        ("ai1", "0", None),
+        ("ai1", "0", None),
+    ]
+    assert supervisor.provenance == CPU
+
+
+def test_request_timeout_stops_gpu_for_rest_of_batch_and_moves_next_batch_to_cpu(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_CHAT_SLOW="CUDA0", FAKE_LLAMA_CHAT_DELAY_MS="700")
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[cuda], provenance=CPU
+    )
+    with supervisor.batch():
+        with supervisor.model(ModelRole.AI1) as client:
+            with pytest.raises(LocalAIError) as caught:
+                client.post("/v1/chat/completions", chat("Python"), 0.25)
+            assert caught.value.code == "AI_TIMEOUT"
+        calls_before = len(launcher.calls)
+        with pytest.raises(LocalAIError) as blocked, supervisor.model(ModelRole.AI1):
+            pass
+        assert blocked.value.code == "AI_DEVICE_UNAVAILABLE"
+        assert len(launcher.calls) == calls_before
+    # Next batch runs on the CPU (card is on cooldown after strike 1).
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "0", None)
+
+
+def test_a_crash_still_returns_to_the_gpu_after_retry_time(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_CRASH_TEXT="crash-once")
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    now = [0.0]
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[cuda],
+        provenance=CPU,
+        clock=lambda: now[0],
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1) as client:
+        with pytest.raises(LocalAIError) as caught:
+            client.post("/v1/chat/completions", chat("crash-once"), 10)
+        assert caught.value.code == "AI_CRASHED"
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "0", None)
+    now[0] += 601.0
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", "CUDA0")
+
+
+def test_explicit_cuda_timeout_raises_and_next_batch_tries_again(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_CHAT_SLOW="CUDA0", FAKE_LLAMA_CHAT_DELAY_MS="700")
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    supervisor = Supervisor(settings(device="cuda"), cpu_paths, launcher, gpus=[cuda])
+    with supervisor.batch(), supervisor.model(ModelRole.AI1) as client:
+        with pytest.raises(LocalAIError) as caught:
+            client.post("/v1/chat/completions", chat("Python"), 0.25)
+        assert caught.value.code == "AI_TIMEOUT"
+    # Explicit devices never enter cooldown or retirement: the next batch tries CUDA0 again.
+    with supervisor.batch(), supervisor.model(ModelRole.AI2):
+        pass
+    assert started_on(launcher)[-1] == ("ai2", "99", "CUDA0")
+
+
+def test_two_vulkan_cards_integrated_probe_timeout_keeps_discrete_card(
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "PROBE_ANSWERS_S", 0.15)
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_SLOW="Vulkan0", FAKE_LLAMA_SLOW_MS="600")
+    cards = [
+        Device(id="Vulkan0", name="AMD Radeon 780M", total_mib=8192, free_mib=4096),
+        Device(id="Vulkan1", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000),
+    ]
+    vulkan = gpu(tmp_path, "vulkan", lister(cards))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[vulkan], provenance=CPU
+    )
+    for _ in range(2):
+        with supervisor.batch():
+            with supervisor.model(ModelRole.AI1):
+                pass
+            with supervisor.model(ModelRole.AI2):
+                pass
+    assert started_on(launcher) == [
+        ("ai2", "99", "Vulkan0"),
+        ("ai2", "99", "Vulkan1"),
+        ("ai1", "99", "Vulkan1"),
+        ("ai2", "99", "Vulkan1"),
+        ("ai1", "99", "Vulkan1"),
+        ("ai2", "99", "Vulkan1"),
+    ]
+
+
+def test_two_vulkan_cards_integrated_probe_crash_keeps_discrete_card(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_CRASH="Vulkan0")
+    cards = [
+        Device(id="Vulkan0", name="AMD Radeon 780M", total_mib=8192, free_mib=4096),
+        Device(id="Vulkan1", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000),
+    ]
+    vulkan = gpu(tmp_path, "vulkan", lister(cards))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[vulkan], provenance=CPU
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", "Vulkan1")
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", "Vulkan1")
+
+
+def test_card_id_belonging_to_different_card_at_start_raises_and_drops_card(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher()
+    discrete = Device(id="Vulkan0", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    integrated = Device(id="Vulkan0", name="AMD Radeon 780M", total_mib=8192, free_mib=6000)
+    # Round 1: _admit listing; round 2: probe VRAM check; round 3: batch AI 1 VRAM check sees
+    # same id Vulkan0 but now pointing at a different card; round 4: next batch listing sees none.
+    vulkan = gpu(tmp_path, "vulkan", lister([discrete], [discrete], [integrated], []))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[vulkan], provenance=CPU
+    )
+    with pytest.raises(LocalAIError) as caught, supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    # Only the probe started on Vulkan0 (discrete); AI 1 never started on the unprobed card.
+    assert started_on(launcher) == [("ai2", "99", "Vulkan0")]
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher) == [("ai2", "99", "Vulkan0"), ("ai1", "0", None)]
+    assert supervisor.provenance == CPU
+
+
+@pytest.mark.parametrize("refused_first", [True, False])
+def test_two_cards_with_equal_name_one_refused_keeps_working_twin_across_batches(
+    tmp_path: Path, cpu_paths: LocalAIPaths, refused_first: bool
+) -> None:
+    launcher = FakeLauncher()
+    low_id, free_id = ("Vulkan0", "Vulkan1") if refused_first else ("Vulkan1", "Vulkan0")
+    low = Device(id=low_id, name="NVIDIA RTX 4060", total_mib=8192, free_mib=0)
+    free = Device(id=free_id, name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    cards = [low, free] if refused_first else [free, low]
+    now = [0.0]
+    vulkan = gpu(tmp_path, "vulkan", lister(cards))
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+        clock=lambda: now[0],
+    )
+
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher) == [("ai2", "99", free_id), ("ai1", "99", free_id)]
+    assert supervisor.provenance == vulkan.provenance.model_copy(update={"device": free_id})
+
+    # Following batch (within retry time): keeps the working twin without falling back to CPU.
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", free_id)
+    assert len(launcher.calls) == 3
+
+    # After retry time: re-probed, same working twin still admitted and kept.
+    now[0] += 601.0
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-2:] == [("ai2", "99", free_id), ("ai1", "99", free_id)]
+    assert supervisor.provenance == vulkan.provenance.model_copy(update={"device": free_id})
+
+
+@pytest.mark.parametrize("refused_first", [True, False])
+def test_two_cards_with_equal_name_one_probe_timeout_keeps_working_twin(
+    tmp_path: Path,
+    cpu_paths: LocalAIPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    refused_first: bool,
+) -> None:
+    monkeypatch.setattr(supervisor_module, "PROBE_ANSWERS_S", 0.15)
+    slow_id, fast_id = ("Vulkan0", "Vulkan1") if refused_first else ("Vulkan1", "Vulkan0")
+    launcher = FakeLauncher(FAKE_LLAMA_DEVICE_SLOW=slow_id, FAKE_LLAMA_SLOW_MS="600")
+    slow = Device(id=slow_id, name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    fast = Device(id=fast_id, name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    cards = [slow, fast] if refused_first else [fast, slow]
+    now = [0.0]
+    vulkan = gpu(tmp_path, "vulkan", lister(cards))
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+        clock=lambda: now[0],
+    )
+
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[-1] == ("ai1", "99", fast_id)
+
+    before = len(launcher.calls)
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher)[before:] == [("ai1", "99", fast_id)]
+
+
+def test_process_ignoring_kill_returns_within_grace_and_next_batch_runs_on_cpu(
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "TERMINATE_GRACE_S", 0.1)
+    real_launcher = FakeLauncher()
+    stuck_children: list[subprocess.Popen[bytes]] = []
+    stubborn_pids: set[int] = set()
+    real_owner = supervisor_module.listener_owned_by
+    monkeypatch.setattr(
+        supervisor_module,
+        "listener_owned_by",
+        lambda pid, port: False if pid in stubborn_pids else real_owner(pid, port),
+    )
+
+    class StubbornProcess:
+        def __init__(self, inner: subprocess.Popen[bytes]) -> None:
+            self._inner = inner
+            self.pid = inner.pid
+            self.killed = False
+            self.waits: list[float | None] = []
+
+        def poll(self) -> int | None:
+            return None
+
+        def terminate(self) -> None:
+            return None
+
+        def kill(self) -> None:
+            self.killed = True
+
+        def wait(self, timeout: float | None = None) -> int:
+            self.waits.append(timeout)
+            assert timeout is not None and timeout <= 0.15
+            raise subprocess.TimeoutExpired("stubborn", timeout)
+
+    stubborn: list[StubbornProcess] = []
+
+    def launcher(argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]:
+        if "-dev" in argv and Path(option(argv, "-m")).stem == "ai1":
+            inner = popen_launcher(
+                [PYTHON, "-I", str(ROOT / "tests/fakes/fake_llama_server.py"), *argv[1:]],
+                {**env, "FAKE_LLAMA_SCENARIO": "good"},
+            )
+            stuck_children.append(inner)
+            stubborn_pids.add(inner.pid)
+            wrapped = StubbornProcess(inner)
+            stubborn.append(wrapped)
+            return wrapped  # type: ignore[return-value]
+        return real_launcher(argv, env)
+
+    vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
+    supervisor = Supervisor(
+        settings(device="auto"),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+    )
+    try:
+        started = time.monotonic()
+        with (
+            pytest.raises(LocalAIError) as caught,
+            supervisor.batch(),
+            supervisor.model(ModelRole.AI1),
+        ):
+            pass
+        elapsed = time.monotonic() - started
+        assert caught.value.code == "AI_CRASHED"
+        assert stubborn and stubborn[0].killed
+        assert len(stubborn[0].waits) == 2
+        assert elapsed < 5.0
+        with supervisor.batch(), supervisor.model(ModelRole.AI1) as client:
+            client.post("/tokenize", {"content": "ok"}, 5)
+        assert supervisor.provenance == CPU
+        assert started_on(real_launcher)[-1] == ("ai1", "0", None)
+    finally:
+        for child in stuck_children:
+            child.kill()
+            child.wait(5)
+
+
+def test_listing_process_ignoring_kill_returns_within_limit(
+    cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "LIST_DEVICES_TIMEOUT_S", 0.1)
+    monkeypatch.setattr(supervisor_module, "TERMINATE_GRACE_S", 0.1)
+    real_popen = subprocess.Popen
+    created: list[tuple[subprocess.Popen[bytes], Callable[[], None]]] = []
+    kills: list[int] = []
+
+    def fake_popen(_argv: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
+        kwargs["cwd"] = Path(PYTHON).parent
+        proc: subprocess.Popen[bytes] = real_popen(
+            [PYTHON, "-I", "-c", "import time; time.sleep(15)"], **kwargs
+        )
+        real_kill = proc.kill
+
+        def ignore_kill() -> None:
+            kills.append(proc.pid)
+
+        monkeypatch.setattr(proc, "kill", ignore_kill)
+        created.append((proc, real_kill))
+        return proc
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    started = time.monotonic()
+    try:
+        with pytest.raises(LocalAIError) as caught:
+            runtime_devices(cpu_paths.server)
+        elapsed = time.monotonic() - started
+        assert caught.value.code == "AI_START_TIMEOUT"
+        assert elapsed < 3.0
+        assert created and kills == [created[0][0].pid]
+        assert created[0][0].poll() is None
+    finally:
+        for proc, real_kill in created:
+            real_kill()
+            proc.communicate(timeout=5)
+
+
+def test_long_hash_before_probe_load_is_not_counted_as_card_hang(
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(supervisor_module, "PROBE_ANSWERS_S", 0.35)
+    launcher = FakeLauncher()
+    hashed: list[ModelRole] = []
+
+    def slow_hash(role: ModelRole) -> None:
+        hashed.append(role)
+        # Sleep once inside probe_answer's `_run` (call #2, after `_admit`'s preflight):
+        # longer than PROBE_ANSWERS_S, yet must not eat into the probe load or answer budget.
+        if len(hashed) == 2:
+            time.sleep(0.45)
+
+    vulkan = dataclasses.replace(
+        gpu(tmp_path, "vulkan", lister([device("Vulkan0")])), preflight=slow_hash
+    )
+    supervisor = Supervisor(
+        settings(device="auto"),
+        cpu_paths,
+        launcher,
+        gpus=[vulkan],
+        provenance=CPU,
+    )
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert supervisor.provenance is not None and supervisor.provenance.backend == "vulkan"
+    assert started_on(launcher) == [("ai2", "99", "Vulkan0"), ("ai1", "99", "Vulkan0")]
+    assert hashed.count(ModelRole.AI2) >= 2
+
+
+# --- H5: device.json recording ---
+
+
+def test_supervisor_writes_device_file_for_gpu_redo_and_ignores_unwritable_folder(
+    tmp_path: Path, cpu_paths: LocalAIPaths
+) -> None:
+    launcher = FakeLauncher()
+    card = Device(id="Vulkan0", name="NVIDIA RTX 4060", total_mib=8192, free_mib=6000)
+    vulkan = gpu(tmp_path, "vulkan", lister([card]))
+    supervisor = Supervisor(
+        settings(device="auto"), cpu_paths, launcher, gpus=[vulkan], provenance=CPU
+    )
+    device_file = cpu_paths.log_root / DEVICE_FILE
+
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert read_device_in_use(device_file) == DeviceInUse(backend="vulkan", name="NVIDIA RTX 4060")
+
+    # Partial redo on CPU leaves device.json pointing at the GPU.
+    with supervisor.batch(cpu=True), supervisor.model(ModelRole.AI1):
+        pass
+    assert read_device_in_use(device_file) == DeviceInUse(backend="vulkan", name="NVIDIA RTX 4060")
+
+    # Full redo on CPU (`replaces=True`) updates device.json to CPU.
+    with supervisor.batch(cpu=True, replaces=True), supervisor.model(ModelRole.AI1):
+        pass
+    assert read_device_in_use(device_file) == DeviceInUse(backend="cpu", name=None)
+
+    # A device.json path that cannot be written (replaced by a directory) never fails a batch.
+    device_file.unlink()
+    device_file.mkdir()
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert read_device_in_use(device_file) is None

@@ -17,6 +17,7 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
   - một CV khoảng 1 phút 55 giây thay vì khoảng 2 phút 20 giây.
 
   G8 thấy kết quả trên nó đổi giữa các vòng.
+
 - **Kết quả GPU khác CPU.** d1 lệch xác suất tối đa 0,016–0,022; 2/20 ca sát ngưỡng 0,5 đổi
   giữa có mức và "Chưa rõ". Qwen khác chữ 5/5 lượt, một lượt mất hết trích dẫn của một tiêu chí.
 - **Các bẫy:**
@@ -49,6 +50,7 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
    hợp chỉ nhanh hơn một chút.** Đánh đổi đã chấp nhận: trên đồ họa tích hợp, kết quả có thể
    khác chút ít giữa các lần chạy. Phép thử chỉ nhận thiết bị trả lời lặp lại y hệt, nên một
    card tích hợp dao động lúc dò sẽ bị loại và máy dùng CPU.
+
 3. **Chọn thiết bị** (lần đầu một lô cần, rồi nhớ cho các lô sau). Với mỗi backend, theo thứ tự:
    1. kiểm SHA-256 runtime và d1;
    2. `llama-server --list-devices`, giữ thiết bị có VRAM trống ≥ cỡ d1 + `vram_headroom_bytes`;
@@ -63,29 +65,58 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
 
    Số đo phép thử trên máy RTX 4060:
 
-   | Thiết bị | Thời gian |
-   | --- | --- |
-   | CUDA | 49 ms |
-   | Vulkan trên RTX 4060 | 72 ms |
-   | Radeon 780M | 857–898 ms |
-   | CPU | khoảng 3 giây |
+   | Thiết bị             | Thời gian     |
+   | -------------------- | ------------- |
+   | CUDA                 | 49 ms         |
+   | Vulkan trên RTX 4060 | 72 ms         |
+   | Radeon 780M          | 857–898 ms    |
+   | CPU                  | khoảng 3 giây |
 
    Ngưỡng 2 giây nhận mọi GPU nhanh hơn CPU, và chặn bản CUDA lỡ chạy CPU mà vẫn báo sẵn sàng.
    Máy chỉ có đồ họa tích hợp thì dùng nó qua bản Vulkan. Không có GPU nào qua thì dùng CPU.
+
 4. **Mỗi lô chạy trên đúng một thiết bị** (`Supervisor.batch()`), để mỗi đề xuất ghi đúng
    `runtime_tag` và `manifest_digest` của thiết bị đã chạy. Không cần migration: hai cột này đã
    có.
-   - Trước mỗi lần nạp mô hình lên GPU: đọc lại VRAM trống. Thiếu thì như thiếu RAM
-     (`AI_MEMORY_UNAVAILABLE`).
-   - GPU không khởi động được **trước khi lô chạy mô hình nào**: đánh dấu hỏng, chọn lại, thử
-     lại ngay. Đây là lùi về trong suốt.
-   - Lỗi **sau khi lô đã chạy**: lô vẫn ở thiết bị đó, CV lỗi báo lỗi như trước; thiết bị bị
-     đánh dấu hỏng, lô sau chọn lại.
-   - GPU bị đánh dấu hỏng chỉ bị bỏ qua trong `gpu_retry_ms` (10 phút). Sau 10 phút, `auto`
-     cũng dò lại nếu lựa chọn đang dùng chưa phải tốt nhất: đang chạy CPU, đang chạy một bản
-     build không phải ưu tiên đầu, hoặc lúc chọn có thiết bị bị loại. Ví dụ: lúc chạy pin máy
-     chọn đồ họa tích hợp qua Vulkan, cắm sạc lại thì quay về CUDA (góp ý của Codex ở PR #31).
-     Lựa chọn đã tốt nhất (CUDA, mọi thiết bị qua phép thử) thì không dò lại. Lý do, đo trên máy RTX 4060 ngày 06/12:
+   - Đóng gói (bản 0.1.2): bộ cài mang sẵn bản Vulkan trong `payload\llama-vulkan\` (ghim trong
+     `contracts/release-payload.json`), còn CUDA giữ ở `data\runtime-cuda\` đặt tay vì không phân
+     phối tệp NVIDIA.
+   - Trước mỗi lần nạp mô hình lên GPU: đọc lại VRAM trống và khớp **cả `id` lẫn `name`** của card
+     (để khi rút sạc làm số hiệu `Vulkan0` chuyển sang card tích hợp, mô hình không nạp lên card
+     chưa qua phép thử ở trạng thái đó). Thiếu hoặc lệch tên thì báo `AI_MEMORY_UNAVAILABLE`.
+   - Giới hạn treo và ghi nhớ lỗi theo từng card (`device_record.py`, khóa `(backend, tên card)`):
+     - dùng `(backend, None)` chỉ khi chính bước `--list-devices` quá giờ hoặc backend không thể
+       dùng, để một card tích hợp lỗi không chặn card rời trên cùng bản Vulkan;
+     - thời gian phép thử tối đa **120 giây cho mỗi card** (60 giây nạp mô hình tính từ sau khi
+       băm tệp xong + `PROBE_ANSWERS_S` = 60 giây cho cả ba câu trả lời phép thử cộng lại) cộng tối
+       đa **30 giây cho mỗi lần liệt kê thiết bị** cộng thời gian băm tệp;
+     - sau `kill()`, chờ tối đa `TERMINATE_GRACE_S` (5 giây), ghi log rồi đi tiếp; `--list-devices`
+       dùng `Popen` + `communicate(timeout)` + cùng `_stop` để không treo vô hạn trên Windows;
+     - lỗi ở phép thử chỉ ghi riêng cho card đang thử, không loại cả backend;
+     - quy tắc hai lần (two-strike): quá giờ lần đầu (hoặc cả lô trên card không ra đề xuất nào mà
+       có ít nhất một CV phải chạy lại) bỏ qua card trong `gpu_retry_ms` (10 phút); lần thứ hai từ
+       lúc mở ứng dụng thì bỏ qua tới khi mở lại ứng dụng. Trong chính lô vừa quá giờ, không khởi
+       động thêm mô hình nào trên card đó nữa;
+     - `AI_MEMORY_LIMIT` được tính là lỗi của card đó và nằm trong `GPU_REDO`;
+     - lỗi thường (dừng bất thường, thiếu VRAM, vượt giới hạn RAM) giữ thời gian chờ thử lại 10
+       phút; thiết bị chọn tường minh (`device="cuda"` / `"vulkan"`) không vào danh sách loại.
+   - Chạy lại trên CPU (`SupervisedEvaluator`, chế độ `auto`):
+     - Một lô không bao giờ đổi thiết bị giữa chừng. Khi GPU không khởi động được (quá giờ, thiếu
+       VRAM, dừng bất thường…), `Supervisor` ghi nhận lỗi hoặc strike cho card đó rồi trả lỗi lên;
+       lô sau sẽ chọn card kế tiếp hoặc CPU qua `_choose`.
+     - Mọi CV lỗi với mã trong `GPU_REDO` (kể cả khi GPU không khởi động được ở lượt đầu) được
+       đóng lô card và chạy lại một lần trên `batch(cpu=True)` với ngân sách thời gian mới hoàn
+       toàn (ghi với provenance CPU); các CV đã xong giữ kết quả của card. Riêng kiểm tra công
+       bằng (`EvaluationTask`, `whole=True`): nếu bất kỳ bản nào cần chạy lại thì hủy kết quả trên
+       card và chạy lại cả cặp trên CPU để so trên cùng một thiết bị.
+   - Hiển thị thiết bị đã dùng: `Supervisor` ghi `device.json` cạnh nhật ký mô hình khi mô hình đầu
+     tiên của lô đã khởi động được, và ghi đè bằng CPU khi cả lô được chạy lại trên CPU (`batch(cpu=True,
+replaces=True)`, tức không còn kết quả nào của card); chạy lại từng phần giữ nguyên tệp. Màn
+     **Cài đặt > Mô hình AI** (và màn thêm AI lần đầu) đọc qua `models-status`.
+   - Sau 10 phút, `auto` vẫn dò lại nếu lựa chọn đang dùng chưa phải tốt nhất: đang chạy CPU, đang
+     chạy một bản build không phải ưu tiên đầu, hoặc lúc chọn còn thiết bị chưa bị khóa hẳn bị loại.
+     Ví dụ: lúc chạy pin máy chọn đồ họa tích hợp qua Vulkan, cắm sạc lại thì quay về CUDA (góp ý
+     của Codex ở PR #31). Lý do, đo trên máy RTX 4060 ngày 06/12:
      - rút sạc thì Windows tắt RTX 4060: bản CUDA không thấy thiết bị nào, Windows chỉ còn
        Radeon 780M;
      - lúc chạy pin, d1 trên 780M lỗi ngay câu hỏi đầu ("the model could not evaluate the
@@ -99,10 +130,12 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
 Máy RTX 4060 Laptop, cắm sạc. Lệnh: `ai_check` từng nhóm của `tests/fixtures/ai/corpus/dev`, chế
 độ tuần tự, CPU một lần, CUDA hai lần, cấu hình phát triển; so bằng `scripts.gpu_backend compare`.
 
-| So sánh | Tiêu chí cùng mức | Cùng trạng thái AI 1 | Cùng trích dẫn | Thời gian mỗi CV |
-| --- | --- | --- | --- | --- |
-| CPU so với CUDA | 130/142 (91,5%) | 129/142 (90,8%) | 105/142 (73,9%) | 307 s → 70 s (4,4 lần) |
-| CUDA lần 1 so với lần 2 | 148/148 (100%) | 148/148 | 148/148 | 70 s, 74 s |
+| So sánh                   | Tiêu chí cùng mức | Cùng trạng thái AI 1 | Cùng trích dẫn  | Thời gian mỗi CV       |
+| ------------------------- | ----------------- | -------------------- | --------------- | ---------------------- |
+| CPU so với CUDA           | 130/142 (91,5%)   | 129/142 (90,8%)      | 105/142 (73,9%) | 307 s → 70 s (4,4 lần) |
+| CUDA lần 1 so với lần 2   | 148/148 (100%)    | 148/148              | 148/148         | 70 s, 74 s             |
+| CPU so với Vulkan         | chưa đo           | chưa đo              | chưa đo         | chưa đo                |
+| Vulkan lần 1 so với lần 2 | chưa đo           | chưa đo              | chưa đo         | chưa đo                |
 
 - **CUDA lặp lại y hệt chính nó.**
 - **So với CPU, 12/142 tiêu chí khác mức:**
@@ -113,6 +146,20 @@ Máy RTX 4060 Laptop, cắm sạc. Lệnh: `ai_check` từng nhóm của `tests/
 - Một CV nhóm 5 trên CPU quá ngân sách thời gian (`AI_TIMEOUT`); trên CUDA thì xong.
 - Chủ dự án quyết định ưu tiên GPU (05/12), nên `auto_select` của CUDA và Vulkan là `true` và
   cấu hình phát triển dùng `device: "auto"`. Cấu hình kiểm thử vẫn là `cpu`.
+
+## Số đo cần hoàn tất trước phát hành 0.1.2
+
+Ghi kèm tên máy, phiên bản driver và ngày đo sau khi thực hiện:
+
+| Hạng mục đo                                                                                                        | Kết quả | Máy / driver / ngày |
+| ------------------------------------------------------------------------------------------------------------------ | ------- | ------------------- |
+| Cổng A: 5 CV trên Vulkan (lặp 2 lượt, RTX 4060 cắm sạc, tạm dời `runtime-cuda\`)                                   | chưa đo | chưa đo             |
+| Cổng B: request AI 1 đầu tiên của lô 1 so với lô 2 (kiểm cache shader Vulkan)                                      | chưa đo | chưa đo             |
+| Chất lượng 24 CV phát triển: `ai_check` Vulkan × 2 và `gpu_backend compare` với CPU                                | chưa đo | chưa đo             |
+| Cổng C: bộ cài trên máy ảo không card và laptop chỉ có đồ họa tích hợp (5 CV, câu thiết bị, không hộp lỗi Windows) | chưa đo | chưa đo             |
+| Cổng D: đổi tên một tệp trong `payload\llama-vulkan\`, lô sau chạy bằng CPU và hoàn tất                            | chưa đo | chưa đo             |
+| Laptop đồ họa lai có card tích hợp bị từ chối: thời gian thử lại mỗi 10 phút                                       | chưa đo | chưa đo             |
+| Dung lượng tệp bộ cài 0.1.2 sau khi kèm `llama-vulkan\`                                                            | chưa đo | chưa đo             |
 
 ## Kiểm định
 

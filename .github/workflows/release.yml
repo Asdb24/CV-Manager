@@ -13,6 +13,7 @@ on:
       - .github/workflows/release.yml
       - contracts/release-payload.json
       - scripts/release_payload.py
+      - scripts/llama_archive.py
       - scripts/release_licenses.py
       - scripts/standalone_payload.py
       - apps/api/src/cv_api/standalone/**
@@ -109,6 +110,32 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$p\llama-cpu\llama-server.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $psi = [Diagnostics.ProcessStartInfo]::new("$p\llama-vulkan\llama-server.exe", '--list-devices')
+          $psi.WorkingDirectory = "$p\llama-vulkan"
+          $psi.UseShellExecute = $false
+          $psi.RedirectStandardOutput = $true
+          $psi.RedirectStandardError = $true
+          $psi.Environment['PATH'] = "$p\llama-vulkan"
+          $vulkan = [Diagnostics.Process]::Start($psi)
+          $vulkanOutTask = $vulkan.StandardOutput.ReadToEndAsync()
+          $vulkanErrTask = $vulkan.StandardError.ReadToEndAsync()
+          $vulkanWaitMs = 30000
+          if (-not $vulkan.WaitForExit($vulkanWaitMs)) {
+            $vulkan.Kill($true)
+            throw 'VULKAN_LIST_DEVICES_TIMEOUT'
+          }
+          $vulkanOut = $vulkanOutTask.GetAwaiter().GetResult()
+          $vulkanErr = $vulkanErrTask.GetAwaiter().GetResult()
+          if ($vulkan.ExitCode -ne 0) {
+            Write-Error $vulkanErr
+            exit $vulkan.ExitCode
+          }
+          if ($vulkanOut -notmatch 'Available devices') {
+            Write-Error $vulkanOut
+            Write-Error $vulkanErr
+            throw 'VULKAN_LIST_DEVICES_UNEXPECTED'
+          }
+          $vulkanOut
           $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder("$p\pgsql\bin").ShortPath
           & "$short\postgres.exe" --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -140,7 +167,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $target = Join-Path $env:LOCALAPPDATA 'Ứng dụng thử\CV Manager'
           Start-Process -Wait -FilePath $env:CV_INSTALLER -ArgumentList '/S', "/D=$target"
-          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\app\alembic.ini', 'payload\licenses\README.txt', 'payload\licenses\postgresql', 'payload\licenses\llama.cpp', 'payload\licenses\vendored\shadcn-4.23.0\SHADCN_LICENSE.md') {
+          foreach ($file in 'payload\release.json', 'payload\python\python.exe', 'payload\pgsql\bin\postgres.exe', 'payload\llama-cpu\llama-server.exe', 'payload\llama-vulkan\llama-server.exe', 'payload\llama-vulkan\ggml-vulkan.dll', 'payload\app\alembic.ini', 'payload\licenses\README.txt', 'payload\licenses\postgresql', 'payload\licenses\llama.cpp', 'payload\licenses\vendored\shadcn-4.23.0\SHADCN_LICENSE.md') {
             if (-not (Test-Path "$target\$file")) { throw "INSTALL_INCOMPLETE: $file" }
           }
           # The build step's payload override must not reach the installed copy: it would run

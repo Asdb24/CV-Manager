@@ -31,6 +31,7 @@ import {
   type ScanProgress,
 } from "./models";
 import { ModelsDetailsFold } from "./models-details";
+import { ModelsDevice } from "./models-device";
 import { FOLDER_PICK_ERROR } from "./shell-bridge";
 
 function badgeForModel(item: ModelItem, hasHit: boolean) {
@@ -570,6 +571,8 @@ export function ModelsPanel({
               </Button>
             )}
           </div>
+
+          {status && <ModelsDevice device={status.device} />}
 
           <ModelsDetailsFold
             id={id}

@@ -18,6 +18,7 @@ from cv_api.standalone.layout import Layout
 from cv_api.standalone.startup import Ports, read_ports, serving, write_ports
 from cv_api.standalone.tool_log import tool_environment
 from cv_foundation.settings import Profile, client_projection
+from cv_worker.local_ai.backends import gpu_backends
 
 from scripts.standalone_payload import write_app
 from scripts.windows_access import allowed, icacls, inherit_again
@@ -190,6 +191,13 @@ def test_the_run_configuration_is_absolute_valid_and_holds_no_secret(layout: Lay
         assert Path(backend["model_manifest"]).is_file()
     assert Path(written["rubric_assistant"]["manifest"]).is_file()
     assert Path(dependencies["document_root"]) == layout.documents
+    assert Path(dependencies["temporary_root"]) == layout.ai_inputs
+    assert Path(dependencies["gpu_backends"]["vulkan"]["runtime_root"]) == (
+        layout.payload / "llama-vulkan"
+    )
+    assert Path(dependencies["gpu_backends"]["cuda"]["runtime_root"]) == (
+        layout.data / "runtime-cuda"
+    )
     # Mutable data never points into the payload, and the payload's files never into the data.
     assert layout.payload not in Path(dependencies["model_root"]).parents
     assert layout.data not in Path(dependencies["model_manifest"]).parents
@@ -214,6 +222,28 @@ def test_a_configuration_left_by_the_version_before_does_not_hide_the_documents(
     installed = runtime.installed(layout)
     assert installed.dependencies.document_root == written.dependencies.document_root
     assert installed.realm_key == written.realm_key
+
+
+def test_old_vulkan_runtime_path_is_rewritten_at_next_prepare_and_missing_folder_is_skipped(
+    layout: Layout,
+) -> None:
+    runtime.write(layout, 21127)
+    raw = json.loads(layout.api_configuration.read_text(encoding="utf-8"))
+    raw["dependencies"]["gpu_backends"]["vulkan"]["runtime_root"] = str(
+        layout.data / "runtime-vulkan"
+    )
+    layout.api_configuration.write_text(json.dumps(raw), encoding="utf-8")
+
+    rewritten = runtime.write(layout, 21127)
+    vulkan = rewritten.dependencies.gpu_backends["vulkan"]
+    assert Path(vulkan.runtime_root) == layout.payload / "llama-vulkan"
+    assert Path(vulkan.runtime_root).is_absolute()
+
+    # Without llama-vulkan in the payload (development or a damaged install), gpu_backends
+    # skips Vulkan quietly so the AI falls back to the CPU.
+    (layout.payload / "llama-vulkan").rmdir()
+    found = gpu_backends(rewritten, layout.ai_inputs / "local-ai")
+    assert [backend.kind for backend in found if backend.kind == "vulkan"] == []
 
 
 def test_the_postgresql_settings_of_the_windows_account_reach_no_command(

@@ -21,9 +21,17 @@
       "bytes": 19565747,
       "license": "MIT (llama.cpp), Apache-2.0 WITH LLVM-exception (LLVM OpenMP)",
       "why": "contracts/model-manifest.json pins runtime tag b11681 and the 23 files taken from this archive."
+    },
+    "llama_vulkan": {
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11681/llama-b11681-bin-win-vulkan-x64.zip",
+      "sha256": "059a995618a5b7163c64e88d16bf395280f45cd0460c2a71b05e2aae5ada8a00",
+      "bytes": 32209242,
+      "license": "MIT (llama.cpp), Apache-2.0 WITH LLVM-exception (LLVM OpenMP)",
+      "why": "contracts/model-manifest-vulkan.json pins runtime tag b11681-vulkan and the 24 files taken from this archive."
     }
   },
   "llama_tag": "b11681",
+  "driver_provided": ["vulkan-1.dll"],
   "postgresql_keep": ["bin", "lib", "share"],
   "postgresql_leave": ["plperl", "plpython", "pltcl"],
   "msvc_runtime": [

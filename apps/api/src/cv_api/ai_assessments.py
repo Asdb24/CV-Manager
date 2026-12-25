@@ -71,6 +71,7 @@ from cv_worker.local_ai.devices import Provenance
 from cv_worker.local_ai.manifest import LocalAIManifest, LocalAIReadiness, VerificationState
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome, StepTold, evaluate_leased
 from cv_worker.local_ai.supervisor import (
+    GPU_REDO,
     INTERRUPTED,
     GpuBackend,
     Launcher,
@@ -132,7 +133,9 @@ class Evaluator(Protocol):
     (pipeline.Done); an outcome it heard is not stored again. `stop` interrupts a running batch
     and refuses later ones."""
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]: ...
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]: ...
 
     def run(self, role: ModelRole, work: Callable[[ModelClient], object], budget_ms: int) -> object:
         """Start the model of `role`, give it to `work`, stop it, and return what `work`
@@ -190,14 +193,71 @@ class SupervisedEvaluator:
                 )
             return self._supervisor
 
-    def __call__(self, leases: Sequence[Lease], on_done: Done) -> list[Outcome]:
+    def __call__(
+        self, leases: Sequence[Lease], on_done: Done, *, whole: bool = False
+    ) -> list[Outcome]:
         """One batch on one backend (Supervisor.batch), so every proposal of it records where it
-        was made (`provenance`)."""
+        was made (`provenance`). On an auto-chosen GPU, CVs that fail with a code in `GPU_REDO`
+        are redone once on the CPU; with `whole=True` (fairness twins), any redo reruns every
+        item on the CPU so the pair is scored on the same device."""
         supervisor = self._current()
+        kept: list[int] = []
+        deferred: list[tuple[int, Outcome]] = []
+        gpu_proposals = 0
+
+        def first_done(index: int, outcome: Outcome) -> None:
+            nonlocal gpu_proposals
+            if (
+                isinstance(outcome, LocalAIError)
+                and supervisor.may_redo
+                and outcome.code in GPU_REDO
+            ):
+                kept.append(index)
+                return
+            if not isinstance(outcome, LocalAIError) and supervisor.may_redo:
+                gpu_proposals += 1
+            if whole and supervisor.may_redo:
+                deferred.append((index, outcome))
+                return
+            on_done(index, outcome)
+
         with supervisor.batch():
-            return evaluate_leased(
-                supervisor, leases, self._settings, on_done, on_step=self._on_step
+            outcomes = evaluate_leased(
+                supervisor, leases, self._settings, first_done, on_step=self._on_step
             )
+            if kept and gpu_proposals == 0:
+                supervisor.note_unusable_batch()
+            if not kept:
+                for index, outcome in deferred:
+                    on_done(index, outcome)
+                return outcomes
+
+        redo_indexes = list(range(len(leases))) if whole else sorted(kept)
+        logger.info("AI_BATCH_REDONE_ON_CPU count=%s", len(redo_indexes))
+        on_step = self._on_step
+
+        def redo_done(redo_index: int, outcome: Outcome) -> None:
+            on_done(redo_indexes[redo_index], outcome)
+
+        redo_step: StepTold | None = None
+        if on_step is not None:
+
+            def _mapped_step(redo_index: int, step: AiJobStep | None) -> None:
+                on_step(redo_indexes[redo_index], step)
+
+            redo_step = _mapped_step
+
+        with supervisor.batch(cpu=True, replaces=whole or gpu_proposals == 0):
+            redone = evaluate_leased(
+                supervisor,
+                [leases[i] for i in redo_indexes],
+                self._settings,
+                redo_done,
+                on_step=redo_step,
+            )
+        for redo_index, original in enumerate(redo_indexes):
+            outcomes[original] = redone[redo_index]
+        return outcomes
 
     def provenance(self) -> Provenance | None:
         """Where this thread's batch runs, else the last batch; None before the first."""
@@ -647,7 +707,9 @@ class AiJobRunner:
                 result = [
                     outcome
                     for start in range(0, len(leases), size)
-                    for outcome in self._evaluator(leases[start : start + size], _ignore)
+                    for outcome in self._evaluator(
+                        leases[start : start + size], _ignore, whole=True
+                    )
                 ]
             else:
                 result = self._evaluator.run(task.role, task.work, task.budget_ms)
