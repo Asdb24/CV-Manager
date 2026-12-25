@@ -50,7 +50,6 @@ from cv_worker.local_ai.supervisor import (
     LocalAIError,
     LocalAIPaths,
     ModelRole,
-    StopSignal,
     Supervisor,
     pinned_preflight,
 )
@@ -177,7 +176,7 @@ def measure_probe(kind: GpuKind, settings: Settings, runtime_root: Path) -> Prob
     supervisor = Supervisor(local_ai, paths, gpus=[gpu])
     need = paths.models[ModelRole.AI2].bytes + local_ai.vram_headroom_bytes
     answers: list[tuple[int, ProbeAnswer]] = []
-    for device in gpu.list_devices(paths.server, StopSignal()):
+    for device in gpu.list_devices(paths.server):
         if device.free_mib * MIB < need:
             print(f"{device.id}: thiếu VRAM ({device.free_mib} MiB trống)", file=sys.stderr)
             continue

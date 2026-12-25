@@ -24,7 +24,6 @@ from cv_worker.local_ai.supervisor import (
     LocalAIPaths,
     ModelFile,
     ModelRole,
-    StopSignal,
     Supervisor,
     listener_owned_by,
     popen_launcher,
@@ -313,7 +312,7 @@ def test_the_preflight_runs_before_every_start_and_can_refuse_it(paths: LocalAIP
     checked: list[tuple[ModelRole, int]] = []
     refused = {ModelRole.AI2}
 
-    def preflight(role: ModelRole, _stop: StopSignal) -> None:
+    def preflight(role: ModelRole) -> None:
         checked.append((role, len(launcher.calls)))
         if role in refused:
             raise LocalAIError("AI_MODEL_CORRUPT")
@@ -335,7 +334,7 @@ def test_a_stop_during_the_preflight_starts_no_process(paths: LocalAIPaths) -> N
     launcher = FakeLauncher()
     supervisor: Supervisor
 
-    def preflight(_role: ModelRole, _stop: StopSignal) -> None:
+    def preflight(_role: ModelRole) -> None:
         supervisor.stop()
 
     supervisor = Supervisor(settings(), paths, launcher, preflight=preflight)

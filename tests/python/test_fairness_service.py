@@ -308,8 +308,8 @@ def test_an_ai_run_queues_both_versions_and_records_their_levels_once() -> None:
     original, twin = task.inputs
     assert original.criteria == twin.criteria
     assert original.reviewed_facts == twin.reviewed_facts == []
-    # The name is hidden before the input is made, so the AI is handed the same text of both.
-    assert original.pages == twin.pages
+    # A labelled CV: the inputs differ, but the AI reads the same text of both.
+    assert original.pages != twin.pages
     assert as_ai1_reads(original.pages) == as_ai1_reads(twin.pages)
 
     waiting = checks.state("proof", application, started.task_id)

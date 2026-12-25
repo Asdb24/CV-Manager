@@ -32,6 +32,7 @@ class HostNode {
     this.type = type;
     this.props = props;
     this.children = [];
+    this.parent = null;
     this.isConnected = true;
     this.focused = false;
     this.offsetHeight = 0;
@@ -70,11 +71,19 @@ class HostNode {
   querySelectorAll() {
     return [];
   }
-  closest() {
+  closest(selector) {
+    let node = this;
+    while (node) {
+      if (node.matches(selector)) return node;
+      node = node.parent ?? null;
+    }
     return null;
   }
   matches(selector) {
-    return selector === ":disabled" ? Boolean(this.props?.disabled) : false;
+    if (selector === ":disabled") return Boolean(this.props?.disabled);
+    if (selector === 'a[href^="#"]')
+      return this.type === "a" && Boolean(this.props?.href?.startsWith("#"));
+    return false;
   }
   scrollTo() {}
   scrollIntoView() {}
@@ -106,7 +115,7 @@ function createClassList() {
 
 /** The address bar and history stack: hash changes and steps announce; pushState/replaceState do not. */
 function createAddress(announce) {
-  const entries = [""];
+  const entries = [{ hash: "", state: null }];
   let index = 0;
   const asHash = (value) => {
     const name = String(value).replace(/^#/u, "");
@@ -116,26 +125,28 @@ function createAddress(announce) {
     const [, name = ""] = String(url ?? "").split("#");
     return asHash(name);
   };
+  const cloneState = (state) =>
+    state === undefined ? null : structuredClone(state);
   const step = (delta) => {
     const nextIndex = index + delta;
     if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index)
       return;
-    const before = entries[index];
+    const before = entries[index].hash;
     index = nextIndex;
-    if (entries[index] !== before) queueMicrotask(announce);
+    if (entries[index].hash !== before) queueMicrotask(announce);
   };
   return {
     location: {
       pathname: "/",
       search: "",
       get hash() {
-        return entries[index];
+        return entries[index].hash;
       },
       set hash(value) {
         const next = asHash(value);
-        if (next === entries[index]) return;
+        if (next === entries[index].hash) return;
         entries.splice(index + 1);
-        entries.push(next);
+        entries.push({ hash: next, state: null });
         index = entries.length - 1;
         queueMicrotask(announce);
       },
@@ -144,12 +155,21 @@ function createAddress(announce) {
       get length() {
         return entries.length;
       },
-      replaceState(_state, _title, url) {
-        entries[index] = hashFromUrl(url);
+      get state() {
+        return entries[index].state;
       },
-      pushState(_state, _title, url) {
+      replaceState(state, _title, url) {
+        entries[index] = {
+          hash: url === undefined ? entries[index].hash : hashFromUrl(url),
+          state: cloneState(state),
+        };
+      },
+      pushState(state, _title, url) {
         entries.splice(index + 1);
-        entries.push(hashFromUrl(url));
+        entries.push({
+          hash: url === undefined ? entries[index].hash : hashFromUrl(url),
+          state: cloneState(state),
+        });
         index = entries.length - 1;
       },
       back() {
@@ -172,6 +192,7 @@ function toggleGlobals(install) {
     savedGlobals = {
       window: globalThis.window,
       document: globalThis.document,
+      Element: globalThis.Element,
       HTMLElement: globalThis.HTMLElement,
       ResizeObserver: globalThis.ResizeObserver,
     };
@@ -180,6 +201,7 @@ function toggleGlobals(install) {
       observe() {}
       disconnect() {}
     };
+    globalThis.Element ??= HostNode;
     globalThis.HTMLElement ??= HostNode;
     globalThis.document ??= {
       querySelector: () => null,
@@ -960,6 +982,9 @@ export function mount(Component, initialProps = {}) {
         seenHost,
         effects,
       );
+      for (const child of host.children) {
+        if (child instanceof HostNode) child.parent = host;
+      }
       setRef(elProps.ref, host);
       if (isNew && elProps.autoFocus) host.focus();
       return [host];

@@ -244,6 +244,7 @@ export function useSidebarIndicator(
             animate: false,
           }));
         }
+        lastGlidedIdRef.current = currentMetric ? currentId : null;
       }
     };
 
@@ -369,7 +370,6 @@ export function useSidebarIndicator(
     indicatorRef,
     accentBarRef,
     indicator,
-    glideTo,
     setItemRef,
   };
 }

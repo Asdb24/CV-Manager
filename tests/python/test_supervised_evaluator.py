@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-import time
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -16,17 +15,11 @@ from cv_worker.local_ai import supervisor as supervisor_module
 from cv_worker.local_ai.ai1 import EvaluationInput
 from cv_worker.local_ai.devices import DEVICE_FILE, Device, DeviceInUse, read_device_in_use
 from cv_worker.local_ai.pipeline import Lease, Outcome
-from cv_worker.local_ai.supervisor import (
-    LocalAIError,
-    LocalAIPaths,
-    ModelClient,
-    ModelRole,
-    StopSignal,
-)
+from cv_worker.local_ai.supervisor import LocalAIError, LocalAIPaths, ModelRole
 from test_local_ai_devices import CPU, device, gpu, lister, model_paths, settings, started_on
 from test_local_ai_pipeline import PYTHON_LINE, candidate
 from test_local_ai_rubric_draft import wait_state
-from test_local_ai_supervisor import FakeLauncher, chat, option
+from test_local_ai_supervisor import FakeLauncher, option
 
 
 def cv_input(
@@ -471,7 +464,7 @@ def test_vulkan_file_removed_between_ai1_and_ai2_finishes_cvs_on_cpu(tmp_path: P
     vulkan = gpu(tmp_path, "vulkan", lister([device("Vulkan0")]))
     removed = False
 
-    def preflight(role: ModelRole, _stop: StopSignal) -> None:
+    def preflight(role: ModelRole) -> None:
         if removed and role is ModelRole.AI2:
             raise LocalAIError("AI_RUNTIME_MISSING")
 
@@ -619,43 +612,3 @@ def test_two_cards_first_crashes_at_start_second_unusable_gets_strike(tmp_path: 
     assert isinstance(outcomes3[0], AiProposalDraft)
     assert done3 == [(0, "cpu")]
     assert all(ngl == "0" for _, ngl, _ in started_on(base)[before_b3:])
-
-
-def test_run_clamps_work_to_budget_ms_and_supports_settle(tmp_path: Path) -> None:
-    slow_dir = tmp_path / "slow"
-    slow_dir.mkdir()
-    slow_launcher = FakeLauncher(FAKE_LLAMA_LOAD_MS="400", FAKE_LLAMA_REPLY_DELAY_MS="1200")
-    slow_evaluator, _ = make_evaluator(
-        slow_dir,
-        slow_launcher,
-        gpus=[],
-        device="cpu",
-        startup_timeout_ms=5000,
-        request_timeout_ms=5000,
-    )
-
-    def ask_and_settle(client: ModelClient) -> dict[str, object]:
-        reply = client.post("/v1/chat/completions", chat("Python"), 5.0)
-        client.settle()
-        return reply
-
-    started = time.monotonic()
-    with pytest.raises(LocalAIError) as caught:
-        slow_evaluator.run(ModelRole.AI1, ask_and_settle, budget_ms=900)
-    elapsed = time.monotonic() - started
-    assert caught.value.code == "AI_TIMEOUT"
-    assert elapsed < 1.5
-
-    ok_dir = tmp_path / "ok"
-    ok_dir.mkdir()
-    ok_launcher = FakeLauncher(FAKE_LLAMA_LOAD_MS="100", FAKE_LLAMA_REPLY_DELAY_MS="0")
-    ok_evaluator, _ = make_evaluator(
-        ok_dir,
-        ok_launcher,
-        gpus=[],
-        device="cpu",
-        startup_timeout_ms=5000,
-        request_timeout_ms=5000,
-    )
-    reply = ok_evaluator.run(ModelRole.AI1, ask_and_settle, budget_ms=5000)
-    assert isinstance(reply, dict) and "choices" in reply

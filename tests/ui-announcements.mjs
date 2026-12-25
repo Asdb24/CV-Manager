@@ -1743,3 +1743,96 @@ test("N6: AnnouncementsWorkspaceView folds Đăng thông báo mới when empty a
     view.unmount();
   }
 });
+
+test("khung-9: createAnnouncementsController markRead focuses card on success, skips on 503 or item removed from list", async () => {
+  const unread1 = makeAnnouncement({ id: "ann-mr-1", read_at: null });
+  const unread2 = makeAnnouncement({ id: "ann-mr-2", read_at: null });
+  let markReadMode = "503";
+  let releaseMarkRead = null;
+  let listItems = [unread1, unread2];
+  let state = null;
+  const focusedIds = [];
+
+  const client = {
+    async list() {
+      return { items: listItems, has_more: false, next_before: null };
+    },
+    async create() {
+      throw new Error("unexpected");
+    },
+    async markRead(id) {
+      if (markReadMode === "503") {
+        throw Object.assign(new Error("down"), { status: 503, code: null });
+      }
+      if (markReadMode === "defer") {
+        return new Promise((resolve) => {
+          releaseMarkRead = () => {
+            const updated = makeAnnouncement({
+              id,
+              read_at: "2026-12-16T04:00:00Z",
+            });
+            resolve(updated);
+          };
+        });
+      }
+      return makeAnnouncement({
+        id,
+        read_at: "2026-12-16T03:00:00Z",
+      });
+    },
+    async listReceipts() {
+      return { items: [] };
+    },
+    async archive() {
+      throw new Error("unexpected");
+    },
+    async remove() {
+      throw new Error("unexpected");
+    },
+  };
+
+  const ctrl = createAnnouncementsController({
+    client,
+    onStateChange: (s) => {
+      state = s;
+    },
+    onFocusAnnouncement: (id) => {
+      focusedIds.push(id);
+    },
+  });
+
+  try {
+    ctrl.syncContext({
+      authority: "auth-focus",
+      accessState: "ready",
+      canRead: true,
+      canManage: true,
+      blocked: false,
+      unreadAnnouncementsCount: 2,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(state.items.length, 2);
+
+    // 503 error must NOT trigger onFocusAnnouncement.
+    await ctrl.markRead(unread1);
+    assert.deepEqual(focusedIds, []);
+
+    // Successful markRead with non-null read_at focuses the updated announcement card.
+    markReadMode = "ok";
+    await ctrl.markRead(unread1);
+    assert.deepEqual(focusedIds, [unread1.id]);
+
+    // If list switched (item no longer in current list) before markRead resolves, do NOT focus it.
+    markReadMode = "defer";
+    const pendingRead = ctrl.markRead(unread2);
+    listItems = [];
+    ctrl.setIncludeArchived(true);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(state.items.length, 0);
+    releaseMarkRead();
+    await pendingRead;
+    assert.deepEqual(focusedIds, [unread1.id]);
+  } finally {
+    ctrl.dispose();
+  }
+});

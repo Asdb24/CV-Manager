@@ -123,7 +123,6 @@ export function SidebarNavContent({
     indicatorRef,
     accentBarRef,
     indicator,
-    glideTo,
     setItemRef,
   } = useSidebarIndicator(route, isCompact, navLayoutKey);
 
@@ -145,7 +144,6 @@ export function SidebarNavContent({
       type="button"
       aria-current={route === "settings" ? "page" : undefined}
       onClick={() => {
-        glideTo(null);
         onNavigate("settings");
         closeDrawer?.();
       }}
@@ -201,7 +199,6 @@ export function SidebarNavContent({
         <button
           type="button"
           onClick={() => {
-            glideTo("overview");
             onNavigate("overview");
             closeDrawer?.();
           }}
@@ -306,7 +303,6 @@ export function SidebarNavContent({
                         type="button"
                         aria-current={active ? "page" : undefined}
                         onClick={() => {
-                          glideTo(item.id);
                           onNavigate(item.id);
                           closeDrawer?.();
                         }}
@@ -476,7 +472,6 @@ export function SidebarNavContent({
               type="button"
               data-slot="sidebar-account-button"
               onClick={() => {
-                glideTo(null);
                 onNavigate("settings");
                 closeDrawer?.();
               }}

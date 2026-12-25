@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import os
 import threading
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Collection, Mapping
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
@@ -165,14 +165,6 @@ def _identity(stat: os.stat_result) -> FileIdentity:
     return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
 
-# Read model files in chunks so cancellation stops promptly without waiting for a full digest.
-HASH_CHUNK_BYTES = 4 * 1024 * 1024
-
-
-class HashCancelled(Exception):
-    """Hashing was cancelled before the file was read in full."""
-
-
 class HashCache:
     """SHA-256 per file, reused while the file keeps its identity (`_identity`)."""
 
@@ -181,38 +173,17 @@ class HashCache:
         self._entries: dict[Path, tuple[FileIdentity, str]] = {}
         self.hashed = 0
 
-    def sha256(
-        self,
-        path: Path,
-        *,
-        rehash: bool = False,
-        cancelled: Callable[[], bool] | None = None,
-    ) -> str | None:
+    def sha256(self, path: Path, *, rehash: bool = False) -> str | None:
         """The file's digest, or None when the file changed while it was read. `rehash` reads
-        the file even when its identity is unchanged, and remembers what it read. Raises
-        `HashCancelled` if `cancelled` becomes true before or while reading."""
-        if cancelled is not None and cancelled():
-            raise HashCancelled
+        the file even when its identity is unchanged, and remembers what it read."""
         # One lock: concurrent readiness calls wait for a running hash instead of repeating it.
         with self._lock:
-            if cancelled is not None and cancelled():
-                raise HashCancelled
             before = _identity(path.stat())
             entry = self._entries.get(path)
             if not rehash and entry is not None and entry[0] == before:
                 return entry[1]
-            hasher = hashlib.sha256()
             with path.open("rb") as stream:
-                while True:
-                    if cancelled is not None and cancelled():
-                        raise HashCancelled
-                    chunk = stream.read(HASH_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    hasher.update(chunk)
-            if cancelled is not None and cancelled():
-                raise HashCancelled
-            digest = hasher.hexdigest()
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
             self.hashed += 1
             if _identity(path.stat()) != before:
                 self._entries.pop(path, None)
@@ -234,17 +205,11 @@ def locate(root: Path, asset: Asset) -> Path | None:
 
 
 def _matches(
-    path: Path,
-    asset: Asset,
-    cache: HashCache,
-    *,
-    hashes: bool,
-    rehash: bool = False,
-    cancelled: Callable[[], bool] | None = None,
+    path: Path, asset: Asset, cache: HashCache, *, hashes: bool, rehash: bool = False
 ) -> bool:
     try:
         return path.stat().st_size == asset.bytes and (
-            not hashes or cache.sha256(path, rehash=rehash, cancelled=cancelled) == asset.sha256
+            not hashes or cache.sha256(path, rehash=rehash) == asset.sha256
         )
     except OSError:
         return False
@@ -287,19 +252,11 @@ def verify_launch(
     key: ModelKey,
     *,
     cache: HashCache = DEFAULT_CACHE,
-    cancelled: Callable[[], bool] | None = None,
 ) -> Verification:
     """Check what starting `key` runs, the runtime and that model, reading every file again
     whatever the cache holds. The digests read are remembered, so readiness sees a change too."""
     return _verify(
-        manifest,
-        runtime_root,
-        model_root,
-        cache=cache,
-        hashes=True,
-        rehash=True,
-        keys={key},
-        cancelled=cancelled,
+        manifest, runtime_root, model_root, cache=cache, hashes=True, rehash=True, keys={key}
     )
 
 
@@ -312,17 +269,12 @@ def _verify(
     hashes: bool,
     rehash: bool = False,
     keys: Collection[ModelKey] = ("ai1", "ai2"),
-    cancelled: Callable[[], bool] | None = None,
 ) -> Verification:
     for asset in manifest.assets:
         if asset.role != AssetRole.RUNTIME:
             continue
-        if cancelled is not None and cancelled():
-            raise HashCancelled
         path = locate(runtime_root, asset)
-        if path is None or not _matches(
-            path, asset, cache, hashes=hashes, rehash=rehash, cancelled=cancelled
-        ):
+        if path is None or not _matches(path, asset, cache, hashes=hashes, rehash=rehash):
             # A runtime that differs from the pinned build is not the runtime we qualified.
             return Verification(state=VerificationState.RUNTIME_MISSING, asset=asset.path)
     extra = _unpinned_backend(manifest, runtime_root)
@@ -345,9 +297,7 @@ def _verify(
     if not hashes:
         return Verification(state=VerificationState.READY)
     for asset, path in found:
-        if cancelled is not None and cancelled():
-            raise HashCancelled
-        if not _matches(path, asset, cache, hashes=True, rehash=rehash, cancelled=cancelled):
+        if not _matches(path, asset, cache, hashes=True, rehash=rehash):
             return Verification(state=VerificationState.MODEL_CORRUPT, asset=asset.path)
     return Verification(state=VerificationState.READY)
 

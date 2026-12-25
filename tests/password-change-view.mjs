@@ -2832,3 +2832,195 @@ test("Round2 Item #1: unconfirmed mandatory password change still notifies when 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("khung-7: voluntary PasswordChangeDialog uses a fresh Idempotency-Key after recheck clears mandatory flag (sequential and in-flight race)", async () => {
+  const { PasswordChangeScreen, PasswordChangeDialog } = loadTsxModule(
+    "apps/desktop/src/accounts/password-change-form.tsx",
+  );
+  const p0 = "SYNTHETIC mật khẩu tạm thời 00";
+  const p1 = "SYNTHETIC mật khẩu mới thứ nhất 01";
+  const p2 = "SYNTHETIC mật khẩu mới thứ hai 02";
+
+  async function runScenario(mode) {
+    const identity = {
+      instance_id: randomUUID(),
+      tenant_id: randomUUID(),
+      user_id: randomUUID(),
+      session_id: randomUUID(),
+      login_name: `synthetic-khung7-${mode}`,
+      role: "recruiter",
+      expires_at: new Date(Date.now() + 120_000).toISOString(),
+      password_change_required: true,
+    };
+    let liveIdentity = { ...identity };
+    const receipts = new Map();
+    const seen = [];
+    let releaseHeldPost;
+    let markPostHeld;
+    const postHeld = new Promise((resolve) => {
+      markPostHeld = resolve;
+    });
+    const postGate = new Promise((resolve) => {
+      releaseHeldPost = resolve;
+    });
+    let firstPost = true;
+
+    const server = createServer((request, response) => {
+      let raw = "";
+      request.on("data", (chunk) => {
+        raw += chunk;
+      });
+      request.on("end", () => {
+        response.setHeader("Content-Type", "application/json");
+        if (request.url === "/auth/v1/instance") {
+          response.end(
+            JSON.stringify({
+              version: "auth-v1",
+              instance_id: identity.instance_id,
+              realm: "local",
+              realm_key: "synthetic-khung7",
+              state: "initialized",
+            }),
+          );
+          return;
+        }
+        if (request.url === "/auth/v1/login") {
+          response.end(
+            JSON.stringify({
+              token: "synthetic-khung7-token",
+              identity: liveIdentity,
+              password_change_required: liveIdentity.password_change_required,
+            }),
+          );
+          return;
+        }
+        if (request.url === "/auth/v1/session") {
+          response.end(JSON.stringify(liveIdentity));
+          return;
+        }
+        if (request.url === "/auth/v1/password") {
+          const key = request.headers["idempotency-key"] ?? "";
+          const body = JSON.parse(raw);
+          const digest = JSON.stringify([
+            body.current_password,
+            body.new_password,
+          ]);
+          const entry = { key, body, status: 200 };
+          seen.push(entry);
+          if (receipts.has(key) && receipts.get(key) !== digest) {
+            entry.status = 409;
+            response.statusCode = 409;
+            response.end(JSON.stringify({ code: "IDEMPOTENCY_CONFLICT" }));
+            return;
+          }
+          receipts.set(key, digest);
+          liveIdentity = { ...liveIdentity, password_change_required: false };
+          if (firstPost) {
+            firstPost = false;
+            entry.status = "drop";
+            if (mode === "race") {
+              markPostHeld();
+              void postGate.then(() => {
+                response.destroy();
+              });
+              return;
+            }
+            response.destroy();
+            return;
+          }
+          response.end(JSON.stringify(liveIdentity));
+          return;
+        }
+        if (request.url === "/auth/v1/logout") {
+          response.end(JSON.stringify({ committed: true }));
+          return;
+        }
+        response.statusCode = 404;
+        response.end("{}");
+      });
+    });
+
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const origin = `http://127.0.0.1:${String(server.address().port)}`;
+    let access;
+    try {
+      access = new DesktopAccess({
+        profile: "test",
+        realm_key: "synthetic-khung7",
+        execution_mode: "standalone",
+        api_origin: origin,
+        request_timeout_ms: 1000,
+        company_ui: { session_recheck_ms: 60_000 },
+      });
+      await access.initialize();
+      await access.login(identity.login_name, p0);
+      assert.equal(access.session.identity()?.password_change_required, true);
+
+      const view = mount(PasswordChangeScreen, {
+        session: access.session,
+        onCompleted: () => {},
+        onLogout: () => {},
+      });
+      try {
+        await fillAndSubmitPasswordForm(view, p0, p1);
+        if (mode === "race") {
+          await postHeld;
+          assert.equal(await access.recheck(), true);
+          assert.equal(
+            access.session.identity()?.password_change_required,
+            false,
+          );
+          releaseHeldPost();
+          await view.waitFor(
+            () => !view.find((n) => n.type === "form").props["aria-busy"],
+          );
+        } else {
+          await view.waitFor(() =>
+            view.text().includes(PASSWORD_CHANGE_UNCERTAIN),
+          );
+          assert.equal(await access.recheck(), true);
+          assert.equal(
+            access.session.identity()?.password_change_required,
+            false,
+          );
+        }
+      } finally {
+        view.unmount();
+      }
+
+      assert.equal(seen.length, 1);
+      const firstKey = seen[0].key;
+      assert.ok(firstKey);
+
+      let completed = 0;
+      const dialogView = mount(PasswordChangeDialog, {
+        session: access.session,
+        onCompleted: () => {
+          completed += 1;
+        },
+        onClose: () => {},
+      });
+      try {
+        await fillAndSubmitPasswordForm(dialogView, p1, p2);
+        await dialogView.waitFor(() => seen.length === 2 && completed === 1);
+      } finally {
+        dialogView.unmount();
+      }
+
+      assert.notEqual(
+        seen[1].key,
+        firstKey,
+        `${mode}: voluntary change after mandatory completion must generate a fresh Idempotency-Key`,
+      );
+      assert.equal(seen[1].status, 200);
+    } finally {
+      releaseHeldPost?.();
+      access?.dispose();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+
+  await runScenario("sequential");
+  await runScenario("race");
+});

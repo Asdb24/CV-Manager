@@ -116,15 +116,6 @@ class DeadlineClient(ModelClient):
         self._inner = inner
         self._deadline = deadline
 
-    def health(self, timeout_s: float) -> bool:
-        left = self._deadline - monotonic()
-        if left <= 0:
-            return False
-        return self._inner.health(min(timeout_s, left))
-
-    def settle(self) -> None:
-        self._inner.settle()
-
     def post(self, path: str, body: dict[str, object], timeout_s: float) -> dict[str, object]:
         left = _remaining(self._deadline)
         try:

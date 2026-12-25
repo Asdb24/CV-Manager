@@ -234,5 +234,6 @@ def test_the_name_is_told_by_its_marks_as_in_the_client(
 def test_the_whole_name_is_hidden_when_the_recorded_one_is_only_a_part(
     opening: str, recorded: str
 ) -> None:
-    shown = read(source(extracted(f"{opening}\nKế toán")), recorded).pages[0].text
-    assert shown == f"{REDACTED}\nKế toán"
+    assert as_ai1_reads([f"{opening}\nKế toán"], recorded_names(recorded)) == [
+        f"{REDACTED}\nKế toán"
+    ]
