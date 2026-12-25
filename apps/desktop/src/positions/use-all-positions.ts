@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { useScreenMemory } from "../screen-memory";
@@ -10,6 +10,7 @@ import { RequestFailure } from "./workspace-store";
 
 const LOAD_ERROR_MESSAGE =
   "Chưa tải được danh sách vị trí. Kiểm tra quyền và kết nối.";
+const LOADING_MESSAGE = "Đang tải danh sách vị trí…";
 
 interface AllPositionsFilter {
   search: string;
@@ -69,8 +70,22 @@ export function useAllPositions(
     rawFetch.authority === authority
       ? rawFetch
       : initialFetchState(authority, enabled);
+  const loadingRef = useRef(fetchState.loading);
+  loadingRef.current = fetchState.loading;
 
   const currentAfter = filter.cursorStack[filter.pageIndex] ?? null;
+
+  const startLoading = useCallback(() => {
+    if (!enabled || authority === null) return;
+    loadingRef.current = true;
+    setRawFetch((prev) =>
+      prev.authority === authority
+        ? prev.loading && prev.error === "" && !prev.denied
+          ? prev
+          : { ...prev, loading: true, error: "", denied: false }
+        : initialFetchState(authority, true),
+    );
+  }, [authority, enabled]);
 
   useEffect(() => {
     const expectedAuthority = staffAuthorityKey(session);
@@ -94,7 +109,9 @@ export function useAllPositions(
 
     setRawFetch((prev) =>
       prev.authority === expectedAuthority
-        ? { ...prev, loading: true, error: "", denied: false }
+        ? prev.loading && prev.error === "" && !prev.denied
+          ? prev
+          : { ...prev, loading: true, error: "", denied: false }
         : initialFetchState(expectedAuthority, true),
     );
 
@@ -114,6 +131,19 @@ export function useAllPositions(
           !session.isCurrent(ticket) ||
           staffAuthorityKey(session) !== expectedAuthority
         ) {
+          return;
+        }
+        if (result.items.length === 0 && filter.pageIndex > 0) {
+          const targetIndex = filter.pageIndex - 1;
+          setFilter((prev) =>
+            prev.pageIndex === filter.pageIndex
+              ? {
+                  ...prev,
+                  cursorStack: prev.cursorStack.slice(0, targetIndex + 1),
+                  pageIndex: targetIndex,
+                }
+              : prev,
+          );
           return;
         }
         setRawFetch((prev) =>
@@ -176,7 +206,9 @@ export function useAllPositions(
     currentAfter,
     filter.query,
     filter.includeArchived,
+    filter.pageIndex,
     reloadSerial,
+    setFilter,
   ]);
 
   const setSearch = useCallback(
@@ -188,6 +220,8 @@ export function useAllPositions(
 
   const setIncludeArchived = useCallback(
     (value: boolean) => {
+      if (value === filter.includeArchived && filter.pageIndex === 0) return;
+      startLoading();
       setFilter((prev) => ({
         ...prev,
         includeArchived: value,
@@ -195,10 +229,11 @@ export function useAllPositions(
         pageIndex: 0,
       }));
     },
-    [setFilter],
+    [filter.includeArchived, filter.pageIndex, setFilter, startLoading],
   );
 
   const submit = useCallback(() => {
+    startLoading();
     setFilter((prev) => ({
       ...prev,
       cursorStack: [null],
@@ -206,9 +241,10 @@ export function useAllPositions(
       query: prev.search.trim(),
     }));
     setReloadSerial((n) => n + 1);
-  }, [setFilter]);
+  }, [setFilter, startLoading]);
 
   const clear = useCallback(() => {
+    startLoading();
     setFilter((prev) => ({
       ...prev,
       search: "",
@@ -217,11 +253,13 @@ export function useAllPositions(
       pageIndex: 0,
     }));
     setReloadSerial((n) => n + 1);
-  }, [setFilter]);
+  }, [setFilter, startLoading]);
 
   const next = useCallback(() => {
+    if (!enabled || loadingRef.current) return;
     const nextAfter = fetchState.page?.next_after ?? null;
     if (!nextAfter) return;
+    startLoading();
     setFilter((prev) => ({
       ...prev,
       cursorStack: [
@@ -230,18 +268,32 @@ export function useAllPositions(
       ],
       pageIndex: prev.pageIndex + 1,
     }));
-  }, [fetchState.page?.next_after, setFilter]);
+  }, [enabled, fetchState.page?.next_after, setFilter, startLoading]);
 
   const previous = useCallback(() => {
-    setFilter((prev) => ({
-      ...prev,
-      pageIndex: Math.max(0, prev.pageIndex - 1),
-    }));
-  }, [setFilter]);
+    if (!enabled || loadingRef.current || filter.pageIndex <= 0) return;
+    startLoading();
+    setFilter((prev) => {
+      const nextIndex = Math.max(0, prev.pageIndex - 1);
+      return {
+        ...prev,
+        cursorStack: prev.cursorStack.slice(0, nextIndex + 1),
+        pageIndex: nextIndex,
+      };
+    });
+  }, [enabled, filter.pageIndex, setFilter, startLoading]);
 
   const retry = useCallback(() => {
+    startLoading();
     setReloadSerial((n) => n + 1);
-  }, []);
+  }, [startLoading]);
+
+  const pageNumber = String(filter.pageIndex + 1);
+  const statusText = fetchState.loading
+    ? LOADING_MESSAGE
+    : fetchState.page !== null
+      ? `Trang ${pageNumber}: ${String(fetchState.page.items.length)} vị trí`
+      : "";
 
   return {
     search: filter.search,
@@ -254,6 +306,7 @@ export function useAllPositions(
     loading: fetchState.loading,
     error: fetchState.error,
     denied: fetchState.denied,
+    statusText,
     hasPrevious: filter.pageIndex > 0,
     hasNext: Boolean(fetchState.page?.next_after),
     submit,

@@ -50,6 +50,7 @@ export function IntakePositionDialog({
     typeof document === "undefined" ? null : document.activeElement,
   );
   const proceedingRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const list = useAllPositions(session, true);
@@ -118,6 +119,10 @@ export function IntakePositionDialog({
     list.query !== "" &&
     page.items.length === 0;
 
+  const showPaging = page !== null && (list.hasPrevious || list.hasNext);
+  const prevBusy = list.hasPrevious && list.loading;
+  const nextBusy = list.hasNext && list.loading;
+
   return (
     <Dialog
       open
@@ -165,6 +170,7 @@ export function IntakePositionDialog({
           </Label>
           <div className="flex flex-wrap items-center gap-2">
             <Input
+              ref={searchInputRef}
               id={searchInputId}
               type="search"
               aria-label="Tìm theo tên vị trí hoặc tên công ty"
@@ -207,13 +213,7 @@ export function IntakePositionDialog({
               </Button>
             }
           />
-        ) : page === null ? (
-          list.loading ? (
-            <p role="status" className="m-0 text-sm text-muted-foreground">
-              Đang tải danh sách vị trí…
-            </p>
-          ) : null
-        ) : (
+        ) : page !== null ? (
           <div className="grid gap-3">
             {noReadyPosition && (
               <UiStateNotice
@@ -253,6 +253,7 @@ export function IntakePositionDialog({
                       setPicked(null);
                       setFocusedId(null);
                       list.clear();
+                      searchInputRef.current?.focus();
                     }}
                   >
                     Xóa từ khóa
@@ -344,39 +345,56 @@ export function IntakePositionDialog({
                 })}
               </ToggleGroup>
             )}
-
-            {(list.hasPrevious || list.hasNext) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!list.hasPrevious || list.loading}
-                  onClick={() => {
-                    setPicked(null);
-                    setFocusedId(null);
-                    list.previous();
-                  }}
-                >
-                  Trang trước
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!list.hasNext || list.loading}
-                  onClick={() => {
-                    setPicked(null);
-                    setFocusedId(null);
-                    list.next();
-                  }}
-                >
-                  Trang tiếp
-                </Button>
-              </div>
-            )}
           </div>
-        )}
+        ) : null}
+
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-end gap-2",
+            list.statusText === "" && !showPaging && "sr-only",
+          )}
+        >
+          <p
+            role="status"
+            className="m-0 mr-auto text-sm text-muted-foreground tabular-nums"
+          >
+            {list.statusText}
+          </p>
+          {showPaging && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!list.hasPrevious}
+                aria-disabled={prevBusy || undefined}
+                onClick={() => {
+                  if (list.loading || !list.hasPrevious) return;
+                  setPicked(null);
+                  setFocusedId(null);
+                  list.previous();
+                }}
+              >
+                Trang trước
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!list.hasNext}
+                aria-disabled={nextBusy || undefined}
+                onClick={() => {
+                  if (list.loading || !list.hasNext) return;
+                  setPicked(null);
+                  setFocusedId(null);
+                  list.next();
+                }}
+              >
+                Trang tiếp
+              </Button>
+            </>
+          )}
+        </div>
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
