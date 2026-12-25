@@ -9,6 +9,11 @@ from uuid import uuid4
 
 import pytest
 from cv_api.app import create_app
+from cv_api.auth_boundary import (
+    COMPANY_DELETE_PREVIEW_PATH,
+    DELETE_PREVIEW_BODY_IDS,
+    LISTED_ID_BYTES,
+)
 from cv_api.like import like_pattern
 from cv_foundation.auth_contracts import (
     BootstrapCreate,
@@ -18,6 +23,7 @@ from cv_foundation.auth_contracts import (
     StaffUpdate,
 )
 from cv_foundation.candidate_contracts import CandidateCreate
+from cv_foundation.company_contracts import CompanyDeletePreviewRequest
 from cv_foundation.report_contracts import ReportRowsQuery
 from cv_foundation.rubric_contracts import (
     EXACT_DECIMAL_CHARACTERS,
@@ -173,6 +179,36 @@ def test_the_largest_rubric_the_settings_allow_is_read() -> None:
         assert status(RUBRICS, data + b" " * len(data)) == 413
         assert status("/staff/v1/companies", data) == 413
         assert status(RUBRICS + "/approve", data) == 413
+
+
+def test_company_delete_preview_reads_100k_ids_without_lifting_general_limit() -> None:
+    sample = str(uuid4())
+    # Contract has no upper cap on company_ids, and rejects an empty list.
+    parsed = CompanyDeletePreviewRequest.model_validate({"company_ids": [sample] * 10_001})
+    assert len(parsed.company_ids) == 10_001
+    with pytest.raises(ValidationError):
+        CompanyDeletePreviewRequest.model_validate({"company_ids": []})
+
+    data = (
+        '{"company_ids":[' + ",".join(f'"{sample}"' for _ in range(DELETE_PREVIEW_BODY_IDS)) + "]}"
+    ).encode("utf-8")
+    headers = {
+        "Authorization": "Bearer " + "t" * 43,
+        "Content-Type": "application/json",
+    }
+    oversized = (
+        b'{"company_ids":[' + b" " * (DELETE_PREVIEW_BODY_IDS * LISTED_ID_BYTES + 100_000) + b"]}"
+    )
+    with TestClient(create_app(SETTINGS)) as client:
+        # 100,000 ids pass the body-size guard and reach session auth (401 without DB).
+        allowed = client.post(COMPANY_DELETE_PREVIEW_PATH, headers=headers, content=data)
+        assert allowed.status_code == 401
+        # A malformed body above the route's guard still returns 413 REQUEST_LIMIT.
+        too_big = client.post(COMPANY_DELETE_PREVIEW_PATH, headers=headers, content=oversized)
+        assert too_big.status_code == 413 and too_big.json()["code"] == "REQUEST_LIMIT"
+        # General routes keep their smaller body limit.
+        general = client.post("/staff/v1/companies", headers=headers, content=b" " * 40_000)
+        assert general.status_code == 413 and general.json()["code"] == "REQUEST_LIMIT"
 
 
 @pytest.mark.parametrize(

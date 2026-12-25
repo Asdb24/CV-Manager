@@ -28,7 +28,7 @@ from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
-HEAD = "0068_screening_no_cap"
+HEAD = "0069_company_purge"
 PREDECESSOR = "0060_screening_board_v3"
 THREADS = "/staff/v1/support/threads"
 UNREAD = "/staff/v1/support/unread"
