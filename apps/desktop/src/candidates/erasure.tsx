@@ -1,111 +1,40 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { IconTrash } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cv/ui/components/ui/dialog";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
+import type { DeleteTarget } from "../deletion/run";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
-  ERASED_BEFORE,
-  ERASE_CONFIRMATION,
-  ERASE_WARNING,
   ERASURE_FAILED,
   ErasureRequestError,
-  confirmationMatches,
   dueStatusText,
-  eraseCandidate,
   listErasureDue,
-  receiptText,
   shortCandidateId,
   type ErasureDue,
-  type ErasureReceipt,
 } from "./erasure-model";
 
-type Step =
-  | { kind: "closed" }
-  | {
-      kind: "confirm";
-      revision: number;
-      typed: string;
-      failure: string | null;
-      stale: boolean;
-    }
-  | { kind: "erasing"; revision: number }
-  /** Erased; `receipt` is null when the server says the data was already gone. */
-  | { kind: "done"; receipt: ErasureReceipt | null };
-
 /**
- * "Xóa vĩnh viễn dữ liệu" on a candidate, for an admin whose erasure policy allows it. The admin
- * types XÓA to unlock the button; the receipt says whether the files on disk are gone too.
+ * Trigger for permanent candidate erasure, shared between the detail view and the due list.
+ * The workspace owns the single confirmation dialog outside any detail or blocked branch.
  */
 export function EraseCandidate({
-  session,
   candidateId,
   expectedRevision,
+  name,
   disabled,
-  onErased,
-  onStale,
+  onDelete,
   label = "Xóa vĩnh viễn dữ liệu",
 }: {
-  session: MemorySessionState;
   candidateId: string;
   expectedRevision: number;
+  name?: string | null | undefined;
   disabled: boolean;
-  /** The candidate no longer exists: leave its view. */
-  onErased: () => void;
-  /** The candidate changed since it was loaded: reload before trying again. */
-  onStale: () => void;
+  onDelete: (target: DeleteTarget) => void;
   label?: string;
 }) {
-  const [step, setStep] = useState<Step>({ kind: "closed" });
-  const opener = useRef<HTMLElement | null>(null);
-  const inputId = useId();
-  const erase = useCallback(
-    (revision: number) => {
-      setStep({ kind: "erasing", revision });
-      eraseCandidate(session, candidateId, revision).then(
-        (receipt) => {
-          setStep({ kind: "done", receipt });
-        },
-        (error: unknown) => {
-          // An earlier attempt may have erased it before its answer was lost.
-          if (
-            error instanceof ErasureRequestError &&
-            error.code === "CANDIDATE_NOT_FOUND"
-          ) {
-            setStep({ kind: "done", receipt: null });
-            return;
-          }
-          const stale =
-            error instanceof ErasureRequestError &&
-            error.code === "CANDIDATE_REVISION_CONFLICT";
-          setStep({
-            kind: "confirm",
-            revision,
-            typed: "",
-            failure:
-              error instanceof ErasureRequestError
-                ? error.message
-                : ERASURE_FAILED,
-            stale,
-          });
-        },
-      );
-    },
-    [session, candidateId],
-  );
-  const open = step.kind !== "closed";
   return (
     <section
       className="candidate-erasure my-1"
@@ -115,145 +44,17 @@ export function EraseCandidate({
         type="button"
         variant="destructive"
         disabled={disabled}
-        onClick={(event) => {
-          opener.current = event.currentTarget;
-          setStep({
-            kind: "confirm",
+        onClick={() => {
+          onDelete({
+            id: candidateId,
+            label: name ?? shortCandidateId(candidateId),
             revision: expectedRevision,
-            typed: "",
-            failure: null,
-            stale: false,
           });
         }}
       >
         <IconTrash className="size-4" aria-hidden="true" />
         {label}
       </Button>
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          if (next || step.kind === "erasing") return;
-          if (step.kind === "done") onErased();
-          else if (step.kind === "confirm" && step.stale) onStale();
-          setStep({ kind: "closed" });
-        }}
-      >
-        <DialogContent
-          data-cv-screen=""
-          className="candidate-erasure-dialog max-w-lg"
-          showCloseButton={step.kind !== "erasing"}
-          onEscapeKeyDown={(event) => {
-            if (step.kind === "erasing") event.preventDefault();
-          }}
-          onInteractOutside={(event) => {
-            if (step.kind === "erasing") event.preventDefault();
-          }}
-          onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) {
-              event.preventDefault();
-              opener.current.focus();
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Xóa vĩnh viễn dữ liệu ứng viên</DialogTitle>
-            <DialogDescription>{ERASE_WARNING}</DialogDescription>
-          </DialogHeader>
-          {step.kind === "done" ? (
-            <p role="status" className="text-sm text-foreground">
-              {step.receipt ? receiptText(step.receipt) : ERASED_BEFORE}
-            </p>
-          ) : step.kind === "confirm" && step.stale ? (
-            <>
-              <p
-                role="alert"
-                className="application-feedback m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-              >
-                {step.failure}
-              </p>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setStep({ kind: "closed" });
-                    onStale();
-                  }}
-                >
-                  Tải lại
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <form
-              className="candidate-erasure-form space-y-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (step.kind === "confirm" && confirmationMatches(step.typed))
-                  erase(step.revision);
-              }}
-            >
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={inputId}>
-                  Nhập {ERASE_CONFIRMATION} để xác nhận
-                </Label>
-                <Input
-                  id={inputId}
-                  autoComplete="off"
-                  value={step.kind === "confirm" ? step.typed : ""}
-                  disabled={step.kind === "erasing"}
-                  onChange={(event) => {
-                    if (step.kind !== "confirm") return;
-                    setStep({
-                      ...step,
-                      typed: event.target.value,
-                      failure: null,
-                    });
-                  }}
-                />
-              </div>
-              {step.kind === "confirm" && step.failure && (
-                <p
-                  role="alert"
-                  className="application-feedback m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                >
-                  {step.failure}
-                </p>
-              )}
-              {step.kind === "erasing" && (
-                <p role="status" className="m-0 text-sm text-muted-foreground">
-                  Đang xóa dữ liệu…
-                </p>
-              )}
-              <DialogFooter>
-                <Button
-                  type="submit"
-                  variant="destructive"
-                  disabled={
-                    step.kind !== "confirm" || !confirmationMatches(step.typed)
-                  }
-                >
-                  Xóa vĩnh viễn
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-          {step.kind === "done" && (
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setStep({ kind: "closed" });
-                  onErased();
-                }}
-              >
-                Đóng
-              </Button>
-            </DialogFooter>
-          )}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }
@@ -266,18 +67,16 @@ export type ErasureDueState =
 /** Presentational view for `ErasureDuePanel` (loading, error, empty, and due list). */
 export function ErasureDueView({
   state,
-  session,
   disabled,
   onRetry,
   onOpen,
-  onErased,
+  onDelete,
 }: {
   state: ErasureDueState;
-  session: MemorySessionState;
   disabled: boolean;
   onRetry: () => void;
   onOpen: (candidateId: string) => void;
-  onErased: (candidateId: string) => void;
+  onDelete: (target: DeleteTarget) => void;
 }) {
   return (
     <Card>
@@ -384,15 +183,11 @@ export function ErasureDueView({
                           )}
                           {item.erasure_allowed && (
                             <EraseCandidate
-                              session={session}
                               candidateId={item.candidate_id}
                               expectedRevision={item.revision}
                               disabled={disabled}
                               label="Xóa vĩnh viễn"
-                              onErased={() => {
-                                onErased(item.candidate_id);
-                              }}
-                              onStale={onRetry}
+                              onDelete={onDelete}
                             />
                           )}
                         </div>
@@ -411,22 +206,22 @@ export function ErasureDueView({
 
 /**
  * For admins: the candidates due for erasure (consent expired or withdrawn, or a pinned policy
- * not live). Each row erases its candidate, after the same typed confirmation; a row the server
- * marks `openable` can also be opened to look at what is left of the record first.
+ * not live). Each row requests erasure through the workspace dialog; a row the server marks
+ * `openable` can also be opened to look at what is left of the record first.
  */
 export function ErasureDuePanel({
   session,
   refreshKey,
   disabled,
   onOpen,
-  onErased,
+  onDelete,
 }: {
   session: MemorySessionState;
   /** Changes when the list may have changed: after an erasure, a withdrawal, a reload. */
   refreshKey: string;
   disabled: boolean;
   onOpen: (candidateId: string) => void;
-  onErased: (candidateId: string) => void;
+  onDelete: (target: DeleteTarget) => void;
 }) {
   const [state, setState] = useState<ErasureDueState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -434,7 +229,7 @@ export function ErasureDuePanel({
     const controller = new AbortController();
     // A stale list could offer a candidate that was just erased.
     setState({ kind: "loading" });
-    listErasureDue(session, controller.signal).then(
+    void listErasureDue(session, controller.signal).then(
       (due) => {
         if (!controller.signal.aborted) setState({ kind: "ready", due });
       },
@@ -456,16 +251,12 @@ export function ErasureDuePanel({
   return (
     <ErasureDueView
       state={state}
-      session={session}
       disabled={disabled}
       onRetry={() => {
         setAttempt((value) => value + 1);
       }}
       onOpen={onOpen}
-      onErased={(candidateId) => {
-        setAttempt((value) => value + 1);
-        onErased(candidateId);
-      }}
+      onDelete={onDelete}
     />
   );
 }

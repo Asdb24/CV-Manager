@@ -460,7 +460,66 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   );
   assert.ok(listHtml.includes("Trần Quốc Bảo (giả định)"));
   assert.ok(listHtml.includes("Không hiển thị"));
+  assert.equal((listHtml.match(/role="checkbox"/gu) ?? []).length, 1);
+  assert.equal(listHtml.includes('aria-label="Xóa '), false);
   assertNoVietnameseInFontMono(listHtml, "CandidateListView");
+
+  const candDeleteHtml = render(
+    h(CandidateListView, {
+      search: "",
+      onSearchChange: noop,
+      query: { text: "", archived: false, after: null },
+      onQueryChange: noop,
+      metadata,
+      loading: false,
+      page: {
+        items: [
+          sampleCandidate(),
+          sampleCandidate({
+            id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+            display_name: null,
+            email: null,
+            phone: null,
+            consent_status: "expired",
+            eligibility: {
+              ...sampleCandidate().eligibility,
+              can_request_erasure: false,
+            },
+          }),
+        ],
+        next_after: null,
+      },
+      selectedId: null,
+      syntheticAttestation: false,
+      onSelect: noop,
+      onDelete: noop,
+      selecting: {
+        list: {
+          selection: new Map(),
+          toggle: noop,
+          clear: noop,
+          remove: noop,
+          targets: () => [],
+          all: { kind: "idle" },
+          countAll: noop,
+          selectAll: noop,
+        },
+        disabled: false,
+        onDelete: noop,
+      },
+    }),
+  );
+  assert.ok(
+    candDeleteHtml.includes('aria-label="Xóa Trần Quốc Bảo (giả định)"'),
+  );
+  assert.equal((candDeleteHtml.match(/aria-label="Xóa /gu) ?? []).length, 1);
+  // 1 filter checkbox + 1 header checkbox + 2 row checkboxes.
+  assert.equal((candDeleteHtml.match(/role="checkbox"/gu) ?? []).length, 4);
+  assert.ok(candDeleteHtml.includes('aria-label="Chọn cả trang"'));
+  assert.ok(
+    candDeleteHtml.includes('aria-label="Chọn Trần Quốc Bảo (giả định)"'),
+  );
+  assert.ok(candDeleteHtml.includes('aria-label="Chọn Hồ sơ #6214CE28"'));
 
   const detailHtml = render(
     h(CandidateDetail, {
@@ -578,26 +637,22 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   assert.match(ERASE_WARNING, /CSV đã xuất/u);
   assert.match(DUE_INTRO, /không hiện tên/u);
 
-  const { session } = makeSession({ role: "admin" });
   const dueId = "6214ce28-8aba-4813-86ba-5eb175340d48";
   const triggerHtml = render(
     h(EraseCandidate, {
-      session,
       candidateId: dueId,
       expectedRevision: 3,
       disabled: false,
-      onErased: noop,
-      onStale: noop,
+      onDelete: noop,
     }),
   );
   assert.ok(triggerHtml.includes("Xóa vĩnh viễn dữ liệu"));
 
   const dueBase = {
-    session,
     disabled: false,
     onRetry: noop,
     onOpen: noop,
-    onErased: noop,
+    onDelete: noop,
   };
   const loadingHtml = render(
     h(ErasureDueView, { ...dueBase, state: { kind: "loading" } }),
@@ -771,20 +826,70 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
   assert.ok(listDataHtml.includes("Công ty Mẫu Phương Đông"));
   assert.ok(listDataHtml.includes("Chưa có email"));
   assert.ok(listDataHtml.includes("Chưa có điện thoại"));
+  assert.equal((listDataHtml.match(/role="checkbox"/gu) ?? []).length, 1);
   assertNoVietnameseInFontMono(listDataHtml, "CompanyListView");
+
+  const listSelectingHtml = render(
+    h(CompanyListView, {
+      search: "",
+      onSearchChange: noop,
+      query: { q: "", archived: false, after: null, serial: 0 },
+      onSearchSubmit: noop,
+      onToggleArchived: noop,
+      onPageChange: noop,
+      page: {
+        items: [
+          sampleCompany(),
+          sampleCompany({
+            id: "comp-2",
+            name: "Công ty Chưa Có Liên Hệ",
+            contact_email: null,
+            contact_phone: null,
+          }),
+        ],
+        next_after: null,
+        constraints: COMPANY_CONSTRAINTS,
+      },
+      owners: OWNERS,
+      canWrite: true,
+      onSelect: noop,
+      selecting: {
+        list: {
+          selection: new Map(),
+          toggle: noop,
+          clear: noop,
+          remove: noop,
+          targets: () => [],
+          all: { kind: "idle" },
+          countAll: noop,
+          selectAll: noop,
+        },
+        disabled: false,
+        onDelete: noop,
+      },
+    }),
+  );
+  assert.equal((listSelectingHtml.match(/role="checkbox"/gu) ?? []).length, 4);
+  assert.ok(listSelectingHtml.includes('aria-label="Chọn cả trang"'));
+  assert.ok(
+    listSelectingHtml.includes('aria-label="Chọn Công ty Mẫu Phương Đông"'),
+  );
+  assert.ok(
+    listSelectingHtml.includes('aria-label="Chọn Công ty Chưa Có Liên Hệ"'),
+  );
 
   const btnProps = () => ({ disabled: false, "aria-describedby": undefined });
   const detailHtml = render(
     h(CompanyDetailCard, {
       company: sampleCompany({ contact_email: null, contact_phone: null }),
       owners: OWNERS,
-      canWrite: true,
+      canWrite: false,
       actionProps: btnProps,
       onOpen: noop,
     }),
   );
   assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
-  assert.equal(detailHtml.includes("Xóa vĩnh viễn"), false);
+  assert.equal(detailHtml.includes("Xóa vĩnh viễn công ty"), false);
   assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
 
   const adminActiveDetailHtml = render(
@@ -797,7 +902,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
       onDelete: noop,
     }),
   );
-  assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn"));
+  assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn công ty"));
   assertNoVietnameseInFontMono(
     adminActiveDetailHtml,
     "CompanyDetailCard admin active",
@@ -814,7 +919,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     }),
   );
   assert.ok(adminArchivedDetailHtml.includes("Khôi phục công ty"));
-  assert.ok(adminArchivedDetailHtml.includes("Xóa vĩnh viễn"));
+  assert.ok(adminArchivedDetailHtml.includes("Xóa vĩnh viễn công ty"));
   assertNoVietnameseInFontMono(
     adminArchivedDetailHtml,
     "CompanyDetailCard admin archived",
@@ -2628,7 +2733,7 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
       assert.ok(eraseForm);
       eraseForm.props.onSubmit({ preventDefault() {} });
       await view.waitFor(() =>
-        view.text().includes("Đã xóa vĩnh viễn dữ liệu của ứng viên"),
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
       );
 
       const cand1GetsBeforeClose = getCalls.filter(
@@ -3264,10 +3369,11 @@ test("EraseCandidate sends the revision captured on open and reloads on CANDIDAT
 
     await view.waitFor(
       () =>
-        view
-          .find((n) => n.props.role === "alert")
-          ?.text()
-          .includes(conflictMessage) === true,
+        view.text().includes(conflictMessage) &&
+        findIn(
+          view.find((n) => n.props.role === "dialog"),
+          (n) => n.type === "button" && n.text().trim() === "Đóng",
+        ) !== null,
     );
     // Must send revision 3 (seen when opening the dialog), not 4 (refreshed behind it).
     assert.deepEqual(erasePayloads, [
@@ -3276,11 +3382,12 @@ test("EraseCandidate sends the revision captured on open and reloads on CANDIDAT
     assert.deepEqual(selectedHistory, []);
 
     const getsBeforeReload = getCount;
-    const reloadBtn = view.find(
-      (n) => n.type === "button" && n.text().trim() === "Tải lại",
+    const closeBtn = findIn(
+      view.find((n) => n.props.role === "dialog"),
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
     );
-    assert.ok(reloadBtn);
-    reloadBtn.props.onClick();
+    assert.ok(closeBtn);
+    closeBtn.props.onClick();
     await view.waitFor(
       () =>
         getCount > getsBeforeReload &&
@@ -3451,7 +3558,9 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
     form.props.onSubmit({ preventDefault() {} });
     await eraseStarted;
     await view.flush();
-    assert.ok(view.text().includes("Đang xóa dữ liệu…"));
+    assert.ok(
+      view.text().includes("Đang xóa 1 trên 1 ứng viên: Hồ sơ #22222222"),
+    );
 
     records.set(
       "cand-X",
@@ -3472,7 +3581,9 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
 
     assert.equal(dueCount, dueCountBeforeRefresh);
     assert.ok(view.find((n) => n.props.role === "dialog"));
-    assert.ok(view.text().includes("Đang xóa dữ liệu…"));
+    assert.ok(
+      view.text().includes("Đang xóa 1 trên 1 ứng viên: Hồ sơ #22222222"),
+    );
 
     // Resolve Y's erasure with pending CV files: the receipt stays visible and closing refreshes.
     dueItems = [];

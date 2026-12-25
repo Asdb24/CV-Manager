@@ -15,6 +15,9 @@ export type CompanyRestoreCommand =
 
 export type CompanyDelete = components["schemas"]["CompanyDelete"];
 export type CompanyDeleteCommand = components["schemas"]["CompanyDeleteResult"];
+export type CompanyDeleteItem = components["schemas"]["CompanyDeleteItem"];
+export type CompanyDeleteLeaving =
+  components["schemas"]["CompanyDeleteLeaving"];
 export type CompanyDeletePreview =
   components["schemas"]["CompanyDeletePreview"];
 export type CompanyFailure = components["schemas"]["CompanyErrorRecord"];
@@ -186,6 +189,7 @@ export class CompanyRepository {
     archived: boolean,
     after: string | null,
     signal: AbortSignal,
+    limit?: number,
   ) {
     return this.#unwrap(
       await this.session.client().GET("/staff/v1/companies", {
@@ -195,6 +199,7 @@ export class CompanyRepository {
             q,
             include_archived: archived,
             ...(after ? { after } : {}),
+            ...(limit !== undefined ? { limit } : {}),
           },
         },
       }),

@@ -3,10 +3,20 @@ import { intakePorts } from "./client";
 import { IntakeQueue, type IntakeRow } from "./orchestrator";
 
 type Context = Parameters<typeof intakePorts>[1];
-type Entry = { queue: IntakeQueue; context: Context; owner: string };
+type Entry = {
+  queue: IntakeQueue;
+  context: Context;
+  owner: string;
+  unsubscribe: () => void;
+};
 
 /** Queues outlive the dialog and the board: leaving the page keeps them running. */
 const queues = new Map<string, Entry>();
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  for (const listener of listeners) listener();
+}
 
 /** The staff member a queue belongs to; a renewed session of the same person
  * keeps it, another account never sees it. Idempotency keys are per actor. */
@@ -39,17 +49,38 @@ export function startIntake(
   // Another account's queues are stale here: drop them with their file data.
   for (const [runId, entry] of queues)
     if (entry.owner !== owner) {
+      entry.unsubscribe();
       entry.queue.stop();
       queues.delete(runId);
     }
+  const previous = queues.get(context.runId);
+  if (previous) previous.unsubscribe();
   const queue = new IntakeQueue(
     context.runId,
     rows,
     intakePorts(session, context),
   );
-  queues.set(context.runId, { queue, context, owner });
+  const unsubscribe = queue.subscribe(notify);
+  queues.set(context.runId, { queue, context, owner, unsubscribe });
+  notify();
   void queue.run();
   return queue;
+}
+
+export function intakeRunning(session: MemorySessionState): boolean {
+  const owner = actor(session);
+  if (owner === null) return false;
+  for (const entry of queues.values()) {
+    if (entry.owner === owner && entry.queue.snapshot().active) return true;
+  }
+  return false;
+}
+
+export function subscribeIntake(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function intakeFor(
@@ -73,9 +104,11 @@ export function retryIntake(
 }
 
 // Closing the app stops the queue: ask first while CVs are still being filed.
-window.addEventListener("beforeunload", (event) => {
-  const active = [...queues.values()].some(
-    ({ queue }) => queue.snapshot().active,
-  );
-  if (active) event.preventDefault();
-});
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", (event) => {
+    const active = [...queues.values()].some(
+      ({ queue }) => queue.snapshot().active,
+    );
+    if (active) event.preventDefault();
+  });
+}

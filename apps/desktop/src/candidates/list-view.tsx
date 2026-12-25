@@ -16,14 +16,31 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import type { DeleteTarget } from "../deletion/run";
+import { pageState } from "../selection/selection";
+import {
+  SelectionBar,
+  SelectPageCheckbox,
+  SelectRowCheckbox,
+} from "../selection/selection-bar";
+import type { ListSelection } from "../selection/use-selection";
 import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
 import { consentLabels } from "./detail";
+import { shortCandidateId } from "./erasure-model";
 
 export type CandidateListQuery = {
   text: string;
   archived: boolean;
   after: string | null;
 };
+
+function candidateTarget(item: Candidate): DeleteTarget {
+  return {
+    id: item.id,
+    label: item.display_name ?? shortCandidateId(item.id),
+    revision: item.revision,
+  };
+}
 
 function consentBadgeVariant(status: Candidate["consent_status"]) {
   if (status === "active") return "success" as const;
@@ -42,6 +59,8 @@ export function CandidateListView({
   selectedId,
   syntheticAttestation,
   onSelect,
+  onDelete,
+  selecting,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
@@ -53,10 +72,19 @@ export function CandidateListView({
   selectedId: string | null;
   syntheticAttestation: boolean;
   onSelect: (id: string | null) => void;
+  onDelete?: ((target: DeleteTarget) => void) | undefined;
+  selecting?:
+    | {
+        list: ListSelection;
+        disabled: boolean;
+        onDelete: (targets: readonly DeleteTarget[]) => void;
+      }
+    | undefined;
 }) {
   const idPrefix = useId();
   const searchInputId = `${idPrefix}-search`;
   const archivedCheckboxId = `${idPrefix}-archived`;
+  const pageTargets = page ? page.items.map(candidateTarget) : [];
 
   return (
     <Card>
@@ -125,6 +153,21 @@ export function CandidateListView({
             <span />
           </div>
         )}
+        {selecting && (
+          <SelectionBar
+            list={selecting.list}
+            noun="ứng viên"
+            pageSelected={
+              pageTargets.length > 0 &&
+              pageState(selecting.list.selection, pageTargets) === true
+            }
+            hasMorePages={
+              (page?.next_after ?? null) !== null || query.after !== null
+            }
+            disabled={selecting.disabled}
+            onDelete={selecting.onDelete}
+          />
+        )}
         {page && (
           <>
             <Table
@@ -136,6 +179,14 @@ export function CandidateListView({
               </TableCaption>
               <TableHeader>
                 <TableRow>
+                  {selecting && (
+                    <TableHead className="w-12">
+                      <SelectPageCheckbox
+                        items={pageTargets}
+                        list={selecting.list}
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>Ứng viên</TableHead>
                   <TableHead>Liên hệ</TableHead>
                   <TableHead>Đồng ý</TableHead>
@@ -143,63 +194,90 @@ export function CandidateListView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {page.items.map((item) => (
-                  <TableRow
-                    key={item.id}
-                    data-state={selectedId === item.id ? "selected" : undefined}
-                  >
-                    <TableCell className="min-w-[8.5rem] whitespace-normal">
-                      <strong className="block font-semibold text-foreground">
-                        {item.display_name ?? "Hồ sơ hạn chế truy cập"}
-                      </strong>
-                      <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
-                        {item.archived_at
-                          ? "Đã gỡ khỏi danh sách"
-                          : "Trong danh sách"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="min-w-[180px]">
-                      <span
-                        className={
-                          item.email
-                            ? "block font-mono text-xs text-foreground"
-                            : "block text-xs text-muted-foreground"
-                        }
-                      >
-                        {item.email ?? "Không hiển thị"}
-                      </span>
-                      <span
-                        className={
-                          item.phone
-                            ? "mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground"
-                            : "mt-0.5 block text-xs text-muted-foreground"
-                        }
-                      >
-                        {item.phone ?? "Không hiển thị"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge
-                        className="whitespace-nowrap"
-                        variant={consentBadgeVariant(item.consent_status)}
-                      >
-                        {consentLabels[item.consent_status]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
-                        onClick={() => {
-                          onSelect(item.id);
-                        }}
-                      >
-                        Xem
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {page.items.map((item) => {
+                  const target = candidateTarget(item);
+                  return (
+                    <TableRow
+                      key={item.id}
+                      data-state={
+                        selectedId === item.id ? "selected" : undefined
+                      }
+                    >
+                      {selecting && (
+                        <TableCell className="w-12">
+                          <SelectRowCheckbox
+                            item={target}
+                            list={selecting.list}
+                          />
+                        </TableCell>
+                      )}
+                      <TableCell className="min-w-[8.5rem] whitespace-normal">
+                        <strong className="block font-semibold text-foreground">
+                          {item.display_name ?? "Hồ sơ hạn chế truy cập"}
+                        </strong>
+                        <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
+                          {item.archived_at
+                            ? "Đã gỡ khỏi danh sách"
+                            : "Trong danh sách"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="min-w-[180px]">
+                        <span
+                          className={
+                            item.email
+                              ? "block font-mono text-xs text-foreground"
+                              : "block text-xs text-muted-foreground"
+                          }
+                        >
+                          {item.email ?? "Không hiển thị"}
+                        </span>
+                        <span
+                          className={
+                            item.phone
+                              ? "mt-0.5 block font-mono text-xs tabular-nums text-muted-foreground"
+                              : "mt-0.5 block text-xs text-muted-foreground"
+                          }
+                        >
+                          {item.phone ?? "Không hiển thị"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge
+                          className="whitespace-nowrap"
+                          variant={consentBadgeVariant(item.consent_status)}
+                        >
+                          {consentLabels[item.consent_status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
+                            onClick={() => {
+                              onSelect(item.id);
+                            }}
+                          >
+                            Xem
+                          </Button>
+                          {onDelete && item.eligibility.can_request_erasure && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              aria-label={`Xóa ${target.label}`}
+                              onClick={() => {
+                                onDelete(target);
+                              }}
+                            >
+                              Xóa
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             {!page.items.length && (

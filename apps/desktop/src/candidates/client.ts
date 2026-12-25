@@ -58,6 +58,7 @@ export interface CandidateClient {
     archived: boolean,
     after: string | null,
     signal: AbortSignal,
+    limit?: number,
   ): Promise<CandidatePage>;
   get(id: string, signal: AbortSignal): Promise<Candidate>;
   history(

@@ -394,13 +394,26 @@ export function useCompanyWorkspace({
     };
   }
 
-  function deleted(companyId: string) {
+  function deleted(ids: readonly string[]) {
+    if (ids.length === 0) return;
     setRestoreSummary(null);
     setSuggestions([]);
     successTarget.current = null;
-    setSuccess("Đã xóa vĩnh viễn công ty.");
-    setDeletedId(companyId);
-    onSelect(null);
+    setSuccess(
+      ids.length === 1
+        ? "Đã xóa vĩnh viễn công ty."
+        : `Đã xóa vĩnh viễn ${String(ids.length)} công ty.`,
+    );
+    if (selectedId !== null && ids.includes(selectedId)) {
+      setDeletedId(selectedId);
+      onSelect(null);
+      return;
+    }
+    setQuery((previous) => ({
+      ...previous,
+      after: null,
+      serial: previous.serial + 1,
+    }));
   }
 
   function open(kind: CompanyEditor["kind"]) {
@@ -645,13 +658,17 @@ export function useCompanyWorkspace({
       loading ||
       (unresolved.id !== null && company?.id !== selectedId));
 
+  const bulkDisabled = !canDelete || loading || unresolved !== undefined;
+
   return {
+    repository,
     roleAccess,
     accessLoading,
     authority,
     canRead,
     canWrite,
     canDelete,
+    bulkDisabled,
     owners,
     ownerAfter,
     search,
