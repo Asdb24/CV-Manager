@@ -37,7 +37,7 @@ export function CandidateWorkspace({
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onOpenPositions?: (() => void) | undefined;
+  onOpenPositions: () => void;
   blocked: boolean;
 }) {
   const {
@@ -118,6 +118,7 @@ export function CandidateWorkspace({
     canWrite &&
     !blocked &&
     (roleAccess?.permissions.includes("position.read") ?? false);
+  const keepIntakeOpen = roleAccess === null || canIntake || blocked;
 
   function openDelete(targets: readonly DeleteTarget[]) {
     if (!targets.length || !authority) return;
@@ -404,12 +405,11 @@ export function CandidateWorkspace({
           }}
           onOpenPositions={() => {
             setIntakeState(null);
-            if (onOpenPositions) onOpenPositions();
-            else window.location.hash = "positions";
+            onOpenPositions();
           }}
         />
       )}
-      {intake?.kind === "intake" && (blocked || canIntake) && (
+      {intake?.kind === "intake" && keepIntakeOpen && (
         <IntakeDialog
           session={session}
           positionId={intake.positionId}

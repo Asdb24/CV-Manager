@@ -23,7 +23,10 @@ import {
   buildCandidateCommand,
   describeCandidateSuccess,
   executeCandidateCommand,
+  inactiveEditorAction,
+  isExpiredRenewalMismatch,
   isRetryableCandidateError,
+  renewalContactRequiredFailure,
   type CandidateEditor,
 } from "./command-helpers";
 import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
@@ -103,11 +106,14 @@ export function useCandidateWorkspace({
     },
     [pdfKey],
   );
-  const reads = useRef(new CandidateReadSlot()).current;
-  const metadataReads = useRef(new CandidateReadSlot()).current;
-  const historyReads = useRef(new CandidateReadSlot()).current;
-  const authorityReads = useRef(new CandidateReadSlot()).current;
-  const policyReads = useRef(new CandidateReadSlot()).current;
+  const slots = useRef({
+    reads: new CandidateReadSlot(),
+    metadata: new CandidateReadSlot(),
+    history: new CandidateReadSlot(),
+    authority: new CandidateReadSlot(),
+    policy: new CandidateReadSlot(),
+    renewal: new CandidateReadSlot(),
+  }).current;
   const foregroundRead = useRef<object | null>(null);
   const alive = useRef(true);
   const view = useRef(0);
@@ -120,30 +126,60 @@ export function useCandidateWorkspace({
   const watched = useRef<CandidateCommand | null>(null);
   const successTarget = useRef<string | null>(null);
 
+  const discardDraft = useCallback(() => {
+    setEditor(null);
+    setDraft(candidateDraft(null));
+  }, []);
+  const clearEditor = useCallback(() => {
+    discardDraft();
+    setReason("");
+    setFormFailure(null);
+    setConflict(false);
+  }, [discardDraft]);
+  const revokeWrite = useCallback(() => {
+    candidateCommands.purge(session);
+    setCommand(null);
+    discardDraft();
+  }, [session, discardDraft]);
+  const clearReads = useCallback(() => {
+    slots.reads.clear();
+    slots.history.clear();
+    slots.authority.clear();
+    slots.policy.clear();
+    slots.renewal.clear();
+  }, [slots]);
   const clearVisible = useCallback(() => {
-    reads.clear();
-    historyReads.clear();
-    authorityReads.clear();
-    policyReads.clear();
+    clearReads();
     setPage(null);
     setDetail(null);
     setHistory(null);
     setDuplicates(null);
-  }, [reads, historyReads, authorityReads, policyReads]);
+  }, [clearReads]);
+  const syncInactiveRecord = useCallback(
+    (record: Candidate) => {
+      if (record.consent_status === "active") return "keep" as const;
+      slots.reads.clear();
+      slots.history.clear();
+      setHistory(null);
+      setDuplicates(null);
+      const action = inactiveEditorAction(editorRef.current, record);
+      if (action === "update_renew") setEditor({ kind: "renew", base: record });
+      else if (action === "close") clearEditor();
+      return action;
+    },
+    [slots, clearEditor],
+  );
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
       view.current += 1;
-      reads.clear();
-      metadataReads.clear();
-      historyReads.clear();
-      authorityReads.clear();
-      policyReads.clear();
+      clearReads();
+      slots.metadata.clear();
       // A write can already be committed. Keep its exact key/body in session memory.
     };
-  }, [reads, metadataReads, historyReads, authorityReads, policyReads]);
+  }, [clearReads, slots]);
 
   const load = useCallback(async () => {
     clearVisible();
@@ -153,11 +189,13 @@ export function useCandidateWorkspace({
     setLoading(true);
     setFailure(null);
     try {
-      const result = await reads.run(session, async (signal) => {
+      const result = await slots.reads.run(session, async (signal) => {
         const [meta, list, person] = await Promise.all([
           client.metadata(null, signal),
-          client.list(query.text, query.archived, query.after, signal),
-          selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
+          selectedId === null
+            ? client.list(query.text, query.archived, query.after, signal)
+            : null,
+          selectedId !== null ? client.get(selectedId, signal) : null,
         ]);
         const [events, matches] =
           person?.consent_status === "active"
@@ -189,7 +227,7 @@ export function useCandidateWorkspace({
     leavingErased,
     authority,
     blocked,
-    reads,
+    slots,
     session,
     client,
     query,
@@ -204,7 +242,7 @@ export function useCandidateWorkspace({
     }
     setAccessLoading(true);
     try {
-      const result = await metadataReads.run(session, (signal) =>
+      const result = await slots.metadata.run(session, (signal) =>
         readStaffAccess(session, signal),
       );
       if (!result || !alive.current) return;
@@ -213,12 +251,7 @@ export function useCandidateWorkspace({
         clearVisible();
         setMetadata(null);
       }
-      if (!result.permissions.includes("candidate.write")) {
-        candidateCommands.purge(session);
-        setCommand(null);
-        setEditor(null);
-        setDraft(candidateDraft(null));
-      }
+      if (!result.permissions.includes("candidate.write")) revokeWrite();
     } catch (error) {
       if (alive.current) {
         setRoleAccess(null);
@@ -227,15 +260,14 @@ export function useCandidateWorkspace({
         // when access is confirmed again.
         if (authorityLost(error)) {
           setMetadata(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
+          discardDraft();
         }
         setFailure(candidateFailure(error).record);
       }
     } finally {
       if (alive.current) setAccessLoading(false);
     }
-  }, [blocked, metadataReads, session, clearVisible]);
+  }, [blocked, slots, session, clearVisible, discardDraft, revokeWrite]);
 
   useEffect(() => {
     void loadAccess();
@@ -247,20 +279,16 @@ export function useCandidateWorkspace({
 
   useEffect(() => {
     view.current += 1;
-    setEditor(null);
-    setDraft(candidateDraft(null));
-    setReason("");
-    setFormFailure(null);
+    clearEditor();
     if (selectedId === null || selectedId !== successTarget.current) {
       successTarget.current = null;
       setSuccess("");
     }
-    setConflict(false);
     setPending(false);
     watched.current = null;
     const remembered = candidateCommands.activate(session);
     setCommand(remembered);
-  }, [authority, selectedId, session]);
+  }, [authority, selectedId, session, clearEditor]);
 
   useEffect(() => {
     setErasedId(null);
@@ -297,20 +325,17 @@ export function useCandidateWorkspace({
       // The last authorized suggestions stay until this refresh answers, so a
       // routine refresh does not flicker. Any authority loss below clears them.
       try {
-        const result = await authorityReads.run(session, async (signal) => {
+        const result = await slots.authority.run(session, async (signal) => {
           const verified = await readStaffAccess(session, signal);
           if (!verified.permissions.includes("candidate.read"))
-            return {
-              verified,
-              list: null,
-              record: null,
-              matches: null,
-              matchesFailure: null,
-            };
-          const [list, record] = await Promise.all([
-            client.list(query.text, query.archived, query.after, signal),
-            selectedId ? client.get(selectedId, signal) : Promise.resolve(null),
-          ]);
+            return { verified, readable: false as const };
+          const { text, archived, after } = query;
+          const list =
+            selectedId === null
+              ? await client.list(text, archived, after, signal)
+              : null;
+          const record =
+            selectedId !== null ? await client.get(selectedId, signal) : null;
           let matches: CandidateDuplicates | null = null;
           let matchesFailure: CandidateFailure | null = null;
           if (record?.consent_status === "active") {
@@ -324,62 +349,31 @@ export function useCandidateWorkspace({
               matchesFailure = failure.record;
             }
           }
-          return { verified, list, record, matches, matchesFailure };
+          return {
+            verified,
+            readable: true as const,
+            list,
+            record,
+            matches,
+            matchesFailure,
+          };
         });
         if (!result || isCancelled() || !alive.current) return;
         setStale(false);
         setRoleAccess(result.verified);
-        if (!result.list) {
+        if (!result.readable) {
           clearVisible();
           setMetadata(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
+          discardDraft();
           return;
         }
-        if (!result.verified.permissions.includes("candidate.write")) {
-          candidateCommands.purge(session);
-          setCommand(null);
-          setEditor(null);
-          setDraft(candidateDraft(null));
-        }
+        if (!result.verified.permissions.includes("candidate.write"))
+          revokeWrite();
         setPage(result.list);
         setDetail(result.record);
         setDuplicates(result.matches);
         if (result.matchesFailure) setFailure(result.matchesFailure);
-        if (result.record) {
-          if (result.record.consent_status !== "active") {
-            reads.clear();
-            historyReads.clear();
-            setHistory(null);
-            setDuplicates(null);
-            const currentEditor = editorRef.current;
-            if (
-              currentEditor?.kind === "renew" &&
-              result.record.eligibility.can_renew
-            ) {
-              if (
-                currentEditor.base &&
-                result.record.id === currentEditor.base.id &&
-                result.record.revision === currentEditor.base.revision
-              ) {
-                setEditor({ kind: "renew", base: result.record });
-              }
-            } else if (
-              currentEditor &&
-              currentEditor.kind !== "create" &&
-              !(
-                currentEditor.kind === "withdraw" &&
-                result.record.eligibility.can_withdraw
-              )
-            ) {
-              setEditor(null);
-              setDraft(candidateDraft(null));
-              setReason("");
-              setFormFailure(null);
-              setConflict(false);
-            }
-          }
-        }
+        if (result.record) syncInactiveRecord(result.record);
       } catch (error) {
         if (isCancelled() || !alive.current) return;
         if (!authorityLost(error)) {
@@ -390,25 +384,22 @@ export function useCandidateWorkspace({
         clearVisible();
         setRoleAccess(null);
         setMetadata(null);
-        setEditor(null);
-        setDraft(candidateDraft(null));
+        discardDraft();
         setFailure(candidateFailure(error).record);
       } finally {
         refreshing = false;
       }
     };
-    const timer = setInterval(() => {
-      void refresh();
-    }, DATA_REFRESH_MS);
-    const focused = () => {
+    const trigger = () => {
       void refresh();
     };
-    window.addEventListener("focus", focused);
+    const timer = setInterval(trigger, DATA_REFRESH_MS);
+    window.addEventListener("focus", trigger);
     return () => {
       cancelled = true;
       clearInterval(timer);
-      window.removeEventListener("focus", focused);
-      authorityReads.clear();
+      window.removeEventListener("focus", trigger);
+      slots.authority.clear();
     };
   }, [
     canRead,
@@ -420,10 +411,11 @@ export function useCandidateWorkspace({
     client,
     session,
     access,
-    authorityReads,
-    reads,
-    historyReads,
+    slots,
     clearVisible,
+    discardDraft,
+    revokeWrite,
+    syncInactiveRecord,
   ]);
 
   async function observe(operation: CandidateCommand) {
@@ -438,6 +430,13 @@ export function useCandidateWorkspace({
     const expectedView = view.current;
     const expectedAuthority = authority;
     const expectedTarget = operation.target;
+    const staleObserve = () =>
+      !alive.current ||
+      view.current !== expectedView ||
+      current.current.authority !== expectedAuthority ||
+      !current.current.canWrite ||
+      current.current.blocked ||
+      !session.isCurrent(operation.ticket);
     setPending(true);
     setFormFailure(null);
     if (!operation.active && operation.completion === null) {
@@ -454,26 +453,13 @@ export function useCandidateWorkspace({
     const result = await operation.completion;
     if (!result) return;
     const owns = candidateCommands.current(session) === operation;
-    if (
-      !alive.current ||
-      view.current !== expectedView ||
-      current.current.authority !== expectedAuthority ||
-      !current.current.canWrite ||
-      current.current.blocked ||
-      !session.isCurrent(operation.ticket) ||
-      !owns
-    )
-      return;
+    if (staleObserve() || !owns) return;
     if (watched.current === operation) watched.current = null;
-    setPending(false);
     if (result.ok) {
+      setPending(false);
       candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
-      setEditor(null);
-      setDraft(candidateDraft(null));
-      setReason("");
-      setFormFailure(null);
-      setConflict(false);
+      clearEditor();
       if (operation.kind === "renew" || operation.kind === "withdraw") {
         setErasures((value) => value + 1);
       }
@@ -492,6 +478,33 @@ export function useCandidateWorkspace({
       return;
     }
     const error = candidateFailure(result.error);
+    if (isExpiredRenewalMismatch(operation, error)) {
+      candidateCommands.complete(session, expectedTarget, operation);
+      setCommand(null);
+      try {
+        const record = await slots.renewal.run(session, (signal) =>
+          client.get(operation.id, signal),
+        );
+        if (!record || staleObserve()) return;
+        if (current.current.selectedId === record.id) setDetail(record);
+        const action = syncInactiveRecord(record);
+        if (action === "update_renew")
+          setFormFailure(renewalContactRequiredFailure());
+        else if (action !== "close") setFormFailure(error.record);
+      } catch (readError) {
+        if (staleObserve()) return;
+        const readFailure = candidateFailure(readError);
+        if (readFailure.status === 401 || readFailure.status === 403) {
+          clearVisible();
+          discardDraft();
+        }
+        setFormFailure(readFailure.record);
+      } finally {
+        if (alive.current && view.current === expectedView) setPending(false);
+      }
+      return;
+    }
+    setPending(false);
     setFormFailure(error.record);
     if (isRetryableCandidateError(error)) {
       operation.completion = null;
@@ -502,14 +515,9 @@ export function useCandidateWorkspace({
       if (error.record.action === "reload_current_revision") setConflict(true);
       else if (error.status === 401 || error.status === 403) {
         clearVisible();
-        setEditor(null);
-        setDraft(candidateDraft(null));
+        discardDraft();
       }
     }
-  }
-
-  function select(id: string | null) {
-    onSelect(id);
   }
 
   function erased(ids: readonly string[]) {
@@ -518,8 +526,7 @@ export function useCandidateWorkspace({
     if (selectedId !== null && ids.includes(selectedId)) {
       view.current += 1;
       clearVisible();
-      setEditor(null);
-      setDraft(candidateDraft(null));
+      discardDraft();
       setSuccess("");
       successTarget.current = null;
       setErasedId(selectedId);
@@ -594,7 +601,7 @@ export function useCandidateWorkspace({
   async function moreHistory() {
     if (!detail || !canRead || !history?.next_after_revision) return;
     try {
-      const result = await historyReads.run(session, (signal) =>
+      const result = await slots.history.run(session, (signal) =>
         client.history(detail.id, history.next_after_revision, signal),
       );
       if (result && alive.current)
@@ -608,7 +615,7 @@ export function useCandidateWorkspace({
     if (!canRead || !metadata?.next_after || policiesPending) return;
     setPoliciesPending(true);
     try {
-      const result = await policyReads.run(session, (signal) =>
+      const result = await slots.policy.run(session, (signal) =>
         client.metadata(metadata.next_after, signal),
       );
       if (!result || !alive.current) return;
@@ -675,7 +682,7 @@ export function useCandidateWorkspace({
     busy,
     load,
     loadAccess,
-    select,
+    select: onSelect,
     erased,
     refreshAfterKept,
     open,

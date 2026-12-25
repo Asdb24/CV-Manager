@@ -371,7 +371,13 @@ test("candidateInitials strips parenthetical notes and handles Vietnamese letter
 test("Candidate screens render data-cv-screen, staffLabel, focusable headings, and all states", () => {
   const access = makeAccess();
   const areaHtml = render(
-    h(CandidateArea, { access, client: {}, selectedId: null, onSelect: noop }),
+    h(CandidateArea, {
+      access,
+      client: {},
+      selectedId: null,
+      onSelect: noop,
+      onOpenPositions: noop,
+    }),
   );
   assert.ok(areaHtml.includes('data-cv-screen=""'));
   assert.ok(areaHtml.includes("Nguyễn Minh Anh"));
@@ -379,50 +385,48 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(areaHtml.includes('aria-label="Không gian ứng viên"'));
   assert.match(areaHtml, /<h1\b[^>]*tabindex="-1"/u);
 
+  const bannerBase = {
+    pending: false,
+    command: { active: false },
+    blocked: true,
+    canWrite: true,
+    canRead: false,
+    canIntake: true,
+    hasMetadata: true,
+    busy: true,
+    accessLoading: false,
+    failure: {
+      code: "CANDIDATE_CONFIGURATION_INVALID",
+      message: "Lỗi cấu hình",
+      field: null,
+      action: null,
+    },
+    success: "Đã tạo ứng viên.",
+    stale: true,
+    formFailure: {
+      code: "CONFLICT",
+      message: "Hồ sơ đã đổi",
+      field: null,
+      action: null,
+    },
+    hasEditor: false,
+    conflict: true,
+    intakeButtonRef: { current: null },
+    onSelectList: noop,
+    onIntake: noop,
+    onCreate: noop,
+    onReloadAll: noop,
+    onResume: noop,
+    onReloadAccess: noop,
+  };
   const bannersHtml = render(
-    h(CandidateWorkspaceBanners, {
-      selectedId: "cand-1",
-      pending: false,
-      command: { active: false },
-      blocked: true,
-      canWrite: true,
-      canRead: false,
-      hasMetadata: true,
-      busy: true,
-      accessLoading: false,
-      failure: {
-        code: "CANDIDATE_CONFIGURATION_INVALID",
-        message: "Lỗi cấu hình",
-        field: null,
-        action: null,
-      },
-      success: "Đã tạo ứng viên.",
-      stale: true,
-      formFailure: {
-        code: "CONFLICT",
-        message: "Hồ sơ đã đổi",
-        field: null,
-        action: null,
-      },
-      hasEditor: false,
-      conflict: true,
-      onSelectList: noop,
-      onCreate: noop,
-      onReloadAll: noop,
-      onResume: noop,
-      onReloadAccess: noop,
-    }),
+    h(CandidateWorkspaceBanners, { ...bannerBase, selectedId: "cand-1" }),
   );
   assert.match(bannersHtml, /<h1\b[^>]*tabindex="-1"/u);
   assert.ok(bannersHtml.includes("Hồ sơ ứng viên"));
-  assert.match(
-    bannersHtml,
-    /<button\b[^>]*data-variant="default"[^>]*>(?:(?!<\/button>)[\s\S])*Nạp CV<\/button>/u,
-  );
-  assert.match(
-    bannersHtml,
-    /<button\b[^>]*data-variant="outline"[^>]*>(?:(?!<\/button>)[\s\S])*Thêm ứng viên không có CV<\/button>/u,
-  );
+  assert.ok(bannersHtml.includes("Danh sách ứng viên"));
+  assert.equal(bannersHtml.includes("Nạp CV"), false);
+  assert.equal(bannersHtml.includes("Thêm ứng viên không có CV"), false);
   assert.ok(bannersHtml.includes("Chưa xác nhận được quyền hiện tại"));
   assert.ok(bannersHtml.includes("Nhờ quản trị viên kiểm tra cấu hình"));
   assert.ok(bannersHtml.includes("Đã tạo ứng viên."));
@@ -430,6 +434,44 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(bannersHtml.includes("Kiểm tra lại"));
   assert.ok(bannersHtml.includes('role="alert"'));
   assert.ok(bannersHtml.includes('role="status"'));
+
+  const listBannersHtml = render(
+    h(CandidateWorkspaceBanners, {
+      ...bannerBase,
+      selectedId: null,
+      blocked: false,
+      busy: false,
+      command: null,
+    }),
+  );
+  assert.ok(listBannersHtml.includes("Ứng viên"));
+  assert.equal(listBannersHtml.includes("Danh sách ứng viên"), false);
+  assert.match(
+    listBannersHtml,
+    /<button\b[^>]*data-variant="default"[^>]*>(?:(?!<\/button>)[\s\S])*Nạp CV<\/button>/u,
+  );
+  assert.match(
+    listBannersHtml,
+    /<button\b[^>]*data-variant="outline"[^>]*>(?:(?!<\/button>)[\s\S])*Thêm ứng viên không có CV<\/button>/u,
+  );
+
+  const noIntakeBannersHtml = render(
+    h(CandidateWorkspaceBanners, {
+      ...bannerBase,
+      selectedId: null,
+      blocked: false,
+      busy: false,
+      command: null,
+      canWrite: true,
+      canIntake: false,
+    }),
+  );
+  const noIntakeBtn =
+    /<button\b[^>]*>(?:(?!<\/button>)[\s\S])*Nạp CV<\/button>/u.exec(
+      noIntakeBannersHtml,
+    );
+  assert.ok(noIntakeBtn);
+  assert.match(noIntakeBtn[0], /\bdisabled(?:=""|\s|>)/u);
 
   const metadata = sampleMetadata();
   const emptyListHtml = render(
@@ -1782,8 +1824,9 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
           session: fixture.session,
           client: fixture.client,
           access: fixture.access,
-          selectedId: "cand-A",
+          selectedId: null,
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -1792,7 +1835,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
     try {
       await view.waitFor(
         () =>
-          view.text().includes("Đồng ý đã hết hạn") &&
+          view.text().includes("Đã hết hạn") &&
           view.find(
             (n) =>
               n.type === "button" &&
@@ -1822,7 +1865,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
       sourceInput.props.onChange({ target: { value: "Ghi nhận thử nghiệm" } });
       await view.flush();
 
-      // Refresh observes inactive consent ("withdrawn") on viewed candidate A.
+      // Refresh observes inactive consent ("withdrawn") on candidate A in the list.
       records.set(
         "cand-A",
         sampleCandidate({
@@ -1835,10 +1878,10 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
         }),
       );
       globalThis.window.dispatchEvent(new Event("focus"));
-      await view.waitFor(() => view.text().includes("Đồng ý đã được rút lại"));
+      await view.waitFor(() => view.text().includes("Đã rút lại"));
       assert.ok(
         view.find((n) => n.props.role === "dialog"),
-        "Create dialog must stay open when selected candidate consent is inactive",
+        "Create dialog must stay open when candidate consent in list is inactive",
       );
       assert.equal(
         view.find(
@@ -1882,6 +1925,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
           access: fixture.access,
           selectedId: "cand-A",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -1950,8 +1994,9 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
           session: fixture.session,
           client: fixture.client,
           access: fixture.access,
-          selectedId: "cand-A",
+          selectedId: null,
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -2017,7 +2062,7 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
     });
 
     function Wrapper() {
-      const [selectedId, setSelectedId] = HarnessReact.useState("cand-A");
+      const [selectedId, setSelectedId] = HarnessReact.useState(null);
       return HarnessReact.createElement(
         HarnessPdfUploads,
         { session: fixture.session, progressIntervalMs: 1000 },
@@ -2030,6 +2075,7 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
             selectedHistory.push(nextId);
             setSelectedId(nextId);
           },
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -2595,6 +2641,7 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
           access: fixture.access,
           selectedId: null,
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -2779,6 +2826,7 @@ test("CandidateWorkspace allows withdrawing an expired candidate and keeps the w
           access: fixture.access,
           selectedId: "cand-exp",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -2911,6 +2959,7 @@ test("CandidateWorkspace allows withdrawing an expired candidate and keeps the w
           access: fixture.access,
           selectedId: "cand-exp-2",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -3022,6 +3071,7 @@ test("EraseCandidate sends the revision captured on open and reloads on CANDIDAT
         onSelect: (nextId) => {
           selectedHistory.push(nextId);
         },
+        onOpenPositions: noop,
         blocked: false,
       }),
     );
@@ -3200,6 +3250,7 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
         access: fixture.access,
         selectedId,
         onSelect: noop,
+        onOpenPositions: noop,
         blocked: false,
       }),
     );
@@ -5615,6 +5666,7 @@ test("Lỗi 12: candidate create dialog stays retryable after 503 with Kiểm tr
           onSelect: (id) => {
             selectedIds.push(id);
           },
+          onOpenPositions: noop,
           blocked: false,
         }),
       ),
@@ -6063,6 +6115,9 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
   const { CandidateDetail: HarnessCandidateDetail } = loadTsxModule(
     "apps/desktop/src/candidates/detail.tsx",
   );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
   const { candidateCommands } = loadTsxModule(
     "apps/desktop/src/candidates/commands.ts",
   );
@@ -6147,6 +6202,7 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
           access: fixture.access,
           selectedId: "cand-ren-1",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -6333,8 +6389,8 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
     }
   }
 
-  // 3. Renew dialog stays open on active->expired refresh with the same revision (contact input appears,
-  //    typed reason preserved), and closes when refresh reports withdrawn (can_renew: false).
+  // 3. Active->expired refresh with the SAME revision shows the contact box, keeps the typed reason,
+  //    and submits body.contact with expected_revision 2; withdrawn refresh closes an open dialog.
   {
     const activeRecord = sampleCandidate({
       id: "cand-ren-refresh",
@@ -6361,7 +6417,21 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
       },
     });
     const records = new Map([["cand-ren-refresh", activeRecord]]);
-    const fixture = makeWorkspaceFixture({ records });
+    const renewCalls = [];
+    const fixture = makeWorkspaceFixture({
+      records,
+      onRenew: async (id, body, key) => {
+        renewCalls.push({ id, body: structuredClone(body), key });
+        const renewed = sampleCandidate({
+          ...activeRecord,
+          revision: 3,
+          consent_status: "active",
+          consent_expires_at: body.consent_expires_at,
+        });
+        records.set(id, renewed);
+        return { candidate: renewed, replayed: false };
+      },
+    });
 
     function Wrapper() {
       return HarnessReact.createElement(
@@ -6373,6 +6443,7 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
           access: fixture.access,
           selectedId: "cand-ren-refresh",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -6416,6 +6487,12 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
       ).props.onChange({ target: { value: "Ứng viên đồng ý qua điện thoại" } });
       await view.flush();
 
+      findIn(
+        dialog(),
+        (n) => n.props?.["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+
       // Refresh observes expired with the SAME revision -> dialog stays open, contact field appears, reason kept.
       records.set(
         "cand-ren-refresh",
@@ -6456,12 +6533,53 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
         "Ứng viên đồng ý qua điện thoại",
       );
 
-      // Refresh observes withdrawn (can_renew: false) -> dialog closes.
+      // Type contact and submit -> sends typed contact with original expected_revision 2.
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "input" &&
+          n.props["aria-label"] ===
+            "Email hoặc số điện thoại của ứng viên đã đồng ý",
+      ).props.onChange({ target: { value: "  bao@example.com  " } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          dialog() === null && view.text().includes("Đã gia hạn đồng ý đến"),
+      );
+      assert.equal(renewCalls.length, 1);
+      assert.equal(renewCalls[0].body.contact, "bao@example.com");
+      assert.equal(renewCalls[0].body.expected_revision, 2);
+      assert.equal(renewCalls[0].body.reason, "Ứng viên đồng ý qua điện thoại");
+      assert.equal(renewCalls[0].body.consent_confirmed, true);
+
+      // Open renewal dialog again, then refresh observes withdrawn (can_renew: false) -> dialog closes.
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Gia hạn đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(dialog());
+
       records.set(
         "cand-ren-refresh",
         sampleCandidate({
           ...activeRecord,
-          revision: 3,
+          revision: 4,
           display_name: null,
           email: null,
           phone: null,
@@ -6479,6 +6597,366 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
       await view.waitFor(
         () =>
           view.text().includes("Đồng ý đã được rút lại") && dialog() === null,
+      );
+    } finally {
+      candidateCommands.purge(fixture.session);
+      view.unmount();
+    }
+  }
+
+  // 4. Active->expired refresh at a NEWER revision (3) does NOT move editor.base:
+  //    submit still sends expected_revision 2 and displays the conflict banner.
+  {
+    const activeRecord = sampleCandidate({
+      id: "cand-ren-rev-conflict",
+      revision: 2,
+      consent_status: "active",
+      consent_expires_at: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+      consent_max_seconds: 604800,
+      policy_pins: [
+        {
+          id: "pol-source",
+          kind: "source",
+          version: "v1",
+          owner_role: "agency-admin",
+          expires_at: "2099-01-01T00:00:00+07:00",
+        },
+      ],
+      eligibility: {
+        can_edit: true,
+        can_renew: true,
+        can_archive: true,
+        can_restore: false,
+        can_withdraw: true,
+        can_request_erasure: true,
+      },
+    });
+    const records = new Map([["cand-ren-rev-conflict", activeRecord]]);
+    const renewCalls = [];
+    let getCount = 0;
+    const fixture = makeWorkspaceFixture({
+      records,
+      onGet: () => {
+        getCount += 1;
+      },
+      onRenew: async (id, body, key) => {
+        renewCalls.push({ id, body: structuredClone(body), key });
+        throw new HarnessCandidateError(409, {
+          code: "CANDIDATE_REVISION_CONFLICT",
+          message: "Hồ sơ đã thay đổi trước khi lưu.",
+          field: null,
+          action: "reload_current_revision",
+          errors: [],
+        });
+      },
+    });
+
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-ren-rev-conflict",
+          onSelect: noop,
+          onOpenPositions: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, {});
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Gia hạn đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const dialog = () => view.find((n) => n.props.role === "dialog");
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+      ).props.onChange({ target: { value: "Đồng ý lại bản cũ" } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.props?.["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+
+      // Refresh returns expired record at revision 3 (newer than base revision 2).
+      records.set(
+        "cand-ren-rev-conflict",
+        sampleCandidate({
+          ...activeRecord,
+          revision: 3,
+          display_name: null,
+          email: null,
+          phone: null,
+          source_description: null,
+          consent_status: "expired",
+          eligibility: {
+            ...activeRecord.eligibility,
+            can_edit: false,
+            can_renew: true,
+          },
+        }),
+      );
+      const getsBefore = getCount;
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () =>
+          getCount > getsBefore && view.text().includes("Đồng ý đã hết hạn"),
+      );
+      await view.flush();
+
+      assert.ok(dialog());
+      assert.equal(
+        findIn(
+          dialog(),
+          (n) =>
+            n.type === "input" &&
+            n.props["aria-label"] ===
+              "Email hoặc số điện thoại của ứng viên đã đồng ý",
+        ),
+        null,
+        "editor.base must not advance to revision 3",
+      );
+
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+      await view.waitFor(() =>
+        (dialog()?.text() ?? "").includes("Hồ sơ đã thay đổi"),
+      );
+      assert.equal(renewCalls.length, 1);
+      assert.equal(renewCalls[0].body.expected_revision, 2);
+      assert.equal(renewCalls[0].body.contact, null);
+    } finally {
+      candidateCommands.purge(fixture.session);
+      view.unmount();
+    }
+  }
+
+  // 5. Consent expires AFTER opening renewal dialog and BEFORE any refresh:
+  //    submit with contact: null gets CANDIDATE_RENEWAL_CONTACT_MISMATCH, re-reads record,
+  //    switches to expired contact input with FIELD_REQUIRED message, keeps draft & reason,
+  //    then shows mismatch on wrong contact and succeeds on right contact.
+  {
+    const activeRecord = sampleCandidate({
+      id: "cand-ren-missed-expiry",
+      revision: 2,
+      consent_status: "active",
+      consent_expires_at: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+      consent_max_seconds: 604800,
+      policy_pins: [
+        {
+          id: "pol-source",
+          kind: "source",
+          version: "v1",
+          owner_role: "agency-admin",
+          expires_at: "2099-01-01T00:00:00+07:00",
+        },
+      ],
+      eligibility: {
+        can_edit: true,
+        can_renew: true,
+        can_archive: true,
+        can_restore: false,
+        can_withdraw: true,
+        can_request_erasure: true,
+      },
+    });
+    const expiredRecord = sampleCandidate({
+      ...activeRecord,
+      revision: 2,
+      display_name: null,
+      email: null,
+      phone: null,
+      source_description: null,
+      consent_status: "expired",
+      eligibility: {
+        ...activeRecord.eligibility,
+        can_edit: false,
+        can_renew: true,
+      },
+    });
+    const records = new Map([["cand-ren-missed-expiry", activeRecord]]);
+    const renewCalls = [];
+    let getCount = 0;
+    const mismatchMsg =
+      "Email hoặc số điện thoại không khớp với hồ sơ này. Kiểm tra lại đúng ứng viên đã đồng ý.";
+    const fixture = makeWorkspaceFixture({
+      records,
+      onGet: () => {
+        getCount += 1;
+      },
+      onRenew: async (id, body, key) => {
+        renewCalls.push({ id, body: structuredClone(body), key });
+        if (body.contact !== "bao@example.com") {
+          throw new HarnessCandidateError(422, {
+            code: "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
+            message: mismatchMsg,
+            field: "contact",
+            action: null,
+            errors: [
+              {
+                field: "contact",
+                code: "VALUE_INVALID",
+                message: mismatchMsg,
+              },
+            ],
+          });
+        }
+        const renewed = sampleCandidate({
+          ...activeRecord,
+          revision: 3,
+          consent_status: "active",
+          consent_expires_at: body.consent_expires_at,
+        });
+        records.set(id, renewed);
+        return { candidate: renewed, replayed: false };
+      },
+    });
+
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-ren-missed-expiry",
+          onSelect: noop,
+          onOpenPositions: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, {});
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Gia hạn đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const dialog = () => view.find((n) => n.props.role === "dialog");
+      const contactInput = () =>
+        findIn(
+          dialog(),
+          (n) =>
+            n.type === "input" &&
+            n.props["aria-label"] ===
+              "Email hoặc số điện thoại của ứng viên đã đồng ý",
+        );
+      assert.equal(contactInput(), null);
+
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+      ).props.onChange({
+        target: { value: "Ứng viên xác nhận qua điện thoại" },
+      });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.props?.["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+
+      // Consent expires on the server before any refresh arrives.
+      records.set("cand-ren-missed-expiry", expiredRecord);
+      const getsBeforeSubmit = getCount;
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          contactInput() !== null &&
+          (dialog()?.text() ?? "").includes(
+            "Nhập email hoặc số điện thoại của ứng viên.",
+          ),
+      );
+      assert.ok(getCount > getsBeforeSubmit);
+      assert.equal((dialog()?.text() ?? "").includes(mismatchMsg), false);
+      assert.equal(
+        findIn(
+          dialog(),
+          (n) =>
+            n.type === "textarea" &&
+            n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+        )?.props.value,
+        "Ứng viên xác nhận qua điện thoại",
+      );
+      assert.equal(
+        findIn(dialog(), (n) => n.props?.["data-field"] === "consent_confirmed")
+          ?.props["aria-checked"],
+        true,
+      );
+
+      // Wrong contact now shows the mismatch error.
+      contactInput().props.onChange({ target: { value: "sai@example.com" } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+      await view.waitFor(() => (dialog()?.text() ?? "").includes(mismatchMsg));
+
+      // Correct contact succeeds with expected_revision 2.
+      contactInput().props.onChange({ target: { value: "bao@example.com" } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+      await view.waitFor(
+        () =>
+          dialog() === null && view.text().includes("Đã gia hạn đồng ý đến"),
+      );
+      assert.deepEqual(
+        renewCalls.map((call) => [
+          call.body.expected_revision,
+          call.body.contact,
+        ]),
+        [
+          [2, null],
+          [2, "sai@example.com"],
+          [2, "bao@example.com"],
+        ],
       );
     } finally {
       candidateCommands.purge(fixture.session);
@@ -6749,6 +7227,7 @@ test("the candidate list keeps its search and page after a profile was opened", 
             access,
             selectedId: null,
             onSelect: noop,
+            onOpenPositions: noop,
           }),
         ),
       {},
@@ -6941,6 +7420,7 @@ test("CandidateWorkspace keeps detail open on guarded navigation and clears only
             setSelectedId(nextId);
           });
         },
+        onOpenPositions: noop,
         blocked: false,
       });
     }
@@ -7258,6 +7738,7 @@ test("a profile hides the list and folds its records", async () => {
           access: fixture.access,
           selectedId: "cand-1",
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       ),
@@ -7318,6 +7799,186 @@ test("a profile hides the list and folds its records", async () => {
       null,
     );
   } finally {
+    view.unmount();
+  }
+});
+
+test("CandidateWorkspace skips list and erasure-due requests while a profile loads, refreshes, or fails, and fetches both on the list", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const cand1 = sampleCandidate({
+    id: "cand-1",
+    display_name: "Trần Quốc Bảo (giả định)",
+  });
+  const records = new Map([["cand-1", cand1]]);
+  let listCount = 0;
+  let dueCount = 0;
+  let getCount = 0;
+  let pendingGet = null;
+  let resolveGetArrived = null;
+  const nextGetArrived = () =>
+    new Promise((resolve) => {
+      resolveGetArrived = resolve;
+    });
+  const fixture = makeWorkspaceFixture({
+    records,
+    permissions: ["candidate.read", "candidate.write", "staff.manage"],
+    onList: () => {
+      listCount += 1;
+    },
+    onDue: () => {
+      dueCount += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          files_pending: 0,
+          items: [
+            {
+              candidate_id: "22222222-2222-4222-8222-222222222222",
+              revision: 1,
+              consent_status: "expired",
+              consent_ended_at: "2026-12-01T00:00:00+07:00",
+              applications: 0,
+              positions: [],
+              erasure_allowed: true,
+              openable: false,
+            },
+          ],
+        },
+      };
+    },
+  });
+  fixture.client.get = (id) => {
+    getCount += 1;
+    if (id === "cand-fail") {
+      return Promise.reject(
+        new HarnessCandidateError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message: "Tạm thời không tải được hồ sơ.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        }),
+      );
+    }
+    const promise = new Promise((resolve) => {
+      pendingGet = () => {
+        resolve(cand1);
+      };
+    });
+    resolveGetArrived?.();
+    resolveGetArrived = null;
+    return promise;
+  };
+
+  function Wrapper({ selectedId }) {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId,
+        onSelect: noop,
+        onOpenPositions: noop,
+        blocked: false,
+      }),
+    );
+  }
+
+  const dueSection = (v) =>
+    v.find(
+      (n) =>
+        n.type === "section" &&
+        n.props["aria-label"] === "Hồ sơ hết hạn đồng ý",
+    );
+
+  const firstGet = nextGetArrived();
+  const view = mount(Wrapper, { selectedId: "cand-1" });
+  try {
+    // 1. While delayed client.get is in flight: no list request, no due request, no due panel, no Nạp CV buttons.
+    await firstGet;
+    await view.flush();
+    assert.equal(getCount, 1);
+    assert.equal(dueCount, 0);
+    assert.equal(listCount, 0);
+    assert.equal(dueSection(view), null);
+    assert.equal(view.text().includes("Đang tải danh sách…"), false);
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text().trim() === "Nạp CV"),
+      null,
+    );
+    assert.equal(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.text().trim() === "Thêm ứng viên không có CV",
+      ),
+      null,
+    );
+    assert.ok(
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "Danh sách ứng viên",
+      ),
+    );
+
+    // 2. Resolve profile read and trigger a focus refresh: still zero list and zero due requests.
+    pendingGet();
+    pendingGet = null;
+    await view.waitFor(() => view.text().includes("Trần Quốc Bảo (giả định)"));
+    assert.equal(dueCount, 0);
+    assert.equal(listCount, 0);
+
+    const secondGet = nextGetArrived();
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await secondGet;
+    assert.equal(getCount, 2);
+    pendingGet();
+    pendingGet = null;
+    await view.flush();
+    await view.flush();
+    assert.equal(dueCount, 0);
+    assert.equal(listCount, 0);
+
+    // 3. Even when reading a profile fails, ErasureDuePanel stays absent and no list/due request runs.
+    view.rerender({ selectedId: "cand-fail" });
+    await view.waitFor(() =>
+      view.text().includes("Tạm thời không tải được hồ sơ."),
+    );
+    assert.equal(dueCount, 0);
+    assert.equal(listCount, 0);
+    assert.equal(dueSection(view), null);
+
+    // 4. Returning to the list fetches both the list and the due panel, and restores list actions.
+    view.rerender({ selectedId: null });
+    await view.waitFor(
+      () =>
+        view.text().includes("Trần Quốc Bảo (giả định)") &&
+        view.text().includes("Hồ sơ hết hạn đồng ý (1)"),
+    );
+    assert.equal(listCount, 1);
+    assert.equal(dueCount, 1);
+    assert.ok(
+      view.find((n) => n.type === "button" && n.text().trim() === "Nạp CV"),
+    );
+    assert.ok(
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.text().trim() === "Thêm ứng viên không có CV",
+      ),
+    );
+  } finally {
+    pendingGet?.();
     view.unmount();
   }
 });
@@ -7517,6 +8178,7 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
           access: fixture.access,
           selectedId: null,
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );
@@ -7711,6 +8373,7 @@ test("CandidateWorkspace refreshes revisions after conflict/reload and disables 
           access: fixture.access,
           selectedId,
           onSelect: noop,
+          onOpenPositions: noop,
           blocked: false,
         }),
       );

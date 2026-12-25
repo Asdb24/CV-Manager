@@ -38,7 +38,7 @@ export function CandidateWorkspaceBanners({
   blocked: boolean;
   canWrite: boolean;
   canRead: boolean;
-  canIntake?: boolean | undefined;
+  canIntake: boolean;
   hasMetadata: boolean;
   busy: boolean;
   accessLoading: boolean;
@@ -48,9 +48,9 @@ export function CandidateWorkspaceBanners({
   formFailure: CandidateFailure | null;
   hasEditor: boolean;
   conflict: boolean;
-  intakeButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
+  intakeButtonRef: RefObject<HTMLButtonElement | null>;
   onSelectList: () => void;
-  onIntake?: (() => void) | undefined;
+  onIntake: () => void;
   onCreate: () => void;
   onReloadAll: () => void;
   onResume: () => void;
@@ -70,7 +70,7 @@ export function CandidateWorkspaceBanners({
           </InfoHint>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {selectedId && (
+          {selectedId !== null ? (
             <Button
               variant="outline"
               disabled={pending || !!command || blocked}
@@ -79,24 +79,27 @@ export function CandidateWorkspaceBanners({
               <IconArrowLeft className="size-4" aria-hidden="true" />
               Danh sách ứng viên
             </Button>
+          ) : (
+            <>
+              <Button
+                ref={intakeButtonRef}
+                variant="default"
+                disabled={!canIntake || busy}
+                onClick={onIntake}
+              >
+                <IconUpload className="size-4" aria-hidden="true" />
+                Nạp CV
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!canWrite || !hasMetadata || busy}
+                onClick={onCreate}
+              >
+                <IconPlus className="size-4" aria-hidden="true" />
+                Thêm ứng viên không có CV
+              </Button>
+            </>
           )}
-          <Button
-            {...(intakeButtonRef ? { ref: intakeButtonRef } : {})}
-            variant="default"
-            disabled={!(canIntake ?? (canWrite && !blocked)) || busy}
-            {...(onIntake ? { onClick: onIntake } : {})}
-          >
-            <IconUpload className="size-4" aria-hidden="true" />
-            Nạp CV
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!canWrite || !hasMetadata || busy}
-            onClick={onCreate}
-          >
-            <IconPlus className="size-4" aria-hidden="true" />
-            Thêm ứng viên không có CV
-          </Button>
         </div>
       </div>
       {blocked && (
