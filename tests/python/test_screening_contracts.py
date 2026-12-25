@@ -138,7 +138,7 @@ def source(
                 "definition": definition.model_dump(),
             },
             "items": items,
-            "ai_median_ms": 150000,
+            "ai_ms_per_cv": 150000,
             "as_of": AT.isoformat(),
             "newer_rubric": None,
         }

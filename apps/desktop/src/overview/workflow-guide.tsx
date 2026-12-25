@@ -45,7 +45,7 @@ export function WorkflowGuide({
     {
       step: "2",
       title: "Nạp CV",
-      description: "Mở vị trí, chọn tab Hồ sơ rồi bấm Nạp CV.",
+      description: "Mở vị trí rồi bấm Nạp CV.",
       icon: IconUpload,
       onClick: () => {
         navigate("positions");

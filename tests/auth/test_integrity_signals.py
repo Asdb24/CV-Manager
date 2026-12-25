@@ -28,7 +28,7 @@ from test_companies import disable_staff
 from test_screening import acl_snapshot, add, app_id, apply, board, open_run, row_of
 
 PREDECESSOR = "0054_screening_run"
-HEAD = "0069_company_purge"
+HEAD = "0070_ai_pace"
 EMAIL = "an.nguyen.hu.cau@example.invalid"
 PHONE = "0912 345 678"
 CV = [
@@ -288,7 +288,7 @@ def test_reading_signals_writes_nothing(recruitment: Recruitment) -> None:
     application, _ = with_signals(r, "Mai Văn Đọc (hư cấu)")
     checked(add(r, run, application))
     before = table_counts(r)
-    # The board reads the hint keys (cv.screening_board_v3) and fills the API's cache.
+    # The board reads the hint keys (cv.screening_board_v4) and fills the API's cache.
     assert row_of(board(r, run), application)["integrity"] is not None
     staff_call(
         r,

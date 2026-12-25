@@ -289,7 +289,9 @@ export function PendingQueueCard({
                       </p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <Badge variant="secondary">{row.stage_label}</Badge>
+                      <Badge variant="secondary" className="whitespace-nowrap">
+                        {row.stage_label}
+                      </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono font-semibold tabular-nums">
                       {row.assessment ? (
@@ -326,6 +328,7 @@ export function PendingQueueCard({
                     <TableCell className="whitespace-nowrap">
                       {row.ai_job_state ? (
                         <Badge
+                          className="whitespace-nowrap"
                           variant={
                             row.ai_job_state === "completed"
                               ? "accent"

@@ -3,6 +3,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { StickyDialogFooter } from "../sticky-dialog-footer";
 import { DEFAULT_JD_SOURCE } from "./jd-source";
 import { QuickPositionCompanySection } from "./quick-create-company";
 import { QuickPositionFeedbackNotices } from "./quick-create-notices";
@@ -192,8 +193,8 @@ export function QuickPositionFormContent({
         </h2>
         <p id={descriptionId} className="m-0 text-sm text-muted-foreground">
           {canCreateCompany
-            ? "Chọn công ty, nhập tên vị trí và mô tả công việc; mô tả công việc được duyệt và ghi làm nguồn trong cùng lần bấm."
-            : "Chọn công ty hiện có, nhập tên vị trí và mô tả công việc; mô tả công việc được duyệt và ghi làm nguồn trong cùng lần bấm."}
+            ? "Chọn hoặc thêm công ty, nhập tên vị trí rồi dán mô tả công việc."
+            : "Chọn công ty, nhập tên vị trí rồi dán mô tả công việc."}
         </p>
       </header>
 
@@ -329,7 +330,6 @@ export function QuickPositionFormContent({
             disabled={jdLocked}
             readOnly={pending}
             value={jdContent}
-            maxLength={constraints?.jdContentMaxLength}
             aria-invalid={jdContentError || undefined}
             aria-describedby={
               jdContentError ? jdContentErrorId : jdContentHintId
@@ -343,7 +343,7 @@ export function QuickPositionFormContent({
           <p id={jdContentHintId} className="m-0 text-xs text-muted-foreground">
             {jdLocked
               ? "Đã duyệt mô tả công việc."
-              : "Khi có nội dung, mô tả công việc sẽ được duyệt và ghi làm nguồn tham khảo luôn. Có thể để trống và bổ sung sau."}
+              : "Bấm Tạo vị trí là duyệt luôn nội dung này. Có thể để trống và bổ sung sau."}
           </p>
           {jdContentError && (
             <p
@@ -490,65 +490,67 @@ export function QuickPositionFormContent({
           onConfirmPartialClose={onConfirmPartialClose}
         />
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            aria-disabled={pending || undefined}
-            onClick={() => {
-              if (pending) return;
-              onRequestClose?.();
-            }}
-          >
-            Đóng
-          </Button>
-          {hasPartialCreation && (
+        <StickyDialogFooter>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               aria-disabled={pending || undefined}
               onClick={() => {
                 if (pending) return;
-                onResetDraft?.();
+                onRequestClose?.();
               }}
             >
-              Bắt đầu lại từ đầu
+              Đóng
             </Button>
-          )}
-          {canOpenCreatedCompany && (
+            {hasPartialCreation && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (pending) return;
+                  onResetDraft?.();
+                }}
+              >
+                Bắt đầu lại từ đầu
+              </Button>
+            )}
+            {canOpenCreatedCompany && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (pending || !checkpoint.companyId) return;
+                  onOpenCreatedCompany?.(checkpoint.companyId);
+                }}
+              >
+                Mở công ty vừa tạo
+              </Button>
+            )}
+            {canOpenCreatedPosition && (
+              <Button
+                type="button"
+                variant="outline"
+                aria-disabled={pending || undefined}
+                onClick={() => {
+                  if (pending) return;
+                  onOpenCreatedPosition?.();
+                }}
+              >
+                Mở vị trí vừa tạo
+              </Button>
+            )}
             <Button
-              type="button"
-              variant="outline"
-              aria-disabled={pending || undefined}
-              onClick={() => {
-                if (pending || !checkpoint.companyId) return;
-                onOpenCreatedCompany?.(checkpoint.companyId);
-              }}
+              type="submit"
+              variant="default"
+              aria-disabled={submitDisabled || undefined}
             >
-              Mở công ty vừa tạo
+              {submitLabel}
             </Button>
-          )}
-          {canOpenCreatedPosition && (
-            <Button
-              type="button"
-              variant="outline"
-              aria-disabled={pending || undefined}
-              onClick={() => {
-                if (pending) return;
-                onOpenCreatedPosition?.();
-              }}
-            >
-              Mở vị trí vừa tạo
-            </Button>
-          )}
-          <Button
-            type="submit"
-            variant="default"
-            aria-disabled={submitDisabled || undefined}
-          >
-            {submitLabel}
-          </Button>
-        </div>
+          </div>
+        </StickyDialogFooter>
       </form>
     </div>
   );

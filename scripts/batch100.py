@@ -2878,7 +2878,7 @@ class Run:
             previous = hints
             time.sleep(1)
         by_app = {item["application_id"]: item for item in board["items"]}
-        self.report["timeline"]["ai_median_ms"] = board.get("ai_median_ms")
+        self.report["timeline"]["ai_ms_per_cv"] = board.get("ai_ms_per_cv")
         for row in self.rows:
             item = by_app.get(row.application_id or "")
             if item is None:

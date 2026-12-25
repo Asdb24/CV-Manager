@@ -22,6 +22,7 @@ import {
   previousPage,
   type CursorPage,
 } from "../cursor-pages";
+import { ListPager } from "../list-pager";
 import type { DeleteTarget } from "../deletion/run";
 import { pageState } from "../selection/selection";
 import {
@@ -260,39 +261,23 @@ export function CompanyListView({
             </UiStateNotice>
           ))}
         {page && (
-          <div className="company-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">
-            <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-              {page.items.length} công ty trong trang
-            </span>
-            <Button
-              variant="outline"
-              disabled={query.after === null || loading}
-              onClick={() => {
-                onQueryChange(firstPage(query));
-              }}
-            >
-              Về trang đầu
-            </Button>
-            <Button
-              variant="outline"
-              disabled={query.before.length === 0 || loading}
-              onClick={() => {
-                onQueryChange(previousPage(query));
-              }}
-            >
-              Trang trước
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!page.next_after || loading}
-              onClick={() => {
-                if (page.next_after)
-                  onQueryChange(nextPage(query, page.next_after));
-              }}
-            >
-              Trang tiếp
-            </Button>
-          </div>
+          <ListPager
+            count={page.items.length}
+            noun="công ty"
+            hasPrevious={query.before.length > 0}
+            hasNext={Boolean(page.next_after)}
+            loading={loading}
+            onFirst={() => {
+              onQueryChange(firstPage(query));
+            }}
+            onPrevious={() => {
+              onQueryChange(previousPage(query));
+            }}
+            onNext={() => {
+              if (page.next_after)
+                onQueryChange(nextPage(query, page.next_after));
+            }}
+          />
         )}
       </CardContent>
     </Card>

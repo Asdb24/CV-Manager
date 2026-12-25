@@ -6,7 +6,7 @@ lives in the candidate's privacy scope, so erasing the scope removes every signa
 The board needs only a count and the kinds per row. They depend only on the stored result
 (its `result_digest`) and on this module's VERSION, so this process keeps them in a small LRU
 cache keyed by both: a new CV, a new parser definition or a new VERSION is a new key. The cache
-holds no CV text. The board's own read (cv.screening_board_v3) returns each row's key; a board
+holds no CV text. The board's own read (cv.screening_board_v4) returns each row's key; a board
 request derives at most FILL_PER_REQUEST missing rows, and the rest show nothing until a later
 poll. The review screen reads one application's signals with their
 excerpts; excerpts are never cached, stored or logged.

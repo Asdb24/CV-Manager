@@ -21,6 +21,7 @@ import {
   previousPage,
   type CursorPage,
 } from "../cursor-pages";
+import { ListPager } from "../list-pager";
 import type { DeleteTarget } from "../deletion/run";
 import { pageState } from "../selection/selection";
 import {
@@ -274,8 +275,9 @@ export function CandidateListView({
                           </Button>
                           {onDelete && item.eligibility.can_request_erasure && (
                             <Button
-                              variant="destructive"
+                              variant="outline"
                               size="sm"
+                              className="text-destructive hover:bg-destructive-soft hover:text-destructive-soft-fg"
                               disabled={eraseDisabled}
                               aria-label={`Xóa ${target.label}`}
                               onClick={() => {
@@ -302,39 +304,23 @@ export function CandidateListView({
                   : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
               </UiStateNotice>
             )}
-            <div className="candidate-pagination flex flex-wrap items-center justify-end gap-2.5 pt-1">
-              <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-                Hiển thị {page.items.length} hồ sơ trong trang này
-              </span>
-              <Button
-                variant="outline"
-                disabled={query.after === null || loading}
-                onClick={() => {
-                  onQueryChange(firstPage(query));
-                }}
-              >
-                Về trang đầu
-              </Button>
-              <Button
-                variant="outline"
-                disabled={query.before.length === 0 || loading}
-                onClick={() => {
-                  onQueryChange(previousPage(query));
-                }}
-              >
-                Trang trước
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!page.next_after || loading}
-                onClick={() => {
-                  if (page.next_after)
-                    onQueryChange(nextPage(query, page.next_after));
-                }}
-              >
-                Trang tiếp
-              </Button>
-            </div>
+            <ListPager
+              count={page.items.length}
+              noun="hồ sơ"
+              hasPrevious={query.before.length > 0}
+              hasNext={Boolean(page.next_after)}
+              loading={loading}
+              onFirst={() => {
+                onQueryChange(firstPage(query));
+              }}
+              onPrevious={() => {
+                onQueryChange(previousPage(query));
+              }}
+              onNext={() => {
+                if (page.next_after)
+                  onQueryChange(nextPage(query, page.next_after));
+              }}
+            />
           </>
         )}
       </CardContent>

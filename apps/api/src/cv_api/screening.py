@@ -290,7 +290,7 @@ class Screening:
             allow_large_operation(tx)
             source = ScreeningBoardSource.model_validate(
                 self.value(
-                    tx, "SELECT cv.screening_board_v3(%s,%s::cv.digest)", (run, self.definition)
+                    tx, "SELECT cv.screening_board_v4(%s,%s::cv.digest)", (run, self.definition)
                 )
             )
             # Signals only add a hint to a row: the board's order and content stay as read.

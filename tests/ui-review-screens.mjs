@@ -460,7 +460,7 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
     }),
   );
   assert.ok(cleanScoredBarHtml.includes("Đã chấm"));
-  assert.equal(cleanScoredBarHtml.includes("Đã lưu."), false);
+  assert.equal(cleanScoredBarHtml.includes("Đã lưu đánh giá."), false);
 
   const historyHtml = renderWithUi(
     React.createElement(HistoryTab, {
@@ -2466,7 +2466,7 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
       "409 conflict reload must collapse the revision reason input once draft is clean",
     );
     assert.equal(
-      view.text().includes("Đã lưu."),
+      view.text().includes("Đã lưu đánh giá."),
       false,
       "409 conflict must never announce Đã lưu.",
     );
@@ -2587,7 +2587,7 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
     await view1.waitFor(() =>
       view1.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
     );
-    assert.equal(view1.text().includes("Đã lưu."), false);
+    assert.equal(view1.text().includes("Đã lưu đánh giá."), false);
     assert.equal(view1.text().includes("Hồ sơ tiếp theo"), false);
     assert.ok(view1.text().includes("Đã chấm"));
     const conflictAlert = view1.find(
@@ -2680,10 +2680,10 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
       .props.onClick();
     await view2.waitFor(
       () =>
-        view2.text().includes("Đã lưu.") &&
+        view2.text().includes("Đã lưu đánh giá.") &&
         view2.text().includes("Hồ sơ tiếp theo: Mẫu"),
     );
-    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu.");
+    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu đánh giá.");
     await view2.flush(); // the levels open again once the save has settled
 
     view2
@@ -2702,7 +2702,7 @@ test("409 conflict on first save or after an earlier save never shows Đã lưu.
     await view2.waitFor(() =>
       view2.text().includes("Đánh giá vừa được người khác lưu phiên bản mới."),
     );
-    assert.equal(view2.text().includes("Đã lưu."), false);
+    assert.equal(view2.text().includes("Đã lưu đánh giá."), false);
     assert.equal(view2.text().includes("Hồ sơ tiếp theo"), false);
     assert.ok(view2.text().includes("Đã chấm"));
     const conflictAlert = view2.find(
@@ -2808,7 +2808,7 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     assert.ok(statusText.includes("Đã lưu đánh giá"));
     assert.ok(statusText.includes("chưa đọc lại được phiên bản mới"));
     assert.notEqual(statusText.trim(), "Đã lưu đánh giá.");
-    assert.equal(view1.text().includes("Đã lưu."), false);
+    assert.equal(view1.text().includes("Đã lưu đánh giá."), false);
   } finally {
     view1.unmount();
   }
@@ -6888,7 +6888,7 @@ test("after a save the scoring bar offers the next application", async () => {
               },
             ],
             partial_rule: { min_weight_percent: 60, min_known: 2 },
-            ai_median_ms: null,
+            ai_ms_per_cv: null,
             newer_rubric: null,
           },
         };
@@ -6938,7 +6938,7 @@ test("after a save the scoring bar offers the next application", async () => {
     assert.ok(backLink);
     assert.equal(backLink.props.href, "#screening/run-1");
 
-    // 2. Save succeeds: reason field & save button hide, focus moves to "Đã lưu.", GET board called once.
+    // 2. Save succeeds: reason field & save button hide, focus moves to "Đã lưu đánh giá.", GET board called once.
     view
       .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
       .props.onClick();
@@ -6954,7 +6954,7 @@ test("after a save the scoring bar offers the next application", async () => {
       view.find((n) => n.type === "input"),
       null,
     );
-    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu.");
+    assert.equal(globalThis.document.activeElement?.text(), "Đã lưu đánh giá.");
 
     view
       .find(
@@ -7059,7 +7059,7 @@ test("NextApplicationLine keeps a live status region for loading, error and empt
             },
             items: [],
             partial_rule: { min_weight_percent: 60, min_known: 2 },
-            ai_median_ms: null,
+            ai_ms_per_cv: null,
             newer_rubric: null,
           },
         };

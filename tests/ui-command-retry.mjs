@@ -266,7 +266,7 @@ test("a dialog stays open while its command is being sent, and an empty batch is
         },
         items: [],
         partial_rule: { min_weight_percent: 60, min_known: 2 },
-        ai_median_ms: null,
+        ai_ms_per_cv: null,
         newer_rubric: { rubric_version: 2, rescore_run_id: null },
       };
 
@@ -436,7 +436,7 @@ test("the board regains write access after an outage and resends an AI run under
               },
             ],
             partial_rule: { min_weight_percent: 60, min_known: 2 },
-            ai_median_ms: null,
+            ai_ms_per_cv: null,
             newer_rubric: null,
           }),
         );
@@ -1393,7 +1393,8 @@ test("a citation gone since the panel opened is dropped, and the assessment can 
         assert.notEqual(posts[1].key, posts[0].key);
         assert.deepEqual(posts[1].body.ratings[0].evidence, ["f-kept"]);
         assert.equal(posts[1].body.ratings[0].level, 3);
-        assert.equal(latest.message, "Đã lưu đánh giá.");
+        assert.equal(latest.savedHere, true);
+        assert.equal(latest.message, null);
       } finally {
         view.unmount();
         session.clear();
@@ -1470,7 +1471,7 @@ test("staff have a CV that nothing has read yet read from an ordinary board, the
               },
             ],
             partial_rule: { min_weight_percent: 60, min_known: 2 },
-            ai_median_ms: null,
+            ai_ms_per_cv: null,
             newer_rubric: null,
           }),
         );

@@ -440,7 +440,7 @@ test("ScreeningBoardPage resends the same Idempotency-Key after a lost reply, th
       },
     ],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -677,7 +677,7 @@ test("ScreeningBoardPage reads a failed CV immediately with feedback while the r
       }),
     ],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -694,7 +694,7 @@ test("ScreeningBoardPage reads a failed CV immediately with feedback while the r
     },
     items: [],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -873,7 +873,7 @@ test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV
       }),
     ],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -890,7 +890,7 @@ test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV
     },
     items: [],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -1461,7 +1461,7 @@ test("the board returns to the application just scored", async () => {
     },
     items,
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 
@@ -1709,7 +1709,7 @@ test("the batch warns before consents end", async () => {
       },
     ],
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
   });
 

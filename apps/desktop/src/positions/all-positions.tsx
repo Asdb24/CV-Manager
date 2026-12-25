@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import { ListPager } from "../list-pager";
 import { canOpenQuickPosition } from "./quick-create-handoff";
 import { QuickCreateLauncher } from "./quick-create-launcher";
 import { positionStatusBadge } from "./readiness";
@@ -319,27 +320,15 @@ export function AllPositionsPage({
               ))}
 
             {page !== null && (
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-                <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-                  {page.items.length} vị trí trong trang
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!list.hasPrevious || list.loading}
-                  onClick={list.previous}
-                >
-                  Trang trước
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!list.hasNext || list.loading}
-                  onClick={list.next}
-                >
-                  Trang tiếp
-                </Button>
-              </div>
+              <ListPager
+                count={page.items.length}
+                noun="vị trí"
+                hasPrevious={list.hasPrevious}
+                hasNext={list.hasNext}
+                loading={list.loading}
+                onPrevious={list.previous}
+                onNext={list.next}
+              />
             )}
           </CardContent>
         </Card>

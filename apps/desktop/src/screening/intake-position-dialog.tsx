@@ -293,7 +293,18 @@ export function IntakePositionDialog({
                       ? `${idPrefix}-reason-${item.id}`
                       : undefined;
                   return (
-                    <ToggleGroupItem key={item.id} value={item.id} asChild>
+                    <ToggleGroupItem
+                      key={item.id}
+                      value={item.id}
+                      asChild
+                      // Here, not on the button: only this className replaces the shared pill look.
+                      className={cn(
+                        "grid min-h-11 w-full min-w-0 justify-stretch gap-1 rounded-[var(--radius,0.5rem)] border p-3 text-left font-normal first:rounded-[var(--radius,0.5rem)] last:rounded-[var(--radius,0.5rem)] data-[state=on]:border-primary data-[state=on]:bg-accent/60 data-[state=on]:font-normal data-[state=on]:text-foreground data-[state=on]:shadow-none! data-[state=on]:hover:bg-accent/60 data-[state=on]:after:hidden",
+                        ready
+                          ? "cursor-pointer border-border bg-card text-foreground hover:border-input hover:bg-accent/40 hover:text-foreground"
+                          : "cursor-not-allowed border-border bg-muted/30 text-muted-foreground opacity-70 hover:bg-muted/30 hover:text-muted-foreground",
+                      )}
+                    >
                       <button
                         ref={(node) => {
                           itemRefs.current[index] = node;
@@ -308,12 +319,6 @@ export function IntakePositionDialog({
                         onKeyDown={(event) => {
                           handleOptionKeyDown(event, index);
                         }}
-                        className={cn(
-                          "grid min-h-11 w-full min-w-0 justify-stretch gap-1 rounded-[var(--radius,0.5rem)] border p-3 text-left font-normal first:rounded-[var(--radius,0.5rem)] last:rounded-[var(--radius,0.5rem)] data-[state=on]:border-primary data-[state=on]:bg-accent/60 data-[state=on]:font-normal data-[state=on]:text-foreground data-[state=on]:shadow-none! data-[state=on]:hover:bg-accent/60 data-[state=on]:after:hidden",
-                          ready
-                            ? "cursor-pointer border-border bg-card text-foreground hover:border-input hover:bg-accent/40 hover:text-foreground"
-                            : "cursor-not-allowed border-border bg-muted/30 text-muted-foreground opacity-70 hover:bg-muted/30 hover:text-muted-foreground",
-                        )}
                       >
                         <span className="flex flex-wrap items-start justify-between gap-2">
                           <span className="min-w-0 font-semibold text-foreground">

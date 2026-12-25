@@ -1179,7 +1179,7 @@ test("an empty workspace hides zero metrics and charts and points to Nạp CV", 
     await quietView.waitFor(() =>
       quietView.text().includes("Kết quả đánh giá"),
     );
-    assert.equal(quietView.text().includes("Đang chạy:"), false);
+    assert.equal(quietView.text().includes("Đang chạy và chờ:"), false);
     assert.equal(
       quietView.find((n) => n.type === "dl"),
       null,
@@ -1225,7 +1225,7 @@ test("an empty workspace hides zero metrics and charts and points to Nạp CV", 
     );
     assert.ok(activeView.find((n) => n.type === "dl"));
     assert.match(activeView.text(), /Đề xuất AI/u);
-    assert.match(activeView.text(), /Đang chạy:\s*1/u);
+    assert.match(activeView.text(), /Đang chạy và chờ:\s*1/u);
   } finally {
     activeView.unmount();
   }

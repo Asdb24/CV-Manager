@@ -1,3 +1,4 @@
+import { jdLengthProblem } from "./jd-source";
 import type { CompanyCreate } from "@cv/api-client/company";
 import {
   canCreateCompanyInQuickPosition,
@@ -361,16 +362,12 @@ export function validateQuickCreateInput(
         message: "Ngày tham chiếu cần đúng định dạng YYYY-MM-DD.",
       };
     }
-    if (
-      constraints?.jdContentMaxLength !== undefined &&
-      constraints.jdContentMaxLength > 0 &&
-      trimmedJdContent.length > constraints.jdContentMaxLength
-    ) {
-      return {
-        step: "jd",
-        field: "jdContent",
-        message: `Nội dung mô tả công việc tối đa ${String(constraints.jdContentMaxLength)} ký tự.`,
-      };
+    const lengthProblem = jdLengthProblem(
+      trimmedJdContent,
+      constraints?.jdContentMaxLength,
+    );
+    if (lengthProblem !== null) {
+      return { step: "jd", field: "jdContent", message: lengthProblem };
     }
     const trimmedJdSource = input.jdSource.trim();
     if (

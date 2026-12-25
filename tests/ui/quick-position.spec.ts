@@ -686,6 +686,7 @@ test.beforeAll(async () => {
         web_origin: ORIGIN,
         request_timeout_ms: 5_000,
         profile: "test",
+        company_ui: { session_recheck_ms: 1_000 },
         instance_id: "00000000-0000-4000-8000-000000000001",
       }),
     },
@@ -768,6 +769,18 @@ function currentJd(page: Page) {
     })
     .locator("p")
     .first();
+}
+
+/** A position just created opens at its next step: the assistant's box, button in view. */
+async function expectAssistantFocused(page: Page): Promise<void> {
+  await expect(
+    page
+      .getByRole("region", { name: "Trợ lý soạn bộ tiêu chí", exact: true })
+      .getByRole("textbox"),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Để AI soạn", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
 }
 
 test("case 1: permissions gating, merged company combobox search, pagination, and clearing search preserves selection", async ({
@@ -905,7 +918,7 @@ test("case 2: 4-step create company + position + approved JD + approved source o
     .getByRole("article")
     .getByRole("heading", { name: "Kỹ sư Backend Cao Cấp", exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  await expectAssistantFocused(page);
   await expect(
     page.getByRole("tab", { name: "Tiêu chí", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
@@ -1160,7 +1173,7 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
 
   const details = dialog
     .locator("details")
-    .filter({ has: dialog.locator("summary", { hasText: "Nâng cao" }) });
+    .filter({ has: page.locator("summary", { hasText: "Nâng cao" }) });
   const summary = details.locator("summary");
   const refDateInput = dialog.getByLabel("Tính số năm kinh nghiệm đến ngày", {
     exact: true,
@@ -1198,7 +1211,7 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
     exact: true,
   });
   await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  await expectAssistantFocused(page);
   const activeTagAfterCreate = await page.evaluate(
     () => document.activeElement?.tagName ?? "",
   );
@@ -3438,7 +3451,7 @@ test("C3: overview launcher creates a position and opens #positions/comp-alpha o
     .getByRole("article")
     .getByRole("heading", { name: "Kỹ sư Dữ liệu Tổng Quan", exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  await expectAssistantFocused(page);
   await expect(
     page.getByRole("tab", { name: "Tiêu chí", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
@@ -3515,7 +3528,7 @@ test("step 4 source failure opens created position on Tiêu chí with retry noti
     .getByRole("article")
     .getByRole("heading", { name: "Kỹ sư Bước 4 Thử Lại", exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  await expectAssistantFocused(page);
   await expect(
     page.getByRole("tab", { name: "Tiêu chí", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
@@ -3815,7 +3828,7 @@ test("draft current JD shows Bản nháp badge, opens prefilled composer with ap
   expect(errors).toEqual([]);
 });
 
-test("header next-step button moves focus straight from each default opening tab without opening intake dialog", async ({
+test("header next-step button goes straight to the step from each default opening tab", async ({
   page,
 }) => {
   const posNoJd = makePosition("pos-step-jd", "comp-alpha", "Bước 1 chưa JD");
@@ -4010,7 +4023,7 @@ test("header next-step button moves focus straight from each default opening tab
     detail.getByLabel("Tên bộ tiêu chí", { exact: true }),
   ).toHaveValue("Bộ tiêu chí nháp v1");
 
-  // 5. Ready position (opens on Hồ sơ): pressing header 'Nạp CV' focuses ScreeningEntry's 'Nạp CV' without opening dialog.
+  // 5. Ready position (opens on Hồ sơ): one press of the header 'Nạp CV' opens the load dialog.
   await page.getByRole("button", { name: /Bước 3 sẵn sàng/u }).click();
   await expect(
     detail.getByRole("tab", { name: "Hồ sơ", exact: true }),
@@ -4029,8 +4042,9 @@ test("header next-step button moves focus straight from each default opening tab
     .getByRole("button", { name: "Nạp CV", exact: true })
     .first()
     .click();
-  await expect(entryIntakeBtn).toBeFocused();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "Nạp CV · Bước 3 sẵn sàng", exact: true }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -4163,13 +4177,16 @@ test("Lỗi 5: clicking the preselected company combobox and typing replaces the
   await expect(
     dialog.getByRole("option", { name: "Công ty Mẫu Beta", exact: true }),
   ).toBeVisible();
-  const betaSearch = backend.seen.find(
-    (req) =>
-      req.method === "GET" &&
-      req.pathname === "/staff/v1/companies" &&
-      new URLSearchParams(req.search).get("q") === "Beta",
-  );
-  expect(betaSearch).toBeTruthy();
+  await expect
+    .poll(() =>
+      backend.seen.some(
+        (req) =>
+          req.method === "GET" &&
+          req.pathname === "/staff/v1/companies" &&
+          new URLSearchParams(req.search).get("q") === "Beta",
+      ),
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -4494,7 +4511,6 @@ test("Lỗi 10: Overview dialog loads field limits and blocks an over-length JD 
     name: "Nội dung mô tả công việc (JD)",
     exact: true,
   });
-  await expect(jdBox).toHaveAttribute("maxlength", "20000");
 
   await dialog
     .getByRole("textbox", { name: "Tên vị trí tuyển dụng", exact: true })
@@ -4503,9 +4519,9 @@ test("Lỗi 10: Overview dialog loads field limits and blocks an over-length JD 
   await dialog.getByRole("button", { name: "Tạo vị trí", exact: true }).click();
 
   await expect(
-    dialog.getByText("Nội dung mô tả công việc tối đa 20000 ký tự.", {
-      exact: true,
-    }),
+    dialog.getByText(
+      /^Nội dung mô tả công việc tối đa 20000 ký tự, đang có 20001\./u,
+    ),
   ).toBeVisible();
   await expect(jdBox).toHaveAttribute("aria-invalid", "true");
   expect(backend.seen.filter((req) => req.method === "POST")).toHaveLength(0);
