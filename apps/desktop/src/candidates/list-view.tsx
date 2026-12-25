@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -26,21 +26,13 @@ import {
 import type { ListSelection } from "../selection/use-selection";
 import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
 import { consentLabels } from "./detail";
-import { shortCandidateId } from "./erasure-model";
+import { candidateTarget } from "./erasure-model";
 
 export type CandidateListQuery = {
   text: string;
   archived: boolean;
   after: string | null;
 };
-
-function candidateTarget(item: Candidate): DeleteTarget {
-  return {
-    id: item.id,
-    label: item.display_name ?? shortCandidateId(item.id),
-    revision: item.revision,
-  };
-}
 
 function consentBadgeVariant(status: Candidate["consent_status"]) {
   if (status === "active") return "success" as const;
@@ -60,6 +52,7 @@ export function CandidateListView({
   syntheticAttestation,
   onSelect,
   onDelete,
+  eraseDisabled = false,
   selecting,
 }: {
   search: string;
@@ -73,6 +66,7 @@ export function CandidateListView({
   syntheticAttestation: boolean;
   onSelect: (id: string | null) => void;
   onDelete?: ((target: DeleteTarget) => void) | undefined;
+  eraseDisabled?: boolean | undefined;
   selecting?:
     | {
         list: ListSelection;
@@ -84,6 +78,7 @@ export function CandidateListView({
   const idPrefix = useId();
   const searchInputId = `${idPrefix}-search`;
   const archivedCheckboxId = `${idPrefix}-archived`;
+  const selectPageRef = useRef<HTMLButtonElement>(null);
   const pageTargets = page ? page.items.map(candidateTarget) : [];
 
   return (
@@ -166,6 +161,7 @@ export function CandidateListView({
             }
             disabled={selecting.disabled}
             onDelete={selecting.onDelete}
+            selectPageRef={selectPageRef}
           />
         )}
         {page && (
@@ -184,6 +180,7 @@ export function CandidateListView({
                       <SelectPageCheckbox
                         items={pageTargets}
                         list={selecting.list}
+                        checkboxRef={selectPageRef}
                       />
                     </TableHead>
                   )}
@@ -265,6 +262,7 @@ export function CandidateListView({
                             <Button
                               variant="destructive"
                               size="sm"
+                              disabled={eraseDisabled}
                               aria-label={`Xóa ${target.label}`}
                               onClick={() => {
                                 onDelete(target);

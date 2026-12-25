@@ -10,13 +10,13 @@ type SelectionAll =
 
 export type ListSelection = {
   selection: Selection;
-  toggle(items: readonly DeleteTarget[], selected: boolean): void;
-  clear(): void;
-  remove(ids: readonly string[]): void;
-  targets(): DeleteTarget[];
+  toggle: (items: readonly DeleteTarget[], selected: boolean) => void;
+  clear: () => void;
+  remove: (ids: readonly string[]) => void;
+  targets: () => DeleteTarget[];
   all: SelectionAll;
-  countAll(): void;
-  selectAll(): void;
+  countAll: () => void;
+  selectAll: () => void;
 };
 
 const EMPTY_SELECTION: Selection = new Map();
@@ -25,6 +25,7 @@ const IDLE_ALL: SelectionAll = { kind: "idle" };
 export function useSelection(
   scopeKey: string,
   readPage: ReadPage,
+  page: readonly DeleteTarget[] | null,
 ): ListSelection {
   const [state, setState] = useState<{
     scopeKey: string;
@@ -74,6 +75,38 @@ export function useSelection(
     };
   }, [scopeKey]);
 
+  useEffect(() => {
+    if (page === null) {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setAllState((prev) =>
+        prev.scopeKey === scopeKey && prev.value.kind === "idle"
+          ? prev
+          : { scopeKey, value: IDLE_ALL },
+      );
+      return;
+    }
+    if (page.length === 0) return;
+    const byId = new Map(page.map((item) => [item.id, item]));
+    setState((prev) => {
+      if (prev.scopeKey !== scopeKey || prev.selection.size === 0) return prev;
+      let changed = false;
+      const next = new Map(prev.selection);
+      for (const [id, existing] of prev.selection) {
+        const fresh = byId.get(id);
+        if (
+          fresh &&
+          (existing.label !== fresh.label ||
+            existing.revision !== fresh.revision)
+        ) {
+          next.set(id, fresh);
+          changed = true;
+        }
+      }
+      return changed ? { scopeKey, selection: next } : prev;
+    });
+  }, [page, scopeKey]);
+
   const toggle = useCallback(
     (items: readonly DeleteTarget[], selected: boolean) => {
       setState((prev) => ({
@@ -110,10 +143,12 @@ export function useSelection(
             ? prev
             : { scopeKey, selection: EMPTY_SELECTION };
       });
+      controllerRef.current?.abort();
+      controllerRef.current = null;
       setAllState((prev) =>
-        prev.scopeKey === scopeKey && prev.value.kind === "ready"
-          ? { scopeKey, value: IDLE_ALL }
-          : prev,
+        prev.scopeKey === scopeKey && prev.value.kind === "idle"
+          ? prev
+          : { scopeKey, value: IDLE_ALL },
       );
     },
     [scopeKey],

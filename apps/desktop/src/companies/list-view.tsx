@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { IconBuildingSkyscraper, IconSearch } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -24,6 +24,7 @@ import {
   SelectRowCheckbox,
 } from "../selection/selection-bar";
 import type { ListSelection } from "../selection/use-selection";
+import { companyTarget } from "./delete-model";
 
 export type CompanyListQuery = {
   q: string;
@@ -65,8 +66,8 @@ export function CompanyListView({
 }) {
   const searchInputId = useId();
   const archivedCheckboxId = useId();
-  const pageTargets: DeleteTarget[] =
-    page?.items.map((item) => ({ id: item.id, label: item.name })) ?? [];
+  const selectPageRef = useRef<HTMLButtonElement>(null);
+  const pageTargets: DeleteTarget[] = page?.items.map(companyTarget) ?? [];
 
   return (
     <Card>
@@ -133,6 +134,7 @@ export function CompanyListView({
             }
             disabled={selecting.disabled}
             onDelete={selecting.onDelete}
+            selectPageRef={selectPageRef}
           />
         )}
         {page &&
@@ -148,6 +150,7 @@ export function CompanyListView({
                       <SelectPageCheckbox
                         items={pageTargets}
                         list={selecting.list}
+                        checkboxRef={selectPageRef}
                       />
                     </TableHead>
                   )}
@@ -163,7 +166,7 @@ export function CompanyListView({
                     {selecting && (
                       <TableCell className="w-12">
                         <SelectRowCheckbox
-                          item={{ id: item.id, label: item.name }}
+                          item={companyTarget(item)}
                           list={selecting.list}
                         />
                       </TableCell>
