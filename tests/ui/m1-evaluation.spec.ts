@@ -123,7 +123,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
   await expect(
     bar
       .getByRole("definition")
-      .filter({ hasText: "Chưa đủ dữ kiện để tính tổng" }),
+      .filter({ hasText: "Chưa đủ thông tin để tính tổng" }),
   ).toBeVisible();
   await expect(
     bar.getByRole("definition").filter({ hasText: "Chờ bổ sung" }),

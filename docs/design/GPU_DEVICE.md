@@ -44,7 +44,8 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
    - `cuda`, `vulkan`: chỉ chạy thiết bị đó, không lùi về. Dùng để đo và kiểm định. Thiết bị
      không dùng được thì việc lỗi `AI_DEVICE_UNAVAILABLE`;
    - `auto`: thử lần lượt CUDA → Vulkan → CPU. Chỉ thử backend có `auto_select: true` trong
-     manifest, tức đã đo trên bộ CV phát triển mà kết quả đạt so với CPU.
+     manifest, tức chủ dự án cho phép tự dùng. CUDA bật sau khi đo trên 24 CV phát triển. Vulkan
+     bật theo quyết định 05/12 bên dưới, phép đo phải xong trước khi phát hành 0.1.2.
 
    Chủ dự án quyết định ngày 05/12: **có GPU nào nhanh hơn CPU thì dùng GPU, kể cả đồ họa tích
    hợp chỉ nhanh hơn một chút.** Đánh đổi đã chấp nhận: trên đồ họa tích hợp, kết quả có thể
@@ -83,7 +84,9 @@ lỗi thì lùi về thiết bị kế tiếp, cuối cùng là CPU. Số đo l�
      phối tệp NVIDIA.
    - Trước mỗi lần nạp mô hình lên GPU: đọc lại VRAM trống và khớp **cả `id` lẫn `name`** của card
      (để khi rút sạc làm số hiệu `Vulkan0` chuyển sang card tích hợp, mô hình không nạp lên card
-     chưa qua phép thử ở trạng thái đó). Thiếu hoặc lệch tên thì báo `AI_MEMORY_UNAVAILABLE`.
+     chưa qua phép thử ở trạng thái đó). Thiếu VRAM hoặc lệch tên thì báo `AI_DEVICE_UNAVAILABLE`.
+     Máy thiếu **RAM** báo mã khác, `AI_MEMORY_UNAVAILABLE`: không tính lỗi cho card và không chạy
+     lại trên CPU, vì CPU cũng cần chừng ấy RAM.
    - Giới hạn treo và ghi nhớ lỗi theo từng card (`device_record.py`, khóa `(backend, tên card)`):
      - dùng `(backend, None)` chỉ khi chính bước `--list-devices` quá giờ hoặc backend không thể
        dùng, để một card tích hợp lỗi không chặn card rời trên cùng bản Vulkan;
@@ -168,6 +171,7 @@ Ghi kèm tên máy, phiên bản driver và ngày đo sau khi thực hiện:
   **cùng kết quả như CPU** không. Chạy `ai_check` trên 24 CV với `device=cpu` và
   `device=cuda`, so mức, trạng thái "Chưa rõ" và trích dẫn từng tiêu chí; đo R1 (lặp lại), R2
   (RAM), R3 (thời gian).
-- `auto_select` chỉ bật khi chủ dự án chấp nhận mức khác biệt đo được (đã bật ngày 06/12).
+- `auto_select` chỉ bật khi chủ dự án cho phép: CUDA ngày 06/12, sau khi chấp nhận mức khác biệt đo
+  được; Vulkan theo quyết định 05/12, số đo ghi ở bảng trên trước khi phát hành 0.1.2.
 - Khi đóng băng định nghĩa để chạy holdout, thiết bị là một phần của định nghĩa
   (`docs/process/AI_QUALIFICATION.md`, mục 1).

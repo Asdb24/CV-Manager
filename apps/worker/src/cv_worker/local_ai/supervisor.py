@@ -90,7 +90,10 @@ MIB = 1024 * 1024
 LIST_DEVICES_TIMEOUT_S = 30.0
 # Total budget for all three probe answers once the server has come up.
 PROBE_ANSWERS_S = 60.0
+# The card is not there, is another card, or has too little free VRAM.
 DEVICE_UNAVAILABLE = "AI_DEVICE_UNAVAILABLE"
+# The machine has too little free RAM, which says nothing about the card: the CPU needs as much.
+MEMORY_UNAVAILABLE = "AI_MEMORY_UNAVAILABLE"
 # Hang or timeout codes that count as a strike on an auto-chosen GPU.
 TIMEOUTS = frozenset({"AI_START_TIMEOUT", "AI_TIMEOUT"})
 # A GPU failure that, in auto mode, leaves the card out for gpu_retry_ms (or retired on the
@@ -99,13 +102,13 @@ DEVICE_FAILURES = frozenset(
     {
         "AI_CRASHED",
         "AI_START_TIMEOUT",
-        "AI_MEMORY_UNAVAILABLE",
         "AI_MEMORY_LIMIT",
         "AI_RUNTIME_MISSING",
+        DEVICE_UNAVAILABLE,
     }
 )
 # Failure codes on an auto-chosen GPU that SupervisedEvaluator redoes once on the CPU.
-GPU_REDO = DEVICE_FAILURES | TIMEOUTS | {"AI_OUTPUT_INVALID", DEVICE_UNAVAILABLE}
+GPU_REDO = DEVICE_FAILURES | TIMEOUTS | {"AI_OUTPUT_INVALID"}
 # Variables llama-server, ggml (extra backend libraries) or the Hugging Face client inside it
 # would read as options, code to load or credentials. The child gets its options from argv only;
 # popen_launcher drops these whatever environment it is given.
@@ -125,7 +128,7 @@ MESSAGES_VI = {
     "AI_RUNTIME_MISSING": "Thiếu chương trình chạy mô hình AI.",
     "AI_MODEL_MISSING": "Thiếu tệp mô hình AI.",
     "AI_MODEL_CORRUPT": "Tệp mô hình AI bị hỏng hoặc không khớp mã kiểm tra.",
-    "AI_MEMORY_UNAVAILABLE": "Máy không còn đủ RAM trống để nạp mô hình AI.",
+    MEMORY_UNAVAILABLE: "Máy không còn đủ RAM trống để nạp mô hình AI.",
     "AI_MEMORY_LIMIT": "Mô hình AI dùng vượt mức RAM cho phép nên đã bị dừng.",
     "AI_START_TIMEOUT": "Mô hình AI không khởi động kịp thời gian cho phép.",
     "AI_TIMEOUT": "Mô hình AI không trả lời kịp thời gian cho phép.",
@@ -141,7 +144,7 @@ MESSAGES_VI = {
         "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại."
     ),
     "AI_RUNNER_FAILED": "Lượt chạy AI gặp lỗi không mong đợi; hãy thử lại hoặc chấm tay.",
-    "AI_DEVICE_UNAVAILABLE": (
+    DEVICE_UNAVAILABLE: (
         "Không dùng được GPU đã chọn cho AI; hãy kiểm tra GPU hoặc chọn chạy bằng CPU."
     ),
     # The rubric assistant (rubric_draft).
@@ -862,7 +865,8 @@ class Supervisor:
     @contextmanager
     def batch(self, *, cpu: bool = False, replaces: bool = False) -> Iterator[None]:
         """Run the models started inside on one backend (module docstring). Raises
-        AI_DEVICE_UNAVAILABLE when `device` names a GPU that cannot be used. With `cpu=True`,
+        AI_DEVICE_UNAVAILABLE when `device` names a GPU that cannot be used, and
+        AI_MEMORY_UNAVAILABLE when the machine has no RAM left to try one. With `cpu=True`,
         run on the CPU build without touching the remembered GPU choice. The first model that
         comes up writes the backend to `device.json`; a CPU redo does so only when `replaces`
         is true (no GPU result stands)."""
@@ -975,7 +979,7 @@ class Supervisor:
             if device.name in out:
                 continue
             if device.free_mib * MIB < need:
-                self._admitted(gpu.kind, device, None, None, "AI_MEMORY_UNAVAILABLE")
+                self._admitted(gpu.kind, device, None, None, DEVICE_UNAVAILABLE)
                 failed.add(device.name)
                 continue
             target = _Target(gpu.kind, gpu.paths, gpu.preflight, device, gpu)
@@ -1031,14 +1035,15 @@ class Supervisor:
         self, target: _Target, gpu: GpuBackend
     ) -> tuple[int | None, Literal["failure", "strike"] | None]:
         """The ms of the last answer to the probe when it repeats the one before exactly and
-        matches the backend's answer in time, else (None, failure kind)."""
+        matches the backend's answer in time, else (None, failure kind). A machine short of RAM
+        raises instead: no card is at fault and none is chosen."""
         if target.device is None:
             return None, None
         settings = self._settings
         try:
             body, probe_ms, repeated = self.probe_answer(gpu, target.device)
         except LocalAIError as error:
-            if error.code == INTERRUPTED:
+            if error.code in (INTERRUPTED, MEMORY_UNAVAILABLE):
                 raise
             self._admitted(gpu.kind, target.device, None, None, error.code)
             return None, "strike" if error.code in TIMEOUTS else "failure"
@@ -1207,14 +1212,14 @@ class Supervisor:
                 if available is None or available < (
                     model.bytes + self._settings.memory_headroom_bytes
                 ):
-                    raise LocalAIError("AI_MEMORY_UNAVAILABLE")
+                    raise LocalAIError(MEMORY_UNAVAILABLE)
                 if target.device is not None and target.gpu is not None:
                     # Windows spills a model that does not fit into shared memory silently.
                     # Match both id and name so a card swap on battery never runs unprobed.
                     need = model.bytes + self._settings.vram_headroom_bytes
                     free = {(d.id, d.name): d.free_mib for d in target.gpu.list_devices(server)}
                     if free.get((target.device.id, target.device.name), 0) * MIB < need:
-                        raise LocalAIError("AI_MEMORY_UNAVAILABLE")
+                        raise LocalAIError(DEVICE_UNAVAILABLE)
                 # Hex, so the key never starts with "-" and reads as an option.
                 port, api_key = _free_port(), secrets.token_hex(API_KEY_BYTES)
                 target.paths.log_root.mkdir(parents=True, exist_ok=True)
@@ -1271,7 +1276,7 @@ class Supervisor:
         except OSError:
             # A live child whose memory cannot be read must not run unwatched.
             exited = run.process.poll() is not None
-            raise LocalAIError("AI_CRASHED" if exited else "AI_MEMORY_UNAVAILABLE") from None
+            raise LocalAIError("AI_CRASHED" if exited else MEMORY_UNAVAILABLE) from None
         limit = self._settings.peak_working_set_bytes
         done = threading.Event()
         # Read by the sampler thread and by ModelClient.settle on the caller's thread.

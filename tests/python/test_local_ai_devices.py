@@ -433,9 +433,47 @@ def test_a_first_start_vram_failure_raises_without_switching_batch(
         supervisor.model(ModelRole.AI1, deadline=time.monotonic() + 60),
     ):
         pass
-    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert caught.value.code == "AI_DEVICE_UNAVAILABLE"
     assert started_on(launcher) == [("ai2", "99", "CUDA0")]
     assert supervisor.provenance == cuda.provenance.model_copy(update={"device": "CUDA0"})
+
+
+def test_a_machine_short_of_ram_blames_no_card(
+    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    free = [0]
+    monkeypatch.setattr(supervisor_module, "available_memory_bytes", lambda: free[0])
+    launcher = FakeLauncher()
+    cuda = gpu(tmp_path, "cuda", lister([device("CUDA0")]))
+    supervisor = Supervisor(
+        settings(device="auto", gpu_retry_ms=600_000),
+        cpu_paths,
+        launcher,
+        gpus=[cuda],
+        provenance=CPU,
+        clock=lambda: 0.0,
+    )
+    # Too little RAM while the card is tried: the batch stops and the CPU is not settled on.
+    with pytest.raises(LocalAIError) as caught, supervisor.batch():
+        pass
+    assert caught.value.code == "AI_MEMORY_UNAVAILABLE" and launcher.calls == []
+    # RAM freed: the card runs at once. RAM gone again before AI 2: the card keeps its place.
+    free[0] = 64 * 1024**3
+    with supervisor.batch():
+        with supervisor.model(ModelRole.AI1):
+            pass
+        free[0] = 0
+        with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI2):
+            pass
+    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    free[0] = 64 * 1024**3
+    with supervisor.batch(), supervisor.model(ModelRole.AI1):
+        pass
+    assert started_on(launcher) == [
+        ("ai2", "99", "CUDA0"),
+        ("ai1", "99", "CUDA0"),
+        ("ai1", "99", "CUDA0"),
+    ]
 
 
 def test_an_explicit_device_never_falls_back(tmp_path: Path, cpu_paths: LocalAIPaths) -> None:
@@ -473,7 +511,7 @@ def test_a_failed_first_start_raises_and_next_batch_picks_next_backend(
     )
     with pytest.raises(LocalAIError) as caught, supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
-    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert caught.value.code == "AI_DEVICE_UNAVAILABLE"
     assert started_on(launcher) == [("ai2", "99", "CUDA0")]
     # CUDA0 is left out from now on: the next batch picks Vulkan0 without probing CUDA0 again.
     with supervisor.batch(), supervisor.model(ModelRole.AI2):
@@ -503,7 +541,7 @@ def test_a_batch_that_has_run_on_a_gpu_never_switches(
         # AI 1 ran on CUDA0: its proposals say so, so AI 2 must not run anywhere else.
         with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI2):
             pass
-    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert caught.value.code == "AI_DEVICE_UNAVAILABLE"
     assert started_on(launcher) == [("ai2", "99", "CUDA0"), ("ai1", "99", "CUDA0")]
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
@@ -856,7 +894,7 @@ def test_card_id_belonging_to_different_card_at_start_raises_and_drops_card(
     )
     with pytest.raises(LocalAIError) as caught, supervisor.batch(), supervisor.model(ModelRole.AI1):
         pass
-    assert caught.value.code == "AI_MEMORY_UNAVAILABLE"
+    assert caught.value.code == "AI_DEVICE_UNAVAILABLE"
     # Only the probe started on Vulkan0 (discrete); AI 1 never started on the unprobed card.
     assert started_on(launcher) == [("ai2", "99", "Vulkan0")]
     with supervisor.batch(), supervisor.model(ModelRole.AI1):
