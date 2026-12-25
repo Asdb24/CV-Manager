@@ -4,9 +4,21 @@ import {
   type CompanyDeletePreview,
   type CompanyRepository,
 } from "@cv/api-client/company";
-import { outcomeUnknown, type RetryKey } from "@cv/api-client/retry";
+import type { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { DELETE_FAILED, outcomeOf, type DeleteOutcome } from "../deletion/run";
+import {
+  DELETE_FAILED,
+  outcomeOf,
+  type DeleteOutcome,
+  type DeleteTarget,
+} from "../deletion/run";
+
+export function companyTarget(item: {
+  id: string;
+  name: string;
+}): DeleteTarget {
+  return { id: item.id, label: item.name };
+}
 
 export const CANDIDATE_JOINED_OTHER_COMPANY =
   "Người này vừa có hồ sơ ở công ty khác nên được giữ lại.";
@@ -128,12 +140,6 @@ export async function checkAbsentLeaving(
       return { kind: "kept", reason: CANDIDATE_JOINED_OTHER_COMPANY };
     const code = result.error?.code ?? "CANDIDATE_CHECK_FAILED";
     const message = result.error?.message ?? DELETE_FAILED;
-    if (
-      outcomeUnknown(result.response.status) ||
-      result.response.status === 401 ||
-      result.response.status === 403
-    )
-      return { kind: "interrupted", reason: message };
     return outcomeOf(
       { status: result.response.status, code, message },
       "candidate",

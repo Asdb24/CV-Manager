@@ -14,6 +14,7 @@ import {
 } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
+import { checkedCandidate } from "../candidate-adapter";
 import type { Candidate } from "../candidates/client";
 import {
   listPdfs,
@@ -287,7 +288,7 @@ export function ReviewScreen({
         const first = fromSource ?? records[0];
         setLoaded({
           application,
-          candidate,
+          candidate: checkedCandidate(candidate),
           access,
           target,
           documents,
@@ -462,7 +463,7 @@ export function ReviewScreen({
       <div className="review-split grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
         <section
           ref={pane}
-          className="static flex min-w-0 max-h-none flex-col gap-2.5 overflow-visible rounded-[var(--radius-card)] border border-border bg-card p-3.5 shadow-[var(--shadow-panel,var(--shadow-card))] lg:sticky lg:top-[72px] lg:max-h-[calc(100dvh-88px)] lg:overflow-auto [&_.pdf-pane]:flex! [&_.pdf-pane]:min-h-0 [&_.pdf-pane]:flex-auto [&_.pdf-pane]:flex-col [&_.pdf-viewer-pages]:min-h-48! [&_.pdf-viewer-pages]:max-h-[55dvh]! [&_.pdf-viewer-pages]:flex-none! [&_.pdf-viewer-pages]:rounded-[var(--radius)] [&_.pdf-viewer-pages]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]! [&_.pdf-viewer-pages]:p-2 lg:[&_.pdf-viewer-pages]:max-h-none! lg:[&_.pdf-viewer-pages]:flex-auto! [&_.pdf-viewer-pages_canvas]:shadow-[var(--shadow-card)]"
+          className="static flex min-w-0 max-h-none flex-col gap-2.5 overflow-visible rounded-[var(--radius-card)] border border-border bg-card p-3.5 shadow-[var(--shadow-panel,var(--shadow-card))] lg:sticky lg:top-[var(--shell-sticky-top)] lg:max-h-[calc(100dvh-88px)] lg:overflow-auto [&_.pdf-pane]:flex! [&_.pdf-pane]:min-h-0 [&_.pdf-pane]:flex-auto [&_.pdf-pane]:flex-col [&_.pdf-viewer-pages]:min-h-48! [&_.pdf-viewer-pages]:max-h-[55dvh]! [&_.pdf-viewer-pages]:flex-none! [&_.pdf-viewer-pages]:rounded-[var(--radius)] [&_.pdf-viewer-pages]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]! [&_.pdf-viewer-pages]:p-2 lg:[&_.pdf-viewer-pages]:max-h-none! lg:[&_.pdf-viewer-pages]:flex-auto! [&_.pdf-viewer-pages_canvas]:shadow-[var(--shadow-card)]"
           aria-label={blindOn ? "Bản chữ AI đọc của CV" : "CV của ứng viên"}
         >
           {paneNotice && (

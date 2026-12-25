@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
@@ -9,7 +9,7 @@ import { DeleteCandidatesDialog } from "./delete-dialog";
 import { CandidateDetail } from "./detail";
 import { CandidateEditorDialog } from "./editor-dialog";
 import { EraseCandidate, ErasureDuePanel } from "./erasure";
-import { shortCandidateId } from "./erasure-model";
+import { candidateTarget } from "./erasure-model";
 import { CandidateListView } from "./list-view";
 import { CandidateWorkspaceBanners } from "./status-banners";
 import { useCandidateWorkspace } from "./use-workspace";
@@ -103,6 +103,10 @@ export function CandidateWorkspace({
 
   const maxPageSize =
     page?.constraints.max_page_size ?? metadata?.constraints.max_page_size;
+  const pageTargets = useMemo(
+    () => (page ? page.items.map(candidateTarget) : null),
+    [page],
+  );
   const readAllCandidates: ReadPage = useCallback(
     async (after, signal) => {
       const result = await client.list(
@@ -113,11 +117,7 @@ export function CandidateWorkspace({
         maxPageSize,
       );
       return {
-        items: result.items.map((item) => ({
-          id: item.id,
-          label: item.display_name ?? shortCandidateId(item.id),
-          revision: item.revision,
-        })),
+        items: result.items.map(candidateTarget),
         next_after: result.next_after,
       };
     },
@@ -126,6 +126,7 @@ export function CandidateWorkspace({
   const listSelection = useSelection(
     JSON.stringify([authority, query.text, query.archived]),
     readAllCandidates,
+    pageTargets,
   );
   const eraseDisabled = !canErase || loading || pending || !!command || blocked;
 
@@ -258,7 +259,7 @@ export function CandidateWorkspace({
                     candidateId={visibleDetail.id}
                     expectedRevision={visibleDetail.revision}
                     name={visibleDetail.display_name}
-                    disabled={busy || blocked}
+                    disabled={eraseDisabled}
                     onDelete={(target) => {
                       openDelete([target]);
                     }}
@@ -275,7 +276,7 @@ export function CandidateWorkspace({
                 visibleDetail?.id ?? "",
                 visibleDetail?.consent_status ?? "",
               ].join(":")}
-              disabled={busy || blocked}
+              disabled={eraseDisabled}
               onOpen={select}
               onDelete={(target) => {
                 openDelete([target]);
@@ -301,6 +302,7 @@ export function CandidateWorkspace({
                     }
                   : undefined
               }
+              eraseDisabled={eraseDisabled}
               selecting={
                 canErase
                   ? {
@@ -319,12 +321,12 @@ export function CandidateWorkspace({
           key={authority ?? "none"}
           session={session}
           targets={deleting}
-          onClose={(ids) => {
+          onClose={(ids, keptIds) => {
             setDeletingState(null);
-            listSelection.remove(ids);
+            listSelection.remove([...ids, ...keptIds]);
             erased(ids);
           }}
-          onKept={refreshAfterKept}
+          onReload={refreshAfterKept}
         />
       )}
       {editor && metadata && (blocked || canWrite) && (

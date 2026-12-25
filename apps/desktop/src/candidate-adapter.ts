@@ -22,7 +22,7 @@ type WireResult<T> = {
   response: Response;
 };
 
-function checkedCandidate(value: Omit<Candidate, "score">): Candidate {
+export function checkedCandidate(value: Omit<Candidate, "score">): Candidate {
   // The locked client's Readable mapped type omits pure-null properties. Check
   // the actual response field before restoring that generated DTO type.
   if (!("score" in value) || value.score !== null)

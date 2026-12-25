@@ -1,19 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadTsxModule } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const h = HarnessReact.createElement;
 
 const {
   DELETE_FAILED,
   advance,
   deletedIds,
   finished,
+  keptIds,
   newRun,
   outcomeOf,
 } = loadTsxModule("apps/desktop/src/deletion/run.ts");
+const { useDeleteRun } = loadTsxModule(
+  "apps/desktop/src/deletion/use-delete-run.ts",
+);
 const { removeCandidate } = loadTsxModule(
   "apps/desktop/src/candidates/erasure-model.ts",
 );
-const { deleteOneCompany } = loadTsxModule(
+const { checkAbsentLeaving, deleteOneCompany } = loadTsxModule(
   "apps/desktop/src/companies/delete-model.ts",
 );
 const { CompanyRequestError } = loadTsxModule(
@@ -65,6 +75,7 @@ test("advance records kept target and keeps going with remaining targets", async
   assert.equal(result.position, 3);
   assert.equal(finished(result), true);
   assert.deepEqual(deletedIds(result), ["1", "3"]);
+  assert.deepEqual(keptIds(result), ["2"]);
   assert.equal(result.kept.length, 1);
   assert.equal(result.kept[0].target.id, "2");
   assert.equal(result.kept[0].reason, "Chính sách không cho xóa.");
@@ -377,4 +388,95 @@ test("deleteOneCompany preserves RetryKey on 409 RETRY_TRANSACTION and resends t
   assert.deepEqual(second, { kind: "deleted", filesPending: false });
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);
+});
+
+test("useDeleteRun prevents window unload only while a deletion run is active", async () => {
+  let release;
+  let started;
+  const inFlight = new Promise((resolve) => {
+    started = resolve;
+  });
+  let runner = null;
+
+  function Probe() {
+    const api = useDeleteRun(async () => {
+      started();
+      await new Promise((resolve) => {
+        release = resolve;
+      });
+      return { kind: "deleted", filesPending: false };
+    });
+    runner = api;
+    return h("div", null, api.running ? "running" : "idle");
+  }
+
+  function fireBeforeUnload() {
+    let prevented = false;
+    globalThis.window.dispatchEvent({
+      type: "beforeunload",
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    return prevented;
+  }
+
+  const view = mount(Probe, {});
+  try {
+    assert.equal(fireBeforeUnload(), false);
+
+    const runPromise = runner.start([{ id: "1", label: "Mục 1", revision: 1 }]);
+    await inFlight;
+    await view.flush();
+    assert.equal(runner.running, true);
+    assert.equal(fireBeforeUnload(), true);
+
+    release();
+    await runPromise;
+    await view.flush();
+    assert.equal(runner.running, false);
+    assert.equal(fireBeforeUnload(), false);
+  } finally {
+    release?.();
+    view.unmount();
+  }
+});
+
+test("checkAbsentLeaving delegates status classification through outcomeOf", async () => {
+  const makeSession = (reply) => ({
+    client: () => ({
+      GET: async () => reply,
+    }),
+  });
+
+  assert.deepEqual(
+    await checkAbsentLeaving(
+      makeSession({
+        response: { ok: false, status: 403 },
+        error: { code: "FORBIDDEN", message: "Không có quyền." },
+      }),
+      "cand-1",
+    ),
+    { kind: "interrupted", reason: "Không có quyền." },
+  );
+  assert.deepEqual(
+    await checkAbsentLeaving(
+      makeSession({
+        response: { ok: false, status: 503 },
+        error: { code: "DATABASE_UNAVAILABLE", message: "Tạm gián đoạn." },
+      }),
+      "cand-1",
+    ),
+    { kind: "interrupted", reason: "Tạm gián đoạn." },
+  );
+  assert.deepEqual(
+    await checkAbsentLeaving(
+      makeSession({
+        response: { ok: false, status: 409 },
+        error: { code: "SCOPE_DENIED", message: "Hồ sơ đổi phạm vi." },
+      }),
+      "cand-1",
+    ),
+    { kind: "interrupted", reason: "Hồ sơ đổi phạm vi." },
+  );
 });

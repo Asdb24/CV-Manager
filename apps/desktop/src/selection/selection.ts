@@ -45,9 +45,9 @@ export async function readAll(
   const items: DeleteTarget[] = [];
   let after: string | null = null;
   for (;;) {
-    if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+    signal.throwIfAborted();
     const page = await read(after, signal);
-    if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+    signal.throwIfAborted();
     for (const item of page.items) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);

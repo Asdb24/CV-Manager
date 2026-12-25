@@ -1,5 +1,6 @@
 import { Button } from "@cv/ui/components/ui/button";
 import { Progress } from "@cv/ui/components/ui/progress";
+import { ErrorNote } from "./dialog-parts";
 import { deletedIds, finished, type DeleteRun } from "./run";
 
 export function DeleteRunView({
@@ -23,8 +24,7 @@ export function DeleteRunView({
 }) {
   const total = run.targets.length;
   const done = finished(run);
-  const stoppedBeforeNext = done && run.stopped && hasNextStep;
-  const complete = !running && done && !stoppedBeforeNext;
+  const canResume = !running && (!done || hasNextStep);
   const deletedCount = deletedIds(run).length;
   const remaining = total - run.position;
   const currentTarget = run.targets[run.position];
@@ -43,14 +43,11 @@ export function DeleteRunView({
             : `Đang xóa ${String(Math.min(run.position + 1, total))} trên ${String(total)} ${noun}: ${currentTarget?.label ?? ""}`}
         </p>
       ) : run.interruption !== null ? (
-        <p
-          role="alert"
-          className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-        >
+        <ErrorNote>
           {run.interruption} Đã xóa {String(deletedCount)} trên {String(total)}{" "}
           {noun}. Bấm Tiếp tục xóa để làm tiếp phần còn lại.
-        </p>
-      ) : !complete ? (
+        </ErrorNote>
+      ) : !done ? (
         <p role="status" className="m-0 text-sm text-foreground">
           Đã dừng. Đã xóa {String(deletedCount)} trên {String(total)} {noun};
           còn {String(remaining)} chưa xóa.
@@ -62,8 +59,9 @@ export function DeleteRunView({
       )}
       {run.filesPending > 0 && (
         <p className="m-0 text-sm text-muted-foreground">
-          Một số tệp CV trên máy chưa xóa xong. Ứng dụng sẽ xóa tiếp khi quản
-          trị viên mở danh sách hết hạn đồng ý.
+          Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa
+          tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang
+          chờ.
         </p>
       )}
       {run.kept.length > 0 && (
@@ -94,7 +92,7 @@ export function DeleteRunView({
             Dừng
           </Button>
         </div>
-      ) : !complete ? (
+      ) : canResume ? (
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"

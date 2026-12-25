@@ -15,7 +15,7 @@ const { pageState, readAll, withItems } = loadTsxModule(
 const { useSelection } = loadTsxModule(
   "apps/desktop/src/selection/use-selection.ts",
 );
-const { SelectionBar } = loadTsxModule(
+const { SelectPageCheckbox, SelectionBar } = loadTsxModule(
   "apps/desktop/src/selection/selection-bar.tsx",
 );
 const { CompanyRepository } = loadTsxModule(
@@ -101,10 +101,14 @@ test("useSelection keeps selection across pages, clears immediately on scopeKey 
   const sizesOnRender = [];
   let current = null;
   function Probe({ scopeKey, page }) {
-    const list = useSelection(scopeKey, async () => ({
-      items: [],
-      next_after: null,
-    }));
+    const list = useSelection(
+      scopeKey,
+      async () => ({
+        items: [],
+        next_after: null,
+      }),
+      [],
+    );
     current = list;
     sizesOnRender.push({ scopeKey, page, size: list.selection.size });
     return h("div", null, String(list.selection.size));
@@ -160,13 +164,17 @@ test("SelectionBar counts all across pages, selects all, skips counting on singl
   let listApi = null;
 
   function Probe({ hasMorePages }) {
-    const list = useSelection("scope-1", async () => {
-      readCalls += 1;
-      await new Promise((resolve) => {
-        resolveRead = resolve;
-      });
-      return { items: allItems, next_after: null };
-    });
+    const list = useSelection(
+      "scope-1",
+      async () => {
+        readCalls += 1;
+        await new Promise((resolve) => {
+          resolveRead = resolve;
+        });
+        return { items: allItems, next_after: null };
+      },
+      page1,
+    );
     listApi = list;
     const pageSelected = pageState(list.selection, page1) === true;
     return h(SelectionBar, {
@@ -322,5 +330,296 @@ test("CompanyRepository.list and CandidateClient.list only send limit when provi
     session.clear();
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("useSelection resets countAll when page reloads (null) and aborts in-flight count on remove()", async () => {
+  const page1 = [
+    { id: "c1", label: "Công ty thử 1" },
+    { id: "c2", label: "Công ty thử 2" },
+  ];
+  let allResults = [
+    ...page1,
+    { id: "c3", label: "Công ty thử 3" },
+    { id: "c4", label: "Công ty thử 4" },
+    { id: "c5", label: "Công ty thử 5" },
+  ];
+  let readCalls = 0;
+  let lastSignal = null;
+  let pendingResolve = null;
+  let deferRead = false;
+  let listApi = null;
+
+  function Probe({ page }) {
+    const list = useSelection(
+      "scope-reload",
+      async (_after, signal) => {
+        readCalls += 1;
+        lastSignal = signal;
+        if (deferRead) {
+          await new Promise((resolve) => {
+            pendingResolve = resolve;
+          });
+        }
+        return { items: allResults, next_after: null };
+      },
+      page,
+    );
+    listApi = list;
+    const pageSelected =
+      page !== null &&
+      page.length > 0 &&
+      pageState(list.selection, page) === true;
+    return h(SelectionBar, {
+      list,
+      noun: "công ty",
+      pageSelected,
+      hasMorePages: true,
+      disabled: false,
+      onDelete: () => {},
+    });
+  }
+
+  const view = mount(Probe, { page: page1 });
+  try {
+    // 1. Select full page -> counts 5 matching results.
+    listApi.toggle(page1, true);
+    await view.waitFor(() => view.text().includes("Chọn tất cả 5 kết quả"));
+    assert.equal(readCalls, 1);
+
+    // 2. One matching company is renamed/archived and list reloads (page -> null -> fresh page).
+    allResults = allResults.filter((item) => item.id !== "c5");
+    view.rerender({ page: null });
+    await view.flush();
+    assert.equal(listApi.all.kind, "idle");
+
+    view.rerender({ page: [...page1] });
+    await view.waitFor(() => view.text().includes("Chọn tất cả 4 kết quả"));
+    assert.equal(readCalls, 2);
+
+    const selectAllBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Chọn tất cả 4 kết quả",
+    );
+    assert.ok(selectAllBtn);
+    selectAllBtn.props.onClick();
+    await view.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2", "c3", "c4"],
+    );
+
+    // 3. remove() aborts an in-flight countAll so stale results cannot publish afterward.
+    listApi.clear();
+    await view.flush();
+    deferRead = true;
+    view.rerender({ page: null });
+    await view.flush();
+    view.rerender({ page: [...page1] });
+    await view.flush();
+    listApi.toggle(page1, true);
+    await view.flush();
+    assert.equal(listApi.all.kind, "counting");
+    const abortedSignal = lastSignal;
+    assert.equal(abortedSignal?.aborted, false);
+
+    listApi.remove(["c1"]);
+    await view.flush();
+    assert.equal(abortedSignal?.aborted, true);
+    assert.equal(listApi.all.kind, "idle");
+
+    pendingResolve();
+    await view.flush();
+    assert.equal(listApi.all.kind, "idle");
+  } finally {
+    pendingResolve?.();
+    view.unmount();
+  }
+});
+
+test("useSelection updates stored target label and revision from reloaded page without churning unchanged state", async () => {
+  let listApi = null;
+  function Probe({ page }) {
+    const list = useSelection(
+      "scope-sync",
+      async () => ({ items: [], next_after: null }),
+      page,
+    );
+    listApi = list;
+    return h(
+      "div",
+      null,
+      list
+        .targets()
+        .map((t) => `${t.label}@${String(t.revision)}`)
+        .join(","),
+    );
+  }
+
+  const initialPage = [
+    { id: "a", label: "Nguyễn Văn A", revision: 1 },
+    { id: "b", label: "Trần Thị B", revision: 1 },
+  ];
+  const view = mount(Probe, { page: initialPage });
+  try {
+    listApi.toggle(initialPage, true);
+    await view.flush();
+    assert.deepEqual(listApi.targets(), initialPage);
+
+    // Reload brings a newer name and revision for "a"; selection refreshes in place.
+    const updatedPage = [
+      { id: "a", label: "Nguyễn Văn A (mới)", revision: 2 },
+      { id: "b", label: "Trần Thị B", revision: 1 },
+    ];
+    view.rerender({ page: updatedPage });
+    await view.flush();
+    assert.deepEqual(listApi.targets(), updatedPage);
+
+    // Identical target values on a fresh array keep the exact same selection Map reference.
+    const stableSelection = listApi.selection;
+    view.rerender({
+      page: [
+        { id: "a", label: "Nguyễn Văn A (mới)", revision: 2 },
+        { id: "b", label: "Trần Thị B", revision: 1 },
+      ],
+    });
+    await view.flush();
+    assert.equal(listApi.selection, stableSelection);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("SelectionBar keeps a permanent sr-only status region, uses --shell-sticky-top, and restores focus on Select All and Clear", async () => {
+  const page1 = [
+    { id: "c1", label: "Công ty 1" },
+    { id: "c2", label: "Công ty 2" },
+  ];
+  const allItems = [
+    ...page1,
+    { id: "c3", label: "Công ty 3" },
+    { id: "c4", label: "Công ty 4" },
+    { id: "c5", label: "Công ty 5" },
+  ];
+  let failNext = true;
+  let resolveRead;
+  let listApi = null;
+
+  function Probe() {
+    const selectPageRef = HarnessReact.useRef(null);
+    const list = useSelection(
+      "scope-a11y",
+      async () => {
+        await new Promise((resolve) => {
+          resolveRead = resolve;
+        });
+        if (failNext) {
+          failNext = false;
+          throw new Error("COUNT_FAILED");
+        }
+        return { items: allItems, next_after: null };
+      },
+      page1,
+    );
+    listApi = list;
+    return h(
+      "div",
+      null,
+      h(SelectPageCheckbox, {
+        items: page1,
+        list,
+        checkboxRef: selectPageRef,
+      }),
+      h(SelectionBar, {
+        list,
+        noun: "công ty",
+        pageSelected: pageState(list.selection, page1) === true,
+        hasMorePages: true,
+        disabled: false,
+        onDelete: () => {},
+        selectPageRef,
+      }),
+    );
+  }
+
+  const view = mount(Probe, {});
+  try {
+    // Live status region exists even when nothing is selected, and is empty.
+    const statusNode = () =>
+      view.find(
+        (n) =>
+          n.type === "p" &&
+          n.props.role === "status" &&
+          n.props.className?.includes("sr-only"),
+      );
+    assert.ok(statusNode());
+    assert.equal(statusNode().text(), "");
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "Các mục đã chọn"),
+      null,
+    );
+
+    // Selecting full page announces counting, then failure, then ready count.
+    listApi.toggle(page1, true);
+    await view.flush();
+    assert.equal(statusNode().text(), "Đã chọn 2. Đang đếm toàn bộ kết quả…");
+
+    const region = view.find(
+      (n) => n.props["aria-label"] === "Các mục đã chọn",
+    );
+    assert.ok(region);
+    assert.ok(region.props.className.includes("top-[var(--shell-sticky-top)]"));
+    assert.ok(region.props.className.includes("z-20"));
+    assert.equal(region.props.className.includes("top-0"), false);
+    assert.equal(
+      view.find((n) => n.type === "span" && n.props["aria-live"] !== undefined),
+      null,
+    );
+
+    resolveRead();
+    await view.waitFor(
+      () => statusNode().text() === "Đã chọn 2. Chưa đếm được toàn bộ kết quả.",
+    );
+
+    const retryBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Thử lại",
+    );
+    assert.ok(retryBtn);
+    retryBtn.props.onClick();
+    await view.flush();
+    assert.equal(statusNode().text(), "Đã chọn 2. Đang đếm toàn bộ kết quả…");
+
+    resolveRead();
+    await view.waitFor(
+      () => statusNode().text() === "Đã chọn 2. Có thể chọn tất cả 5 kết quả.",
+    );
+
+    // Clicking "Chọn tất cả" moves focus to "Bỏ chọn".
+    const selectAllBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Chọn tất cả 5 kết quả",
+    );
+    assert.ok(selectAllBtn);
+    selectAllBtn.props.onClick();
+    await view.flush();
+    const clearBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Bỏ chọn",
+    );
+    assert.ok(clearBtn);
+    assert.equal(globalThis.document.activeElement, clearBtn);
+    assert.equal(statusNode().text(), "Đã chọn 5");
+
+    // Clicking "Bỏ chọn" moves focus back to the "Chọn cả trang" checkbox.
+    clearBtn.props.onClick();
+    await view.flush();
+    const selectPageBox = view.find(
+      (n) =>
+        n.props.role === "checkbox" &&
+        n.props["aria-label"] === "Chọn cả trang",
+    );
+    assert.ok(selectPageBox);
+    assert.equal(globalThis.document.activeElement, selectPageBox);
+    assert.equal(statusNode().text(), "");
+  } finally {
+    resolveRead?.();
+    view.unmount();
   }
 });

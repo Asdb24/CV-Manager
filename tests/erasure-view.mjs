@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const h = HarnessReact.createElement;
 
 const erasure = loadTsxModule("apps/desktop/src/candidates/erasure-model.ts");
 const {
   DUE_INTRO,
   ERASE_WARNING,
+  candidateTarget,
   confirmationMatches,
   dueStatusText,
   shortCandidateId,
@@ -57,6 +64,31 @@ test("a due candidate is shown by a short id, never a name", () => {
   assert.equal("dueRecordOpens" in erasure, false);
   assert.equal("ERASED_BEFORE" in erasure, false);
   assert.equal("receiptText" in erasure, false);
+  assert.equal("ERASURE_FAILED" in erasure, false);
+  assert.deepEqual(
+    candidateTarget({
+      id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+      display_name: "Nguyễn Văn A",
+      revision: 3,
+    }),
+    {
+      id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+      label: "Nguyễn Văn A",
+      revision: 3,
+    },
+  );
+  assert.deepEqual(
+    candidateTarget({
+      id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+      display_name: null,
+      revision: 4,
+    }),
+    {
+      id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+      label: "Hồ sơ #6214CE28",
+      revision: 4,
+    },
+  );
 });
 
 test("ErasureDueView shows Mở hồ sơ only when item.openable is true and passes revision to onDelete", () => {
@@ -268,15 +300,19 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
     const submitBtn = () => findButton(view, "Xóa 2 ứng viên");
     assert.equal(submitBtn()?.props.disabled, true);
 
-    view.find((n) => n.type === "input").props.onChange({
-      target: { value: "xóa" },
-    });
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "xóa" },
+      });
     await view.flush();
     assert.equal(submitBtn()?.props.disabled, false);
 
-    view.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await firstArrived;
     await view.flush();
 
@@ -303,13 +339,15 @@ test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, report
     ]);
     assert.ok(view.text().includes("1 ứng viên chưa xóa được:"));
     assert.ok(
-      view.text().includes("Trần Thị B: Chính sách xóa không cho phép lúc này."),
+      view
+        .text()
+        .includes("Trần Thị B: Chính sách xóa không cho phép lúc này."),
     );
     assert.ok(
       view
         .text()
         .includes(
-          "Một số tệp CV trên máy chưa xóa xong. Ứng dụng sẽ xóa tiếp khi quản trị viên mở danh sách hết hạn đồng ý.",
+          "Một số tệp CV trên máy chưa xóa xong. Mở màn Ứng viên để ứng dụng xóa tiếp; mục “Hồ sơ hết hạn đồng ý” cho biết còn bao nhiêu lần xóa đang chờ.",
         ),
     );
 
@@ -341,13 +379,17 @@ test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 C
     },
   });
   try {
-    notFoundView.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    notFoundView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await notFoundView.flush();
-    notFoundView.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    notFoundView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await notFoundView.waitFor(() =>
       notFoundView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
     );
@@ -391,13 +433,17 @@ test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 C
     },
   });
   try {
-    conflictView.find((n) => n.type === "input").props.onChange({
-      target: { value: "XÓA" },
-    });
+    conflictView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
     await conflictView.flush();
-    conflictView.find((n) => n.type === "form").props.onSubmit({
-      preventDefault() {},
-    });
+    conflictView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
     await conflictView.waitFor(() =>
       conflictView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
     );
@@ -407,5 +453,173 @@ test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 C
     assert.deepEqual(closedConflict, [["c2"]]);
   } finally {
     conflictView.unmount();
+  }
+});
+
+test("DeleteCandidatesDialog calls onReload after a 0-deleted interrupted run, reports keptIds, and focuses h1 when opener is gone", async () => {
+  // 1. Closing before starting does NOT call onReload.
+  {
+    let reloads = 0;
+    const closed = [];
+    const view = mount(DeleteCandidatesDialog, {
+      session: { client: () => ({ POST: async () => ({}) }) },
+      targets: [{ id: "c1", label: "Nguyễn Văn A", revision: 1 }],
+      onClose: (ids, kept) => {
+        closed.push({ ids, kept });
+      },
+      onReload: () => {
+        reloads += 1;
+      },
+    });
+    try {
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      assert.deepEqual(closed, [{ ids: [], kept: [] }]);
+      assert.equal(reloads, 0);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 2. Closing after 503 interruption (0 deleted, 0 kept) calls onReload.
+  {
+    let reloads = 0;
+    const closed = [];
+    const view = mount(DeleteCandidatesDialog, {
+      session: {
+        client: () => ({
+          POST: async () => ({
+            response: { ok: false, status: 503 },
+            error: { code: "DATABASE_UNAVAILABLE", message: "Mất phản hồi." },
+          }),
+        }),
+      },
+      targets: [{ id: "c1", label: "Nguyễn Văn A", revision: 1 }],
+      onClose: (ids, kept) => {
+        closed.push({ ids, kept });
+      },
+      onReload: () => {
+        reloads += 1;
+      },
+    });
+    try {
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view.waitFor(
+        () =>
+          view.text().includes("Mất phản hồi.") &&
+          findButton(view, "Đóng") !== null,
+      );
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      assert.deepEqual(closed, [{ ids: [], kept: [] }]);
+      assert.equal(reloads, 1);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 3. Conflict keeps c1 while deleting c2 -> onClose receives (["c2"], ["c1"]).
+  {
+    const closed = [];
+    const view = mount(DeleteCandidatesDialog, {
+      session: {
+        client: () => ({
+          POST: async (_apiPath, options) => {
+            const id = options.params.path.candidate_id;
+            if (id === "c1") {
+              return {
+                response: { ok: false, status: 409 },
+                error: {
+                  code: "CANDIDATE_REVISION_CONFLICT",
+                  message: "Hồ sơ vừa đổi.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { candidate_id: id, requests: [], complete: true },
+            };
+          },
+        }),
+      },
+      targets: [
+        { id: "c1", label: "Ứng viên 1", revision: 1 },
+        { id: "c2", label: "Ứng viên 2", revision: 1 },
+      ],
+      onClose: (ids, kept) => {
+        closed.push({ ids, kept });
+      },
+    });
+    try {
+      view
+        .find((n) => n.type === "input")
+        .props.onChange({ target: { value: "XÓA" } });
+      await view.flush();
+      view
+        .find((n) => n.type === "form")
+        .props.onSubmit({ preventDefault() {} });
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+      );
+      findButton(view, "Đóng").props.onClick();
+      await view.flush();
+      assert.deepEqual(closed, [{ ids: ["c2"], kept: ["c1"] }]);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // 4. Focus falls back to screen heading when opener is gone on close.
+  {
+    function Host({ open, showOpener }) {
+      return h(
+        "main",
+        null,
+        h("h1", { tabIndex: -1 }, "Ứng viên"),
+        showOpener ? h("button", { type: "button" }, "Xóa dòng") : null,
+        open
+          ? h(DeleteCandidatesDialog, {
+              session: { client: () => ({ POST: async () => ({}) }) },
+              targets: [{ id: "c1", label: "Nguyễn Văn A", revision: 1 }],
+              onClose: () => {},
+            })
+          : null,
+      );
+    }
+    const view = mount(Host, { open: false, showOpener: true });
+    const prevQuery = globalThis.document.querySelector;
+    globalThis.document.querySelector = (selector) => {
+      if (selector === "main h1" || selector === "h1") {
+        return view.find((n) => n.type === "h1");
+      }
+      return null;
+    };
+    try {
+      const opener = findButton(view, "Xóa dòng");
+      assert.ok(opener);
+      opener.focus();
+
+      view.rerender({ open: true, showOpener: true });
+      await view.flush();
+      view.rerender({ open: true, showOpener: false });
+      await view.flush();
+      assert.equal(opener.isConnected, false);
+
+      view.rerender({ open: false, showOpener: false });
+      await view.flush();
+      assert.equal(
+        globalThis.document.activeElement,
+        view.find((n) => n.type === "h1"),
+      );
+    } finally {
+      globalThis.document.querySelector = prevQuery;
+      view.unmount();
+    }
   }
 });

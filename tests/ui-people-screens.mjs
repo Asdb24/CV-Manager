@@ -3582,8 +3582,13 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
       response: { ok: true, status: 200 },
       data: { candidate_id: dueId, requests: [], complete: false },
     });
-    await view.waitFor(() =>
-      view.text().includes("Một số tệp CV trên máy chưa xóa xong"),
+    await view.waitFor(
+      () =>
+        view.text().includes("Một số tệp CV trên máy chưa xóa xong") &&
+        findIn(
+          view.find((n) => n.props.role === "dialog"),
+          (n) => n.type === "button" && n.text().trim() === "Đóng",
+        ) !== null,
     );
 
     const listCountBeforeClose = listCount;
@@ -3594,6 +3599,7 @@ test("CandidateWorkspace keeps due-list erase dialog open when a background refr
     );
     assert.ok(closeBtn);
     closeBtn.props.onClick();
+    await view.flush();
 
     await view.waitFor(
       () =>
@@ -6215,5 +6221,325 @@ test("an application row leads to scoring", async () => {
     assert.equal(view.text().includes("Đánh giá hồ sơ"), false);
   } finally {
     view.unmount();
+  }
+});
+
+test("CandidateWorkspace refreshes revisions after conflict/reload and disables row Xóa with other erase triggers on unresolved command", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { candidateCommands } = loadTsxModule(
+    "apps/desktop/src/candidates/commands.ts",
+  );
+  const { staffAuthorityKey } = loadTsxModule(
+    "packages/api-client/src/company.ts",
+  );
+
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  // 1. Tick candidate at rev 1, server bumps to rev 2 -> first bulk delete kept (409),
+  //    closing deselects & reloads, re-ticking sends rev 2 and deletes.
+  {
+    const candA = sampleCandidate({
+      id: "cand-rev-a",
+      revision: 1,
+      display_name: "Ứng viên Đổi Bản A (giả định)",
+    });
+    const records = new Map([["cand-rev-a", candA]]);
+    const erasePayloads = [];
+    const fixture = makeWorkspaceFixture({
+      records,
+      permissions: ["candidate.read", "candidate.write", "staff.manage"],
+      onErase: (candidateId, body) => {
+        erasePayloads.push({ candidateId, body });
+        const current = records.get(candidateId);
+        if (!current || body.expected_revision !== current.revision) {
+          return {
+            response: { ok: false, status: 409 },
+            error: {
+              code: "CANDIDATE_REVISION_CONFLICT",
+              message:
+                "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.",
+            },
+          };
+        }
+        records.delete(candidateId);
+        return {
+          response: { ok: true, status: 200 },
+          data: { candidate_id: candidateId, requests: [], complete: true },
+        };
+      },
+    });
+
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: null,
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.props.role === "checkbox" &&
+              n.props["aria-label"] === "Chọn Ứng viên Đổi Bản A (giả định)",
+          ) !== null,
+      );
+
+      // Tick row at revision 1.
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            n.props["aria-label"] === "Chọn Ứng viên Đổi Bản A (giả định)",
+        )
+        .props.onClick();
+      await view.flush();
+
+      // Another edit bumps revision to 2 before bulk delete runs.
+      records.set(
+        "cand-rev-a",
+        sampleCandidate({
+          ...candA,
+          revision: 2,
+          display_name: "Ứng viên Đổi Bản A mới (giả định)",
+        }),
+      );
+
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Xóa 1 ứng viên",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const firstDialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(firstDialog);
+      findIn(firstDialog, (n) => n.type === "input").props.onChange({
+        target: { value: "XÓA" },
+      });
+      await view.flush();
+      findIn(firstDialog, (n) => n.type === "form").props.onSubmit({
+        preventDefault() {},
+      });
+
+      await view.waitFor(
+        () =>
+          view.text().includes("Hồ sơ này vừa được thay đổi.") &&
+          findIn(
+            view.find((n) => n.props.role === "dialog"),
+            (n) => n.type === "button" && n.text().trim() === "Đóng",
+          ) !== null,
+      );
+      assert.deepEqual(erasePayloads, [
+        { candidateId: "cand-rev-a", body: { expected_revision: 1 } },
+      ]);
+
+      // Closing deselects the kept candidate and reloads the list with revision 2.
+      findIn(
+        view.find((n) => n.props.role === "dialog"),
+        (n) => n.type === "button" && n.text().trim() === "Đóng",
+      ).props.onClick();
+      await view.flush();
+
+      await view.waitFor(
+        () =>
+          view.find((n) => n.props.role === "dialog") === null &&
+          view.find(
+            (n) =>
+              n.props.role === "checkbox" &&
+              n.props["aria-label"] ===
+                "Chọn Ứng viên Đổi Bản A mới (giả định)",
+          ) !== null,
+      );
+      assert.equal(
+        view.find((n) => n.props["aria-label"] === "Các mục đã chọn"),
+        null,
+      );
+
+      // Tick again (now at revision 2) -> next delete sends expected_revision: 2 and succeeds.
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            n.props["aria-label"] === "Chọn Ứng viên Đổi Bản A mới (giả định)",
+        )
+        .props.onClick();
+      await view.flush();
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Xóa 1 ứng viên",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const secondDialog = view.find((n) => n.props.role === "dialog");
+      assert.ok(secondDialog);
+      findIn(secondDialog, (n) => n.type === "input").props.onChange({
+        target: { value: "XÓA" },
+      });
+      await view.flush();
+      findIn(secondDialog, (n) => n.type === "form").props.onSubmit({
+        preventDefault() {},
+      });
+
+      await view.waitFor(() =>
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+      );
+      assert.deepEqual(erasePayloads, [
+        { candidateId: "cand-rev-a", body: { expected_revision: 1 } },
+        { candidateId: "cand-rev-a", body: { expected_revision: 2 } },
+      ]);
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 2. Unresolved candidate command disables row Xóa, profile EraseCandidate, due-list erase, and bulk erase together.
+  {
+    const candA = sampleCandidate({
+      id: "cand-cmd-lock",
+      revision: 1,
+      display_name: "Ứng viên Đang Chờ (giả định)",
+    });
+    const records = new Map([["cand-cmd-lock", candA]]);
+    const fixture = makeWorkspaceFixture({
+      records,
+      permissions: ["candidate.read", "candidate.write", "staff.manage"],
+      onDue: () => ({
+        response: { ok: true, status: 200 },
+        data: {
+          files_pending: 0,
+          items: [
+            {
+              candidate_id: "33333333-3333-4333-8333-333333333333",
+              revision: 1,
+              consent_status: "expired",
+              consent_ended_at: "2026-12-01T00:00:00+07:00",
+              applications: 0,
+              positions: [],
+              erasure_allowed: true,
+              openable: false,
+            },
+          ],
+        },
+      }),
+    });
+
+    candidateCommands.begin(fixture.session, "cand-cmd-lock", {
+      kind: "edit",
+      id: "cand-cmd-lock",
+      ticket: fixture.session.ticket(),
+      key: "pending-key-1",
+      authority: staffAuthorityKey(fixture.session),
+      target: "cand-cmd-lock",
+      draft: candidateDraft(candA, sampleMetadata()),
+      active: false,
+      completion: null,
+      body: {
+        expected_revision: 1,
+        display_name: candA.display_name,
+        email: candA.email,
+        phone: candA.phone,
+        source_kind: "candidate_provided",
+        source_description: candA.source_description,
+        consent_policy_id: "pol-consent",
+        retention_policy_id: "pol-retention",
+        erasure_policy_id: "pol-erasure",
+        consent_confirmed: true,
+        synthetic_attestation: true,
+        scope_change_confirmed: true,
+        correction_reason: "Chờ xác nhận",
+      },
+    });
+
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-cmd-lock",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.props["aria-label"] === "Xóa Ứng viên Đang Chờ (giả định)",
+          ) !== null &&
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+          ) !== null,
+      );
+
+      // Tick row so SelectionBar renders the bulk delete button too.
+      view
+        .find(
+          (n) =>
+            n.props.role === "checkbox" &&
+            n.props["aria-label"] === "Chọn Ứng viên Đang Chờ (giả định)",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const rowEraseBtn = view.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Xóa Ứng viên Đang Chờ (giả định)",
+      );
+      const profileEraseBtn = view.find(
+        (n) =>
+          n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+      );
+      const dueEraseBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+      );
+      const bulkEraseBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Xóa 1 ứng viên",
+      );
+      assert.equal(rowEraseBtn?.props.disabled, true);
+      assert.equal(profileEraseBtn?.props.disabled, true);
+      assert.equal(dueEraseBtn?.props.disabled, true);
+      assert.equal(bulkEraseBtn?.props.disabled, true);
+    } finally {
+      candidateCommands.purge(fixture.session);
+      restoreRect();
+      view.unmount();
+    }
   }
 });

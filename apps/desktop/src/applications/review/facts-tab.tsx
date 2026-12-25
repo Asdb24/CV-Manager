@@ -181,7 +181,9 @@ export function FactsTab({
 
   const open = facts.unreviewed;
   const reviewed = list.facts.length - open.length;
-  const kinds = Array.from(new Set(list.facts.map((f) => f.assertion.kind)));
+  const kinds: string[] = Array.from(
+    new Set(list.facts.map((f) => f.assertion.kind)),
+  );
   const activeKind =
     kind === ALL_KINDS || kinds.includes(kind) ? kind : ALL_KINDS;
   const shown = list.facts.filter(
