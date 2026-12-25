@@ -16,6 +16,14 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import type { CompanyOwner, CompanyPage } from "@cv/api-client/company";
+import type { DeleteTarget } from "../deletion/run";
+import { pageState } from "../selection/selection";
+import {
+  SelectionBar,
+  SelectPageCheckbox,
+  SelectRowCheckbox,
+} from "../selection/selection-bar";
+import type { ListSelection } from "../selection/use-selection";
 
 export type CompanyListQuery = {
   q: string;
@@ -35,6 +43,7 @@ export function CompanyListView({
   owners,
   canWrite,
   onSelect,
+  selecting,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
@@ -46,9 +55,18 @@ export function CompanyListView({
   owners: CompanyOwner[];
   canWrite: boolean;
   onSelect: (id: string | null) => void;
+  selecting?:
+    | {
+        list: ListSelection;
+        disabled: boolean;
+        onDelete: (targets: readonly DeleteTarget[]) => void;
+      }
+    | undefined;
 }) {
   const searchInputId = useId();
   const archivedCheckboxId = useId();
+  const pageTargets: DeleteTarget[] =
+    page?.items.map((item) => ({ id: item.id, label: item.name })) ?? [];
 
   return (
     <Card>
@@ -102,6 +120,21 @@ export function CompanyListView({
             </span>
           </label>
         </form>
+        {selecting && (
+          <SelectionBar
+            list={selecting.list}
+            noun="công ty"
+            pageSelected={
+              pageTargets.length > 0 &&
+              pageState(selecting.list.selection, pageTargets) === true
+            }
+            hasMorePages={
+              (page?.next_after ?? null) !== null || query.after !== null
+            }
+            disabled={selecting.disabled}
+            onDelete={selecting.onDelete}
+          />
+        )}
         {page &&
           (page.items.length ? (
             <Table
@@ -110,6 +143,14 @@ export function CompanyListView({
             >
               <TableHeader>
                 <TableRow>
+                  {selecting && (
+                    <TableHead className="w-12">
+                      <SelectPageCheckbox
+                        items={pageTargets}
+                        list={selecting.list}
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>Công ty</TableHead>
                   <TableHead>Liên hệ</TableHead>
                   <TableHead>Phụ trách</TableHead>
@@ -119,6 +160,14 @@ export function CompanyListView({
               <TableBody>
                 {page.items.map((item) => (
                   <TableRow key={item.id}>
+                    {selecting && (
+                      <TableCell className="w-12">
+                        <SelectRowCheckbox
+                          item={{ id: item.id, label: item.name }}
+                          list={selecting.list}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="min-w-[220px]">
                       <div className="flex items-center gap-2.5">
                         <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius)] bg-accent text-accent-foreground">

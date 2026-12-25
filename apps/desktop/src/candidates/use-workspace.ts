@@ -495,22 +495,28 @@ export function useCandidateWorkspace({
     onSelect(id);
   }
 
-  function erased(candidateId: string) {
+  function erased(ids: readonly string[]) {
+    if (ids.length === 0) return;
     setErasures((value) => value + 1);
-    if (selectedId === candidateId) {
+    if (selectedId !== null && ids.includes(selectedId)) {
       view.current += 1;
       clearVisible();
       setEditor(null);
       setDraft(candidateDraft(null));
       setSuccess("");
       successTarget.current = null;
-      setErasedId(candidateId);
+      setErasedId(selectedId);
       setQuery((previous) =>
         previous.after === null ? previous : { ...previous, after: null },
       );
       return;
     }
     setQuery((previous) => ({ ...previous, after: null }));
+  }
+
+  function refreshAfterKept() {
+    setErasures((value) => value + 1);
+    void load();
   }
 
   function open(kind: CandidateCommand["kind"]) {
@@ -652,6 +658,7 @@ export function useCandidateWorkspace({
     loadAccess,
     select,
     erased,
+    refreshAfterKept,
     open,
     submit,
     resume,
