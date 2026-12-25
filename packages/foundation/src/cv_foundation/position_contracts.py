@@ -135,6 +135,7 @@ class PositionRecord(ClosedModel):
 
 class PositionListRecord(PositionRecord):
     company_name: str
+    company_archived_at: datetime | None
 
 
 class JDRecord(ClosedModel):

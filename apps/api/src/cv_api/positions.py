@@ -46,7 +46,8 @@ from cv_api.errors import (
 from cv_api.like import like_pattern
 
 # Without a company: every company's positions, searchable by company name too.
-POSITIONS_PAGE_SQL = """SELECT cv.position_record_json(p), c.name
+POSITIONS_PAGE_SQL = """SELECT cv.position_record_json(p),
+ jsonb_build_object('company_name',c.name,'company_archived_at',c.removed_at)
  FROM cv.position p
  JOIN cv.company c ON (c.tenant_id,c.id)=(p.tenant_id,p.company_id)
  WHERE p.tenant_id=%(tenant)s
@@ -212,7 +213,7 @@ class Positions:
         company: UUID | None,
         query: PositionQuery,
         limit: int,
-    ) -> list[tuple[dict[str, Any], str]]:
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         pattern: str | None = None
         if query.q is not None and query.q != "":
             normalized = tx.execute("SELECT cv.company_comparison_v1(%s)", (query.q,)).fetchone()
@@ -220,7 +221,7 @@ class Positions:
                 raise PositionError("POSITION_INPUT_INVALID", 422, "Từ khóa không hợp lệ.", "q")
             pattern = like_pattern(str(normalized[0]))
         return [
-            (row[0], str(row[1]))
+            (row[0], row[1])
             for row in tx.execute(
                 POSITIONS_PAGE_SQL,
                 {
@@ -255,8 +256,8 @@ class Positions:
         limit = self._validate_query(query)
         with self.transaction(proof) as (tx, tenant):
             rows = [
-                PositionListRecord.model_validate({**record, "company_name": company_name})
-                for record, company_name in self._query_rows(tx, tenant, None, query, limit)
+                PositionListRecord.model_validate({**record, **company})
+                for record, company in self._query_rows(tx, tenant, None, query, limit)
             ]
             items = rows[:limit]
             result = PositionListPage(

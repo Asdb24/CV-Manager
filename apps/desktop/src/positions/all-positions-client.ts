@@ -1,18 +1,11 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { positionRecord } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { readyForApplications } from "./readiness";
+import { readyForApplications, type PositionStanding } from "./readiness";
 import { read } from "./workspace-store";
 
-export type AllPositionRecord = components["schemas"]["PositionListRecord"] & {
-  company_archived_at?: string | null | undefined;
-};
-export type AllPositionsPage = Omit<
-  components["schemas"]["PositionListPage"],
-  "items"
-> & {
-  items: AllPositionRecord[];
-};
+export type AllPositionRecord = components["schemas"]["PositionListRecord"];
+export type AllPositionsPage = components["schemas"]["PositionListPage"];
 
 export const NO_READY_POSITION_MESSAGE = "Chưa có vị trí nào nhận được CV.";
 export const OPEN_POSITIONS_LABEL = "Mở vị trí tuyển dụng";
@@ -32,21 +25,17 @@ export function allPositionRecord(
   };
 }
 
-export function isPositionReadyForIntake(
-  position: Pick<AllPositionRecord, "archived_at" | "readiness"> & {
-    company_archived_at?: string | null | undefined;
-  },
-): boolean {
+export function isPositionReadyForIntake(position: PositionStanding): boolean {
   return (
     position.archived_at === null &&
-    position.company_archived_at == null &&
+    !position.company_archived_at &&
     readyForApplications(position)
   );
 }
 
 /** Preselects only when the full list fits on one page and has a single ready position. */
 export function singleReadyPosition<
-  T extends Pick<AllPositionRecord, "id" | "archived_at" | "readiness">,
+  T extends PositionStanding & Pick<AllPositionRecord, "id">,
 >(items: readonly T[], nextAfter: string | null): T | null {
   if (nextAfter !== null) return null;
   const ready = items.filter(isPositionReadyForIntake);

@@ -37,12 +37,14 @@ export function ApplicationsWorkspace({
   access,
   blocked,
   onOpenCandidate,
+  onOpenPositions,
 }: {
   session: MemorySessionState;
   candidate: Candidate;
   access: StaffAccess;
   blocked: boolean;
   onOpenCandidate: (id: string) => void;
+  onOpenPositions: () => void;
 }) {
   const authority = staffAuthorityKey(session);
   const canRead =
@@ -488,6 +490,7 @@ export function ApplicationsWorkspace({
           onRestoreFocus={() => {
             heading.current?.focus();
           }}
+          onOpenPositions={onOpenPositions}
           onSubmit={(positionId) => {
             begin({ kind: "create", positionId });
           }}

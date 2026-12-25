@@ -55,16 +55,21 @@ export function readyForApplications(
   return positionNextStep(position.readiness) === null;
 }
 
+/** What decides whether a position takes CVs. Lists across companies also say whether the
+ * company is archived; a position read under one company leaves that to the company itself. */
+export type PositionStanding = Pick<Position, "archived_at" | "readiness"> & {
+  company_archived_at?: string | null;
+};
+
 /** Single status badge shared by position headers, position lists, and company position lists. */
-export function positionStatusBadge(
-  position: Pick<Position, "archived_at" | "readiness"> & {
-    company_archived_at?: string | null | undefined;
-  },
-): { label: string; variant: "secondary" | "success" | "warning" } {
+export function positionStatusBadge(position: PositionStanding): {
+  label: string;
+  variant: "secondary" | "success" | "warning";
+} {
   if (position.archived_at !== null) {
     return { label: "Đã lưu trữ", variant: "secondary" };
   }
-  if (position.company_archived_at != null) {
+  if (position.company_archived_at) {
     return { label: "Công ty đã lưu trữ", variant: "secondary" };
   }
   if (positionReadinessReason(position.readiness) === null) {

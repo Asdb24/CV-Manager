@@ -285,7 +285,7 @@ export function IntakePositionDialog({
                     ? null
                     : item.archived_at !== null
                       ? "Vị trí đã lưu trữ nên không nhận CV."
-                      : item.company_archived_at != null
+                      : item.company_archived_at !== null
                         ? "Công ty đã lưu trữ nên không nhận CV."
                         : positionReadinessReason(item.readiness);
                   const reasonId =

@@ -8172,6 +8172,18 @@
             ],
             "title": "Archived At"
           },
+          "company_archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Archived At"
+          },
           "company_id": {
             "format": "uuid",
             "title": "Company Id",
@@ -8218,7 +8230,8 @@
           "archived_at",
           "current_jd_id",
           "readiness",
-          "company_name"
+          "company_name",
+          "company_archived_at"
         ],
         "title": "PositionListRecord",
         "type": "object"

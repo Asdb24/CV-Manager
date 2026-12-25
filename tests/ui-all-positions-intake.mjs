@@ -109,6 +109,7 @@ function samplePosition(overrides = {}) {
     id: "pos-1",
     company_id: "comp-1",
     company_name: "Công ty Phương Đông",
+    company_archived_at: null,
     title: "Kỹ sư Backend",
     revision: 2,
     archived_at: null,
@@ -1994,6 +1995,7 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
   {
     const { session } = makeSessionAndAccess(["company.read", "position.read"]);
     let closed = false;
+    let opened = 0;
     const repository = {
       companies: async () => companiesPage([], null),
       positions: async () => positionsPage([], null),
@@ -2010,6 +2012,9 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
       onRetry: noop,
       onSubmit: noop,
       onRestoreFocus: noop,
+      onOpenPositions: () => {
+        opened += 1;
+      },
     });
     try {
       await view.waitFor(() =>
@@ -2031,7 +2036,7 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
       assert.ok(openPositionsBtn);
       openPositionsBtn.props.onClick();
       assert.equal(closed, true);
-      assert.equal(globalThis.window.location.hash, "#positions");
+      assert.equal(opened, 1);
     } finally {
       view.unmount();
       session.clear();

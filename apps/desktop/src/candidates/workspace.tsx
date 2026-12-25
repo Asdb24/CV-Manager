@@ -281,6 +281,7 @@ export function CandidateWorkspace({
                   access={roleAccess}
                   blocked={blocked}
                   onOpenCandidate={select}
+                  onOpenPositions={onOpenPositions}
                 />
               }
               erasure={

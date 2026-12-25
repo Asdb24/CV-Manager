@@ -880,8 +880,16 @@ def test_list_all_positions_across_companies_search_pagination_and_archive(
     beta_detail = w.client.get(
         prefix(beta["id"]) + "/" + p_beta_1["id"], headers=a.headers()
     ).json()
-    assert by_id[p_alpha_1["id"]] == {**alpha_detail, "company_name": alpha["name"]}
-    assert by_id[p_beta_1["id"]] == {**beta_detail, "company_name": beta["name"]}
+    assert by_id[p_alpha_1["id"]] == {
+        **alpha_detail,
+        "company_name": alpha["name"],
+        "company_archived_at": None,
+    }
+    assert by_id[p_beta_1["id"]] == {
+        **beta_detail,
+        "company_name": beta["name"],
+        "company_archived_at": None,
+    }
     assert str(foreign_p) not in by_id
 
     # Archived positions and archived companies appear only with include_archived=true.
@@ -897,6 +905,10 @@ def test_list_all_positions_across_companies_search_pagination_and_archive(
     by_id_all = {x["id"]: x for x in all_items}
     assert by_id_all[p_gamma["id"]]["company_name"] == gamma["name"]
     assert by_id_all[p_delta["id"]]["company_name"] == delta["name"]
+    # An active position of an archived company says so; the company takes no CVs.
+    assert by_id_all[p_delta["id"]]["archived_at"] is None
+    assert by_id_all[p_delta["id"]]["company_archived_at"] is not None
+    assert by_id_all[p_alpha_2["id"]]["company_archived_at"] is None
     assert str(foreign_p) not in by_id_all
 
     # Search matches company name or title, case-insensitively with literal wildcards.

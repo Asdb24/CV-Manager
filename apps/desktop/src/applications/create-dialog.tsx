@@ -38,7 +38,7 @@ export function CreateApplicationDialog({
   onRetry: () => void;
   onSubmit: (positionId: string) => void;
   onRestoreFocus: () => void;
-  onOpenPositions?: (() => void) | undefined;
+  onOpenPositions: () => void;
 }) {
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
     null,
@@ -105,8 +105,7 @@ export function CreateApplicationDialog({
               if (pending) return;
               leavingRef.current = true;
               onClose();
-              if (onOpenPositions) onOpenPositions();
-              else window.location.hash = "positions";
+              onOpenPositions();
             }}
             hideReadError={Boolean(error)}
           />

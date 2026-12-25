@@ -4526,6 +4526,8 @@ export interface components {
         PositionListRecord: {
             /** Archived At */
             archived_at: string | null;
+            /** Company Archived At */
+            company_archived_at: string | null;
             /**
              * Company Id
              * Format: uuid
