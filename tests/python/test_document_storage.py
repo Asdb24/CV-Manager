@@ -850,3 +850,19 @@ def test_keys_lists_staged_and_published_entries_under_the_lock(disk: Fixture) -
             process.kill()
         readers.shutdown(wait=True)
         process.communicate(timeout=10)
+
+
+def test_staged_keys_lists_only_staging_entries_under_the_lock(disk: Fixture) -> None:
+    assert disk.store.staged_keys() == frozenset()
+    staged, published, partial = uuid4(), uuid4(), uuid4()
+    disk.stage_payload(staged)
+    disk.stage_payload(published)
+    disk.store.publish(published, _SIZE, _DIGEST)
+    (disk.stage / f"{partial.hex}.part").write_bytes(b"cut")
+    # Names that are not a key and entries only in objects are excluded.
+    (disk.stage / "notes.txt").write_bytes(b"x")
+    (disk.stage / ("A" * 32)).write_bytes(b"x")
+    (disk.stage / f"{uuid4().hex}.tmp").write_bytes(b"x")
+    (disk.objects / "notes.txt").write_bytes(b"x")
+    assert disk.store.staged_keys() == frozenset({staged, partial})
+    assert published not in disk.store.staged_keys()

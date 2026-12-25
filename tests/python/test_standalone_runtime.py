@@ -8,10 +8,21 @@ import os
 import queue
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
-from cv_api.standalone import ansi, cli, cluster, ports, recovery, runtime, secrets, supervisor
+from cv_api.standalone import (
+    ansi,
+    cli,
+    cluster,
+    ports,
+    recovery,
+    runtime,
+    secrets,
+    startup,
+    supervisor,
+)
 from cv_api.standalone.ansi import ansi_safe
 from cv_api.standalone.errors import StandaloneError
 from cv_api.standalone.layout import Layout
@@ -411,6 +422,11 @@ def _prepare_recovery_cluster(layout: Layout) -> None:
     secrets.establish(layout.secrets, cluster_exists=False)
 
 
+def _write_pid(layout: Layout, port: int, status: str) -> None:
+    lines = ["4242", "C:/pg", "1790000000", str(port), "", "127.0.0.1", "5432001 0", status]
+    (layout.cluster / "postmaster.pid").write_bytes(("\n".join(lines) + "\n").encode("mbcs"))
+
+
 def test_recover_stops_cluster_it_started_when_secrets_are_readable(
     layout: Layout, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -448,6 +464,7 @@ def test_recover_leaves_already_running_cluster_up_when_secrets_are_readable(
     layout: Layout, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _prepare_recovery_cluster(layout)
+    _write_pid(layout, 21432, "ready")
     events: list[str] = []
 
     def fake_running_port(_layout: Layout) -> int | None:
@@ -503,3 +520,63 @@ def test_recover_stops_cluster_it_started_when_login_verification_fails(
     with pytest.raises(StandaloneError, match="^CLUSTER_CONNECTION_FAILED$"):
         recovery.recover(layout)
     assert events == ["start_patiently", "verify_logins", "stop"]
+
+
+def test_start_if_stopped_and_cluster_up_wait_until_starting_cluster_is_ready(
+    layout: Layout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _prepare_recovery_cluster(layout)
+    _write_pid(layout, 21432, "starting")
+    running = subprocess.CompletedProcess[bytes]([], cluster.RUNNING)
+    monkeypatch.setattr(Layout, "tool", lambda self, name: self.payload / name)
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: running)
+
+    def fail_start(_layout: Layout, _port: int, *_args: object, **_kwargs: object) -> None:
+        raise AssertionError("must wait for the running cluster instead of starting another")
+
+    monkeypatch.setattr(cluster, "start", fail_start)
+    monkeypatch.setattr(cluster, "start_patiently", fail_start)
+
+    sleeps: list[float] = []
+
+    def flip_ready(delay: float) -> None:
+        sleeps.append(delay)
+        if len(sleeps) == 2:
+            _write_pid(layout, 21432, "ready")
+
+    monkeypatch.setattr(time, "sleep", flip_ready)
+    monkeypatch.setattr(cluster, "RECOVERY_SECONDS", 10.0)
+    monkeypatch.setattr(cluster, "START_SECONDS", 10.0)
+
+    assert recovery._start_if_stopped(layout) == (21432, False)
+    assert len(sleeps) == 2
+
+    sleeps.clear()
+    _write_pid(layout, 21432, "starting")
+    up_port, _owner = startup.cluster_up(layout)
+    assert up_port == 21432
+    assert len(sleeps) == 2
+
+    # Timeout while still replaying raises CLUSTER_START_FAILED without sleeping past the limit.
+    _write_pid(layout, 21432, "starting")
+    clock = [0.0]
+    waited: list[float] = []
+
+    def advance(delay: float) -> None:
+        waited.append(delay)
+        clock[0] += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(time, "sleep", advance)
+    with pytest.raises(StandaloneError, match="^CLUSTER_START_FAILED$"):
+        cluster.wait_ready(layout, 3.0)
+    assert waited == [2.0, 1.0]
+
+    # If the replaying server exits before becoming ready, wait_ready fails immediately.
+    stopped = subprocess.CompletedProcess[bytes]([], 3)
+    checks = iter([running, stopped])
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: next(checks))
+    waited.clear()
+    with pytest.raises(StandaloneError, match="^CLUSTER_START_FAILED$"):
+        cluster.wait_ready(layout, 10.0)
+    assert waited == [2.0]

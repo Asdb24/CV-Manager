@@ -366,6 +366,10 @@ def finish(layout: Layout, port: int, owner: OwnerPasswords, store: LocalFileSto
             with cluster.connect(port, cluster.SUPERUSER, owner.cluster_admin) as connection:
                 connection.execute(QUARANTINE, (key,))
 
+        # Clear leftover uploads from staging before publishing so staging capacity cannot
+        # trap a confirmed restore in RESTORE_UNFINISHED.
+        for key in store.staged_keys():
+            store.cleanup_stage(key)
         _publish(layout, store, required, state, quarantine)
         # Whatever the restored data does not name: uploads made after the backup and the
         # files of every erased person.
@@ -470,6 +474,14 @@ def _supplies(state: State, key: UUID) -> bool:
         raise OSError("backup manifest not readable") from None
 
 
+def _probe_final(store: LocalFileStorage, document: backup.Document) -> FileProbe:
+    """Check whether `document` is already whole in the live store, waiting out transient
+    STORAGE_BUSY locks through the shared backup retry helper."""
+    return backup.retry_when_busy(
+        lambda: store.probe_final(document.key, document.bytes, document.sha256)
+    )
+
+
 def _publish(
     layout: Layout,
     store: LocalFileStorage,
@@ -486,9 +498,11 @@ def _publish(
     for document in required:
         key, size, sha256 = document.key, document.bytes, document.sha256
         try:
-            if store.probe_final(key, size, sha256) == FileProbe.VALID:
+            if _probe_final(store, document) == FileProbe.VALID:
                 continue
-        except StorageError:
+        except StorageError as error:
+            if error.code != "STORAGE_INTEGRITY_FAILED":
+                raise
             store.cleanup_object(key)
         path = folder / key.hex
         if not _whole(path, size, sha256):
@@ -770,13 +784,17 @@ def _recover_earlier(layout: Layout) -> None:
 
 
 def _starts(layout: Layout) -> bool:
-    """Whether the cluster's server runs or can be started; no password is needed for that.
-    A server still replaying its log is waited for. False only for a code of DAMAGE: another
-    PostgreSQL version or no free port is a refusal, as with readable secrets."""
+    """Whether the cluster's server runs and is ready, or can be started; no password is
+    needed for that. A server still replaying its log is waited for. False only for a code
+    of DAMAGE: another PostgreSQL version or no free port is a refusal, as with readable
+    secrets."""
     try:
         cluster.require_supported(layout)
-        if cluster.running_port(layout) is None:
-            cluster.start_patiently(layout, ports.choose(startup.read_ports(layout).postgres))
+        cluster.ensure_ready(
+            layout,
+            lambda: ports.choose(startup.read_ports(layout).postgres),
+            patient=True,
+        )
     except StandaloneError as error:
         if error.code in DAMAGE:
             note(layout, event="damaged", code=error.code)
@@ -845,13 +863,16 @@ def _store(layout: Layout, port: int) -> LocalFileStorage:
 
 def _check_installation(work: _Run, store: LocalFileStorage) -> None:
     """In place only: the same installation id, the same document store, and no agency this
-    installation does not have."""
+    installation does not have (including agencies already recorded in its privacy fence)."""
     source = work.source
     with cluster.connect(work.port, cluster.SUPERUSER, work.owner.cluster_admin) as connection:
         row = connection.execute("SELECT instance_id FROM cv.auth_installation").fetchone()
         tenants = {
             UUID(str(tenant)) for (tenant,) in connection.execute("SELECT id FROM cv.agency")
         }
+        if journal.fenced(connection):
+            fence_rows = connection.execute("SELECT DISTINCT tenant_id FROM cv.privacy_fence")
+            tenants.update(UUID(str(tenant)) for (tenant,) in fence_rows)
     other = (
         row is None
         or UUID(str(row[0])) != source.instance_id
@@ -867,7 +888,7 @@ def _check_room(work: _Run, store: LocalFileStorage) -> None:
     missing = 0
     for document in source.documents.values():
         try:
-            valid = store.probe_final(document.key, document.bytes, document.sha256)
+            valid = _probe_final(store, document)
         except StorageError:
             valid = FileProbe.MISSING
         if valid != FileProbe.VALID:
@@ -1195,11 +1216,12 @@ def _gather(
             report("documents", done, len(required))
             continue
         try:
-            if store.probe_final(document.key, document.bytes, document.sha256) == FileProbe.VALID:
+            if _probe_final(store, document) == FileProbe.VALID:
                 report("documents", done, len(required))
                 continue
-        except StorageError:
-            pass
+        except StorageError as error:
+            if error.code != "STORAGE_INTEGRITY_FAILED":
+                raise
         listed = source.documents.get(document.key)
         if reason is not None or listed is None or source.documents_folder is None:
             # Erased or cleaned after the snapshot, yet the restored data still needs it.
