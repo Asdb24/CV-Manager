@@ -162,9 +162,12 @@ BEGIN
  ),
  company_counts AS (
   SELECT c.id,c.name,c.revision,
-   (SELECT count(*)::integer FROM spot s WHERE s.company_id=c.id) AS positions,
-   (SELECT count(*)::integer FROM app x WHERE x.company_id=c.id) AS applications
+   coalesce(s.total,0) AS positions,coalesce(x.total,0) AS applications
   FROM picked c
+  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM spot GROUP BY company_id) s
+   ON s.company_id=c.id
+  LEFT JOIN (SELECT company_id,count(*)::integer AS total FROM app GROUP BY company_id) x
+   ON x.company_id=c.id
  ),
  leaving_ids AS (
   SELECT x.candidate_id

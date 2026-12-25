@@ -728,6 +728,34 @@ def test_http_preview_limits(recruitment: Recruitment) -> None:
     assert general.status_code == 413 and general.json()["code"] == "REQUEST_LIMIT"
 
 
+def test_preview_counts_thousands_of_companies_within_the_time_limit(
+    recruitment: Recruitment,
+) -> None:
+    """The counts are read once for the whole selection, not once per company."""
+    r = recruitment
+    companies = 5_000
+    with r.workspace.connect() as db:
+        ids = [
+            str(row[0])
+            for row in db.execute(
+                "INSERT INTO cv.company(tenant_id,id,name,revision) "
+                "SELECT %s,gen_random_uuid(),'Công ty ' || n || ' (hư cấu)',1 "
+                "FROM generate_series(1,%s) n RETURNING id",
+                (r.admin.tenant, companies),
+            ).fetchall()
+        ]
+        db.execute(
+            "INSERT INTO cv.position(tenant_id,id,company_id,title,revision) "
+            "SELECT %s,gen_random_uuid(),c.id,'Vị trí ' || n || ' (hư cấu)',1 "
+            "FROM unnest(%s::uuid[]) c(id) CROSS JOIN generate_series(1,8) n WHERE c.id<>%s",
+            (r.admin.tenant, ids, ids[0]),
+        )
+    preview = checked(preview_request(r, ids))
+    counts = {c["id"]: (c["positions"], c["applications"]) for c in preview["companies"]}
+    assert counts == {one: (0 if one == ids[0] else 8, 0) for one in ids}
+    assert preview["totals"]["positions"] == 8 * (companies - 1)
+
+
 def test_recruiter_is_denied(recruitment: Recruitment) -> None:
     r = recruitment
     company_a = str(r.position["company_id"])
