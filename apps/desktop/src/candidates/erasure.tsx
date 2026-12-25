@@ -4,12 +4,12 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import type { DeleteTarget } from "../deletion/run";
+import { DELETE_FAILED, type DeleteTarget } from "../deletion/run";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
-  ERASURE_FAILED,
   ErasureRequestError,
+  candidateTarget,
   dueStatusText,
   listErasureDue,
   shortCandidateId,
@@ -45,11 +45,13 @@ export function EraseCandidate({
         variant="destructive"
         disabled={disabled}
         onClick={() => {
-          onDelete({
-            id: candidateId,
-            label: name ?? shortCandidateId(candidateId),
-            revision: expectedRevision,
-          });
+          onDelete(
+            candidateTarget({
+              id: candidateId,
+              display_name: name,
+              revision: expectedRevision,
+            }),
+          );
         }}
       >
         <IconTrash className="size-4" aria-hidden="true" />
@@ -240,7 +242,7 @@ export function ErasureDuePanel({
             message:
               error instanceof ErasureRequestError
                 ? error.message
-                : ERASURE_FAILED,
+                : DELETE_FAILED,
           });
       },
     );

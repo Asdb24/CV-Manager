@@ -51,6 +51,7 @@ import {
   useSupportUnread,
 } from "./support/unread-poller";
 import { staffRoleLabel } from "./format";
+import { focusScreenHeading } from "./focus";
 import { developmentProfile } from "./refresh";
 import { clientConfiguration } from "./client-configuration";
 import { buildNavGroups } from "./nav-groups";
@@ -132,9 +133,7 @@ function candidateHash(id: string | null) {
 }
 /** After the next paint, when the new screen's heading is there. */
 function focusHeading() {
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>("main h1")?.focus(),
-  );
+  requestAnimationFrame(focusScreenHeading);
 }
 function ActiveShell() {
   useSyncExternalStore(access.subscribe, access.snapshot);
