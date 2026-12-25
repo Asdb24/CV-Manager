@@ -21,6 +21,7 @@ import {
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import { FoldButton } from "../fold-button";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import { assistantStatus, type AssistantTurn } from "./assistant-status";
 import { qualityErrors } from "./quality";
@@ -29,6 +30,8 @@ const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
 // longer requirement against its own setting.
 export const REQUIREMENT_MAX = 1500;
+export const DEFAULT_AI_REQUIREMENT =
+  "Soạn bộ tiêu chí theo mô tả công việc.";
 
 // Why the assistant cannot run now (the `reason` of RUBRIC_ASSIST_UNAVAILABLE).
 const REASONS: Record<string, string> = {
@@ -160,21 +163,28 @@ export function RubricAssistant({
   onUnavailable?: (() => void) | undefined;
 }) {
   const idPrefix = useId();
+  const sourcesPanelId = `${idPrefix}-assistant-sources`;
   // Once a conversation starts, keep its first JD until staff start a new one.
   const [conversationJdId, setConversationJdId] = useState<string | null>(null);
   const jdId = conversationJdId ?? defaultJdId;
+  const onApplyRef = useRef(onApply);
+  onApplyRef.current = onApply;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
-  // Every approved source until staff say otherwise, also one approved after this opened.
+  const autoAppliedRef = useRef(new Set<string>());
+  // Every approved source is sent by default; when two or more exist, staff can
+  // narrow them inside "Nâng cao".
+  const approvedSources = sources.filter(
+    (source) => source.status === "approved",
+  );
   const [pickedSources, setPickedSources] = useState<Record<string, boolean>>(
     {},
   );
-  const sourceIds = sources
-    .filter(
-      (source) => pickedSources[source.id] ?? source.status === "approved",
-    )
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const sourceIds = approvedSources
+    .filter((source) => pickedSources[source.id] ?? true)
     .map((source) => source.id);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(DEFAULT_AI_REQUIREMENT);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sending, setSending] = useState(false);
   // The turn just sent takes focus: the send button and the text box are disabled while the
@@ -233,6 +243,17 @@ export function RubricAssistant({
               turn.draftId === draftId ? { ...turn, state } : turn,
             ),
           );
+          if (
+            state.state === "completed" &&
+            state.result &&
+            !autoAppliedRef.current.has(draftId)
+          ) {
+            autoAppliedRef.current.add(draftId);
+            onApplyRef.current(
+              structuredClone(state.result.definition),
+              state.result,
+            );
+          }
           if (
             state.state === "failed" &&
             state.error_code === "RUBRIC_ASSIST_UNAVAILABLE"
@@ -380,47 +401,64 @@ export function RubricAssistant({
             )}
           </div>
 
-          <fieldset
-            disabled={disabled}
-            className="grid min-w-0 gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3"
-          >
-            <legend className="px-1 text-xs font-semibold text-foreground">
-              Nguồn gắn cho các tiêu chí của bản nháp
-            </legend>
-            {sources.length === 0 ? (
-              <p className="m-0 text-sm text-muted-foreground">
-                Vị trí chưa có nguồn; thêm nguồn trước khi duyệt bộ tiêu chí.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-3">
-                {sources.map((source) => {
-                  const boxId = `${idPrefix}-src-${source.id}`;
-                  return (
-                    <div key={source.id} className="flex items-center gap-2.5">
-                      <Checkbox
-                        id={boxId}
-                        disabled={disabled}
-                        checked={sourceIds.includes(source.id)}
-                        onCheckedChange={(checked) => {
-                          setPickedSources((old) => ({
-                            ...old,
-                            [source.id]: checked === true,
-                          }));
-                        }}
-                      />
-                      <Label
-                        htmlFor={boxId}
-                        className="cursor-pointer font-medium"
-                      >
-                        {source.title} (bản {String(source.version)}
-                        {source.status === "approved" ? "" : ", nháp"})
-                      </Label>
-                    </div>
-                  );
-                })}
+          {approvedSources.length >= 2 && (
+            <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20">
+              <FoldButton
+                open={sourcesOpen}
+                onToggle={() => {
+                  setSourcesOpen((was) => !was);
+                }}
+                controls={sourcesPanelId}
+                data-fold="assistant-sources"
+                className="w-full px-3 py-2"
+              >
+                <span>Nâng cao</span>
+              </FoldButton>
+              <div
+                id={sourcesPanelId}
+                hidden={!sourcesOpen}
+                className="border-t border-border p-3"
+              >
+                <fieldset
+                  disabled={disabled}
+                  className="m-0 grid min-w-0 gap-2 border-0 p-0"
+                >
+                  <legend className="mb-1 text-xs font-semibold text-foreground">
+                    Nguồn gắn cho các tiêu chí của bản nháp
+                  </legend>
+                  <div className="flex flex-wrap gap-3">
+                    {approvedSources.map((source) => {
+                      const boxId = `${idPrefix}-src-${source.id}`;
+                      return (
+                        <div
+                          key={source.id}
+                          className="flex items-center gap-2.5"
+                        >
+                          <Checkbox
+                            id={boxId}
+                            disabled={disabled}
+                            checked={sourceIds.includes(source.id)}
+                            onCheckedChange={(checked) => {
+                              setPickedSources((old) => ({
+                                ...old,
+                                [source.id]: checked === true,
+                              }));
+                            }}
+                          />
+                          <Label
+                            htmlFor={boxId}
+                            className="cursor-pointer font-medium"
+                          >
+                            {source.title} (bản {String(source.version)})
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               </div>
-            )}
-          </fieldset>
+            </div>
+          )}
 
           {/* One status line that stays in the page says each step once and then what the draft
               holds; the notices in the turns below are not live, so nothing is said twice. */}
@@ -533,7 +571,7 @@ export function RubricAssistant({
               }}
             >
               <IconSend className="size-4" aria-hidden="true" />
-              {previous ? "Gửi yêu cầu chỉnh" : "Gửi cho AI soạn"}
+              {previous ? "Gửi yêu cầu chỉnh" : "Để AI soạn"}
             </Button>
             <Button
               type="button"
@@ -541,7 +579,7 @@ export function RubricAssistant({
               disabled={waiting || sending || turns.length === 0}
               onClick={() => {
                 setTurns([]);
-                setText("");
+                setText(DEFAULT_AI_REQUIREMENT);
                 setConversationJdId(null);
                 // This button is disabled once the conversation is empty: the next step is typing.
                 requirementBox.current?.focus();

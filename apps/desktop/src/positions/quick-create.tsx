@@ -6,6 +6,7 @@ import { useQuickPositionDialog } from "./use-quick-position";
 
 export { QuickPositionFormContent } from "./quick-create-form";
 export type {
+  QuickPositionCompanyOption,
   QuickPositionCreated,
   QuickPositionDialogProps,
   QuickPositionDraft,
@@ -13,6 +14,7 @@ export type {
   QuickPositionFormContentProps,
   QuickPositionProgress,
   QuickPositionProgressStore,
+  QuickPositionSourceFailure,
 } from "./quick-create-types";
 
 function QuickPositionDialogPanel(
@@ -22,6 +24,8 @@ function QuickPositionDialogPanel(
     titleId,
     descriptionId,
     contentRef,
+    companyListOpenRef,
+    closeCompanyList,
     handleRequestClose,
     restoreFocusOnClose,
     formProps,
@@ -43,6 +47,10 @@ function QuickPositionDialogPanel(
         className="w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
         onEscapeKeyDown={(event) => {
           event.preventDefault();
+          if (companyListOpenRef.current) {
+            closeCompanyList();
+            return;
+          }
           handleRequestClose();
         }}
         onInteractOutside={(event) => {
@@ -64,6 +72,7 @@ export function QuickPositionDialog({
   session,
   permissions,
   defaultCompanyId = null,
+  defaultCompany = null,
   constraints = null,
   checkpoint,
   onCheckpointChange,
@@ -84,6 +93,7 @@ export function QuickPositionDialog({
       session={session}
       permissions={permissions}
       defaultCompanyId={defaultCompanyId}
+      defaultCompany={defaultCompany}
       constraints={constraints}
       checkpoint={checkpoint}
       onCheckpointChange={onCheckpointChange}

@@ -13,9 +13,11 @@ import {
   type RubricWrite,
   type SourceWrite,
 } from "@cv/api-client/position";
+import { withCriterionKeys } from "./criterion-key";
 import { decimalInput } from "./exact-decimal";
 import {
   read,
+  type Pending,
   type SourceDraft,
   type TransportResult,
 } from "./workspace-store";
@@ -160,6 +162,45 @@ export async function fetchMoreRubricHistory(
     items: result.items.map(rubricRecord),
     next_after_version: result.next_after_version,
   };
+}
+
+export type PositionHistoryPageResult =
+  | { kind: "jd"; items: JD[]; next: number | null }
+  | { kind: "source"; items: JobSource[]; next: number | null }
+  | { kind: "rubric"; items: Rubric[]; next: number | null };
+
+export async function fetchMorePositionHistory(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string,
+  kind: "jd" | "source" | "rubric",
+  after: { jd: number | null; source: number | null; rubric: number | null },
+): Promise<PositionHistoryPageResult> {
+  if (kind === "jd") {
+    const res = await fetchMoreJdHistory(
+      session,
+      companyId,
+      positionId,
+      after.jd,
+    );
+    return { kind, items: res.items, next: res.next_after_version };
+  }
+  if (kind === "source") {
+    const res = await fetchMoreSourceHistory(
+      session,
+      companyId,
+      positionId,
+      after.source,
+    );
+    return { kind, items: res.items, next: res.next_after_version };
+  }
+  const res = await fetchMoreRubricHistory(
+    session,
+    companyId,
+    positionId,
+    after.rubric,
+  );
+  return { kind, items: res.items, next: res.next_after_version };
 }
 
 export function renamePositionCommand(
@@ -359,5 +400,149 @@ export function saveRubricCommand(
       positionRevision: saved.position_revision,
       rubric: saved.rubric,
     };
+  };
+}
+
+export function buildPositionSubmitActions({
+  session,
+  companyId,
+  position,
+  rubrics,
+  draft,
+  hasPendingCommand,
+  send,
+  setJdAsked,
+  setMessage,
+}: {
+  session: MemorySessionState;
+  companyId: string;
+  position: Position | null;
+  rubrics: Rubric[];
+  draft: {
+    title: string;
+    jdContent: string;
+    jdSource: string;
+    referenceDate: string;
+    sourceDraft: SourceDraft;
+    sourceBase: string | null;
+    definition: Definition;
+    definitionBase: string | null;
+    reviewed: string[];
+    rubricEditor: boolean;
+    setDefinition: (next: Definition) => void;
+    setDefinitionBase: (id: string | null) => void;
+    setReviewed: (next: string[]) => void;
+    setConflict: (conflict: boolean) => void;
+    setRestoreConflict: (conflict: boolean) => void;
+  };
+  hasPendingCommand: boolean;
+  send: (
+    execute?: (key: string) => Promise<TransportResult>,
+    kind?: Pending["kind"],
+    options?: { attachSource?: boolean | undefined },
+  ) => Promise<void>;
+  setJdAsked: (status: "draft" | "approved" | null) => void;
+  setMessage: (message: string) => void;
+}) {
+  const saveJd = (status: "draft" | "approved") => {
+    if (!position) return;
+    void send(
+      saveJdCommand(session, companyId, position, {
+        content: draft.jdContent,
+        source: draft.jdSource,
+        referenceDate: draft.referenceDate,
+        status,
+      }),
+    );
+  };
+
+  return {
+    retryUncertain: () => {
+      void send();
+    },
+    submitRename: () => {
+      if (!position) return;
+      void send(
+        renamePositionCommand(session, companyId, position, draft.title),
+      );
+    },
+    submitArchive: () => {
+      if (!position) return;
+      void send(archivePositionCommand(session, companyId, position));
+    },
+    submitRestore: () => {
+      if (!position) return;
+      if (hasPendingCommand) {
+        void send();
+        return;
+      }
+      void send(restorePositionCommand(session, companyId, position), "restore");
+    },
+    saveJd,
+    requestSaveJd: (status: "draft" | "approved") => {
+      if (!position) return;
+      if (position.readiness.rubric_id) {
+        setJdAsked(status);
+        return;
+      }
+      saveJd(status);
+    },
+    submitSource: (status: "draft" | "approved") => {
+      if (!position) return;
+      void send(
+        saveSourceCommand(
+          session,
+          companyId,
+          position,
+          draft.sourceDraft,
+          draft.sourceBase,
+          status,
+        ),
+      );
+    },
+    submitJdSource: async (sourceDraft: SourceDraft) => {
+      if (!position) return;
+      await send(
+        saveSourceCommand(
+          session,
+          companyId,
+          position,
+          sourceDraft,
+          null,
+          "approved",
+        ),
+        "write",
+        { attachSource: true },
+      );
+    },
+    submitRubric: (status: "draft" | "approved") => {
+      if (!position) return;
+      const keyed = withCriterionKeys(
+        draft.definition,
+        rubrics.flatMap((rubric) =>
+          rubric.definition.criteria.map((criterion) => criterion.key),
+        ),
+      );
+      if (keyed !== draft.definition) draft.setDefinition(keyed);
+      void send(
+        saveRubricCommand(session, companyId, position, {
+          previousId: draft.definitionBase,
+          status,
+          definition: keyed,
+          reviewedWarnings: draft.reviewed,
+        }),
+      );
+    },
+    reapplyConflict: () => {
+      if (draft.rubricEditor) {
+        draft.setDefinitionBase(rubrics.at(-1)?.id ?? null);
+      }
+      draft.setReviewed([]);
+      draft.setConflict(false);
+      draft.setRestoreConflict(false);
+      setMessage(
+        "Đã chọn áp dụng lại trên phiên bản đang hiển thị. Kiểm tra nội dung rồi bấm lưu.",
+      );
+    },
   };
 }

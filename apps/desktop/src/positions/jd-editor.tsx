@@ -132,7 +132,9 @@ export function JdComposerFieldset({
 }) {
   const idPrefix = useId();
   const composerId = `${idPrefix}-composer`;
+  const advancedId = `${idPrefix}-advanced`;
   const [open, setOpen] = useState(() => !hasCurrentJd || hasUnsaved);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const lastSaveSerial = useRef(saveSerial);
   const lastOpenSerial = useRef(openSerial);
 
@@ -170,33 +172,50 @@ export function JdComposerFieldset({
           }}
         />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-source`}>Nguồn JD</Label>
-          <Input
-            id={`${idPrefix}-source`}
-            value={jdSource}
-            maxLength={constraints?.jd_source_characters}
-            onChange={(event) => {
-              onJdSourceChange(event.target.value);
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-ref-date`}>
-            Ngày tham chiếu cố định
-          </Label>
-          <Input
-            id={`${idPrefix}-ref-date`}
-            value={referenceDate}
-            placeholder="YYYY-MM-DD"
-            onChange={(event) => {
-              onReferenceDateChange(event.target.value);
-            }}
-          />
-          <p className="m-0 text-xs text-muted-foreground">
-            YYYY-MM-DD hoặc để trống nếu không dùng ngày.
-          </p>
+      <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20">
+        <FoldButton
+          open={advancedOpen}
+          onToggle={() => {
+            setAdvancedOpen((was) => !was);
+          }}
+          controls={advancedId}
+          data-fold="jd-advanced"
+          className="w-full px-3 py-2"
+        >
+          <span>Nâng cao</span>
+        </FoldButton>
+        <div
+          id={advancedId}
+          hidden={!advancedOpen}
+          className="grid gap-3 border-t border-border p-3 sm:grid-cols-2"
+        >
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={`${idPrefix}-source`}>Nguồn JD</Label>
+            <Input
+              id={`${idPrefix}-source`}
+              value={jdSource}
+              maxLength={constraints?.jd_source_characters}
+              onChange={(event) => {
+                onJdSourceChange(event.target.value);
+              }}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Label htmlFor={`${idPrefix}-ref-date`}>
+              Tính số năm kinh nghiệm đến ngày
+            </Label>
+            <Input
+              id={`${idPrefix}-ref-date`}
+              type="date"
+              value={referenceDate}
+              onChange={(event) => {
+                onReferenceDateChange(event.target.value);
+              }}
+            />
+            <p className="m-0 text-xs text-muted-foreground">
+              Để trống nếu không cần.
+            </p>
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 pt-1">

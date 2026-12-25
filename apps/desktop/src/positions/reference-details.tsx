@@ -32,6 +32,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@cv/ui/components/ui/tabs";
+import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
 import { positionNextStep, positionStatusBadge } from "./readiness";
 import { PositionMasterList } from "./reference-master-list";
@@ -52,6 +53,7 @@ export type LivePositionDetailsProps = {
   companyArchived?: boolean;
   dirty?: boolean;
   requestedTab?: PositionTab | null | undefined;
+  sourceBlocksApproval?: boolean | undefined;
   jdPanel?: ReactNode;
   sourcesPanel?: ReactNode;
   rubricPanel?: ReactNode;
@@ -97,6 +99,7 @@ export function LivePositionDetails({
   companyArchived = false,
   dirty = false,
   requestedTab = null,
+  sourceBlocksApproval = false,
   jdPanel,
   sourcesPanel,
   rubricPanel,
@@ -116,10 +119,21 @@ export function LivePositionDetails({
 }: LivePositionDetailsProps) {
   const id = useId();
   const [query, setQuery] = useState(search);
+  const [sourcesOpen, setSourcesOpen] = useState(sourceBlocksApproval);
 
   useEffect(() => {
     setQuery(search);
   }, [search]);
+
+  useEffect(() => {
+    setSourcesOpen(sourceBlocksApproval);
+  }, [selected]);
+
+  useEffect(() => {
+    if (sourceBlocksApproval) {
+      setSourcesOpen(true);
+    }
+  }, [sourceBlocksApproval]);
 
   // The position already on screen stays mounted while it is read again or when that read
   // fails: its panels hold typed text and the assistant's exchange.
@@ -431,7 +445,6 @@ export function LivePositionDetails({
                   onValueChange={(next) => {
                     if (
                       next === "description" ||
-                      next === "sources" ||
                       next === "criteria" ||
                       next === "applicants"
                     ) {
@@ -444,7 +457,6 @@ export function LivePositionDetails({
                     aria-label="Chi tiết vị trí tuyển dụng"
                   >
                     <TabsTrigger value="description">Mô tả</TabsTrigger>
-                    <TabsTrigger value="sources">Nguồn</TabsTrigger>
                     <TabsTrigger value="criteria">Tiêu chí</TabsTrigger>
                     <TabsTrigger value="applicants">Hồ sơ</TabsTrigger>
                   </TabsList>
@@ -461,27 +473,33 @@ export function LivePositionDetails({
                           <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                             {jd.content}
                           </p>
-                          <dl className="m-0 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
-                            <div>
-                              <dt className="text-xs font-semibold text-muted-foreground">
-                                Nguồn
-                              </dt>
-                              <dd className="mt-0.5 ml-0 text-sm text-foreground">
-                                {jd.source ??
-                                  "Chưa có thuộc tính nguồn lịch sử"}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt className="text-xs font-semibold text-muted-foreground">
-                                Ngày tham chiếu
-                              </dt>
-                              <dd className="mt-0.5 ml-0 text-sm text-foreground">
-                                {jd.reference_date
-                                  ? formatDate(jd.reference_date)
-                                  : "Không dùng ngày"}
-                              </dd>
-                            </div>
-                          </dl>
+                          {(jd.source !== null && jd.source.trim() !== "") ||
+                          (jd.reference_date !== null &&
+                            jd.reference_date.trim() !== "") ? (
+                            <dl className="m-0 grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
+                              {jd.source !== null && jd.source.trim() !== "" && (
+                                <div>
+                                  <dt className="text-xs font-semibold text-muted-foreground">
+                                    Nguồn
+                                  </dt>
+                                  <dd className="mt-0.5 ml-0 text-sm text-foreground">
+                                    {jd.source}
+                                  </dd>
+                                </div>
+                              )}
+                              {jd.reference_date !== null &&
+                                jd.reference_date.trim() !== "" && (
+                                  <div>
+                                    <dt className="text-xs font-semibold text-muted-foreground">
+                                      Tính số năm kinh nghiệm đến ngày
+                                    </dt>
+                                    <dd className="mt-0.5 ml-0 text-sm text-foreground">
+                                      {formatDate(jd.reference_date)}
+                                    </dd>
+                                  </div>
+                                )}
+                            </dl>
+                          ) : null}
                         </>
                       ) : (
                         <p className="m-0 text-sm text-muted-foreground">
@@ -496,16 +514,8 @@ export function LivePositionDetails({
                     {jdPanel}
                   </TabsContent>
 
-                  <TabsContent value="sources" {...keptPanel}>
-                    <section className="grid gap-3">
-                      <h3 className="m-0 text-base font-semibold text-foreground">
-                        Nguồn năng lực và kiến thức của vị trí
-                      </h3>
-                      {sourcesPanel}
-                    </section>
-                  </TabsContent>
-
                   <TabsContent value="criteria" {...keptPanel}>
+                    {!matchingRubric && rubricPanel}
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
                       <h3
                         ref={currentRubricHeadingRef}
@@ -578,7 +588,32 @@ export function LivePositionDetails({
                         </p>
                       )}
                     </section>
-                    {rubricPanel}
+                    {matchingRubric && rubricPanel}
+                    {sourcesPanel && (
+                      <section
+                        aria-label="Nguồn tham khảo của vị trí"
+                        className="grid min-w-0 rounded-[var(--radius-card,0.75rem)] border border-border bg-card"
+                      >
+                        <FoldButton
+                          open={sourcesOpen}
+                          onToggle={() => {
+                            setSourcesOpen((was) => !was);
+                          }}
+                          controls={`${id}-sources-panel`}
+                          data-fold="position-sources"
+                          className="w-full px-4 py-2.5"
+                        >
+                          <span>Nâng cao: nguồn tham khảo</span>
+                        </FoldButton>
+                        <div
+                          id={`${id}-sources-panel`}
+                          hidden={!sourcesOpen}
+                          className="border-t border-border p-4"
+                        >
+                          {sourcesPanel}
+                        </div>
+                      </section>
+                    )}
                   </TabsContent>
 
                   <TabsContent value="applicants" className="grid gap-4">

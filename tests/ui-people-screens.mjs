@@ -775,6 +775,10 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     }),
   );
   assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
+  assert.match(
+    detailHtml,
+    /<button\b[^>]*data-variant="outline"[^>]*>Sửa công ty<\/button>/u,
+  );
   assert.equal(detailHtml.includes("Xóa vĩnh viễn"), false);
   assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
 

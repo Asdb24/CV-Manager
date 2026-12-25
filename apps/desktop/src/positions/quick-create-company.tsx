@@ -1,21 +1,26 @@
-import type { RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
+import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import type { Company } from "@cv/api-client/company";
-import { UiStateNotice } from "@cv/ui";
+import { cn, UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@cv/ui/components/ui/select";
 import type { QuickCreateConstraints } from "./quick-create-flow";
+import {
+  QuickPositionCompanyListStatus,
+  QuickPositionNewCompanyFields,
+} from "./quick-create-new-company";
 import {
   SAVED_COMPANY_UNAVAILABLE_HINT,
   SAVED_COMPANY_UNAVAILABLE_TITLE,
+  type QuickPositionCompanyOption,
   type QuickPositionError,
 } from "./quick-create-types";
 
@@ -30,10 +35,15 @@ export interface QuickPositionCompanySectionProps {
   companiesLoading: boolean;
   companiesError: string | null;
   companySearch: string;
+  searchHasNoMatches: boolean;
   companiesNextAfter: string | null;
   loadingMoreCompanies: boolean;
   loadMoreError: string | null;
   defaultCompanyId: string | null;
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
+  companyChanging?: boolean | undefined;
+  companyListOpen?: boolean | undefined;
+  selectedCompanyName?: string | undefined;
   existingCompanyId: string;
   newCompanyName: string;
   newCompanyLocation: string;
@@ -43,9 +53,11 @@ export interface QuickPositionCompanySectionProps {
   newCompanyNameError: boolean;
   newCompanyLocationError: boolean;
   constraints?: QuickCreateConstraints | undefined;
-  companySelectRef?: RefObject<HTMLButtonElement | null> | undefined;
+  companyInputRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyNameRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyLocationRef?: RefObject<HTMLInputElement | null> | undefined;
+  onStartChangeCompany?: (() => void) | undefined;
+  onCompanyListOpenChange?: ((open: boolean) => void) | undefined;
   onCompanySearchChange?: ((value: string) => void) | undefined;
   onClearCompanySearch?: (() => void) | undefined;
   onLoadMoreCompanies?: (() => void) | undefined;
@@ -68,10 +80,15 @@ export function QuickPositionCompanySection({
   companiesLoading,
   companiesError,
   companySearch,
+  searchHasNoMatches,
   companiesNextAfter,
   loadingMoreCompanies,
   loadMoreError,
   defaultCompanyId,
+  defaultCompany = null,
+  companyChanging = true,
+  companyListOpen: companyListOpenProp,
+  selectedCompanyName: selectedCompanyNameProp,
   existingCompanyId,
   newCompanyName,
   newCompanyLocation,
@@ -81,9 +98,11 @@ export function QuickPositionCompanySection({
   newCompanyNameError,
   newCompanyLocationError,
   constraints,
-  companySelectRef,
+  companyInputRef,
   newCompanyNameRef,
   newCompanyLocationRef,
+  onStartChangeCompany,
+  onCompanyListOpenChange,
   onCompanySearchChange,
   onClearCompanySearch,
   onLoadMoreCompanies,
@@ -94,13 +113,147 @@ export function QuickPositionCompanySection({
   onNewCompanyNameChange,
   onNewCompanyLocationChange,
 }: QuickPositionCompanySectionProps) {
-  const companySearchId = `${idPrefix}-company-search`;
-  const companySelectId = `${idPrefix}-company-select`;
+  const comboboxWrapperRef = useRef<HTMLDivElement>(null);
+  const [localListOpen, setLocalListOpen] = useState(false);
+  const [typingSearch, setTypingSearch] = useState(() => companySearch !== "");
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const listOpen = companyListOpenProp ?? localListOpen;
+  const setListOpen = (next: boolean) => {
+    if (onCompanyListOpenChange) {
+      onCompanyListOpenChange(next);
+    } else {
+      setLocalListOpen(next);
+    }
+  };
+
+  useEffect(() => {
+    if (companySearch !== "") {
+      setTypingSearch(true);
+    } else if (!listOpen) {
+      setTypingSearch(false);
+    }
+  }, [companySearch, listOpen]);
+
+  useEffect(() => {
+    if (!listOpen) {
+      setActiveIndex(-1);
+      return;
+    }
+    if (companies.length === 0) {
+      setActiveIndex(-1);
+      return;
+    }
+    setActiveIndex((current) => {
+      if (current >= 0 && current < companies.length) return current;
+      const selectedIdx = companies.findIndex(
+        (item) => item.id === existingCompanyId,
+      );
+      return selectedIdx >= 0 ? selectedIdx : 0;
+    });
+  }, [listOpen, companies, existingCompanyId]);
+
+  const companyInputId = `${idPrefix}-company-combobox`;
+  const companyListboxId = `${idPrefix}-company-listbox`;
   const companySelectErrorId = `${idPrefix}-company-select-error`;
-  const newCompanyNameId = `${idPrefix}-company-name`;
-  const newCompanyNameErrorId = `${idPrefix}-company-name-error`;
-  const newCompanyLocationId = `${idPrefix}-company-location`;
-  const newCompanyLocationErrorId = `${idPrefix}-company-location-error`;
+
+  const resolvedSelectedName =
+    selectedCompanyNameProp ??
+    companies.find((item) => item.id === existingCompanyId)?.name ??
+    (defaultCompany?.id === existingCompanyId ? defaultCompany.name : "");
+
+  const compactCompanyName =
+    !companyLocked &&
+    effectiveCompanyMode === "existing" &&
+    !savedCompanyNoticeVisible &&
+    defaultCompany !== null &&
+    defaultCompany.name.trim() !== "" &&
+    !companyChanging &&
+    existingCompanyId === defaultCompany.id
+      ? defaultCompany.name
+      : null;
+
+  const showDropdown =
+    listOpen && !pending && companiesError === null && !searchHasNoMatches;
+
+  const activeCompany =
+    showDropdown && activeIndex >= 0 && activeIndex < companies.length
+      ? companies[activeIndex]
+      : undefined;
+  const activeOptionId = activeCompany
+    ? `${idPrefix}-company-opt-${activeCompany.id}`
+    : undefined;
+
+  const inputValue = typingSearch ? companySearch : resolvedSelectedName;
+
+  function pickCompany(company: Company) {
+    if (pending) return;
+    onExistingCompanyIdChange?.(company.id);
+    onClearCompanySearch?.();
+    setTypingSearch(false);
+    setListOpen(false);
+    setActiveIndex(-1);
+  }
+
+  function handleComboboxKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (pending) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (!listOpen) {
+        setListOpen(true);
+        const selectedIdx = companies.findIndex(
+          (item) => item.id === existingCompanyId,
+        );
+        setActiveIndex(
+          companies.length === 0 ? -1 : selectedIdx >= 0 ? selectedIdx : 0,
+        );
+        return;
+      }
+      if (companies.length > 0) {
+        setActiveIndex((current) =>
+          current < companies.length - 1 ? current + 1 : 0,
+        );
+      }
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!listOpen) {
+        setListOpen(true);
+        setActiveIndex(companies.length - 1);
+        return;
+      }
+      if (companies.length > 0) {
+        setActiveIndex((current) =>
+          current > 0 ? current - 1 : companies.length - 1,
+        );
+      }
+      return;
+    }
+    if (event.key === "Home" && showDropdown && companies.length > 0) {
+      event.preventDefault();
+      setActiveIndex(0);
+      return;
+    }
+    if (event.key === "End" && showDropdown && companies.length > 0) {
+      event.preventDefault();
+      setActiveIndex(companies.length - 1);
+      return;
+    }
+    if (event.key === "Enter" && showDropdown && activeCompany) {
+      event.preventDefault();
+      pickCompany(activeCompany);
+      return;
+    }
+    if (event.key === "Escape" && listOpen) {
+      event.preventDefault();
+      setListOpen(false);
+      setActiveIndex(-1);
+      if (companySearch.trim() === "") {
+        setTypingSearch(false);
+      }
+    }
+  }
 
   return (
     <fieldset className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/25 p-4">
@@ -135,149 +288,204 @@ export function QuickPositionCompanySection({
           </div>
           <Badge variant="success">Đã xác nhận</Badge>
         </div>
+      ) : compactCompanyName !== null ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
+          <p className="m-0 text-sm text-foreground">
+            Công ty:{" "}
+            <strong className="font-semibold">{compactCompanyName}</strong>
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={pending || undefined}
+            onClick={() => {
+              if (pending) return;
+              onStartChangeCompany?.();
+            }}
+          >
+            Đổi
+          </Button>
+        </div>
       ) : effectiveCompanyMode === "existing" ? (
-        <div className="grid min-w-0 gap-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <div
+          ref={comboboxWrapperRef}
+          className="grid min-w-0 gap-2.5"
+          onBlur={(event) => {
+            const nextFocused = event.relatedTarget;
+            const wrapper = comboboxWrapperRef.current;
+            if (
+              wrapper !== null &&
+              typeof Node !== "undefined" &&
+              nextFocused instanceof Node &&
+              typeof wrapper.contains === "function" &&
+              wrapper.contains(nextFocused)
+            ) {
+              return;
+            }
+            setListOpen(false);
+            setActiveIndex(-1);
+            if (companySearch.trim() === "") {
+              setTypingSearch(false);
+            }
+          }}
+        >
+          {companiesError === null && (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor={companySearchId}>Tìm công ty</Label>
-              <Input
-                id={companySearchId}
-                type="search"
-                readOnly={pending}
-                value={companySearch}
-                placeholder="Tìm công ty theo tên..."
-                onChange={(event) => {
-                  if (pending) return;
-                  onCompanySearchChange?.(event.target.value);
-                }}
-              />
-            </div>
-
-            {!companiesLoading &&
-            companiesError === null &&
-            companies.length > 0 ? (
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <Label htmlFor={companySelectId}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor={companyInputId}>
                   Công ty khách hàng{" "}
                   <span className="text-destructive" aria-hidden="true">
                     *
                   </span>
                 </Label>
-                <Select
-                  value={existingCompanyId}
-                  disabled={pending}
-                  onValueChange={(value) => {
-                    onExistingCompanyIdChange?.(value);
-                  }}
-                >
-                  <SelectTrigger
-                    {...(companySelectRef ? { ref: companySelectRef } : {})}
-                    id={companySelectId}
-                    aria-label="Công ty khách hàng"
-                    aria-required="true"
-                    aria-invalid={companySelectError || undefined}
-                    aria-describedby={
-                      companySelectError ? companySelectErrorId : undefined
-                    }
-                  >
-                    <SelectValue placeholder="Chọn công ty khách hàng" />
-                  </SelectTrigger>
-                  <SelectContent data-cv-screen="" position="popper">
-                    {companies.map((company) => (
-                      <SelectItem key={company.id} value={company.id}>
-                        {company.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {companySelectError && error && (
-                  <p
-                    id={companySelectErrorId}
-                    role="alert"
-                    className="m-0 text-xs font-medium text-destructive"
-                  >
-                    {error.message}
-                  </p>
-                )}
+                {canCreateCompany &&
+                  !showDropdown &&
+                  !searchHasNoMatches &&
+                  (companies.length > 0 || companiesLoading) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-disabled={pending || undefined}
+                      onClick={() => {
+                        if (pending) return;
+                        setListOpen(false);
+                        onCompanyModeChange?.("new");
+                      }}
+                    >
+                      + Thêm công ty mới
+                    </Button>
+                  )}
               </div>
-            ) : (
-              <div className="flex min-w-0 items-end">
-                {companiesLoading ? (
-                  <p className="m-0 flex min-h-11 items-center text-sm text-muted-foreground">
-                    Đang tải danh sách công ty…
-                  </p>
-                ) : companySearch.trim() !== "" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    onClick={() => {
-                      if (pending) return;
-                      onClearCompanySearch?.();
-                    }}
-                  >
-                    Xóa từ khóa
-                  </Button>
-                ) : null}
-              </div>
-            )}
-          </div>
-
-          {companiesError !== null ? (
-            // Stays while a retry loads, so its focused retry is not
-            // removed; the status line reads the loading and the outcome.
-            <UiStateNotice
-              kind="error"
-              live={false}
-              className="my-0"
-              title={companiesError}
-            >
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-disabled={pending || companiesLoading || undefined}
+              <div className="relative flex min-w-0 items-center">
+                <Input
+                  {...(companyInputRef ? { ref: companyInputRef } : {})}
+                  id={companyInputId}
+                  role="combobox"
+                  aria-label="Công ty khách hàng"
+                  aria-required="true"
+                  aria-autocomplete="list"
+                  aria-expanded={showDropdown}
+                  aria-controls={companyListboxId}
+                  aria-activedescendant={activeOptionId}
+                  aria-invalid={companySelectError || undefined}
+                  aria-describedby={
+                    companySelectError ? companySelectErrorId : undefined
+                  }
+                  autoComplete="off"
+                  readOnly={pending}
+                  value={inputValue}
+                  placeholder="Tìm và chọn công ty khách hàng..."
+                  className="pr-10"
                   onClick={() => {
-                    if (pending || companiesLoading) return;
-                    onRetryCompanies?.();
+                    if (pending) return;
+                    setListOpen(true);
+                  }}
+                  onChange={(event) => {
+                    if (pending) return;
+                    const next = event.target.value;
+                    setTypingSearch(true);
+                    setListOpen(true);
+                    onCompanySearchChange?.(next);
+                  }}
+                  onKeyDown={handleComboboxKeyDown}
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={
+                    showDropdown
+                      ? "Đóng danh sách công ty"
+                      : "Mở danh sách công ty"
+                  }
+                  disabled={pending}
+                  className="absolute right-2 inline-flex size-7 items-center justify-center rounded-[var(--radius,0.5rem)] text-muted-foreground hover:text-foreground disabled:opacity-50"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  onClick={() => {
+                    if (pending) return;
+                    setListOpen(!listOpen);
+                    companyInputRef?.current?.focus();
                   }}
                 >
-                  Thử lại tải công ty
-                </Button>
-                {defaultCompanyId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    onClick={() => {
-                      if (pending) return;
-                      onUseDefaultCompany?.();
-                    }}
-                  >
-                    Dùng công ty hiện tại
-                  </Button>
-                )}
-                {canCreateCompany && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    onClick={() => {
-                      if (pending) return;
-                      onCompanyModeChange?.("new");
-                    }}
-                  >
-                    Tạo công ty mới
-                  </Button>
-                )}
+                  <IconChevronDown
+                    className={cn(
+                      "size-4 transition-transform motion-reduce:transition-none",
+                      showDropdown && "rotate-180",
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
-            </UiStateNotice>
-          ) : companies.length > 0 ? (
-            <>
+              {companySelectError && error && (
+                <p
+                  id={companySelectErrorId}
+                  role="alert"
+                  className="m-0 text-xs font-medium text-destructive"
+                >
+                  {error.message}
+                </p>
+              )}
+            </div>
+          )}
+
+          {showDropdown && (
+            <div className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card p-2 shadow-sm">
+              {companiesLoading ? (
+                <p className="m-0 px-2 py-1.5 text-sm text-muted-foreground">
+                  Đang tải danh sách công ty…
+                </p>
+              ) : companies.length > 0 ? (
+                <div
+                  id={companyListboxId}
+                  role="listbox"
+                  aria-label="Danh sách công ty"
+                  className="grid max-h-52 gap-1 overflow-y-auto"
+                >
+                  {companies.map((company, index) => {
+                    const isSelected = company.id === existingCompanyId;
+                    const isActive = index === activeIndex;
+                    return (
+                      <div
+                        key={company.id}
+                        id={`${idPrefix}-company-opt-${company.id}`}
+                        role="option"
+                        tabIndex={-1}
+                        aria-selected={isSelected}
+                        className={cn(
+                          "flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] px-2.5 py-1.5 text-sm text-foreground",
+                          isActive && "bg-accent text-accent-foreground",
+                          !isActive && "hover:bg-accent/50",
+                        )}
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                        }}
+                        onMouseEnter={() => {
+                          setActiveIndex(index);
+                        }}
+                        onClick={() => {
+                          pickCompany(company);
+                        }}
+                      >
+                        <span className="truncate">{company.name}</span>
+                        {isSelected && (
+                          <IconCheck
+                            className="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
               {(companySearch.trim() !== "" ||
                 companiesNextAfter !== null ||
                 canCreateCompany) && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
                   {companySearch.trim() !== "" && (
                     <Button
                       type="button"
@@ -286,7 +494,9 @@ export function QuickPositionCompanySection({
                       aria-disabled={pending || undefined}
                       onClick={() => {
                         if (pending) return;
+                        setTypingSearch(false);
                         onClearCompanySearch?.();
+                        companyInputRef?.current?.focus();
                       }}
                     >
                       Xóa từ khóa
@@ -305,9 +515,7 @@ export function QuickPositionCompanySection({
                         onLoadMoreCompanies?.();
                       }}
                     >
-                      {loadingMoreCompanies
-                        ? "Đang tải thêm…"
-                        : "Tải thêm công ty"}
+                      {loadingMoreCompanies ? "Đang tải thêm…" : "Tải thêm"}
                     </Button>
                   )}
                   {canCreateCompany && (
@@ -318,223 +526,74 @@ export function QuickPositionCompanySection({
                       aria-disabled={pending || undefined}
                       onClick={() => {
                         if (pending) return;
+                        setListOpen(false);
                         onCompanyModeChange?.("new");
                       }}
                     >
-                      Tạo công ty mới
+                      + Thêm công ty mới
                     </Button>
                   )}
                 </div>
               )}
-              {loadMoreError !== null && (
-                <UiStateNotice
-                  kind="error"
-                  className="my-0"
-                  title={loadMoreError}
-                />
-              )}
-            </>
-          ) : companySearch.trim() !== "" ? (
-            <UiStateNotice
-              kind="empty"
-              live={false}
-              className="my-0"
-              title="Không tìm thấy công ty phù hợp"
-            >
-              <p className="m-0 text-sm text-muted-foreground">
-                Thử từ khóa khác hoặc tạo công ty mới nếu bạn có quyền.
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-disabled={pending || undefined}
-                  onClick={() => {
-                    if (pending) return;
-                    onClearCompanySearch?.();
-                  }}
-                >
-                  Xóa từ khóa tìm kiếm
-                </Button>
-                {canCreateCompany && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    onClick={() => {
-                      if (pending) return;
-                      onCompanyModeChange?.("new");
-                    }}
-                  >
-                    Tạo công ty mới
-                  </Button>
-                )}
-              </div>
-            </UiStateNotice>
-          ) : companiesLoading ? null : existingCompanyId !== "" ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
-              <p className="m-0 text-sm text-muted-foreground">
-                Đang dùng công ty hiện tại trong không gian làm việc.
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-disabled={pending || undefined}
-                  onClick={() => {
-                    if (pending) return;
-                    onRetryCompanies?.();
-                  }}
-                >
-                  Tải lại danh sách công ty
-                </Button>
-                {canCreateCompany && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-disabled={pending || undefined}
-                    onClick={() => {
-                      if (pending) return;
-                      onCompanyModeChange?.("new");
-                    }}
-                  >
-                    Tạo công ty mới
-                  </Button>
-                )}
-              </div>
             </div>
-          ) : (
-            <UiStateNotice
-              kind="empty"
-              live={false}
-              className="my-0"
-              title="Chưa có công ty đang hoạt động để chọn"
-            >
-              <p className="m-0 text-sm text-muted-foreground">
-                Liên hệ người quản trị để thêm công ty hoặc kiểm tra quyền tạo
-                công ty mới.
-              </p>
-            </UiStateNotice>
           )}
+
+          {loadMoreError !== null && (
+            <UiStateNotice
+              kind="error"
+              className="my-0"
+              title={loadMoreError}
+            />
+          )}
+
+          <QuickPositionCompanyListStatus
+            companiesCount={companies.length}
+            companiesLoading={companiesLoading}
+            companiesError={companiesError}
+            searchHasNoMatches={searchHasNoMatches}
+            showDropdown={showDropdown}
+            defaultCompanyId={defaultCompanyId}
+            existingCompanyId={existingCompanyId}
+            canCreateCompany={canCreateCompany}
+            pending={pending}
+            onRetryCompanies={onRetryCompanies}
+            onUseDefaultCompany={() => {
+              setTypingSearch(false);
+              onUseDefaultCompany?.();
+            }}
+            onClearSearchAndOpen={() => {
+              setTypingSearch(false);
+              onClearCompanySearch?.();
+              setListOpen(true);
+              companyInputRef?.current?.focus();
+            }}
+            onOpenNewCompany={() => {
+              setListOpen(false);
+              onCompanyModeChange?.("new");
+            }}
+          />
         </div>
       ) : (
-        <div className="grid min-w-0 gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong className="text-sm font-semibold text-foreground">
-              Thông tin công ty mới
-            </strong>
-            {(companies.length > 0 || companySearch.trim() !== "") && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-disabled={pending || undefined}
-                onClick={() => {
-                  if (pending) return;
-                  onCompanyModeChange?.("existing");
-                }}
-              >
-                Chọn công ty có sẵn
-              </Button>
-            )}
-          </div>
-          {companiesError !== null && (
-            <UiStateNotice
-              kind="info"
-              live={false}
-              className="my-0"
-              title="Chưa tải được danh sách công ty có sẵn"
-            >
-              <p className="m-0 text-sm text-muted-foreground">
-                Bạn vẫn tạo được công ty mới. Tải lại danh sách nếu muốn chọn
-                công ty có sẵn.
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-disabled={pending || companiesLoading || undefined}
-                  onClick={() => {
-                    if (pending || companiesLoading) return;
-                    onRetryCompanies?.();
-                  }}
-                >
-                  Thử lại tải công ty
-                </Button>
-              </div>
-            </UiStateNotice>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor={newCompanyNameId}>
-                Tên công ty{" "}
-                <span className="text-destructive" aria-hidden="true">
-                  *
-                </span>
-              </Label>
-              <Input
-                {...(newCompanyNameRef ? { ref: newCompanyNameRef } : {})}
-                id={newCompanyNameId}
-                aria-label="Tên công ty"
-                required
-                readOnly={pending}
-                value={newCompanyName}
-                maxLength={constraints?.companyNameMaxLength}
-                aria-invalid={newCompanyNameError || undefined}
-                aria-describedby={
-                  newCompanyNameError ? newCompanyNameErrorId : undefined
-                }
-                placeholder="Nhập tên công ty khách hàng"
-                onChange={(event) => {
-                  if (pending) return;
-                  onNewCompanyNameChange?.(event.target.value);
-                }}
-              />
-              {newCompanyNameError && error && (
-                <p
-                  id={newCompanyNameErrorId}
-                  role="alert"
-                  className="m-0 text-xs font-medium text-destructive"
-                >
-                  {error.message}
-                </p>
-              )}
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor={newCompanyLocationId}>Văn phòng / địa điểm</Label>
-              <Input
-                {...(newCompanyLocationRef
-                  ? { ref: newCompanyLocationRef }
-                  : {})}
-                id={newCompanyLocationId}
-                aria-label="Văn phòng / địa điểm"
-                readOnly={pending}
-                value={newCompanyLocation}
-                maxLength={constraints?.companyLocationMaxLength}
-                aria-invalid={newCompanyLocationError || undefined}
-                aria-describedby={
-                  newCompanyLocationError
-                    ? newCompanyLocationErrorId
-                    : undefined
-                }
-                placeholder="Ví dụ: Hà Nội, TP.HCM (không bắt buộc)"
-                onChange={(event) => {
-                  if (pending) return;
-                  onNewCompanyLocationChange?.(event.target.value);
-                }}
-              />
-              {newCompanyLocationError && error && (
-                <p
-                  id={newCompanyLocationErrorId}
-                  role="alert"
-                  className="m-0 text-xs font-medium text-destructive"
-                >
-                  {error.message}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+        <QuickPositionNewCompanyFields
+          idPrefix={idPrefix}
+          companiesCount={companies.length}
+          companySearch={companySearch}
+          companiesLoading={companiesLoading}
+          companiesError={companiesError}
+          newCompanyName={newCompanyName}
+          newCompanyLocation={newCompanyLocation}
+          pending={pending}
+          error={error}
+          newCompanyNameError={newCompanyNameError}
+          newCompanyLocationError={newCompanyLocationError}
+          constraints={constraints}
+          newCompanyNameRef={newCompanyNameRef}
+          newCompanyLocationRef={newCompanyLocationRef}
+          onCompanyModeChange={onCompanyModeChange}
+          onRetryCompanies={onRetryCompanies}
+          onNewCompanyNameChange={onNewCompanyNameChange}
+          onNewCompanyLocationChange={onNewCompanyLocationChange}
+        />
       )}
     </fieldset>
   );

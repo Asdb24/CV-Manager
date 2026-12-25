@@ -14,6 +14,8 @@ import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { RubricAssistant } from "./rubric-assistant";
 import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import { RubricSourceFromJd } from "./rubric-source-from-jd";
+import type { SourceDraft } from "./workspace-store";
 
 export function RubricTab({
   session,
@@ -45,6 +47,7 @@ export function RubricTab({
   onSaveRubric,
   onUseRubric,
   onMoreRubrics,
+  onSubmitJdSource,
 }: {
   session: MemorySessionState;
   companyId: string;
@@ -75,6 +78,7 @@ export function RubricTab({
   onSaveRubric: (status: "draft" | "approved") => void;
   onUseRubric: (rubric: Rubric) => void;
   onMoreRubrics: () => void;
+  onSubmitJdSource?: ((draft: SourceDraft) => Promise<void>) | undefined;
 }) {
   const idPrefix = useId();
   const assistantPanelId = `${idPrefix}-assistant`;
@@ -98,6 +102,12 @@ export function RubricTab({
   }, [rubricEditor, rubricFormSerial]);
 
   const canAuthor = canWrite && !archived;
+  const hasApprovedSource = sources.some(
+    (source) => source.status === "approved",
+  );
+  const currentApprovedJd = currentJdId
+    ? jds.find((jd) => jd.id === currentJdId && jd.status === "approved")
+    : undefined;
 
   const manualBlock = canAuthor ? (
     <div key="manual" className="grid gap-2">
@@ -201,6 +211,19 @@ export function RubricTab({
         onUseRubric={onUseRubric}
         onMore={onMoreRubrics}
       />
+
+      {canAuthor &&
+        !hasApprovedSource &&
+        currentApprovedJd !== undefined &&
+        onSubmitJdSource !== undefined && (
+          <RubricSourceFromJd
+            key={currentApprovedJd.id}
+            jd={currentApprovedJd}
+            bounds={bounds}
+            disabled={disabled}
+            onSubmit={onSubmitJdSource}
+          />
+        )}
     </div>
   );
 }

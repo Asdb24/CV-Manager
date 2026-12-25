@@ -503,10 +503,24 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   assert.ok(detailHtml.includes("Sửa tên"));
   assert.ok(detailHtml.includes("Lưu trữ vị trí"));
   assert.ok(detailHtml.includes("Mô tả"));
-  assert.ok(detailHtml.includes("Nguồn"));
+  assert.equal(
+    /<button\b[^>]*role="tab"[^>]*>Nguồn<\/button>/u.test(detailHtml),
+    false,
+    "N1: 'Nguồn' tab must be removed",
+  );
   assert.ok(detailHtml.includes("Tiêu chí"));
   assert.ok(detailHtml.includes("Hồ sơ"));
   assert.ok(detailHtml.includes("Bộ tiêu chí chưa phải kết quả đánh giá."));
+
+  // N1: empty JD source and reference_date omit both metadata rows in Mô tả.
+  const emptyMetaHtml = render(
+    h(LivePositionDetails, {
+      ...baseProps,
+      jds: [{ ...SAMPLE_JD, source: null, reference_date: null }],
+    }),
+  );
+  assert.equal(emptyMetaHtml.includes("<dl"), false);
+  assert.equal(emptyMetaHtml.includes("Tính số năm kinh nghiệm đến ngày"), false);
 
   const unavailableHtml = render(
     h(LivePositionDetails, { ...baseProps, unavailable: true }),
@@ -616,8 +630,14 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
   );
   assert.ok(assistantHtml.includes("Trợ lý AI soạn bộ tiêu chí"));
   assert.ok(assistantHtml.includes('role="status" aria-live="polite"'));
-  assert.ok(assistantHtml.includes("Gửi cho AI soạn"));
+  assert.ok(assistantHtml.includes("Để AI soạn"));
+  assert.ok(assistantHtml.includes("Soạn bộ tiêu chí theo mô tả công việc."));
   assert.ok(assistantHtml.includes("Bắt đầu cuộc trao đổi mới"));
+  assert.equal(
+    assistantHtml.includes('data-fold="assistant-sources"'),
+    false,
+    "N1: source choice fold stays hidden when fewer than 2 approved sources exist",
+  );
 
   const dialogHtml = render(
     h(QuickPositionDialog, {
@@ -1306,7 +1326,7 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
   );
   assert.equal(
     srcBlocked,
-    "Nguồn “Tài liệu phỏng vấn” (bản 2) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).",
+    "Nguồn “Tài liệu phỏng vấn” (bản 2) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí trước).",
   );
 
   const bothBlocked = rubricApprovalBlocker(
@@ -1435,7 +1455,7 @@ test("rubric problems are told once each, with the criteria they concern by name
   );
 });
 
-test("the rubric assistant takes in a source approved after it opened", async () => {
+test("N1: rubric assistant hides source checkboxes for 0-1 approved sources and folds them under Nâng cao when 2+ approved sources exist", async () => {
   const { RubricAssistant } = loadTsxModule(
     "apps/desktop/src/positions/rubric-assistant.tsx",
   );
@@ -1458,9 +1478,22 @@ test("the rubric assistant takes in a source approved after it opened", async ()
       .map((n) => n.props["aria-checked"]);
   try {
     await view.flush();
-    assert.deepEqual(ticked(), [true, false]);
-    assert.match(view.text(), /, nháp\)/u);
+    assert.equal(
+      view.find((n) => n.props?.["data-fold"] === "assistant-sources"),
+      null,
+      "only one approved source: source choice fold is hidden",
+    );
+    assert.deepEqual(ticked(), []);
+
+    // Once a second source is approved, the Nâng cao fold appears closed with both checked.
     view.rerender(props([SAMPLE_SOURCE, { ...draft, status: "approved" }]));
+    await view.flush();
+    const fold = view.find(
+      (n) => n.props?.["data-fold"] === "assistant-sources",
+    );
+    assert.ok(fold);
+    assert.equal(fold.props["aria-expanded"], false);
+    fold.props.onClick();
     await view.flush();
     assert.deepEqual(ticked(), [true, true]);
   } finally {
@@ -1896,10 +1929,13 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
           null && !view.text().includes("Đang tải danh sách vị trí"),
     );
 
-    // Approving a source announces "Đã duyệt nguồn."
-    view
-      .find((n) => n.props?.role === "tab" && n.text() === "Nguồn")
-      .props.onClick();
+    // Approving a source from the folded 'Nâng cao: nguồn tham khảo' panel announces "Đã duyệt nguồn."
+    const sourcesFold = view.find(
+      (n) =>
+        n.type === "button" && n.props?.["data-fold"] === "position-sources",
+    );
+    assert.ok(sourcesFold);
+    sourcesFold.props.onClick();
     await view.flush();
     view
       .find((n) => n.type === "button" && n.text() === "Duyệt nguồn mới")
@@ -1911,10 +1947,6 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
     );
 
     // Start a blank rubric, add one criterion without a key, save draft.
-    view
-      .find((n) => n.props?.role === "tab" && n.text() === "Tiêu chí")
-      .props.onClick();
-    await view.flush();
     view
       .find((n) => n.type === "button" && n.text() === "Tự soạn, không dùng AI")
       .props.onClick();
@@ -3882,7 +3914,7 @@ test("B4/B5: RubricEditorBlock blocks both sends on invalid cut-offs, groups war
   assert.equal(barHtml.includes("aria-live"), false);
   assert.equal(barHtml.includes("[2.5; 3.75)"), false);
 
-  // RubricHistoryDetails folds exact intervals inside 'Chi tiết kỹ thuật'.
+  // RubricHistoryDetails consolidates version metadata, source ids, and exact intervals into ONE 'Chi tiết kỹ thuật'.
   const historyHtml = render(
     h(RubricHistoryDetails, {
       rubrics: [
@@ -3904,7 +3936,14 @@ test("B4/B5: RubricEditorBlock blocks both sends on invalid cut-offs, groups war
     }),
   );
   assert.ok(historyHtml.includes(policySentence(DEFAULT_POLICY)));
-  assert.ok(historyHtml.includes("Chi tiết kỹ thuật"));
+  assert.equal(
+    (historyHtml.match(/<summary\b[^>]*>Chi tiết kỹ thuật<\/summary>/gu) ?? [])
+      .length,
+    1,
+    "each saved rubric card must have strictly one 'Chi tiết kỹ thuật' fold",
+  );
+  assert.equal(historyHtml.includes("Thông tin phiên bản bộ tiêu chí"), false);
+  assert.equal(historyHtml.includes("Mã nguồn để tra cứu"), false);
 });
 
 test("B5: usePositionDraft drops removed reviewed warnings on report replacement; warnings-only 422 says tick message and focuses checks heading", async (t) => {
@@ -4133,6 +4172,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
   window.setTimeout = (fn, ms, ...args) =>
     origSetTimeout(fn, ms === 3000 ? 10 : ms, ...args);
   let unavailableCount = 0;
+  let appliedDrafts = 0;
   const baseProps = {
     session,
     companyId: "comp-1",
@@ -4141,7 +4181,9 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
     sources: [SAMPLE_SOURCE],
     defaultJdId: "jd-2",
     disabled: false,
-    onApply: noop,
+    onApply: () => {
+      appliedDrafts += 1;
+    },
     onUnavailable: () => {
       unavailableCount += 1;
     },
@@ -4154,13 +4196,17 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
       "must not render JD combobox",
     );
     assert.ok(view.text().includes("Trợ lý đọc JD bản 2 (đang dùng)."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props.value,
+      "Soạn bộ tiêu chí theo mô tả công việc.",
+    );
 
     view
       .find((n) => n.type === "textarea")
       .props.onChange({ target: { value: "Cần Python" } });
     await view.flush();
     view
-      .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
       .props.onClick();
     await view.waitFor(
       () =>
@@ -4169,6 +4215,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
         ) !== null,
     );
     assert.equal(posted[0].jd_id, "jd-2");
+    assert.equal(appliedDrafts, 1, "completed draft auto-applies once");
 
     // Current JD changes mid-conversation: keeps first JD and asks to start a new conversation.
     view.rerender({ ...baseProps, defaultJdId: "jd-3" });
@@ -4190,7 +4237,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
     await view.waitFor(() => posted.length === 2);
     assert.equal(posted[1].jd_id, "jd-2");
 
-    // Starting a new conversation picks up the new current JD and handles RUBRIC_ASSIST_UNAVAILABLE.
+    // Starting a new conversation picks up the new current JD, restores default prompt, and handles RUBRIC_ASSIST_UNAVAILABLE.
     await view.waitFor(
       () =>
         !view.find(
@@ -4207,6 +4254,10 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
       .props.onClick();
     await view.flush();
     assert.ok(view.text().includes("Trợ lý đọc JD bản 3 (đang dùng)."));
+    assert.equal(
+      view.find((n) => n.type === "textarea")?.props.value,
+      "Soạn bộ tiêu chí theo mô tả công việc.",
+    );
 
     returnUnavailable = true;
     view
@@ -4214,7 +4265,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
       .props.onChange({ target: { value: "Thử lại" } });
     await view.flush();
     view
-      .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
       .props.onClick();
     await view.waitFor(() => unavailableCount === 1);
     assert.equal(unavailableCount, 1);
@@ -4260,7 +4311,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     null,
   );
 
-  // 2. Position without rubric opens on Tiêu chí; choosing Nguồn then refreshing stays on Nguồn; reader sees line without button.
+  // 2. Position without rubric opens on Tiêu chí; Nguồn tab is gone, sourcesPanel sits in closed fold that auto-opens when source blocks approval; choosing Mô tả then refreshing stays on Mô tả.
   const noRubricPos = {
     ...SAMPLE_POSITION,
     readiness: { ...SAMPLE_POSITION.readiness, rubric_id: null },
@@ -4278,6 +4329,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     canWrite: true,
     companyArchived: false,
     dirty: false,
+    sourcesPanel: HarnessReact.createElement("p", null, "Khối nguồn tham khảo"),
     applicants: HarnessReact.createElement("div", null, "Ứng viên mẫu"),
     onSearch: noop,
     onSelect: noop,
@@ -4293,6 +4345,27 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     v.find((n) => n.props?.role === "tab" && n.props?.["aria-selected"])?.text();
   try {
     assert.equal(activeTabName(tabView), "Tiêu chí");
+    assert.equal(
+      tabView.find((n) => n.props?.role === "tab" && n.text() === "Nguồn"),
+      null,
+      "N1: 'Nguồn' tab must not exist",
+    );
+    const sourcesFold = () =>
+      tabView.find(
+        (n) =>
+          n.type === "button" && n.props?.["data-fold"] === "position-sources",
+      );
+    assert.ok(sourcesFold());
+    assert.equal(sourcesFold().text(), "Nâng cao: nguồn tham khảo");
+    assert.equal(sourcesFold().props["aria-expanded"], false);
+    // Kept mounted even while closed so typed text survives.
+    assert.ok(tabView.text().includes("Khối nguồn tham khảo"));
+
+    // Auto-opens when sourceBlocksApproval becomes true.
+    tabView.rerender({ ...detailBase, sourceBlocksApproval: true });
+    await tabView.flush();
+    assert.equal(sourcesFold().props["aria-expanded"], true);
+
     assert.ok(tabView.text().includes("Chưa nhận được CV"));
     assert.ok(tabView.text().includes("Còn: bộ tiêu chí đã duyệt."));
     assert.ok(
@@ -4302,18 +4375,18 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     );
 
     tabView
-      .find((n) => n.props?.role === "tab" && n.text() === "Nguồn")
+      .find((n) => n.props?.role === "tab" && n.text() === "Mô tả")
       .props.onClick();
     await tabView.flush();
-    assert.equal(activeTabName(tabView), "Nguồn");
+    assert.equal(activeTabName(tabView), "Mô tả");
 
-    // Refreshing the same position keeps Nguồn selected even if readiness changes.
+    // Refreshing the same position keeps Mô tả selected even if readiness changes.
     tabView.rerender({
       ...detailBase,
       position: { ...SAMPLE_POSITION },
     });
     await tabView.flush();
-    assert.equal(activeTabName(tabView), "Nguồn");
+    assert.equal(activeTabName(tabView), "Mô tả");
   } finally {
     tabView.unmount();
   }
@@ -4438,7 +4511,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
       .props.onChange({ target: { value: "Ghi chú giữ lại" } });
     await rtView.flush();
     rtView
-      .find((n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"))
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
       .props.onClick();
     await rtView.waitFor(() =>
       rtView
@@ -4505,6 +4578,18 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     await foldedJdView.flush();
     assert.equal(foldBtn().props["aria-expanded"], true);
     assert.ok(foldedJdView.find((n) => n.type === "textarea"));
+    const jdAdvBtn = foldedJdView.find(
+      (n) => n.type === "button" && n.props?.["data-fold"] === "jd-advanced",
+    );
+    assert.ok(jdAdvBtn);
+    assert.equal(jdAdvBtn.text(), "Nâng cao");
+    assert.equal(jdAdvBtn.props["aria-expanded"], false);
+    const dateInput = foldedJdView.find(
+      (n) => n.type === "input" && n.props?.type === "date",
+    );
+    assert.ok(dateInput);
+    assert.ok(foldedJdView.text().includes("Tính số năm kinh nghiệm đến ngày"));
+    assert.ok(foldedJdView.text().includes("Để trống nếu không cần."));
 
     foldedJdView.rerender({ ...jdProps, saveSerial: 1 });
     await foldedJdView.flush();
@@ -4559,5 +4644,383 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     assert.equal(appsView.text().includes("trang của ứng viên"), false);
   } finally {
     appsView.unmount();
+  }
+
+  // 6. SourcesDetails uses 'Chi tiết kỹ thuật' for source version metadata.
+  const { SourcesDetails: HarnessSourcesDetails } = loadTsxModule(
+    "apps/desktop/src/positions/sources-panel.tsx",
+  );
+  const srcView = mount(HarnessSourcesDetails, {
+    sources: [SAMPLE_SOURCE],
+    sourceAfter: null,
+    sourceDraft: { title: "", content: "", provenance: "", license: "" },
+    sourceBase: null,
+    bounds: SAMPLE_BOUNDS,
+    disabled: false,
+    onUseSource: noop,
+    onMore: noop,
+    onDraftChange: noop,
+    onSave: noop,
+  });
+  try {
+    assert.ok(srcView.text().includes("Chi tiết kỹ thuật"));
+    assert.equal(srcView.text().includes("Thông tin phiên bản nguồn"), false);
+  } finally {
+    srcView.unmount();
+  }
+});
+
+test("C5: RubricSourceFromJd gating, validation, submission payload, and attachSource preserving Nguồn draft", async (t) => {
+  const { RubricTab: HarnessRubricTab } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-tab.tsx",
+  );
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const { session, access } = makeSessionAndAccess([
+    "position.read",
+    "position.write",
+  ]);
+  const approvedJd = { ...SAMPLE_JD, id: "jd-c5", version: 3, status: "approved" };
+  const draftJd = { ...SAMPLE_JD, id: "jd-c5-draft", version: 3, status: "draft" };
+  const tabBase = {
+    session,
+    companyId: "comp-1",
+    positionId: "pos-1",
+    canWrite: true,
+    archived: false,
+    currentJdId: approvedJd.id,
+    jds: [approvedJd],
+    sources: [],
+    rubrics: [],
+    rubricAfter: null,
+    bounds: SAMPLE_BOUNDS,
+    disabled: false,
+    conflict: false,
+    rubricEditor: false,
+    rubricFormSerial: 0,
+    aiDraft: null,
+    definition: blankDefinition(approvedJd.id, "Bộ tiêu chí"),
+    copiedFromJd: null,
+    report: null,
+    reviewed: [],
+    onStartBlank: noop,
+    onApplyAiDraft: noop,
+    onDefinitionChange: noop,
+    onToggleReviewed: noop,
+    onSaveRubric: noop,
+    onUseRubric: noop,
+    onMoreRubrics: noop,
+    onSubmitJdSource: async () => {},
+  };
+
+  // 1. Draft JD or existing approved source: C5 block is not rendered.
+  const draftJdView = mount(HarnessRubricTab, {
+    ...tabBase,
+    currentJdId: draftJd.id,
+    jds: [draftJd],
+  });
+  try {
+    assert.equal(
+      draftJdView.text().includes("Dùng JD đã duyệt làm nguồn"),
+      false,
+    );
+  } finally {
+    draftJdView.unmount();
+  }
+
+  const withApprovedSourceView = mount(HarnessRubricTab, {
+    ...tabBase,
+    sources: [SAMPLE_SOURCE],
+  });
+  try {
+    assert.equal(
+      withApprovedSourceView.text().includes("Dùng JD đã duyệt làm nguồn"),
+      false,
+    );
+  } finally {
+    withApprovedSourceView.unmount();
+  }
+
+  // 2. Approved JD with no approved source: 4 prefilled fields; clearing usage right disables button; click sends the 4 texts.
+  const submitted = [];
+  const c5View = mount(HarnessRubricTab, {
+    ...tabBase,
+    onSubmitJdSource: async (draft) => {
+      submitted.push(draft);
+    },
+  });
+  try {
+    assert.ok(c5View.text().includes("Dùng JD đã duyệt làm nguồn"));
+    assert.ok(
+      c5View
+        .text()
+        .includes(
+          "Kiểm tra bốn ô dưới đây rồi bấm. Sửa quyền sử dụng nếu khách hàng nêu khác.",
+        ),
+    );
+    const fieldset = c5View.find(
+      (n) => n.type === "fieldset" && n.text().includes("Dùng JD đã duyệt làm nguồn"),
+    );
+    assert.ok(fieldset);
+    const c5Textareas = c5View
+      .findAll((n) => n.type === "textarea")
+      .slice(-4);
+    assert.equal(c5Textareas[0].props.value, "JD bản 3");
+    assert.equal(
+      c5Textareas[1].props.value,
+      "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 3 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
+    );
+    assert.equal(c5Textareas[2].props.value, "Phòng kỹ thuật");
+    assert.equal(
+      c5Textareas[3].props.value,
+      "Khách hàng cung cấp mô tả công việc này để tuyển dụng; dùng nội bộ để soạn tiêu chí và chấm hồ sơ.",
+    );
+
+    const submitBtn = () =>
+      c5View.find(
+        (n) =>
+          n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+      );
+    assert.equal(submitBtn().props.disabled, false);
+
+    // Clearing usage right disables the button.
+    c5Textareas[3].props.onChange({ target: { value: "   " } });
+    await c5View.flush();
+    assert.equal(submitBtn().props.disabled, true);
+
+    // Restoring custom usage right enables the button and sends all 4 texts.
+    c5Textareas[3].props.onChange({
+      target: { value: "Dùng nội bộ theo email khách hàng." },
+    });
+    await c5View.flush();
+    assert.equal(submitBtn().props.disabled, false);
+    submitBtn().props.onClick();
+    await c5View.flush();
+    assert.deepEqual(submitted, [
+      {
+        title: "JD bản 3",
+        content:
+          "Yêu cầu tuyển dụng trong mô tả công việc (JD) bản 3 đã duyệt của vị trí này. Toàn văn xem ở thẻ Mô tả.",
+        provenance: "Phòng kỹ thuật",
+        license: "Dùng nội bộ theo email khách hàng.",
+      },
+    ]);
+  } finally {
+    c5View.unmount();
+  }
+
+  // 3. Full PositionWorkspace flow: 2 criteria without source get new id, 1 criterion with existing draft source stays unchanged, and Nguồn draft text survives.
+  const draftSource = {
+    ...SAMPLE_SOURCE,
+    id: "src-draft-existing",
+    version: 1,
+    status: "draft",
+    title: "Nguồn nháp sẵn",
+  };
+  let posState = {
+    ...SAMPLE_POSITION,
+    revision: 4,
+    current_jd_id: approvedJd.id,
+    readiness: { ...SAMPLE_POSITION.readiness, rubric_id: null },
+  };
+  let liveSources = [draftSource];
+  const postedSources = [];
+  const postedRubrics = [];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { ...SAMPLE_PAGE, items: [posState] },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return { response: { ok: true, status: 200 }, data: posState };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [approvedJd], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: liveSources, next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null, bounds: SAMPLE_BOUNDS },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/job-source-versions")) {
+        postedSources.push(structuredClone(options.body));
+        posState = { ...posState, revision: posState.revision + 1 };
+        const createdSource = {
+          ...SAMPLE_SOURCE,
+          id: "src-from-jd",
+          version: 2,
+          previous_id: options.body.previous_id,
+          status: options.body.status,
+          title: options.body.title,
+          content: options.body.content,
+          provenance: options.body.provenance,
+          license: options.body.license,
+        };
+        liveSources = [...liveSources, createdSource];
+        return {
+          response: { ok: true, status: 201 },
+          data: { position_revision: posState.revision, source: createdSource },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        postedRubrics.push(structuredClone(options.body));
+        posState = { ...posState, revision: posState.revision + 1 };
+        return {
+          response: { ok: true, status: 201 },
+          data: {
+            position_revision: posState.revision,
+            rubric: {
+              ...SAMPLE_RUBRIC,
+              id: "rub-c5-1",
+              version: 1,
+              status: options.body.status,
+              definition: options.body.definition,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const wsView = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+    openRequest: { companyId: "comp-1", positionId: posState.id },
+  });
+  try {
+    await wsView.waitFor(
+      () =>
+        wsView.find(
+          (n) =>
+            n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+        ) !== null && !wsView.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    // Type text into the folded Nguồn draft first, then fold it back.
+    const sourcesFold = wsView.find(
+      (n) =>
+        n.type === "button" && n.props?.["data-fold"] === "position-sources",
+    );
+    sourcesFold.props.onClick();
+    await wsView.flush();
+    const sourcesSection = wsView.find(
+      (n) => n.props?.["aria-label"] === "Nguồn tham khảo của vị trí",
+    );
+    assert.ok(sourcesSection);
+    const nguonTitle = wsView
+      .findAll(
+        (n) =>
+          n.type === "textarea" &&
+          typeof n.props?.id === "string" &&
+          n.props.id.endsWith("-title"),
+      )
+      .find((n) => n.props.value === "");
+    assert.ok(nguonTitle);
+    nguonTitle.props.onChange({
+      target: { value: "Bản nháp đang gõ ở mục Nguồn" },
+    });
+    await wsView.flush();
+    sourcesFold.props.onClick();
+    await wsView.flush();
+
+    // Open blank rubric editor with 3 criteria: criteria 1 & 2 have NO source, criterion 3 has existing draftSource.
+    wsView
+      .find((n) => n.type === "button" && n.text() === "Tự soạn, không dùng AI")
+      .props.onClick();
+    await wsView.flush();
+    for (const name of ["Tiêu chí 1", "Tiêu chí 2", "Tiêu chí 3"]) {
+      wsView
+        .find((n) => n.type === "button" && n.text().includes("Thêm tiêu chí"))
+        .props.onClick();
+      await wsView.flush();
+      const input = wsView.find(
+        (n) =>
+          n.type === "input" &&
+          typeof n.props?.id === "string" &&
+          n.props.id.endsWith("-title") &&
+          n.props.value === "",
+      );
+      input.props.onChange({ target: { value: name } });
+      await wsView.flush();
+    }
+    // Attach existing draftSource ONLY to criterion 3 (currently open).
+    const existingSrcBox = wsView.find(
+      (n) =>
+        n.props?.role === "checkbox" &&
+        typeof n.props?.id === "string" &&
+        n.props.id.endsWith(`-src-${draftSource.id}`),
+    );
+    assert.ok(existingSrcBox);
+    existingSrcBox.props.onClick();
+    await wsView.flush();
+
+    // Trigger C5 "Dùng JD đã duyệt làm nguồn".
+    wsView
+      .find(
+        (n) => n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+      )
+      .props.onClick();
+    await wsView.waitFor(
+      () =>
+        postedSources.length === 1 &&
+        wsView.text().includes("Đã duyệt nguồn.") &&
+        !wsView.text().includes("Đang tải danh sách vị trí"),
+    );
+
+    assert.equal(postedSources[0].status, "approved");
+    assert.equal(postedSources[0].previous_id, null);
+    assert.equal(postedSources[0].expected_revision, 4);
+    assert.equal(postedSources[0].title, "JD bản 3");
+
+    // Nguồn draft text must stay intact after C5 save!
+    const keptNguonTitle = wsView.find(
+      (n) =>
+        n.type === "textarea" &&
+        n.props?.value === "Bản nháp đang gõ ở mục Nguồn",
+    );
+    assert.ok(keptNguonTitle, "typed text in Nguồn draft must remain intact");
+
+    // Save rubric draft to inspect exact source_ids and expected_revision sent.
+    wsView
+      .find((n) => n.type === "button" && n.text() === "Lưu nháp bộ tiêu chí")
+      .props.onClick();
+    await wsView.waitFor(() => postedRubrics.length === 1);
+    assert.equal(postedRubrics[0].expected_revision, 5);
+    assert.deepEqual(
+      postedRubrics[0].definition.criteria.map((c) => c.source_ids),
+      [["src-from-jd"], ["src-from-jd"], [draftSource.id]],
+    );
+  } finally {
+    wsView.unmount();
   }
 });

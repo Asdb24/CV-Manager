@@ -7,6 +7,7 @@ import type {
   QuickCreateCheckpoint,
   QuickCreateConstraints,
   QuickCreateField,
+  QuickCreateInput,
   QuickCreateStep,
 } from "./quick-create-flow";
 
@@ -36,23 +37,6 @@ export function isCompanyUnavailable(error: unknown): boolean {
   );
 }
 
-export const JD_STATUS_OPTIONS: readonly {
-  value: "approved" | "draft";
-  title: string;
-  subtitle: string;
-}[] = [
-  {
-    value: "approved",
-    title: "Duyệt JD ngay",
-    subtitle: "Dùng được Trợ lý AI soạn bộ tiêu chí ngay",
-  },
-  {
-    value: "draft",
-    title: "Lưu nháp JD",
-    subtitle: "Lưu nháp để xem lại trước khi duyệt",
-  },
-];
-
 export function deduplicateActiveCompanies(
   items: readonly Company[],
 ): Company[] {
@@ -66,13 +50,31 @@ export function deduplicateActiveCompanies(
   return result;
 }
 
+export type QuickPositionCompanyOption = {
+  id: string;
+  name: string;
+};
+
+/**
+ * Carried onto the opened position when steps 1–3 succeeded (position + approved
+ * JD exist) and only step 4 (writing the JD as an approved source) failed.
+ */
+export type QuickPositionSourceFailure = {
+  message: string;
+  stale: boolean;
+  checkpoint: QuickCreateCheckpoint;
+  input: QuickCreateInput;
+};
+
 export type QuickPositionCreated = {
   companyId: string;
   companyName: string;
   positionId: string;
   jdId: string | null;
+  sourceId: string | null;
   hasJd: boolean;
-  jdStatus: "approved" | "draft" | "blank";
+  sourceSaved: boolean;
+  sourceFailure?: QuickPositionSourceFailure | null | undefined;
 };
 
 export type QuickPositionDraft = {
@@ -83,8 +85,8 @@ export type QuickPositionDraft = {
   title: string;
   jdContent: string;
   jdSource: string;
+  jdUsageRight: string;
   referenceDate: string;
-  jdStatus: "approved" | "draft";
 };
 
 /** The dialog's progress: step keys, created ids and the typed text. */
@@ -127,10 +129,16 @@ export type QuickPositionDialogProps = {
   session: MemorySessionState;
   permissions: PermissionCollection;
   defaultCompanyId?: string | null | undefined;
+  /**
+   * When opened from a specific company page, starts as one row
+   * ("Công ty: {name}" + "Đổi") instead of an expanded picker.
+   */
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
   constraints?: PositionPage["constraints"] | null | undefined;
   checkpoint?: QuickCreateCheckpoint | undefined;
   onCheckpointChange?:
-    ((checkpoint: QuickCreateCheckpoint) => void) | undefined;
+    | ((checkpoint: QuickCreateCheckpoint) => void)
+    | undefined;
   draft?: QuickPositionDraft | null | undefined;
   onDraftChange?: ((draft: QuickPositionDraft | null) => void) | undefined;
   onOpenChange: (open: boolean) => void;
@@ -163,6 +171,10 @@ export type QuickPositionFormContentProps = {
    */
   savedCompanyUnavailable?: boolean | undefined;
   defaultCompanyId?: string | null | undefined;
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
+  companyChanging?: boolean | undefined;
+  companyListOpen?: boolean | undefined;
+  selectedCompanyName?: string | undefined;
   companyMode: "existing" | "new";
   existingCompanyId: string;
   newCompanyName: string;
@@ -170,8 +182,8 @@ export type QuickPositionFormContentProps = {
   title: string;
   jdContent: string;
   jdSource: string;
+  jdUsageRight: string;
   referenceDate: string;
-  jdStatus: "approved" | "draft";
   checkpoint: QuickCreateCheckpoint;
   pending?: boolean | undefined;
   error?: QuickPositionError | null | undefined;
@@ -179,12 +191,13 @@ export type QuickPositionFormContentProps = {
   closeConfirmVisible?: boolean | undefined;
   statusAnnouncement?: string | undefined;
   constraints?: QuickCreateConstraints | undefined;
-  companySelectRef?: RefObject<HTMLButtonElement | null> | undefined;
+  companyInputRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyNameRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyLocationRef?: RefObject<HTMLInputElement | null> | undefined;
   positionTitleRef?: RefObject<HTMLInputElement | null> | undefined;
   jdContentRef?: RefObject<HTMLTextAreaElement | null> | undefined;
   jdSourceRef?: RefObject<HTMLInputElement | null> | undefined;
+  jdUsageRightRef?: RefObject<HTMLInputElement | null> | undefined;
   referenceDateRef?: RefObject<HTMLInputElement | null> | undefined;
   advancedDetailsRef?: RefObject<HTMLDetailsElement | null> | undefined;
   submitButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
@@ -198,6 +211,8 @@ export type QuickPositionFormContentProps = {
   onResetDraft?: (() => void) | undefined;
   onOpenCreatedCompany?: ((companyId: string) => void) | undefined;
   onOpenCreatedPosition?: (() => void) | undefined;
+  onStartChangeCompany?: (() => void) | undefined;
+  onCompanyListOpenChange?: ((open: boolean) => void) | undefined;
   onCompanySearchChange?: ((value: string) => void) | undefined;
   onClearCompanySearch?: (() => void) | undefined;
   onLoadMoreCompanies?: (() => void) | undefined;
@@ -210,7 +225,7 @@ export type QuickPositionFormContentProps = {
   onTitleChange?: ((value: string) => void) | undefined;
   onJdContentChange?: ((value: string) => void) | undefined;
   onJdSourceChange?: ((value: string) => void) | undefined;
+  onJdUsageRightChange?: ((value: string) => void) | undefined;
   onReferenceDateChange?: ((value: string) => void) | undefined;
-  onJdStatusChange?: ((value: "approved" | "draft") => void) | undefined;
   onAdvancedOpenChange?: ((open: boolean) => void) | undefined;
 };

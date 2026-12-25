@@ -3,6 +3,7 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "./access";
+import type { PositionTab } from "../positions/use-position-tab";
 import {
   PositionWorkspace,
   type PositionOpenRequest,
@@ -39,7 +40,11 @@ export function CompanyWorkspace({
   presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
-  onOpenPosition: (companyId: string, positionId: string) => void;
+  onOpenPosition: (
+    companyId: string,
+    positionId: string,
+    tab?: PositionTab,
+  ) => void;
 }) {
   const {
     roleAccess,
@@ -193,6 +198,10 @@ export function CompanyWorkspace({
                     archived={company.archived_at !== null}
                     openRequest={positionRequest}
                     onOpenRequestTaken={onPositionRequestTaken}
+                    onOpenPosition={onOpenPosition}
+                    onOpenCompany={(targetCompanyId) => {
+                      onSelect(targetCompanyId);
+                    }}
                     companyHeader={
                       mergePositionHeader
                         ? {
@@ -215,8 +224,12 @@ export function CompanyWorkspace({
                     session={session}
                     access={roleAccess}
                     companyId={company.id}
+                    companyName={company.name}
                     archived={company.archived_at !== null}
                     onOpenPosition={onOpenPosition}
+                    onOpenCompany={(targetCompanyId) => {
+                      onSelect(targetCompanyId);
+                    }}
                   />
                 ))}
             </div>

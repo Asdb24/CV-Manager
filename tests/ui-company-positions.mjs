@@ -398,8 +398,10 @@ test("empty list and archived company stay read-only and show archived badge", a
     },
   });
   try {
-    await view.waitFor(() =>
+    await view.waitFor(() => view.text().includes("Chưa có vị trí nào."));
+    assert.equal(
       view.text().includes("Chưa có vị trí nào. Tạo vị trí ở màn Vị trí."),
+      false,
     );
 
     view.rerender({
@@ -431,6 +433,121 @@ test("empty list and archived company stay read-only and show archived badge", a
     assert.ok(archivedBtn);
     archivedBtn.props.onClick();
     assert.deepEqual(opened, [["comp-arch", "pos-arch"]]);
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("N2: CompanyPositions renders primary 'Tạo vị trí' only with position.write on active companies and opens compact company dialog", async () => {
+  const { session, access } = makeSessionAndAccess([
+    "company.read",
+    "position.read",
+    "position.write",
+  ]);
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "comp-1",
+                name: "Công ty Mẫu Alpha",
+                office_location: "Hà Nội",
+                archived_at: null,
+                revision: 1,
+              },
+            ],
+            next_after: null,
+            constraints: {
+              name_characters: 200,
+              location_characters: 200,
+              page_size: 20,
+              max_page_size: 100,
+            },
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: { items: [], next_after: null, constraints: CONSTRAINTS },
+      };
+    },
+  });
+
+  const view = mount(CompanyPositions, {
+    session,
+    access,
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    archived: false,
+    onOpenPosition: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chưa có vị trí nào."));
+    const createBtn = view.find(
+      (node) => node.type === "button" && node.text() === "Tạo vị trí",
+    );
+    assert.ok(createBtn, "must render primary 'Tạo vị trí' button");
+    assert.equal(createBtn.props["data-variant"], "default");
+
+    createBtn.props.onClick();
+    await view.flush();
+    const dialog = view.find((node) => node.props?.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(view.text().includes("Công ty: Công ty Mẫu Alpha"));
+    const changeBtn = view.find(
+      (node) => node.type === "button" && node.text() === "Đổi",
+    );
+    assert.ok(changeBtn);
+
+    // Clicking 'Đổi' expands the merged search-and-pick combobox.
+    changeBtn.props.onClick();
+    await view.waitFor(
+      () => view.find((node) => node.props?.role === "combobox") !== null,
+    );
+    assert.ok(view.find((node) => node.props?.role === "combobox"));
+
+    view
+      .find((node) => node.type === "button" && node.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Archived company hides 'Tạo vị trí'.
+    view.rerender({
+      session,
+      access,
+      companyId: "comp-1",
+      companyName: "Công ty Mẫu Alpha",
+      archived: true,
+      onOpenPosition: () => {},
+    });
+    await view.flush();
+    assert.equal(
+      view.find(
+        (node) => node.type === "button" && node.text() === "Tạo vị trí",
+      ),
+      null,
+    );
+
+    // Without position.write hides 'Tạo vị trí'.
+    view.rerender({
+      session,
+      access: { ...access, permissions: ["company.read", "position.read"] },
+      companyId: "comp-1",
+      companyName: "Công ty Mẫu Alpha",
+      archived: false,
+      onOpenPosition: () => {},
+    });
+    await view.flush();
+    assert.equal(
+      view.find(
+        (node) => node.type === "button" && node.text() === "Tạo vị trí",
+      ),
+      null,
+    );
   } finally {
     view.unmount();
     session.clear();

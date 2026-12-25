@@ -130,10 +130,16 @@ function sampleRows() {
 function fakeSession(handler) {
   return {
     identity: () => ({
+      instance_id: "00000000-0000-4000-8000-000000000001",
+      tenant_id: "00000000-0000-4000-8000-000000000002",
+      user_id: "00000000-0000-4000-8000-000000000003",
       session_id: "sess-overview",
       role: "recruiter",
       login_name: "nv.overview",
     }),
+    ticket: () => 1,
+    isCurrent: () => true,
+    subscribe: () => () => {},
     client: () => ({
       GET: (apiPath, options) => handler(apiPath, options),
     }),
@@ -163,11 +169,35 @@ test("OverviewDesk ready state renders 4 KPIs, Unknown badge, AI disclaimer, cha
         },
       };
     }
+    if (apiPath === "/staff/v1/companies") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [
+            {
+              id: "comp-1",
+              name: "Công ty An Bình",
+              office_location: "Hà Nội",
+              archived_at: null,
+              revision: 1,
+            },
+          ],
+          next_after: null,
+          constraints: {
+            name_characters: 200,
+            location_characters: 200,
+            page_size: 20,
+            max_page_size: 100,
+          },
+        },
+      };
+    }
     return { response: { ok: false, status: 404 }, error: {} };
   });
 
   const view = mount(OverviewDesk, {
     session,
+    permissions: ["position.read", "position.write"],
     navigate: (route) => navigated.push(route),
     openReview: (id) => openedReviews.push(id),
     onSummaryLoaded: (count) => loadedCounts.push(count),
@@ -206,13 +236,29 @@ test("OverviewDesk ready state renders 4 KPIs, Unknown badge, AI disclaimer, cha
     // Workflow step 2 uses main's canonical label.
     assert.match(text, /Vị trí tuyển dụng/u);
 
-    // "Tạo vị trí" navigates to positions.
+    // C3: clicking "Tạo vị trí" opens a dialog named "Tạo vị trí" and does not call navigate.
     const createPosBtn = view.find(
       (n) => n.type === "button" && n.text().includes("Tạo vị trí"),
     );
     assert.ok(createPosBtn);
     createPosBtn.props.onClick();
-    assert.equal(navigated.at(-1), "positions");
+    await view.flush();
+    const createDialog = view.find((n) => n.props?.role === "dialog");
+    assert.ok(createDialog, "clicking 'Tạo vị trí' must open a dialog");
+    const labelId = createDialog.props["aria-labelledby"];
+    const dialogTitle = view.find((n) => n.props?.id === labelId);
+    assert.equal(dialogTitle?.text(), "Tạo vị trí");
+    assert.equal(navigated.length, 0);
+    const closeBtn = createDialog.children
+      ? view.find((n) => n.type === "button" && n.text() === "Đóng")
+      : null;
+    assert.ok(closeBtn);
+    closeBtn.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props?.role === "dialog"),
+      null,
+    );
 
     // "Chấm hồ sơ" opens the first pending application.
     const reviewBtn = view.find(
@@ -626,5 +672,39 @@ test("PendingQueueCard computes clean initials in normal & blind modes, wraps lo
   } finally {
     view.unmount();
     setBlindScoring(false);
+  }
+});
+
+test("C3: without position.write the 'Tạo vị trí' button is absent on OverviewDesk", async () => {
+  setBlindScoring(false);
+  const session = fakeSession(async (apiPath) =>
+    apiPath === "/staff/v1/reports/summary"
+      ? { response: { ok: true, status: 200 }, data: sampleSummary() }
+      : {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: sampleRows(),
+          },
+        },
+  );
+  const view = mount(OverviewDesk, {
+    session,
+    permissions: ["position.read", "company.read"],
+    navigate: () => {},
+    openReview: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Tổng hồ sơ ứng tuyển"));
+    assert.equal(
+      view.find((n) => n.type === "button" && n.text().includes("Tạo vị trí")),
+      null,
+    );
+  } finally {
+    view.unmount();
   }
 });

@@ -22,6 +22,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { staffLabels, type StaffRoute } from "@cv/ui/reference/StaffFrame";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
+import type { PositionTab } from "./positions/use-position-tab";
 import type { PositionOpenRequest } from "./positions/workspace";
 import { CompanyLogin } from "./companies/login";
 import { FirstRunSetup } from "./companies/setup";
@@ -273,9 +274,17 @@ function Shell() {
       ),
     );
   }
-  function openPosition(companyId: string, positionId: string) {
+  function openPosition(
+    companyId: string,
+    positionId: string,
+    tab?: PositionTab,
+  ) {
     go(companyHash("positions", companyId), () => {
-      setPositionRequest({ companyId, positionId });
+      setPositionRequest(
+        tab !== undefined
+          ? { companyId, positionId, tab }
+          : { companyId, positionId },
+      );
       focusHeading();
     });
   }
@@ -568,9 +577,14 @@ function Shell() {
             ) : (
               <OverviewDesk
                 session={access.session}
+                permissions={activeShellAccess.value?.permissions ?? []}
                 navigate={navigate}
                 openReview={(applicationId) => {
                   go(`review/${encodeURIComponent(applicationId)}`);
+                }}
+                openPosition={openPosition}
+                openCompany={(companyId) => {
+                  go(companyHash("positions", companyId), focusHeading);
                 }}
                 onSummaryLoaded={setUnassessedCount}
               />

@@ -53,6 +53,19 @@ function keepPresentWarnings(
   return reviewed.filter((id) => valid.has(id));
 }
 
+export function attachSourceToDefinition(
+  definition: Definition,
+  sourceId: string,
+): Definition {
+  let changed = false;
+  const criteria = definition.criteria.map((criterion) => {
+    if (criterion.source_ids.length > 0) return criterion;
+    changed = true;
+    return { ...criterion, source_ids: [sourceId] };
+  });
+  return changed ? { ...definition, criteria } : definition;
+}
+
 export function usePositionDraft({
   session,
   authority,
@@ -257,6 +270,10 @@ export function usePositionDraft({
     });
   }, []);
 
+  const attachSource = useCallback((sourceId: string) => {
+    setDefinition((current) => attachSourceToDefinition(current, sourceId));
+  }, []);
+
   const replaceRubric = useCallback(
     ({
       next,
@@ -382,6 +399,7 @@ export function usePositionDraft({
     resetDrafts,
     useJd,
     useSource,
+    attachSource,
     startBlankRubric,
     useRubric,
     applyAiDraft,

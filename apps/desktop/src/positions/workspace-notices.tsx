@@ -1,7 +1,57 @@
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
-import type { QuickCreateCheckpoint } from "./quick-create-flow";
-import type { DeferredQuickNotice } from "./workspace-store";
+import {
+  QUICK_CREATE_SOURCE_ERROR,
+  type QuickCreateCheckpoint,
+} from "./quick-create-flow";
+import type {
+  DeferredQuickNotice,
+  QuickPositionSourceFailure,
+} from "./workspace-store";
+
+export function PositionSourceRetryNotice({
+  retry,
+  busy,
+  retrying,
+  onRetry,
+}: {
+  retry: QuickPositionSourceFailure | null;
+  busy: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  if (!retry) return null;
+  return (
+    <UiStateNotice
+      kind="error"
+      className="my-0"
+      title="Đã tạo vị trí và duyệt mô tả công việc, nhưng chưa ghi được nguồn"
+    >
+      <p className="m-0 text-sm text-muted-foreground">
+        {retry.stale
+          ? "Vị trí đã thay đổi hoặc đã lưu trữ nên không thể thử lại bước ghi nguồn. Mở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí để kiểm tra."
+          : "Vị trí và mô tả công việc đã được lưu. Bấm “Thử lại ghi nguồn” để ghi tiếp mô tả công việc làm nguồn đã duyệt."}
+      </p>
+      {retry.message !== QUICK_CREATE_SOURCE_ERROR && (
+        <p className="mt-1 mb-0 text-sm text-muted-foreground">
+          {retry.message}
+        </p>
+      )}
+      {!retry.stale && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || retrying}
+            onClick={onRetry}
+          >
+            {retrying ? "Đang thử lại…" : "Thử lại ghi nguồn"}
+          </Button>
+        </div>
+      )}
+    </UiStateNotice>
+  );
+}
 
 export function PositionDeferredQuickNotice({
   notice,

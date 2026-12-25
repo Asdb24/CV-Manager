@@ -10,12 +10,15 @@ import {
   COMPANY_SEARCH_DEBOUNCE_MS,
   deduplicateActiveCompanies,
   isCompanyUnavailable,
+  type QuickPositionCompanyOption,
   type QuickPositionDraft,
 } from "./quick-create-types";
 
 export interface UseQuickCompanyListParams {
   session: MemorySessionState;
   defaultCompanyId: string | null;
+  defaultCompany?: QuickPositionCompanyOption | null | undefined;
+  skipListLoad?: boolean | undefined;
   canCreateCompany: boolean;
   companyStepLocked: boolean;
   draft: QuickPositionDraft | null;
@@ -26,12 +29,15 @@ export interface UseQuickCompanyListParams {
 export function useQuickCompanyList({
   session,
   defaultCompanyId,
+  defaultCompany = null,
+  skipListLoad = false,
   canCreateCompany,
   companyStepLocked,
   draft,
   pending,
   mountedRef,
 }: UseQuickCompanyListParams) {
+  const effectiveDefaultCompanyId = defaultCompany?.id ?? defaultCompanyId;
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   const selectedCompanyRef = useRef<Company | null>(null);
 
@@ -45,7 +51,7 @@ export function useQuickCompanyList({
     null,
   );
   const [companiesLoading, setCompaniesLoading] = useState(
-    () => !companyStepLocked,
+    () => !companyStepLocked && !skipListLoad,
   );
   const [loadingMoreCompanies, setLoadingMoreCompanies] = useState(false);
   const [companiesError, setCompaniesError] = useState<string | null>(null);
@@ -56,12 +62,18 @@ export function useQuickCompanyList({
     draft?.companyMode ?? "existing",
   );
   const [existingCompanyId, setExistingCompanyId] = useState(
-    draft?.existingCompanyId ?? defaultCompanyId ?? "",
+    draft?.existingCompanyId ?? effectiveDefaultCompanyId ?? "",
   );
   const [selectedCompanyOption, setSelectedCompanyOption] = useState<{
     id: string;
     name: string;
-  } | null>(null);
+  } | null>(() => {
+    const initialId = draft?.existingCompanyId ?? effectiveDefaultCompanyId;
+    if (defaultCompany && initialId === defaultCompany.id) {
+      return { id: defaultCompany.id, name: defaultCompany.name };
+    }
+    return null;
+  });
   const selectedCompanyOptionRef = useRef(selectedCompanyOption);
   selectedCompanyOptionRef.current = selectedCompanyOption;
 
@@ -112,7 +124,7 @@ export function useQuickCompanyList({
 
   useEffect(() => {
     loadMoreControllerRef.current?.abort();
-    if (companyStepLocked) {
+    if (companyStepLocked || skipListLoad) {
       setCompaniesLoading(false);
       setCompaniesError(null);
       setLoadMoreError(null);
@@ -171,12 +183,15 @@ export function useQuickCompanyList({
         }
         if (
           debouncedCompanySearch === "" &&
-          defaultCompanyId &&
-          !(savedCompanyGone && savedCompanyId === defaultCompanyId) &&
-          !items.some((item) => item.id === defaultCompanyId)
+          effectiveDefaultCompanyId &&
+          !(savedCompanyGone && savedCompanyId === effectiveDefaultCompanyId) &&
+          !items.some((item) => item.id === effectiveDefaultCompanyId)
         ) {
           try {
-            const extra = await repo.get(defaultCompanyId, controller.signal);
+            const extra = await repo.get(
+              effectiveDefaultCompanyId,
+              controller.signal,
+            );
             if (!isStale() && extra.archived_at === null) {
               items = deduplicateActiveCompanies([extra, ...items]);
             }
@@ -238,10 +253,10 @@ export function useQuickCompanyList({
                 return current;
               }
               if (
-                defaultCompanyId &&
-                items.some((item) => item.id === defaultCompanyId)
+                effectiveDefaultCompanyId &&
+                items.some((item) => item.id === effectiveDefaultCompanyId)
               ) {
-                return defaultCompanyId;
+                return effectiveDefaultCompanyId;
               }
               return items[0]?.id ?? "";
             });
@@ -252,7 +267,7 @@ export function useQuickCompanyList({
             setExistingCompanyId(
               (current) =>
                 selectedCompanyOptionRef.current?.id ??
-                (current || defaultCompanyId || ""),
+                (current || effectiveDefaultCompanyId || ""),
             );
           }
         } else if (items.length > 0) {
@@ -287,11 +302,12 @@ export function useQuickCompanyList({
     };
   }, [
     session,
-    defaultCompanyId,
+    effectiveDefaultCompanyId,
     canCreateCompany,
     debouncedCompanySearch,
     loadAttempt,
     companyStepLocked,
+    skipListLoad,
   ]);
 
   async function handleLoadMoreCompanies() {
@@ -366,10 +382,14 @@ export function useQuickCompanyList({
   function useDefaultCompany() {
     setCompaniesError(null);
     setCompanyMode("existing");
-    setSelectedCompanyOption(null);
+    setSelectedCompanyOption(
+      defaultCompany
+        ? { id: defaultCompany.id, name: defaultCompany.name }
+        : null,
+    );
     selectedCompanyRef.current = null;
     settleSavedCompany();
-    setExistingCompanyId(defaultCompanyId ?? "");
+    setExistingCompanyId(effectiveDefaultCompanyId ?? "");
   }
 
   function changeMode(mode: "existing" | "new") {
@@ -405,16 +425,27 @@ export function useQuickCompanyList({
   }
 
   function resetCompanySelection() {
-    setSelectedCompanyOption(null);
+    setSelectedCompanyOption(
+      defaultCompany
+        ? { id: defaultCompany.id, name: defaultCompany.name }
+        : null,
+    );
     selectedCompanyRef.current = null;
     settleSavedCompany();
     setCompanyMode("existing");
     setCompanySearch("");
     setDebouncedCompanySearch("");
-    setCompaniesLoading(true);
-    setExistingCompanyId(defaultCompanyId ?? "");
+    setCompaniesLoading(!skipListLoad);
+    setExistingCompanyId(effectiveDefaultCompanyId ?? "");
     setLoadAttempt((value) => value + 1);
   }
+
+  const selectedCompanyName =
+    companies.find((item) => item.id === existingCompanyId)?.name ??
+    (selectedCompanyOption?.id === existingCompanyId
+      ? selectedCompanyOption.name
+      : undefined) ??
+    (defaultCompany?.id === existingCompanyId ? defaultCompany.name : "");
 
   return {
     companies,
@@ -431,6 +462,7 @@ export function useQuickCompanyList({
     existingCompanyId,
     unavailableCompanyId,
     selectedCompanyOption,
+    selectedCompanyName,
     savedCompanyUnavailable,
     announceUnavailableCompany,
     handleLoadMoreCompanies,

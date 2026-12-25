@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type {
   Bounds,
   Definition,
@@ -57,6 +64,13 @@ export function RubricHistoryDetails({
             const matchedJd = jds.find(
               (jd) => jd.id === rubric.definition.jd_id,
             );
+            const citedSourceIds = [
+              ...new Set(
+                rubric.definition.criteria.flatMap(
+                  (criterion) => criterion.source_ids,
+                ),
+              ),
+            ];
             return (
               <article
                 key={rubric.id}
@@ -94,58 +108,6 @@ export function RubricHistoryDetails({
                     {rubric.approved_by ? "đã ghi nhận" : "chưa có"}.
                   </p>
                 </div>
-
-                <details className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-                  <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    Thông tin phiên bản bộ tiêu chí {rubric.version}
-                  </summary>
-                  <div className="mt-2 grid gap-1 [overflow-wrap:anywhere]">
-                    <p className="m-0">
-                      Mã phiên bản:{" "}
-                      <span className="font-mono">{rubric.id}</span>. Bản trước:{" "}
-                      {rubric.previous_id ? (
-                        <span className="font-mono">{rubric.previous_id}</span>
-                      ) : (
-                        "không có"
-                      )}
-                      .
-                    </p>
-                    <p className="m-0">
-                      Mã người soạn:{" "}
-                      <span className="font-mono">{rubric.author_id}</span>. Mã
-                      người duyệt:{" "}
-                      {rubric.approved_by ? (
-                        <span className="font-mono">{rubric.approved_by}</span>
-                      ) : (
-                        "chưa có"
-                      )}
-                      .
-                    </p>
-                    <p className="m-0">
-                      Thời điểm ghi nhận: {formatTimestamp(rubric.created_at)}.
-                      Dấu nội dung:{" "}
-                      <span className="font-mono">
-                        {rubric.definition_digest}
-                      </span>
-                      .
-                    </p>
-                    <p className="m-0">
-                      Chính sách gắn với phiên bản này:{" "}
-                      {rubric.policy_id ? (
-                        <span className="font-mono">{rubric.policy_id}</span>
-                      ) : (
-                        "chưa có"
-                      )}
-                      .
-                    </p>
-                    <p className="m-0">
-                      Cách chấm:{" "}
-                      {rubric.definition.declared_engine?.profile_reference ??
-                        "chưa khai báo"}
-                      .
-                    </p>
-                  </div>
-                </details>
 
                 <ul className="m-0 grid list-none gap-2.5 p-0">
                   {rubric.definition.criteria.map((criterion) => (
@@ -191,13 +153,7 @@ export function RubricHistoryDetails({
                             <li key={id}>
                               {source
                                 ? `${source.title}, bản ${String(source.version)}`
-                                : "Nguồn lịch sử chưa tải"}{" "}
-                              <details className="mt-1">
-                                <summary className="cursor-pointer font-medium text-foreground">
-                                  Mã nguồn để tra cứu
-                                </summary>
-                                <p className="m-0 font-mono text-xs">{id}</p>
-                              </details>
+                                : "Nguồn lịch sử chưa tải"}
                             </li>
                           );
                         })}
@@ -246,11 +202,89 @@ export function RubricHistoryDetails({
                       Thiếu chính sách hoặc chưa rõ bằng chứng có trọng số /
                       điều kiện bắt buộc: chờ xác minh.
                     </p>
-                    <details className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                      <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        Chi tiết kỹ thuật
-                      </summary>
-                      <div className="mt-2 grid gap-1.5">
+                  </section>
+                ) : (
+                  <p className="m-0 text-sm text-muted-foreground">
+                    Chưa có chính sách khuyến nghị.
+                  </p>
+                )}
+
+                <details className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+                  <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    Chi tiết kỹ thuật
+                  </summary>
+                  <div className="mt-2 grid gap-1.5 [overflow-wrap:anywhere]">
+                    <p className="m-0">
+                      Mã phiên bản:{" "}
+                      <span className="font-mono">{rubric.id}</span>. Bản trước:{" "}
+                      {rubric.previous_id ? (
+                        <span className="font-mono">{rubric.previous_id}</span>
+                      ) : (
+                        "không có"
+                      )}
+                      .
+                    </p>
+                    <p className="m-0">
+                      Mã người soạn:{" "}
+                      <span className="font-mono">{rubric.author_id}</span>. Mã
+                      người duyệt:{" "}
+                      {rubric.approved_by ? (
+                        <span className="font-mono">{rubric.approved_by}</span>
+                      ) : (
+                        "chưa có"
+                      )}
+                      .
+                    </p>
+                    <p className="m-0">
+                      Thời điểm ghi nhận: {formatTimestamp(rubric.created_at)}.
+                      Dấu nội dung:{" "}
+                      <span className="font-mono">
+                        {rubric.definition_digest}
+                      </span>
+                      .
+                    </p>
+                    <p className="m-0">
+                      Chính sách gắn với phiên bản này:{" "}
+                      {rubric.policy_id ? (
+                        <span className="font-mono">{rubric.policy_id}</span>
+                      ) : (
+                        "chưa có"
+                      )}
+                      .
+                    </p>
+                    <p className="m-0">
+                      Cách chấm:{" "}
+                      {rubric.definition.declared_engine?.profile_reference ??
+                        "chưa khai báo"}
+                      .
+                    </p>
+                    {citedSourceIds.length > 0 && (
+                      <div className="grid gap-1">
+                        <p className="m-0 font-semibold text-foreground">
+                          Mã nguồn đã gắn:
+                        </p>
+                        <ul className="m-0 grid list-disc gap-0.5 pl-5">
+                          {citedSourceIds.map((id) => {
+                            const source = sources.find(
+                              (item) => item.id === id,
+                            );
+                            return (
+                              <li key={id}>
+                                {source
+                                  ? `${source.title}, bản ${String(source.version)}: `
+                                  : ""}
+                                <span className="font-mono">{id}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                    {rubric.definition.policy && (
+                      <div className="grid gap-1">
+                        <p className="m-0 font-semibold text-foreground">
+                          Khoảng điểm chính xác:
+                        </p>
                         <ol className="m-0 grid list-disc gap-1 pl-5 text-xs text-foreground">
                           {rubric.definition.policy.intervals.map(
                             (interval) => (
@@ -274,13 +308,9 @@ export function RubricHistoryDetails({
                             : "Phiên bản phát triển này chưa khai báo thứ tự xử lý; cần soạn phiên bản mới trước khi duyệt lại."}
                         </p>
                       </div>
-                    </details>
-                  </section>
-                ) : (
-                  <p className="m-0 text-sm text-muted-foreground">
-                    Chưa có chính sách khuyến nghị.
-                  </p>
-                )}
+                    )}
+                  </div>
+                </details>
 
                 <div>
                   <Button
@@ -311,6 +341,29 @@ export function RubricHistoryDetails({
   );
 }
 
+/** True when a source issue is currently stopping approval, so the folded sources panel opens on its own. */
+export function rubricSourceBlocksApproval(
+  definition: Definition,
+  sources: readonly JobSource[],
+  report: Quality | null,
+): boolean {
+  const cited = new Set(
+    definition.criteria.flatMap((criterion) => criterion.source_ids),
+  );
+  if (
+    sources.some((source) => cited.has(source.id) && source.status !== "approved")
+  ) {
+    return true;
+  }
+  return Boolean(
+    report?.issues.some(
+      (issue) =>
+        issue.severity === "error" &&
+        issue.code.toUpperCase().includes("SOURCE"),
+    ),
+  );
+}
+
 /** Why the server would refuse to approve this rubric, and what to do. A version is never
  * changed: approving a draft JD or source makes a new version, which the rubric must then use. */
 export function rubricApprovalBlocker(
@@ -332,7 +385,7 @@ export function rubricApprovalBlocker(
       .filter((source) => cited.has(source.id) && source.status !== "approved")
       .map(
         (source) =>
-          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở thẻ Nguồn trước).`,
+          `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở mục “Nâng cao: nguồn tham khảo” ở tab Tiêu chí trước).`,
       ),
   ];
   return steps.length > 0 ? steps.join(" ") : null;

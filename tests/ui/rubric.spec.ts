@@ -103,10 +103,6 @@ for (const width of [1280, 1024]) {
     await tabs.getByRole("tab", { name: "Mô tả", exact: true }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(
-      tabs.getByRole("tab", { name: "Nguồn", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowRight");
-    await expect(
       tabs.getByRole("tab", { name: "Tiêu chí", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
     await expect(detail).toContainText("Vị trí chưa có bộ tiêu chí hiện hành");
@@ -163,7 +159,7 @@ for (const width of [1280, 1024]) {
       width,
       synthetic: true,
       retained_positions_route: true,
-      tabs_keyboard: ["ArrowRight", "ArrowRight", "End", "Home"],
+      tabs_keyboard: ["ArrowRight", "End", "Home"],
       position: current,
       source_jd_id: saved.jd.id,
       javascript_errors: errors,
@@ -654,11 +650,12 @@ test("real keyboard position and attributed JD authoring with saved readback", a
   await page.keyboard.type(
     "SYNTHETIC kiểm thử phần mềm: kế hoạch kiểm thử, phân tích lỗi và bằng chứng thực hành.",
   );
+  await workspace.locator('[data-fold="jd-advanced"]').click();
   await workspace
     .getByLabel("Nguồn JD", { exact: true })
     .fill("SYNTHETIC staff-authored job requirements");
   await workspace
-    .getByLabel("Ngày tham chiếu cố định", { exact: true })
+    .getByLabel("Tính số năm kinh nghiệm đến ngày", { exact: true })
     .fill("2026-10-20");
   const committed = page.waitForResponse(
     (response) =>
@@ -756,6 +753,7 @@ for (const job of [
     await selectPosition(workspace, title);
     await workspace.getByRole("tab", { name: "Mô tả", exact: true }).click();
     await workspace.getByLabel("Nội dung JD", { exact: true }).fill(job.jd);
+    await workspace.locator('[data-fold="jd-advanced"]').click();
     await workspace
       .getByLabel("Nguồn JD", { exact: true })
       .fill("SYNTHETIC authored requirement document");
@@ -772,17 +770,23 @@ for (const job of [
     const savedJD = (await jdReply.json()) as {
       jd: { id: string; version: number };
     };
-    await workspace.getByRole("tab", { name: "Nguồn", exact: true }).click();
-    await workspace
+    await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
+    const sourcesFold = workspace.locator('[data-fold="position-sources"]');
+    await sourcesFold.click();
+    const sourcesSection = workspace.getByRole("region", {
+      name: "Nguồn tham khảo của vị trí",
+      exact: true,
+    });
+    await sourcesSection
       .getByLabel("Tên nguồn", { exact: true })
       .fill(job.name + " source");
-    await workspace
+    await sourcesSection
       .getByLabel("Nội dung nguồn", { exact: true })
       .fill("SYNTHETIC domain reference: " + job.jd);
-    await workspace
+    await sourcesSection
       .getByLabel("Xuất xứ nguồn", { exact: true })
       .fill("SYNTHETIC staff-owned job evidence requirements");
-    await workspace
+    await sourcesSection
       .getByLabel("Giấy phép / quyền sử dụng", { exact: true })
       .fill("SYNTHETIC fixture; local test use only");
     const sourceResponse = page.waitForResponse(
@@ -791,7 +795,7 @@ for (const job of [
         reply.request().method() === "POST",
     );
     const heldSource = await holdActualWrite(page, "**/job-source-versions");
-    await workspace
+    await sourcesSection
       .getByRole("button", { name: "Duyệt nguồn mới", exact: true })
       .click();
     await heldSource.ready;
@@ -811,9 +815,15 @@ for (const job of [
         exact: true,
       }),
     ).toHaveCount(0);
-    await workspace.getByRole("tab", { name: "Nguồn", exact: true }).click();
+    await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
+    await workspace.locator('[data-fold="position-sources"]').click();
     await expect(
-      workspace.getByLabel("Tên nguồn", { exact: true }),
+      workspace
+        .getByRole("region", {
+          name: "Nguồn tham khảo của vị trí",
+          exact: true,
+        })
+        .getByLabel("Tên nguồn", { exact: true }),
     ).toHaveValue(job.name + " source");
     await expect(
       workspace.getByRole("group", {
@@ -821,7 +831,7 @@ for (const job of [
         exact: true,
       }),
     ).toBeVisible();
-    await workspace.getByRole("tab", { name: "Tiêu chí", exact: true }).click();
+    await workspace.locator('[data-fold="position-sources"]').click();
     await workspace
       .getByRole("button", { name: "Tự soạn, không dùng AI", exact: true })
       .click();
@@ -1806,5 +1816,116 @@ test("locked rubric form on conflict still lets staff open closed criteria and r
   await crit1Advanced.click();
   await expect(crit1Advanced).toHaveAttribute("aria-expanded", "true");
 
+  expect(errors).toEqual([]);
+});
+
+test("C5: new position with approved JD to approved rubric without opening the Nguồn fold", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+  });
+  const title = "SYNTHETIC C5 approved JD " + randomUUID();
+  const created = await createPositionByApi(page, title);
+  const jdRes = await page.request.post(
+    `${positionsURL}/${created.id}/jd-versions`,
+    {
+      headers: {
+        Authorization: `Bearer ${fixture.admin_token}`,
+        "Idempotency-Key": randomUUID(),
+      },
+      data: {
+        expected_revision: created.revision,
+        previous_jd_id: null,
+        content: "SYNTHETIC JD đã duyệt cho kiểm thử C5.",
+        source: "SYNTHETIC khách hàng gửi qua email",
+        reference_date: null,
+        status: "approved",
+      },
+    },
+  );
+  expect(jdRes.status()).toBe(201);
+
+  const workspace = await openPositionWorkspace(page);
+  await selectPosition(workspace, title);
+  await expect(
+    workspace.getByRole("tab", { name: "Tiêu chí", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  const sourcesFold = workspace.locator('[data-fold="position-sources"]');
+  await expect(sourcesFold).toHaveAttribute("aria-expanded", "false");
+
+  const c5Button = workspace.getByRole("button", {
+    name: "Dùng JD đã duyệt làm nguồn",
+    exact: true,
+  });
+  await expect(c5Button).toBeVisible();
+  const sourceReplyPromise = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/job-source-versions") &&
+      reply.request().method() === "POST",
+  );
+  await c5Button.click();
+  expect((await sourceReplyPromise).status()).toBe(201);
+  await expect(c5Button).toHaveCount(0);
+
+  await workspace
+    .getByRole("button", { name: "Tự soạn, không dùng AI", exact: true })
+    .click();
+  await workspace
+    .getByRole("button", { name: "Thêm tiêu chí", exact: true })
+    .click();
+  await workspace
+    .getByRole("group", { name: "Tiêu chí chưa đặt tên", exact: true })
+    .getByLabel("Tên tiêu chí", { exact: true })
+    .fill("Phân tích nghiệp vụ");
+  const editor = workspace.getByRole("group", {
+    name: "Phân tích nghiệp vụ",
+    exact: true,
+  });
+  await editor
+    .getByLabel("Yêu cầu công việc", { exact: true })
+    .fill("Phân tích yêu cầu nghiệp vụ và đối chiếu tài liệu.");
+  for (const level of [1, 2, 3, 4, 5]) {
+    await editor
+      .getByLabel(`Mô tả mức ${String(level)}`, { exact: true })
+      .fill(`Phân tích nghiệp vụ mức ${String(level)} có minh chứng cụ thể.`);
+  }
+
+  const draftResp = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/rubric-definitions") &&
+      reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Lưu nháp bộ tiêu chí", exact: true })
+    .click();
+  expect((await draftResp).status()).toBe(201);
+
+  const quality = workspace.getByRole("region", {
+    name: "Kiểm tra chất lượng",
+    exact: true,
+  });
+  await quality
+    .getByRole("checkbox", {
+      name: "Tôi đã đọc và kiểm tra nội dung của 1 tiêu chí.",
+      exact: true,
+    })
+    .check();
+
+  const approveResp = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/rubric-definitions") &&
+      reply.request().method() === "POST",
+  );
+  await workspace
+    .getByRole("button", { name: "Duyệt bộ tiêu chí mới", exact: true })
+    .click();
+  expect((await approveResp).status()).toBe(201);
+  await expect(
+    workspace.getByText("Đã duyệt bộ tiêu chí bản 2.", { exact: true }),
+  ).toBeVisible();
+  await expect(sourcesFold).toHaveAttribute("aria-expanded", "false");
   expect(errors).toEqual([]);
 });

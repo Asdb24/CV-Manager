@@ -22,9 +22,13 @@ import type {
   QuickPositionCreated,
   QuickPositionProgress,
   QuickPositionProgressStore,
-} from "./quick-create";
+  QuickPositionSourceFailure,
+} from "./quick-create-types";
 
-export type { QuickPositionProgress };
+export type { QuickPositionProgress, QuickPositionSourceFailure };
+
+/** Scope key for the quick-create launcher opened from Overview. */
+export const OVERVIEW_QUICK_CREATE_SCOPE = "overview";
 
 /** One request to open a position, such as a quick-search result; each request is a new object. */
 export type PositionOpenRequest = {
@@ -44,6 +48,7 @@ export interface PositionCompanyHeader {
 export interface DeferredQuickNotice {
   message: string;
   positionId: string;
+  tab?: PositionTab | undefined;
 }
 
 export class RequestFailure extends Error {
@@ -123,6 +128,7 @@ export type Pending = {
   completion: Promise<Completion> | null;
   active: boolean;
   kind: "write" | "restore";
+  attachSource?: boolean | undefined;
 };
 
 // Memory-only commands stay bound to the exact session generation and company/record authority.
@@ -210,6 +216,16 @@ type QuickPositionFailure = {
 const quickFailures = new WeakMap<
   MemorySessionState,
   Map<string, QuickPositionFailure>
+>();
+
+type KeptPendingSourceRetry = QuickPositionSourceFailure & {
+  authority: string;
+  ticket: SessionTicket;
+};
+
+const pendingSourceRetries = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptPendingSourceRetry>
 >();
 
 export function equalContent(left: unknown, right: unknown): boolean {
@@ -374,14 +390,67 @@ export function quickPositionFailure(
   return failure.message;
 }
 
+/**
+ * Keeps (or, with null, forgets) a step-4 source retry for a position whose
+ * creation and JD approval succeeded while writing the JD as a source failed.
+ */
+export function keepPendingSourceRetry(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string,
+  retry: QuickPositionSourceFailure | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = pendingSourceRetries.get(session);
+  if (!store) {
+    store = new Map();
+    pendingSourceRetries.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId, positionId]);
+  if (retry === null) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    ...retry,
+    authority,
+    ticket: session.ticket(),
+  });
+}
+
+/** Pending step-4 source retry for this position by the current account, if any. */
+export function pendingSourceRetry(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string | null,
+): QuickPositionSourceFailure | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null || positionId === null) return null;
+  const store = pendingSourceRetries.get(session);
+  const key = JSON.stringify([authority, companyId, positionId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return {
+    message: kept.message,
+    stale: kept.stale,
+    checkpoint: kept.checkpoint,
+    input: kept.input,
+  };
+}
+
 export function createdQuickPositionMessage(
   created: QuickPositionCreated,
 ): string {
-  return created.hasJd
-    ? created.jdStatus === "approved"
-      ? "Đã tạo vị trí và duyệt mô tả công việc."
-      : "Đã tạo vị trí và lưu nháp mô tả công việc."
-    : "Đã tạo vị trí mới.";
+  if (!created.hasJd) return "Đã tạo vị trí mới.";
+  return created.sourceSaved
+    ? "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn."
+    : "";
 }
 
 export function quickPositionProgressStore(
@@ -400,11 +469,21 @@ export function quickPositionProgressStore(
       if (authority === null || staffAuthorityKey(session) !== authority) {
         return;
       }
+      if (created.sourceFailure) {
+        keepPendingSourceRetry(
+          session,
+          authority,
+          created.companyId,
+          created.positionId,
+          created.sourceFailure,
+        );
+      }
       saveQuickPositionHandoff({
         authority,
         companyId: created.companyId,
         positionId: created.positionId,
         message: createdQuickPositionMessage(created),
+        tab: "criteria",
       });
     },
     failedAway(message) {
@@ -467,6 +546,17 @@ export function draftStore(
             failure.authority !== currentAuthority
           ) {
             failures.delete(key);
+          }
+        }
+      }
+      const retries = pendingSourceRetries.get(session);
+      if (retries) {
+        for (const [key, retry] of retries) {
+          if (
+            !session.isCurrent(retry.ticket) ||
+            retry.authority !== currentAuthority
+          ) {
+            retries.delete(key);
           }
         }
       }

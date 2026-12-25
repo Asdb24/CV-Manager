@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { positionNextStep, type PositionReadiness } from "./readiness";
 
-export type PositionTab = "description" | "sources" | "criteria" | "applicants";
+export type PositionTab = "description" | "criteria" | "applicants";
 
 function defaultTabFor(
   readiness: PositionReadiness | null,

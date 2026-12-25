@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { cn } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
@@ -8,10 +7,28 @@ import { DEFAULT_JD_SOURCE } from "./quick-create-flow";
 import { QuickPositionCompanySection } from "./quick-create-company";
 import { QuickPositionFeedbackNotices } from "./quick-create-notices";
 import {
-  JD_STATUS_OPTIONS,
   SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT,
   type QuickPositionFormContentProps,
 } from "./quick-create-types";
+
+export function companyResultCountAnnouncement({
+  companiesCount,
+  companySearch,
+  companiesNextAfter,
+}: {
+  companiesCount: number;
+  companySearch: string;
+  companiesNextAfter: string | null;
+}): string {
+  const searched = companySearch.trim() !== "";
+  if (companiesCount === 0) {
+    return searched ? "Không tìm thấy công ty nào." : "Không có công ty nào.";
+  }
+  const suffix = companiesNextAfter !== null ? ", còn thêm kết quả." : ".";
+  return searched
+    ? `Tìm thấy ${String(companiesCount)} công ty${suffix}`
+    : `Có ${String(companiesCount)} công ty${suffix}`;
+}
 
 export function QuickPositionFormContent({
   titleId: titleIdProp,
@@ -27,6 +44,10 @@ export function QuickPositionFormContent({
   loadMoreError = null,
   savedCompanyUnavailable = false,
   defaultCompanyId = null,
+  defaultCompany = null,
+  companyChanging = true,
+  companyListOpen = false,
+  selectedCompanyName,
   companyMode,
   existingCompanyId,
   newCompanyName,
@@ -34,8 +55,8 @@ export function QuickPositionFormContent({
   title,
   jdContent,
   jdSource,
+  jdUsageRight,
   referenceDate,
-  jdStatus,
   checkpoint,
   pending = false,
   error = null,
@@ -43,12 +64,13 @@ export function QuickPositionFormContent({
   closeConfirmVisible = false,
   statusAnnouncement,
   constraints,
-  companySelectRef,
+  companyInputRef,
   newCompanyNameRef,
   newCompanyLocationRef,
   positionTitleRef,
   jdContentRef,
   jdSourceRef,
+  jdUsageRightRef,
   referenceDateRef,
   advancedDetailsRef,
   submitButtonRef,
@@ -62,6 +84,8 @@ export function QuickPositionFormContent({
   onResetDraft,
   onOpenCreatedCompany,
   onOpenCreatedPosition,
+  onStartChangeCompany,
+  onCompanyListOpenChange,
   onCompanySearchChange,
   onClearCompanySearch,
   onLoadMoreCompanies,
@@ -74,8 +98,8 @@ export function QuickPositionFormContent({
   onTitleChange,
   onJdContentChange,
   onJdSourceChange,
+  onJdUsageRightChange,
   onReferenceDateChange,
-  onJdStatusChange,
   onAdvancedOpenChange,
 }: QuickPositionFormContentProps) {
   const idPrefix = useId();
@@ -87,6 +111,9 @@ export function QuickPositionFormContent({
   const jdContentId = `${idPrefix}-jd-content`;
   const jdContentHintId = `${idPrefix}-jd-content-hint`;
   const jdContentErrorId = `${idPrefix}-jd-content-error`;
+  const jdUsageRightId = `${idPrefix}-jd-usage-right`;
+  const jdUsageRightHintId = `${idPrefix}-jd-usage-right-hint`;
+  const jdUsageRightErrorId = `${idPrefix}-jd-usage-right-error`;
   const jdSourceId = `${idPrefix}-jd-source`;
   const jdSourceErrorId = `${idPrefix}-jd-source-error`;
   const refDateId = `${idPrefix}-ref-date`;
@@ -96,8 +123,8 @@ export function QuickPositionFormContent({
   const companyLocked = checkpoint.companyId !== null;
   const positionLocked = checkpoint.positionId !== null;
   const jdLocked = checkpoint.jdSaved;
+  const sourceLocked = checkpoint.sourceSaved;
   const hasPartialCreation = companyLocked || positionLocked;
-  const hasJdContent = jdContent.trim() !== "";
   const effectiveCompanyMode: "existing" | "new" =
     canCreateCompany || companyLocked ? companyMode : "existing";
   const positionPartialFailure =
@@ -107,10 +134,20 @@ export function QuickPositionFormContent({
   // JD request keeps failing, so only opening it or starting over helps.
   const jdStale = jdPartialFailure && error.stale === true;
 
+  const savedCompanyNoticeVisible = !companyLocked && savedCompanyUnavailable;
+  const compactCompanyMode =
+    !companyLocked &&
+    effectiveCompanyMode === "existing" &&
+    !savedCompanyNoticeVisible &&
+    defaultCompany !== null &&
+    defaultCompany.name.trim() !== "" &&
+    !companyChanging &&
+    existingCompanyId === defaultCompany.id;
+
   const companySelectError =
     !companyLocked &&
     effectiveCompanyMode === "existing" &&
-    companies.length > 0 &&
+    !compactCompanyMode &&
     error?.field === "existingCompany";
   const newCompanyLocationError =
     !companyLocked &&
@@ -124,12 +161,14 @@ export function QuickPositionFormContent({
   const referenceDateError = !jdLocked && error?.field === "referenceDate";
   const jdSourceError = !jdLocked && error?.field === "jdSource";
   const jdContentError = !jdLocked && error?.field === "jdContent";
+  const jdUsageRightError = !sourceLocked && error?.field === "jdUsageRight";
   const jdFieldError = referenceDateError || jdSourceError || jdContentError;
 
   const effectiveSearchHasNoMatches =
     searchHasNoMatches ??
     (effectiveCompanyMode === "existing" &&
       !companyLocked &&
+      !compactCompanyMode &&
       !companiesLoading &&
       companiesError === null &&
       companySearch.trim() !== "" &&
@@ -138,6 +177,9 @@ export function QuickPositionFormContent({
   const lockedCompanyName =
     checkpoint.companyName ??
     companies.find((item) => item.id === checkpoint.companyId)?.name ??
+    (defaultCompany?.id === checkpoint.companyId
+      ? defaultCompany.name
+      : undefined) ??
     (newCompanyName.trim() || "Công ty đã xác nhận");
 
   const canOpenCreatedCompany =
@@ -148,21 +190,19 @@ export function QuickPositionFormContent({
     checkpoint.companyId !== null &&
     checkpoint.positionId !== null;
 
-  // Only choosing an existing company uses the list: a new company or a locked
-  // company step must not wait on its loading or failure.
+  // Only choosing an existing company from the list waits on loading or errors;
+  // compact company-page mode, a new company, or a locked step do not.
   const companyListNeeded =
-    !companyLocked && effectiveCompanyMode === "existing";
-  const savedCompanyNoticeVisible = !companyLocked && savedCompanyUnavailable;
+    !companyLocked &&
+    effectiveCompanyMode === "existing" &&
+    !compactCompanyMode;
   const submitDisabled =
     pending ||
     jdStale ||
     (companyListNeeded && (companiesLoading || companiesError !== null)) ||
     (companyListNeeded && savedCompanyUnavailable) ||
     effectiveSearchHasNoMatches ||
-    (effectiveCompanyMode === "existing" &&
-      !companyLocked &&
-      companies.length === 0 &&
-      existingCompanyId === "");
+    (companyListNeeded && companies.length === 0 && existingCompanyId === "");
 
   const submitLabel = pending
     ? "Đang lưu…"
@@ -182,16 +222,24 @@ export function QuickPositionFormContent({
     statusAnnouncement ??
     (pending
       ? "Đang lưu thông tin vị trí..."
-      : companyLocked
+      : companyLocked || compactCompanyMode
         ? ""
-        : companiesLoading
+        : effectiveCompanyMode === "existing" && companiesLoading
           ? "Đang tải danh sách công ty..."
-          : loadingMoreCompanies
+          : effectiveCompanyMode === "existing" && loadingMoreCompanies
             ? "Đang tải thêm danh sách công ty..."
-            : (companiesError ??
-              (savedCompanyNoticeVisible
+            : effectiveCompanyMode === "existing" && companiesError !== null
+              ? companiesError
+              : savedCompanyNoticeVisible
                 ? SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[effectiveCompanyMode]
-                : "")));
+                : effectiveCompanyMode === "existing" &&
+                    (companyListOpen || companySearch.trim() !== "")
+                  ? companyResultCountAnnouncement({
+                      companiesCount: companies.length,
+                      companySearch,
+                      companiesNextAfter,
+                    })
+                  : "");
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -206,8 +254,8 @@ export function QuickPositionFormContent({
         </h2>
         <p id={descriptionId} className="m-0 text-sm text-muted-foreground">
           {canCreateCompany
-            ? "Chọn công ty hiện có hoặc tạo công ty mới, nhập tên vị trí và mô tả công việc trong một bước."
-            : "Chọn công ty hiện có, nhập tên vị trí và mô tả công việc trong một bước."}
+            ? "Chọn công ty, nhập tên vị trí và mô tả công việc; mô tả công việc được duyệt và ghi làm nguồn trong cùng lần bấm."
+            : "Chọn công ty hiện có, nhập tên vị trí và mô tả công việc; mô tả công việc được duyệt và ghi làm nguồn trong cùng lần bấm."}
         </p>
       </header>
 
@@ -242,10 +290,15 @@ export function QuickPositionFormContent({
           companiesLoading={companiesLoading}
           companiesError={companiesError}
           companySearch={companySearch}
+          searchHasNoMatches={effectiveSearchHasNoMatches}
           companiesNextAfter={companiesNextAfter}
           loadingMoreCompanies={loadingMoreCompanies}
           loadMoreError={loadMoreError}
           defaultCompanyId={defaultCompanyId}
+          defaultCompany={defaultCompany}
+          companyChanging={companyChanging}
+          companyListOpen={companyListOpen}
+          selectedCompanyName={selectedCompanyName}
           existingCompanyId={existingCompanyId}
           newCompanyName={newCompanyName}
           newCompanyLocation={newCompanyLocation}
@@ -255,9 +308,11 @@ export function QuickPositionFormContent({
           newCompanyNameError={newCompanyNameError}
           newCompanyLocationError={newCompanyLocationError}
           constraints={constraints}
-          companySelectRef={companySelectRef}
+          companyInputRef={companyInputRef}
           newCompanyNameRef={newCompanyNameRef}
           newCompanyLocationRef={newCompanyLocationRef}
+          onStartChangeCompany={onStartChangeCompany}
+          onCompanyListOpenChange={onCompanyListOpenChange}
           onCompanySearchChange={onCompanySearchChange}
           onClearCompanySearch={onClearCompanySearch}
           onLoadMoreCompanies={onLoadMoreCompanies}
@@ -348,8 +403,8 @@ export function QuickPositionFormContent({
           />
           <p id={jdContentHintId} className="m-0 text-xs text-muted-foreground">
             {jdLocked
-              ? "Đã lưu mô tả công việc."
-              : "Có thể để trống và bổ sung sau trong màn hình chi tiết vị trí."}
+              ? "Đã duyệt mô tả công việc."
+              : "Khi có nội dung, mô tả công việc sẽ được duyệt và ghi làm nguồn tham khảo luôn. Có thể để trống và bổ sung sau."}
           </p>
           {jdContentError && (
             <p
@@ -362,84 +417,43 @@ export function QuickPositionFormContent({
           )}
         </div>
 
-        {!jdLocked && (
-          <div className="grid min-w-0 gap-2">
-            <div
-              role="radiogroup"
-              aria-label="Trạng thái mô tả công việc"
-              className="grid gap-2.5 sm:grid-cols-2"
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={jdUsageRightId}>Quyền sử dụng JD</Label>
+          <Input
+            {...(jdUsageRightRef ? { ref: jdUsageRightRef } : {})}
+            id={jdUsageRightId}
+            aria-label="Quyền sử dụng JD"
+            disabled={sourceLocked}
+            readOnly={pending}
+            value={jdUsageRight}
+            maxLength={constraints?.jdUsageRightMaxLength}
+            aria-invalid={jdUsageRightError || undefined}
+            aria-describedby={
+              jdUsageRightError ? jdUsageRightErrorId : jdUsageRightHintId
+            }
+            onChange={(event) => {
+              if (pending) return;
+              onJdUsageRightChange?.(event.target.value);
+            }}
+          />
+          <p
+            id={jdUsageRightHintId}
+            className="m-0 text-xs text-muted-foreground"
+          >
+            {sourceLocked
+              ? "Đã ghi mô tả công việc làm nguồn đã duyệt."
+              : "Sửa câu này nếu khách hàng nêu điều kiện sử dụng khác."}
+          </p>
+          {jdUsageRightError && (
+            <p
+              id={jdUsageRightErrorId}
+              role="alert"
+              className="m-0 text-xs font-medium text-destructive"
             >
-              {JD_STATUS_OPTIONS.map((option, index) => {
-                const selected = jdStatus === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    data-cv-primitive=""
-                    aria-checked={selected}
-                    tabIndex={selected ? 0 : -1}
-                    disabled={pending}
-                    className={cn(
-                      "flex min-h-11 cursor-pointer flex-col gap-1 rounded-[var(--radius,0.5rem)] border p-3 text-left transition-colors focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50",
-                      selected
-                        ? "is-selected border-primary bg-accent/60 text-foreground ring-1 ring-primary forced-colors:outline-2 forced-colors:outline-[Highlight]"
-                        : "border-border bg-card text-foreground hover:bg-accent/35",
-                    )}
-                    onClick={() => {
-                      onJdStatusChange?.(option.value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "ArrowRight" ||
-                        event.key === "ArrowDown" ||
-                        event.key === "ArrowLeft" ||
-                        event.key === "ArrowUp"
-                      ) {
-                        event.preventDefault();
-                        const nextIndex =
-                          (index + 1) % JD_STATUS_OPTIONS.length;
-                        const nextOption = JD_STATUS_OPTIONS[nextIndex];
-                        if (nextOption) {
-                          onJdStatusChange?.(nextOption.value);
-                          const radios =
-                            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                              '[role="radio"]',
-                            );
-                          radios?.[nextIndex]?.focus();
-                        }
-                      }
-                    }}
-                  >
-                    <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <span
-                        className={cn(
-                          "inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
-                          selected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-input bg-background text-transparent",
-                        )}
-                        aria-hidden="true"
-                      >
-                        {selected ? "✓" : ""}
-                      </span>
-                      <span>{option.title}</span>
-                    </span>
-                    <span className="pl-7 text-xs text-muted-foreground">
-                      {option.subtitle}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            {!hasJdContent && (
-              <p className="m-0 text-xs text-muted-foreground">
-                Trạng thái JD được áp dụng khi bạn nhập nội dung mô tả công
-                việc.
-              </p>
-            )}
-          </div>
-        )}
+              {error.message}
+            </p>
+          )}
+        </div>
 
         <details
           ref={advancedDetailsRef}
@@ -450,7 +464,7 @@ export function QuickPositionFormContent({
           }}
         >
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-            Tùy chọn nâng cao (Nguồn JD, ngày tham chiếu)
+            Nâng cao
           </summary>
           <div className="mt-3 grid gap-3 pb-1 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
@@ -482,11 +496,14 @@ export function QuickPositionFormContent({
               )}
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <Label htmlFor={refDateId}>Ngày tham chiếu cố định</Label>
+              <Label htmlFor={refDateId}>
+                Tính số năm kinh nghiệm đến ngày
+              </Label>
               <Input
                 {...(referenceDateRef ? { ref: referenceDateRef } : {})}
                 id={refDateId}
-                aria-label="Ngày tham chiếu cố định"
+                type="date"
+                aria-label="Tính số năm kinh nghiệm đến ngày"
                 disabled={jdLocked}
                 readOnly={pending}
                 value={referenceDate}
@@ -494,7 +511,6 @@ export function QuickPositionFormContent({
                 aria-describedby={
                   referenceDateError ? refDateErrorId : refDateHintId
                 }
-                placeholder="YYYY-MM-DD"
                 onChange={(event) => {
                   if (pending) return;
                   onReferenceDateChange?.(event.target.value);
@@ -504,7 +520,7 @@ export function QuickPositionFormContent({
                 id={refDateHintId}
                 className="m-0 text-xs text-muted-foreground"
               >
-                Định dạng YYYY-MM-DD hoặc để trống nếu không dùng ngày.
+                Để trống nếu không cần.
               </p>
               {referenceDateError && (
                 <p
@@ -528,6 +544,7 @@ export function QuickPositionFormContent({
           newCompanyLocationError={newCompanyLocationError}
           positionFieldError={positionFieldError}
           jdFieldError={jdFieldError}
+          jdUsageRightError={jdUsageRightError}
           closeConfirmVisible={closeConfirmVisible}
           errorSummaryRef={errorSummaryRef}
           closeConfirmRef={closeConfirmRef}

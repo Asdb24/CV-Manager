@@ -16,6 +16,7 @@ export function usePositionOpenRequest({
   dirty,
   restoredRef,
   focusSelectedHeadingRef,
+  handoffHandledPositionRef,
   onOpen,
   onSelectTab,
   onRefresh,
@@ -29,6 +30,7 @@ export function usePositionOpenRequest({
   dirty: boolean;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   focusSelectedHeadingRef: RefObject<boolean>;
+  handoffHandledPositionRef?: RefObject<string | null> | undefined;
   onOpen: (positionId: string, tab: PositionTab | null) => void;
   onSelectTab?: ((tab: PositionTab | null) => void) | undefined;
   onRefresh: () => void;
@@ -49,6 +51,13 @@ export function usePositionOpenRequest({
     }
     handled.current = openRequest;
     onOpenRequestTaken?.();
+    if (
+      handoffHandledPositionRef &&
+      handoffHandledPositionRef.current === openRequest.positionId
+    ) {
+      handoffHandledPositionRef.current = null;
+      return;
+    }
     if (selectionLocked) {
       setRefusedOn({ selected });
       return;

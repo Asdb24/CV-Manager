@@ -17,6 +17,7 @@ import {
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import { attachSourceToDefinition } from "./use-position-draft";
 import {
   RequestFailure,
   blankDefinition,
@@ -61,6 +62,7 @@ export function usePositionCommandRunner({
   onPositionSaved,
   onJdSaved,
   onSourceSaved,
+  onAttachSource,
   onRubricSaved,
   onFocusRubricChecks,
   onClearCommandUi,
@@ -88,6 +90,7 @@ export function usePositionCommandRunner({
   onPositionSaved: (position: Position | null) => void;
   onJdSaved?: (() => void) | undefined;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
+  onAttachSource?: ((sourceId: string) => void) | undefined;
   onRubricSaved: (rubric: Rubric) => void;
   onFocusRubricChecks?: (() => void) | undefined;
   onClearCommandUi: () => void;
@@ -138,7 +141,7 @@ export function usePositionCommandRunner({
         const patch = {
           position: savedPosition,
           conflict: false,
-          ...(saved.source
+          ...(saved.source && !command.attachSource
             ? {
                 sourceBase: saved.source.id,
                 sourceDraft: {
@@ -147,6 +150,14 @@ export function usePositionCommandRunner({
                   provenance: saved.source.provenance,
                   license: saved.source.license,
                 },
+              }
+            : {}),
+          ...(saved.source && command.attachSource && snapshot
+            ? {
+                definition: attachSourceToDefinition(
+                  snapshot.definition,
+                  saved.source.id,
+                ),
               }
             : {}),
           ...(saved.rubric
@@ -178,7 +189,9 @@ export function usePositionCommandRunner({
         if (saved.jd) {
           onJdSaved?.();
         }
-        if (patch.sourceBase !== undefined && patch.sourceDraft) {
+        if (saved.source && command.attachSource) {
+          onAttachSource?.(saved.source.id);
+        } else if (patch.sourceBase !== undefined && patch.sourceDraft) {
           onSourceSaved(patch.sourceBase, patch.sourceDraft);
         }
         if (saved.rubric) {
@@ -238,6 +251,7 @@ export function usePositionCommandRunner({
       onSetReport,
       onSetRestoredResult,
       onSetSuccess,
+      onAttachSource,
       onSourceSaved,
       restoredRef,
       scopeKey,
@@ -262,6 +276,7 @@ export function usePositionCommandRunner({
   async function send(
     execute?: (key: string) => Promise<TransportResult>,
     kind: Pending["kind"] = "write",
+    options?: { attachSource?: boolean | undefined },
   ) {
     if (!canWrite) return;
     if (conflict && execute) {
@@ -302,6 +317,7 @@ export function usePositionCommandRunner({
         completion: null,
         active: false,
         kind,
+        ...(options?.attachSource ? { attachSource: true } : {}),
       };
       map.set(scopeKey, command);
     }

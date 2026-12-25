@@ -1606,6 +1606,7 @@ test("the rubric assistant takes a job description written after it opened and p
     async (origin) => {
       const { session } = makeSession(origin);
       const jd1 = { id: "jd-1", version: 1, status: "draft" };
+      let appliedCount = 0;
       const baseProps = {
         session,
         companyId: "comp-1",
@@ -1614,7 +1615,9 @@ test("the rubric assistant takes a job description written after it opened and p
         sources: [],
         defaultJdId: "",
         disabled: false,
-        onApply() {},
+        onApply() {
+          appliedCount += 1;
+        },
       };
       const view = mount(RubricAssistant, baseProps);
       const origSetTimeout = window.setTimeout;
@@ -1622,11 +1625,15 @@ test("the rubric assistant takes a job description written after it opened and p
         origSetTimeout(fn, ms === 3000 ? 10 : ms, ...args);
       const sendBtn = () =>
         view.find(
-          (n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"),
+          (n) => n.type === "button" && n.text().includes("Để AI soạn"),
         );
       try {
         const box = view.find((n) => n.type === "textarea");
         assert.ok(box);
+        assert.equal(
+          box.props.value,
+          "Soạn bộ tiêu chí theo mô tả công việc.",
+        );
         box.props.onChange({ target: { value: "Cần 3 năm Python" } });
         await view.flush();
         assert.equal(sendBtn().props.disabled, true);
@@ -1644,6 +1651,7 @@ test("the rubric assistant takes a job description written after it opened and p
         );
         assert.equal(pollCount, 2);
         assert.equal(postCount, 1);
+        assert.equal(appliedCount, 1);
       } finally {
         window.setTimeout = origSetTimeout;
         view.unmount();

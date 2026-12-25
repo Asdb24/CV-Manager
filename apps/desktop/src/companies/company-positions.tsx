@@ -14,26 +14,36 @@ import {
   positionReadinessReason,
   positionStatusBadge,
 } from "../positions/readiness";
+import { QuickCreateLauncher } from "../positions/quick-create-launcher";
+import type { PositionTab } from "../positions/use-position-tab";
 import { fetchPositionPage } from "../positions/workspace-commands";
 
 export function CompanyPositions({
   session,
   access,
   companyId,
+  companyName,
   archived,
   onOpenPosition,
+  onOpenCompany,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
   companyId: string;
+  companyName?: string | undefined;
   archived: boolean;
-  onOpenPosition: (companyId: string, positionId: string) => void;
+  onOpenPosition: (
+    companyId: string,
+    positionId: string,
+    tab?: PositionTab,
+  ) => void;
+  onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const headingId = useId();
   const authority = staffAuthorityKey(session);
+  const authorityMatches = staffAccessMatches(session, access);
   const canRead =
-    staffAccessMatches(session, access) &&
-    access.permissions.includes("position.read");
+    authorityMatches && access.permissions.includes("position.read");
 
   const [cursor, setCursor] = useState<{
     companyId: string;
@@ -104,13 +114,33 @@ export function CompanyPositions({
             >
               Vị trí tuyển dụng
             </h2>
-            {canRead && (
-              <Button variant="outline" size="sm" asChild>
-                <a href={`#positions/${encodeURIComponent(companyId)}`}>
-                  Mở màn Vị trí
-                </a>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!archived && authorityMatches && (
+                <QuickCreateLauncher
+                  session={session}
+                  permissions={access.permissions}
+                  scope={companyId}
+                  defaultCompany={{ id: companyId, name: companyName ?? "" }}
+                  buttonVariant="default"
+                  buttonSize="sm"
+                  onCreated={(created) => {
+                    onOpenPosition(
+                      created.companyId,
+                      created.positionId,
+                      "criteria",
+                    );
+                  }}
+                  onOpenCreatedCompany={onOpenCompany}
+                />
+              )}
+              {canRead && (
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`#positions/${encodeURIComponent(companyId)}`}>
+                    Mở màn Vị trí
+                  </a>
+                </Button>
+              )}
+            </div>
           </div>
 
           {!canRead ? (
@@ -147,7 +177,7 @@ export function CompanyPositions({
             <UiStateNotice
               kind="empty"
               className="my-0"
-              title="Chưa có vị trí nào. Tạo vị trí ở màn Vị trí."
+              title="Chưa có vị trí nào."
             />
           ) : (
             <ul className="m-0 grid list-none gap-2.5 p-0">

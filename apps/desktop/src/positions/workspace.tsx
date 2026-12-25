@@ -11,8 +11,10 @@ import { ScreeningEntry } from "../screening/entry";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { QuickPositionDialog } from "./quick-create";
 import { LivePositionDetails } from "./reference-details";
+import { rubricSourceBlocksApproval } from "./rubric-panel";
 import { RubricTab } from "./rubric-tab";
 import { SourcesDetails } from "./sources-panel";
+import type { PositionTab } from "./use-position-tab";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
 import {
@@ -20,6 +22,7 @@ import {
   PositionConflictNotice,
   PositionDeferredQuickNotice,
   PositionQuickProgressNotice,
+  PositionSourceRetryNotice,
 } from "./workspace-notices";
 import {
   equalContent,
@@ -47,6 +50,8 @@ export function PositionWorkspace({
   companyHeader,
   openRequest = null,
   onOpenRequestTaken,
+  onOpenPosition,
+  onOpenCompany,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
@@ -55,6 +60,10 @@ export function PositionWorkspace({
   companyHeader?: PositionCompanyHeader | undefined;
   openRequest?: PositionOpenRequest | null | undefined;
   onOpenRequestTaken?: (() => void) | undefined;
+  onOpenPosition?:
+    | ((companyId: string, positionId: string, tab?: PositionTab) => void)
+    | undefined;
+  onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const ws = usePositionWorkspace({
     session,
@@ -63,6 +72,8 @@ export function PositionWorkspace({
     archived,
     openRequest,
     onOpenRequestTaken,
+    onOpenPosition,
+    onOpenCompany,
   });
 
   const companyHeaderRow =
@@ -259,6 +270,9 @@ export function PositionWorkspace({
 
   const activePosition =
     ws.position && ws.position.id === ws.selected ? ws.position : null;
+  const sourceBlocksApproval =
+    ws.rubricEditor &&
+    rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
 
   return (
     <div
@@ -292,6 +306,14 @@ export function PositionWorkspace({
       )}
       {deferredQuickNoticeView}
       {quickProgressNotice}
+      <PositionSourceRetryNotice
+        retry={ws.sourceRetry}
+        busy={ws.busy || ws.uncertain}
+        retrying={ws.retryingSource}
+        onRetry={() => {
+          void ws.retryQuickSource();
+        }}
+      />
       {ws.uncertain && (
         <UiStateNotice
           kind="info"
@@ -368,6 +390,7 @@ export function PositionWorkspace({
         companyArchived={archived}
         dirty={ws.dirty}
         requestedTab={ws.requestedTab}
+        sourceBlocksApproval={sourceBlocksApproval}
         onSearch={(value) => {
           ws.setSearch(value);
           ws.setAfter(null);
@@ -489,6 +512,7 @@ export function PositionWorkspace({
               onMoreRubrics={() => {
                 void ws.more("rubric");
               }}
+              onSubmitJdSource={ws.submitJdSource}
             />
           ) : null
         }

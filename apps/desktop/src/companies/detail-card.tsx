@@ -158,7 +158,7 @@ export function CompanyDetailCard({
               {canWrite && (
                 <>
                   <Button
-                    variant="default"
+                    variant="outline"
                     {...actionProps("edit")}
                     onClick={() => {
                       onOpen("edit");

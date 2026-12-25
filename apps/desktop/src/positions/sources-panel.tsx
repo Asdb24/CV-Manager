@@ -75,7 +75,7 @@ export function SourcesDetails({
               </p>
               <details className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
                 <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  Thông tin phiên bản nguồn {source.version}
+                  Chi tiết kỹ thuật
                 </summary>
                 <div className="mt-2 grid gap-1 [overflow-wrap:anywhere]">
                   <p className="m-0">
