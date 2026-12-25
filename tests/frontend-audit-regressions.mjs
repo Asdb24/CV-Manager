@@ -423,7 +423,7 @@ test("ScreeningBoardPage clears stale source board when switching from rescore r
       source,
     },
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
     items,
   });
@@ -1096,7 +1096,7 @@ test("ScreeningBoardPage clears source-A immediately when switching from rescore
       source,
     },
     partial_rule: { min_weight_percent: 60, min_known: 2 },
-    ai_median_ms: null,
+    ai_ms_per_cv: null,
     newer_rubric: null,
     items,
   });

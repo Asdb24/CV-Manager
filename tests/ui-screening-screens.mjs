@@ -165,7 +165,7 @@ const { blindAlias, setBlindScoring } =
   await import("../apps/desktop/src/applications/blind.ts");
 const { ScreeningEntry } =
   await import("../apps/desktop/src/screening/entry.tsx");
-const { ScreeningBoardPage } =
+const { aiRemainingMs, ScreeningBoardPage } =
   await import("../apps/desktop/src/screening/board.tsx");
 const { ConfirmedTable, ESTIMATE_LABEL, PendingTable } =
   await import("../apps/desktop/src/screening/board-tables.tsx");
@@ -374,7 +374,7 @@ const SAMPLE_BOARD = {
   },
   items: [SAMPLE_CONFIRMED_ROW, SAMPLE_PENDING_FULL_ROW],
   partial_rule: SAMPLE_PARTIAL_RULE,
-  ai_median_ms: 45_000,
+  ai_ms_per_cv: 45_000,
   newer_rubric: { rubric_version: 2, rescore_run_id: null },
 };
 
@@ -873,6 +873,31 @@ test("IntakeProgress hides candidate names, filenames, contacts and PersonFix wh
   } finally {
     setBlindScoring(false);
   }
+});
+
+test("the remaining AI time counts a batch's shared time once and waits for a first pace", () => {
+  const now = Date.parse("2026-12-25T12:00:00Z");
+  const running = {
+    ai_job: { state: "running", started_at: "2026-12-25T11:58:30Z" },
+  };
+  const queued = { ai_job: { state: "queued", started_at: null } };
+  const items = [
+    running,
+    running,
+    queued,
+    { ai_job: { state: "completed", started_at: "2026-12-25T11:50:00Z" } },
+    { ai_job: null },
+  ];
+  assert.deepEqual(aiRemainingMs({ items, ai_ms_per_cv: 60_000 }, now), {
+    jobs: 3,
+    ms: 90_000,
+  });
+  // A slow batch never counts against the CVs behind it.
+  assert.equal(aiRemainingMs({ items, ai_ms_per_cv: 30_000 }, now).ms, 30_000);
+  assert.deepEqual(aiRemainingMs({ items, ai_ms_per_cv: null }, now), {
+    jobs: 3,
+    ms: null,
+  });
 });
 
 test("ScreeningEntry locks Nạp CV with tab guidance while keeping earlier runs", async () => {
@@ -3011,7 +3036,7 @@ test("ScreeningBoardPage hides empty confirmed section, auto-opens bands on fail
         }),
       ],
       partial_rule: SAMPLE_PARTIAL_RULE,
-      ai_median_ms: null,
+      ai_ms_per_cv: null,
       newer_rubric: null,
     };
     session.client = () => ({
@@ -3126,7 +3151,7 @@ test("ScreeningBoardPage hides empty confirmed section, auto-opens bands on fail
       },
       items: [confirmedOne, ...band0Rows, ...band2Rows],
       partial_rule: SAMPLE_PARTIAL_RULE,
-      ai_median_ms: null,
+      ai_ms_per_cv: null,
       newer_rubric: null,
     };
 
@@ -3832,7 +3857,7 @@ test("ScreeningBoardPage surfaces actionable rows beyond row 50 immediately, cap
       },
       items: Array.from({ length: 300 }, (_, i) => makeBand2Row(i, i === 219)),
       partial_rule: SAMPLE_PARTIAL_RULE,
-      ai_median_ms: null,
+      ai_ms_per_cv: null,
       newer_rubric: null,
     };
     const viewA = mount(HarnessBoardPage, {

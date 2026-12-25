@@ -7,6 +7,17 @@ export function jdSourceOrDefault(text: string): string {
   return text.trim() || DEFAULT_JD_SOURCE;
 }
 
+/** Why the text is too long to save, or null. The fields never cut a pasted text short. */
+export function jdLengthProblem(
+  content: string,
+  limit: number | undefined,
+): string | null {
+  const length = content.trim().length;
+  return limit && length > limit
+    ? `Nội dung mô tả công việc tối đa ${String(limit)} ký tự, đang có ${String(length)}. Rút gọn rồi thử lại.`
+    : null;
+}
+
 export const QUICK_CREATE_JD_USAGE_RIGHT =
   "Khách hàng cung cấp JD này để tuyển dụng, chỉ dùng nội bộ.";
 

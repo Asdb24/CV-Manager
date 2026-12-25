@@ -266,7 +266,7 @@ export function useAssessmentDraft(
       setSavedHere(loaded);
       setMessage(
         loaded
-          ? "Đã lưu đánh giá."
+          ? null
           : "Đã lưu đánh giá, nhưng chưa đọc lại được phiên bản mới từ máy chủ. Hãy tải lại màn hình trước khi sửa tiếp.",
       );
     } catch (error) {

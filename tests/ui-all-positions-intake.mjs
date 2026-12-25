@@ -2485,8 +2485,9 @@ test("AllPositionsPage steps back automatically when a remembered later page com
       });
       await view.waitFor(() => view.text().includes("Kỹ sư Hệ thống"));
       assert.equal(statusNode().text().trim(), "Trang 1: 1 vị trí");
-      assert.equal(prevBtn().props.disabled, true);
-      assert.equal(nextBtn().props.disabled, true);
+      // The only page left needs no paging.
+      assert.equal(prevBtn(), null);
+      assert.equal(nextBtn(), null);
       assert.equal(view.text().includes("Chưa có vị trí nào"), false);
     } finally {
       emptyPage2Gate?.resolve({

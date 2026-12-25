@@ -50,36 +50,43 @@ import { aiQueueNote, rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import { RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
 
-/** Remaining AI time from the median of recent jobs; null without history. */
+/** Remaining AI time at the AI's recent pace; null before the first finished CV. */
 export function aiRemainingMs(
-  board: Pick<ScreeningBoard, "items" | "ai_median_ms">,
+  board: Pick<ScreeningBoard, "items" | "ai_ms_per_cv">,
   now: number,
 ): { jobs: number; ms: number | null } {
-  const median = board.ai_median_ms;
+  const pace = board.ai_ms_per_cv;
   let jobs = 0;
-  let ms = 0;
+  let running = 0;
+  let since = now;
   for (const row of board.items) {
     const job = row.ai_job;
     if (!job || (job.state !== "queued" && job.state !== "running")) continue;
     jobs += 1;
-    if (median === null) continue;
-    const elapsed =
-      job.state === "running" && job.started_at
-        ? now - Date.parse(job.started_at)
-        : 0;
-    ms += Math.max(median - elapsed, 0);
+    if (job.state === "running" && job.started_at) {
+      running += 1;
+      since = Math.min(since, Date.parse(job.started_at));
+    }
   }
-  return { jobs, ms: median === null ? null : ms };
+  if (pace === null) return { jobs, ms: null };
+  // The running CVs are one batch: the time already spent on them counts once.
+  return { jobs, ms: jobs * pace - Math.min(now - since, running * pace) };
+}
+
+function durationText(ms: number): string {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours === 0
+    ? `${String(minutes)} phút`
+    : `${String(hours)} giờ ${String(minutes % 60)} phút`;
 }
 
 function etaText(board: ScreeningBoard, now: number): string | null {
   const { jobs, ms } = aiRemainingMs(board, now);
   if (jobs === 0) return null;
-  if (ms === null) {
-    return `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`;
-  }
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  return `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${String(minutes)} phút (theo thời gian chạy trung vị gần đây).`;
+  return ms === null
+    ? `${String(jobs)} hồ sơ đang chờ AI. Chưa có lượt AI nào trước đây để ước tính thời gian.`
+    : `${String(jobs)} hồ sơ đang chờ AI, còn khoảng ${durationText(ms)}.`;
 }
 
 /** The run's AI work done so far in the current wave (aiBatchProgress). */

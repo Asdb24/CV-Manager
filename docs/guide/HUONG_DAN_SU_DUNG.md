@@ -1073,7 +1073,7 @@ sửa điểm, hoặc ghi "Nhân viên chọn mức khác đề xuất AI."
 
 1. Lần chấm đầu, bấm **Lưu đánh giá**.
 2. Từ lần thứ hai, nhập **Vì sao bạn sửa điểm? (bắt buộc)** rồi bấm **Lưu điểm đã sửa**.
-3. Thành công hiện "Đã lưu đánh giá." và trên thanh tổng điểm hiện "Đã lưu."
+3. Lưu xong, thanh tổng điểm hiện "Đã lưu đánh giá."
 
 Ngay sau khi lưu (khi không còn thay đổi chưa lưu), thanh tổng điểm hiện thêm nút **Hồ sơ tiếp
 theo: {tên ứng viên}** (hiện bí danh khi đang ẩn tên khi chấm). Bấm nút này để chuyển thẳng sang hồ

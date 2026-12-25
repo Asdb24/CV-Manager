@@ -5,6 +5,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import type { CandidateFailure, CandidateMetadata } from "../candidates/client";
+import { StickyDialogFooter } from "../sticky-dialog-footer";
 import { CandidateDialog } from "../candidates/dialog";
 import {
   batchCandidateConsent,
@@ -629,7 +630,7 @@ export function IntakeDialog({
             />
           )}
 
-          <div className="sticky -bottom-6 -mx-6 -mb-6 z-10 grid gap-3 border-t border-border bg-popover px-6 py-4">
+          <StickyDialogFooter>
             {errorMessage ? (
               <UiStateNotice
                 kind="error"
@@ -676,7 +677,7 @@ export function IntakeDialog({
                 </Button>
               </div>
             </div>
-          </div>
+          </StickyDialogFooter>
         </form>
       </CandidateDialog>
       <DiscardBatch

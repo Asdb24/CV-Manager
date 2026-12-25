@@ -168,7 +168,7 @@ export function ScoreBar({
                   tabIndex={-1}
                   className="text-sm font-medium text-success focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  Đã lưu.
+                  Đã lưu đánh giá.
                 </span>
                 {afterSave}
               </>

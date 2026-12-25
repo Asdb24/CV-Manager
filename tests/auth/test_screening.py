@@ -54,8 +54,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 to 0069 came after 0054).
-HEAD = "0069_company_purge"
+# The database's head: the ACL snapshot below is taken there (0055 to 0070 came after 0054).
+HEAD = "0070_ai_pace"
 
 
 @pytest.fixture
@@ -558,8 +558,33 @@ def test_board_separates_confirmed_scores_from_ai_estimates(recruitment: Recruit
     assert row["confirmed"]["kind"] == "staff_confirmed"
     assert row["confirmed"]["total"] == "2.00" and row["confirmed"]["recommendation"] == "loai"
     assert row["confirmed"]["rubric_version"] == row["rubric_version"]
-    assert result["ai_median_ms"] is not None
     assert all("total" not in x and "recommendation" not in x for x in result["items"])
+
+
+def test_the_board_paces_the_ai_by_the_time_its_jobs_covered(recruitment: Recruitment) -> None:
+    """The AI reads CVs in batches: jobs that ran together count their shared time once."""
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    applications = [apply(r, f"Ứng Viên Nhịp {n} (hư cấu)") for n in range(3)]
+    for application in applications:
+        checked(add(r, run, application))
+    assert board(r, run)["ai_ms_per_cv"] is None
+    jobs = []
+    for application in applications:
+        jobs.append(create_job(r, application)["job"]["id"])
+        claim(r, jobs[-1])
+        complete(r, jobs[-1], proposal(4))
+    alone, *together = jobs
+    with r.workspace.connect() as db:
+        db.execute("SET session_replication_role=replica")
+        for job, started, seconds in ((alone, 200, 50), *((job, 100, 40) for job in together)):
+            db.execute(
+                "UPDATE cv.ai_assessment_job SET started_at=now()-make_interval(secs=>%s),"
+                "finished_at=now()-make_interval(secs=>%s) WHERE id=%s",
+                (started, started - seconds, job),
+            )
+    # 50 s for one CV and 40 s for the two read together: 90 s for three.
+    assert board(r, run)["ai_ms_per_cv"] == 30_000
 
 
 # The demo rubric's weights; the fixture's one criterion keeps its key and opens the list.
@@ -1309,19 +1334,20 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
         assert migration_revision(w) == HEAD
         with w.connect() as db:
             assert acl_snapshot(db) == head
-            # The API reads the board and the item state 0060 added; no older board, and no
-            # internal part of v3, is granted.
+            # The API reads the board 0070 added and the item state of 0060; no older board, and no
+            # internal part of it, is granted.
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
             ).fetchone() == (False,)
             for name, granted in (
                 ("screening_item_add_v2(uuid,uuid,uuid)", True),
                 ("screening_run_rescore_v2(uuid,text,uuid)", True),
-                ("screening_board_v3(uuid,cv.digest)", True),
+                ("screening_board_v4(uuid,cv.digest)", True),
                 ("screening_item_state_v1(uuid,uuid)", True),
                 ("screening_consent_v1(uuid)", True),
                 ("screening_item_add_v1(uuid,uuid,uuid,integer)", False),
                 ("screening_run_rescore_v1(uuid,text,uuid,integer)", False),
+                ("screening_board_v3(uuid,cv.digest)", False),
                 ("screening_board_v2(uuid,cv.digest)", False),
                 ("screening_board_v1(uuid,cv.digest)", False),
                 ("screening_board_rows_v1(uuid,cv.screening_run,cv.digest)", False),

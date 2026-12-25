@@ -201,7 +201,7 @@ function coverage(
 
 const BOARD: ScreeningBoard = {
   run: RUN,
-  ai_median_ms: 150_000,
+  ai_ms_per_cv: 150_000,
   as_of: AT,
   partial_rule: { min_known: 2, min_share: "1/2", min_weight_percent: 50 },
   items: [
@@ -1336,7 +1336,9 @@ test.describe.serial("Batch screening", () => {
     await page
       .getByRole("button", { name: "Lưu đánh giá", exact: true })
       .click();
-    await expect(page.getByText("Đã lưu.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Đã lưu đánh giá.", { exact: true }),
+    ).toBeVisible();
     const nextButton = page.getByRole("button", {
       name: "Hồ sơ tiếp theo: Lý Thị Một Phần (hư cấu)",
     });

@@ -17,6 +17,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@cv/ui/components/ui/toggle-group";
+import { ListPager } from "../list-pager";
 import {
   NO_READY_POSITION_MESSAGE,
   OPEN_POSITIONS_LABEL,
@@ -118,10 +119,6 @@ export function IntakePositionDialog({
     page !== null &&
     list.query !== "" &&
     page.items.length === 0;
-
-  const showPaging = page !== null && (list.hasPrevious || list.hasNext);
-  const prevBusy = list.hasPrevious && list.loading;
-  const nextBusy = list.hasNext && list.loading;
 
   return (
     <Dialog
@@ -294,7 +291,18 @@ export function IntakePositionDialog({
                       ? `${idPrefix}-reason-${item.id}`
                       : undefined;
                   return (
-                    <ToggleGroupItem key={item.id} value={item.id} asChild>
+                    <ToggleGroupItem
+                      key={item.id}
+                      value={item.id}
+                      asChild
+                      // Here, not on the button: only this className replaces the shared pill look.
+                      className={cn(
+                        "grid min-h-11 w-full min-w-0 justify-stretch gap-1 rounded-[var(--radius,0.5rem)] border p-3 text-left font-normal first:rounded-[var(--radius,0.5rem)] last:rounded-[var(--radius,0.5rem)] data-[state=on]:border-primary data-[state=on]:bg-accent/60 data-[state=on]:font-normal data-[state=on]:text-foreground data-[state=on]:shadow-none! data-[state=on]:hover:bg-accent/60 data-[state=on]:after:hidden",
+                        ready
+                          ? "cursor-pointer border-border bg-card text-foreground hover:border-input hover:bg-accent/40 hover:text-foreground"
+                          : "cursor-not-allowed border-border bg-muted/30 text-muted-foreground opacity-70 hover:bg-muted/30 hover:text-muted-foreground",
+                      )}
+                    >
                       <button
                         ref={(node) => {
                           itemRefs.current[index] = node;
@@ -309,12 +317,6 @@ export function IntakePositionDialog({
                         onKeyDown={(event) => {
                           handleOptionKeyDown(event, index);
                         }}
-                        className={cn(
-                          "grid min-h-11 w-full min-w-0 justify-stretch gap-1 rounded-[var(--radius,0.5rem)] border p-3 text-left font-normal first:rounded-[var(--radius,0.5rem)] last:rounded-[var(--radius,0.5rem)] data-[state=on]:border-primary data-[state=on]:bg-accent/60 data-[state=on]:font-normal data-[state=on]:text-foreground data-[state=on]:shadow-none! data-[state=on]:hover:bg-accent/60 data-[state=on]:after:hidden",
-                          ready
-                            ? "cursor-pointer border-border bg-card text-foreground hover:border-input hover:bg-accent/40 hover:text-foreground"
-                            : "cursor-not-allowed border-border bg-muted/30 text-muted-foreground opacity-70 hover:bg-muted/30 hover:text-muted-foreground",
-                        )}
                       >
                         <span className="flex flex-wrap items-start justify-between gap-2">
                           <span className="min-w-0 font-semibold text-foreground">
@@ -348,53 +350,22 @@ export function IntakePositionDialog({
           </div>
         ) : null}
 
-        <div
-          className={cn(
-            "flex flex-wrap items-center justify-end gap-2",
-            list.statusText === "" && !showPaging && "sr-only",
-          )}
-        >
-          <p
-            role="status"
-            className="m-0 mr-auto text-sm text-muted-foreground tabular-nums"
-          >
-            {list.statusText}
-          </p>
-          {showPaging && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!list.hasPrevious}
-                aria-disabled={prevBusy || undefined}
-                onClick={() => {
-                  if (list.loading || !list.hasPrevious) return;
-                  setPicked(null);
-                  setFocusedId(null);
-                  list.previous();
-                }}
-              >
-                Trang trước
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!list.hasNext}
-                aria-disabled={nextBusy || undefined}
-                onClick={() => {
-                  if (list.loading || !list.hasNext) return;
-                  setPicked(null);
-                  setFocusedId(null);
-                  list.next();
-                }}
-              >
-                Trang tiếp
-              </Button>
-            </>
-          )}
-        </div>
+        <ListPager
+          status={list.statusText}
+          hasPrevious={page !== null && list.hasPrevious}
+          hasNext={page !== null && list.hasNext}
+          loading={list.loading}
+          onPrevious={() => {
+            setPicked(null);
+            setFocusedId(null);
+            list.previous();
+          }}
+          onNext={() => {
+            setPicked(null);
+            setFocusedId(null);
+            list.next();
+          }}
+        />
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>

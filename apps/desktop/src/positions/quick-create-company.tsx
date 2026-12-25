@@ -247,10 +247,8 @@ export function QuickPositionCompanySection({
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-muted/25 p-4">
-      <legend className="px-1.5 text-sm font-semibold text-foreground">
-        Công ty khách hàng
-      </legend>
+    <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
+      <legend className="sr-only">Công ty khách hàng</legend>
 
       {savedCompanyNoticeVisible && (
         // The dialog's status line reads it when the reopened list finds

@@ -10233,7 +10233,7 @@
       "ScreeningBoard": {
         "additionalProperties": false,
         "properties": {
-          "ai_median_ms": {
+          "ai_ms_per_cv": {
             "anyOf": [
               {
                 "type": "integer"
@@ -10242,7 +10242,7 @@
                 "type": "null"
               }
             ],
-            "title": "Ai Median Ms"
+            "title": "Ai Ms Per Cv"
           },
           "as_of": {
             "format": "date-time",
@@ -10276,7 +10276,7 @@
         "required": [
           "run",
           "items",
-          "ai_median_ms",
+          "ai_ms_per_cv",
           "as_of",
           "partial_rule"
         ],

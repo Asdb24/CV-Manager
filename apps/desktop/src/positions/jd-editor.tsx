@@ -7,7 +7,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
-import { DEFAULT_JD_SOURCE } from "./jd-source";
+import { DEFAULT_JD_SOURCE, jdLengthProblem } from "./jd-source";
 
 export function JdHistoryDetails({
   position,
@@ -140,6 +140,11 @@ export function JdComposerFieldset({
   const idPrefix = useId();
   const composerId = `${idPrefix}-composer`;
   const advancedId = `${idPrefix}-advanced`;
+  const lengthProblemId = `${idPrefix}-length-problem`;
+  const lengthProblem = jdLengthProblem(
+    jdContent,
+    constraints?.jd_content_characters,
+  );
   const [open, setOpen] = useState(
     () => !hasCurrentJd || hasUnsaved || currentJdUnapproved,
   );
@@ -200,11 +205,23 @@ export function JdComposerFieldset({
           data-next-step-target=""
           rows={5}
           value={jdContent}
-          maxLength={constraints?.jd_content_characters}
+          aria-invalid={lengthProblem !== null || undefined}
+          aria-describedby={
+            lengthProblem === null ? undefined : lengthProblemId
+          }
           onChange={(event) => {
             onJdContentChange(event.target.value);
           }}
         />
+        {lengthProblem !== null && (
+          <p
+            id={lengthProblemId}
+            role="alert"
+            className="m-0 text-xs font-medium text-destructive"
+          >
+            {lengthProblem}
+          </p>
+        )}
       </div>
       <div className="rounded-[var(--radius,0.5rem)] border border-border bg-muted/20">
         <FoldButton
@@ -257,7 +274,7 @@ export function JdComposerFieldset({
         <Button
           type="button"
           variant="outline"
-          disabled={disabled}
+          disabled={disabled || lengthProblem !== null}
           onClick={() => {
             onRequestSave("draft");
           }}
@@ -267,7 +284,7 @@ export function JdComposerFieldset({
         <Button
           type="button"
           variant="default"
-          disabled={disabled}
+          disabled={disabled || lengthProblem !== null}
           onClick={() => {
             onRequestSave("approved");
           }}

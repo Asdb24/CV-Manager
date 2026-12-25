@@ -2,7 +2,7 @@ import { useId, useRef } from "react";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { staffAccessMatches, type StaffAccess } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { UiStateNotice, cn } from "@cv/ui";
+import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import { ListPager } from "../list-pager";
 import { canOpenQuickPosition } from "./quick-create-handoff";
 import { QuickCreateLauncher } from "./quick-create-launcher";
 import { positionStatusBadge } from "./readiness";
@@ -69,8 +70,6 @@ export function AllPositionsPage({
   });
 
   const page = list.page;
-  const prevBusy = list.hasPrevious && list.loading;
-  const nextBusy = list.hasNext && list.loading;
   const maxSearchCharacters = page?.constraints.search_characters;
   const accessErrorTitle =
     accessErrorMessage.trim() !== ""
@@ -319,41 +318,14 @@ export function AllPositionsPage({
                 />
               ))}
 
-            <div
-              className={cn(
-                "flex flex-wrap items-center justify-end gap-2.5 pt-1",
-                list.statusText === "" && page === null && "sr-only",
-              )}
-            >
-              <p
-                role="status"
-                className="m-0 mr-auto text-sm text-muted-foreground tabular-nums"
-              >
-                {list.statusText}
-              </p>
-              {page !== null && (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!list.hasPrevious}
-                    aria-disabled={prevBusy || undefined}
-                    onClick={list.previous}
-                  >
-                    Trang trước
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!list.hasNext}
-                    aria-disabled={nextBusy || undefined}
-                    onClick={list.next}
-                  >
-                    Trang tiếp
-                  </Button>
-                </>
-              )}
-            </div>
+            <ListPager
+              status={list.statusText}
+              hasPrevious={page !== null && list.hasPrevious}
+              hasNext={page !== null && list.hasNext}
+              loading={list.loading}
+              onPrevious={list.previous}
+              onNext={list.next}
+            />
           </CardContent>
         </Card>
       )}

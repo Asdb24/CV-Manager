@@ -339,7 +339,7 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
                     </dd>
                   </div>
                   <div className="inline-flex items-center gap-1">
-                    <dt className="text-muted-foreground">Đang chạy:</dt>
+                    <dt className="text-muted-foreground">Đang chạy và chờ:</dt>
                     <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
                       {summary.ai_jobs.queued + summary.ai_jobs.running}
                     </dd>

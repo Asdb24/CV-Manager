@@ -227,12 +227,12 @@ class NewerRubric(ClosedModel):
 
 
 class ScreeningBoardSource(ClosedModel):
-    """What `cv.screening_board_v3` returns; the API turns it into `ScreeningBoard`."""
+    """What `cv.screening_board_v4` returns; the API turns it into `ScreeningBoard`."""
 
     run: ScreeningRun
     rubric: BoardRubric
     items: list[BoardSourceRow]
-    ai_median_ms: StrictInt | None
+    ai_ms_per_cv: StrictInt | None
     as_of: datetime
     newer_rubric: NewerRubric | None
 
@@ -374,8 +374,8 @@ def partial_rule() -> PartialEstimateRule:
 class ScreeningBoard(ClosedModel):
     run: ScreeningRun
     items: list[BoardRow]
-    # Median run time of recent finished AI jobs, for the ETA; null before the first one.
-    ai_median_ms: StrictInt | None
+    # The AI's recent pace, for the time left; null before the first finished CV.
+    ai_ms_per_cv: StrictInt | None
     as_of: datetime
     # The thresholds of `BoardRow.ai_partial_estimate`; the same on every board.
     partial_rule: PartialEstimateRule
@@ -592,7 +592,7 @@ def board(
     return ScreeningBoard(
         run=source.run,
         items=rows,
-        ai_median_ms=source.ai_median_ms,
+        ai_ms_per_cv=source.ai_ms_per_cv,
         as_of=source.as_of,
         partial_rule=partial_rule(),
         newer_rubric=source.newer_rubric,

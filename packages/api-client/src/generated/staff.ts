@@ -5229,8 +5229,8 @@ export interface components {
         };
         /** ScreeningBoard */
         ScreeningBoard: {
-            /** Ai Median Ms */
-            ai_median_ms: number | null;
+            /** Ai Ms Per Cv */
+            ai_ms_per_cv: number | null;
             /**
              * As Of
              * Format: date-time

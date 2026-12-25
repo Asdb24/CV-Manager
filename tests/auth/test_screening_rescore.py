@@ -58,7 +58,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0069_company_purge"
+HEAD = "0070_ai_pace"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -149,7 +149,7 @@ def test_reading_or_copying_a_whole_run_gets_the_long_time_limit(
     execute = Transaction.execute
 
     def watched(tx: Transaction, statement: str, parameters: Any = None) -> Any:
-        for name in ("screening_board_v3", "screening_run_rescore_v2", "screening_run_list"):
+        for name in ("screening_board_v4", "screening_run_rescore_v2", "screening_run_list"):
             if name in statement:
                 row = execute(
                     tx, "SELECT setting::integer FROM pg_settings WHERE name='statement_timeout'"
@@ -168,7 +168,7 @@ def test_reading_or_copying_a_whole_run_gets_the_long_time_limit(
             params={"position_id": str(r.position["position_id"])},
         )
     )
-    assert limits["screening_board_v3"] == LARGE_OPERATION_TIMEOUT_MS
+    assert limits["screening_board_v4"] == LARGE_OPERATION_TIMEOUT_MS
     assert limits["screening_run_rescore_v2"] == LARGE_OPERATION_TIMEOUT_MS
     # The next transaction on the same pool is back at the ordinary limit.
     assert limits["screening_run_list"] < LARGE_OPERATION_TIMEOUT_MS
@@ -597,13 +597,13 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
 
 
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
-    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read;
+    # 0060 added the intake's item read; 0070's screening_board_v4 is the board since then;
     # 0068 replaced screening_item_add_v1 and screening_run_rescore_v1 with capless v2.
     granted = (
         "screening_run_list_v2(uuid,integer)",
         "screening_item_add_v2(uuid,uuid,uuid)",
         "screening_run_rescore_v2(uuid,text,uuid)",
-        "screening_board_v3(uuid,cv.digest)",
+        "screening_board_v4(uuid,cv.digest)",
         "screening_item_state_v1(uuid,uuid)",
         "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
         "ai_job_replay_v2(uuid,uuid,uuid)",
@@ -617,6 +617,7 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
         "screening_run_rescore_v1(uuid,text,uuid,integer)",
         "screening_board_v1(uuid,cv.digest)",
         "screening_board_v2(uuid,cv.digest)",
+        "screening_board_v3(uuid,cv.digest)",
         "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",
         "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
         "ai_assessment_latest_v1(uuid)",
