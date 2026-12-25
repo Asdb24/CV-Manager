@@ -1,6 +1,6 @@
 {
   "base_manifest": "contracts/migration-state-39-company-purge.json",
-  "base_sha256": "0c8bf7a24783f7ba82b03a51ecc67786cc2e1b2efb3796503bb489c748a466f8",
+  "base_sha256": "7392ad9c8e6e8cc38928b9f6f28a47ea5f00804371a89feb94b17fa33cd3259f",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -272,8 +272,8 @@
     "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121",
     "apps/api/migrations/versions/0069_company_purge.py": "32d4f266c1af12a1762de19ea9178ae2ac0645db7c4fe39840a0dc6ed1460d7a",
-    "apps/api/migrations/versions/0069_company_purge.sql": "dea80ceb9ac6d6a557a44beaff9a512a9d276a325b7b5969e2f9b948354a1c5b",
-    "apps/api/migrations/versions/0069_company_purge_down.sql": "8e09344daa5496b71672f3f3b845d33b3f1b2f8c1ddc2ee767fc99e4cba167ac",
+    "apps/api/migrations/versions/0069_company_purge.sql": "ee4eeb834c0a0858a9743ebc23d7b87bc392d779323d1a6a1fc0b12ce1f4de44",
+    "apps/api/migrations/versions/0069_company_purge_down.sql": "b9b7e14e99b864dde81efd401ccbc740dfa82d5e0fb2e46c5882c8c00a911e8e",
     "apps/api/migrations/versions/0070_ai_pace.py": "5554bb12e3a56bbb933775fed91cc7c796d49e7c3e4dfbc7ba61d88db745e429",
     "apps/api/migrations/versions/0070_ai_pace.sql": "24a116610379f42226d337a8c2441d45ca215ab3f2e1ab7bc4e3431bef598a15",
     "apps/api/migrations/versions/0070_ai_pace_down.sql": "e88d1fc04c46781476c4e0f98f95816d414f1a17afd84d87c27564387d8f56e7"

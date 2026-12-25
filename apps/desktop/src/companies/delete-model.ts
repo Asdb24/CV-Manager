@@ -21,6 +21,9 @@ export function companyTarget(item: {
 export const INTAKE_RUNNING_NOTICE =
   "Đang nạp CV vào một lượt sàng lọc. Đợi nạp xong rồi xóa công ty.";
 
+export const UNSUPPORTED_COMPANY_REASON =
+  "Công ty có dữ liệu từ bản thử nghiệm cũ nên phiên bản này chưa xóa được. Hãy lưu trữ công ty và báo người phụ trách ứng dụng.";
+
 export function previewLines(preview: CompanyDeletePreview): string[] {
   const { totals } = preview;
   const lines: string[] = [];
@@ -76,7 +79,8 @@ export function samePreview(
       !other ||
       item.revision !== other.revision ||
       item.positions !== other.positions ||
-      item.applications !== other.applications
+      item.applications !== other.applications ||
+      item.unsupported !== other.unsupported
     )
       return false;
   }
@@ -90,10 +94,9 @@ export function samePreview(
 
 export async function deleteOneCompany(
   repository: CompanyRepository,
-  item: CompanyDeleteItem | undefined,
+  item: CompanyDeleteItem,
   retry: RetryKey,
 ): Promise<DeleteOutcome> {
-  if (!item) return { kind: "deleted", filesPending: false };
   const body = {
     expected_revision: item.revision,
     positions: item.positions,

@@ -249,6 +249,7 @@ class Companies:
 
     def delete_preview(self, proof: str, body: CompanyDeletePreviewRequest) -> CompanyDeletePreview:
         with self.transaction(proof) as (tx, _):
+            allow_large_operation(tx)
             row = tx.execute(
                 "SELECT cv.company_delete_preview_v1(%s)",
                 (body.company_ids,),

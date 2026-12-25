@@ -2986,6 +2986,8 @@ export interface components {
             positions: number;
             /** Revision */
             revision: number;
+            /** Unsupported */
+            unsupported: boolean;
         };
         /** CompanyDeleteLeaving */
         CompanyDeleteLeaving: {

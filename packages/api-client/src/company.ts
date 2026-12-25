@@ -288,10 +288,12 @@ export class CompanyRepository {
     signal: AbortSignal,
   ): Promise<CompanyDeletePreview> {
     return this.#unwrap(
-      await this.session.client().POST("/staff/v1/companies/delete-preview", {
-        signal,
-        body: { company_ids: [...ids] },
-      }),
+      await this.session
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+        .POST("/staff/v1/companies/delete-preview", {
+          signal,
+          body: { company_ids: [...ids] },
+        }),
     );
   }
 

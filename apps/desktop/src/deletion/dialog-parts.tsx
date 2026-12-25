@@ -8,7 +8,7 @@ import {
 } from "@cv/ui/components/ui/dialog";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import { focusScreenHeading } from "../focus";
+import { restoreDialogFocus } from "../focus";
 import { DELETE_CONFIRMATION } from "./run";
 
 export function DeleteDialog({
@@ -29,6 +29,7 @@ export function DeleteDialog({
   const opener = useRef<Element | null>(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const dialog = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog
@@ -38,6 +39,7 @@ export function DeleteDialog({
       }}
     >
       <DialogContent
+        ref={dialog}
         data-cv-screen=""
         className={className ? `${className} max-w-lg` : "max-w-lg"}
         showCloseButton={!busy}
@@ -48,18 +50,7 @@ export function DeleteDialog({
           if (busy) event.preventDefault();
         }}
         onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          const target = opener.current;
-          if (
-            target instanceof HTMLElement &&
-            target.isConnected &&
-            target !== document.body &&
-            !("disabled" in target && target.disabled === true)
-          ) {
-            target.focus();
-          } else {
-            focusScreenHeading();
-          }
+          restoreDialogFocus(event, opener.current, dialog.current);
         }}
       >
         <DialogHeader>

@@ -32,6 +32,7 @@ import {
   type CandidateEditor,
 } from "./command-helpers";
 import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
+import { usePdfPresence } from "./use-pdf-presence";
 import {
   CANDIDATES_QUERY_MEMORY_KEY,
   CANDIDATES_SEARCH_MEMORY_KEY,
@@ -105,17 +106,7 @@ export function useCandidateWorkspace({
   );
   const [pending, setPending] = useState(false);
   const [policiesPending, setPoliciesPending] = useState(false);
-  // "id:revision" of the shown record once its CV list holds a PDF.
-  const [pdfOwner, setPdfOwner] = useState<string | null>(null);
-  const pdfKey = detail ? `${detail.id}:${String(detail.revision)}` : null;
-  const onHasPdf = useCallback(
-    (has: boolean) => {
-      setPdfOwner((previous) =>
-        has ? pdfKey : previous === pdfKey ? null : previous,
-      );
-    },
-    [pdfKey],
-  );
+  const { hasPdf, onHasPdf } = usePdfPresence(detail);
   const slots = useRef({
     reads: new CandidateReadSlot(),
     metadata: new CandidateReadSlot(),
@@ -319,6 +310,7 @@ export function useCandidateWorkspace({
       if (blocked) {
         // An unconfirmed session check is not a lost session. Keep the editor
         // and draft; the form stays disabled until the check succeeds.
+        view.current += 1;
         watched.current = null;
         setPending(false);
       }
@@ -428,6 +420,13 @@ export function useCandidateWorkspace({
     syncInactiveRecord,
   ]);
 
+  /** Nothing of the candidate stays on screen once the server refuses this person. */
+  function hideWhenRefused(status: number) {
+    if (status !== 401 && status !== 403) return;
+    clearVisible();
+    discardDraft();
+  }
+
   async function observe(operation: CandidateCommand) {
     if (
       watched.current === operation ||
@@ -503,10 +502,7 @@ export function useCandidateWorkspace({
       } catch (readError) {
         if (staleObserve()) return;
         const readFailure = candidateFailure(readError);
-        if (readFailure.status === 401 || readFailure.status === 403) {
-          clearVisible();
-          discardDraft();
-        }
+        hideWhenRefused(readFailure.status);
         setFormFailure(readFailure.record);
       } finally {
         if (alive.current && view.current === expectedView) setPending(false);
@@ -522,12 +518,23 @@ export function useCandidateWorkspace({
       candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
       if (error.record.action === "reload_current_revision") setConflict(true);
-      else if (error.status === 401 || error.status === 403) {
-        clearVisible();
-        discardDraft();
-      }
+      else hideWhenRefused(error.status);
     }
   }
+
+  useEffect(() => {
+    if (
+      command !== null &&
+      command.completion !== null &&
+      !blocked &&
+      canWrite &&
+      watched.current !== command &&
+      command.authority === authority &&
+      session.isCurrent(command.ticket)
+    ) {
+      void observe(command);
+    }
+  }, [command, blocked, canWrite, authority, selectedId, session]);
 
   function erased(ids: readonly string[]) {
     if (ids.length === 0) return;
@@ -672,8 +679,7 @@ export function useCandidateWorkspace({
     command,
     pending,
     policiesPending,
-    pdfOwner,
-    pdfKey,
+    hasPdf,
     onHasPdf,
     busy,
     load,

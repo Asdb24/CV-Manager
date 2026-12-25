@@ -74,8 +74,7 @@ export function CandidateWorkspace({
     command,
     pending,
     policiesPending,
-    pdfOwner,
-    pdfKey,
+    hasPdf,
     onHasPdf,
     busy,
     load,
@@ -152,6 +151,7 @@ export function CandidateWorkspace({
     JSON.stringify([authority, query.text, query.archived]),
     readAllCandidates,
     pageTargets,
+    query.after,
   );
   const eraseDisabled = !canErase || loading || pending || !!command || blocked;
 
@@ -250,7 +250,7 @@ export function CandidateWorkspace({
               history={history}
               duplicates={duplicates}
               disabled={busy}
-              editLocked={pdfOwner !== null && pdfOwner === pdfKey}
+              editLocked={hasPdf}
               onEdit={() => {
                 open("edit");
               }}

@@ -20,7 +20,11 @@ from cv_api.app import create_app
 from cv_api.authentication import Authentication
 from cv_api.companies import Companies, CompanyError
 from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
-from cv_foundation.company_contracts import CompanyCreate, CompanyDelete
+from cv_foundation.company_contracts import (
+    CompanyCreate,
+    CompanyDelete,
+    CompanyDeletePreviewRequest,
+)
 from cv_foundation.database import Database, Transaction, configured_database
 from cv_foundation.settings import Settings
 from fastapi.testclient import TestClient
@@ -1075,5 +1079,75 @@ def test_company_delete_statement_timeout_is_scoped_to_delete_transaction(
                 " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
             ).fetchone()
         assert after_rollback == (delete_pid, "5000", "4000")
+    finally:
+        limited.close()
+
+
+def test_company_delete_preview_statement_timeout_is_scoped_to_preview_transaction(
+    workspace: AuthWorkspace, authority: RoleAuthority, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = authority
+    first = create(workspace, a, "SYNTHETIC preview timeout commit")
+    base_db = configured_database(workspace.settings)
+    assert base_db is not None
+    limited = Database(
+        base_db.settings.model_copy(
+            update={
+                "connection_limit": 1,
+                "statement_timeout_ms": 5000,
+                "lock_timeout_ms": 4000,
+            }
+        )
+    )
+    api = Companies(Authentication(limited, workspace.settings), workspace.settings.resources)
+    observed: list[tuple[int, str, str]] = []
+    original_execute = Transaction.execute
+
+    def spy_execute(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        if "company_delete_preview_v1" in statement:
+            row = original_execute(
+                tx,
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')",
+            ).fetchone()
+            assert row is not None
+            observed.append((int(row[0]), str(row[1]), str(row[2])))
+        return original_execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", spy_execute)
+    try:
+        preview = api.delete_preview(
+            a.token,
+            CompanyDeletePreviewRequest(company_ids=[UUID(first["id"])]),
+        )
+        assert [str(item.id) for item in preview.companies] == [first["id"]]
+        assert len(observed) == 1
+        preview_pid, inside_stmt, inside_lock = observed[0]
+        assert inside_stmt == str(LARGE_OPERATION_TIMEOUT_MS)
+        assert inside_lock == "4000"
+
+        with api.transaction(a.token) as (tx, _):
+            after_commit = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_commit == (preview_pid, "5000", "4000")
+
+        with pytest.raises(CompanyError) as invalid:
+            api.delete_preview(
+                a.token,
+                CompanyDeletePreviewRequest.model_construct(company_ids=[]),
+            )
+        assert invalid.value.record.code == "COMPANY_INPUT_INVALID"
+
+        with api.transaction(a.token) as (tx, _):
+            after_rollback = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_rollback == (preview_pid, "5000", "4000")
     finally:
         limited.close()

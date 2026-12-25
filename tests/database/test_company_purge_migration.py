@@ -27,10 +27,15 @@ NEW_FUNCTIONS = (
     "company_delete_preview_v1(uuid[])",
     "company_delete_v2(uuid,integer,integer,integer,uuid)",
 )
+INTERNAL_FUNCTIONS = (
+    "company_purge_unsupported_positions_v1(uuid,uuid[])",
+    "immutable_row()",
+)
 NEW_FUNCTION_NAMES = (
     "candidate_only_in_companies_v1",
     "company_delete_preview_v1",
     "company_delete_v2",
+    "company_purge_unsupported_positions_v1",
 )
 GRANTED_DELETE_TABLES = (
     "job_source_version",
@@ -107,16 +112,19 @@ def test_0069_upgrade_downgrade_and_reupgrade(
                 "has_function_privilege('cv_probe', p.oid, 'EXECUTE') "
                 "FROM unnest(%s::text[]) n JOIN pg_proc p ON p.oid=('cv.'||n)::regprocedure "
                 "ORDER BY 1",
-                (list((*NEW_FUNCTIONS, "immutable_row()")),),
+                (list((*NEW_FUNCTIONS, *INTERNAL_FUNCTIONS)),),
             ).fetchall()
-            # The runtime may call the new functions; the trigger function stays internal.
+            # The runtime may call the public purge functions; helpers and trigger stay internal.
             path = ["search_path=pg_catalog, cv"]
             assert rows == [
                 *(
                     (name, "cv_guard", True, path, False, True, False, False)
                     for name in NEW_FUNCTIONS
                 ),
-                ("immutable_row()", "cv_guard", True, path, False, False, False, False),
+                *(
+                    (name, "cv_guard", True, path, False, False, False, False)
+                    for name in INTERNAL_FUNCTIONS
+                ),
             ]
             for table in GRANTED_DELETE_TABLES:
                 assert db.execute(
@@ -129,7 +137,7 @@ def test_0069_upgrade_downgrade_and_reupgrade(
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard', 'cv', 'CREATE')"
             ).fetchone() == (False,)
-            new_defs = _function_defs(db, (*NEW_FUNCTIONS, "immutable_row()"))
+            new_defs = _function_defs(db, (*NEW_FUNCTIONS, *INTERNAL_FUNCTIONS))
             assert _function_defs(db, ("immutable_row()",)) != old_immutable
             new_acl = _acl_snapshot(db)
 
@@ -155,7 +163,7 @@ def test_0069_upgrade_downgrade_and_reupgrade(
         _migrate(db_config, passwords, dbname, "upgrade", HEAD)
         with _connect(db_config, passwords, dbname) as db:
             assert _revision(db) == HEAD
-            assert _function_defs(db, (*NEW_FUNCTIONS, "immutable_row()")) == new_defs
+            assert _function_defs(db, (*NEW_FUNCTIONS, *INTERNAL_FUNCTIONS)) == new_defs
             assert _acl_snapshot(db) == new_acl
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard', 'cv', 'CREATE')"

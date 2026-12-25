@@ -8,16 +8,10 @@ import {
 } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { readCv } from "../screening/client";
-import { allPages, pdfChoice } from "../screening/matching";
 import { IntakeError, slotBusy, untilFree } from "../screening/orchestrator";
 import {
-  abortableSleep,
-  listPdfs,
-  PdfFileUnreadableError,
   PdfRequestError,
-  readLocalPdf,
   uploadPdf,
-  type LocalPdf,
   type PdfRecord,
   type PdfTarget,
 } from "./client";
@@ -64,7 +58,31 @@ function readFailureMessage(error: unknown): string {
   return READ_FAILED_MESSAGE;
 }
 
-const PDF_PAGES = 20;
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 class UploadQueue {
   items: readonly UploadItem[] = [];
@@ -170,78 +188,35 @@ class UploadQueue {
       let record = next.record;
       if (!record && file) {
         this.patch(next.id, { phase: "hashing" });
-        let content: LocalPdf;
-        try {
-          content = await readLocalPdf(file, () => {
-            abort.signal.throwIfAborted();
-          });
-        } catch (error) {
-          if (error instanceof PdfFileUnreadableError) {
-            if (current()) {
+        const bytes = await file.arrayBuffer();
+        abort.signal.throwIfAborted();
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        abort.signal.throwIfAborted();
+        this.patch(next.id, { phase: "sending" });
+        const digest = Array.from(new Uint8Array(hash), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        record = await uploadPdf(
+          session,
+          next.target,
+          file,
+          digest,
+          next.operation,
+          next.duplicate,
+          abort.signal,
+          this.progressIntervalMs,
+          (loaded) => {
+            if (current())
               this.patch(next.id, {
-                phase: "failed",
-                file: undefined,
-                message: error.message,
+                loaded,
+                phase: loaded >= file.size ? "validating" : "sending",
               });
-            }
-            return;
-          }
-          throw error;
-        }
-        const size = content.bytes.byteLength;
-        this.patch(next.id, { phase: "sending", size });
-        const send = (operation: string) =>
-          uploadPdf(
-            session,
-            next.target,
-            { name: content.name, bytes: content.bytes },
-            content.digest,
-            operation,
-            next.duplicate,
-            abort.signal,
-            this.progressIntervalMs,
-            (loaded) => {
-              if (current())
-                this.patch(next.id, {
-                  loaded,
-                  phase: loaded >= size ? "validating" : "sending",
-                });
-            },
-          );
-        try {
-          record = await send(next.operation);
-        } catch (error) {
-          if (
-            !(error instanceof PdfRequestError) ||
-            error.code !== "STORAGE_UNAVAILABLE" ||
-            !error.refused ||
-            !current()
-          )
-            throw error;
-          const stored = await allPages<PdfRecord, number>(
-            (after) =>
-              listPdfs(session, next.target, abort.signal, after ?? undefined),
-            PDF_PAGES,
-          );
-          abort.signal.throwIfAborted();
-          if (stored === null) throw error;
-          const choice = pdfChoice(stored, content.digest);
-          if (choice.kind === "reuse") {
-            const saved = stored.find(
-              (item) => item.document_id === choice.documentId,
-            );
-            if (!saved) throw error;
-            record = saved;
-          } else {
-            const operation = crypto.randomUUID();
-            this.patch(next.id, { operation, loaded: 0, phase: "sending" });
-            record = await send(operation);
-          }
-        }
+          },
+        );
         if (!current()) return;
         this.patch(next.id, {
           phase: "reading",
-          loaded: size,
+          loaded: file.size,
           record,
           file: undefined,
           message: undefined,
@@ -253,7 +228,7 @@ class UploadQueue {
       // The CV is already saved: a reading error never turns the upload into "Chưa lưu được".
       try {
         const state = await untilFree(
-          { sleep: (ms) => abortableSleep(ms, abort.signal) },
+          { sleep: (ms) => sleep(ms, abort.signal) },
           slotBusy,
           () =>
             readCv(session, next.target.candidate_id, record.id, abort.signal),

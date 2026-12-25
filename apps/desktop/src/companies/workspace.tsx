@@ -147,6 +147,7 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
     JSON.stringify([authority, query.q, query.archived]),
     readAllCompanies,
     pageTargets,
+    query.after,
   );
 
   const deleteDialog = deleting && (
@@ -154,9 +155,9 @@ export function CompanyWorkspace(props: CompanyWorkspaceProps) {
       key={authority ?? "none"}
       session={session}
       targets={deleting}
-      onClose={(ids, keptIds) => {
+      onClose={(ids, keptIds, missingIds) => {
         setDeletingState(null);
-        listSelection.remove([...ids, ...keptIds]);
+        listSelection.remove([...ids, ...keptIds, ...missingIds]);
         deleted(ids);
       }}
       onReload={() => {

@@ -13,8 +13,9 @@ from uuid import UUID, uuid4
 import pytest
 from cv_api.app import create_app
 from cv_api.documents import DocumentError
-from cv_api.erasure import MAINTENANCE_PASSES, Erasure
+from cv_api.erasure import MAINTENANCE_PASSES, STATUS_BATCH, Erasure
 from cv_api.erasure_routes import validation_record as erasure_validation
+from cv_foundation.database import PersistenceError
 from cv_foundation.erasure_contracts import CandidateErase, ErasureDue, ErasureDueItem
 from cv_foundation.settings import Component, Profile, load_settings
 from fastapi import APIRouter
@@ -47,10 +48,11 @@ class FakeTx:
             self.requests = [uuid4() for _ in self.statuses]
             value = {"candidate_id": str(parameters[0]), "requests": self.requests}
         elif "erasure_status_v1" in statement:
-            value = [
-                {"id": str(request), "status": status}
-                for request, status in zip(self.requests, self.statuses, strict=True)
-            ]
+            batch = parameters[0]
+            if not 1 <= len(batch) <= STATUS_BATCH:
+                raise PersistenceError("ERASURE_INPUT_INVALID")
+            by_id = dict(zip(self.requests, self.statuses, strict=True))
+            value = [{"id": str(request), "status": by_id[request]} for request in batch]
         elif "erasure_due_v1" in statement:
             value = {"items": self.due, "total": self.total, "files_pending": 0}
         else:
@@ -76,10 +78,12 @@ class Service(Erasure):
     def __init__(self, tx: FakeTx, documents: FakeDocuments | None) -> None:
         super().__init__(cast(Any, None), cast(Any, documents))
         self.tx = tx
+        self.transactions = 0
 
     @contextmanager
     def transaction(self, proof: str) -> Iterator[Any]:
         assert proof == "proof"
+        self.transactions += 1
         yield self.tx
 
 
@@ -246,7 +250,6 @@ def test_a_policy_refusal_is_told_as_one_not_as_missing_admin_rights() -> None:
     from contextlib import contextmanager as manager
 
     from cv_api.integrity import IntegrityError
-    from cv_foundation.database import PersistenceError
 
     class Refusing:
         def __init__(self, error: PersistenceError) -> None:
@@ -293,3 +296,20 @@ def test_a_candidate_leaving_with_companies_is_checked_in_the_erasing_transactio
         "SELECT cv.candidate_erase_v2(%s,%s)",
     ]
     assert tx.parameters[:2] == [(candidate, companies), (candidate, 3)]
+
+
+def test_erasure_batches_status_reads_when_candidate_has_over_100_scopes() -> None:
+    total = STATUS_BATCH + 1
+    tx = FakeTx(["database_purged"] * total)
+    service = Service(tx, FakeDocuments([0]))
+    receipt = service.erase("proof", uuid4(), total)
+    assert receipt.complete is True
+    assert len(receipt.requests) == total
+    assert all(state.status == "database_purged" for state in receipt.requests)
+    status_batches = [
+        len(params[0])
+        for stmt, params in zip(tx.statements, tx.parameters, strict=True)
+        if "erasure_status_v1" in stmt
+    ]
+    assert status_batches == [STATUS_BATCH, 1]
+    assert service.transactions == 2

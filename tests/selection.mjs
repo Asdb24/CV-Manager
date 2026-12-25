@@ -623,3 +623,165 @@ test("SelectionBar keeps a permanent sr-only status region, uses --shell-sticky-
     view.unmount();
   }
 });
+
+test("useSelection invalidates countAll cache on direct background page refresh without going through null", async () => {
+  const initialPage = [
+    { id: "cand-a", label: "Nguyễn Văn A", revision: 1 },
+    { id: "cand-b", label: "Trần Thị B", revision: 1 },
+  ];
+  let allResults = [
+    ...initialPage,
+    { id: "cand-c", label: "Lê Văn C", revision: 1 },
+    { id: "cand-d", label: "Phạm Thị D", revision: 1 },
+    { id: "cand-e", label: "Hoàng Văn E", revision: 1 },
+  ];
+  let readCalls = 0;
+  let listApi = null;
+
+  function Probe({ page }) {
+    const list = useSelection(
+      "scope-bg-refresh",
+      async () => {
+        readCalls += 1;
+        return { items: allResults, next_after: null };
+      },
+      page,
+      null,
+    );
+    listApi = list;
+    const pageSelected =
+      page !== null &&
+      page.length > 0 &&
+      pageState(list.selection, page) === true;
+    return h(SelectionBar, {
+      list,
+      noun: "ứng viên",
+      pageSelected,
+      hasMorePages: true,
+      disabled: false,
+      onDelete: () => {},
+    });
+  }
+
+  const view = mount(Probe, { page: initialPage });
+  try {
+    // 1. Select full page -> countAll caches "Nguyễn Văn A" and 5 results.
+    listApi.toggle(initialPage, true);
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Chọn tất cả 5 kết quả"));
+    assert.equal(readCalls, 1);
+
+    // 2. Clear selection; background refresh delivers masked page directly (NO null) and 4 results.
+    listApi.clear();
+    await view.flush();
+    const maskedPage = [
+      { id: "cand-a", label: "Hồ sơ #CANDA000", revision: 1 },
+      { id: "cand-b", label: "Trần Thị B", revision: 1 },
+    ];
+    allResults = [
+      ...maskedPage,
+      { id: "cand-c", label: "Lê Văn C", revision: 1 },
+      { id: "cand-d", label: "Phạm Thị D", revision: 1 },
+    ];
+    view.rerender({ page: maskedPage });
+    await view.flush();
+    assert.equal(listApi.all.kind, "idle");
+
+    // 3. Re-selecting full page recounts fresh masked labels and new count (4).
+    listApi.toggle(maskedPage, true);
+    await view.flush();
+    await view.waitFor(() => view.text().includes("Chọn tất cả 4 kết quả"));
+    assert.equal(readCalls, 2);
+
+    const selectAllBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Chọn tất cả 4 kết quả",
+    );
+    assert.ok(selectAllBtn);
+    selectAllBtn.props.onClick();
+    await view.flush();
+
+    const labels = listApi.targets().map((item) => item.label);
+    assert.equal(labels.includes("Nguyễn Văn A"), false);
+    assert.equal(labels.includes("Hồ sơ #CANDA000"), true);
+    assert.equal(listApi.targets().length, 4);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("useSelection drops items that leave the current pageKey while preserving selections on other pages", async () => {
+  let listApi = null;
+  function Probe({ page, pageKey }) {
+    const list = useSelection(
+      "scope-prune",
+      async () => ({ items: [], next_after: null }),
+      page,
+      pageKey,
+    );
+    listApi = list;
+    return h(
+      "div",
+      null,
+      list
+        .targets()
+        .map((item) => item.id)
+        .join(","),
+    );
+  }
+
+  const c1 = { id: "c1", label: "Công ty 1" };
+  const c2 = { id: "c2", label: "Công ty 2" };
+  const c3 = { id: "c3", label: "Công ty 3" };
+  const c4 = { id: "c4", label: "Công ty 4" };
+
+  // Single-page reload: items disappearing from [c1, c2] -> [c2] -> [] are pruned to 0.
+  const singleView = mount(Probe, { page: [c1, c2], pageKey: null });
+  try {
+    listApi.toggle([c1, c2], true);
+    await singleView.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c1", "c2"],
+    );
+
+    singleView.rerender({ page: null, pageKey: null });
+    await singleView.flush();
+    singleView.rerender({ page: [c2], pageKey: null });
+    await singleView.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c2"],
+    );
+
+    singleView.rerender({ page: [], pageKey: null });
+    await singleView.flush();
+    assert.equal(listApi.selection.size, 0);
+  } finally {
+    singleView.unmount();
+  }
+
+  // Multi-page: refreshing page 1 drops c1 that left page 1, while switching to page 2 keeps c2.
+  const multiView = mount(Probe, { page: [c1, c2], pageKey: null });
+  try {
+    listApi.toggle([c1, c2], true);
+    await multiView.flush();
+
+    // Direct refresh on page 1 (same pageKey: null) without going through null.
+    multiView.rerender({ page: [c2, c3], pageKey: null });
+    await multiView.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c2"],
+    );
+
+    // Navigating to page 2 (new pageKey) keeps c2 selected from page 1.
+    multiView.rerender({ page: [c3, c4], pageKey: "cursor-2" });
+    await multiView.flush();
+    assert.deepEqual(
+      listApi.targets().map((item) => item.id),
+      ["c2"],
+    );
+  } finally {
+    multiView.unmount();
+  }
+});

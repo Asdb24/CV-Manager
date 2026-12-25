@@ -704,6 +704,7 @@ def test_http_preview_and_delete(recruitment: Recruitment) -> None:
     assert len(shown["companies"]) == 1
     assert shown["companies"][0]["positions"] == 1
     assert shown["companies"][0]["applications"] == 2
+    assert shown["companies"][0]["unsupported"] is False
     assert {item["id"] for item in shown["leaving"]} == {
         str(r.candidate["id"]),
         str(app_2["application"]["candidate_id"]),
@@ -865,3 +866,183 @@ def test_reports_after_delete(recruitment: Recruitment) -> None:
         r.workspace.client.get(f"{REPORTS}/summary", headers=r.recruiter.headers())
     )
     assert unfiltered_summary["applications"] == 1
+
+
+def test_preview_marks_legacy_companies_unsupported_and_excludes_from_totals_and_leaving(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    # C1: legacy rubric_version + exclusive candidate U1.
+    company_rubric = str(r.position["company_id"])
+    pos_rubric = str(r.position["position_id"])
+    jd_rubric = str(r.position["jd_id"])
+    u1_app = r.create()
+    u1 = str(u1_app["application"]["candidate_id"])
+    engine_id, rubric_id = uuid4(), uuid4()
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.engine_definition VALUES(%s,%s,'synthetic-legacy-preview',%s,%s,"
+            "'final-integer-half-up','positive-weight-unknown-blocks-total')",
+            (r.admin.tenant, engine_id, Jsonb({"rating_max": 4}), "3" * 64),
+        )
+        db.execute(
+            "INSERT INTO cv.rubric_version(tenant_id,id,position_id,jd_id,engine_id,version,"
+            "reference_date,definition,definition_digest,author_id) "
+            "VALUES(%s,%s,%s,%s,%s,1,NULL,%s,%s,%s)",
+            (
+                r.admin.tenant,
+                rubric_id,
+                pos_rubric,
+                jd_rubric,
+                engine_id,
+                Jsonb({"legacy": True}),
+                "4" * 64,
+                r.admin.user,
+            ),
+        )
+
+    # C2: legacy publication_snapshot + exclusive candidate U2.
+    second = approved_position(r.workspace, r.admin)
+    company_pub = str(second["company_id"])
+    u2_app = apply(r, "Ứng viên Bản công bố Cũ (hư cấu)", second["position_id"])
+    u2 = str(u2_app["application"]["candidate_id"])
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.publication_snapshot("
+            "tenant_id,id,position_id,jd_id,version,agency_display,company_display,role_title,"
+            "approved_jd,application_instructions,approved_by,approved_at) "
+            "VALUES(%s,%s,%s,%s,1,'SYNTHETIC agency','SYNTHETIC co','SYNTHETIC role',"
+            "'SYNTHETIC JD','SYNTHETIC apply',%s,clock_timestamp())",
+            (r.admin.tenant, uuid4(), second["position_id"], second["jd_id"], r.admin.user),
+        )
+
+    # C3: legacy advisory_manifest + exclusive candidate U3.
+    third = approved_position(r.workspace, r.admin)
+    company_adv = str(third["company_id"])
+    u3_app = apply(r, "Ứng viên Manifest Cũ (hư cấu)", third["position_id"])
+    u3 = str(u3_app["application"]["candidate_id"])
+    profile_id = uuid4()
+    digest = "c" * 64
+    with r.workspace.connect() as db:
+        db.execute(
+            "INSERT INTO cv.profile_revision("
+            "tenant_id,scope_id,id,version,previous_id,factual_content,"
+            "factual_digest,author_id,reason) "
+            "SELECT a.tenant_id,a.scope_id,%s,1,NULL,'{}'::jsonb,%s,%s,'SYNTHETIC' "
+            "FROM cv.application a WHERE a.id=%s",
+            (profile_id, digest, r.admin.user, app_id(u3_app)),
+        )
+        db.execute(
+            "INSERT INTO cv.advisory_manifest("
+            "tenant_id,scope_id,id,application_id,position_id,profile_id,jd_id,"
+            "input_digest,model_digest,tokenizer_digest,rule_digest,template_digest,"
+            "config_digest,manifest_digest,definition,approved_by,expires_at) "
+            "SELECT a.tenant_id,a.scope_id,%s,a.id,a.position_id,%s,%s,"
+            "%s,%s,%s,%s,%s,%s,%s,'{}'::jsonb,%s,clock_timestamp()+interval '1 hour' "
+            "FROM cv.application a WHERE a.id=%s",
+            (
+                uuid4(),
+                profile_id,
+                third["jd_id"],
+                digest,
+                digest,
+                digest,
+                digest,
+                digest,
+                digest,
+                digest,
+                r.admin.user,
+                app_id(u3_app),
+            ),
+        )
+
+    # C4: deletable company with exclusive U4 and shared U_shared (also in C1).
+    fourth = approved_position(r.workspace, r.admin)
+    company_ok = str(fourth["company_id"])
+    u4_app = apply(r, "Ứng viên Công ty Xóa Được (hư cấu)", fourth["position_id"])
+    u4 = str(u4_app["application"]["candidate_id"])
+    shared_record = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Ứng viên Chung Cũ Mới (hư cấu)",
+        email=f"shared-legacy-{uuid4().hex[:8]}@example.invalid",
+    )
+    u_shared = str(shared_record["id"])
+    apply_candidate(r, u_shared, pos_rubric)
+    apply_candidate(r, u_shared, str(fourth["position_id"]))
+
+    # Previewing only unsupported companies yields empty totals and no leaving people.
+    only_legacy = checked(preview_request(r, [company_rubric, company_pub, company_adv]))
+    assert {c["id"]: c["unsupported"] for c in only_legacy["companies"]} == {
+        company_rubric: True,
+        company_pub: True,
+        company_adv: True,
+    }
+    assert all(value == 0 for value in only_legacy["totals"].values())
+    assert only_legacy["leaving"] == []
+
+    # Mixed batch marks the 3 legacy companies unsupported, counts only C4, and leaves only U4.
+    mixed = checked(preview_request(r, [company_rubric, company_pub, company_adv, company_ok]))
+    assert {c["id"]: c["unsupported"] for c in mixed["companies"]} == {
+        company_rubric: True,
+        company_pub: True,
+        company_adv: True,
+        company_ok: False,
+    }
+    assert mixed["totals"]["positions"] == 1
+    assert mixed["totals"]["applications"] == 2
+    assert mixed["totals"]["people"] == 2
+    assert [item["id"] for item in mixed["leaving"]] == [u4]
+    assert {u1, u2, u3, u_shared}.isdisjoint({item["id"] for item in mixed["leaving"]})
+
+
+def test_step_two_erasure_after_company_delete_keeps_candidates_of_kept_company(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    c1 = str(r.position["company_id"])
+    pos_1 = str(r.position["position_id"])
+    second = approved_position(r.workspace, r.admin)
+    c2 = str(second["company_id"])
+    pos_2 = str(second["position_id"])
+
+    u_only_c1 = str(r.create()["application"]["candidate_id"])
+    u_only_c2 = str(apply(r, "Ứng viên Chỉ C2 (hư cấu)", pos_2)["application"]["candidate_id"])
+    shared = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Ứng viên Cả C1 Và C2 (hư cấu)",
+        email=f"both-c1-c2-{uuid4().hex[:8]}@example.invalid",
+    )
+    u_both = str(shared["id"])
+    apply_candidate(r, u_both, pos_1)
+    apply_candidate(r, u_both, pos_2)
+
+    preview = checked(preview_request(r, [c1, c2]))
+    assert {item["id"] for item in preview["leaving"]} == {u_only_c1, u_only_c2, u_both}
+
+    # Step 1: C1 is kept (409 conflict), while C2 is deleted (200 OK).
+    refusal(
+        delete_request(r, c1, company_revision(r, c1) + 5, 1, 2),
+        409,
+        "COMPANY_REVISION_CONFLICT",
+    )
+    checked(delete_request(r, c2, company_revision(r, c2), 1, 2))
+
+    # Step 2: only_in_companies carries only deleted [c2]. U_only_c2 is erased even though C2 and
+    # its applications are already gone; U_only_c1 and U_both are kept with 409.
+    checked(erase(r, u_only_c2, expected_revision=1, only_in_companies=[c2]))
+    assert set(footprint(r, u_only_c2).values()) == {0}
+
+    refusal(
+        erase(r, u_only_c1, expected_revision=1, only_in_companies=[c2]),
+        409,
+        "CANDIDATE_APPLIED_ELSEWHERE",
+    )
+    refusal(
+        erase(r, u_both, expected_revision=1, only_in_companies=[c2]),
+        409,
+        "CANDIDATE_APPLIED_ELSEWHERE",
+    )
+    assert footprint(r, u_only_c1)["applications"] == 1
+    assert footprint(r, u_both)["applications"] == 1
