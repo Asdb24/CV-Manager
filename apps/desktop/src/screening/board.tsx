@@ -47,13 +47,48 @@ import {
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
 import { aiQueueNote, type AiQueueOrder } from "./queue-note";
-import { RescoreAction, useRunAiQueue } from "./rescore";
+import { CV_READ_FAILED, RescoreAction, useRunAiQueue } from "./rescore";
 import { intakeFor } from "./store";
 
 type State =
   | { kind: "loading" }
   | { kind: "ready"; board: ScreeningBoard }
   | { kind: "failed"; message: string; board: ScreeningBoard | null };
+
+type NoticeSubject = Pick<BoardRow, "application_id" | "candidate_name">;
+
+type BoardNotice =
+  | {
+      kind:
+        | "ai_started"
+        | "ai_queued"
+        | "read_started"
+        | "read_done"
+        | "read_unreadable";
+      subject: NoticeSubject;
+    }
+  | { kind: "text"; text: string };
+
+function formatBoardNotice(
+  notice: BoardNotice | null,
+  blindOn: boolean,
+): string {
+  if (!notice) return "";
+  if (notice.kind === "text") return notice.text;
+  const name = candidateName(notice.subject, blindOn, "ứng viên");
+  switch (notice.kind) {
+    case "ai_started":
+      return `Đang gửi yêu cầu AI cho hồ sơ của ${name}…`;
+    case "ai_queued":
+      return `Đã xếp hàng AI cho hồ sơ của ${name}.`;
+    case "read_started":
+      return `Đang đọc CV của ${name}…`;
+    case "read_done":
+      return `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`;
+    case "read_unreadable":
+      return `Không đọc được chữ trong CV của ${name}. Chọn Chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+  }
+}
 
 /** One run's board: staff-confirmed scores and AI estimates in separate sections. */
 export function ScreeningBoardPage({
@@ -82,7 +117,7 @@ export function ScreeningBoardPage({
   const [working, setWorking] = useState<string | null>(null);
   // The rows staff sent to the AI together, each with the job it had then.
   const [asked, setAsked] = useState<AskedRows>(() => new Map());
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<BoardNotice | null>(null);
   const noticeLine = useRef<HTMLParagraphElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const [canWrite, setCanWrite] = useState<boolean | null>(null);
@@ -285,8 +320,8 @@ export function ScreeningBoardPage({
   /** One step the staff ask for on a row; the notice line tells how it goes. */
   async function work(
     row: BoardRow,
-    step: () => Promise<string>,
-    said: { started: string; failed: string },
+    step: () => Promise<BoardNotice>,
+    said: { started: BoardNotice; failed: string },
   ) {
     setWorking(row.application_id);
     setNotice(said.started);
@@ -295,22 +330,28 @@ export function ScreeningBoardPage({
       setNotice(await step());
       setAttempt((value) => value + 1);
     } catch (error) {
-      setNotice(error instanceof IntakeError ? error.message : said.failed);
+      setNotice({
+        kind: "text",
+        text: error instanceof IntakeError ? error.message : said.failed,
+      });
     } finally {
       setWorking(null);
     }
   }
 
   function rerun(row: BoardRow) {
-    const name = candidateName(row, blindOn, "ứng viên");
+    const subject: NoticeSubject = {
+      application_id: row.application_id,
+      candidate_name: row.candidate_name,
+    };
     void work(
       row,
       async () => {
         await runBoardAi(session, runId, row);
-        return `Đã xếp hàng AI cho hồ sơ của ${name}.`;
+        return { kind: "ai_queued", subject };
       },
       {
-        started: `Đang gửi yêu cầu AI cho hồ sơ của ${name}…`,
+        started: { kind: "ai_started", subject },
         failed: "Chưa gửi được yêu cầu AI. Thử lại sau.",
       },
     );
@@ -319,19 +360,26 @@ export function ScreeningBoardPage({
   function read(row: BoardRow) {
     const documentId = row.document.document_id;
     if (documentId === null) return;
-    const name = candidateName(row, blindOn, "ứng viên");
+    const subject: NoticeSubject = {
+      application_id: row.application_id,
+      candidate_name: row.candidate_name,
+    };
     void work(
       row,
       async () => {
         const state = await readCv(session, row.candidate_id, documentId);
-        aiQueue.noteRead(row.application_id);
-        return state === "complete" || state === "partial"
-          ? `Đã đọc CV của ${name}. Có thể chạy AI cho hồ sơ này.`
-          : `Không đọc được chữ trong CV của ${name}. Chọn Chấm điểm để chấm tay hoặc tải lên bản PDF khác.`;
+        if (state === "complete" || state === "partial") {
+          aiQueue.noteRead(row.application_id);
+          return { kind: "read_done", subject };
+        }
+        if (state === "unreadable") {
+          return { kind: "read_unreadable", subject };
+        }
+        return { kind: "text", text: CV_READ_FAILED };
       },
       {
-        started: `Đang đọc CV của ${name}…`,
-        failed: "Chưa đọc được CV. Thử lại sau.",
+        started: { kind: "read_started", subject },
+        failed: CV_READ_FAILED,
       },
     );
   }
@@ -510,7 +558,7 @@ export function ScreeningBoardPage({
         tabIndex={-1}
         className="m-0 text-sm text-muted-foreground empty:sr-only focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {notice}
+        {formatBoardNotice(notice, blindOn)}
       </p>
 
       {board && (

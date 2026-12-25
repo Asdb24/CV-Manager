@@ -21,12 +21,12 @@ import { stageLabels } from "../applications/commands";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
+import { pageMaxLimit, readAllPages } from "../read-all-pages";
 import { useScreenMemory } from "../screen-memory";
 import { ReportList } from "./list";
 import { RubricHealthPanel } from "./rubric-health";
 
 const ALL = "all";
-const PAGES = 20;
 
 type Choice = { id: string; label: string };
 
@@ -41,24 +41,6 @@ function message(error: unknown, fallback: string): string {
     error.code !== "REPORT_REQUEST_FAILED"
     ? error.detail
     : fallback;
-}
-
-/** Up to PAGES pages of one list endpoint, as plain choices. */
-async function choices(
-  read: (after: string | null) => Promise<{
-    items: Choice[];
-    next: string | null;
-  }>,
-): Promise<Choice[]> {
-  const items: Choice[] = [];
-  let after: string | null = null;
-  for (let page = 0; page < PAGES; page += 1) {
-    const result = await read(after);
-    items.push(...result.items);
-    after = result.next;
-    if (!after) break;
-  }
-  return items;
 }
 
 function percent(part: number, whole: number): string {
@@ -233,10 +215,19 @@ export function ReportsPage({
   useEffect(() => {
     const controller = new AbortController();
     const client = session.client();
-    choices(async (after) => {
+    const readPage = async (
+      after: string | null,
+      limit: number | undefined,
+      signal: AbortSignal,
+    ) => {
       const result = await client.GET("/staff/v1/companies", {
-        params: { query: after ? { after } : {} },
-        signal: controller.signal,
+        params: {
+          query: {
+            ...(after === null ? {} : { after }),
+            ...(limit === undefined ? {} : { limit }),
+          },
+        },
+        signal,
       });
       if (!result.response.ok || !result.data) throw new Error("COMPANIES");
       return {
@@ -245,8 +236,10 @@ export function ReportsPage({
           label: item.name,
         })),
         next: result.data.next_after,
+        maxPageSize: pageMaxLimit(result.data.constraints),
       };
-    }).then(
+    };
+    readAllPages(readPage, controller.signal).then(
       (items) => {
         if (!controller.signal.aborted) setCompanies(items);
       },
@@ -265,15 +258,22 @@ export function ReportsPage({
     if (!companyId) return;
     const controller = new AbortController();
     const client = session.client();
-    choices(async (after) => {
+    const readPage = async (
+      after: string | null,
+      limit: number | undefined,
+      signal: AbortSignal,
+    ) => {
       const result = await client.GET(
         "/staff/v1/companies/{company_id}/positions",
         {
           params: {
             path: { company_id: companyId },
-            query: after ? { after } : {},
+            query: {
+              ...(after === null ? {} : { after }),
+              ...(limit === undefined ? {} : { limit }),
+            },
           },
-          signal: controller.signal,
+          signal,
         },
       );
       if (!result.response.ok || !result.data) throw new Error("POSITIONS");
@@ -283,8 +283,10 @@ export function ReportsPage({
           label: item.title,
         })),
         next: result.data.next_after,
+        maxPageSize: pageMaxLimit(result.data.constraints),
       };
-    }).then(
+    };
+    readAllPages(readPage, controller.signal).then(
       (items) => {
         if (!controller.signal.aborted) setPositions(items);
       },

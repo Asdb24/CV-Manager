@@ -20,7 +20,7 @@ const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
 );
 const { runBoardAi } = loadTsxModule("apps/desktop/src/screening/client.ts");
-const { useRunAiQueue } = loadTsxModule(
+const { CV_READ_FAILED, useRunAiQueue } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
 const { RUN_AI_BUSY_RETRY_MS, RUN_AI_RETRY_MS } = loadTsxModule(
@@ -1164,6 +1164,345 @@ test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV
     );
   } finally {
     view.unmount();
+    if (prevDocument === undefined) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});
+
+test("ScreeningBoardPage records a row failure, clears queueBusy, and returns polling to idle when readCv returns failed or pending, and only calls noteRead on real read success", async () => {
+  const realSetTimeout = globalThis.setTimeout;
+  const pollDelays = [];
+  globalThis.setTimeout = (fn, delay, ...args) => {
+    if (delay >= 5000) pollDelays.push(delay);
+    return realSetTimeout(fn, delay, ...args);
+  };
+
+  const visibilityListeners = new Set();
+  const prevDocument = globalThis.document;
+  globalThis.document = {
+    ...makeBoardDocument(),
+    addEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.add(fn);
+    },
+    removeEventListener(type, fn) {
+      if (type === "visibilitychange") visibilityListeners.delete(fn);
+    },
+  };
+
+  const completedJob = (id, docId) => ({
+    id,
+    state: "completed",
+    created_at: "2026-12-10T08:00:00Z",
+    started_at: "2026-12-10T08:00:00Z",
+    finished_at: "2026-12-10T08:01:00Z",
+    step: null,
+    step_started_at: null,
+    error_code: null,
+    source_document_id: docId,
+  });
+
+  let viewFailed;
+  let viewPending;
+  try {
+    // Part 1: readCv returns HTTP 200 { state: "failed" } during "Chạy AI cho 2 hồ sơ".
+    let loads1 = 0;
+    let row2Job = null;
+    const sessionFailed = fakeBoardSession({
+      getHandler: async (apiPath, _options, identity) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity,
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+          loads1 += 1;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              run: {
+                id: "run-read-failed",
+                company_id: "comp-1",
+                position_id: "pos-1",
+                position_title: "Kỹ sư Backend",
+                title: "Lô lỗi đọc CV",
+                rubric_version: 2,
+                created_at: "2026-12-10T08:00:00Z",
+                source: null,
+              },
+              items: [
+                fullBoardRow({
+                  applicationId: "app-f1",
+                  candidateId: "cand-f1",
+                  candidateName: "Nguyễn Văn Lỗi",
+                  documentId: "doc-f1",
+                  extraction: "failed",
+                }),
+                fullBoardRow({
+                  applicationId: "app-f2",
+                  candidateId: "cand-f2",
+                  candidateName: "Trần Thị Đủ",
+                  documentId: "doc-f2",
+                  extraction: "complete",
+                  aiJob: row2Job,
+                }),
+              ],
+              partial_rule: { min_weight_percent: 60, min_known: 2 },
+              ai_ms_per_cv: null,
+              newer_rubric: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { id: "cand-f1", revision: 2 },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      postHandler: async (apiPath) => {
+        if (apiPath.endsWith("/ai-assessments")) {
+          row2Job = completedJob("job-f2", "doc-f2");
+          return { response: { ok: true, status: 200 }, data: {} };
+        }
+        if (apiPath.endsWith("/extraction")) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { state: "failed" },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    viewFailed = mount(ScreeningBoardPage, {
+      session: sessionFailed,
+      runId: "run-read-failed",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "arrival",
+    });
+    const ask2Btn = () =>
+      viewFailed.find(
+        (n) => n.type === "button" && n.text().trim() === "Chạy AI cho 2 hồ sơ",
+      );
+    await viewFailed.waitFor(() => ask2Btn() !== null);
+    ask2Btn().props.onClick();
+    await viewFailed.flush();
+    await viewFailed.waitFor(() =>
+      viewFailed.text().includes(`Chưa gửi được cho AI: ${CV_READ_FAILED}`),
+    );
+    assert.equal(
+      viewFailed.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      false,
+    );
+
+    await new Promise((resolve) => realSetTimeout(resolve, 15));
+    await viewFailed.flush();
+    const loadsBeforeIdle = loads1;
+    pollDelays.length = 0;
+    for (const fn of visibilityListeners) fn();
+    await viewFailed.waitFor(
+      () => loads1 > loadsBeforeIdle && pollDelays.length > 0,
+    );
+    assert.ok(
+      pollDelays.at(-1) >= 30_000,
+      "board polling must return to idle once failed CV moves to failures",
+    );
+    assert.equal(
+      viewFailed.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      false,
+    );
+    viewFailed.unmount();
+    viewFailed = undefined;
+
+    // Part 2: readCv returns HTTP 200 { state: "pending" } in queue, and manual Đọc lại CV only calls noteRead on complete/partial.
+    let loads2 = 0;
+    let p1Extraction = "pending";
+    let p1Job = null;
+    let p2Job = null;
+    let nextExtractState = "pending";
+    let extractCalls = 0;
+    const aiCalls = [];
+
+    const sessionPending = fakeBoardSession({
+      getHandler: async (apiPath, _options, identity) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity,
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+          loads2 += 1;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              run: {
+                id: "run-read-pending",
+                company_id: "comp-1",
+                position_id: "pos-1",
+                position_title: "Kỹ sư Backend",
+                title: "Lô chờ đọc CV",
+                rubric_version: 2,
+                created_at: "2026-12-10T08:00:00Z",
+                source: null,
+              },
+              items: [
+                fullBoardRow({
+                  applicationId: "app-p1",
+                  candidateId: "cand-p1",
+                  candidateName: "Lê Văn Chưa Đọc",
+                  documentId: "doc-p1",
+                  extraction: p1Extraction,
+                  aiJob: p1Job,
+                }),
+                fullBoardRow({
+                  applicationId: "app-p2",
+                  candidateId: "cand-p2",
+                  candidateName: "Phạm Thị Xong",
+                  documentId: "doc-p2",
+                  extraction: "complete",
+                  aiJob: p2Job,
+                }),
+              ],
+              partial_rule: { min_weight_percent: 60, min_known: 2 },
+              ai_ms_per_cv: null,
+              newer_rubric: null,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { id: "cand-p1", revision: 3 },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      postHandler: async (apiPath, options) => {
+        if (apiPath.endsWith("/ai-assessments")) {
+          const appId = options.params.path.application_id;
+          aiCalls.push(appId);
+          if (appId === "app-p2") p2Job = completedJob("job-p2", "doc-p2");
+          if (appId === "app-p1") p1Job = completedJob("job-p1", "doc-p1");
+          return { response: { ok: true, status: 200 }, data: {} };
+        }
+        if (apiPath.endsWith("/extraction")) {
+          extractCalls += 1;
+          if (nextExtractState === "complete") p1Extraction = "complete";
+          return {
+            response: { ok: true, status: 200 },
+            data: { state: nextExtractState },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    viewPending = mount(ScreeningBoardPage, {
+      session: sessionPending,
+      runId: "run-read-pending",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "arrival",
+    });
+    const ask2Pending = () =>
+      viewPending.find(
+        (n) => n.type === "button" && n.text().trim() === "Chạy AI cho 2 hồ sơ",
+      );
+    const readP1Btn = () =>
+      viewPending.find(
+        (n) =>
+          n.type === "button" &&
+          n.props["aria-label"] === "Đọc lại CV của Lê Văn Chưa Đọc",
+      );
+
+    await viewPending.waitFor(() => ask2Pending() !== null);
+    ask2Pending().props.onClick();
+    await viewPending.flush();
+    await viewPending.waitFor(
+      () =>
+        viewPending
+          .text()
+          .includes(`Chưa gửi được cho AI: ${CV_READ_FAILED}`) &&
+        readP1Btn() !== null,
+    );
+    assert.equal(extractCalls, 1);
+    assert.equal(
+      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      false,
+    );
+
+    await new Promise((resolve) => realSetTimeout(resolve, 15));
+    await viewPending.flush();
+    const loadsBeforeIdle2 = loads2;
+    pollDelays.length = 0;
+    for (const fn of visibilityListeners) fn();
+    await viewPending.waitFor(
+      () => loads2 > loadsBeforeIdle2 && pollDelays.length > 0,
+    );
+    assert.ok(pollDelays.at(-1) >= 30_000);
+
+    // Manual Đọc lại CV returning "failed" must NOT call noteRead or hang the queue.
+    nextExtractState = "failed";
+    const loadsBeforeManualFailed = loads2;
+    readP1Btn().props.onClick();
+    await viewPending.flush();
+    await viewPending.waitFor(
+      () =>
+        extractCalls === 2 &&
+        loads2 > loadsBeforeManualFailed &&
+        readP1Btn() !== null &&
+        !readP1Btn().props.disabled,
+    );
+    assert.equal(
+      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      false,
+    );
+    assert.ok(
+      viewPending.text().includes(`Chưa gửi được cho AI: ${CV_READ_FAILED}`),
+    );
+
+    // Manual Đọc lại CV returning "pending" must NOT call noteRead or hang the queue.
+    nextExtractState = "pending";
+    const loadsBeforeManualPending = loads2;
+    readP1Btn().props.onClick();
+    await viewPending.flush();
+    await viewPending.waitFor(
+      () =>
+        extractCalls === 3 &&
+        loads2 > loadsBeforeManualPending &&
+        readP1Btn() !== null &&
+        !readP1Btn().props.disabled,
+    );
+    assert.equal(
+      viewPending.text().includes("Đang đọc lại CV theo bộ đọc hiện tại"),
+      false,
+    );
+    assert.ok(
+      viewPending.text().includes(`Chưa gửi được cho AI: ${CV_READ_FAILED}`),
+    );
+
+    // Manual Đọc lại CV returning "complete" calls noteRead, clears failure, and queues AI.
+    nextExtractState = "complete";
+    readP1Btn().props.onClick();
+    await viewPending.flush();
+    await viewPending.waitFor(() => aiCalls.includes("app-p1"));
+    await viewPending.flush();
+    assert.equal(extractCalls, 4);
+    assert.equal(viewPending.text().includes("Chưa gửi được cho AI"), false);
+  } finally {
+    viewFailed?.unmount();
+    viewPending?.unmount();
+    globalThis.setTimeout = realSetTimeout;
     if (prevDocument === undefined) delete globalThis.document;
     else globalThis.document = prevDocument;
   }

@@ -1603,6 +1603,83 @@ test("pagination: 3+ pages finds readiness.rubric_id located on page 3 and loads
   );
 });
 
+test("pagination: > 400 versions (21 ascending pages) loads approved v401 and forwards bounds.max_page_size", async () => {
+  const RUBRIC_V401 = "33333333-3333-4333-8333-333333333401";
+  const session = makeSession();
+  const seenRequests = [];
+  const bounds = {
+    criteria_limit: 50,
+    source_limit: 20,
+    interval_limit: 10,
+    text_characters: 2000,
+    decimal_characters: 20,
+    page_size: 20,
+    max_page_size: 20,
+  };
+
+  await withMockFetch(
+    async (input) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      if (url.pathname.endsWith(`/positions/${POSITION_ID}`)) {
+        return jsonResponse(positionPayload(POSITION_ID, RUBRIC_V401));
+      }
+      if (
+        url.pathname.endsWith(`/positions/${POSITION_ID}/rubric-definitions`)
+      ) {
+        const after = url.searchParams.get("after_version");
+        const limit = url.searchParams.get("limit");
+        seenRequests.push({ after, limit });
+        const start = after === null ? 0 : Number(after);
+        if (start < 400) {
+          const items = Array.from({ length: 20 }, (_, i) => {
+            const version = start + i + 1;
+            return rubricDefItem(
+              `33333333-3333-4333-8333-${String(version).padStart(12, "0")}`,
+              version,
+              "draft",
+              `Nháp v${String(version)}`,
+            );
+          });
+          return jsonResponse({
+            items,
+            next_after_version: start + 20,
+            bounds,
+          });
+        }
+        return jsonResponse({
+          items: [
+            rubricDefItem(RUBRIC_V401, 401, "approved", "Bộ tiêu chí v401"),
+          ],
+          next_after_version: null,
+          bounds,
+        });
+      }
+      return jsonResponse({ code: "NOT_FOUND", message: "404" }, 404);
+    },
+    async () => {
+      const { versions, approvedRubricId } = await loadPositionRubricVersions(
+        session,
+        COMPANY_ID,
+        POSITION_ID,
+      );
+      assert.equal(seenRequests.length, 21);
+      assert.equal(seenRequests[0].after, null);
+      assert.equal(seenRequests[0].limit, null);
+      assert.equal(seenRequests[1].limit, "20");
+      assert.equal(seenRequests[20].after, "400");
+      assert.equal(seenRequests[20].limit, "20");
+      assert.equal(approvedRubricId, RUBRIC_V401);
+      assert.equal(versions.length, 1);
+      assert.equal(versions[0].id, RUBRIC_V401);
+      assert.equal(versions[0].version, 401);
+      assert.equal(
+        selectDefaultRubricId(versions, approvedRubricId),
+        RUBRIC_V401,
+      );
+    },
+  );
+});
+
 test("pagination guard [BUG #1]: stalled, cycling, or undefined next_after_version stops immediately without hammering 20 pages", async () => {
   const session = makeSession();
 

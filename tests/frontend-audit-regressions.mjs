@@ -184,6 +184,221 @@ test("useAssessmentDraft switches repository when session prop changes and ignor
   view.unmount();
 });
 
+test("useAssessmentDraft keeps draft revision across reloadFacts and FACTS_CHANGED so save triggers 409 conflict instead of overwriting", async () => {
+  const evidencePolicy = {
+    levels_by_citations: [3, 4, 5],
+    experience_kinds: ["work_period", "job_text"],
+    skill_only_max_level: 2,
+  };
+  const makeFact = (id, quote) => ({
+    review_id: id,
+    document_id: "doc-1",
+    item: 1,
+    decision: "confirmed",
+    kind: "work_period",
+    alias: null,
+    value: quote,
+    quote,
+    page: 1,
+  });
+  const baseFacts = [
+    makeFact("f1", "2020-2022 Python"),
+    makeFact("f2", "2022-2024 Backend"),
+    makeFact("f3", "2024-2026 Tech Lead"),
+  ];
+  const nextFacts = [...baseFacts, makeFact("f4", "2025-2026 Architecture")];
+  const makeRevContext = (revision, python, sql, facts = baseFacts) =>
+    makeAssessmentContext({
+      current_revision: revision,
+      reviewable_facts: 0,
+      evidence_policy: evidencePolicy,
+      criteria: [
+        {
+          key: "python",
+          title: "Python",
+          weight: "50",
+          mandatory: false,
+          mandatory_rule: null,
+        },
+        {
+          key: "sql",
+          title: "SQL",
+          weight: "50",
+          mandatory: false,
+          mandatory_rule: null,
+        },
+      ],
+      facts,
+      history: [
+        {
+          id: `rev-${String(revision)}`,
+          revision,
+          ratings: [
+            {
+              criterion_key: "python",
+              level: python,
+              evidence_confirmed: true,
+              evidence: facts,
+            },
+            {
+              criterion_key: "sql",
+              level: sql,
+              evidence_confirmed: true,
+              evidence: facts,
+            },
+          ],
+        },
+      ],
+    });
+
+  // Case 1: reloadFacts triggered by refreshKey receives revision 2 while draft is based on revision 1.
+  let serverRevision = 1;
+  let serverContext = makeRevContext(1, 4, 4, baseFacts);
+  const postedA = [];
+  const sessionA = makeSessionDouble("conflict-a", {
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: serverContext,
+    }),
+    POST: async (_path, options) => {
+      postedA.push(options.body);
+      if (options.body.expected_revision !== serverRevision) {
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Đánh giá đã có phiên bản mới.",
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 201 },
+        data: { revision: serverRevision + 1 },
+      };
+    },
+  });
+
+  let latest;
+  function Harness({ session, refreshKey }) {
+    latest = useAssessmentDraft(session, "app-1", refreshKey);
+    return h(
+      "div",
+      null,
+      `${String(latest.context?.current_revision ?? -1)}:${String(latest.conflictCount)}`,
+    );
+  }
+
+  const viewA = mount(Harness, { session: sessionA, refreshKey: 0 });
+  try {
+    await viewA.waitFor(() => latest.context?.current_revision === 1);
+    assert.equal(latest.draft.python.level, 4);
+    assert.equal(latest.draft.sql.level, 4);
+
+    latest.setLevel("python", 5);
+    latest.setReason("Cập nhật điểm Python");
+    await viewA.flush();
+    assert.equal(latest.draft.python.level, 5);
+    assert.equal(latest.reason, "Cập nhật điểm Python");
+
+    // Another staff member saves revision 2 (sql = 2), then local fact review triggers reloadFacts.
+    serverRevision = 2;
+    serverContext = makeRevContext(2, 4, 2, nextFacts);
+    viewA.rerender({ session: sessionA, refreshKey: 1 });
+    await viewA.waitFor(() => latest.context?.facts.length === 4);
+
+    assert.equal(latest.context.current_revision, 1);
+    assert.equal(latest.draft.python.level, 5);
+    assert.equal(latest.draft.sql.level, 4);
+    assert.equal(latest.reason, "Cập nhật điểm Python");
+    assert.equal(latest.conflict, false);
+
+    await latest.save();
+    await viewA.flush();
+
+    assert.equal(postedA.length, 1);
+    assert.equal(postedA[0].expected_revision, 1);
+    assert.equal(latest.conflict, true);
+    assert.equal(latest.conflictCount, 1);
+    assert.equal(latest.reason, "");
+    assert.equal(latest.context.current_revision, 2);
+    assert.equal(latest.draft.python.level, 4);
+    assert.equal(latest.draft.sql.level, 2);
+  } finally {
+    viewA.unmount();
+  }
+
+  // Case 2: save() gets 422 FACTS_CHANGED, reloadFacts receives revision 2, next save() still detects conflict.
+  let revB = 1;
+  let contextB = makeRevContext(1, 4, 4, baseFacts);
+  let failEvidenceOnce = true;
+  const postedB = [];
+  const sessionB = makeSessionDouble("conflict-b", {
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: contextB,
+    }),
+    POST: async (_path, options) => {
+      postedB.push(options.body);
+      if (failEvidenceOnce) {
+        failEvidenceOnce = false;
+        return {
+          response: { ok: false, status: 422 },
+          error: {
+            code: "ASSESSMENT_EVIDENCE_REQUIRED",
+            message: "Cần cập nhật bằng chứng trước khi lưu.",
+          },
+        };
+      }
+      if (options.body.expected_revision !== revB) {
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ASSESSMENT_REVISION_CONFLICT",
+            message: "Đánh giá đã có phiên bản mới.",
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 201 },
+        data: { revision: revB + 1 },
+      };
+    },
+  });
+
+  const viewB = mount(Harness, { session: sessionB, refreshKey: 0 });
+  try {
+    await viewB.waitFor(() => latest.context?.current_revision === 1);
+    latest.setLevel("python", 5);
+    latest.setReason("Bổ sung lý do");
+    await viewB.flush();
+
+    revB = 2;
+    contextB = makeRevContext(2, 4, 2, nextFacts);
+    await latest.save();
+    await viewB.flush();
+
+    assert.equal(postedB.length, 1);
+    assert.equal(postedB[0].expected_revision, 1);
+    assert.equal(latest.context.current_revision, 1);
+    assert.equal(latest.context.facts.length, 4);
+    assert.equal(latest.conflict, false);
+    assert.equal(latest.message, "Cần cập nhật bằng chứng trước khi lưu.");
+
+    await latest.save();
+    await viewB.flush();
+
+    assert.equal(postedB.length, 2);
+    assert.equal(postedB[1].expected_revision, 1);
+    assert.equal(latest.conflict, true);
+    assert.equal(latest.conflictCount, 1);
+    assert.equal(latest.reason, "");
+    assert.equal(latest.context.current_revision, 2);
+    assert.equal(latest.draft.sql.level, 2);
+  } finally {
+    viewB.unmount();
+  }
+});
+
 test("useCompanyWorkspace switches CompanyRepository when session prop changes", async () => {
   const listSessions = [];
   const makeCompanySession = (name) => {
