@@ -540,10 +540,12 @@ def test_company_delete_recruiter_denied_and_function_privileges(
             "has_function_privilege('cv_probe',p.oid,'EXECUTE'),"
             "pg_get_functiondef(p.oid) FROM pg_proc p "
             "WHERE p.pronamespace='cv'::regnamespace AND p.proname IN "
-            "('company_change_immutable_v1','company_delete_preview_v1','company_delete_v2') "
+            "('candidate_only_in_companies_v1','company_change_immutable_v1',"
+            "'company_delete_preview_v1','company_delete_v2') "
             "ORDER BY 1"
         ).fetchall()
     assert [row[0] for row in rows] == [
+        "candidate_only_in_companies_v1",
         "company_change_immutable_v1",
         "company_delete_preview_v1",
         "company_delete_v2",
@@ -552,8 +554,8 @@ def test_company_delete_recruiter_denied_and_function_privileges(
         assert definer and owner == "cv_guard", name
         assert config == ["search_path=pg_catalog, cv"], name
         assert not public and not web and not probe, name
-        assert runtime_ok == (name in {"company_delete_preview_v1", "company_delete_v2"}), name
-        if name in {"company_delete_preview_v1", "company_delete_v2"}:
+        assert runtime_ok == (name != "company_change_immutable_v1"), name
+        if runtime_ok:
             assert "staff_require_v2('staff.manage')" in body, name
 
     with workspace.connect("cv_public") as connection:

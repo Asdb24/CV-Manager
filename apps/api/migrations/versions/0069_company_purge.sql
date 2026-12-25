@@ -215,11 +215,36 @@ BEGIN
  RETURN result;
 END $$;
 
+-- Whether a candidate applied only to positions of the companies being deleted (`leaving` of the
+-- preview). Called right before candidate_erase_v2, in its transaction and with its locks: a new
+-- application locks the profile first, so it commits before the check or waits for the erasure.
+CREATE FUNCTION cv.candidate_only_in_companies_v1(target uuid,companies uuid[]) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb; t uuid;
+BEGIN
+ a:=cv.staff_require_v2('staff.manage'); t:=(a->>'tenant_id')::uuid;
+ IF companies IS NULL OR array_ndims(companies) IS DISTINCT FROM 1
+  OR EXISTS(SELECT 1 FROM unnest(companies) x WHERE x IS NULL) THEN
+  RAISE EXCEPTION 'ERASURE_INPUT_INVALID' USING ERRCODE='P1961';
+ END IF;
+ PERFORM 1 FROM cv.candidate WHERE (tenant_id,id)=(t,target) FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'CANDIDATE_NOT_FOUND' USING ERRCODE='P1108'; END IF;
+ PERFORM 1 FROM cv.candidate_profile_v2 WHERE (tenant_id,candidate_id)=(t,target) FOR UPDATE;
+ IF (SELECT bool_and(p.company_id=ANY(companies)) FROM cv.application x
+  JOIN cv.position p ON (p.tenant_id,p.id)=(x.tenant_id,x.position_id)
+  WHERE (x.tenant_id,x.candidate_id)=(t,target)) IS NOT TRUE THEN
+  RAISE EXCEPTION 'CANDIDATE_APPLIED_ELSEWHERE' USING ERRCODE='P1963';
+ END IF;
+ RETURN true;
+END $$;
+
 REVOKE ALL ON FUNCTION
+ cv.candidate_only_in_companies_v1(uuid,uuid[]),
  cv.company_delete_v2(uuid,integer,integer,integer,uuid),
  cv.company_delete_preview_v1(uuid[])
  FROM PUBLIC,cv_runtime,cv_public,cv_probe;
 GRANT EXECUTE ON FUNCTION
+ cv.candidate_only_in_companies_v1(uuid,uuid[]),
  cv.company_delete_v2(uuid,integer,integer,integer,uuid),
  cv.company_delete_preview_v1(uuid[])
  TO cv_runtime;

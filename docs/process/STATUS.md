@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
 Cập nhật 25/12/2026 (đối chiếu với `main` tại commit `ccfdedb2`, cộng bản 0.1.2
-đang làm; head schema: `0069_company_purge`, 69 migration `0001`–`0069`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+đang làm; head schema: `0070_ai_pace`, 70 migration `0001`–`0070`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -250,7 +250,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 PR #63 và PR #79 đã đóng, không merge. Head schema cuối đợt này: `0066_company_delete`
 (xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng, không thêm bảng); head schema hiện tại là
-`0069_company_purge` (69 migration `0001`–`0069`).
+`0070_ai_pace` (70 migration `0001`–`0070`).
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -438,8 +438,8 @@ thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) đ
 nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0069`,
-   `0069_company_purge`, gồm 69 migration `0001`–`0069`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0070`,
+   `0070_ai_pace`, gồm 70 migration `0001`–`0070`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua

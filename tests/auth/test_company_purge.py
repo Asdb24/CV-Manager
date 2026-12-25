@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
-from cv_api.auth_boundary import DELETE_PREVIEW_BODY_IDS, LISTED_ID_BYTES
+from cv_api.auth_boundary import COMPANY_SELECTION_BODY_IDS, LISTED_ID_BYTES
 from network_fixture import network_workspace
 from psycopg import sql
 from psycopg.types.json import Jsonb
@@ -35,7 +33,7 @@ from test_applications import (
     setup_recruitment,
 )
 from test_assessments import write
-from test_candidate_erasure import due
+from test_candidate_erasure import answer_after_commit, due, erase, footprint
 from test_companies import PREFIX
 from test_screening import add, app_id, apply, open_run
 from test_staff_chat import sent
@@ -487,39 +485,88 @@ def test_erasure_and_delete_serialize(recruitment: Recruitment) -> None:
     candidate_id = str(r.candidate["id"])
     candidate_rev = int(r.candidate["revision"])
 
-    erase_conn = runtime(r, r.admin.token)
-    try:
-        pid_row = erase_conn.execute("SELECT pg_backend_pid()").fetchone()
-        assert pid_row is not None
-        erase_pid = int(pid_row[0])
-        erase_conn.execute(
-            "SELECT cv.candidate_erase_v2(%s,%s)",
-            (candidate_id, candidate_rev),
-        )
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(delete_request, r, company_a, rev, 1, 1)
-            deadline = time.monotonic() + r.workspace.configuration.lock_timeout_ms / 1000
-            waited = False
-            while time.monotonic() < deadline:
-                with r.workspace.connect() as observer:
-                    row = observer.execute(
-                        "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() "
-                        "AND usename='cv_runtime' AND pid<>%s AND wait_event_type='Lock'",
-                        (erase_pid,),
-                    ).fetchone()
-                if row and row[0] > 0:
-                    waited = True
-                    break
-                time.sleep(0.01)
-            erase_conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
-            erase_conn.execute("SELECT cv.auth_validate_transaction()")
-            erase_conn.commit()
-            response = future.result(timeout=r.workspace.settings.network.request_timeout_ms / 1000)
-        assert waited
-        assert response.status_code == 200
-        assert response.json() == {"id": company_a, "replayed": False}
-    finally:
-        erase_conn.close()
+    response = answer_after_commit(
+        r,
+        runtime(r, r.admin.token),
+        [("SELECT cv.candidate_erase_v2(%s,%s)", (candidate_id, candidate_rev))],
+        lambda: delete_request(r, company_a, rev, 1, 1),
+    )
+    assert checked(response) == {"id": company_a, "replayed": False}
+
+
+def test_a_person_leaves_only_with_all_of_their_companies(recruitment: Recruitment) -> None:
+    r = recruitment
+    company_a = str(r.position["company_id"])
+    other = approved_position(r.workspace, r.admin)
+    company_b = str(other["company_id"])
+    person = str(r.candidate["id"])
+
+    # Nobody applied anywhere yet: the person does not leave with any company.
+    refusal(erase(r, person, only_in_companies=[company_a]), 409, "CANDIDATE_APPLIED_ELSEWHERE")
+    r.create()
+    apply_candidate(r, person, str(other["position_id"]))
+    kept = erase(r, person, only_in_companies=[company_a])
+    refusal(kept, 409, "CANDIDATE_APPLIED_ELSEWHERE")
+    assert kept.json()["message"] == (
+        "Người này không còn chỉ ứng tuyển vào công ty đang xóa nên được giữ lại."
+    )
+    refusal(erase(r, person, only_in_companies=[]), 422, "ERASURE_INPUT_INVALID")
+    refusal(erase(r, str(uuid4()), only_in_companies=[company_a]), 404, "CANDIDATE_NOT_FOUND")
+    assert footprint(r, person)["applications"] == 2
+
+    checked(erase(r, person, only_in_companies=[company_a, company_b]))
+    assert set(footprint(r, person).values()) == {0}
+
+
+def test_an_application_added_during_the_deletion_keeps_the_person(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    company_a = str(r.position["company_id"])
+    other = approved_position(r.workspace, r.admin)
+    person = str(r.candidate["id"])
+    r.create()
+    assert [item["id"] for item in checked(preview_request(r, [company_a]))["leaving"]] == [person]
+
+    # The recruiter's application at the other company is not committed when the erasure starts.
+    response = answer_after_commit(
+        r,
+        runtime(r, r.recruiter.token),
+        [
+            (
+                "SELECT cv.application_create_v1(%s,%s,%s)",
+                (person, str(other["position_id"]), uuid4()),
+            )
+        ],
+        lambda: erase(r, person, only_in_companies=[company_a]),
+    )
+    refusal(response, 409, "CANDIDATE_APPLIED_ELSEWHERE")
+    assert footprint(r, person)["applications"] == 2
+
+
+def test_an_application_waits_for_the_erasure_that_started_first(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    company_a = str(r.position["company_id"])
+    other = approved_position(r.workspace, r.admin)
+    person = str(r.candidate["id"])
+    r.create()
+    response = answer_after_commit(
+        r,
+        runtime(r, r.admin.token),
+        [
+            ("SELECT cv.candidate_only_in_companies_v1(%s,%s)", (person, [UUID(company_a)])),
+            ("SELECT cv.candidate_erase_v2(%s,%s)", (person, 1)),
+        ],
+        lambda: r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": person, "position_id": str(other["position_id"])},
+        ),
+    )
+    refusal(response, 404, "APPLICATION_NOT_FOUND")
+    assert set(footprint(r, person).values()) == {0}
 
 
 def test_legacy_rows_refuse(recruitment: Recruitment) -> None:
@@ -707,7 +754,9 @@ def test_http_preview_limits(recruitment: Recruitment) -> None:
 
     # Body larger than the preview route's dedicated guard returns 413 REQUEST_LIMIT.
     oversized = (
-        b'{"company_ids":[' + b" " * (DELETE_PREVIEW_BODY_IDS * LISTED_ID_BYTES + 100_000) + b"]}"
+        b'{"company_ids":['
+        + b" " * (COMPANY_SELECTION_BODY_IDS * LISTED_ID_BYTES + 100_000)
+        + b"]}"
     )
     too_big = r.workspace.client.post(
         PREFIX + "/delete-preview",

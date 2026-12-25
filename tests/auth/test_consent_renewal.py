@@ -20,9 +20,10 @@ from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 from role_business_fixture import create_candidate, headers
 from role_business_matrix_fixture import bind, revoke_policy
-from test_ai_proposal_sql import assess, completed_proposal, document_of, store_upload
+from test_ai_proposal_sql import assess, completed_proposal, document_of, runtime, store_upload
 from test_applications import APPLICATIONS, Recruitment, approved_position, checked, refusal
 from test_candidate_erasure import (
+    answer_after_commit,
     candidate_of,
     due,
     erase,
@@ -411,6 +412,27 @@ def test_resend_and_revision(recruitment: Recruitment) -> None:
         statuses = list(pool.map(race, ("A", "B")))
     assert sorted(statuses) == [200, 409]
     assert renewal_count(r) == 2
+
+
+def test_an_erasure_waits_for_a_renewal_under_way_and_keeps_the_person(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    candidate = str(r.candidate["id"])
+    limits = Jsonb(candidate_constraints(r.workspace.settings.resources).model_dump())
+    response = answer_after_commit(
+        r,
+        runtime(r, r.recruiter.token),
+        [
+            (
+                "SELECT cv.candidate_consent_renew_v1(%s,1,%s,true,%s,%s,NULL,%s)",
+                (candidate, uuid4(), in_minutes(r, 20), "Gia hạn đang lưu (hư cấu)", limits),
+            )
+        ],
+        lambda: erase(r, candidate, 1),
+    )
+    refusal(response, 409, "CANDIDATE_REVISION_CONFLICT")
+    assert footprint(r, candidate)["profiles"] == 1 and renewal_count(r) == 1
 
 
 def test_history_keeps_every_renewal(recruitment: Recruitment) -> None:

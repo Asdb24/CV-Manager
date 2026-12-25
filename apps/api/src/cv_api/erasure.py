@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
@@ -55,6 +55,10 @@ ERRORS: dict[str, tuple[int, str]] = {
     "CANDIDATE_REVISION_CONFLICT": (
         409,
         "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.",
+    ),
+    "CANDIDATE_APPLIED_ELSEWHERE": (
+        409,
+        "Người này không còn chỉ ứng tuyển vào công ty đang xóa nên được giữ lại.",
     ),
     "STAFF_ACCESS_DENIED": (403, "Chỉ quản trị viên được xóa dữ liệu ứng viên."),
     "ERASURE_POLICY_REQUIRED": (
@@ -130,8 +134,20 @@ class Erasure:
             due = self.value(tx, "SELECT cv.erasure_due_v1(%s)", (DUE_LIMIT,))
         return ErasureDue.model_validate(due)
 
-    def erase(self, proof: str, candidate: UUID, expected_revision: int) -> ErasureReceipt:
+    def erase(
+        self,
+        proof: str,
+        candidate: UUID,
+        expected_revision: int,
+        only_in_companies: Sequence[UUID] | None = None,
+    ) -> ErasureReceipt:
         with self.transaction(proof) as tx:
+            if only_in_companies is not None:
+                self.value(
+                    tx,
+                    "SELECT cv.candidate_only_in_companies_v1(%s,%s)",
+                    (candidate, list(only_in_companies)),
+                )
             erased = self.value(
                 tx, "SELECT cv.candidate_erase_v2(%s,%s)", (candidate, expected_revision)
             )

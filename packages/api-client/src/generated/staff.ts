@@ -2694,10 +2694,15 @@ export interface components {
          * CandidateErase
          * @description Required revision guard for permanent erasure so a stale list or page cannot erase
          *     a candidate whose consent was renewed or whose record changed.
+         *
+         *     `only_in_companies` is given when the candidate leaves with companies being deleted: the
+         *     erasure is refused when the candidate also applied to any other company.
          */
         CandidateErase: {
             /** Expected Revision */
             expected_revision: number;
+            /** Only In Companies */
+            only_in_companies?: string[] | null;
         };
         /** CandidateErrorRecord */
         CandidateErrorRecord: {

@@ -1,6 +1,6 @@
 {
   "base_manifest": "contracts/migration-state-39-company-purge.json",
-  "base_sha256": "2c70957f798f38f0eb82c7589db317d24bab310a0c9bcce6ead9466fdf071b28",
+  "base_sha256": "0c8bf7a24783f7ba82b03a51ecc67786cc2e1b2efb3796503bb489c748a466f8",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -266,14 +266,14 @@
     "apps/api/migrations/versions/0066_company_delete.sql": "2b749d1242a47b8f62c191d4d8153fce9437a21f55b8267def5e1f565cbb357f",
     "apps/api/migrations/versions/0066_company_delete_down.sql": "d51589373aa96c0726f6418cc0cadc97f548cadf64935cd1d6b2a7e6f2d6c69e",
     "apps/api/migrations/versions/0067_consent_renewal.py": "fde424c11ec1a8ca8e76ecf1c4c12ae663e18ebe30d7582d7fd24b16f2eeb7d2",
-    "apps/api/migrations/versions/0067_consent_renewal.sql": "c0f6df757fed172257b1d6f96c400baf65a15dab0d6329dbc3649c3355f03502",
+    "apps/api/migrations/versions/0067_consent_renewal.sql": "17d771b890ae0ababe3154e1e94e1248f5709728f68675de968a5f436b537903",
     "apps/api/migrations/versions/0067_consent_renewal_down.sql": "8e9d23d2f8de3471221dac486e4471ff1a1229538e024608b7aeffd86d9c5f26",
     "apps/api/migrations/versions/0068_screening_no_cap.py": "7b2f44b7af2cb704a4adc407133ad65bd876bf6bada751939614dceb63335953",
     "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121",
     "apps/api/migrations/versions/0069_company_purge.py": "32d4f266c1af12a1762de19ea9178ae2ac0645db7c4fe39840a0dc6ed1460d7a",
-    "apps/api/migrations/versions/0069_company_purge.sql": "2bbed75c9ce1a7b84e0195b03cc1323dadbbbff1b5b4f5831f1c0828c2a87c4f",
-    "apps/api/migrations/versions/0069_company_purge_down.sql": "059246c889e8983cce5dc7d67c838f7d580be42b8fe6c89315aca3e14bf7cee1",
+    "apps/api/migrations/versions/0069_company_purge.sql": "dea80ceb9ac6d6a557a44beaff9a512a9d276a325b7b5969e2f9b948354a1c5b",
+    "apps/api/migrations/versions/0069_company_purge_down.sql": "8e09344daa5496b71672f3f3b845d33b3f1b2f8c1ddc2ee767fc99e4cba167ac",
     "apps/api/migrations/versions/0070_ai_pace.py": "5554bb12e3a56bbb933775fed91cc7c796d49e7c3e4dfbc7ba61d88db745e429",
     "apps/api/migrations/versions/0070_ai_pace.sql": "24a116610379f42226d337a8c2441d45ca215ab3f2e1ab7bc4e3431bef598a15",
     "apps/api/migrations/versions/0070_ai_pace_down.sql": "e88d1fc04c46781476c4e0f98f95816d414f1a17afd84d87c27564387d8f56e7"

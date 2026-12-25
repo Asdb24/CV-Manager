@@ -561,6 +561,9 @@ BEGIN
  -- One erasure of a person at a time.
  PERFORM 1 FROM cv.candidate WHERE (tenant_id,id)=(t,target) FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'CANDIDATE_NOT_FOUND' USING ERRCODE='P1108'; END IF;
+ -- Every change of a candidate locks the profile first, so a renewal or a new application under
+ -- way ends before the revision is read, and the next one waits until this erasure ends.
+ PERFORM 1 FROM cv.candidate_profile_v2 WHERE (tenant_id,candidate_id)=(t,target) FOR UPDATE;
  IF EXISTS(SELECT 1 FROM cv.candidate_profile_v2 p
   WHERE (p.tenant_id,p.candidate_id)=(t,target) AND p.revision<>expected) THEN
   RAISE EXCEPTION 'CANDIDATE_REVISION_CONFLICT' USING ERRCODE='P1103';

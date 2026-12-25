@@ -3,9 +3,13 @@ erasure leaves nothing of the candidate behind."""
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import uuid4
 
+import psycopg
 import pytest
 from role_business_fixture import create_candidate
 from test_ai_proposal_sql import store_upload
@@ -28,13 +32,52 @@ def candidate_of(application: dict[str, Any]) -> str:
     return str(application["application"]["candidate_id"])
 
 
-def erase(r: Recruitment, candidate: str, expected_revision: int = 1, admin: bool = True) -> Any:
+def erase(
+    r: Recruitment,
+    candidate: str,
+    expected_revision: int = 1,
+    admin: bool = True,
+    only_in_companies: list[str] | None = None,
+) -> Any:
     who = r.admin if admin else r.recruiter
+    body: dict[str, Any] = {"expected_revision": expected_revision}
+    if only_in_companies is not None:
+        body["only_in_companies"] = only_in_companies
     return r.workspace.client.post(
-        f"/staff/v1/candidates/{candidate}/erasure",
-        headers=who.headers(),
-        json={"expected_revision": expected_revision},
+        f"/staff/v1/candidates/{candidate}/erasure", headers=who.headers(), json=body
     )
+
+
+def answer_after_commit(
+    r: Recruitment,
+    session: psycopg.Connection[Any],
+    statements: list[tuple[str, tuple[Any, ...]]],
+    request: Callable[[], Any],
+) -> Any:
+    """The answer to a request sent while another staff transaction, open in `session` with
+    `statements` done, holds what it needs: it must wait for that transaction to commit."""
+    with session:
+        holder = session.info.backend_pid
+        for statement, parameters in statements:
+            session.execute(statement, parameters)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            answer = pool.submit(request)
+            deadline = time.monotonic() + r.workspace.configuration.lock_timeout_ms / 1000
+            waited = False
+            while not waited and not answer.done() and time.monotonic() < deadline:
+                with r.workspace.connect() as observer:
+                    waited = observer.execute(
+                        "SELECT EXISTS(SELECT 1 FROM pg_stat_activity "
+                        "WHERE %s=ANY(pg_blocking_pids(pid)))",
+                        (holder,),
+                    ).fetchone() == (True,)
+                time.sleep(0.01)
+            session.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            session.execute("SELECT cv.auth_validate_transaction()")
+            session.commit()
+            response = answer.result(timeout=r.workspace.settings.network.request_timeout_ms / 1000)
+    assert waited, response.text
+    return response
 
 
 def due(r: Recruitment) -> dict[str, Any]:

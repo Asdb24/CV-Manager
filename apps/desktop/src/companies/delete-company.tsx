@@ -41,7 +41,6 @@ import { useDeleteRun } from "../deletion/use-delete-run";
 import { intakeRunning, subscribeIntake } from "../screening/store";
 import {
   INTAKE_RUNNING_NOTICE,
-  checkAbsentLeaving,
   deleteOneCompany,
   keptPeopleLine,
   previewLines,
@@ -94,20 +93,15 @@ export function DeleteCompaniesDialog({
   const confirmedCompaniesRef = useRef<Map<string, CompanyDeleteItem>>(
     new Map(),
   );
-  const currentLeavingRef = useRef<Set<string>>(new Set());
   const inActionRef = useRef(false);
   const aliveRef = useRef(true);
   const closedRef = useRef(false);
   const isAlive = () => aliveRef.current;
 
   const removePerson = useCallback(
-    (target: DeleteTarget): Promise<DeleteOutcome> => {
-      if (!currentLeavingRef.current.has(target.id)) {
-        return checkAbsentLeaving(session, target.id);
-      }
-      return removeCandidate(session, target);
-    },
-    [session],
+    (target: DeleteTarget): Promise<DeleteOutcome> =>
+      removeCandidate(session, target, targetIds),
+    [session, targetIds],
   );
   const peopleRunner = useDeleteRun(removePerson);
 
@@ -219,7 +213,6 @@ export function DeleteCompaniesDialog({
       confirmedCompaniesRef.current = new Map(
         fresh.companies.map((item) => [item.id, item]),
       );
-      currentLeavingRef.current = new Set(fresh.leaving.map((item) => item.id));
       setChecking(false);
       if (deleteLeaving && fresh.leaving.length > 0) {
         const leavingTargets: DeleteTarget[] =
@@ -251,35 +244,7 @@ export function DeleteCompaniesDialog({
         await companyRunner.resume();
         return;
       }
-      const peopleRun = peopleRunner.run;
-      if (peopleRun === null) return;
-      if (!finished(peopleRun)) {
-        setChecking(true);
-        let fresh: CompanyDeletePreview;
-        try {
-          fresh = await repository.deletePreview(
-            targetIds,
-            new AbortController().signal,
-          );
-        } catch (error) {
-          if (isAlive()) {
-            setActionError(companyFailure(error).record.message);
-          }
-          return;
-        } finally {
-          if (isAlive()) setChecking(false);
-        }
-        if (!isAlive() || intakeRunning(session)) return;
-        currentLeavingRef.current = new Set(
-          fresh.leaving.map((item) => item.id),
-        );
-        const nextPeople = await peopleRunner.resume();
-        if (!isAlive()) return;
-        if (finished(nextPeople) && !nextPeople.stopped) {
-          await startCompaniesStep();
-        }
-        return;
-      }
+      if (peopleRunner.run === null) return;
       const cleared = await peopleRunner.resume();
       if (!isAlive()) return;
       if (finished(cleared) && !cleared.stopped) {
@@ -487,32 +452,24 @@ export function DeleteCompaniesDialog({
               <p className="m-0 text-sm font-semibold text-foreground">
                 Bước 1 trên 2: xóa ứng viên
               </p>
-              {checking ? (
-                <p role="status" className="m-0 text-sm text-muted-foreground">
-                  {COUNTING_PREVIEW_NOTICE}
+              <DeleteRunView
+                run={peopleRunner.run}
+                running={peopleRunner.running}
+                stopping={peopleRunner.stopping}
+                noun="ứng viên"
+                hasNextStep={companyRunner.run === null}
+                resumeDisabled={busy || intakeBusy}
+                onStop={peopleRunner.stop}
+                onResume={() => {
+                  void handleResume();
+                }}
+              />
+              {companyRunner.run === null && !peopleRunner.running && (
+                <p className="m-0 text-sm text-muted-foreground">
+                  {finished(peopleRunner.run)
+                    ? "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty."
+                    : "Chưa xóa công ty nào vì chưa xóa hết ứng viên."}
                 </p>
-              ) : (
-                <>
-                  <DeleteRunView
-                    run={peopleRunner.run}
-                    running={peopleRunner.running}
-                    stopping={peopleRunner.stopping}
-                    noun="ứng viên"
-                    hasNextStep={companyRunner.run === null}
-                    resumeDisabled={busy || intakeBusy}
-                    onStop={peopleRunner.stop}
-                    onResume={() => {
-                      void handleResume();
-                    }}
-                  />
-                  {companyRunner.run === null && !peopleRunner.running && (
-                    <p className="m-0 text-sm text-muted-foreground">
-                      {finished(peopleRunner.run)
-                        ? "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty."
-                        : "Chưa xóa công ty nào vì chưa xóa hết ứng viên."}
-                    </p>
-                  )}
-                </>
               )}
             </div>
           )}

@@ -41,9 +41,11 @@ class FakeTx:
     def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
         self.statements.append(statement)
         self.parameters.append(parameters)
-        if "candidate_erase_v2" in statement:
+        if "candidate_only_in_companies_v1" in statement:
+            value: Any = True
+        elif "candidate_erase_v2" in statement:
             self.requests = [uuid4() for _ in self.statuses]
-            value: Any = {"candidate_id": str(parameters[0]), "requests": self.requests}
+            value = {"candidate_id": str(parameters[0]), "requests": self.requests}
         elif "erasure_status_v1" in statement:
             value = [
                 {"id": str(request), "status": status}
@@ -280,3 +282,14 @@ def test_a_policy_refusal_is_told_as_one_not_as_missing_admin_rights() -> None:
         403,
         "STAFF_ACCESS_DENIED",
     )
+
+
+def test_a_candidate_leaving_with_companies_is_checked_in_the_erasing_transaction() -> None:
+    candidate, companies = uuid4(), [uuid4(), uuid4()]
+    tx = FakeTx(["verified"])
+    Service(tx, FakeDocuments([0])).erase("proof", candidate, 3, companies)
+    assert tx.statements[:2] == [
+        "SELECT cv.candidate_only_in_companies_v1(%s,%s)",
+        "SELECT cv.candidate_erase_v2(%s,%s)",
+    ]
+    assert tx.parameters[:2] == [(candidate, companies), (candidate, 3)]

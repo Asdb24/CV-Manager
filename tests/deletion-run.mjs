@@ -23,7 +23,7 @@ const { useDeleteRun } = loadTsxModule(
 const { removeCandidate } = loadTsxModule(
   "apps/desktop/src/candidates/erasure-model.ts",
 );
-const { checkAbsentLeaving, deleteOneCompany } = loadTsxModule(
+const { deleteOneCompany } = loadTsxModule(
   "apps/desktop/src/companies/delete-model.ts",
 );
 const { CompanyRequestError } = loadTsxModule(
@@ -254,6 +254,17 @@ test("outcomeOf classifies 404, transient/auth errors, RETRY_TRANSACTION, candid
     outcomeOf(
       {
         status: 409,
+        code: "CANDIDATE_APPLIED_ELSEWHERE",
+        message: "Vừa có hồ sơ ở công ty khác.",
+      },
+      "candidate",
+    ),
+    { kind: "kept", reason: "Vừa có hồ sơ ở công ty khác." },
+  );
+  assert.deepEqual(
+    outcomeOf(
+      {
+        status: 409,
         code: "CANDIDATE_REVISION_CONFLICT",
         message: "Hồ sơ vừa đổi.",
       },
@@ -440,43 +451,4 @@ test("useDeleteRun prevents window unload only while a deletion run is active", 
     release?.();
     view.unmount();
   }
-});
-
-test("checkAbsentLeaving delegates status classification through outcomeOf", async () => {
-  const makeSession = (reply) => ({
-    client: () => ({
-      GET: async () => reply,
-    }),
-  });
-
-  assert.deepEqual(
-    await checkAbsentLeaving(
-      makeSession({
-        response: { ok: false, status: 403 },
-        error: { code: "FORBIDDEN", message: "Không có quyền." },
-      }),
-      "cand-1",
-    ),
-    { kind: "interrupted", reason: "Không có quyền." },
-  );
-  assert.deepEqual(
-    await checkAbsentLeaving(
-      makeSession({
-        response: { ok: false, status: 503 },
-        error: { code: "DATABASE_UNAVAILABLE", message: "Tạm gián đoạn." },
-      }),
-      "cand-1",
-    ),
-    { kind: "interrupted", reason: "Tạm gián đoạn." },
-  );
-  assert.deepEqual(
-    await checkAbsentLeaving(
-      makeSession({
-        response: { ok: false, status: 409 },
-        error: { code: "SCOPE_DENIED", message: "Hồ sơ đổi phạm vi." },
-      }),
-      "cand-1",
-    ),
-    { kind: "interrupted", reason: "Hồ sơ đổi phạm vi." },
-  );
 });
