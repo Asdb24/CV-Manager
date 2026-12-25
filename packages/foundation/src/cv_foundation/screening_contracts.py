@@ -346,6 +346,8 @@ class BoardRow(ClosedModel):
     # For an application pinned to another rubric: its newest AI job on that rubric, whose
     # proposal staff score with on the review screen. Never an estimate on this board.
     pinned_job: ScreeningAiJob | None = None
+    # When the candidate's current privacy scope's consent ends; null when absent or not read.
+    consent_expires_at: datetime | None = None
 
 
 class PartialEstimateRule(ClosedModel):
@@ -510,7 +512,9 @@ _READ = frozenset({"complete", "partial", "unreadable"})
 
 
 def board(
-    source: ScreeningBoardSource, summaries: Mapping[UUID, IntegritySummary] | None = None
+    source: ScreeningBoardSource,
+    summaries: Mapping[UUID, IntegritySummary] | None = None,
+    consents: Mapping[UUID, datetime] | None = None,
 ) -> ScreeningBoard:
     """Separate a staff-confirmed score from an AI estimate; never both on one row. A row
     has at most one of the full and the partial AI estimate.
@@ -582,6 +586,7 @@ def board(
                 integrity=summary,
                 confirmed_elsewhere=None if matches else assessed,
                 pinned_job=None if matches else item.pinned_job,
+                consent_expires_at=(consents or {}).get(item.application_id),
             )
         )
     return ScreeningBoard(

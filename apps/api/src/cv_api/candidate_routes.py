@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from cv_foundation.candidate_contracts import (
+    CandidateConsentRenew,
     CandidateCreate,
     CandidateDuplicates,
     CandidateEdit,
@@ -88,6 +89,16 @@ def router(candidates: Candidates) -> APIRouter:
         candidate_id: UUID, body: CandidateGuard, token: StaffProof, key: OperationKey
     ) -> CandidateResult:
         return candidates.command("withdraw", token, key, body, candidate_id)
+
+    @routes.post(
+        "/{candidate_id}/consent-renewal",
+        response_model=CandidateResult,
+        operation_id="renewCandidateConsent",
+    )
+    def renew_consent(
+        candidate_id: UUID, body: CandidateConsentRenew, token: StaffProof, key: OperationKey
+    ) -> CandidateResult:
+        return candidates.renew(token, key, candidate_id, body)
 
     @routes.get(
         "/{candidate_id}/history",

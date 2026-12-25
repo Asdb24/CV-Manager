@@ -34,7 +34,7 @@ from cv_foundation.screening_contracts import (
     running_job_ids,
     with_steps,
 )
-from cv_foundation.settings import Resources, ScreeningSettings
+from cv_foundation.settings import Resources
 from cv_worker.pdf_extract import (
     ExtractionError,
     definition_digest,
@@ -50,6 +50,7 @@ from cv_worker.pdf_ontology import (
     STANDALONE_HEADINGS,
 )
 from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
+from pydantic import TypeAdapter
 
 from cv_api.authentication import Authentication
 from cv_api.errors import (
@@ -63,6 +64,8 @@ from cv_api.errors import (
 )
 from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
+
+_CONSENTS = TypeAdapter(dict[UUID, datetime])
 
 
 class ScreeningError(RuntimeError):
@@ -85,7 +88,6 @@ SCREENING_ERRORS: dict[str, tuple[int, str, str | None]] = {
         "Hồ sơ ứng tuyển thuộc vị trí khác với lượt sàng lọc.",
         "application_id",
     ),
-    "SCREENING_RUN_FULL": (409, "Lượt sàng lọc đã đủ số hồ sơ cho phép.", None),
     "SCREENING_RUBRIC_UNCHANGED": (
         409,
         "Vị trí chưa có bộ tiêu chí mới hơn bộ của lượt này để chấm lại.",
@@ -185,13 +187,11 @@ class Screening:
         self,
         authentication: Authentication,
         resources: Resources,
-        settings: ScreeningSettings,
         integrity: IntegritySignals | None = None,
         ai_steps: AiSteps | None = None,
     ) -> None:
         self.authentication = authentication
         self.resources = resources
-        self.settings = settings
         # Review hints of each row's current CV; None shows none.
         self.integrity = integrity
         # The local AI runner's step of each running job; None adds none.
@@ -259,8 +259,8 @@ class Screening:
             return ScreeningItemResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_item_add_v1(%s,%s,%s,%s)",
-                    (run, body.application_id, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_item_add_v2(%s,%s,%s)",
+                    (run, body.application_id, key),
                 )
             )
 
@@ -273,8 +273,8 @@ class Screening:
             return ScreeningRescoreResult.model_validate(
                 self.value(
                     tx,
-                    "SELECT cv.screening_run_rescore_v1(%s,%s,%s,%s)",
-                    (run, body.title, key, self.settings.max_files_per_batch),
+                    "SELECT cv.screening_run_rescore_v2(%s,%s,%s)",
+                    (run, body.title, key),
                 )
             )
 
@@ -295,8 +295,11 @@ class Screening:
                     self.definition,
                 )
             )
+            consents = _CONSENTS.validate_python(
+                self.value(tx, "SELECT cv.screening_consent_v1(%s)", (run,))
+            )
             # Derived inside the transaction, returned only after the final authority check.
-            result = board(source, summaries)
+            result = board(source, summaries, consents)
         if self.ai_steps is None:
             return result
         # From the runner's memory, for the running jobs of rows the caller has just read.

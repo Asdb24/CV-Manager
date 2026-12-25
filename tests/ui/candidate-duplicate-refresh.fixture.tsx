@@ -87,7 +87,6 @@ const access = new DesktopAccess({
     session_recheck_ms: 3_600_000,
   },
   screening: {
-    max_files_per_batch: 50,
     board_poll_ms: 5_000,
     ai_queue_order: "arrival",
   },
@@ -121,6 +120,7 @@ function person(id: string, name: string): Candidate {
     archived_at: null,
     eligibility: {
       can_edit: true,
+      can_renew: true,
       can_archive: true,
       can_restore: false,
       can_withdraw: true,

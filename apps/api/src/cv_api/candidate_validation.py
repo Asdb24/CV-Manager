@@ -3,6 +3,7 @@
 from typing import Literal, cast, get_args
 
 from cv_foundation.candidate_contracts import (
+    CandidateConsentRenew,
     CandidateCreate,
     CandidateEdit,
     CandidateErrorRecord,
@@ -29,6 +30,7 @@ INPUT_MODELS: dict[str, tuple[str, type[ClosedModel]]] = {
     "archiveCandidate": ("body", CandidateGuard),
     "restoreCandidate": ("body", CandidateGuard),
     "withdrawCandidate": ("body", CandidateGuard),
+    "renewCandidateConsent": ("body", CandidateConsentRenew),
 }
 
 

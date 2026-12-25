@@ -74,11 +74,13 @@ function refusal(error: unknown): ErasureRequestError {
 export async function eraseCandidate(
   session: MemorySessionState,
   candidateId: string,
+  expectedRevision: number,
 ): Promise<ErasureReceipt> {
   const result = await session
     .client()
     .POST("/staff/v1/candidates/{candidate_id}/erasure", {
       params: { path: { candidate_id: candidateId } },
+      body: { expected_revision: expectedRevision },
     });
   if (result.data !== undefined && result.response.ok) return result.data;
   throw refusal(result.error);

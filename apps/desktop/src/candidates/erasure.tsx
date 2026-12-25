@@ -34,8 +34,14 @@ import {
 
 type Step =
   | { kind: "closed" }
-  | { kind: "confirm"; typed: string; failure: string | null }
-  | { kind: "erasing" }
+  | {
+      kind: "confirm";
+      revision: number;
+      typed: string;
+      failure: string | null;
+      stale: boolean;
+    }
+  | { kind: "erasing"; revision: number }
   /** Erased; `receipt` is null when the server says the data was already gone. */
   | { kind: "done"; receipt: ErasureReceipt | null };
 
@@ -46,46 +52,59 @@ type Step =
 export function EraseCandidate({
   session,
   candidateId,
+  expectedRevision,
   disabled,
   onErased,
+  onStale,
   label = "Xóa vĩnh viễn dữ liệu",
 }: {
   session: MemorySessionState;
   candidateId: string;
+  expectedRevision: number;
   disabled: boolean;
   /** The candidate no longer exists: leave its view. */
   onErased: () => void;
+  /** The candidate changed since it was loaded: reload before trying again. */
+  onStale: () => void;
   label?: string;
 }) {
   const [step, setStep] = useState<Step>({ kind: "closed" });
   const opener = useRef<HTMLElement | null>(null);
   const inputId = useId();
-  const erase = useCallback(() => {
-    setStep({ kind: "erasing" });
-    eraseCandidate(session, candidateId).then(
-      (receipt) => {
-        setStep({ kind: "done", receipt });
-      },
-      (error: unknown) => {
-        // An earlier attempt may have erased it before its answer was lost.
-        if (
-          error instanceof ErasureRequestError &&
-          error.code === "CANDIDATE_NOT_FOUND"
-        ) {
-          setStep({ kind: "done", receipt: null });
-          return;
-        }
-        setStep({
-          kind: "confirm",
-          typed: "",
-          failure:
-            error instanceof ErasureRequestError
-              ? error.message
-              : ERASURE_FAILED,
-        });
-      },
-    );
-  }, [session, candidateId]);
+  const erase = useCallback(
+    (revision: number) => {
+      setStep({ kind: "erasing", revision });
+      eraseCandidate(session, candidateId, revision).then(
+        (receipt) => {
+          setStep({ kind: "done", receipt });
+        },
+        (error: unknown) => {
+          // An earlier attempt may have erased it before its answer was lost.
+          if (
+            error instanceof ErasureRequestError &&
+            error.code === "CANDIDATE_NOT_FOUND"
+          ) {
+            setStep({ kind: "done", receipt: null });
+            return;
+          }
+          const stale =
+            error instanceof ErasureRequestError &&
+            error.code === "CANDIDATE_REVISION_CONFLICT";
+          setStep({
+            kind: "confirm",
+            revision,
+            typed: "",
+            failure:
+              error instanceof ErasureRequestError
+                ? error.message
+                : ERASURE_FAILED,
+            stale,
+          });
+        },
+      );
+    },
+    [session, candidateId],
+  );
   const open = step.kind !== "closed";
   return (
     <section
@@ -98,7 +117,13 @@ export function EraseCandidate({
         disabled={disabled}
         onClick={(event) => {
           opener.current = event.currentTarget;
-          setStep({ kind: "confirm", typed: "", failure: null });
+          setStep({
+            kind: "confirm",
+            revision: expectedRevision,
+            typed: "",
+            failure: null,
+            stale: false,
+          });
         }}
       >
         <IconTrash className="size-4" aria-hidden="true" />
@@ -109,6 +134,7 @@ export function EraseCandidate({
         onOpenChange={(next) => {
           if (next || step.kind === "erasing") return;
           if (step.kind === "done") onErased();
+          else if (step.kind === "confirm" && step.stale) onStale();
           setStep({ kind: "closed" });
         }}
       >
@@ -137,13 +163,34 @@ export function EraseCandidate({
             <p role="status" className="text-sm text-foreground">
               {step.receipt ? receiptText(step.receipt) : ERASED_BEFORE}
             </p>
+          ) : step.kind === "confirm" && step.stale ? (
+            <>
+              <p
+                role="alert"
+                className="application-feedback m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+              >
+                {step.failure}
+              </p>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setStep({ kind: "closed" });
+                    onStale();
+                  }}
+                >
+                  Tải lại
+                </Button>
+              </DialogFooter>
+            </>
           ) : (
             <form
               className="candidate-erasure-form space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (step.kind === "confirm" && confirmationMatches(step.typed))
-                  erase();
+                  erase(step.revision);
               }}
             >
               <div className="flex flex-col gap-1.5">
@@ -156,8 +203,9 @@ export function EraseCandidate({
                   value={step.kind === "confirm" ? step.typed : ""}
                   disabled={step.kind === "erasing"}
                   onChange={(event) => {
+                    if (step.kind !== "confirm") return;
                     setStep({
-                      kind: "confirm",
+                      ...step,
                       typed: event.target.value,
                       failure: null,
                     });
@@ -337,11 +385,13 @@ export function ErasureDueView({
                             <EraseCandidate
                               session={session}
                               candidateId={item.candidate_id}
+                              expectedRevision={item.revision}
                               disabled={disabled}
                               label="Xóa vĩnh viễn"
                               onErased={() => {
                                 onErased(item.candidate_id);
                               }}
+                              onStale={onRetry}
                             />
                           )}
                         </div>

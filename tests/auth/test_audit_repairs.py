@@ -341,7 +341,13 @@ def test_a_person_recorded_under_a_wrong_clock_can_be_erased(scenario: Scenario)
     # One policy has: no clock opens the record again.
     [ended] = checked(api.get("/staff/v1/erasure/due", headers=admin))["items"]
     assert ended["consent_status"] == "policy_ended"
-    checked(api.post(f"{CANDIDATES}/{target}/erasure", headers=headers(case.business.admin)))
+    checked(
+        api.post(
+            f"{CANDIDATES}/{target}/erasure",
+            headers=headers(case.business.admin),
+            json={"expected_revision": ended["revision"]},
+        )
+    )
     assert checked(api.get("/staff/v1/erasure/due", headers=admin))["items"] == []
 
 
@@ -476,7 +482,7 @@ def during(case: Scenario, token: str, change: str, parameters: tuple[Any, ...],
         return answer.result(timeout=30)
 
 
-ERASE = "SELECT cv.candidate_erase_v1(%s)"
+ERASE = "SELECT cv.candidate_erase_v2(%s,%s)"
 EDIT = (
     "SELECT cv.candidate_write_v2('edit',%s,1,%s,%s,cv.candidate_installed_limits()->'definition')"
 )
@@ -488,7 +494,7 @@ def test_a_list_leaves_out_a_person_erased_meanwhile(scenario: Scenario, read: s
     # The same contact as the scenario's candidate, so each is the other's duplicate.
     gone = create_candidate(case.workspace, case.business)
     url = CANDIDATES if read == "list" else f"{CANDIDATES}/{case.candidate['id']}/duplicates"
-    answer = checked(during(case, case.admin, ERASE, (gone["id"],), url))
+    answer = checked(during(case, case.admin, ERASE, (gone["id"], 1), url))
     left = [case.candidate["id"]] if read == "list" else []
     assert [item["id"] for item in answer["items"]] == left
 
@@ -498,7 +504,7 @@ def test_the_page_cursor_moves_past_an_erased_person(scenario: Scenario) -> None
     people = [create_candidate(case.workspace, case.business)["id"] for _ in range(2)]
     first, second, third = sorted([case.candidate["id"], *people])
     url = f"{CANDIDATES}?limit=2"
-    page = checked(during(case, case.admin, ERASE, (second,), url))
+    page = checked(during(case, case.admin, ERASE, (second, 1), url))
     assert [item["id"] for item in page["items"]] == [first]
     rest = case.workspace.client.get(
         f"{url}&after={page['next_after']}", headers=headers(case.business.recruiter)
@@ -522,7 +528,7 @@ def test_a_read_shows_a_person_as_edited_meanwhile(scenario: Scenario, read: str
 def test_a_detail_read_during_an_erasure_finds_nobody(scenario: Scenario) -> None:
     case = scenario
     target = case.candidate["id"]
-    answer = during(case, case.admin, ERASE, (target,), f"{CANDIDATES}/{target}")
+    answer = during(case, case.admin, ERASE, (target, 1), f"{CANDIDATES}/{target}")
     refusal(answer, 404, "CANDIDATE_NOT_FOUND")
 
 

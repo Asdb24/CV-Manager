@@ -360,7 +360,8 @@ test("retry resumes a failed row and stop halts before the next step", async () 
   let fail = true;
   const ports = fakePorts({
     addItem: async () => {
-      if (fail) throw new IntakeError("SCREENING_RUN_FULL", "Đã đủ.");
+      if (fail)
+        throw new IntakeError("SCREENING_NOT_FOUND", "Không thấy lượt.");
     },
   });
   const rows = ["A", "B"].map((name) =>

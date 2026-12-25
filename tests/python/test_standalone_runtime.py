@@ -200,6 +200,22 @@ def test_the_run_configuration_is_absolute_valid_and_holds_no_secret(layout: Lay
     assert (secret["user"], secret["host"], secret["port"]) == ("cv_runtime", "127.0.0.1", 21432)
 
 
+def test_a_configuration_left_by_the_version_before_does_not_hide_the_documents(
+    layout: Layout,
+) -> None:
+    """0.1.1 wrote `max_files_per_batch`, which this version refuses. A restore of a broken
+    cluster comes before the next `prepare` and still has to find the document store."""
+    written = runtime.write(layout, 21127)
+    raw = json.loads(layout.api_configuration.read_text(encoding="utf-8"))
+    raw["screening"]["max_files_per_batch"] = 100
+    layout.api_configuration.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(StandaloneError, match="NOT_PREPARED"):
+        runtime.settings_of(layout)
+    installed = runtime.installed(layout)
+    assert installed.dependencies.document_root == written.dependencies.document_root
+    assert installed.realm_key == written.realm_key
+
+
 def test_the_postgresql_settings_of_the_windows_account_reach_no_command(
     layout: Layout, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

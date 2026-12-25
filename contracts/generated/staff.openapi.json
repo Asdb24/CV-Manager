@@ -2014,6 +2014,18 @@
               }
             ]
           },
+          "consent_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Expires At"
+          },
           "document": {
             "$ref": "#/components/schemas/ScreeningDocument"
           },
@@ -2128,7 +2140,8 @@
               "edit",
               "archive",
               "restore",
-              "withdraw"
+              "withdraw",
+              "renew"
             ],
             "title": "Action",
             "type": "string"
@@ -2182,6 +2195,52 @@
           "record"
         ],
         "title": "CandidateChange",
+        "type": "object"
+      },
+      "CandidateConsentRenew": {
+        "additionalProperties": false,
+        "properties": {
+          "consent_confirmed": {
+            "const": true,
+            "title": "Consent Confirmed",
+            "type": "boolean"
+          },
+          "consent_expires_at": {
+            "format": "date-time",
+            "title": "Consent Expires At",
+            "type": "string"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "consent_expires_at",
+          "consent_confirmed",
+          "contact"
+        ],
+        "title": "CandidateConsentRenew",
         "type": "object"
       },
       "CandidateConstraints": {
@@ -2547,6 +2606,11 @@
             "title": "Can Edit",
             "type": "boolean"
           },
+          "can_renew": {
+            "default": false,
+            "title": "Can Renew",
+            "type": "boolean"
+          },
           "can_request_erasure": {
             "title": "Can Request Erasure",
             "type": "boolean"
@@ -2569,6 +2633,23 @@
           "actual_erasure"
         ],
         "title": "CandidateEligibility",
+        "type": "object"
+      },
+      "CandidateErase": {
+        "additionalProperties": false,
+        "description": "Required revision guard for permanent erasure so a stale list or page cannot erase\na candidate whose consent was renewed or whose record changed.",
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "CandidateErase",
         "type": "object"
       },
       "CandidateErrorRecord": {
@@ -2607,6 +2688,7 @@
                   "display_name",
                   "email",
                   "phone",
+                  "contact",
                   "source_kind",
                   "source_description",
                   "source_policy_id",
@@ -2670,6 +2752,7 @@
                   "display_name",
                   "email",
                   "phone",
+                  "contact",
                   "source_kind",
                   "source_description",
                   "source_policy_id",
@@ -3018,6 +3101,17 @@
             "format": "date-time",
             "title": "Consent Expires At",
             "type": "string"
+          },
+          "consent_max_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Max Seconds"
           },
           "consent_status": {
             "enum": [
@@ -4595,10 +4689,17 @@
             },
             "title": "Positions",
             "type": "array"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Revision",
+            "type": "integer"
           }
         },
         "required": [
           "candidate_id",
+          "revision",
           "consent_status",
           "consent_ended_at",
           "applications",
@@ -7591,6 +7692,111 @@
           "expected_revision"
         ],
         "title": "PositionGuard",
+        "type": "object"
+      },
+      "PositionListPage": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "$ref": "#/components/schemas/PositionConstraints"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PositionListRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          }
+        },
+        "required": [
+          "items",
+          "next_after",
+          "limit",
+          "constraints"
+        ],
+        "title": "PositionListPage",
+        "type": "object"
+      },
+      "PositionListRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "company_id": {
+            "format": "uuid",
+            "title": "Company Id",
+            "type": "string"
+          },
+          "company_name": {
+            "title": "Company Name",
+            "type": "string"
+          },
+          "current_jd_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Jd Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "readiness": {
+            "$ref": "#/components/schemas/PositionReadiness"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "title",
+          "revision",
+          "archived_at",
+          "current_jd_id",
+          "readiness",
+          "company_name"
+        ],
+        "title": "PositionListRecord",
         "type": "object"
       },
       "PositionPage": {
@@ -15169,6 +15375,124 @@
         ]
       }
     },
+    "/staff/v1/candidates/{candidate_id}/consent-renewal": {
+      "post": {
+        "operationId": "renewCandidateConsent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "candidate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Candidate Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateConsentRenew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidateErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Renew Consent",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
     "/staff/v1/candidates/{candidate_id}/duplicates": {
       "get": {
         "operationId": "candidateDuplicates",
@@ -15282,6 +15606,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CandidateErase"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -21143,6 +21477,155 @@
           }
         ],
         "summary": "Revoke Policy",
+        "tags": [
+          "staff"
+        ]
+      }
+    },
+    "/staff/v1/positions": {
+      "get": {
+        "operationId": "listAllPositions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionListPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionErrorRecord"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Page All",
         "tags": [
           "staff"
         ]

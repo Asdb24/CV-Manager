@@ -52,6 +52,7 @@ from cv_api.company_routes import router as company_router
 from cv_api.documents import DocumentError, configured_documents
 from cv_api.erasure import Erasure
 from cv_api.erasure_routes import router as erasure_router
+from cv_api.erasure_routes import validation_record as erasure_validation
 from cv_api.errors import classify, message
 from cv_api.fairness import FairnessChecks
 from cv_api.fairness_routes import router as fairness_router
@@ -220,7 +221,6 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             Screening(
                 authentication,
                 settings.resources,
-                settings.screening,
                 integrity,
                 ai_steps=ai_runner,
             ),
@@ -304,6 +304,13 @@ def create_app(settings: Settings, *, ai_evaluator: EvaluatorFactory | None = No
             return JSONResponse(
                 status_code=422,
                 content=candidate.model_dump(),
+                headers={"Cache-Control": "no-store"},
+            )
+        erasure = erasure_validation(request.scope.get("route"), exc)
+        if erasure is not None:
+            return JSONResponse(
+                status_code=422,
+                content=erasure,
                 headers={"Cache-Control": "no-store"},
             )
         support = support_validation(request.scope.get("route"), exc)

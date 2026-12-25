@@ -78,7 +78,6 @@ export function IntakeDialog({
   session,
   positionId,
   positionTitle,
-  maxFiles,
   progressIntervalMs,
   syntheticAttestation,
   onClose,
@@ -87,7 +86,6 @@ export function IntakeDialog({
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
-  maxFiles: number;
   progressIntervalMs: number;
   syntheticAttestation: boolean;
   onClose: () => void;
@@ -262,25 +260,18 @@ export function IntakeDialog({
     }
     const limit = maxBytes.current;
     const skipped = files.length - pdfs.length;
-    const room = Math.max(maxFiles - drafts.rows().length, 0);
-    const taken = pdfs.slice(0, room);
-    const notes: string[] = [];
-    if (skipped > 0) {
-      notes.push(`Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`);
-    }
-    if (pdfs.length > room) {
-      notes.push(
-        `Một lô nhận tối đa ${String(maxFiles)} CV; bỏ qua ${String(pdfs.length - room)} tệp.`,
-      );
-    }
-    if (taken.length === 0) {
-      setMessage(notes.join(" ") || "Chọn ít nhất một tệp PDF.");
+    const skipNote =
+      skipped > 0
+        ? `Bỏ qua ${String(skipped)} tệp rỗng hoặc không phải PDF.`
+        : "";
+    if (pdfs.length === 0) {
+      setMessage(skipNote || "Chọn ít nhất một tệp PDF.");
       return [];
     }
     setPhase("reading");
     setRead(0);
     const added: DraftRow[] = [];
-    for (const file of taken) {
+    for (const file of pdfs) {
       let readPreview: IntakePreview | null = null;
       let note: string | null = null;
       let blocked = fileProblem(file, limit);
@@ -312,7 +303,7 @@ export function IntakeDialog({
       setRead((value) => value + 1);
     }
     updateRows((list) => [...list, ...added]);
-    setMessage(notes.join(" "));
+    setMessage(skipNote);
     return added;
   }
 
@@ -471,8 +462,8 @@ export function IntakeDialog({
             }}
           >
             <p className="m-0 text-sm text-muted-foreground">
-              Thả các tệp PDF vào đây, tối đa {maxFiles} CV mỗi lô. CV chỉ được
-              đọc tạm để điền sẵn; chưa lưu gì cho đến khi bạn bấm Bắt đầu.
+              Thả các tệp PDF vào đây. CV chỉ được đọc tạm để điền sẵn; chưa lưu
+              gì cho đến khi bạn bấm Bắt đầu.
             </p>
             {/* The native picker shows the browser's English text: hide it and
                 open it from a Vietnamese button. The input keeps its label. */}

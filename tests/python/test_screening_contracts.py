@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -315,15 +315,15 @@ def test_preview_contacts_are_distinct_and_capped() -> None:
 
 
 def test_screening_settings_bounds() -> None:
-    good = {"max_files_per_batch": 50, "board_poll_ms": 5000, "ai_queue_order": "arrival"}
+    good = {"board_poll_ms": 5000, "ai_queue_order": "arrival"}
     ScreeningSettings.model_validate(good)
     ScreeningSettings.model_validate({**good, "ai_queue_order": "keyword"})
     without_order = {key: value for key, value in good.items() if key != "ai_queue_order"}
     for bad in [
-        {**good, "max_files_per_batch": 0},
-        {**good, "max_files_per_batch": 201},
         {**good, "board_poll_ms": 999},
-        {**good, "max_files_per_batch": "50"},
+        {**good, "board_poll_ms": "5000"},
+        # Removed cap field is rejected by extra="forbid".
+        {**good, "max_files_per_batch": 100},
         # The queue order is required (no hidden default) and closed.
         without_order,
         {**good, "ai_queue_order": "by_score"},
@@ -692,3 +692,39 @@ def test_the_item_state_is_the_intakes_part_of_a_row_and_nothing_else() -> None:
                     **wrong,
                 }
             )
+
+
+def test_consents_never_change_the_board() -> None:
+    rubric_id = uuid4()
+    first = item(rubric_id, levels={"a": 4, "b": 3})
+    second = item(rubric_id, levels={"a": 2, "b": 5})
+    third = item(rubric_id, levels=None)
+    read = source([first, second, third], rubric_id)
+    plain = board(read)
+    assert all(row.consent_expires_at is None for row in plain.items)
+
+    end_first = AT + timedelta(days=2)
+    end_third = AT + timedelta(days=10)
+    unknown = uuid4()
+    with_consents = board(
+        read,
+        consents={
+            read.items[0].application_id: end_first,
+            read.items[2].application_id: end_third,
+            unknown: AT + timedelta(days=1),
+        },
+    )
+    assert [row.application_id for row in with_consents.items] == [
+        row.application_id for row in plain.items
+    ]
+    assert [row.consent_expires_at for row in with_consents.items] == [
+        end_first,
+        None,
+        end_third,
+    ]
+    assert [row.model_dump(exclude={"consent_expires_at"}) for row in with_consents.items] == [
+        row.model_dump(exclude={"consent_expires_at"}) for row in plain.items
+    ]
+    dumped = with_consents.items[0].model_dump(mode="json")
+    del dumped["consent_expires_at"]
+    assert BoardRow.model_validate(dumped).consent_expires_at is None

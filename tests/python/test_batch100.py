@@ -132,19 +132,21 @@ def test_board_summary_by_rows_and_failures() -> None:
 # --------------------------------------------------------------------------- config and rubric
 
 
-def test_patch_config_sets_the_device_and_never_lowers_the_cap() -> None:
+def test_patch_config_sets_the_device() -> None:
     raw = json.loads((ROOT / "infra/config/standalone.json").read_text(encoding="utf-8"))
-    patched = batch100.patch_config(raw, "cuda", 120)
+    patched = batch100.patch_config(raw, "cuda")
     assert patched["local_ai"]["device"] == "cuda"
-    assert patched["screening"]["max_files_per_batch"] == 120
-    # The input is not changed, and a config that already allows more keeps it.
+    assert "max_files_per_batch" not in patched["screening"]
+    # The input is not changed.
     assert raw["local_ai"]["device"] == "auto"
-    raw["screening"]["max_files_per_batch"] = 150
-    assert batch100.patch_config(raw, "cpu", 100)["screening"]["max_files_per_batch"] == 150
-    with pytest.raises(ValueError, match="BATCH100_CVS_INVALID"):
-        batch100.patch_config(raw, "cpu", 201)
     with pytest.raises(ValueError, match="BATCH100_DEVICE_INVALID"):
-        batch100.patch_config(raw, "vulkan", 10)
+        batch100.patch_config(raw, "vulkan")
+    parsed = batch100.arguments(
+        ["--pdfs", "p", "--fixture", "f", "--label", "run-1", "--cvs", "250"]
+    )
+    assert parsed.cvs == 250
+    with pytest.raises(SystemExit):
+        batch100.arguments(["--pdfs", "p", "--fixture", "f", "--label", "run-1", "--cvs", "0"])
 
 
 def test_patched_config_is_valid_settings(tmp_path: Path) -> None:
@@ -152,12 +154,13 @@ def test_patched_config_is_valid_settings(tmp_path: Path) -> None:
     from cv_foundation.settings import Settings
 
     raw = json.loads((ROOT / "infra/config/standalone.json").read_text(encoding="utf-8"))
-    patched = batch100.patch_config(raw, "cpu", 200)
+    patched = batch100.patch_config(raw, "cpu")
     # What cv_api.standalone.runtime.write fills in for one machine.
     patched["dependencies"]["database_secret_env"] = DATABASE_SECRET_ENV
     patched["dependencies"]["document_root"] = str(tmp_path)
     settings = Settings.model_validate(patched)
-    assert settings.screening.max_files_per_batch == 200
+    assert settings.local_ai.device == "cpu"
+    assert not hasattr(settings.screening, "max_files_per_batch")
 
 
 @pytest.mark.parametrize("count", [1, 3, 4, 7])

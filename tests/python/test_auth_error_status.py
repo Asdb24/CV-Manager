@@ -287,7 +287,6 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
         application_max_page_size=100,
         application_reason_characters=500,
     )
-    screening_settings: Any = SimpleNamespace(max_files_per_batch=100)
 
     for error, expected_code, expected_message in (
         (
@@ -303,7 +302,7 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
     ):
         auth = failing_auth(error)
         with pytest.raises(ScreeningError) as screening_err:
-            with Screening(auth, resources, screening_settings).transaction("synthetic-token"):
+            with Screening(auth, resources).transaction("synthetic-token"):
                 pass
         assert (
             screening_err.value.status,
@@ -328,3 +327,13 @@ def test_shared_refusal_messages_and_scope_denied_handlers() -> None:
             app_err.value.record.code,
             app_err.value.record.message,
         ) == (403, expected_code, expected_message)
+
+
+def test_candidate_retry_transaction_maps_to_retryable_503() -> None:
+    from cv_api.candidates import persistence_error as candidate_persistence_error
+
+    mapped = candidate_persistence_error(PersistenceError("RETRY_TRANSACTION"))
+    assert mapped.status == 503
+    assert mapped.record.code == "RETRY_TRANSACTION"
+    assert mapped.record.action == "retry_same_command"
+    assert mapped.record.message == "Chưa xác nhận hoàn tất. Thử lại cùng nội dung và khóa."

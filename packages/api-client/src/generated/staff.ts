@@ -533,6 +533,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff/v1/candidates/{candidate_id}/consent-renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renew Consent */
+        post: operations["renewCandidateConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff/v1/candidates/{candidate_id}/duplicates": {
         parameters: {
             query?: never;
@@ -1250,6 +1267,23 @@ export interface paths {
         put?: never;
         /** Default Policies */
         post: operations["ensureDefaultPolicies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff/v1/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Page All */
+        get: operations["listAllPositions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2364,6 +2398,8 @@ export interface components {
             candidate_name: string | null;
             confirmed: components["schemas"]["ConfirmedScore"] | null;
             confirmed_elsewhere?: components["schemas"]["ConfirmedScore"] | null;
+            /** Consent Expires At */
+            consent_expires_at?: string | null;
             document: components["schemas"]["ScreeningDocument"];
             integrity?: components["schemas"]["IntegritySummary"] | null;
             pinned_job?: components["schemas"]["ScreeningAiJob"] | null;
@@ -2400,7 +2436,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "create" | "edit" | "archive" | "restore" | "withdraw";
+            action: "create" | "edit" | "archive" | "restore" | "withdraw" | "renew";
             /**
              * Actor Id
              * Format: uuid
@@ -2431,6 +2467,25 @@ export interface components {
              * Format: uuid
              */
             scope_id: string;
+        };
+        /** CandidateConsentRenew */
+        CandidateConsentRenew: {
+            /**
+             * Consent Confirmed
+             * @constant
+             */
+            consent_confirmed: true;
+            /**
+             * Consent Expires At
+             * Format: date-time
+             */
+            consent_expires_at: string;
+            /** Contact */
+            contact: string | null;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Reason */
+            reason: string;
         };
         /** CandidateConstraints */
         CandidateConstraints: {
@@ -2606,12 +2661,26 @@ export interface components {
             can_archive: boolean;
             /** Can Edit */
             can_edit: boolean;
+            /**
+             * Can Renew
+             * @default false
+             */
+            can_renew: boolean;
             /** Can Request Erasure */
             can_request_erasure: boolean;
             /** Can Restore */
             can_restore: boolean;
             /** Can Withdraw */
             can_withdraw: boolean;
+        };
+        /**
+         * CandidateErase
+         * @description Required revision guard for permanent erasure so a stale list or page cannot erase
+         *     a candidate whose consent was renewed or whose record changed.
+         */
+        CandidateErase: {
+            /** Expected Revision */
+            expected_revision: number;
         };
         /** CandidateErrorRecord */
         CandidateErrorRecord: {
@@ -2622,7 +2691,7 @@ export interface components {
             /** Errors */
             errors?: components["schemas"]["CandidateFieldError"][];
             /** Field */
-            field?: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field?: ("display_name" | "email" | "phone" | "contact" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -2634,7 +2703,7 @@ export interface components {
              */
             code: "FIELD_REQUIRED" | "VALUE_INVALID" | "TYPE_INVALID" | "TIMESTAMP_INVALID" | "EXTRA_INPUT_FORBIDDEN" | "REQUEST_INVALID";
             /** Field */
-            field: ("display_name" | "email" | "phone" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
+            field: ("display_name" | "email" | "phone" | "contact" | "source_kind" | "source_description" | "source_policy_id" | "consent_policy_id" | "retention_policy_id" | "erasure_policy_id" | "resource_policy_id" | "consent_expires_at" | "consent_confirmed" | "synthetic" | "expected_revision" | "correction_reason" | "reason" | "after" | "q" | "limit" | "include_archived" | "after_revision" | "candidate_id" | "idempotency_key") | null;
             /** Message */
             message: string;
         };
@@ -2754,6 +2823,8 @@ export interface components {
              * Format: date-time
              */
             consent_expires_at: string;
+            /** Consent Max Seconds */
+            consent_max_seconds?: number | null;
             /**
              * Consent Status
              * @enum {string}
@@ -3300,6 +3371,8 @@ export interface components {
             openable: boolean;
             /** Positions */
             positions: string[];
+            /** Revision */
+            revision: number;
         };
         /**
          * ErasureReceipt
@@ -4354,6 +4427,40 @@ export interface components {
         PositionGuard: {
             /** Expected Revision */
             expected_revision: number;
+        };
+        /** PositionListPage */
+        PositionListPage: {
+            constraints: components["schemas"]["PositionConstraints"];
+            /** Items */
+            items: components["schemas"]["PositionListRecord"][];
+            /** Limit */
+            limit: number;
+            /** Next After */
+            next_after: string | null;
+        };
+        /** PositionListRecord */
+        PositionListRecord: {
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Current Jd Id */
+            current_jd_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            readiness: components["schemas"]["PositionReadiness"];
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
         };
         /** PositionPage */
         PositionPage: {
@@ -8407,6 +8514,88 @@ export interface operations {
             };
         };
     };
+    renewCandidateConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateConsentRenew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateErrorRecord"];
+                };
+            };
+        };
+    };
     candidateDuplicates: {
         parameters: {
             query?: never;
@@ -8492,7 +8681,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateErase"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -12435,6 +12628,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafeError"];
+                };
+            };
+        };
+    };
+    listAllPositions: {
+        parameters: {
+            query?: {
+                after?: string | null;
+                include_archived?: boolean;
+                limit?: number | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionListPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionErrorRecord"];
                 };
             };
         };
