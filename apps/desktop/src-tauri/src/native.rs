@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use windows_sys::core::BOOL;
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, WAIT_ABANDONED,
-    WAIT_OBJECT_0, WAIT_TIMEOUT,
+    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, HANDLE, HWND,
+    LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
@@ -23,14 +23,15 @@ use windows_sys::Win32::System::Registry::{
     RegGetValueW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, TerminateProcess,
-    WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW,
+    TerminateProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    PROCESS_TERMINATE,
 };
 use windows_sys::Win32::UI::Shell;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowTextW, GetWindowThreadProcessId, MessageBoxW, SetForegroundWindow,
-    ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
-    MB_YESNO, SW_RESTORE,
+    EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, MessageBoxW,
+    SetForegroundWindow, ShowWindow, IDYES, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
+    MB_ICONWARNING, MB_OK, MB_YESNO, SW_RESTORE,
 };
 
 use crate::runtime::STOP_WAIT;
@@ -117,7 +118,9 @@ pub fn single_instance(name: &str, title: &str) -> Instance {
         |window| {
             // SAFETY: a window handle just returned by EnumWindows.
             unsafe {
-                ShowWindow(window, SW_RESTORE);
+                if IsIconic(window) != 0 {
+                    ShowWindow(window, SW_RESTORE);
+                }
                 SetForegroundWindow(window);
             }
         },
@@ -134,8 +137,41 @@ pub fn single_instance(name: &str, title: &str) -> Instance {
     )
 }
 
+fn process_image_path(process: HANDLE) -> Option<String> {
+    let mut buffer = vec![0u16; 1024];
+    loop {
+        let mut len = u32::try_from(buffer.len()).ok()?;
+        // SAFETY: `process` is a valid process handle with query permission; `buffer` holds `len`
+        // UTF-16 units and `len` receives the written count (without the terminating NUL).
+        let ok =
+            unsafe { QueryFullProcessImageNameW(process, 0, buffer.as_mut_ptr(), &raw mut len) };
+        if ok != 0 {
+            let len = usize::try_from(len).ok()?;
+            return Some(String::from_utf16_lossy(&buffer[..len]).to_lowercase());
+        }
+        // SAFETY: reads this thread's last error right after the failed call above.
+        if unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER || buffer.len() >= 32_768 {
+            return None;
+        }
+        buffer.resize(buffer.len() * 2, 0);
+    }
+}
+
+fn same_executable(owner: u32, expected: &str) -> bool {
+    // SAFETY: the handle is checked, queried and closed here.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, owner) };
+    if process.is_null() {
+        return false;
+    }
+    let actual = process_image_path(process);
+    // SAFETY: `process` is a valid non-null handle returned by OpenProcess above.
+    unsafe { CloseHandle(process) };
+    actual.is_some_and(|path| path == expected)
+}
+
 struct Search {
     title: Vec<u16>,
+    exe: String,
     me: u32,
     found: HWND,
 }
@@ -143,33 +179,42 @@ struct Search {
 unsafe extern "system" fn visit(window: HWND, search: LPARAM) -> BOOL {
     // SAFETY: `search` is the &mut Search passed to EnumWindows below, alive for its call.
     let search = unsafe { &mut *(search as *mut Search) };
+    // SAFETY: `window` comes from EnumWindows.
+    if unsafe { IsWindowVisible(window) } == 0 {
+        return 1;
+    }
     let mut owner = 0u32;
     // SAFETY: `window` comes from EnumWindows; `owner` is a valid out pointer.
     unsafe { GetWindowThreadProcessId(window, &raw mut owner) };
-    if owner == search.me {
+    if owner == 0 || owner == search.me {
         return 1;
     }
     let mut text = [0u16; 256];
     // SAFETY: the buffer holds 256 UTF-16 units, its length is passed.
     let length = unsafe { GetWindowTextW(window, text.as_mut_ptr(), 256) };
     let length = usize::try_from(length).unwrap_or(0);
-    if text[..length] == search.title[..] {
+    if text[..length] == search.title[..] && same_executable(owner, &search.exe) {
         search.found = window;
         return 0;
     }
     1
 }
 
-/// A window with this title owned by another process. The process asking may already have
-/// a window of its own with the same title, which must not be the one brought forward.
+/// A visible window with this title owned by another process of this same executable. The
+/// process asking may already have a window of its own with the same title, which must not be
+/// the one brought forward, and hidden windows (such as the main window while an update closes
+/// it) must never be restored.
 fn window_of_another_process(title: &str) -> Option<HWND> {
+    // SAFETY: `GetCurrentProcess` returns a pseudo-handle that needs no closing.
+    let exe = process_image_path(unsafe { GetCurrentProcess() })?;
     let mut search = Search {
         title: OsStr::new(title).encode_wide().collect(),
+        exe,
         // SAFETY: no arguments, no preconditions.
         me: unsafe { GetCurrentProcessId() },
         found: null_mut(),
     };
-    // SAFETY: `visit` only reads `search` during this call.
+    // SAFETY: `visit` only accesses `search` during this call.
     unsafe { EnumWindows(Some(visit), &raw mut search as LPARAM) };
     (!search.found.is_null()).then_some(search.found)
 }
@@ -444,12 +489,21 @@ pub fn webview2_installed() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{end_job_members, job_members, wait_for_other, Instance, WaitOutcome};
+    use super::{
+        end_job_members, job_members, wait_for_other, window_of_another_process, Instance,
+        WaitOutcome,
+    };
     use std::cell::Cell;
+    use std::fs;
+    use std::io::{BufRead, BufReader, Write};
     use std::os::windows::io::AsRawHandle;
-    use std::process::{Command, Stdio};
-    use std::ptr::null;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+    use std::ptr::{null, null_mut};
     use std::time::{Duration, Instant};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, FindWindowW, SW_SHOW, WS_OVERLAPPEDWINDOW,
+    };
 
     #[test]
     fn every_member_of_a_job_is_ended_and_waited_for() {
@@ -578,5 +632,166 @@ mod tests {
         assert_eq!(super::resolve_folder_path(false, &valid), Err(()));
         assert_eq!(super::resolve_folder_path(false, &[0; 4]), Err(()));
         assert_eq!(super::resolve_folder_path(true, &[0; 4]), Err(()));
+    }
+
+    const WINDOW_HELPER_ENV: &str = "CV_TEST_SINGLE_INSTANCE_WINDOW_TITLE";
+    const WINDOW_HELPER_TEST: &str =
+        "native::tests::window_of_another_process_checks_visibility_and_executable";
+
+    struct WindowChild {
+        child: Child,
+        stdin: Option<ChildStdin>,
+        stdout: BufReader<ChildStdout>,
+        temp_exe: Option<PathBuf>,
+    }
+
+    impl WindowChild {
+        fn spawn(exe: PathBuf, title: &str, remove_exe: bool) -> Self {
+            let mut command = Command::new(&exe);
+            command
+                .args(["--exact", WINDOW_HELPER_TEST, "--nocapture"])
+                .env(WINDOW_HELPER_ENV, title)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            let current = std::env::current_exe().ok();
+            if let Some(dir) = current.as_deref().and_then(Path::parent) {
+                let mut path = dir.as_os_str().to_os_string();
+                if let Some(existing) = std::env::var_os("PATH") {
+                    path.push(";");
+                    path.push(existing);
+                }
+                command.env("PATH", path);
+            }
+            let mut child = command.spawn().unwrap();
+            let stdin = child.stdin.take();
+            let stdout = BufReader::new(child.stdout.take().unwrap());
+            let temp_exe = remove_exe.then_some(exe);
+            let mut helper = Self {
+                child,
+                stdin,
+                stdout,
+                temp_exe,
+            };
+            helper.wait_for("HIDDEN");
+            helper
+        }
+
+        fn wait_for(&mut self, marker: &str) {
+            let mut line = String::new();
+            loop {
+                line.clear();
+                let read = self.stdout.read_line(&mut line).unwrap();
+                assert!(read > 0, "window helper exited before {marker}");
+                if line.trim() == marker {
+                    return;
+                }
+            }
+        }
+
+        fn show(&mut self) {
+            let stdin = self.stdin.as_mut().unwrap();
+            writeln!(stdin, "show").unwrap();
+            stdin.flush().unwrap();
+            self.wait_for("SHOWN");
+        }
+    }
+
+    impl Drop for WindowChild {
+        fn drop(&mut self) {
+            if let Some(mut stdin) = self.stdin.take() {
+                let _ = writeln!(stdin, "quit");
+                let _ = stdin.flush();
+            }
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            if let Some(path) = self.temp_exe.take() {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+
+    fn run_window_helper(title: &str) {
+        let class = super::wide("STATIC");
+        let caption = super::wide(title);
+        // SAFETY: built-in "STATIC" class, valid NUL-terminated strings, top-level window with
+        // WS_CAPTION and without WS_VISIBLE.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                0,
+                class.as_ptr(),
+                caption.as_ptr(),
+                WS_OVERLAPPEDWINDOW,
+                0,
+                0,
+                100,
+                100,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null(),
+            )
+        };
+        assert!(!hwnd.is_null());
+        let mut stdout = std::io::stdout().lock();
+        writeln!(stdout, "HIDDEN").unwrap();
+        stdout.flush().unwrap();
+        let stdin = std::io::stdin().lock();
+        for line in stdin.lines().map_while(Result::ok) {
+            match line.trim() {
+                "show" => {
+                    // SAFETY: `hwnd` was created on this thread above; calling ShowWindow twice
+                    // ensures SW_SHOW takes effect even if STARTUPINFO hid the first call.
+                    unsafe {
+                        super::ShowWindow(hwnd, SW_SHOW);
+                        super::ShowWindow(hwnd, SW_SHOW);
+                    }
+                    writeln!(stdout, "SHOWN").unwrap();
+                    stdout.flush().unwrap();
+                }
+                "quit" => break,
+                _ => {}
+            }
+        }
+        // SAFETY: `hwnd` belongs to this thread and is destroyed once.
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+    }
+
+    #[test]
+    fn window_of_another_process_checks_visibility_and_executable() {
+        if let Ok(title) = std::env::var(WINDOW_HELPER_ENV) {
+            run_window_helper(&title);
+            return;
+        }
+        let pid = std::process::id();
+        let current = std::env::current_exe().unwrap();
+
+        // (a) A visible window of another executable with the same title is ignored.
+        let foreign_title = format!("cv-single-instance-foreign-{pid}");
+        let foreign_exe = std::env::temp_dir().join(format!("cv-other-exe-{pid}.exe"));
+        fs::copy(&current, &foreign_exe).unwrap();
+        let mut foreign = WindowChild::spawn(foreign_exe, &foreign_title, true);
+        foreign.show();
+        // SAFETY: valid NUL-terminated title.
+        let foreign_hwnd = unsafe { FindWindowW(null(), super::wide(&foreign_title).as_ptr()) };
+        assert!(!foreign_hwnd.is_null());
+        // SAFETY: `foreign_hwnd` was just found by FindWindowW.
+        assert_ne!(unsafe { super::IsWindowVisible(foreign_hwnd) }, 0);
+        assert!(window_of_another_process(&foreign_title).is_none());
+        drop(foreign);
+
+        // (b) A hidden window of this same executable is ignored until it is shown.
+        let same_title = format!("cv-single-instance-same-{pid}");
+        let mut same = WindowChild::spawn(current, &same_title, false);
+        // SAFETY: valid NUL-terminated title.
+        let same_hwnd = unsafe { FindWindowW(null(), super::wide(&same_title).as_ptr()) };
+        assert!(!same_hwnd.is_null());
+        // SAFETY: `same_hwnd` was just found by FindWindowW.
+        assert_eq!(unsafe { super::IsWindowVisible(same_hwnd) }, 0);
+        assert!(window_of_another_process(&same_title).is_none());
+        same.show();
+        assert_eq!(window_of_another_process(&same_title), Some(same_hwnd));
     }
 }

@@ -290,6 +290,7 @@ test("every code the runtime can report has a Vietnamese explanation", () => {
   assert.doesNotMatch(modelMessage("MODEL_SOURCE_INVALID"), /!/u);
   assert.match(modelMessage("MODEL_SOURCE_UNREADABLE"), /USB/u);
   assert.match(modelMessage("MODEL_DISK_FULL"), /không đủ chỗ/u);
+  assert.match(modelMessage("MODEL_FILE_IN_USE"), /kiểm tra.*thay/u);
   assert.equal(modelMessage("MODELS_SCAN_BUSY"), "Đang quét máy rồi.");
   assert.equal(modelMessage("MODELS_SCAN_CANCELLED"), "Đã dừng quét.");
   assert.match(modelMessage("SOMETHING_NEW"), /SOMETHING_NEW/u);
