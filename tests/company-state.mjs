@@ -1553,6 +1553,225 @@ await withDeleteWorkspace(
   },
 );
 
+// (d9) Deleting the only company on page 2 from its own page resets paging so the next list request omits `after`.
+{
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const compP1 = makeCompanyRecord({
+    id: "comp-p1",
+    name: "Công ty Trang 1",
+  });
+  const compP2 = makeCompanyRecord({
+    id: "comp-p2",
+    name: "Công ty Trang 2",
+  });
+  let deletedP2 = false;
+  const listAfters = [];
+  let activeIdentity = null;
+  const apiServer = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions: ["company.read", "company.write", "staff.manage"],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      const after = url.searchParams.get("after");
+      listAfters.push(after);
+      if (after === "cursor-p2") {
+        response.end(
+          JSON.stringify({
+            items: deletedP2 ? [] : [compP2],
+            next_after: null,
+            constraints: COMPANY_CONSTRAINTS,
+          }),
+        );
+        return;
+      }
+      response.end(
+        JSON.stringify({
+          items: [compP1],
+          next_after: deletedP2 ? null : "cursor-p2",
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${compP2.id}`
+    ) {
+      if (deletedP2) {
+        response.statusCode = 404;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_NOT_FOUND",
+            message: "Không tìm thấy công ty trong phạm vi được phép.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      response.end(JSON.stringify(compP2));
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === "/staff/v1/companies/delete-preview"
+    ) {
+      response.end(
+        JSON.stringify({
+          companies: [
+            {
+              id: compP2.id,
+              name: compP2.name,
+              revision: compP2.revision,
+              positions: 0,
+              applications: 0,
+            },
+          ],
+          totals: {
+            positions: 0,
+            applications: 0,
+            screening_runs: 0,
+            assessments: 0,
+            ai_proposals: 0,
+            messages: 0,
+            people: 0,
+          },
+          leaving: [],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "POST" &&
+      url.pathname === `/staff/v1/companies/${compP2.id}/delete`
+    ) {
+      deletedP2 = true;
+      response.end(JSON.stringify({ id: compP2.id, replayed: false }));
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  activeIdentity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "admin-page2-delete",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const pageSession = new HarnessSessionState({
+    instanceId: activeIdentity.instance_id,
+    realmKey: "synthetic-page2-delete",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  pageSession.accept(pageSession.ticket(), {
+    token: "synthetic-page2-token",
+    identity: activeIdentity,
+  });
+
+  function CompanyPage2Probe() {
+    const [selectedId, setSelectedId] = HarnessReact.useState(null);
+    return h(CompanyWorkspace, {
+      session: pageSession,
+      access: { recheck: async () => true },
+      selectedId,
+      onSelect: setSelectedId,
+      blocked: false,
+      presentation: "companies",
+      onOpenPosition: () => {},
+    });
+  }
+
+  clearScreenMemory();
+  const view = mount(CompanyPage2Probe, {});
+  let remountView = null;
+  try {
+    await view.waitFor(() => view.text().includes(compP1.name));
+    findButton(view, "Trang tiếp").props.onClick();
+    await view.waitFor(
+      () =>
+        listAfters.at(-1) === "cursor-p2" && view.text().includes(compP2.name),
+    );
+
+    const openP2 = view.find(
+      (n) => n.type === "a" && n.text().trim() === compP2.name,
+    );
+    assert.ok(openP2);
+    openP2.props.onClick({ preventDefault() {} });
+    await view.waitFor(() => findButton(view, "Xóa vĩnh viễn công ty"));
+
+    findButton(view, "Xóa vĩnh viễn công ty").props.onClick();
+    const deleteForm = () =>
+      view.find((n) => n.props.className?.includes("company-delete-form"));
+    await view.waitFor(() => deleteForm() !== null);
+
+    view
+      .findAll((n) => n.type === "input")
+      .at(-1)
+      .props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+    deleteForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
+    );
+
+    const countBeforeClose = listAfters.length;
+    findButton(view, "Đóng").props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        listAfters.length > countBeforeClose &&
+        view.text().includes(compP1.name),
+    );
+    assert.equal(listAfters.at(-1), null);
+    assert.equal(
+      view.text().includes("Chưa có công ty trong danh sách"),
+      false,
+    );
+
+    view.unmount();
+    const countBeforeRemount = listAfters.length;
+    remountView = mount(CompanyPage2Probe, {});
+    await remountView.waitFor(
+      () =>
+        listAfters.length > countBeforeRemount &&
+        remountView.text().includes(compP1.name),
+    );
+    assert.equal(listAfters.at(-1), null);
+  } finally {
+    view.unmount();
+    remountView?.unmount();
+    clearScreenMemory();
+    pageSession.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
 console.log(
   "COMPANY_SCOPE_REALM_CANCEL_AND_HTTP_LOGOUT: PASS (unit supplement, not DB/native proof)",
 );

@@ -34,7 +34,7 @@ import { focusedControl } from "../focus";
 import { ReportList } from "../reports/list";
 import { isPendingRow } from "../reports/row-filter";
 import { useReportRows, type ReportRows } from "../reports/use-rows";
-import { rememberScreen } from "../screen-memory";
+import { rememberScreen, useScreenMemory } from "../screen-memory";
 import { compareHash, MAX_COMPARED, MIN_COMPARED, sameRubric } from "./model";
 import { ShortlistPrintControls } from "./shortlist-print";
 import { CompareTable, RubricMismatch, type Column } from "./table";
@@ -68,7 +68,7 @@ export function ComparePage({
   session: MemorySessionState;
   positionId: string | null;
   applicationIds: string[];
-  onGoReview?: (() => void) | undefined;
+  onGoReview: () => void;
 }) {
   return applicationIds.length >= MIN_COMPARED ? (
     <Comparison
@@ -97,7 +97,7 @@ function positionOptions(rows: readonly ReportRow[]): PositionOption[] {
   const map = new Map<string, PositionOption>();
   for (const row of rows) {
     const existing = map.get(row.position_id);
-    const scored = isPendingRow(row) ? 0 : 1;
+    const scored = row.assessment !== null ? 1 : 0;
     if (existing) {
       existing.scored += scored;
       existing.total += 1;
@@ -165,12 +165,16 @@ function CompareStart({
 }: {
   session: MemorySessionState;
   positionId: string | null;
-  onGoReview: (() => void) | undefined;
+  onGoReview: () => void;
 }) {
   const posSelectId = useId();
   const { state, retry } = useReportRows(session, positionId);
   const rows = state.kind === "ready" ? state.rows : [];
-  const [selectedPosition, setSelectedPosition] = useState<string | null>(null);
+  const [chosenPosition, setChosenPosition] = useScreenMemory<string | null>(
+    session,
+    "compare.position",
+    null,
+  );
   const positions = useMemo(
     () => (positionId === null ? positionOptions(rows) : []),
     [positionId, rows],
@@ -180,9 +184,9 @@ function CompareStart({
     [positions],
   );
   const activePositionId =
-    selectedPosition !== null &&
-    positions.some((pos) => pos.id === selectedPosition)
-      ? selectedPosition
+    chosenPosition !== null &&
+    positions.some((pos) => pos.id === chosenPosition)
+      ? chosenPosition
       : defaultPositionId;
   const listedRows = useMemo(
     () =>
@@ -192,13 +196,13 @@ function CompareStart({
     [activePositionId, rows],
   );
   const scoredCount = useMemo(
+    () => listedRows.filter((row) => row.assessment !== null).length,
+    [listedRows],
+  );
+  const totalCount = useMemo(
     () => listedRows.filter((row) => !isPendingRow(row)).length,
     [listedRows],
   );
-  const goReview = () => {
-    if (onGoReview) onGoReview();
-    else window.location.hash = "review";
-  };
 
   return (
     <section
@@ -232,7 +236,7 @@ function CompareStart({
                 <Select
                   value={activePositionId}
                   onValueChange={(value) => {
-                    setSelectedPosition(value);
+                    setChosenPosition(value);
                   }}
                 >
                   <SelectTrigger id={posSelectId}>
@@ -249,11 +253,11 @@ function CompareStart({
               </div>
             )}
             {listedRows.length < MIN_COMPARED ? (
-              <TooFewScored onGoReview={goReview} />
+              <TooFewScored onGoReview={onGoReview} />
             ) : (
               <>
                 {scoredCount < MIN_COMPARED && (
-                  <TooFewScored onGoReview={goReview} />
+                  <TooFewScored onGoReview={onGoReview} />
                 )}
                 <ReportList
                   key={`compare.list:${activePositionId ?? "all"}`}
@@ -263,7 +267,7 @@ function CompareStart({
                   rows={listedRows}
                   showPosition={false}
                   label="Hồ sơ ứng tuyển có thể so sánh"
-                  initialFilter="scored"
+                  initialFilter={totalCount >= MIN_COMPARED ? "scored" : "all"}
                   comparable
                   compareOpenByDefault
                 />
@@ -271,7 +275,7 @@ function CompareStart({
             )}
           </>
         ) : rows.length < MIN_COMPARED ? (
-          <TooFewScored onGoReview={goReview} />
+          <TooFewScored onGoReview={onGoReview} />
         ) : (
           <ReportList
             session={session}
