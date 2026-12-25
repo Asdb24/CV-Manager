@@ -292,9 +292,9 @@ pub fn run_pending(paths: &Paths) -> Result<Value, String> {
 
 /// The first sentence of the box after a restore at this open that did not complete, by what
 /// state it left: the data replaced but not finished, a stop half-way that the start undoes, a
-/// request not run yet (kept for the next open), or a refusal or an undo that left the data
-/// as it was.
-pub fn restore_failure_lead(code: &str) -> &'static str {
+/// request still on disk (kept for the next open, so the application closes), or a refusal or
+/// an undo that left the data as it was.
+pub fn restore_failure_lead(code: &str, kept: bool) -> &'static str {
     match code {
         "RESTORE_UNFINISHED" => {
             "Dữ liệu đã được thay bằng bản sao lưu nhưng khôi phục chưa hoàn tất."
@@ -302,12 +302,8 @@ pub fn restore_failure_lead(code: &str) -> &'static str {
         "RESTORE_ROLLBACK_FAILED" => {
             "Khôi phục dừng giữa chừng. Ứng dụng sẽ thử đưa dữ liệu cũ về khi mở."
         }
-        "ALREADY_RUNNING"
-        | "API_ALREADY_RUNNING"
-        | "BACKUP_BUSY"
-        | "BACKUP_IN_PROGRESS"
-        | "RUNTIME_START_FAILED" => {
-            "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại và sẽ chạy ở lần mở sau."
+        _ if kept => {
+            "Chưa chạy khôi phục. Yêu cầu khôi phục được giữ lại và sẽ chạy ở lần mở sau. Ứng dụng sẽ đóng lại."
         }
         _ => "Chưa khôi phục được từ bản sao lưu. Ứng dụng sẽ mở tiếp với dữ liệu hiện tại.",
     }

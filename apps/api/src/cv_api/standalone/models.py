@@ -104,9 +104,18 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
                 info = path.stat()
         except OSError:
             info = None
+        valid = False
+        if info is not None and info.st_size == model.bytes:
+            if not verify:
+                valid = True
+            else:
+                try:
+                    valid = digest(path) == model.sha256
+                except FileNotFoundError:
+                    info = None
+                except OSError:
+                    raise StandaloneError("MODEL_FILE_IN_USE") from None
         present = info is not None
-        sized = info is not None and info.st_size == model.bytes
-        valid = sized and (not verify or digest(path) == model.sha256)
         partial = layout.models / (model.file + ".part")
         try:
             partial_bytes = partial.stat().st_size if partial.is_file() else 0
@@ -133,16 +142,36 @@ def state(layout: Layout, *, verify: bool = False) -> dict[str, Any]:
     }
 
 
+def _try_unlink(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _partial_size(path: Path) -> int:
+    try:
+        return path.stat().st_size if path.is_file() else 0
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        raise StandaloneError("MODEL_FILE_IN_USE") from None
+
+
 def _discard_imports(layout: Layout, models: list[Model]) -> None:
     """Remove what a stopped import left (a cancel, the application closing mid-copy): the
     next import copies from the start anyway, and the space counts toward the room check."""
     for model in models:
-        (layout.models / (model.file + ".import")).unlink(missing_ok=True)
+        _try_unlink(layout.models / (model.file + ".import"))
 
 
 def _room(layout: Layout, needed: int) -> None:
-    layout.models.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(layout.models).free < needed + FREE_MARGIN:
+    try:
+        layout.models.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(layout.models).free
+    except OSError:
+        raise StandaloneError("MODEL_WRITE_FAILED") from None
+    if free < needed + FREE_MARGIN:
         raise StandaloneError("MODEL_DISK_FULL")
 
 
@@ -181,14 +210,23 @@ def _store(blocks: Iterable[bytes], model: Model, pending: Path, have: int = 0) 
                 if done % REPORT_EVERY < CHUNK:
                     report(file=model.file, done=done, total=model.bytes)
     except OSError as error:
-        code = "MODEL_DISK_FULL" if no_room(error) else "MODEL_WRITE_FAILED"
+        if no_room(error):
+            code = "MODEL_DISK_FULL"
+        elif isinstance(error, PermissionError):
+            code = "MODEL_FILE_IN_USE"
+        else:
+            code = "MODEL_WRITE_FAILED"
         raise StandaloneError(code) from None
     return done
 
 
 def _finish(model: Model, pending: Path, target: Path) -> None:
-    if pending.stat().st_size != model.bytes or digest(pending) != model.sha256:
-        pending.unlink(missing_ok=True)
+    try:
+        matches = pending.stat().st_size == model.bytes and digest(pending) == model.sha256
+    except OSError:
+        raise StandaloneError("MODEL_FILE_IN_USE") from None
+    if not matches:
+        _try_unlink(pending)
         raise StandaloneError("MODEL_DIGEST_MISMATCH")
     try:
         os.replace(pending, target)
@@ -235,22 +273,36 @@ def _import_sources(
         source = sources[model.role]
         if _same_file(source, layout.models / model.file) or not _plain_file(source):
             raise StandaloneError("MODEL_SOURCE_NOT_FOUND")
-        if source.stat().st_size != model.bytes:
+        try:
+            source_size = source.stat().st_size
+        except FileNotFoundError:
+            raise StandaloneError("MODEL_SOURCE_NOT_FOUND") from None
+        except OSError:
+            raise StandaloneError("MODEL_SOURCE_UNREADABLE") from None
+        if source_size != model.bytes:
             raise StandaloneError("MODEL_SOURCE_WRONG_SIZE")
     _discard_imports(layout, all_models)
     needed = sum(m.bytes for m in wanted)
     if wanted:
         try:
             _room(layout, needed)
-        except StandaloneError:
+        except StandaloneError as error:
+            if error.code != "MODEL_DISK_FULL":
+                raise
             # A stopped download of these same files holds room this import gives back
             # anyway: its resume is given up only when the drive has no room for both.
-            partials = [
-                part for m in wanted if (part := layout.models / (m.file + ".part")).is_file()
-            ]
-            _room(layout, needed - sum(part.stat().st_size for part in partials))
-            for part in partials:
-                part.unlink()
+            partials: list[tuple[Path, int]] = []
+            for model in wanted:
+                part = layout.models / (model.file + ".part")
+                size = _partial_size(part)
+                if size:
+                    partials.append((part, size))
+            _room(layout, needed - sum(size for _, size in partials))
+            for part, _ in partials:
+                try:
+                    part.unlink(missing_ok=True)
+                except OSError:
+                    raise StandaloneError("MODEL_FILE_IN_USE") from None
     mismatched = False
     for model in wanted:
         pending = layout.models / (model.file + ".import")
@@ -269,7 +321,7 @@ def _import_sources(
             mismatched = True
             continue
         # An unfinished download of the same file is of no use any more.
-        (layout.models / (model.file + ".part")).unlink(missing_ok=True)
+        _try_unlink(layout.models / (model.file + ".part"))
     if mismatched:
         raise StandaloneError("MODEL_DIGEST_MISMATCH")
     return state(layout)
@@ -301,12 +353,17 @@ def intact(layout: Layout, model: Model) -> bool:
     """Whether the installed file is whole: its size and its digest. An import or a download
     skips only such a file, so one damaged in place (same size, other bytes) is replaced."""
     path = layout.models / model.file
-    return (
-        path.is_file()
-        and not path.is_symlink()
-        and path.stat().st_size == model.bytes
-        and digest(path, progress=model.file) == model.sha256
-    )
+    try:
+        return (
+            path.is_file()
+            and not path.is_symlink()
+            and path.stat().st_size == model.bytes
+            and digest(path, progress=model.file) == model.sha256
+        )
+    except FileNotFoundError:
+        return False
+    except OSError:
+        raise StandaloneError("MODEL_FILE_IN_USE") from None
 
 
 class _HubRedirects(urllib.request.HTTPRedirectHandler):
@@ -347,17 +404,19 @@ def download(layout: Layout, source: str = HUB) -> dict[str, Any]:
     models = [m for m in everything if not intact(layout, m)]
     remaining = 0
     for model in models:
-        partial = layout.models / (model.file + ".part")
-        remaining += model.bytes - (partial.stat().st_size if partial.is_file() else 0)
+        remaining += model.bytes - _partial_size(layout.models / (model.file + ".part"))
     if models:
         _room(layout, remaining)
     fetch = _opener(source)
     for model in models:
         url = f"{source}/{model.repo}/resolve/{model.revision}/{urllib.parse.quote(model.file)}"
         pending = layout.models / (model.file + ".part")
-        have = pending.stat().st_size if pending.is_file() else 0
+        have = _partial_size(pending)
         if have > model.bytes:
-            pending.unlink()
+            try:
+                pending.unlink(missing_ok=True)
+            except OSError:
+                raise StandaloneError("MODEL_FILE_IN_USE") from None
             have = 0
         if have < model.bytes:
             request = urllib.request.Request(  # noqa: S310 - https hub or a loopback test mirror
@@ -480,8 +539,8 @@ def scan(
 ) -> dict[str, Any]:
     """Find missing model files already on the machine by exact byte size, without opening them."""
     models = manifest(layout)
-    ready = {item["role"] for item in state(layout)["models"] if item["state"] == "ready"}
-    wanted = {m.role: m for m in models if m.role not in ready}
+    missing = {item["role"] for item in state(layout)["models"] if item["state"] == "missing"}
+    wanted = {m.role: m for m in models if m.role in missing}
     if not wanted:
         return {"found": [], "folders": 0}
 

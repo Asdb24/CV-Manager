@@ -40,7 +40,7 @@ def test_a_payload_without_its_files_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The shell makes the data folder for its web view before the runtime first runs, and an
     # earlier version left its folders as it found them: with the list of the folder above,
@@ -65,10 +65,44 @@ def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
     library = layout.gpu_runtime("cuda") / "ggml-cuda.dll"
     library.parent.mkdir()
     library.write_bytes(b"MZ")
+    pre_upgrade = layout.backups / "before-upgrade.dump"
+    pre_upgrade.parent.mkdir()
+    pre_upgrade.write_bytes(b"dump")
+    restore_dump = layout.restore_work / "database.dump"
+    restore_dump.parent.mkdir()
+    restore_dump.write_bytes(b"dump")
+    damaged_cluster = data / "pg.damaged-20261209-120000" / "PG_VERSION"
+    damaged_cluster.parent.mkdir()
+    damaged_cluster.write_text("17\n", encoding="ascii")
+    root_files = [
+        layout.erasure_journal,
+        data / "erasure-journal.damaged-20261209-120000-000000.jsonl",
+        data / "backup-history.json",
+        data / "updates.json",
+        layout.restore_state,
+    ]
+    for path in root_files:
+        path.write_text("{}\n", encoding="utf-8")
     page = data / "EBWebView" / "Local State"
     page.parent.mkdir()
     page.write_text("{}", encoding="utf-8")
-    opened = [data, layout.documents, scanned, layout.cluster, table, copied, sealed_off, library]
+    opened = [
+        data,
+        layout.documents,
+        scanned,
+        layout.cluster,
+        table,
+        copied,
+        sealed_off,
+        library,
+        layout.backups,
+        pre_upgrade,
+        layout.restore_work,
+        restore_dump,
+        damaged_cluster.parent,
+        damaged_cluster,
+        *root_files,
+    ]
     assert all(len(allowed(path)) > 1 for path in opened)
     shell = allowed(page)
 
@@ -81,7 +115,12 @@ def test_a_data_folder_made_before_the_runtime_is_closed_with_what_it_holds(
     # The web view's folder keeps its lists: WebView2 adds entries of its own in there.
     assert allowed(page) == shell
 
-    # A second start finds nothing to change and nothing in its way.
+    # A second start finds everything already private and rewrites no access list.
+    def fail_rewrite(*_: object, **__: object) -> None:
+        raise AssertionError("already-private entries must not be rewritten")
+
+    monkeypatch.setattr("cv_api.standalone.layout.protect_directory", fail_rewrite)
+    monkeypatch.setattr("cv_api.standalone.layout.protect_file", fail_rewrite)
     layout.ensure()
     assert scanned.read_bytes() == b"%PDF" and table.read_bytes() == b"row"
 

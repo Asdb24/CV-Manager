@@ -323,7 +323,7 @@ export const MODEL_MESSAGES: Readonly<Record<string, string>> = {
   MODEL_SOURCE_UNREADABLE:
     "Không đọc hết được tệp mô hình nguồn: ổ USB bị rút ra, ổ đĩa lỗi hoặc chương trình khác đang giữ tệp. Hãy kiểm tra rồi thử lại.",
   MODEL_FILE_IN_USE:
-    "Ứng dụng đang dùng tệp mô hình cũ nên chưa thay được. Hãy thử lại sau ít phút.",
+    "Tệp mô hình đang được ứng dụng hoặc chương trình khác giữ nên chưa kiểm tra hay thay được. Hãy thử lại sau ít phút.",
   MODELS_BUSY: "Đang có một lần tải hoặc nhập khác chạy.",
   MODELS_CANCELLED: "Đã dừng. Phần đã tải được giữ lại để lần sau tải tiếp.",
   MODELS_SCAN_BUSY: "Đang quét máy rồi.",
