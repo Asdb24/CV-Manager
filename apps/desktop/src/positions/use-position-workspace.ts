@@ -24,7 +24,6 @@ import { usePositionQuickHandoff } from "./use-position-quick-handoff";
 import type { PositionTab } from "./use-position-tab";
 import {
   buildPositionSubmitActions,
-  fetchMorePositionHistory,
   fetchPositionDetailBundle,
   fetchPositionPage,
 } from "./workspace-commands";
@@ -86,11 +85,8 @@ export function usePositionWorkspace({
     initial?.position ?? null,
   );
   const [jds, setJds] = useState<JD[]>([]);
-  const [jdAfter, setJdAfter] = useState<number | null>(null);
   const [sources, setSources] = useState<JobSource[]>([]);
-  const [sourceAfter, setSourceAfter] = useState<number | null>(null);
   const [rubrics, setRubrics] = useState<Rubric[]>([]);
-  const [rubricAfter, setRubricAfter] = useState<number | null>(null);
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [serial, setSerial] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -122,6 +118,8 @@ export function usePositionWorkspace({
   const alive = useRef(true);
   const currentSelected = useRef(selected);
   currentSelected.current = selected;
+  const currentPosition = useRef(position);
+  currentPosition.current = position;
   const writeAllowed = useRef(canWrite);
   writeAllowed.current = canWrite;
   const workspaceRootRef = useRef<HTMLDivElement>(null);
@@ -148,6 +146,8 @@ export function usePositionWorkspace({
     sources,
     rubrics,
   });
+  const restoreConflictRef = useRef(draft.restoreConflict);
+  restoreConflictRef.current = draft.restoreConflict;
 
   const refresh = useCallback(() => {
     setSerial((value) => value + 1);
@@ -187,8 +187,13 @@ export function usePositionWorkspace({
   }, [draft.setRestoreConflict]);
 
   const handleJdSaved = useCallback(() => {
+    draft.clearJdDraft();
     setJdSaveSerial((value) => value + 1);
-  }, []);
+  }, [draft.clearJdDraft]);
+
+  const handleRenameSaved = useCallback(() => {
+    draft.setTitle("");
+  }, [draft.setTitle]);
 
   const handleFocusRubricChecks = useCallback(() => {
     focusRubricChecksRef.current = true;
@@ -202,6 +207,10 @@ export function usePositionWorkspace({
     },
     [draft.attachSource],
   );
+
+  const handleAttachSourceInvalid = useCallback(() => {
+    clearSourceRetryRef.current(currentSelected.current);
+  }, []);
 
   const runner = usePositionCommandRunner({
     session,
@@ -217,9 +226,11 @@ export function usePositionWorkspace({
     writeAllowedRef: writeAllowed,
     restoredRef: restored,
     onPositionSaved: setPosition,
+    onRenameSaved: handleRenameSaved,
     onJdSaved: handleJdSaved,
     onSourceSaved: handleSourceSaved,
     onAttachSource: handleAttachSource,
+    onAttachSourceInvalid: handleAttachSourceInvalid,
     onRubricSaved: handleRubricSaved,
     onFocusRubricChecks: handleFocusRubricChecks,
     onClearCommandUi: handleClearCommandUi,
@@ -388,97 +399,120 @@ export function usePositionWorkspace({
     onRefresh: refresh,
   });
 
-  const load = useCallback(async () => {
-    if (!canRead) {
-      setPage(null);
-      setPosition(null);
-      setJds([]);
-      setSources([]);
-      setRubrics([]);
-      setLoading(false);
-      return;
-    }
-    const epoch = ++view.current;
-    const ticket = session.ticket();
-    const current = () =>
-      alive.current &&
-      epoch === view.current &&
-      session.isCurrent(ticket) &&
-      authority === staffAuthorityKey(session);
-    setLoading(true);
-    setReadFailed(false);
-    setMessage("");
-    try {
-      const nextPage = await fetchPositionPage(session, companyId, {
-        after,
-        query,
-        includeArchived,
-      });
-      if (!current()) return;
-      setPage(nextPage);
-      if (selected) {
-        const detail = await fetchPositionDetailBundle(
-          session,
-          companyId,
-          selected,
-        );
-        if (!current()) return;
-        setPosition(detail.position);
-        if (
-          restored.current?.dirty &&
-          restored.current.position &&
-          restored.current.position.revision !== detail.position.revision
-        ) {
-          draft.setConflict(true);
-          draft.setReviewed([]);
-        }
-        restored.current = undefined;
-        setJds(detail.jds);
-        setJdAfter(detail.jdAfter);
-        setSources(detail.sources);
-        setSourceAfter(detail.sourceAfter);
-        setRubrics(detail.rubrics);
-        setRubricAfter(detail.rubricAfter);
-        setBounds(detail.bounds);
-      } else {
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      if (!canRead) {
+        setPage(null);
         setPosition(null);
         setJds([]);
         setSources([]);
         setRubrics([]);
+        setLoading(false);
+        return;
       }
-    } catch (error) {
-      if (
+      const epoch = ++view.current;
+      const ticket = session.ticket();
+      const current = () =>
         alive.current &&
         epoch === view.current &&
-        session.isCurrent(ticket)
-      ) {
-        setReadFailed(true);
-        setMessage(
-          error instanceof RequestFailure
-            ? error.message
-            : "Không kết nối được dịch vụ. Tải lại để kiểm tra dữ liệu đã lưu.",
+        session.isCurrent(ticket) &&
+        authority === staffAuthorityKey(session);
+      setLoading(true);
+      setReadFailed(false);
+      setMessage("");
+      try {
+        const nextPage = await fetchPositionPage(
+          session,
+          companyId,
+          { after, query, includeArchived },
+          signal,
         );
+        if (!current()) return;
+        setPage(nextPage);
+        if (selected) {
+          const detail = await fetchPositionDetailBundle(
+            session,
+            companyId,
+            selected,
+            nextPage.constraints.max_page_size,
+            signal,
+          );
+          if (!current()) return;
+          const basePosition =
+            restored.current?.position ?? currentPosition.current;
+          const hasUnsaved = restored.current
+            ? restored.current.dirty
+            : draft.dirtyRef.current;
+          setPosition(detail.position);
+          if (detail.position.archived_at !== null) {
+            if (!restoreConflictRef.current) {
+              draft.setConflict(false);
+            }
+          } else {
+            if (restoreConflictRef.current) {
+              draft.setRestoreConflict(false);
+              draft.setConflict(false);
+            }
+            if (
+              hasUnsaved &&
+              basePosition &&
+              basePosition.id === detail.position.id &&
+              basePosition.revision !== detail.position.revision
+            ) {
+              draft.setConflict(true);
+              draft.setReviewed([]);
+            }
+          }
+          restored.current = undefined;
+          setJds(detail.jds);
+          setSources(detail.sources);
+          setRubrics(detail.rubrics);
+          setBounds(detail.bounds);
+        } else {
+          setPosition(null);
+          setJds([]);
+          setSources([]);
+          setRubrics([]);
+        }
+      } catch (error) {
+        if (
+          alive.current &&
+          epoch === view.current &&
+          session.isCurrent(ticket)
+        ) {
+          setReadFailed(true);
+          setMessage(
+            error instanceof RequestFailure
+              ? error.message
+              : "Không kết nối được dịch vụ. Tải lại để kiểm tra dữ liệu đã lưu.",
+          );
+        }
+      } finally {
+        if (alive.current && epoch === view.current) setLoading(false);
       }
-    } finally {
-      if (alive.current && epoch === view.current) setLoading(false);
-    }
-  }, [
-    session,
-    canRead,
-    authority,
-    companyId,
-    selected,
-    after,
-    query,
-    includeArchived,
-    draft.setConflict,
-    draft.setReviewed,
-  ]);
+    },
+    [
+      session,
+      canRead,
+      authority,
+      companyId,
+      selected,
+      after,
+      query,
+      includeArchived,
+      draft.dirtyRef,
+      draft.setConflict,
+      draft.setRestoreConflict,
+      draft.setReviewed,
+    ],
+  );
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
     return () => {
       view.current += 1;
+      controller.abort();
     };
   }, [load, serial]);
 
@@ -496,50 +530,6 @@ export function usePositionWorkspace({
     rubricChecksHeadingRef,
     focusRubricChecksRef,
   });
-
-  async function more(kind: "jd" | "source" | "rubric") {
-    if (!selected || loading || runner.busy || runner.uncertain) return;
-    const epoch = view.current;
-    const ticket = session.ticket();
-    setLoading(true);
-    try {
-      const res = await fetchMorePositionHistory(
-        session,
-        companyId,
-        selected,
-        kind,
-        { jd: jdAfter, source: sourceAfter, rubric: rubricAfter },
-      );
-      if (
-        !alive.current ||
-        view.current !== epoch ||
-        !session.isCurrent(ticket) ||
-        authority !== staffAuthorityKey(session)
-      ) {
-        return;
-      }
-      if (res.kind === "jd") {
-        setJds((old) => [...old, ...res.items]);
-        setJdAfter(res.next);
-      } else if (res.kind === "source") {
-        setSources((old) => [...old, ...res.items]);
-        setSourceAfter(res.next);
-      } else {
-        setRubrics((old) => [...old, ...res.items]);
-        setRubricAfter(res.next);
-      }
-    } catch (error) {
-      if (alive.current && view.current === epoch) {
-        setMessage(
-          error instanceof RequestFailure
-            ? error.message
-            : "Chưa tải được lịch sử.",
-        );
-      }
-    } finally {
-      if (alive.current && view.current === epoch) setLoading(false);
-    }
-  }
 
   const canIntake =
     !archived &&
@@ -573,11 +563,8 @@ export function usePositionWorkspace({
     page,
     position,
     jds,
-    jdAfter,
     sources,
-    sourceAfter,
     rubrics,
-    rubricAfter,
     bounds,
     loading,
     readFailed,
@@ -592,6 +579,7 @@ export function usePositionWorkspace({
         ? rubricResult.text
         : null,
     ...draft,
+    loadJd: draft.useJd,
     useJd: (jd: JD) => {
       draft.useJd(jd);
       setJdOpenSerial((value) => value + 1);
@@ -619,7 +607,6 @@ export function usePositionWorkspace({
     disabled,
     refresh,
     choose: chooseAndClearNotice,
-    more,
     ...submitActions,
   };
 }

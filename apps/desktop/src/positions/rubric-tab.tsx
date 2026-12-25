@@ -57,7 +57,6 @@ export function RubricTab({
   sources,
   sourceRetry = null,
   rubrics,
-  rubricAfter,
   bounds,
   disabled,
   conflict,
@@ -81,7 +80,6 @@ export function RubricTab({
   onToggleReviewed,
   onSaveRubric,
   onUseRubric,
-  onMoreRubrics,
   onSubmitJdSource,
 }: {
   session: MemorySessionState;
@@ -94,7 +92,6 @@ export function RubricTab({
   sources: JobSource[];
   sourceRetry?: QuickPositionSourceFailure | null | undefined;
   rubrics: Rubric[];
-  rubricAfter: number | null;
   bounds: Bounds | null;
   disabled: boolean;
   conflict: boolean;
@@ -121,12 +118,10 @@ export function RubricTab({
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSaveRubric: (status: "draft" | "approved") => void;
   onUseRubric: (rubric: Rubric) => void;
-  onMoreRubrics: () => void;
   onSubmitJdSource?: ((draft: SourceDraft) => Promise<void>) | undefined;
 }) {
   const idPrefix = useId();
   const assistantPanelId = `${idPrefix}-assistant`;
-  const historyIncompleteId = `${idPrefix}-history-incomplete`;
   const [assistantUnavailable, setAssistantUnavailable] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(() => !rubricEditor);
   const editorHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -165,10 +160,6 @@ export function RubricTab({
   }, [rubricEditor, rubricFormSerial, reused]);
 
   const canAuthor = canWrite && !archived;
-  const historyIncomplete = canAuthor && rubricAfter !== null;
-  const historyDescribedBy = historyIncomplete
-    ? historyIncompleteId
-    : undefined;
   const currentJd = currentJdId
     ? (jds.find((jd) => jd.id === currentJdId) ?? null)
     : null;
@@ -182,10 +173,7 @@ export function RubricTab({
     });
   const latestRubric = rubrics.at(-1);
   const draftRubric =
-    canAuthor &&
-    !rubricEditor &&
-    rubricAfter === null &&
-    latestRubric?.status === "draft"
+    canAuthor && !rubricEditor && latestRubric?.status === "draft"
       ? latestRubric
       : null;
 
@@ -207,8 +195,7 @@ export function RubricTab({
               assistantUnavailable && !draftRubric ? "default" : "outline"
             }
             data-next-step-target=""
-            disabled={disabled || rubricAfter !== null}
-            aria-describedby={historyDescribedBy}
+            disabled={disabled}
             onClick={onStartBlank}
           >
             Tự soạn, không dùng AI
@@ -220,8 +207,7 @@ export function RubricTab({
           companyId={companyId}
           position={position}
           rubricDirty={rubricDirty}
-          disabled={disabled || rubricAfter !== null}
-          disabledDescribedBy={historyDescribedBy}
+          disabled={disabled}
           onReuse={onReuseRubric}
         />
       </div>
@@ -253,8 +239,7 @@ export function RubricTab({
           jds={jds}
           sources={sources}
           defaultJdId={currentJdId ?? jds.at(-1)?.id ?? ""}
-          disabled={disabled || rubricAfter !== null}
-          disabledDescribedBy={historyDescribedBy}
+          disabled={disabled}
           onApply={(nextDefinition, nextResult, options) => {
             const accepted = onApplyAiDraft(nextDefinition, nextResult);
             if (accepted && options?.auto) {
@@ -287,23 +272,6 @@ export function RubricTab({
             }}
           >
             Tiếp tục bản nháp {String(draftRubric.version)}
-          </Button>
-        </div>
-      )}
-
-      {historyIncomplete && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card,0.75rem)] border border-border bg-card px-4 py-3">
-          <p id={historyIncompleteId} className="m-0 text-sm text-foreground">
-            Cần tải hết lịch sử bộ tiêu chí trước khi soạn.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={onMoreRubrics}
-          >
-            Thêm lịch sử bộ tiêu chí
           </Button>
         </div>
       )}
@@ -345,12 +313,10 @@ export function RubricTab({
 
       <RubricHistoryDetails
         rubrics={rubrics}
-        rubricAfter={rubricAfter}
         jds={jds}
         sources={sources}
         disabled={disabled}
         onUseRubric={onUseRubric}
-        onMore={onMoreRubrics}
       />
 
       {jdSourceAvailable && currentJd !== null && (

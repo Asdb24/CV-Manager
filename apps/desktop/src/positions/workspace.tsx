@@ -9,6 +9,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { PositionApplications } from "../reports/position-applications";
 import { ScreeningEntry } from "../screening/entry";
+import { withoutRenamedKeys } from "./criterion-key";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
 import { canUseJdAsSource } from "./jd-source";
 import { QuickPositionDialog } from "./quick-create";
@@ -237,9 +238,32 @@ export function PositionWorkspace({
     />
   );
 
+  const approvedKeys = new Set(
+    ws.rubrics
+      .filter((rubric) => rubric.status === "approved")
+      .flatMap((rubric) => rubric.definition.criteria.map(({ key }) => key)),
+  );
   const handleDefinitionChange = (next: Definition) => {
-    ws.setDefinition(next);
-    if (!equalContent(ws.definition.criteria, next.criteria)) {
+    const before = ws.definition.criteria;
+    // Criteria reused within the same client keep the keys they are compared by.
+    const criteria =
+      ws.reused?.companyName === null
+        ? next.criteria
+        : withoutRenamedKeys(before, next.criteria, approvedKeys);
+    ws.setDefinition({ ...next, criteria });
+    const cleared = new Set(
+      before
+        .filter((_, index) => criteria[index]?.key === "")
+        .map(({ key }) => key),
+    );
+    if (
+      ws.report?.issues.some(
+        ({ criterion_key: key }) => key && cleared.has(key),
+      )
+    ) {
+      ws.setReport(null);
+    }
+    if (!equalContent(before, criteria)) {
       ws.setReviewed([]);
     }
   };
@@ -264,7 +288,6 @@ export function PositionWorkspace({
         restoreConflict={false}
         busy={ws.busy}
         loading={ws.loading}
-        reapplyBlocked={ws.rubricEditor && ws.rubricAfter !== null}
         onRefresh={ws.refresh}
         onReapply={ws.reapplyConflict}
       />
@@ -466,7 +489,8 @@ export function PositionWorkspace({
                 hasUnsaved={ws.jdDirty}
                 saveSerial={ws.jdSaveSerial}
                 openSerial={ws.jdOpenSerial}
-                onUseCurrentJd={ws.useJd}
+                onUseCurrentJd={ws.loadJd}
+                onClearJdDraft={ws.clearJdDraft}
                 onJdContentChange={ws.setJdContent}
                 onJdSourceChange={ws.setJdSource}
                 onReferenceDateChange={ws.setReferenceDate}
@@ -475,12 +499,8 @@ export function PositionWorkspace({
               <JdHistoryDetails
                 position={activePosition}
                 jds={ws.jds}
-                jdAfter={ws.jdAfter}
                 disabled={ws.disabled}
                 onUseJd={ws.useJd}
-                onMore={() => {
-                  void ws.more("jd");
-                }}
               />
             </>
           ) : null
@@ -489,15 +509,11 @@ export function PositionWorkspace({
           activePosition ? (
             <SourcesDetails
               sources={ws.sources}
-              sourceAfter={ws.sourceAfter}
               sourceDraft={ws.sourceDraft}
               sourceBase={ws.sourceBase}
               bounds={ws.bounds}
               disabled={ws.disabled}
               onUseSource={ws.useSource}
-              onMore={() => {
-                void ws.more("source");
-              }}
               onDraftChange={(patch) => {
                 ws.setSourceDraft((old) => ({ ...old, ...patch }));
               }}
@@ -520,7 +536,6 @@ export function PositionWorkspace({
               sources={ws.sources}
               sourceRetry={ws.sourceRetry}
               rubrics={ws.rubrics}
-              rubricAfter={ws.rubricAfter}
               bounds={ws.bounds}
               disabled={ws.disabled}
               conflict={ws.conflict}
@@ -544,9 +559,6 @@ export function PositionWorkspace({
               onToggleReviewed={handleToggleReviewed}
               onSaveRubric={ws.submitRubric}
               onUseRubric={ws.useRubric}
-              onMoreRubrics={() => {
-                void ws.more("rubric");
-              }}
               onSubmitJdSource={ws.submitJdSource}
             />
           ) : null

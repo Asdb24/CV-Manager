@@ -46,6 +46,7 @@ export function createQuickCreateTransport(
             { record: result.error },
             QUICK_CREATE_POSITION_ERROR,
           ),
+          result.response.status,
         );
       }
       return {
@@ -72,8 +73,8 @@ export function createQuickCreateTransport(
           QUICK_CREATE_JD_ERROR,
         );
         throw isQuickCreateStaleFailure(result.response.status, result.error)
-          ? new QuickCreateStaleError(message)
-          : new QuickCreateApiError(message);
+          ? new QuickCreateStaleError(message, result.response.status)
+          : new QuickCreateApiError(message, result.response.status);
       }
       return result.data;
     },
@@ -96,8 +97,8 @@ export function createQuickCreateTransport(
           QUICK_CREATE_SOURCE_ERROR,
         );
         throw isQuickCreateStaleFailure(result.response.status, result.error)
-          ? new QuickCreateStaleError(message)
-          : new QuickCreateApiError(message);
+          ? new QuickCreateStaleError(message, result.response.status)
+          : new QuickCreateApiError(message, result.response.status);
       }
       return result.data;
     },

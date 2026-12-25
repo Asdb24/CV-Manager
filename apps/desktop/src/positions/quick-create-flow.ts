@@ -1,5 +1,6 @@
 import { jdSourceOrDefault, sourceDraftFromJd } from "./jd-source";
 import {
+  QuickCreateApiError,
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
   type PermissionCollection,
@@ -257,6 +258,9 @@ export async function runQuickCreateFlow(
           error,
           QUICK_CREATE_POSITION_ERROR,
         ),
+        ...(error instanceof QuickCreateApiError && error.status !== undefined
+          ? { status: error.status }
+          : {}),
         checkpoint: next,
       };
     }
@@ -305,6 +309,9 @@ export async function runQuickCreateFlow(
         ok: false,
         step: "jd",
         message: readQuickCreateErrorMessage(error, QUICK_CREATE_JD_ERROR),
+        ...(error instanceof QuickCreateApiError && error.status !== undefined
+          ? { status: error.status }
+          : {}),
         ...(error instanceof QuickCreateStaleError ? { stale: true } : {}),
         checkpoint: next,
       };
@@ -354,6 +361,9 @@ export async function runQuickCreateFlow(
         ok: false,
         step: "source",
         message: readQuickCreateErrorMessage(error, QUICK_CREATE_SOURCE_ERROR),
+        ...(error instanceof QuickCreateApiError && error.status !== undefined
+          ? { status: error.status }
+          : {}),
         ...(error instanceof QuickCreateStaleError ? { stale: true } : {}),
         checkpoint: next,
       };

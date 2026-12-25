@@ -42,13 +42,9 @@ export function rubricProblems(
       if (duration.upper !== null) {
         const upper = decimalInput(duration.upper);
         if (!isExactDecimal(upper, maxChars)) return true;
-        const cmp = compareExact(lower, upper);
-        if (
-          cmp > 0 ||
-          (cmp === 0 && !(duration.lower_closed && duration.upper_closed))
-        ) {
-          return true;
-        }
+        if (compareExact(lower, upper) >= 0) return true;
+      } else if (duration.upper_closed) {
+        return true;
       }
       return false;
     });

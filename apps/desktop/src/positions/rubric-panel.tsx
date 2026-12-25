@@ -10,7 +10,6 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
 import { criterionName } from "./criterion-name";
-import { decimalInput } from "./exact-decimal";
 import { qualityErrors, qualityWarnings } from "./quality";
 import { RubricBar } from "./rubric-bar";
 import { RubricForm } from "./rubric-form";
@@ -53,17 +52,30 @@ export function rubricApprovalBlocker(
   jds: readonly JD[],
   sources: readonly JobSource[],
   canUseJdSource = false,
+  currentJdId: string | null = null,
 ): string | null {
   const cited = new Set(
     definition.criteria.flatMap((criterion) => criterion.source_ids),
   );
+  const selectedJd = jds.find((jd) => jd.id === definition.jd_id);
+  const hasCurrentJd = currentJdId !== null && currentJdId !== "";
+  const currentJd = hasCurrentJd
+    ? jds.find((jd) => jd.id === currentJdId)
+    : undefined;
+  const jdSteps =
+    selectedJd && selectedJd.status !== "approved"
+      ? [
+          `JD bản ${String(selectedJd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.`,
+        ]
+      : hasCurrentJd &&
+          definition.jd_id.trim() !== "" &&
+          definition.jd_id !== currentJdId
+        ? [
+            `Bộ tiêu chí đang gắn với ${selectedJd ? `JD bản ${String(selectedJd.version)}` : "JD cũ"}, không phải JD đang dùng${currentJd ? ` (bản ${String(currentJd.version)})` : ""}: bấm “${currentJd ? `Dùng JD bản ${String(currentJd.version)} đang dùng` : "Dùng JD đang dùng của vị trí"}” ở đầu biểu mẫu${currentJd?.status === "draft" ? " và duyệt JD ở thẻ Mô tả" : ""} trước khi duyệt.`,
+          ]
+        : [];
   const steps = [
-    ...jds
-      .filter((jd) => jd.id === definition.jd_id && jd.status !== "approved")
-      .map(
-        (jd) =>
-          `JD bản ${String(jd.version)} còn là bản nháp: duyệt JD ở thẻ Mô tả, hoặc mở “Nâng cao” và chọn JD “đã duyệt, hiện hành”.`,
-      ),
+    ...jdSteps,
     ...sources
       .filter((source) => cited.has(source.id) && source.status !== "approved")
       .map(
@@ -131,10 +143,7 @@ export function RubricEditorBlock({
     : null;
   const problems = rubricProblems(definition, bounds, cutoffs);
   const normalizedTotal = weightTotal(
-    definition.criteria.map((criterion) => ({
-      ...criterion,
-      weight: decimalInput(criterion.weight),
-    })),
+    definition.criteria,
     bounds.decimal_characters,
   );
   const draftBlocker = rubricApprovalBlocker(
@@ -142,6 +151,7 @@ export function RubricEditorBlock({
     jds,
     sources,
     canUseJdSource,
+    currentJdId,
   );
   const totalBlocker =
     normalizedTotal !== null && normalizedTotal !== "100"
@@ -154,7 +164,7 @@ export function RubricEditorBlock({
 
   const firstProblem = problems[0];
   const sendBlocker = conflict
-    ? "Dữ liệu đã thay đổi: chọn “Đọc bản mới” và “Áp dụng lại” ở đầu trang trước khi lưu hoặc duyệt."
+    ? "Dữ liệu đã thay đổi: chọn “Tải lại” và “Áp dụng lại” ở đầu trang trước khi lưu hoặc duyệt."
     : firstProblem
       ? problems.length > 1
         ? `${firstProblem.text} Còn ${String(problems.length - 1)} mục khác cần sửa.`

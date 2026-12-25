@@ -48,6 +48,10 @@ class HostNode {
   setAttribute(name, value) {
     this.attributes = { ...this.attributes, [name]: String(value) };
   }
+  /** The first host inside this one that `pred` accepts. */
+  find(pred) {
+    return collectHosts(this.children, pred)[0] ?? null;
+  }
   focus() {
     if (this.props?.disabled) return;
     this.focused = true;
@@ -1022,10 +1026,12 @@ export function mount(Component, initialProps = {}) {
     },
     waitFor(predicate, timeoutMs = 2000) {
       if (predicate()) return Promise.resolve();
+      // Made here so that its stack names the wait that was not met.
+      const failure = new Error(`waitFor timed out after ${timeoutMs}ms`);
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           waiters.delete(check);
-          reject(new Error(`waitFor timed out after ${timeoutMs}ms`));
+          reject(failure);
         }, timeoutMs);
         function check() {
           if (!predicate()) return;

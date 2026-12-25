@@ -13,7 +13,7 @@ import { decimalInput } from "./exact-decimal";
 import { jdSourceOrDefault } from "./jd-source";
 import {
   DEFAULT_ENGINE,
-  DEFAULT_POLICY,
+  authoredPolicy,
   initialCutoffs,
   policyCutoffs,
   type Cutoffs,
@@ -43,7 +43,7 @@ function prepareCopiedDefinition(
     next: {
       ...copy,
       jd_id: jdId || copy.jd_id,
-      policy: copy.policy ?? structuredClone(DEFAULT_POLICY),
+      policy: authoredPolicy(copy.policy),
       declared_engine: copy.declared_engine ?? { ...DEFAULT_ENGINE },
     },
     copiedFrom,
@@ -291,17 +291,21 @@ export function usePositionDraft({
     [setReport],
   );
 
+  const clearJdDraft = useCallback(() => {
+    setJdContent("");
+    setJdSource("");
+    setReferenceDate("");
+  }, []);
+
   const resetDrafts = useCallback(() => {
     setTitle("");
     clearRubricDraft();
     setSourceDraft(blankSource);
     setSourceBase(null);
-    setJdContent("");
-    setJdSource("");
-    setReferenceDate("");
+    clearJdDraft();
     setConflict(false);
     setRestoreConflict(false);
-  }, [clearRubricDraft]);
+  }, [clearJdDraft, clearRubricDraft]);
 
   const useJd = useCallback((jd: JD) => {
     setJdContent(jd.content);
@@ -392,6 +396,7 @@ export function usePositionDraft({
         nextReused: null,
         nextReport:
           rubric.definition.policy === null ||
+          rubric.definition.policy.precedence == null ||
           rubric.definition.declared_engine === null
             ? null
             : rubric.quality,
@@ -430,6 +435,7 @@ export function usePositionDraft({
         jdId: position.current_jd_id,
         sources,
         rubrics,
+        otherCompany: from.companyName !== null,
       });
       return replaceRubric({
         next,
@@ -480,6 +486,7 @@ export function usePositionDraft({
     dirty,
     dirtyRef,
     aiDraftRef,
+    clearJdDraft,
     clearRubricDraft,
     syncSavedRubric,
     resetDrafts,

@@ -35,6 +35,9 @@ test("desktop UI input limits match server contracts and shipped standalone conf
   const { REQUIREMENT_MAX } = loadTsxModule(
     "apps/desktop/src/positions/rubric-assistant.tsx",
   );
+  const { DEFAULT_RUBRIC_TEXT_CHARACTERS } = loadTsxModule(
+    "apps/desktop/src/positions/quick-create-validation.ts",
+  );
   const { DEFAULT_PASSWORD_LIMITS } = loadTsxModule(
     "apps/desktop/src/accounts/password-change.ts",
   );
@@ -81,6 +84,10 @@ test("desktop UI input limits match server contracts and shipped standalone conf
   assert.equal(
     REQUIREMENT_MAX,
     standalone.rubric_assistant.max_requirement_chars,
+  );
+  assert.equal(
+    DEFAULT_RUBRIC_TEXT_CHARACTERS,
+    standalone.resources.rubric_text_characters,
   );
   assert.equal(
     DEFAULT_PASSWORD_LIMITS.password_min_characters,

@@ -72,13 +72,11 @@ function DraftSummary({
   result,
   applied,
   disabled,
-  disabledDescribedBy,
   onApply,
 }: {
   result: RubricDraftResult;
   applied: boolean;
   disabled: boolean;
-  disabledDescribedBy?: string | undefined;
   onApply: () => void;
 }) {
   const errors = qualityErrors(result.quality.issues, result.definition);
@@ -144,12 +142,7 @@ function DraftSummary({
         </p>
       )}
       <div>
-        <Button
-          type="button"
-          disabled={disabled}
-          aria-describedby={disabledDescribedBy}
-          onClick={onApply}
-        >
+        <Button type="button" disabled={disabled} onClick={onApply}>
           {applied ? "Đưa lại vào biểu mẫu" : "Đưa vào biểu mẫu"}
         </Button>
       </div>
@@ -167,7 +160,6 @@ export function RubricAssistant({
   sources,
   defaultJdId,
   disabled,
-  disabledDescribedBy,
   onApply,
   onAvailabilityChange,
 }: {
@@ -178,7 +170,6 @@ export function RubricAssistant({
   sources: JobSource[];
   defaultJdId: string;
   disabled: boolean;
-  disabledDescribedBy?: string | undefined;
   onApply: (
     definition: Definition,
     result: RubricDraftResult,
@@ -620,7 +611,6 @@ export function RubricAssistant({
                       result={turn.state.result}
                       applied={turn.applied === true}
                       disabled={disabled}
-                      disabledDescribedBy={disabledDescribedBy}
                       onApply={() => {
                         if (turn.state?.result) {
                           applyTurn(index, turn.state.result);
@@ -659,7 +649,6 @@ export function RubricAssistant({
               disabled={
                 disabled || waiting || sending || !text.trim() || jdId === ""
               }
-              aria-describedby={disabledDescribedBy}
               onClick={() => {
                 void send();
               }}

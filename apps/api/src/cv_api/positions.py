@@ -193,6 +193,7 @@ class Positions:
             title_characters=r.position_title_characters,
             jd_content_characters=r.jd_content_characters,
             jd_source_characters=r.jd_source_characters,
+            rubric_text_characters=r.rubric_text_characters,
             page_size=r.position_page_size,
             max_page_size=r.position_max_page_size,
             search_characters=r.position_search_characters,

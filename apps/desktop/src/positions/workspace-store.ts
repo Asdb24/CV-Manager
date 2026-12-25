@@ -57,7 +57,8 @@ export class RequestFailure extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly quality?: Quality,
+    readonly quality?: Quality | undefined,
+    readonly code?: string | undefined,
   ) {
     super(message);
   }
@@ -97,6 +98,7 @@ export async function read<T>(
             ? error.message
             : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối.")),
     error?.quality ?? undefined,
+    typeof error?.code === "string" ? error.code : undefined,
   );
 }
 
@@ -134,7 +136,7 @@ export type Pending = {
   execute: () => Promise<TransportResult>;
   completion: Promise<Completion> | null;
   active: boolean;
-  kind: "write" | "restore" | "rubric";
+  kind: "write" | "rename" | "restore" | "rubric";
   attachSource?: boolean | undefined;
 };
 

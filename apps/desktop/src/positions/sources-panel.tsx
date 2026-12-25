@@ -14,24 +14,20 @@ export const SOURCES_FOLD_PLACE = `mục “${SOURCES_FOLD_LABEL}” ở tab Ti�
 
 export function SourcesDetails({
   sources,
-  sourceAfter,
   sourceDraft,
   sourceBase,
   bounds,
   disabled,
   onUseSource,
-  onMore,
   onDraftChange,
   onSave,
 }: {
   sources: JobSource[];
-  sourceAfter: number | null;
   sourceDraft: SourceDraft;
   sourceBase: string | null;
   bounds: Bounds | null;
   disabled: boolean;
   onUseSource: (source: JobSource) => void;
-  onMore: () => void;
   onDraftChange: (patch: Partial<SourceDraft>) => void;
   onSave: (status: "draft" | "approved") => void;
 }) {
@@ -128,14 +124,6 @@ export function SourcesDetails({
               </div>
             </article>
           ))}
-        </div>
-      )}
-
-      {sourceAfter !== null && (
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={onMore}>
-            Thêm lịch sử nguồn
-          </Button>
         </div>
       )}
 

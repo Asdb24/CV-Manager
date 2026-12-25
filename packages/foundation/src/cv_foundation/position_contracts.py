@@ -159,6 +159,7 @@ class PositionConstraints(ClosedModel):
     title_characters: int
     jd_content_characters: int
     jd_source_characters: int
+    rubric_text_characters: int
     page_size: int
     max_page_size: int
     search_characters: int

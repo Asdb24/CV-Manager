@@ -96,6 +96,7 @@ const {
 } = await import("../apps/desktop/src/positions/quick-create-handoff.ts");
 
 const {
+  DEFAULT_RUBRIC_TEXT_CHARACTERS,
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
   QUICK_CREATE_SOURCE_ERROR,
@@ -104,6 +105,9 @@ const {
   prepareStepIdempotencyKey,
   validateQuickCreateInput,
 } = await import("../apps/desktop/src/positions/quick-create-validation.ts");
+
+const { quickCreateOutcomeToCreated } =
+  await import("../apps/desktop/src/positions/quick-create-focus.ts");
 
 const { companyListAnnouncement } =
   await import("../apps/desktop/src/positions/quick-create-types.ts");
@@ -3488,4 +3492,174 @@ test("pending step-4 source retries stay scoped to session/authority/position an
   assert.equal(pendingSourceRetry(session, "comp-1", "pos-1"), null);
   acceptIdentity(session);
   assert.equal(pendingSourceRetry(session, "comp-1", "pos-1"), null);
+});
+
+test("vitri-8: jdUsageRight length and hidden control chars are rejected before step 1, and step-4 422 keeps the dialog open", async () => {
+  const permissions = ["position.read", "position.write"];
+  const emptyCheckpoint = createQuickCreateCheckpoint(makeKeyGenerator("v8c"));
+  const tooLong = "a".repeat(DEFAULT_RUBRIC_TEXT_CHARACTERS + 1);
+  const hiddenChar = "Chỉ dùng nội bộ\u200b";
+
+  for (const jdUsageRight of [tooLong, hiddenChar]) {
+    const issue = validateQuickCreateInput(
+      baseInput({ jdUsageRight }),
+      emptyCheckpoint,
+      permissions,
+    );
+    assert.ok(issue);
+    assert.equal(issue.step, "source");
+    assert.equal(issue.field, "jdUsageRight");
+
+    let calls = 0;
+    const transport = {
+      async createCompany() {
+        calls += 1;
+        return { id: "c", name: "n" };
+      },
+      async createPosition() {
+        calls += 1;
+        return { id: "p", revision: 1 };
+      },
+      async createJd() {
+        calls += 1;
+        return {
+          jd: { id: "j", version: 1, source: null },
+          position: { revision: 2 },
+        };
+      },
+      async createSource() {
+        calls += 1;
+        return { source: { id: "s" }, position_revision: 3 };
+      },
+    };
+
+    const outcome = await runQuickCreateFlow(
+      baseInput({ jdUsageRight }),
+      createQuickCreateCheckpoint(makeKeyGenerator("v8")),
+      transport,
+      permissions,
+    );
+    assert.equal(outcome.ok, false);
+    assert.equal(outcome.step, "source");
+    assert.equal(outcome.field, "jdUsageRight");
+    assert.equal(calls, 0, "validation failure must happen before step 1");
+  }
+
+  // Tabs and newlines remain allowed; server-configured jdUsageRightMaxLength is honored.
+  assert.equal(
+    validateQuickCreateInput(
+      baseInput({ jdUsageRight: "Dòng 1\n\tDòng 2" }),
+      emptyCheckpoint,
+      permissions,
+    ),
+    null,
+  );
+  const customLimitIssue = validateQuickCreateInput(
+    baseInput({ jdUsageRight: "a".repeat(21) }),
+    emptyCheckpoint,
+    permissions,
+    { jdUsageRightMaxLength: 20 },
+  );
+  assert.equal(customLimitIssue?.step, "source");
+  assert.equal(customLimitIssue?.field, "jdUsageRight");
+
+  // QuickPositionFormContent applies maxLength to the jdUsageRight input.
+  const defaultHtml = renderWithUi(
+    React.createElement(QuickPositionFormContent, baseFormProps()),
+  );
+  const defaultUsageInput = extractElementsByTag(defaultHtml, "input").find(
+    (el) => el.attrs.id?.endsWith("-jd-usage-right"),
+  );
+  assert.ok(defaultUsageInput);
+  assert.equal(
+    defaultUsageInput.attrs.maxLength,
+    String(DEFAULT_RUBRIC_TEXT_CHARACTERS),
+  );
+  const customHtml = renderWithUi(
+    React.createElement(
+      QuickPositionFormContent,
+      baseFormProps({ constraints: { jdUsageRightMaxLength: 321 } }),
+    ),
+  );
+  const customUsageInput = extractElementsByTag(customHtml, "input").find(
+    (el) => el.attrs.id?.endsWith("-jd-usage-right"),
+  );
+  assert.equal(customUsageInput?.attrs.maxLength, "321");
+
+  // Step-4 422 keeps the dialog open (returns null), whereas transient 503 hands off with sourceFailure.
+  const step4Checkpoint = {
+    ...createQuickCreateCheckpoint(makeKeyGenerator("s4")),
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    positionId: "pos-1",
+    positionRevision: 2,
+    jdId: "jd-1",
+    jdVersion: 1,
+    jdSource: "Nội bộ",
+    jdSaved: true,
+  };
+  const step4Validation = await runQuickCreateFlow(
+    baseInput(),
+    step4Checkpoint,
+    {
+      async createCompany() {
+        throw new Error("unexpected");
+      },
+      async createPosition() {
+        throw new Error("unexpected");
+      },
+      async createJd() {
+        throw new Error("unexpected");
+      },
+      async createSource() {
+        throw new QuickCreateApiError("Quyền sử dụng JD không hợp lệ.", 422);
+      },
+    },
+    permissions,
+  );
+  assert.equal(step4Validation.ok, false);
+  assert.equal(step4Validation.step, "source");
+  assert.equal(step4Validation.status, 422);
+  assert.equal(
+    quickCreateOutcomeToCreated(
+      step4Validation,
+      baseInput(),
+      "Công ty Mẫu Alpha",
+    ),
+    null,
+    "step-4 HTTP 422 must keep dialog open instead of closing into immutable sourceRetry",
+  );
+
+  const step4Transient = await runQuickCreateFlow(
+    baseInput(),
+    step4Checkpoint,
+    {
+      async createCompany() {
+        throw new Error("unexpected");
+      },
+      async createPosition() {
+        throw new Error("unexpected");
+      },
+      async createJd() {
+        throw new Error("unexpected");
+      },
+      async createSource() {
+        throw new QuickCreateApiError("Máy chủ tạm bận.", 503);
+      },
+    },
+    permissions,
+  );
+  assert.equal(step4Transient.ok, false);
+  assert.equal(step4Transient.step, "source");
+  assert.equal(step4Transient.status, 503);
+  const handedOff = quickCreateOutcomeToCreated(
+    step4Transient,
+    baseInput(),
+    "Công ty Mẫu Alpha",
+  );
+  assert.ok(handedOff);
+  assert.equal(handedOff.positionId, "pos-1");
+  assert.equal(handedOff.sourceSaved, false);
+  assert.ok(handedOff.sourceFailure);
+  assert.equal(handedOff.sourceFailure.message, "Máy chủ tạm bận.");
 });

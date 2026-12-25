@@ -32,6 +32,20 @@ import {
   type TransportResult,
 } from "./workspace-store";
 
+const EDIT_CONFLICT_CODES = new Set([
+  "POSITION_REVISION_CONFLICT",
+  "JD_LINEAGE_CONFLICT",
+  "RUBRIC_LINEAGE_CONFLICT",
+]);
+
+function isEditConflict(error: RequestFailure): boolean {
+  return (
+    error.status === 409 &&
+    error.code !== undefined &&
+    EDIT_CONFLICT_CODES.has(error.code)
+  );
+}
+
 function commandSuccessText(saved: CommandResult): string {
   if (saved.restore && saved.position) {
     return describeRestore(saved.restore, saved.position.archived_at !== null);
@@ -62,9 +76,11 @@ export function usePositionCommandRunner({
   writeAllowedRef,
   restoredRef,
   onPositionSaved,
+  onRenameSaved,
   onJdSaved,
   onSourceSaved,
   onAttachSource,
+  onAttachSourceInvalid,
   onRubricSaved,
   onFocusRubricChecks,
   onClearCommandUi,
@@ -91,9 +107,11 @@ export function usePositionCommandRunner({
   writeAllowedRef: RefObject<boolean>;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
+  onRenameSaved?: (() => void) | undefined;
   onJdSaved?: (() => void) | undefined;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
   onAttachSource?: ((sourceId: string) => void) | undefined;
+  onAttachSourceInvalid?: (() => void) | undefined;
   onRubricSaved: (rubric: Rubric) => void;
   onFocusRubricChecks?: (() => void) | undefined;
   onClearCommandUi: () => void;
@@ -146,6 +164,10 @@ export function usePositionCommandRunner({
         const patch = {
           position: savedPosition,
           conflict: false,
+          ...(command.kind === "rename" ? { title: "" } : {}),
+          ...(saved.jd
+            ? { jdContent: "", jdSource: "", referenceDate: "" }
+            : {}),
           ...(saved.source && !command.attachSource
             ? {
                 sourceBase: saved.source.id,
@@ -194,6 +216,9 @@ export function usePositionCommandRunner({
           store.set(scopeKey, { ...snapshot, ...patch });
         }
         onPositionSaved(patch.position);
+        if (command.kind === "rename") {
+          onRenameSaved?.();
+        }
         if (saved.jd) {
           onJdSaved?.();
         }
@@ -237,14 +262,22 @@ export function usePositionCommandRunner({
           command.kind === "rubric" ? { kind: "error", text: errorText } : null,
         );
         if (error instanceof RequestFailure) {
+          if (command.attachSource && error.status === 422) {
+            onAttachSourceInvalid?.();
+          }
           if (error.quality != null) {
             onSetReport(error.quality);
             onFocusRubricChecks?.();
           }
-          onSetConflict(error.status === 409);
+          const editConflict = isEditConflict(error);
+          onSetConflict(editConflict);
           if (command.kind === "restore" && error.status === 409) {
-            onRestoreConflict();
-            onRefresh();
+            if (editConflict) {
+              onRestoreConflict();
+              onRefresh();
+            } else if (error.code === "POSITION_NOT_ARCHIVED") {
+              onRefresh();
+            }
           }
         }
       }
@@ -258,6 +291,7 @@ export function usePositionCommandRunner({
       onJdSaved,
       onPositionSaved,
       onRefresh,
+      onRenameSaved,
       onRestoreConflict,
       onRubricSaved,
       onSetConflict,
@@ -268,6 +302,7 @@ export function usePositionCommandRunner({
       onSetRubricResult,
       onSetSuccess,
       onAttachSource,
+      onAttachSourceInvalid,
       onSourceSaved,
       restoredRef,
       scopeKey,

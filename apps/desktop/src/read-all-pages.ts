@@ -20,8 +20,8 @@ export function pageMaxLimit(
 
 /**
  * Reads every page of a cursor-paginated endpoint until the cursor ends or repeats,
- * deduplicating items by `id`, checking `signal` between pages, and forwarding the
- * server's `maxPageSize` (when reported on the first page) as `limit` on later pages.
+ * deduplicating items by `id`, checking `signal` between pages. Each page asks for
+ * `limit`, or else for the largest page the first answer allows.
  */
 export async function readAllPages<
   T extends { readonly id: string },
@@ -33,17 +33,18 @@ export async function readAllPages<
     signal: AbortSignal,
   ) => Promise<CursorPageResult<T, C>>,
   signal: AbortSignal,
+  limit?: number,
 ): Promise<T[]> {
   const seenIds = new Set<string>();
   const seenCursors = new Set<C>();
   const items: T[] = [];
   let after: C | null = null;
-  let limit: number | undefined;
+  let pageSize = limit;
   for (;;) {
     signal.throwIfAborted();
-    const page = await read(after, limit, signal);
+    const page = await read(after, pageSize, signal);
     signal.throwIfAborted();
-    limit ??= page.maxPageSize;
+    pageSize ??= page.maxPageSize;
     for (const item of page.items) {
       if (seenIds.has(item.id)) continue;
       seenIds.add(item.id);

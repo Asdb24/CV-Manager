@@ -13,6 +13,7 @@ import {
   type RubricWrite,
   type SourceWrite,
 } from "@cv/api-client/position";
+import { readAllPages } from "../read-all-pages";
 import { withCriterionKeys } from "./criterion-key";
 import { decimalInput } from "./exact-decimal";
 import { jdSourceOrDefault } from "./jd-source";
@@ -26,11 +27,8 @@ import {
 export interface PositionDetailBundle {
   position: Position;
   jds: JD[];
-  jdAfter: number | null;
   sources: JobSource[];
-  sourceAfter: number | null;
   rubrics: Rubric[];
-  rubricAfter: number | null;
   bounds: Bounds;
 }
 
@@ -56,154 +54,84 @@ export async function fetchPositionPage(
   return { ...list, items: list.items.map(positionRecord) };
 }
 
+/** The position with every version of its JD, sources and rubric. */
 export async function fetchPositionDetailBundle(
   session: MemorySessionState,
   companyId: string,
   positionId: string,
+  pageSize: number,
+  signal: AbortSignal,
 ): Promise<PositionDetailBundle> {
   const client = session.client();
   const path = { company_id: companyId, position_id: positionId };
-  const [p, history, sourcePage, rubricPage] = await Promise.all([
+  const request = (after: number | null, limit: number | undefined) => ({
+    signal,
+    params: {
+      path,
+      query: {
+        ...(after === null ? {} : { after_version: after }),
+        ...(limit === undefined ? {} : { limit }),
+      },
+    },
+  });
+  const rubricPage = (after: number | null, limit: number | undefined) =>
+    read(
+      client.GET(
+        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
+        request(after, limit),
+      ),
+    );
+  // The first page also carries the bounds every rubric is written within.
+  const firstRubrics = rubricPage(null, pageSize);
+  const [p, jds, sources, { bounds }, rubrics] = await Promise.all([
     read(
       client.GET("/staff/v1/companies/{company_id}/positions/{position_id}", {
+        signal,
         params: { path },
       }),
     ),
-    read(
-      client.GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
-        { params: { path } },
-      ),
+    readAllPages<JD, number>(
+      async (after, limit) => {
+        const page = await read(
+          client.GET(
+            "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
+            request(after, limit),
+          ),
+        );
+        return { items: page.items, next: page.next_after_version };
+      },
+      signal,
+      pageSize,
     ),
-    read(
-      client.GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/job-source-versions",
-        { params: { path } },
-      ),
+    readAllPages<JobSource, number>(
+      async (after, limit) => {
+        const page = await read(
+          client.GET(
+            "/staff/v1/companies/{company_id}/positions/{position_id}/job-source-versions",
+            request(after, limit),
+          ),
+        );
+        return { items: page.items, next: page.next_after_version };
+      },
+      signal,
+      pageSize,
     ),
-    read(
-      client.GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
-        { params: { path } },
-      ),
+    firstRubrics,
+    readAllPages<Rubric, number>(
+      async (after, limit) => {
+        const page = await (after === null
+          ? firstRubrics
+          : rubricPage(after, limit));
+        return {
+          items: page.items.map(rubricRecord),
+          next: page.next_after_version,
+        };
+      },
+      signal,
+      pageSize,
     ),
   ]);
-  return {
-    position: positionRecord(p),
-    jds: history.items,
-    jdAfter: history.next_after_version,
-    sources: sourcePage.items,
-    sourceAfter: sourcePage.next_after_version,
-    rubrics: rubricPage.items.map(rubricRecord),
-    rubricAfter: rubricPage.next_after_version,
-    bounds: rubricPage.bounds,
-  };
-}
-
-export function fetchMoreJdHistory(
-  session: MemorySessionState,
-  companyId: string,
-  positionId: string,
-  afterVersion: number | null,
-) {
-  return read(
-    session
-      .client()
-      .GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/jd-versions",
-        {
-          params: {
-            path: { company_id: companyId, position_id: positionId },
-            query: { after_version: afterVersion },
-          },
-        },
-      ),
-  );
-}
-
-export function fetchMoreSourceHistory(
-  session: MemorySessionState,
-  companyId: string,
-  positionId: string,
-  afterVersion: number | null,
-) {
-  return read(
-    session
-      .client()
-      .GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/job-source-versions",
-        {
-          params: {
-            path: { company_id: companyId, position_id: positionId },
-            query: { after_version: afterVersion },
-          },
-        },
-      ),
-  );
-}
-
-export async function fetchMoreRubricHistory(
-  session: MemorySessionState,
-  companyId: string,
-  positionId: string,
-  afterVersion: number | null,
-) {
-  const result = await read(
-    session
-      .client()
-      .GET(
-        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
-        {
-          params: {
-            path: { company_id: companyId, position_id: positionId },
-            query: { after_version: afterVersion },
-          },
-        },
-      ),
-  );
-  return {
-    items: result.items.map(rubricRecord),
-    next_after_version: result.next_after_version,
-  };
-}
-
-export type PositionHistoryPageResult =
-  | { kind: "jd"; items: JD[]; next: number | null }
-  | { kind: "source"; items: JobSource[]; next: number | null }
-  | { kind: "rubric"; items: Rubric[]; next: number | null };
-
-export async function fetchMorePositionHistory(
-  session: MemorySessionState,
-  companyId: string,
-  positionId: string,
-  kind: "jd" | "source" | "rubric",
-  after: { jd: number | null; source: number | null; rubric: number | null },
-): Promise<PositionHistoryPageResult> {
-  if (kind === "jd") {
-    const res = await fetchMoreJdHistory(
-      session,
-      companyId,
-      positionId,
-      after.jd,
-    );
-    return { kind, items: res.items, next: res.next_after_version };
-  }
-  if (kind === "source") {
-    const res = await fetchMoreSourceHistory(
-      session,
-      companyId,
-      positionId,
-      after.source,
-    );
-    return { kind, items: res.items, next: res.next_after_version };
-  }
-  const res = await fetchMoreRubricHistory(
-    session,
-    companyId,
-    positionId,
-    after.rubric,
-  );
-  return { kind, items: res.items, next: res.next_after_version };
+  return { position: positionRecord(p), jds, sources, rubrics, bounds };
 }
 
 export async function fetchRubric(
@@ -499,6 +427,7 @@ export function buildPositionSubmitActions({
       if (!position) return;
       void send(
         renamePositionCommand(session, companyId, position, draft.title),
+        "rename",
       );
     },
     submitArchive: () => {

@@ -4468,6 +4468,8 @@ export interface components {
             max_page_size: number;
             /** Page Size */
             page_size: number;
+            /** Rubric Text Characters */
+            rubric_text_characters: number;
             /** Search Characters */
             search_characters: number;
             /** Title Characters */

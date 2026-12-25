@@ -52,6 +52,15 @@ export function bandedPolicy(
 
 export const DEFAULT_POLICY: Policy = bandedPolicy(DEFAULT_CUTOFFS, "xem_xet");
 
+/** Clones a policy for authoring a new rubric version, ensuring precedence is declared. */
+export function authoredPolicy(policy: Policy | null): Policy {
+  if (policy === null) return structuredClone(DEFAULT_POLICY);
+  return {
+    ...structuredClone(policy),
+    precedence: policy.precedence ?? PRECEDENCE,
+  };
+}
+
 export const DEFAULT_ENGINE: DeclaredEngine = {
   profile_reference: "Nhân viên chấm; AI chỉ đề xuất, chưa kiểm định",
   rating_contract: "ordinal-1-5-unknown-v1",
