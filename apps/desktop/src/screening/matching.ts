@@ -649,8 +649,8 @@ export function shownRows<T extends Readonly<{ needsStaff: boolean }>>(
 }
 
 /** Next page limit for a group using `shownRows`, ensuring "Hiện thêm" always reveals hidden rows. */
-export function nextShownLimit<T extends Readonly<{ needsStaff: boolean }>>(
-  items: readonly T[],
+export function nextShownLimit(
+  items: readonly Readonly<{ needsStaff: boolean }>[],
   limit: number,
 ): number {
   const next = limit + GROUP_PAGE_SIZE;

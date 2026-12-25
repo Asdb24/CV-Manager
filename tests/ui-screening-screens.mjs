@@ -3948,7 +3948,7 @@ test("IntakeDialog Dừng đọc cancels a large selection mid-way, keeps edited
   ]);
   const previewed = [];
   const thirdArrived = deferred();
-  let startedRunId = null;
+  const started = deferred();
 
   session.client = () => ({
     GET: async (apiPath) => {
@@ -4021,9 +4021,7 @@ test("IntakeDialog Dừng đọc cancels a large selection mid-way, keeps edited
     progressIntervalMs: 5000,
     syntheticAttestation: false,
     onClose: noop,
-    onStarted: (runId) => {
-      startedRunId = runId;
-    },
+    onStarted: started.resolve,
   });
   try {
     await view.waitFor(
@@ -4141,7 +4139,7 @@ test("IntakeDialog Dừng đọc cancels a large selection mid-way, keeps edited
     assert.ok(startBtn);
     assert.equal(startBtn.props.disabled, false);
     form.props.onSubmit({ preventDefault() {} });
-    await view.waitFor(() => startedRunId === "run-after-stop");
+    assert.equal(await started.promise, "run-after-stop");
   } finally {
     harnessIntakeFor(session, "run-after-stop")?.stop();
     view.unmount();
