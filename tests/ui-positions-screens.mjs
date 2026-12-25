@@ -6972,6 +6972,7 @@ test("Lỗi 13: approved JD with no source keeps Nâng cao sources fold closed, 
   const approvedJd = {
     ...SAMPLE_JD,
     id: "jd-l13",
+    position_id: "pos-l13",
     version: 1,
     status: "approved",
   };
@@ -7156,7 +7157,7 @@ test("Lỗi 13: approved JD with no source keeps Nâng cao sources fold closed, 
             "Bấm “Dùng JD đã duyệt làm nguồn” ở cuối thẻ này trước khi duyệt.",
           ),
     );
-    assert.equal(approveBtn().props.disabled, false);
+    await view.waitFor(() => approveBtn().props.disabled === false);
   } finally {
     globalThis.window.setTimeout = origSetTimeout;
     view.unmount();

@@ -617,7 +617,10 @@ test("CompanyPositions passes constraints to QuickCreateLauncher, refreshes afte
           },
         });
         createdPositions.push(pos);
-        return { response: { ok: true, status: 201 }, data: pos };
+        return {
+          response: { ok: true, status: 201 },
+          data: { position: pos },
+        };
       }
       if (apiPath.endsWith("/jd-versions")) {
         if (failJd) {
@@ -634,7 +637,7 @@ test("CompanyPositions passes constraints to QuickCreateLauncher, refreshes afte
           },
         };
       }
-      if (apiPath.endsWith("/sources")) {
+      if (apiPath.endsWith("/job-source-versions")) {
         return {
           response: { ok: true, status: 201 },
           data: { source: { id: "src-new" }, position_revision: 3 },

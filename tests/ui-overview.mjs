@@ -778,16 +778,14 @@ test("OverviewDesk launcher surfaces pending background run, late success handof
     );
 
     resolveRun({
-      ok: true,
-      created: {
-        companyId: "comp-1",
-        positionId: "pos-bg-1",
-        positionRevision: 1,
-        title: "Kỹ sư nền",
-        hasJd: true,
-        sourceSaved: true,
-        sourceFailure: null,
-      },
+      companyId: "comp-1",
+      companyName: "Công ty mẫu",
+      positionId: "pos-bg-1",
+      jdId: "jd-bg-1",
+      sourceId: "src-bg-1",
+      hasJd: true,
+      sourceSaved: true,
+      sourceFailure: null,
     });
     await view.waitFor(
       () =>

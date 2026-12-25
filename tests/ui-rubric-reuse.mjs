@@ -1770,6 +1770,7 @@ test("Lỗi 19: dialog names the selected company even when off page one and kee
     id: "pos-b",
     company_id: "comp-b",
     title: "Kế toán (mẫu)",
+    readiness: { ...openPos.readiness, rubric_id: "rub-b" },
   });
   const rubB = makeRubric({
     id: "rub-b",
@@ -1962,6 +1963,7 @@ test("Lỗi 21: one persistent sr-only role=status updates from empty to loading
     id: "pos-other",
     company_id: "comp-1",
     title: "Chuyên viên QA",
+    readiness: { ...openPos.readiness, rubric_id: "rub-other" },
   });
   const rubOther = makeRubric({
     id: "rub-other",
