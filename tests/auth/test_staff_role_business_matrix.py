@@ -756,8 +756,10 @@ def test_role_expired_consent_redacts_all_surfaces(matrix_workspace: AuthWorkspa
     assert not shell["eligibility"]["can_edit"] and not shell["eligibility"]["can_restore"]
     page = w.client.get(PREFIX, headers=headers(f.recruiter))
     assert page.status_code == 200 and page.json()["items"] == [shell]
-    search = w.client.get(PREFIX, headers=headers(f.recruiter), params={"q": f.body["email"]})
-    assert search.status_code == 200 and search.json()["items"] == []
+    # The whole email finds the masked row, so that its consent can be renewed; a part does not.
+    for term, found in ((f.body["email"], [shell]), (f.body["email"][:-1], [])):
+        search = w.client.get(PREFIX, headers=headers(f.recruiter), params={"q": term})
+        assert search.status_code == 200 and search.json()["items"] == found
     for suffix in ("/history", "/duplicates"):
         assert w.client.get(path + suffix, headers=headers(f.recruiter)).status_code == 403
     restore = w.client.post(
