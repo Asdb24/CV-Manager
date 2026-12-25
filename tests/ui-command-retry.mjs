@@ -29,12 +29,20 @@ const { CandidateRequestError } = loadTsxModule(
 const { candidateCommands } = loadTsxModule(
   "apps/desktop/src/candidates/commands.ts",
 );
-const { PdfUploads } = loadTsxModule("apps/desktop/src/documents/uploads.tsx");
+const { PdfUploads, usePdfUploads } = loadTsxModule(
+  "apps/desktop/src/documents/uploads.tsx",
+);
 const { RescoreAction } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
 const { IntakeDialog } = loadTsxModule(
   "apps/desktop/src/screening/intake-dialog.tsx",
+);
+const { intakePorts, previewDraftRow } = loadTsxModule(
+  "apps/desktop/src/screening/client.ts",
+);
+const { IntakeError } = loadTsxModule(
+  "apps/desktop/src/screening/orchestrator.ts",
 );
 const { ScreeningBoardPage } = loadTsxModule(
   "apps/desktop/src/screening/board.tsx",
@@ -2633,6 +2641,354 @@ test("D5: an uncertain stage move started in StageControl resumes in Application
         applicationCommands.purge(session);
         stageView.unmount();
         wsView?.unmount();
+        session.clear();
+      }
+    },
+  );
+});
+
+test("UploadQueue rotates expired reservation key once on 409 STORAGE_UNAVAILABLE, reuses saved PDF, and avoids looping", async () => {
+  const bytes = new TextEncoder().encode("%PDF-1.4\n%upload-retry\n");
+  const hashBuf = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hashBuf), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const makePdfRecord = (id) => ({
+    id,
+    document_id: id,
+    revision: 1,
+    state: "finalized",
+    byte_count: bytes.byteLength,
+    content_digest: digest,
+    integrity_verified_at: "2026-12-20T09:00:00Z",
+    security_state: "not_required",
+    parser_state: "pending",
+    removed_at: null,
+    invalidated_at: null,
+    file_name: "retry.pdf",
+    page_count: 1,
+    version_number: 1,
+  });
+
+  async function runScenario(mode) {
+    const uploadKeys = [];
+    let putCalls = 0;
+    await withHttpServer(
+      async (req, res) => {
+        res.setHeader("Content-Type", "application/json");
+        if (req.method === "POST" && req.url.includes("/pdfs/uploads")) {
+          const key = req.headers["idempotency-key"];
+          await readJson(req);
+          uploadKeys.push(key);
+          if (uploadKeys.length === 1) {
+            res.end("{}");
+            return;
+          }
+          if (mode === "loop" || key === uploadKeys[0]) {
+            res.statusCode = 409;
+            res.end(
+              JSON.stringify({
+                code: "STORAGE_UNAVAILABLE",
+                message: "Đặt chỗ tải lên đã hết hạn.",
+              }),
+            );
+            return;
+          }
+          res.end("{}");
+          return;
+        }
+        if (req.method === "PUT" && req.url.includes("/bytes")) {
+          for await (const _chunk of req) {
+            // Drain upload bytes before answering.
+          }
+          putCalls += 1;
+          if (putCalls === 1) {
+            res.statusCode = 503;
+            res.end(
+              JSON.stringify({
+                code: "PDF_UPLOAD_INTERRUPTED",
+                message: "Gián đoạn khi gửi tệp.",
+              }),
+            );
+            return;
+          }
+          res.end(JSON.stringify(makePdfRecord("doc-rotated")));
+          return;
+        }
+        if (req.method === "GET" && req.url.includes("/progress")) {
+          res.end(JSON.stringify({ received_bytes: 0 }));
+          return;
+        }
+        if (req.method === "GET" && req.url.includes("/pdfs?")) {
+          res.end(
+            JSON.stringify({
+              items: mode === "reuse" ? [makePdfRecord("doc-saved")] : [],
+              next_after: null,
+            }),
+          );
+          return;
+        }
+        if (req.method === "GET" && req.url === "/staff/v1/candidates/cand-1") {
+          res.end(
+            JSON.stringify({
+              id: "cand-1",
+              revision: 1,
+              scope_id: "scope-1",
+            }),
+          );
+          return;
+        }
+        if (req.method === "POST" && req.url.includes("/extraction")) {
+          res.end(JSON.stringify({ state: "complete" }));
+          return;
+        }
+        res.statusCode = 404;
+        res.end("{}");
+      },
+      async (origin) => {
+        const { session } = makeSession(origin);
+        let queueRef = null;
+        function Probe() {
+          queueRef = usePdfUploads();
+          const items = HarnessReact.useSyncExternalStore(
+            queueRef.subscribe,
+            queueRef.snapshot,
+            queueRef.snapshot,
+          );
+          return h("div", null, items.map((item) => item.phase).join(","));
+        }
+        const view = mount(
+          () => h(PdfUploads, { session, progressIntervalMs: 5000 }, h(Probe)),
+          {},
+        );
+        try {
+          const pdf = new File([bytes], "retry.pdf", {
+            type: "application/pdf",
+          });
+          queueRef.add({ candidate_id: "cand-1", revision: 1 }, [pdf], 1e6, 5);
+          await view.waitFor(
+            () => queueRef.snapshot()[0]?.phase === "failed",
+            5000,
+          );
+          const id = queueRef.snapshot()[0].id;
+          queueRef.retry(id);
+          await view.flush();
+          if (mode === "loop") {
+            await view.waitFor(
+              () =>
+                uploadKeys.length === 3 &&
+                queueRef.snapshot()[0]?.phase === "failed",
+              5000,
+            );
+          } else {
+            await view.waitFor(
+              () => queueRef.snapshot()[0]?.phase === "complete",
+              5000,
+            );
+          }
+          if (mode === "rotate") {
+            assert.equal(uploadKeys.length, 3);
+            assert.equal(uploadKeys[0], uploadKeys[1]);
+            assert.notEqual(uploadKeys[2], uploadKeys[1]);
+            assert.equal(putCalls, 2);
+          } else if (mode === "loop") {
+            assert.equal(uploadKeys.length, 3);
+            assert.notEqual(uploadKeys[2], uploadKeys[1]);
+            assert.equal(putCalls, 1);
+          } else if (mode === "reuse") {
+            assert.equal(uploadKeys.length, 2);
+            assert.equal(putCalls, 1);
+            assert.equal(queueRef.snapshot()[0]?.record?.id, "doc-saved");
+          }
+        } finally {
+          view.unmount();
+          session.clear();
+        }
+      },
+    );
+  }
+
+  await runScenario("rotate");
+  await runScenario("loop");
+  await runScenario("reuse");
+});
+
+test("unreadable local PDFs fail with INTAKE_FILE_UNREADABLE and uploadPdf reads bytes once matching byte_count", async () => {
+  // 1. Unreadable file blocks previewDraftRow, rejects intakePorts with INTAKE_FILE_UNREADABLE, and drops Retry in UploadQueue.
+  const unreadable = new File(["%PDF-1.4"], "gone.pdf", {
+    type: "application/pdf",
+  });
+  unreadable.arrayBuffer = async () => {
+    throw new DOMException("Not readable", "NotReadableError");
+  };
+
+  let previewCalls = 0;
+  const { session: offlineSession } = makeSession("http://127.0.0.1:1");
+  offlineSession.client = () => ({
+    POST: async (apiPath) => {
+      if (apiPath === "/staff/v1/intake/preview") previewCalls += 1;
+      return { response: { ok: true, status: 200 }, data: {} };
+    },
+  });
+  const drafted = await previewDraftRow(
+    offlineSession,
+    unreadable,
+    10_000_000,
+    new AbortController().signal,
+  );
+  assert.ok(drafted);
+  assert.ok(drafted.blocked !== null);
+  assert.ok(drafted.blocked.includes("Không đọc được tệp trên máy"));
+  assert.equal(previewCalls, 0);
+
+  const ports = intakePorts(offlineSession, {
+    runId: "run-unreadable",
+    positionId: "pos-1",
+    candidate: {
+      source_kind: "staff_entry",
+      source_description: "Nạp thử.",
+      source_policy_id: "pol-source",
+      consent_policy_id: "pol-consent",
+      retention_policy_id: "pol-retention",
+      erasure_policy_id: "pol-erasure",
+      resource_policy_id: "pol-resource",
+      consent_confirmed: true,
+      consent_expires_at: "2099-01-01T00:00:00Z",
+      synthetic: true,
+    },
+    progressIntervalMs: 5000,
+  });
+  await assert.rejects(
+    () => ports.prepareFile(unreadable),
+    (err) =>
+      err instanceof IntakeError &&
+      err.code === "INTAKE_FILE_UNREADABLE" &&
+      err.refused === true,
+  );
+  await assert.rejects(
+    () => ports.upload({ id: "c1", revision: 1, scope: "s1" }, unreadable, "k"),
+    (err) =>
+      err instanceof IntakeError &&
+      err.code === "INTAKE_FILE_UNREADABLE" &&
+      err.refused === true,
+  );
+
+  let uploadQueueRef = null;
+  function QueueProbe() {
+    uploadQueueRef = usePdfUploads();
+    const items = HarnessReact.useSyncExternalStore(
+      uploadQueueRef.subscribe,
+      uploadQueueRef.snapshot,
+      uploadQueueRef.snapshot,
+    );
+    return h("div", null, items.map((item) => item.phase).join(","));
+  }
+  const queueView = mount(
+    () =>
+      h(
+        PdfUploads,
+        { session: offlineSession, progressIntervalMs: 5000 },
+        h(QueueProbe),
+      ),
+    {},
+  );
+  try {
+    uploadQueueRef.add(
+      { candidate_id: "cand-1", revision: 1 },
+      [unreadable],
+      1e6,
+      5,
+    );
+    await queueView.waitFor(
+      () => uploadQueueRef.snapshot()[0]?.phase === "failed",
+    );
+    const failedItem = uploadQueueRef.snapshot()[0];
+    assert.equal(failedItem.file, undefined);
+    assert.ok(failedItem.message?.includes("Không đọc được tệp trên máy"));
+  } finally {
+    queueView.unmount();
+    offlineSession.clear();
+  }
+
+  // 2. File whose bytes differ in length from file.size is read once and PUT matches byte_count.
+  const actualBytes = new TextEncoder().encode("%PDF-1.4\n%longer-payload\n");
+  const changed = new File(["%PDF-1.4"], "changed.pdf", {
+    type: "application/pdf",
+  });
+  assert.notEqual(changed.size, actualBytes.byteLength);
+  let arrayBufferCalls = 0;
+  changed.arrayBuffer = async () => {
+    arrayBufferCalls += 1;
+    return actualBytes.buffer.slice(0);
+  };
+
+  let reservedByteCount = null;
+  let receivedPutBytes = 0;
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.method === "GET" && req.url.includes("/pdfs?")) {
+        res.end(JSON.stringify({ items: [], next_after: null }));
+        return;
+      }
+      if (req.method === "POST" && req.url.includes("/pdfs/uploads")) {
+        const body = await readJson(req);
+        reservedByteCount = body.byte_count;
+        res.end("{}");
+        return;
+      }
+      if (req.method === "GET" && req.url.includes("/progress")) {
+        res.end(JSON.stringify({ received_bytes: 0 }));
+        return;
+      }
+      if (req.method === "PUT" && req.url.includes("/bytes")) {
+        for await (const chunk of req) {
+          receivedPutBytes += chunk.length;
+        }
+        res.end(
+          JSON.stringify({
+            id: "doc-once",
+            document_id: "doc-once",
+            revision: 1,
+          }),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session } = makeSession(origin);
+      try {
+        const livePorts = intakePorts(session, {
+          runId: "run-once",
+          positionId: "pos-1",
+          candidate: {
+            source_kind: "staff_entry",
+            source_description: "Nạp thử.",
+            source_policy_id: "pol-source",
+            consent_policy_id: "pol-consent",
+            retention_policy_id: "pol-retention",
+            erasure_policy_id: "pol-erasure",
+            resource_policy_id: "pol-resource",
+            consent_confirmed: true,
+            consent_expires_at: "2099-01-01T00:00:00Z",
+            synthetic: true,
+          },
+          progressIntervalMs: 5000,
+        });
+        await livePorts.prepareFile(changed);
+        const docId = await livePorts.upload(
+          { id: "cand-1", revision: 1, scope: "s1" },
+          changed,
+          "k-once",
+        );
+        livePorts.releaseFile();
+        assert.equal(docId, "doc-once");
+        assert.equal(arrayBufferCalls, 1);
+        assert.equal(reservedByteCount, actualBytes.byteLength);
+        assert.equal(receivedPutBytes, actualBytes.byteLength);
+      } finally {
         session.clear();
       }
     },

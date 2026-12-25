@@ -35,6 +35,7 @@ from cv_foundation.screening_contracts import (
     with_steps,
 )
 from cv_foundation.settings import Resources
+from cv_worker.local_ai.citations import first_text_page
 from cv_worker.pdf_extract import (
     ExtractionError,
     definition_digest,
@@ -335,7 +336,7 @@ class Screening:
             )
         except ExtractionError:
             raise fail("SCREENING_PREVIEW_UNAVAILABLE") from None
-        first = next((page["text"] for page in extraction.pages if page["text"].strip()), "")
+        first = first_text_page(page["text"] for page in extraction.pages)
         return IntakePreview(
             display_name=guess_display_name(first),
             contacts=preview_contacts(extraction.assertions),

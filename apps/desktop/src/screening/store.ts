@@ -4,18 +4,45 @@ import { IntakeQueue, type IntakeRow } from "./orchestrator";
 
 type Context = Parameters<typeof intakePorts>[1];
 type Entry = {
+  session: MemorySessionState;
   queue: IntakeQueue;
   context: Context;
   owner: string;
+  abort: AbortController;
   unsubscribe: () => void;
 };
 
 /** Queues outlive the dialog and the board: leaving the page keeps them running. */
 const queues = new Map<string, Entry>();
 const listeners = new Set<() => void>();
+const watchedSessions = new WeakSet<MemorySessionState>();
 
 function notify(): void {
   for (const listener of listeners) listener();
+}
+
+function dropEntry(runId: string, entry: Entry): void {
+  entry.unsubscribe();
+  entry.abort.abort();
+  entry.queue.stop();
+  queues.delete(runId);
+}
+
+function watchSession(session: MemorySessionState): void {
+  if (watchedSessions.has(session)) return;
+  watchedSessions.add(session);
+  session.subscribe(() => {
+    const currentOwner = actor(session);
+    let changed = false;
+    for (const [runId, entry] of queues) {
+      if (entry.session !== session) continue;
+      if (currentOwner === null || entry.owner !== currentOwner) {
+        dropEntry(runId, entry);
+        changed = true;
+      }
+    }
+    if (changed) notify();
+  });
 }
 
 /** The staff member a queue belongs to; a renewed session of the same person
@@ -46,22 +73,27 @@ export function startIntake(
   const owner = actor(session);
   if (owner === null)
     throw new DOMException("SCREENING_SESSION_CHANGED", "AbortError");
+  watchSession(session);
   // Another account's queues are stale here: drop them with their file data.
   for (const [runId, entry] of queues)
-    if (entry.owner !== owner) {
-      entry.unsubscribe();
-      entry.queue.stop();
-      queues.delete(runId);
-    }
+    if (entry.owner !== owner) dropEntry(runId, entry);
   const previous = queues.get(context.runId);
-  if (previous) previous.unsubscribe();
+  if (previous) dropEntry(context.runId, previous);
+  const abort = new AbortController();
   const queue = new IntakeQueue(
     context.runId,
     rows,
-    intakePorts(session, context),
+    intakePorts(session, context, abort.signal),
   );
   const unsubscribe = queue.subscribe(notify);
-  queues.set(context.runId, { queue, context, owner, unsubscribe });
+  queues.set(context.runId, {
+    session,
+    queue,
+    context,
+    owner,
+    abort,
+    unsubscribe,
+  });
   notify();
   void queue.run();
   return queue;
@@ -99,7 +131,9 @@ export function retryIntake(
 ): void {
   const entry = entryFor(session, runId);
   if (!entry) return;
-  entry.queue.use(intakePorts(session, entry.context));
+  watchSession(session);
+  entry.session = session;
+  entry.queue.use(intakePorts(session, entry.context, entry.abort.signal));
   void (rowId === null ? entry.queue.resume() : entry.queue.retry(rowId));
 }
 
@@ -107,7 +141,8 @@ export function retryIntake(
 if (typeof window !== "undefined") {
   window.addEventListener("beforeunload", (event) => {
     const active = [...queues.values()].some(
-      ({ queue }) => queue.snapshot().active,
+      (entry) =>
+        actor(entry.session) === entry.owner && entry.queue.snapshot().active,
     );
     if (active) event.preventDefault();
   });

@@ -52,6 +52,7 @@ export function ConfirmTable({
   onRecheck,
   onReuseAll,
   onRemove,
+  onRowHold,
 }: {
   rows: readonly DraftRow[];
   disabled: boolean;
@@ -63,6 +64,7 @@ export function ConfirmTable({
   onRecheck: (id: string) => void;
   onReuseAll: () => void;
   onRemove: (id: string) => void;
+  onRowHold?: ((id: string | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const fixHeadingId = `${idPrefix}-fix-heading`;
@@ -251,9 +253,9 @@ export function ConfirmTable({
                         conflict={conflicts.get(row.id) ?? null}
                         open={editingId === row.id}
                         onToggle={() => {
-                          setEditingId((current) =>
-                            current === row.id ? null : row.id,
-                          );
+                          const next = editingId === row.id ? null : row.id;
+                          setEditingId(next);
+                          onRowHold?.(next);
                         }}
                         disabled={disabled}
                         onPerson={onPerson}

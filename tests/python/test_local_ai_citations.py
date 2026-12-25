@@ -1,14 +1,16 @@
 """Quote checking against the redacted CV: exact normalized text only, never hidden text."""
 
 import unicodedata
+from typing import Literal
 
 import pytest
-from cv_api.ai_assessments import evaluation_input
+from cv_api.ai_assessments import evaluation_input, redacted_pages
 from cv_worker.local_ai.ai1 import EvaluationInput
 from cv_worker.local_ai.citations import (
     REDACTED,
     Span,
     as_ai1_reads,
+    first_text_page,
     headline_names,
     hidden_spans,
     locate,
@@ -27,6 +29,7 @@ from cv_worker.pdf_normalization import (
     normalize_pdf_pages,
 )
 from cv_worker.pdf_normalization import Span as ExtractionSpan
+from cv_worker.pdf_text import Page
 from test_rubric_definitions import definition_data
 
 PAGE_1 = (
@@ -536,8 +539,8 @@ def test_ai1_reads_no_value_of_a_personal_attribute_line() -> None:
         ),
         "Tuổi:",
     ]
-    # Both the name heading and the attribute lines.
-    assert as_ai1_reads(["PHẠM VĂN TÙNG\nTuổi: 44\nPhạm Văn Tùng viết test."]) == [
+    # Both the name heading (hidden once on unredacted text) and the attribute lines.
+    assert as_ai1_reads(without_name(["PHẠM VĂN TÙNG\nTuổi: 44\nPhạm Văn Tùng viết test."])) == [
         f"{REDACTED}\nTuổi: {REDACTED}\n{REDACTED} viết test."
     ]
 
@@ -559,20 +562,67 @@ def test_what_ai1_read_as_the_marker_is_never_a_quote() -> None:
     """AI 1 read "Giới tính: [đã ẩn]" and "[đã ẩn]" for the name; a quote holding the value it
     never saw is a guess, and a protected attribute must not become evidence (9.3, 20.2). The
     label alone, and text beside the name, stay quotable."""
-    page = (
+    raw_page = (
         "NGUYỄN VĂN MẪU\nỨng viên mẫu\nGiới tính: Nam\nTuổi: 30\n\n"
         "Kinh nghiệm 5 năm Python\nNguyễn Văn Mẫu viết test tự động."
     )
+    pages = without_name([raw_page])
     for claimed in [
         "Giới tính: Nam",
         "Nam",
         "Tuổi: 30",
         "NGUYỄN VĂN MẪU",
         "Nguyễn Văn Mẫu viết test",
+        f"{REDACTED} viết test",
         "Văn Mẫu",
     ]:
-        assert locate(claimed, [page]) is None, claimed
-    assert locate("Giới tính:", [page]) is not None
-    assert locate("viết test tự động.", [page]) is not None
-    assert locate("Kinh nghiệm 5 năm Python", [page]) is not None
-    assert unread_spans([page])[0][0] == (0, len("NGUYỄN VĂN MẪU"))
+        assert locate(claimed, pages) is None, claimed
+    assert locate("Giới tính:", pages) is not None
+    assert locate("viết test tự động.", pages) is not None
+    assert locate("Kinh nghiệm 5 năm Python", pages) is not None
+    start, end = unread_spans(pages)[0][0]
+    assert pages[0][start:end] == "Nam"
+
+
+@pytest.mark.parametrize("cover_state", ["textless", "omitted"])
+def test_cover_page_without_text_still_hides_candidate_name_on_page_two(
+    cover_state: Literal["textless", "omitted"],
+) -> None:
+    assert first_text_page(["", "   ", "Trang 3"]) == "Trang 3"
+    assert first_text_page(["", "  "]) == ""
+    raw_pages = ["", "NGUYỄN THỊ LAN ANH\nKỹ sư\nNguyễn Thị Lan Anh viết test."]
+    assert headline_names(raw_pages) == ["NGUYỄN THỊ LAN ANH"]
+    assert without_name(raw_pages) == ["", f"{REDACTED}\nKỹ sư\n{REDACTED} viết test."]
+
+    bare_extraction = normalize_pdf_pages(
+        [
+            Page(page=1, state=cover_state, text="", reason=None),
+            Page(page=2, state="extracted", text=raw_pages[1], reason=None),
+        ],
+        content_digest="0" * 64,
+    )
+    bare_redacted = redacted_pages({"extraction": bare_extraction.model_dump(mode="json")}, "Anh")
+    assert not isinstance(bare_redacted, str)
+    assert as_ai1_reads(bare_redacted[2]) == ["", f"{REDACTED}\nKỹ sư\n{REDACTED} viết test."]
+    assert locate("NGUYỄN THỊ LAN ANH", bare_redacted[2]) is None
+    assert locate("Nguyễn Thị Lan Anh viết test.", bare_redacted[2]) is None
+    assert locate("viết test.", bare_redacted[2]) is not None
+
+    labelled_text = "Họ và tên: Nguyễn Thị Lan Anh\nKinh nghiệm\nNguyễn Thị Lan Anh xây dựng API."
+    labelled_extraction = normalize_pdf_pages(
+        [
+            Page(page=1, state=cover_state, text="", reason=None),
+            Page(page=2, state="extracted", text=labelled_text, reason=None),
+        ],
+        content_digest="0" * 64,
+    )
+    labelled_redacted = redacted_pages(
+        {"extraction": labelled_extraction.model_dump(mode="json")}, "Anh"
+    )
+    assert not isinstance(labelled_redacted, str)
+    assert as_ai1_reads(labelled_redacted[2]) == [
+        "",
+        f"{REDACTED}\nKinh nghiệm\n{REDACTED} xây dựng API.",
+    ]
+    assert locate("Nguyễn Thị Lan Anh", labelled_redacted[2]) is None
+    assert locate("xây dựng API.", labelled_redacted[2]) is not None

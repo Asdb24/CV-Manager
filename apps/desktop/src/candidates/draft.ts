@@ -5,7 +5,7 @@ import type {
   CandidateMetadata,
   CandidatePolicy,
 } from "./client";
-import { suggestedRenewalEnd } from "./consent";
+import { latestConsentEnd, suggestedRenewalEnd } from "./consent";
 import {
   localDateTimeOf,
   midSentence,
@@ -36,6 +36,7 @@ export type CandidateDraft = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_CONSENT_SECONDS = 7 * 24 * 60 * 60;
 
 export const policyLabels = {
   source: "Chính sách nguồn",
@@ -257,11 +258,61 @@ export type BatchCandidateConsent =
     }
   | { ok: false; message: string; failure: CandidateFailure };
 
+function consentExpiryProblem(
+  draft: CandidateDraft,
+  metadata: CandidateMetadata,
+  now: number,
+): NonNullable<CandidateFailure["errors"]>[number] | null {
+  if (!draft.consent_expires_at) return null;
+  const parsed = Date.parse(draft.consent_expires_at);
+  if (!Number.isFinite(parsed)) {
+    return {
+      field: "consent_expires_at",
+      code: "VALUE_INVALID",
+      message: "Chọn ngày giờ hết hạn đồng ý, tối đa 7 ngày kể từ hôm nay.",
+    };
+  }
+  if (parsed <= now) {
+    return {
+      field: "consent_expires_at",
+      code: "VALUE_INVALID",
+      message: "Hạn đồng ý phải muộn hơn thời điểm hiện tại.",
+    };
+  }
+  const pins: CandidatePolicy[] = [];
+  for (const kind of policyKinds) {
+    const id = draft[`${kind}_policy_id`];
+    if (!id) continue;
+    const policy = metadata.policies.find(
+      (item) => item.id === id && item.kind === kind,
+    );
+    if (policy) pins.push(policy);
+  }
+  const latest = latestConsentEnd(
+    {
+      consent_expires_at: draft.consent_expires_at,
+      consent_max_seconds: MAX_CONSENT_SECONDS,
+      policy_pins: pins,
+    },
+    now,
+  );
+  if (latest === null || parsed > latest) {
+    return {
+      field: "consent_expires_at",
+      code: "VALUE_INVALID",
+      message:
+        "Hạn đồng ý tối đa 7 ngày kể từ hôm nay và không quá hạn của chính sách đã chọn.",
+    };
+  }
+  return null;
+}
+
 /** Validate the shared source, policy and consent fields of a CV batch. */
 export function batchCandidateConsent(
   draft: CandidateDraft,
   metadata: CandidateMetadata,
   syntheticAttestation: boolean,
+  now = Date.now(),
 ): BatchCandidateConsent {
   const missing = [...missingChoices(draft, syntheticAttestation)];
   const sourceLength = paragraphLength(draft.source_description);
@@ -289,6 +340,19 @@ export function batchCandidateConsent(
     );
     if (beforeConsent >= 0) missing.splice(beforeConsent, 0, sourceError);
     else missing.push(sourceError);
+  }
+  const expiryError = missing.some(
+    (item) => item.field === "consent_expires_at",
+  )
+    ? null
+    : consentExpiryProblem(draft, metadata, now);
+  if (expiryError) {
+    const beforeTicks = missing.findIndex(
+      (item) =>
+        item.field === "consent_confirmed" || item.field === "synthetic",
+    );
+    if (beforeTicks >= 0) missing.splice(beforeTicks, 0, expiryError);
+    else missing.push(expiryError);
   }
   const shared = candidateBody(
     { ...draft, display_name: "-", email: "-", phone: "" },

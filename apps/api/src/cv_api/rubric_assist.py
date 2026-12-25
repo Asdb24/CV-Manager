@@ -55,6 +55,8 @@ from cv_api.positions import Positions
 DISABLED = "RUBRIC_ASSIST_DISABLED"
 PROMPT_MISMATCH = "RUBRIC_ASSIST_PROMPT_MISMATCH"
 EXPIRED_MESSAGE = "Bản nháp đã hết thời gian lưu tạm; gửi lại yêu cầu để AI soạn lại."
+ARCHIVED_MESSAGE = "Vị trí hoặc công ty đã được lưu trữ; không thể tạo việc mới."
+SOURCE_LIMIT_MESSAGE = "Số tiêu chí, mức hoặc nguồn vượt giới hạn cấu hình."
 
 
 class RubricAssistRefusal(RuntimeError):
@@ -152,6 +154,25 @@ class RubricAssist:
         self.positions.parent(tx, tenant, company)
         return self.positions.record(tx, tenant, company, position).title
 
+    def _active_title(self, tx: Transaction, tenant: UUID, company: UUID, position: UUID) -> str:
+        """The position's title for `create`, refusing archived companies or positions."""
+        parent = tx.execute(
+            "SELECT removed_at FROM cv.company WHERE (tenant_id,id)=(%s,%s)",
+            (tenant, company),
+        ).fetchone()
+        if parent is None:
+            raise RubricAssistRefusal(
+                "POSITION_PARENT_NOT_FOUND",
+                404,
+                "Không tìm thấy công ty trong phạm vi được phép.",
+            )
+        record = self.positions.record(tx, tenant, company, position)
+        if parent[0] is not None:
+            raise RubricAssistRefusal("POSITION_PARENT_ARCHIVED", 409, ARCHIVED_MESSAGE)
+        if record.archived_at is not None:
+            raise RubricAssistRefusal("POSITION_ARCHIVED", 409, ARCHIVED_MESSAGE)
+        return record.title
+
     def create(
         self, proof: str, company: UUID, position: UUID, body: RubricDraftRequest
     ) -> RubricDraftAccepted:
@@ -159,7 +180,7 @@ class RubricAssist:
         requirement = body.requirement.strip()
         with self.positions.transaction(proof) as (tx, tenant):
             owner = self._writer(tx)
-            title = self._scoped(tx, tenant, company, position)
+            title = self._active_title(tx, tenant, company, position)
             jd = tx.execute(
                 "SELECT content FROM cv.jd_version WHERE (tenant_id,position_id,id)=(%s,%s,%s)",
                 (tenant, position, body.jd_id),
@@ -169,6 +190,8 @@ class RubricAssist:
                     "JD_NOT_FOUND", 404, "Không tìm thấy JD trong phạm vi được phép."
                 )
             sources = list(dict.fromkeys(body.source_ids))
+            if len(sources) > self.settings.resources.rubric_source_limit:
+                raise RubricAssistRefusal("RUBRIC_LIMIT_EXCEEDED", 422, SOURCE_LIMIT_MESSAGE)
             found = {
                 UUID(str(row[0]))
                 for row in tx.execute(
