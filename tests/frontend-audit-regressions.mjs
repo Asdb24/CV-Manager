@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import test from "node:test";
 import {
   React as HarnessReact,
@@ -36,6 +38,11 @@ const { PdfFacts, usePdfFacts } = loadTsxModule(
 const { RubricAssistant } = loadTsxModule(
   "apps/desktop/src/positions/rubric-assistant.tsx",
 );
+const { DesktopAccess } = loadTsxModule("apps/desktop/src/companies/access.ts");
+const { DefaultPoliciesPanel } = loadTsxModule(
+  "apps/desktop/src/companies/default-policies.tsx",
+);
+const { PdfUploads } = loadTsxModule("apps/desktop/src/documents/uploads.tsx");
 const { CompanyDialog, RestoreDialog } = loadTsxModule(
   "apps/desktop/src/companies/dialog.tsx",
 );
@@ -1482,6 +1489,141 @@ test("ScreeningBoardPage clears source-A immediately when switching from rescore
     view.unmount();
     if (!hadDocument) delete globalThis.document;
     else globalThis.document = prevDocument;
+  }
+});
+
+test("khung-6: expired session.identity() during render or getSnapshot defers cleanup past render and avoids cross-component tearing", async () => {
+  const instanceId = randomUUID();
+  const realmKey = "synthetic-expiry-render";
+  const identity = {
+    instance_id: instanceId,
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "synthetic-admin",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const server = createServer((request, response) => {
+    request.resume();
+    request.on("end", () => {
+      response.setHeader("Content-Type", "application/json");
+      if (request.url === "/auth/v1/instance") {
+        response.end(
+          JSON.stringify({
+            version: "auth-v1",
+            instance_id: instanceId,
+            realm: "local",
+            realm_key: realmKey,
+            state: "initialized",
+          }),
+        );
+        return;
+      }
+      if (request.url === "/auth/v1/login") {
+        response.end(
+          JSON.stringify({
+            token: "synthetic-expiry-token",
+            identity,
+          }),
+        );
+        return;
+      }
+      if (request.url === "/auth/v1/logout") {
+        response.end(JSON.stringify({ committed: true }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end("{}");
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const realDateNow = Date.now;
+  let access;
+  let view;
+  let unsubSession = () => {};
+  let unsubAccess = () => {};
+  try {
+    access = new DesktopAccess({
+      profile: "test",
+      realm_key: realmKey,
+      execution_mode: "standalone",
+      api_origin: `http://127.0.0.1:${String(port)}`,
+      request_timeout_ms: 1000,
+      company_ui: { session_recheck_ms: 60_000 },
+    });
+    await access.initialize();
+    await access.login("synthetic-admin", "SYNTHETIC mật khẩu hợp lệ 01");
+    assert.equal(access.snapshot().state, "active");
+    const ticket = access.session.ticket();
+
+    let inRender = false;
+    let notifiedDuringRender = 0;
+    let toreDuringRender = 0;
+
+    unsubSession = access.session.subscribe(() => {
+      if (inRender) notifiedDuringRender += 1;
+    });
+    unsubAccess = access.subscribe(() => {
+      if (inRender) notifiedDuringRender += 1;
+    });
+
+    function AfterChild({ access: currentAccess, snapBefore, tick }) {
+      if (currentAccess.snapshot().state !== snapBefore.state) {
+        toreDuringRender += 1;
+      }
+      return h("span", null, `${snapBefore.state}:${String(tick)}`);
+    }
+
+    function Probe({ access: currentAccess, tick }) {
+      const snapBefore = currentAccess.snapshot();
+      return h(
+        PdfUploads,
+        { session: currentAccess.session, progressIntervalMs: 60_000 },
+        h(DefaultPoliciesPanel, { access: currentAccess }),
+        h(AfterChild, { access: currentAccess, snapBefore, tick }),
+      );
+    }
+
+    view = mount(Probe, { access, tick: 0 });
+    await view.flush();
+    assert.equal(view.text().includes("active:0"), true);
+
+    const pastExpiry = Date.parse(identity.expires_at) + 1;
+    Date.now = () => pastExpiry;
+
+    inRender = true;
+    try {
+      view.rerender({ access, tick: 1 });
+    } finally {
+      inRender = false;
+    }
+
+    assert.equal(
+      notifiedDuringRender,
+      0,
+      "expired identity() read in getSnapshot must not fire subscribers synchronously during render",
+    );
+    assert.equal(
+      toreDuringRender,
+      0,
+      "access.snapshot() must not tear mid-render when DefaultPoliciesPanel reads policiesPending",
+    );
+    assert.equal(access.snapshot().state, "active");
+
+    await view.flush();
+    assert.equal(access.snapshot().state, "login");
+    assert.equal(access.session.identity(), undefined);
+    assert.equal(access.session.isCurrent(ticket), false);
+  } finally {
+    Date.now = realDateNow;
+    unsubSession();
+    unsubAccess();
+    view?.unmount();
+    access?.dispose();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

@@ -32,8 +32,15 @@ const retryKeys = new WeakMap<
   { scope: string; key: string }
 >();
 
+function retryScope(session: MemorySessionState): string | null {
+  const authority = staffAuthorityKey(session);
+  const identity = session.identity();
+  if (!authority || !identity) return null;
+  return JSON.stringify([authority, identity.password_change_required]);
+}
+
 function readRetryKey(session: MemorySessionState): string | null {
-  const scope = staffAuthorityKey(session);
+  const scope = retryScope(session);
   const saved = retryKeys.get(session);
   if (!scope || !saved || saved.scope !== scope) {
     retryKeys.delete(session);
@@ -126,7 +133,7 @@ function PasswordChangeFields({
           return;
         }
         const ticket = session.ticket();
-        const scope = staffAuthorityKey(session);
+        const scope = retryScope(session);
         const savedKey = readRetryKey(session);
         const retained = savedKey !== null;
         const key = savedKey ?? crypto.randomUUID();
@@ -143,7 +150,7 @@ function PasswordChangeFields({
               if (
                 outcome.kind === "uncertain" &&
                 scope &&
-                scope === staffAuthorityKey(session)
+                scope === retryScope(session)
               ) {
                 retryKeys.set(session, { scope, key });
               } else {

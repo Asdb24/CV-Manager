@@ -313,9 +313,9 @@ export function AppShell({
             {/* Unified Topbar with compact compliance strip */}
             <header
               data-cv-screen=""
-              className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-1.5 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6"
+              className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border bg-card/95 px-4 py-1.5 shadow-[var(--shadow-xs)] backdrop-blur-xs lg:px-6"
             >
-              <div className="flex min-w-0 items-center gap-2 lg:shrink-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -339,7 +339,7 @@ export function AppShell({
                   )}
                 </Button>
                 {connectionLost && connection && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warning lg:hidden">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-warning lg:hidden">
                     <IconAlertTriangle
                       className="size-4 shrink-0"
                       aria-hidden="true"
@@ -371,7 +371,7 @@ export function AppShell({
                   )}
                 </Button>
                 <Breadcrumb>
-                  <BreadcrumbList className="flex-nowrap whitespace-nowrap">
+                  <BreadcrumbList>
                     <BreadcrumbItem className="hidden xl:inline-flex">
                       <button
                         type="button"
@@ -391,7 +391,9 @@ export function AppShell({
                           key={`${crumb}-${String(index)}`}
                           // A narrow window keeps only the current screen.
                           className={
-                            isLast ? undefined : "hidden xl:inline-flex"
+                            isLast
+                              ? "min-w-0 max-w-full"
+                              : "hidden xl:inline-flex"
                           }
                         >
                           {index > 0 && (
@@ -403,7 +405,9 @@ export function AppShell({
                             </span>
                           )}
                           {isLast ? (
-                            <BreadcrumbPage>{crumb}</BreadcrumbPage>
+                            <BreadcrumbPage className="min-w-0 break-words">
+                              {crumb}
+                            </BreadcrumbPage>
                           ) : (
                             <span className="text-muted-foreground">
                               {crumb}
@@ -416,7 +420,7 @@ export function AppShell({
                 </Breadcrumb>
               </div>
 
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {complianceNotice}
                 {themeToggle}
                 <Button

@@ -108,7 +108,7 @@ from cv_worker.local_ai.ai1 import (
 )
 from cv_worker.local_ai.ai2 import ai2_request
 from cv_worker.local_ai.backends import gpu_backends
-from cv_worker.local_ai.citations import Span, headline_names, redact_pages
+from cv_worker.local_ai.citations import Span, redact_pages
 from cv_worker.local_ai.devices import SYSTEMONE_PATH, Provenance
 from cv_worker.local_ai.manifest import VerificationState, check, load_manifest
 from cv_worker.local_ai.pipeline import Outcome, evaluate, evaluate_batch
@@ -127,7 +127,6 @@ from cv_worker.local_ai.supervisor import (
     available_memory_bytes,
     popen_launcher,
 )
-from cv_worker.person_names import name_spans
 from pydantic import Field, StrictInt, StrictStr, model_validator
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -334,16 +333,9 @@ def hidden_spans(cv: FixtureCv, pages: Sequence[str]) -> list[Span]:
 
 
 def evaluation_input(fixture: Fixture, cv: FixtureCv) -> EvaluationInput:
-    """What the API would hand AI 1 for this CV: the pages without the contacts and the name it
-    opens with, the JD and the rubric."""
+    """What the API would hand AI 1 for this CV: redacted pages, the JD and the rubric."""
     pages = page_texts(cv)
-    names = [
-        Span(page=number, start=start, end=end)
-        for number, text in enumerate(pages, start=1)
-        for name in headline_names(pages)
-        for start, end in name_spans(text, name)
-    ]
-    redacted = redact_pages(pages, [*hidden_spans(cv, pages), *names])
+    redacted = redact_pages(pages, hidden_spans(cv, pages))
     if any(item.text in page for item in cv.hidden for page in redacted):
         raise ValueError(f"AI_CHECK_REDACTION_FAILED {cv.id}")
     return EvaluationInput(

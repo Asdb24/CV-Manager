@@ -3,6 +3,7 @@ import {
   MemorySessionState,
   type SessionIdentity,
   type SessionPersistence,
+  type SessionTicket,
 } from "@cv/api-client/session";
 import type { ClientConfiguration } from "@cv/api-client/configuration";
 import type { PasswordLimits } from "../accounts/view";
@@ -147,7 +148,14 @@ export class DesktopAccess {
   #listeners = new Set<() => void>();
   #request: AbortController | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  #rechecking = false;
+  #recheck:
+    | {
+        session: MemorySessionState;
+        ticket: SessionTicket;
+        sessionId: string;
+        promise: Promise<boolean>;
+      }
+    | undefined;
   #loggingOut = false;
   #unsub: (() => void) | undefined;
 
@@ -495,12 +503,38 @@ export class DesktopAccess {
       Math.max(0, delay),
     );
   }
-  async recheck(): Promise<boolean> {
+  recheck(): Promise<boolean> {
     const session = this.session;
-    if (!session?.identity()) return false;
-    if (this.#rechecking) return false;
-    this.#rechecking = true;
+    const identity = session?.identity();
+    if (!session || !identity) return Promise.resolve(false);
     const ticket = session.ticket();
+    const pending = this.#recheck;
+    if (
+      pending &&
+      pending.session === session &&
+      session.isCurrent(pending.ticket) &&
+      pending.sessionId === identity.session_id
+    ) {
+      return pending.promise;
+    }
+    const promise = this.#runRecheck(session, ticket).finally(() => {
+      if (this.#recheck?.promise === promise) this.#recheck = undefined;
+      if (this.session === session && session.isCurrent(ticket)) {
+        this.#schedule();
+      }
+    });
+    this.#recheck = {
+      session,
+      ticket,
+      sessionId: identity.session_id,
+      promise,
+    };
+    return promise;
+  }
+  async #runRecheck(
+    session: MemorySessionState,
+    ticket: SessionTicket,
+  ): Promise<boolean> {
     const beforeIdentity = this.#snapshot.identity;
     try {
       const result = await session.client().GET("/auth/v1/session");
@@ -554,9 +588,6 @@ export class DesktopAccess {
           pending: false,
         });
       return false;
-    } finally {
-      this.#rechecking = false;
-      this.#schedule();
     }
   }
   async logout(): Promise<void> {

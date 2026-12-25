@@ -580,9 +580,7 @@ function Shell() {
                 session={access.session}
                 permissions={activeShellAccess.value?.permissions ?? []}
                 navigate={navigate}
-                openReview={(applicationId) => {
-                  go(reviewHash(applicationId));
-                }}
+                openReview={openReview}
                 openPosition={openPosition}
                 openCompany={(companyId) => {
                   go(companyHash("positions", companyId), focusHeading);

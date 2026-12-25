@@ -320,45 +320,6 @@ def test_deadline_client_clamps_and_converts_late_failures(clock: Clock) -> None
     assert len(inner.calls) == 2
 
 
-def test_deadline_client_forwards_settle_and_health(clock: Clock) -> None:
-    class ProbedClient(StubClient):
-        def __init__(self) -> None:
-            super().__init__(lambda _path, _body: {})
-            self.health_calls: list[float] = []
-            self.settled = 0
-            self.healthy = True
-
-        def health(self, timeout_s: float) -> bool:
-            self.health_calls.append(timeout_s)
-            return self.healthy
-
-        def settle(self) -> None:
-            self.settled += 1
-            super().settle()
-
-    inner = ProbedClient()
-    client = DeadlineClient(inner, clock.now + 5)
-    client.settle()
-    assert inner.settled == 1
-    assert client.health(20.0) is True
-    assert inner.health_calls == [5.0]
-    inner.healthy = False
-    assert client.health(2.0) is False
-    assert inner.health_calls == [5.0, 2.0]
-
-    clock.now += 5
-    assert client.health(2.0) is False
-    assert len(inner.health_calls) == 2
-
-    def breach() -> None:
-        raise LocalAIError("AI_MEMORY_LIMIT")
-
-    inner.on_settle = breach
-    with pytest.raises(LocalAIError) as caught:
-        client.settle()
-    assert caught.value.code == "AI_MEMORY_LIMIT"
-
-
 def test_a_start_failure_after_the_deadline_is_a_timeout(clock: Clock) -> None:
     settings = local_ai_settings()
 

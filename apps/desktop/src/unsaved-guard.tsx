@@ -151,17 +151,42 @@ function addressUrl(hash: string): string {
   return hash || pathname + search;
 }
 
-function replaceAddress(hash: string): void {
-  window.history.replaceState(null, "", addressUrl(hash));
+const ROUTE_INDEX_KEY = "__cvRouteIndex";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function pushAddress(hash: string): void {
-  window.history.pushState(null, "", addressUrl(hash));
+function readHistoryPos(state: unknown): number | null {
+  if (!isRecord(state)) return null;
+  const pos = state[ROUTE_INDEX_KEY];
+  return typeof pos === "number" && Number.isInteger(pos) && pos >= 0
+    ? pos
+    : null;
+}
+
+function withHistoryPos(state: unknown, pos: number): Record<string, unknown> {
+  return isRecord(state)
+    ? { ...state, [ROUTE_INDEX_KEY]: pos }
+    : { [ROUTE_INDEX_KEY]: pos };
+}
+
+function replaceAddress(hash: string, pos: number): void {
+  window.history.replaceState(
+    withHistoryPos(window.history.state, pos),
+    "",
+    addressUrl(hash),
+  );
+}
+
+function pushAddress(hash: string, pos: number): void {
+  window.history.pushState({ [ROUTE_INDEX_KEY]: pos }, "", addressUrl(hash));
 }
 
 /**
- * The route in the address bar, changed only after the guard agrees. A link or a typed
- * address moves the bar first, so a refused change puts the open screen's address back.
+ * The route in the address bar, changed only after the guard agrees. Browser back/forward
+ * or a typed address moves the bar first, so a refused change steps back without truncating
+ * history; hash links are guarded before navigation when a draft is dirty.
  * `parse` must be a function that does not change between renders.
  */
 export function useGuardedRoute<T>(parse: (hash: string) => T): {
@@ -173,7 +198,14 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
 } {
   const guard = useUnsavedDraft();
   const shown = useRef(window.location.hash);
+  const posRef = useRef(readHistoryPos(window.history.state) ?? 0);
   const [route, setRoute] = useState(() => parse(shown.current));
+
+  useEffect(() => {
+    if (readHistoryPos(window.history.state) === null) {
+      replaceAddress(shown.current, posRef.current);
+    }
+  }, []);
 
   const show = useCallback(
     (hash: string) => {
@@ -185,7 +217,7 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
   const replace = useCallback(
     (next: string) => {
       const hash = asHash(next);
-      replaceAddress(hash);
+      replaceAddress(hash, posRef.current);
       show(hash);
     },
     [show],
@@ -194,7 +226,11 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
     (next: string, then?: () => void) => {
       const hash = asHash(next);
       const move = () => {
-        if (window.location.hash !== hash) window.location.hash = hash;
+        if (window.location.hash !== hash) {
+          const nextPos = posRef.current + 1;
+          pushAddress(hash, nextPos);
+          posRef.current = nextPos;
+        }
         show(hash);
         then?.();
       };
@@ -208,14 +244,52 @@ export function useGuardedRoute<T>(parse: (hash: string) => T): {
     const onHashChange = () => {
       const { hash } = window.location;
       if (hash === shown.current) return;
-      if (guard.isDirty()) pushAddress(shown.current);
-      open(hash);
+      const statePos = readHistoryPos(window.history.state);
+      const nextPos = statePos ?? posRef.current + 1;
+      if (statePos === null) {
+        replaceAddress(hash, nextPos);
+      }
+      if (!guard.isDirty()) {
+        posRef.current = nextPos;
+        show(hash);
+        return;
+      }
+      const delta = nextPos - posRef.current;
+      if (delta !== 0) window.history.go(-delta);
+      else replaceAddress(shown.current, posRef.current);
+      guard.confirmLeave(() => {
+        const currentPos =
+          readHistoryPos(window.history.state) ?? posRef.current;
+        const step = nextPos - currentPos;
+        posRef.current = nextPos;
+        show(hash);
+        if (step !== 0) window.history.go(step);
+        else if (window.location.hash !== hash) {
+          replaceAddress(hash, nextPos);
+        }
+      });
+    };
+    const onClick = (event: MouseEvent) => {
+      const plainClick =
+        event.button === 0 &&
+        !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+      if (!guard.isDirty() || event.defaultPrevented || !plainClick) return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest('a[href^="#"]')
+          : null;
+      const next = link?.getAttribute("href");
+      if (!next || next === shown.current) return;
+      event.preventDefault();
+      open(next);
     };
     window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("click", onClick);
     return () => {
       window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("click", onClick);
     };
-  }, [guard, open]);
+  }, [guard, open, show]);
 
   return { route, open, replace };
 }

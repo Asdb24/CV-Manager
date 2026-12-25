@@ -17,7 +17,6 @@ from cv_api.ai_assessments import AiJobRunner
 from cv_api.ai_queue_order import MAX_PROFILES, Queued, cohort_order
 from cv_worker.keyword_rank import KeywordProfile, profile_from
 from cv_worker.local_ai.ai1 import CriterionBrief, EvaluationInput
-from cv_worker.local_ai.citations import without_name
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome
 from cv_worker.local_ai.supervisor import LocalAIError, ModelClient, ModelRole
 
@@ -167,10 +166,10 @@ def test_the_ranker_reads_the_cv_as_ai1_reads_it() -> None:
     attribute = f"{WEAK}\nQuê quán: Kế toán thuế, kê khai thuế GTGT, BCTC, MISA"
     items = [queued(0, WEAK, run), queued(1, attribute, run), queued(2, STRONG, run)]
     assert order(items) == [2, 0, 1]
-    # The name heading is hidden once before EvaluationInput is built: a longer name does not
-    # lengthen the CV, so twins that differ only in it tie and keep arrival order.
-    twins = [queued(0, without_name([f"Trần Thị Bình Minh Châu\n{STRONG}"])[0], run)]
-    twins += [queued(1, without_name([f"Lê Na\n{STRONG}"])[0], run), queued(2, WEAK, run)]
+    # The name heading is hidden too: a longer name does not lengthen the CV, so twins that
+    # differ only in it tie and keep arrival order.
+    twins = [queued(0, f"Trần Thị Bình Minh Châu\n{STRONG}", run)]
+    twins += [queued(1, f"Lê Na\n{STRONG}", run), queued(2, WEAK, run)]
     assert order(twins) == [0, 1, 2]
 
 

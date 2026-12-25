@@ -7,7 +7,6 @@ from __future__ import annotations
 import dataclasses
 import json
 import subprocess
-import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -38,7 +37,6 @@ from cv_worker.local_ai.supervisor import (
     LocalAIPaths,
     ModelFile,
     ModelRole,
-    StopSignal,
     Supervisor,
     popen_launcher,
     runtime_devices,
@@ -82,11 +80,11 @@ def model_paths(root: Path, name: str) -> LocalAIPaths:
     return LocalAIPaths(server=runtime / "server.exe", models=models, log_root=logs)
 
 
-def lister(*rounds: list[Device]) -> Callable[[Path, StopSignal], list[Device]]:
+def lister(*rounds: list[Device]) -> Callable[[Path], list[Device]]:
     """Each call returns the next round of devices; the last round repeats."""
     calls: list[int] = []
 
-    def devices(_server: Path, _stop: StopSignal) -> list[Device]:
+    def devices(server: Path) -> list[Device]:
         calls.append(1)
         return list(rounds[min(len(calls), len(rounds)) - 1])
 
@@ -94,9 +92,7 @@ def lister(*rounds: list[Device]) -> Callable[[Path, StopSignal], list[Device]]:
     return devices
 
 
-def gpu(
-    tmp_path: Path, kind: GpuKind, devices: Callable[[Path, StopSignal], list[Device]]
-) -> GpuBackend:
+def gpu(tmp_path: Path, kind: GpuKind, devices: Callable[[Path], list[Device]]) -> GpuBackend:
     return GpuBackend(
         kind=kind,
         paths=model_paths(tmp_path, f"runtime-{kind}"),
@@ -669,7 +665,7 @@ def test_listing_timeout_falls_back_to_cpu_and_retires_after_two_strikes(
 ) -> None:
     calls: list[int] = []
 
-    def hanging_list(_server: Path, _stop: StopSignal) -> list[Device]:
+    def hanging_list(_server: Path) -> list[Device]:
         calls.append(1)
         raise LocalAIError("AI_START_TIMEOUT")
 
@@ -1088,7 +1084,7 @@ def test_listing_process_ignoring_kill_returns_within_limit(
     started = time.monotonic()
     try:
         with pytest.raises(LocalAIError) as caught:
-            runtime_devices(cpu_paths.server, StopSignal())
+            runtime_devices(cpu_paths.server)
         elapsed = time.monotonic() - started
         assert caught.value.code == "AI_START_TIMEOUT"
         assert elapsed < 3.0
@@ -1100,123 +1096,6 @@ def test_listing_process_ignoring_kill_returns_within_limit(
             proc.communicate(timeout=5)
 
 
-def test_stop_interrupts_device_listing_during_admit_without_blaming_card(
-    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    real_popen = subprocess.Popen
-    created: list[subprocess.Popen[bytes]] = []
-
-    def fake_popen(_argv: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
-        kwargs["cwd"] = Path(PYTHON).parent
-        proc: subprocess.Popen[bytes] = real_popen(
-            [PYTHON, "-I", "-c", "import time; time.sleep(15)"], **kwargs
-        )
-        created.append(proc)
-        return proc
-
-    monkeypatch.setattr(subprocess, "Popen", fake_popen)
-    vulkan_preflight: list[ModelRole] = []
-
-    def record_vulkan_preflight(role: ModelRole, _stop: StopSignal) -> None:
-        vulkan_preflight.append(role)
-
-    vulkan_listed = lister([device("Vulkan0")])
-    cuda = gpu(tmp_path, "cuda", runtime_devices)
-    vulkan = dataclasses.replace(
-        gpu(tmp_path, "vulkan", vulkan_listed),
-        preflight=record_vulkan_preflight,
-    )
-    supervisor = Supervisor(
-        settings(device="auto"),
-        cpu_paths,
-        FakeLauncher(),
-        gpus=[cuda, vulkan],
-        provenance=CPU,
-    )
-    timer = threading.Timer(0.2, supervisor.stop)
-    timer.start()
-    started = time.monotonic()
-    try:
-        with pytest.raises(LocalAIError) as caught, supervisor.batch():
-            pass
-        elapsed = time.monotonic() - started
-        assert caught.value.code == "AI_INTERRUPTED"
-        assert elapsed < 2.0
-        assert created and created[0].poll() is not None
-        assert vulkan_preflight == []
-        assert vulkan_listed.calls == []  # type: ignore[attr-defined]
-        assert not supervisor._devices.is_out("cuda", None)
-        assert not supervisor._devices.is_out("vulkan", None)
-    finally:
-        timer.cancel()
-        for proc in created:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait(5)
-
-
-def test_stop_interrupts_device_listing_during_model_start_without_launching(
-    tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    real_popen = subprocess.Popen
-    listing_calls = 0
-    sleeping: list[subprocess.Popen[bytes]] = []
-    timers: list[threading.Timer] = []
-    cuda = gpu(tmp_path, "cuda", runtime_devices)
-    launcher = FakeLauncher()
-    supervisor = Supervisor(
-        settings(device="auto"),
-        cpu_paths,
-        launcher,
-        gpus=[cuda],
-        provenance=CPU,
-    )
-    output = "Available devices:\\n  CUDA0: GPU CUDA0 (8192 MiB, 4096 MiB free)\\n"
-
-    def fake_popen(argv: Any, **kwargs: Any) -> subprocess.Popen[bytes]:
-        if "--list-devices" not in argv:
-            launched: subprocess.Popen[bytes] = real_popen(argv, **kwargs)
-            return launched
-        nonlocal listing_calls
-        listing_calls += 1
-        kwargs["cwd"] = Path(PYTHON).parent
-        if listing_calls <= 2:
-            listed: subprocess.Popen[bytes] = real_popen(
-                [PYTHON, "-I", "-c", f"print('{output}', end='')"], **kwargs
-            )
-            return listed
-        proc: subprocess.Popen[bytes] = real_popen(
-            [PYTHON, "-I", "-c", "import time; time.sleep(15)"], **kwargs
-        )
-        sleeping.append(proc)
-        timer = threading.Timer(0.15, supervisor.stop)
-        timers.append(timer)
-        timer.start()
-        return proc
-
-    monkeypatch.setattr(subprocess, "Popen", fake_popen)
-    try:
-        with supervisor.batch():
-            calls_before = len(launcher.calls)
-            started = time.monotonic()
-            with pytest.raises(LocalAIError) as caught, supervisor.model(ModelRole.AI1):
-                pass
-            elapsed = time.monotonic() - started
-        assert caught.value.code == "AI_INTERRUPTED"
-        assert elapsed < 2.0
-        assert len(launcher.calls) == calls_before
-        assert sleeping and sleeping[0].poll() is not None
-        assert not supervisor._devices.is_out("cuda", "CUDA0")
-        assert not supervisor._devices.is_out("cuda", None)
-    finally:
-        for timer in timers:
-            timer.cancel()
-        for proc in sleeping:
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait(5)
-
-
 def test_long_hash_before_probe_load_is_not_counted_as_card_hang(
     tmp_path: Path, cpu_paths: LocalAIPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1224,7 +1103,7 @@ def test_long_hash_before_probe_load_is_not_counted_as_card_hang(
     launcher = FakeLauncher()
     hashed: list[ModelRole] = []
 
-    def slow_hash(role: ModelRole, _stop: StopSignal) -> None:
+    def slow_hash(role: ModelRole) -> None:
         hashed.append(role)
         # Sleep once inside probe_answer's `_run` (call #2, after `_admit`'s preflight):
         # longer than PROBE_ANSWERS_S, yet must not eat into the probe load or answer budget.
