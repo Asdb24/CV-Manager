@@ -670,6 +670,11 @@ test("multi-company delete continues past 409 COMPANY_CONTENTS_CHANGED and sends
 
 test("running CV intake disables company delete until the queue finishes", async () => {
   let releaseCandidate;
+  let askedCandidate;
+  // The CV is read before the first request, so that request comes a moment later.
+  const askedCandidateRequest = new Promise((resolve) => {
+    askedCandidate = resolve;
+  });
   const deleteCalls = [];
   const session = makeFakeSession(
     {
@@ -678,6 +683,7 @@ test("running CV intake disables company delete until the queue finishes", async
         if (apiPath === "/staff/v1/candidates") {
           return new Promise((resolve) => {
             releaseCandidate = resolve;
+            askedCandidate();
           });
         }
         if (apiPath === "/staff/v1/companies/delete-preview") {
@@ -738,6 +744,7 @@ test("running CV intake disables company delete until the queue finishes", async
     await view.flush();
     assert.deepEqual(deleteCalls, []);
 
+    await askedCandidateRequest;
     queue.stop();
     releaseCandidate({
       response: { ok: false, status: 422 },
@@ -1166,6 +1173,11 @@ test("intake starting during people step holds company step with finished-people
     c2Started = resolve;
   });
   let releaseIntake;
+  let askedIntake;
+  // The CV is read before the first request, so that request comes a moment later.
+  const askedIntakeRequest = new Promise((resolve) => {
+    askedIntake = resolve;
+  });
   const companyDeletes = [];
   const session = makeFakeSession(
     {
@@ -1174,6 +1186,7 @@ test("intake starting during people step holds company step with finished-people
         if (apiPath === "/staff/v1/candidates") {
           return new Promise((resolve) => {
             releaseIntake = resolve;
+            askedIntake();
           });
         }
         if (apiPath === "/staff/v1/companies/delete-preview") {
@@ -1256,6 +1269,7 @@ test("intake starting during people step holds company step with finished-people
     assert.equal(resumeButtons[0].props.disabled, true);
     assert.deepEqual(companyDeletes, []);
 
+    await askedIntakeRequest;
     queue.stop();
     releaseIntake({
       response: { ok: false, status: 422 },
