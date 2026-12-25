@@ -75,7 +75,7 @@ export function candidateName(
 export const HIDDEN = "[đã ẩn]";
 
 /** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
-function unmarked(text: string): string {
+export function unmarked(text: string): string {
   return text.replace(/\p{L}/gu, (letter) => {
     const base = letter
       .toLowerCase()

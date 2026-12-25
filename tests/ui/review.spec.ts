@@ -1129,7 +1129,10 @@ test.describe.serial("Review split screen", () => {
     );
     await expect(alert).not.toContainText("Kiểm tra kết nối");
     await expect(
-      page.getByRole("link", { name: "Về hồ sơ ứng viên" }),
+      page.getByRole("link", { name: "Về danh sách chấm điểm" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Mở hồ sơ ứng viên" }),
     ).toBeVisible();
   });
 

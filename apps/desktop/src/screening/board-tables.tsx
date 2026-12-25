@@ -17,6 +17,7 @@ import {
   showIntegrityBadge,
 } from "../applications/integrity";
 import { IntegrityBadge } from "../applications/integrity-badge";
+import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import {
@@ -63,14 +64,21 @@ function IntegrityReasonsLine({ summary }: { summary: BoardRow["integrity"] }) {
   );
 }
 
-export function OpenReview({ row }: { row: BoardRow }) {
+export function OpenReview({
+  row,
+  runId,
+}: {
+  row: BoardRow;
+  runId?: string | null | undefined;
+}) {
   const name = candidateName(row, useBlindScoring(), "ứng viên");
   return (
     <Button variant="link" size="sm" className="px-2 whitespace-nowrap" asChild>
       <a
-        href={`#review/${encodeURIComponent(row.application_id)}`}
+        href={`#${reviewHash(row.application_id, runId)}`}
         aria-label={`Mở chấm điểm hồ sơ của ${name}`}
         data-board-open={row.application_id}
+        data-application-id={row.application_id}
       >
         Mở chấm điểm
       </a>
@@ -82,10 +90,12 @@ export function ConfirmedTable({
   rows,
   limit,
   onMore,
+  runId,
 }: {
   rows: BoardRow[];
   limit: number;
   onMore: () => void;
+  runId?: string | null | undefined;
 }) {
   const blindOn = useBlindScoring();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -169,7 +179,7 @@ export function ConfirmedTable({
                   {stageLabels[row.stage]}
                 </TableCell>
                 <TableCell className="w-px px-3 py-2 text-right whitespace-nowrap">
-                  <OpenReview row={row} />
+                  <OpenReview row={row} runId={runId} />
                 </TableCell>
               </TableRow>
             );
@@ -330,6 +340,7 @@ export function PendingTable({
   onToggleGroup,
   bandLimits,
   onMoreBand,
+  runId,
 }: {
   groups: readonly PendingGroup[];
   runVersion: number;
@@ -346,6 +357,7 @@ export function PendingTable({
   onToggleGroup: (band: EstimateBand) => void;
   bandLimits: Partial<Record<EstimateBand, number>>;
   onMoreBand: (band: EstimateBand) => void;
+  runId?: string | null | undefined;
 }) {
   const blindOn = useBlindScoring();
   const idPrefix = useId();
@@ -505,7 +517,7 @@ export function PendingTable({
                                 : "Đọc lại CV"}
                             </Button>
                           )}
-                          <OpenReview row={row} />
+                          <OpenReview row={row} runId={runId} />
                         </span>
                       </TableCell>
                     </TableRow>

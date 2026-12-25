@@ -56,6 +56,7 @@ export function useAssessmentDraft(
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
   const [appliedProposal, setAppliedProposal] = useState<AiProposal | null>(
     null,
   );
@@ -107,6 +108,7 @@ export function useAssessmentDraft(
       setDraft({});
       setReason("");
       setMessage(null);
+      setSavedCount(0);
       setAppliedProposal(null);
       setAppliedCriteria(new Set());
       setOverrideReasons({});
@@ -227,6 +229,7 @@ export function useAssessmentDraft(
     try {
       await repository.write(applicationId, pendingKey.current.for(body), body);
       if (signal?.aborted) return;
+      setSavedCount((count) => count + 1);
       pendingKey.current.settle();
       setReason("");
       clearApplied();
@@ -308,6 +311,7 @@ export function useAssessmentDraft(
     setReason,
     message,
     saving,
+    savedCount,
     appliedProposal,
     appliedCriteria,
     overrideReasons,

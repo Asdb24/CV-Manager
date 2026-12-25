@@ -1275,7 +1275,7 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
     );
     assert.match(
       navBlock,
-      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(`review\/\$\{encodeURIComponent\(applicationId\)\}`,\s*focusHeading\);/u,
+      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(reviewHash\(applicationId\),\s*focusHeading\);/u,
     );
   } finally {
     document.querySelector = previousQuery;

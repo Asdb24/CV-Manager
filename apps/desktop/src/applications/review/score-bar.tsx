@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import { Badge } from "@cv/ui/components/ui/badge";
@@ -18,10 +18,12 @@ export function ScoreBar({
   context,
   review,
   editable,
+  afterSave,
 }: {
   context: AssessmentContext;
   review: AssessmentDraft;
   editable: boolean;
+  afterSave?: ReactNode;
 }) {
   const reasonId = useId();
   const latest = context.history[0] ?? null;
@@ -30,6 +32,33 @@ export function ScoreBar({
   const complete = context.criteria.every((c) => c.key in review.draft);
   const missingReason = revising && review.reason.trim() === "";
   const preview = totalLabel(totalPreview(context, review.draft));
+  const [reasonOpenedFor, setReasonOpenedFor] = useState<{
+    revision: number;
+    savedCount: number;
+  } | null>(() =>
+    revising && review.dirty
+      ? { revision: context.current_revision, savedCount: review.savedCount }
+      : null,
+  );
+  const isLatched =
+    reasonOpenedFor !== null &&
+    reasonOpenedFor.revision === context.current_revision &&
+    reasonOpenedFor.savedCount === review.savedCount;
+  if (revising && review.dirty && !isLatched) {
+    setReasonOpenedFor({
+      revision: context.current_revision,
+      savedCount: review.savedCount,
+    });
+  }
+  const showControls = !revising || review.dirty || isLatched;
+  const savedRef = useRef<HTMLSpanElement>(null);
+  const wasShowingControls = useRef(showControls);
+  useEffect(() => {
+    if (wasShowingControls.current && !showControls) {
+      savedRef.current?.focus();
+    }
+    wasShowingControls.current = showControls;
+  }, [showControls]);
 
   return (
     <div
@@ -83,44 +112,60 @@ export function ScoreBar({
             </div>
           )}
         </dl>
-        <div className="flex flex-auto flex-wrap items-end justify-end gap-x-3 gap-y-2">
-          {revising && (
-            <div className="grid min-w-0 flex-[1_1_13rem] gap-1">
-              <Label htmlFor={reasonId}>Lý do sửa đánh giá</Label>
-              <Input
-                id={reasonId}
-                value={review.reason}
-                maxLength={context.reason_characters}
-                disabled={!editable || review.saving}
-                onChange={(event) => {
-                  review.setReason(event.target.value);
-                }}
-              />
-            </div>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            className="shrink-0"
-            disabled={!editable || review.saving || !complete || missingReason}
-            onClick={() => {
-              void review.save();
-            }}
-          >
-            <IconDeviceFloppy className="size-4" aria-hidden="true" />
-            {revising ? "Lưu phiên bản mới" : "Lưu đánh giá"}
-          </Button>
-        </div>
+        {showControls ? (
+          <div className="flex flex-auto flex-wrap items-end justify-end gap-x-3 gap-y-2">
+            {revising && (
+              <div className="grid min-w-0 flex-[1_1_13rem] gap-1">
+                <Label htmlFor={reasonId}>
+                  Vì sao bạn sửa điểm? (bắt buộc)
+                </Label>
+                <Input
+                  id={reasonId}
+                  value={review.reason}
+                  maxLength={context.reason_characters}
+                  disabled={!editable || review.saving}
+                  onChange={(event) => {
+                    review.setReason(event.target.value);
+                  }}
+                />
+              </div>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              className="shrink-0"
+              disabled={
+                !editable || review.saving || !complete || missingReason
+              }
+              onClick={() => {
+                void review.save();
+              }}
+            >
+              <IconDeviceFloppy className="size-4" aria-hidden="true" />
+              {revising ? "Lưu điểm đã sửa" : "Lưu đánh giá"}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-auto flex-wrap items-center justify-end gap-x-3 gap-y-2">
+            <span
+              ref={savedRef}
+              tabIndex={-1}
+              className="text-sm font-medium text-success focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Đã lưu.
+            </span>
+            {afterSave}
+          </div>
+        )}
       </div>
-      {missingReason && editable && review.dirty && (
+      {showControls && missingReason && editable && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground">
-          Nhập lý do sửa đánh giá để lưu phiên bản mới.
+          Ghi vì sao sửa rồi mới lưu được.
         </p>
       )}
       {review.appliedProposal !== null && (
         <p className="m-0 text-[0.8125rem] text-muted-foreground" role="status">
-          Đang lưu kèm đề xuất AI. Tiêu chí có mức khác AI được ghi vào lịch sử
-          là nhân viên đã sửa đề xuất; ghi lý do là tùy chọn.
+          Có tham khảo đề xuất AI.
         </p>
       )}
       {review.overrideError && (

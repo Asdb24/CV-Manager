@@ -16,6 +16,12 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import {
+  firstPage,
+  nextPage,
+  previousPage,
+  type CursorPage,
+} from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
 import { pageState } from "../selection/selection";
 import {
@@ -28,10 +34,9 @@ import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
 import { consentLabels } from "./detail";
 import { shortCandidateId } from "./erasure-model";
 
-export type CandidateListQuery = {
+export type CandidateListQuery = CursorPage & {
   text: string;
   archived: boolean;
-  after: string | null;
 };
 
 function candidateTarget(item: Candidate): DeleteTarget {
@@ -93,7 +98,7 @@ export function CandidateListView({
           className="candidate-search flex flex-wrap items-end justify-between gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            onQueryChange({ ...query, text: search, after: null });
+            onQueryChange(firstPage({ ...query, text: search }));
           }}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
@@ -130,11 +135,9 @@ export function CandidateListView({
               id={archivedCheckboxId}
               checked={query.archived}
               onCheckedChange={(checked) => {
-                onQueryChange({
-                  ...query,
-                  archived: checked === true,
-                  after: null,
-                });
+                onQueryChange(
+                  firstPage({ ...query, archived: checked === true }),
+                );
               }}
             />
             <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
@@ -298,16 +301,26 @@ export function CandidateListView({
                 variant="outline"
                 disabled={query.after === null || loading}
                 onClick={() => {
-                  onQueryChange({ ...query, after: null });
+                  onQueryChange(firstPage(query));
                 }}
               >
                 Về trang đầu
               </Button>
               <Button
                 variant="outline"
+                disabled={query.before.length === 0 || loading}
+                onClick={() => {
+                  onQueryChange(previousPage(query));
+                }}
+              >
+                Trang trước
+              </Button>
+              <Button
+                variant="outline"
                 disabled={!page.next_after || loading}
                 onClick={() => {
-                  onQueryChange({ ...query, after: page.next_after });
+                  if (page.next_after)
+                    onQueryChange(nextPage(query, page.next_after));
                 }}
               >
                 Trang tiếp

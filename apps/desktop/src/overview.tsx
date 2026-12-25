@@ -19,12 +19,9 @@ import {
   MetricsStrip,
   type SummaryState,
 } from "./overview/metrics-strip";
-import {
-  PendingQueueCard,
-  isPendingRow,
-  type RowsState,
-} from "./overview/pending-queue";
+import { PendingQueueCard, type RowsState } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
+import { isPendingRow } from "./reports/row-filter";
 
 /** The cursor just before the first row without a total. */
 const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {

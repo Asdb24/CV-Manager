@@ -9,6 +9,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { formatTimestamp } from "../format";
 import { stageChoices, stageLabels } from "./commands";
 import { AssessmentPanel } from "./review/assessment-panel";
+import { reviewHash } from "./review-route";
 
 /** Selectable list of one candidate's applications, inside the candidate profile. */
 export function ApplicationsTable({
@@ -87,7 +88,7 @@ export function ApplicationsTable({
                   </Button>
                   <Button variant="link" size="sm" asChild>
                     <a
-                      href={`#review/${encodeURIComponent(item.id)}`}
+                      href={`#${reviewHash(item.id)}`}
                       aria-label={"Mở màn hình đánh giá " + item.position_title}
                     >
                       Mở màn hình đánh giá

@@ -21,8 +21,9 @@ import { stageLabels } from "../applications/commands";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
+import { useScreenMemory } from "../screen-memory";
+import { ReportList } from "./list";
 import { RubricHealthPanel } from "./rubric-health";
-import { ReportTable } from "./table";
 
 const ALL = "all";
 const PAGES = 20;
@@ -210,10 +211,14 @@ export function ReportsPage({
   const repository = useMemo(() => new ReportRepository(session), [session]);
   const [companies, setCompanies] = useState<Choice[]>([]);
   const [positions, setPositions] = useState<Choice[]>([]);
-  const [scope, setScope] = useState<ReportScope>({
-    companyId: null,
-    positionId: null,
-  });
+  const [scope, setScope] = useScreenMemory<ReportScope>(
+    session,
+    "reports.scope",
+    {
+      companyId: null,
+      positionId: null,
+    },
+  );
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [download, setDownload] = useState<
@@ -527,10 +532,14 @@ export function ReportsPage({
                 Chưa có hồ sơ ứng tuyển trong phạm vi đã chọn.
               </p>
             ) : (
-              <ReportTable
+              <ReportList
+                session={session}
+                memoryKey="reports.list"
                 rows={loaded.rows}
                 showPosition
                 label="Hồ sơ ứng tuyển trong báo cáo"
+                initialFilter="all"
+                comparable={false}
               />
             )}
           </section>

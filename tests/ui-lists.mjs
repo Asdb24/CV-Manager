@@ -1,0 +1,308 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const { MemorySessionState } = loadTsxModule(
+  "packages/api-client/src/session.ts",
+);
+const { FIRST_PAGE, firstPage, nextPage, previousPage } = loadTsxModule(
+  "apps/desktop/src/cursor-pages.ts",
+);
+const { clearScreenMemory, rememberScreen, takeScreen, useScreenMemory } =
+  loadTsxModule("apps/desktop/src/screen-memory.ts");
+const { filterRows, isPendingRow, rowCounts } = loadTsxModule(
+  "apps/desktop/src/reports/row-filter.ts",
+);
+const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
+const { reviewHash } = loadTsxModule(
+  "apps/desktop/src/applications/review-route.ts",
+);
+const { nextBoardRow, nextReportRow } = loadTsxModule(
+  "apps/desktop/src/applications/review/next-application.ts",
+);
+
+function makeSession(userId, sessionId) {
+  const session = new MemorySessionState({
+    instanceId: "inst-lists",
+    realmKey: "synthetic-lists",
+    mode: "standalone",
+    origin: "http://127.0.0.1:1",
+    timeoutMs: 1000,
+  });
+  if (userId !== null) {
+    session.accept(session.ticket(), {
+      token: `synthetic-token-${userId}`,
+      identity: {
+        instance_id: "inst-lists",
+        tenant_id: "tenant-1",
+        user_id: userId,
+        session_id: sessionId,
+        login_name: `staff.${userId}`,
+        role: "recruiter",
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+    });
+  }
+  return session;
+}
+
+test("cursor pages remember the way back", () => {
+  const page2 = nextPage(FIRST_PAGE, "b");
+  assert.deepEqual(page2, { after: "b", before: [null] });
+
+  const page3 = nextPage(page2, "c");
+  assert.deepEqual(page3, { after: "c", before: [null, "b"] });
+
+  assert.deepEqual(previousPage(page3), { after: "b", before: [null] });
+  assert.deepEqual(previousPage(page2), { after: null, before: [] });
+  assert.equal(previousPage(FIRST_PAGE), FIRST_PAGE);
+
+  const query = { text: "an", archived: false, after: "b", before: [null] };
+  assert.deepEqual(firstPage(query), {
+    text: "an",
+    archived: false,
+    after: null,
+    before: [],
+  });
+});
+
+test("screen memory belongs to one signed-in account", async () => {
+  const sessionA = makeSession("user-a", "sess-a");
+  const sessionB = makeSession("user-b", "sess-b");
+  const signedOut = makeSession(null, null);
+
+  clearScreenMemory();
+  try {
+    // Remember and take once; taking clears the slot.
+    rememberScreen(sessionA, "k", { x: 1 });
+    assert.deepEqual(takeScreen(sessionA, "k"), { x: 1 });
+    assert.equal(takeScreen(sessionA, "k"), null);
+
+    // Another signed-in account cannot see A's remembered value and clears the store.
+    rememberScreen(sessionA, "k", { x: 2 });
+    assert.equal(takeScreen(sessionB, "k"), null);
+    assert.equal(takeScreen(sessionA, "k"), null);
+
+    // Explicit clear drops every remembered entry.
+    rememberScreen(sessionA, "k", { x: 3 });
+    clearScreenMemory();
+    assert.equal(takeScreen(sessionA, "k"), null);
+
+    // Signing out clears remembered entries automatically.
+    rememberScreen(sessionA, "k", { x: 4 });
+    sessionA.clear();
+    const sessionARelogin = makeSession("user-a", "sess-a");
+    assert.equal(takeScreen(sessionARelogin, "k"), null);
+
+    // A session without an identity returns null and never throws.
+    assert.doesNotThrow(() => {
+      rememberScreen(signedOut, "k", { x: 5 });
+    });
+    assert.equal(takeScreen(signedOut, "k"), null);
+
+    // useScreenMemory initializes synchronously on remount and resets when account changes.
+    const seenInitials = [];
+    function MemoryProbe({ session, initial }) {
+      const [value, setValue] = useScreenMemory(session, "probe.key", initial);
+      seenInitials.push(value);
+      return HarnessReact.createElement(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            setValue({ filter: "scored", term: "an" });
+          },
+        },
+        `${value.filter}:${value.term}`,
+      );
+    }
+
+    const activeA = makeSession("user-a", "sess-a2");
+    const view1 = mount(MemoryProbe, {
+      session: activeA,
+      initial: { filter: "pending", term: "" },
+    });
+    try {
+      view1.find((n) => n.type === "button").props.onClick();
+      await view1.flush();
+      assert.equal(view1.text(), "scored:an");
+    } finally {
+      view1.unmount();
+    }
+
+    seenInitials.length = 0;
+    const view2 = mount(MemoryProbe, {
+      session: activeA,
+      initial: { filter: "pending", term: "" },
+    });
+    try {
+      // First render already has the remembered filter, avoiding an empty-filter fetch.
+      assert.deepEqual(seenInitials[0], { filter: "scored", term: "an" });
+      assert.equal(view2.text(), "scored:an");
+    } finally {
+      view2.unmount();
+    }
+
+    // Switching to account B starts clean with the initial value.
+    const view3 = mount(MemoryProbe, {
+      session: sessionB,
+      initial: { filter: "pending", term: "" },
+    });
+    try {
+      assert.equal(view3.text(), "pending:");
+    } finally {
+      view3.unmount();
+    }
+    activeA.clear();
+  } finally {
+    clearScreenMemory();
+    sessionA.clear();
+    sessionB.clear();
+  }
+});
+
+test("rows filter by state and by the name on screen", () => {
+  const row = (id, name, assessment) => ({
+    application_id: id,
+    application_revision: 1,
+    candidate_id: `cand-${id}`,
+    candidate_name: name,
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: "pos-1",
+    position_title: "Kỹ sư Backend",
+    stage: "evaluating",
+    stage_label: "Đang đánh giá",
+    rubric_version: 1,
+    score_group: assessment?.total != null ? "scored" : "insufficient",
+    ai_job_state: null,
+    assessment,
+  });
+
+  const an = row("app-an", "Nguyễn An", null);
+  const binh = row("app-binh", "Trần Bình", {
+    revision: 1,
+    total: "3.40",
+    exact_total: "3.40",
+    recommendation: "xem_xet",
+    mandatory: "pass",
+    rubric_version: 1,
+    assessed_at: "2026-12-10T09:00:00Z",
+    ai_assisted: false,
+  });
+  const en = row("app-en", "Lê Én", {
+    revision: 1,
+    total: null,
+    exact_total: null,
+    recommendation: "pending",
+    mandatory: "unknown",
+    rubric_version: 1,
+    assessed_at: "2026-12-10T09:30:00Z",
+    ai_assisted: false,
+  });
+  const rows = [an, binh, en];
+
+  assert.equal(isPendingRow(an), true);
+  assert.equal(isPendingRow(binh), false);
+  assert.equal(isPendingRow(en), true);
+
+  assert.deepEqual(rowCounts(rows), { pending: 2, scored: 1, all: 3 });
+
+  const realName = (item) => item.candidate_name ?? "";
+  assert.deepEqual(filterRows(rows, "all", "en", realName), [en]);
+  assert.deepEqual(filterRows(rows, "pending", "", realName), [an, en]);
+  assert.deepEqual(filterRows(rows, "scored", "", realName), [binh]);
+
+  // Under blind scoring, searching by real name never matches the alias.
+  const aliasName = (item) => blindAlias(item.application_id);
+  assert.deepEqual(filterRows(rows, "all", "Bình", aliasName), []);
+  assert.deepEqual(
+    filterRows(
+      rows,
+      "all",
+      blindAlias(binh.application_id).slice(-4),
+      aliasName,
+    ),
+    [binh],
+  );
+});
+
+test("the next application is the first one still waiting", () => {
+  const boardRow = (id, name, overrides = {}) => ({
+    application_id: id,
+    candidate_id: `cand-${id}`,
+    candidate_name: name,
+    added_at: `2026-12-10T08:0${id.slice(-1)}:00Z`,
+    stage: "received",
+    integrity: null,
+    rubric_version: 2,
+    rubric_matches_run: true,
+    document: {
+      upload: "ready",
+      document_id: `doc-${id}`,
+      extraction: "complete",
+    },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: null,
+    pinned_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+    ai_partial_estimate: null,
+    ai_coverage: null,
+    ...overrides,
+  });
+
+  const rows = [
+    boardRow("app-1", "Hiện tại", {
+      ai_estimate: { total: "4.80", exact_total: "4.80" },
+    }),
+    boardRow("app-2", "Đã chấm rồi", {
+      confirmed: { total: "4.50", exact_total: "4.50" },
+    }),
+    boardRow("app-3", "Đã chấm phiên bản khác", {
+      confirmed_elsewhere: {
+        rubric_version: 1,
+        assessed_at: "2026-12-09T09:00:00Z",
+      },
+      ai_estimate: { total: "4.60", exact_total: "4.60" },
+    }),
+    boardRow("app-4", null, {
+      ai_estimate: { total: "4.40", exact_total: "4.40" },
+    }),
+    boardRow("app-5", "Trần Bình", {
+      ai_estimate: { total: "3.90", exact_total: "3.90" },
+    }),
+  ];
+
+  assert.deepEqual(nextBoardRow(rows, "app-1"), {
+    applicationId: "app-5",
+    candidateName: "Trần Bình",
+  });
+  assert.equal(nextBoardRow(rows.slice(0, 4), "app-1"), null);
+
+  const reportRow = (id, name, assessment) => ({
+    application_id: id,
+    candidate_name: name,
+    assessment,
+  });
+  const reportRows = [
+    reportRow("r-1", "Hiện tại", null),
+    reportRow("r-2", "Đã chấm nhưng tổng null", { total: null }),
+    reportRow("r-3", null, null),
+    reportRow("r-4", "Phạm Lan", null),
+  ];
+  assert.deepEqual(nextReportRow(reportRows, "r-1"), {
+    applicationId: "r-4",
+    candidateName: "Phạm Lan",
+  });
+  assert.equal(nextReportRow(reportRows.slice(0, 3), "r-1"), null);
+
+  assert.equal(reviewHash("a b", "r/1"), "review/a%20b/r%2F1");
+  assert.equal(reviewHash("a b", null), "review/a%20b");
+  assert.equal(reviewHash("a b"), "review/a%20b");
+});

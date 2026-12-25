@@ -117,6 +117,30 @@ test("comparison links keep the position and two to four applications", () => {
   // Other pages never carry a comparison.
   assert.deepEqual(compare("#review/a").applicationIds, []);
 });
+test("a review link may carry the run it came from", () => {
+  const withRun = read("#review/a%20b/r1");
+  assert.equal(withRun.page, "review");
+  assert.equal(withRun.applicationId, "a b");
+  assert.equal(withRun.reviewRunId, "r1");
+  assert.equal(withRun.runId, null);
+
+  const plain = read("#review/a");
+  assert.equal(plain.page, "review");
+  assert.equal(plain.applicationId, "a");
+  assert.equal(plain.reviewRunId, null);
+  assert.equal(plain.runId, null);
+
+  const malformedRun = read("#review/a/%E0%A4%A");
+  assert.equal(malformedRun.page, "review");
+  assert.equal(malformedRun.applicationId, "a");
+  assert.equal(malformedRun.reviewRunId, null);
+  assert.equal(malformedRun.runId, null);
+
+  const screening = read("#screening/r1");
+  assert.equal(screening.page, "screening");
+  assert.equal(screening.runId, "r1");
+  assert.equal(screening.reviewRunId, null);
+});
 test("support chat deep links decode thread id and guard malformed escaping", () => {
   assert.deepEqual(read("#support").page, "support");
   assert.equal(read("#support").supportThreadId, null);

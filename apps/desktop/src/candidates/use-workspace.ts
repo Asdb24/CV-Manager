@@ -28,7 +28,9 @@ import {
 } from "./command-helpers";
 import { candidateDraft, type CandidateDraft } from "./draft";
 import type { CandidateListQuery } from "./list-view";
+import { FIRST_PAGE, firstPage } from "../cursor-pages";
 import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
+import { useScreenMemory } from "../screen-memory";
 
 export function useCandidateWorkspace({
   session,
@@ -67,12 +69,12 @@ export function useCandidateWorkspace({
   const [duplicates, setDuplicates] = useState<CandidateDuplicates | null>(
     null,
   );
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState<CandidateListQuery>({
-    text: "",
-    archived: false,
-    after: null,
-  });
+  const [search, setSearch] = useScreenMemory(session, "candidates.search", "");
+  const [query, setQuery] = useScreenMemory<CandidateListQuery>(
+    session,
+    "candidates.query",
+    { ...FIRST_PAGE, text: "", archived: false },
+  );
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
@@ -506,12 +508,10 @@ export function useCandidateWorkspace({
       setSuccess("");
       successTarget.current = null;
       setErasedId(selectedId);
-      setQuery((previous) =>
-        previous.after === null ? previous : { ...previous, after: null },
-      );
+      setQuery((previous) => firstPage(previous));
       return;
     }
-    setQuery((previous) => ({ ...previous, after: null }));
+    setQuery((previous) => ({ ...firstPage(previous) }));
   }
 
   function refreshAfterKept() {

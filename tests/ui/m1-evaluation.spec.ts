@@ -127,9 +127,9 @@ test("review CV facts, score by citing them, revise and compare", async ({
   );
   await choose("Kinh nghiệm Python", 5);
   await bar
-    .getByLabel("Lý do sửa đánh giá")
+    .getByLabel("Vì sao bạn sửa điểm? (bắt buộc)")
     .fill("Phỏng vấn xác nhận ứng viên dẫn dắt dự án Python.");
-  await bar.getByRole("button", { name: "Lưu phiên bản mới" }).click();
+  await bar.getByRole("button", { name: "Lưu điểm đã sửa" }).click();
   await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
   await panel.getByRole("tab", { name: /^Lịch sử/u }).click();
   const history = panel.getByRole("list").filter({ hasText: "Phiên bản 2" });

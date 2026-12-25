@@ -21,6 +21,8 @@ import {
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
+import { rememberScreen } from "../screen-memory";
+import { reviewHash } from "./review-route";
 import { AssessmentPanel } from "./review/assessment-panel";
 import {
   BlindNameProvider,
@@ -29,6 +31,7 @@ import {
 } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
+import { NextApplicationLine } from "./review/next-application-view";
 import { MISSING_UPLOAD } from "./review/quote-pdf";
 import { ReviewHeader } from "./review/review-header";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
@@ -42,7 +45,7 @@ type Documents =
 type Loaded = {
   application: Pick<
     Application,
-    "id" | "position_title" | "company_name" | "stage_label"
+    "id" | "position_id" | "position_title" | "company_name" | "stage_label"
   >;
   candidate: Pick<Candidate, "id" | "display_name">;
   target: PdfTarget;
@@ -83,10 +86,15 @@ const CONNECTION =
 export function ReviewScreen({
   session,
   applicationId,
+  runId = null,
+  openReview,
   blocked,
 }: {
   session: MemorySessionState;
   applicationId: string;
+  runId?: string | null | undefined;
+  openReview?:
+    ((applicationId: string, runId: string | null) => void) | undefined;
   blocked: boolean;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -104,6 +112,10 @@ export function ReviewScreen({
   useEffect(() => {
     setBlindDocumentId(null);
   }, [applicationId, blindOn]);
+  useEffect(() => {
+    if (!runId) return;
+    rememberScreen(session, `screening.return:${runId}`, applicationId);
+  }, [session, runId, applicationId]);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
   const currentLoaded =
     loaded && loaded.application.id === applicationId ? loaded : null;
@@ -334,8 +346,6 @@ export function ReviewScreen({
     setFactsVersion((version) => version + 1);
   }, []);
 
-  const candidateId =
-    currentLoaded?.candidate.id ?? currentFailure?.candidateId ?? null;
   const loadedAppId = currentLoaded?.application.id ?? null;
   const integrityReport =
     integrity.state.kind === "ready" &&
@@ -374,9 +384,25 @@ export function ReviewScreen({
                 Thử lại
               </Button>
             )}
-            {!currentFailure.candidateId && (
+            {currentFailure.candidateId ? (
               <Button variant="outline" asChild>
-                <a href="#review">Về danh sách đánh giá</a>
+                <a
+                  href={`#candidates/${encodeURIComponent(currentFailure.candidateId)}`}
+                >
+                  Mở hồ sơ ứng viên
+                </a>
+              </Button>
+            ) : (
+              <Button variant="outline" asChild>
+                <a
+                  href={
+                    runId
+                      ? `#screening/${encodeURIComponent(runId)}`
+                      : "#review"
+                  }
+                >
+                  {runId ? "Về lượt sàng lọc" : "Về danh sách chấm điểm"}
+                </a>
               </Button>
             )}
           </div>
@@ -577,6 +603,20 @@ export function ReviewScreen({
             )}
             integrityCount={integrityReport?.items.length ?? 0}
             openIntegrity={openIntegrity}
+            afterSave={
+              <NextApplicationLine
+                session={session}
+                current={{
+                  applicationId: application.id,
+                  positionId: application.position_id,
+                }}
+                runId={runId}
+                open={(nextId) => {
+                  if (openReview) openReview(nextId, runId);
+                  else window.location.hash = reviewHash(nextId, runId);
+                }}
+              />
+            }
           />
         </div>
       </div>
@@ -594,7 +634,7 @@ export function ReviewScreen({
             <ReviewHeader
               session={session}
               loaded={currentLoaded}
-              candidateId={candidateId}
+              runId={runId}
               blocked={blocked}
               blindOn={blindOn}
               timelineReport={timelineReport}

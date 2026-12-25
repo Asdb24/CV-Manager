@@ -1,7 +1,6 @@
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
-import { CompareBar, useCompareSelection } from "../compare/selection";
-import { ReportTable } from "./table";
+import { ReportList } from "./list";
 import { useReportRows } from "./use-rows";
 
 /** The "Hồ sơ" tab of a position: its applications, sorted by confirmed total. */
@@ -15,9 +14,6 @@ export function PositionApplications({
   positionTitle: string;
 }) {
   const { state, retry } = useReportRows(session, positionId);
-  const { chosen, select, refused, clear } = useCompareSelection(
-    state.kind === "ready" ? state.rows : [],
-  );
 
   return (
     <section
@@ -50,17 +46,16 @@ export function PositionApplications({
             trang của ứng viên.
           </p>
         ) : (
-          <>
-            {state.rows.length >= 2 && (
-              <CompareBar chosen={chosen} clear={clear} refused={refused} />
-            )}
-            <ReportTable
-              rows={state.rows}
-              showPosition={false}
-              label={`Hồ sơ ứng tuyển vào vị trí ${positionTitle}`}
-              select={state.rows.length >= 2 ? select : undefined}
-            />
-          </>
+          <ReportList
+            session={session}
+            memoryKey={`position.list:${positionId}`}
+            compareMemoryKey={`compare.chosen:${positionId}`}
+            rows={state.rows}
+            showPosition={false}
+            label={`Hồ sơ ứng tuyển vào vị trí ${positionTitle}`}
+            initialFilter="all"
+            comparable
+          />
         ))}
     </section>
   );
