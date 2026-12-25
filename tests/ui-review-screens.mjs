@@ -5595,6 +5595,205 @@ test("N3: ReportsPage mounts and loads RubricHealthPanel only when the fold is o
   }
 });
 
+test("ReportsPage loads > 400 companies and positions across 21 pages, forwards max_page_size, and stops on repeated cursors", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const emptySummary = (query) => ({
+    as_of: "2026-12-22T02:00:00Z",
+    filter: {
+      company_id: query.company_id ?? null,
+      company_name: null,
+      position_id: query.position_id ?? null,
+      position_title: null,
+    },
+    applications: 0,
+    rubric_versions: [],
+    stages: {
+      received: 0,
+      evaluating: 0,
+      interview: 0,
+      hired: 0,
+      not_continuing: 0,
+    },
+    assessments: {
+      scored: 0,
+      not_assessed: 0,
+      total_unknown: 0,
+      ai_assisted: 0,
+    },
+    recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+    mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
+    ai_jobs: { completed: 0, queued: 0, running: 0, none: 0, failed: 0 },
+  });
+  const emptyRows = {
+    as_of: "2026-12-22T02:00:00Z",
+    sort: "total_desc",
+    limit: 25,
+    next_after: null,
+    constraints: { page_size: 25, max_page_size: 100 },
+    items: [],
+  };
+
+  const companyCalls = [];
+  const positionCalls = [];
+  const summaryScopes = [];
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      const query = options?.params?.query ?? {};
+      if (apiPath === "/staff/v1/companies") {
+        const after = query.after ?? null;
+        companyCalls.push({ after, limit: query.limit ?? null });
+        const start = after === null ? 0 : Number(after.slice(5));
+        const items = Array.from({ length: 20 }, (_, i) => {
+          const n = start + i + 1;
+          return { id: `comp-${String(n)}`, name: `Công ty ${String(n)}` };
+        });
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items,
+            next_after: start + 20 < 420 ? `comp-${String(start + 20)}` : null,
+            constraints: { max_page_size: 20 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        const after = query.after ?? null;
+        positionCalls.push({ after, limit: query.limit ?? null });
+        const start = after === null ? 0 : Number(after.slice(4));
+        const items = Array.from({ length: 20 }, (_, i) => {
+          const n = start + i + 1;
+          return { id: `pos-${String(n)}`, title: `Vị trí ${String(n)}` };
+        });
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items,
+            next_after: start + 20 < 420 ? `pos-${String(start + 20)}` : null,
+            constraints: { max_page_size: 20 },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        summaryScopes.push({
+          company_id: query.company_id ?? null,
+          position_id: query.position_id ?? null,
+        });
+        return {
+          response: { ok: true, status: 200 },
+          data: emptySummary(query),
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return { response: { ok: true, status: 200 }, data: emptyRows };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  let view;
+  let viewRepeat;
+  try {
+    view = mount(HarnessReportsPage, { session, blocked: false });
+    const option = (value) =>
+      view.find(
+        (n) => n.props.role === "option" && n.props["data-value"] === value,
+      );
+
+    await view.waitFor(() => option("comp-420") !== null);
+    assert.equal(companyCalls.length, 21);
+    assert.equal(companyCalls[0].limit, null);
+    assert.equal(companyCalls[1].limit, 20);
+    assert.ok(option("comp-401"));
+    assert.ok(option("comp-420"));
+
+    option("comp-401").props.onClick();
+    await view.flush();
+    await view.waitFor(() => option("pos-420") !== null);
+    assert.equal(positionCalls.length, 21);
+    assert.equal(positionCalls[0].limit, null);
+    assert.equal(positionCalls[1].limit, 20);
+    assert.ok(option("pos-401"));
+
+    option("pos-401").props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      summaryScopes.some(
+        (s) => s.company_id === "comp-401" && s.position_id === "pos-401",
+      ),
+    );
+
+    view.unmount();
+    view = undefined;
+    clearScreenMemory();
+
+    // Repeated next_after cursor must terminate cleanly and deduplicate ids.
+    let repeatCalls = 0;
+    const repeatSession = makeMockSession({
+      GET: async (apiPath, options) => {
+        const query = options?.params?.query ?? {};
+        if (apiPath === "/staff/v1/companies") {
+          repeatCalls += 1;
+          const after = query.after ?? null;
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items:
+                after === null
+                  ? [{ id: "dup-1", name: "Công ty Lặp 1" }]
+                  : [
+                      { id: "dup-1", name: "Công ty Lặp 1" },
+                      { id: "dup-2", name: "Công ty Lặp 2" },
+                    ],
+              next_after: "cursor-repeat",
+              constraints: { max_page_size: 50 },
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/reports/summary") {
+          return {
+            response: { ok: true, status: 200 },
+            data: emptySummary(query),
+          };
+        }
+        if (apiPath === "/staff/v1/reports/applications") {
+          return { response: { ok: true, status: 200 }, data: emptyRows };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    viewRepeat = mount(HarnessReportsPage, {
+      session: repeatSession,
+      blocked: false,
+    });
+    await viewRepeat.waitFor(
+      () =>
+        viewRepeat.find(
+          (n) => n.props.role === "option" && n.props["data-value"] === "dup-2",
+        ) !== null,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await viewRepeat.flush();
+    assert.equal(repeatCalls, 2);
+    assert.equal(
+      viewRepeat.findAll(
+        (n) => n.props.role === "option" && n.props["data-value"] === "dup-1",
+      ).length,
+      1,
+    );
+  } finally {
+    view?.unmount();
+    viewRepeat?.unmount();
+    clearScreenMemory();
+  }
+});
+
 test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDialog names its 409 reload button Tải lại", async () => {
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",

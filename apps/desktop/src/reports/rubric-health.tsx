@@ -32,6 +32,11 @@ import {
   MANDATORY_RULE_LABELS,
 } from "../applications/review/report-model";
 import { formatTimestamp } from "../format";
+import {
+  pageMaxLimit,
+  readAllPages,
+  type CursorPageResult,
+} from "../read-all-pages";
 
 export const AI_DISCLAIMER_VI = "AI chưa được kiểm định độc lập";
 export const INSUFFICIENT_SAMPLE_LABEL = "Chưa đủ dữ liệu";
@@ -43,7 +48,6 @@ export const FLAG_LABELS: Readonly<Record<RubricHealthFlag, string>> = {
 };
 
 const MIN_SAMPLE_SIZE = 5;
-const VERSION_PAGES = 20;
 const VERSIONS_ERR =
   "Chưa đọc được danh sách phiên bản bộ tiêu chí. Kiểm tra kết nối rồi thử lại.";
 const REPORT_ERR =
@@ -169,41 +173,41 @@ async function readApi<T>(
   );
 }
 
-const isValidNextCursor = (v: unknown, seen: Set<number>): v is number =>
-  typeof v === "number" && Number.isInteger(v) && v > 0 && !seen.has(v);
-
 async function fetchRubricVersions(
   client: ReturnType<MemorySessionState["client"]>,
   path: { company_id: string; position_id: string },
   signal: AbortSignal,
 ): Promise<RubricVersionChoice[]> {
-  const seenIds = new Set<string>();
-  const seenCursors = new Set<number>();
-  const items: RubricVersionChoice[] = [];
-  let after: number | null = null;
-  for (let page = 0; page < VERSION_PAGES; page += 1) {
-    signal.throwIfAborted();
-    const query: { after_version?: number } =
-      after === null ? {} : { after_version: after };
+  const readPage = async (
+    after: number | null,
+    limit: number | undefined,
+    pageSignal: AbortSignal,
+  ): Promise<CursorPageResult<RubricVersionChoice, number>> => {
+    const query: { after_version?: number; limit?: number } = {
+      ...(after === null ? {} : { after_version: after }),
+      ...(limit === undefined ? {} : { limit }),
+    };
     const data = await readApi(
       () =>
         client.GET(
           "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions",
-          { params: { path, query }, signal },
+          { params: { path, query }, signal: pageSignal },
         ),
       VERSIONS_ERR,
-      signal,
+      pageSignal,
     );
-    for (const { id, version, status, definition } of data.items) {
-      if (status !== "approved" || seenIds.has(id)) continue;
-      seenIds.add(id);
-      items.push({ id, version, status, title: definition.title });
-    }
-    if (!isValidNextCursor(data.next_after_version, seenCursors)) break;
-    seenCursors.add(data.next_after_version);
-    after = data.next_after_version;
-  }
-  signal.throwIfAborted();
+    return {
+      items: data.items.flatMap(({ id, version, status, definition }) =>
+        status === "approved"
+          ? [{ id, version, status, title: definition.title }]
+          : [],
+      ),
+      // The server refuses a cursor below 1.
+      next: (data.next_after_version ?? 0) > 0 ? data.next_after_version : null,
+      maxPageSize: pageMaxLimit(data.bounds),
+    };
+  };
+  const items = await readAllPages(readPage, signal);
   return items.sort((a, b) => b.version - a.version);
 }
 

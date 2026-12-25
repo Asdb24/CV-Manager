@@ -52,6 +52,7 @@ export function useAssessmentDraft(
     [session],
   );
   const lifetimeRef = useRef<AbortController | null>(null);
+  const reloadRef = useRef<AbortController | null>(null);
   const savingRef = useRef(false);
   const scopeRef = useRef({ repository, applicationId });
   const [context, setContext] = useState<AssessmentContext | null>(null);
@@ -78,6 +79,8 @@ export function useAssessmentDraft(
 
   const load = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
+      reloadRef.current?.abort();
+      reloadRef.current = null;
       try {
         const value = await repository.context(applicationId, signal);
         if (signal?.aborted) return false;
@@ -128,6 +131,8 @@ export function useAssessmentDraft(
     return () => {
       controller.abort();
       if (lifetimeRef.current === controller) lifetimeRef.current = null;
+      reloadRef.current?.abort();
+      reloadRef.current = null;
       savingRef.current = false;
     };
   }, [load, repository, applicationId]);
@@ -135,13 +140,29 @@ export function useAssessmentDraft(
   /** Reads the facts that can be cited now but keeps the unsaved draft, without what is gone. */
   const reloadFacts = useCallback(
     async (signal?: AbortSignal) => {
+      reloadRef.current?.abort();
+      const controller = new AbortController();
+      reloadRef.current = controller;
+      const activeSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
       try {
-        const value = await repository.context(applicationId, signal);
-        if (signal?.aborted) return;
-        setContext(value);
+        const value = await repository.context(applicationId, activeSignal);
+        if (activeSignal.aborted) return;
+        setContext((previous) =>
+          previous
+            ? {
+                ...value,
+                current_revision: previous.current_revision,
+                history: previous.history,
+              }
+            : value,
+        );
         setDraft((previous) => keepDraft(value, previous));
       } catch {
         // The panel keeps what it shows; saving or opening it again reads the facts anew.
+      } finally {
+        if (reloadRef.current === controller) reloadRef.current = null;
       }
     },
     [repository, applicationId],
@@ -152,10 +173,9 @@ export function useAssessmentDraft(
   useEffect(() => {
     if (refreshedFor.current === refreshKey) return;
     refreshedFor.current = refreshKey;
-    const controller = new AbortController();
-    void reloadFacts(controller.signal);
+    void reloadFacts(lifetimeRef.current?.signal);
     return () => {
-      controller.abort();
+      reloadRef.current?.abort();
     };
   }, [refreshKey, reloadFacts]);
 
@@ -236,6 +256,8 @@ export function useAssessmentDraft(
       hasUnbasedLevel(context, draft)
     )
       return;
+    reloadRef.current?.abort();
+    reloadRef.current = null;
     const revising = context.current_revision > 0;
     const body: AssessmentWrite = {
       expected_revision: context.current_revision,

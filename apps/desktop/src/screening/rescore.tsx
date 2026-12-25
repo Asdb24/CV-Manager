@@ -237,6 +237,8 @@ function RescoreDialog({
 
 type QueueStep = "ai" | "read";
 
+export const CV_READ_FAILED = "Chưa đọc được CV. Thử lại sau.";
+
 function stepOpen(
   item: BoardRow,
   step: QueueStep,
@@ -418,8 +420,18 @@ export function useRunAiQueue({
         row.candidate_id,
         row.document.document_id ?? "",
         signal,
-      ).then(() => {
-        settle(null);
+      ).then((state) => {
+        if (
+          state === "complete" ||
+          state === "partial" ||
+          state === "unreadable"
+        ) {
+          settle(null);
+        } else {
+          settle(
+            new IntakeError("PDF_EXTRACTION_FAILED", CV_READ_FAILED, true),
+          );
+        }
       }, settle);
     }
   }, [

@@ -4077,6 +4077,291 @@ test("BlindToggle in ScreeningBoardPage keeps focus on the same button and updat
   }
 });
 
+test("ScreeningBoardPage status notice hides candidate real name immediately when BlindToggle is enabled mid-request or after completion", async () => {
+  const { ScreeningBoardPage: HarnessBoardPage } = loadTsxModule(
+    "apps/desktop/src/screening/board.tsx",
+  );
+  const { blindAlias: harnessBlindAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { session } = makeSessionAndAccess([
+    "candidate.read",
+    "candidate.write",
+  ]);
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    hidden: false,
+    activeElement: null,
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    documentElement: {
+      dataset: {},
+      style: { colorScheme: "" },
+      classList: {
+        add() {},
+        remove() {},
+        contains: () => false,
+        toggle: () => false,
+      },
+    },
+  };
+
+  const REAL_NAME = "Nguyễn Minh Anh";
+  const makeRow = (applicationId, extra = {}) => ({
+    application_id: applicationId,
+    candidate_id: `cand-${applicationId}`,
+    candidate_name: REAL_NAME,
+    added_at: "2026-12-10T08:00:00Z",
+    stage: "received",
+    integrity: { count: 0, codes: [] },
+    rubric_version: 1,
+    rubric_matches_run: true,
+    document: {
+      upload: "ready",
+      document_id: `doc-${applicationId}`,
+      extraction: "complete",
+    },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: null,
+    pinned_job: null,
+    ai_proposal: null,
+    ai_estimate: null,
+    ai_partial_estimate: null,
+    ai_coverage: null,
+    ...extra,
+  });
+
+  // Part 1: Rerun AI in flight -> enable BlindToggle -> real name disappears before and after resolution.
+  const aiGate = deferred();
+  const aiAppId = "app-blind-ai";
+  const aiAlias = harnessBlindAlias(aiAppId);
+  const aiBoard = {
+    run: {
+      id: "run-blind-ai",
+      company_id: "comp-1",
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      title: "Lô ẩn tên AI",
+      rubric_version: 1,
+      created_at: "2026-12-10T08:00:00Z",
+      source: null,
+    },
+    items: [
+      makeRow(aiAppId, {
+        ai_job: {
+          id: "job-failed-1",
+          state: "failed",
+          created_at: "2026-12-10T08:00:00Z",
+          started_at: "2026-12-10T08:00:00Z",
+          finished_at: "2026-12-10T08:01:00Z",
+          step: null,
+          step_started_at: null,
+          error_code: "AI_TIMEOUT",
+          source_document_id: `doc-${aiAppId}`,
+        },
+      }),
+    ],
+    partial_rule: SAMPLE_PARTIAL_RULE,
+    ai_ms_per_cv: null,
+    newer_rubric: null,
+  };
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+        return { response: { ok: true, status: 200 }, data: aiBoard };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath) => {
+      if (
+        apiPath ===
+        "/staff/v1/screening-runs/{run_id}/items/{application_id}/ai-assessments"
+      ) {
+        await aiGate.promise;
+        return { response: { ok: true, status: 200 }, data: {} };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  setHarnessBlind(false);
+  let viewAi;
+  let viewRead;
+  try {
+    viewAi = mount(HarnessBoardPage, {
+      session,
+      runId: "run-blind-ai",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+      onOpenPosition: noop,
+    });
+    const hasAiStatus = (snippet) =>
+      viewAi
+        .findAll((n) => n.props?.role === "status")
+        .some((n) => n.text().includes(snippet));
+
+    await viewAi.waitFor(
+      () =>
+        viewAi.find(
+          (n) => n.type === "button" && n.text().trim() === "Chạy lại AI",
+        ) !== null,
+    );
+    viewAi
+      .find((n) => n.type === "button" && n.text().trim() === "Chạy lại AI")
+      .props.onClick();
+    await viewAi.flush();
+
+    assert.ok(
+      hasAiStatus(`Đang gửi yêu cầu AI cho hồ sơ của ${REAL_NAME}…`),
+      "status line shows real name before blind scoring is enabled",
+    );
+
+    const toggleAi = findHostIn(
+      viewAi.find((n) => n.type === "header"),
+      (n) => n.type === "button" && n.text().includes("Ẩn tên khi chấm"),
+    );
+    assert.ok(toggleAi);
+    toggleAi.props.onClick();
+    await viewAi.flush();
+
+    assert.equal(viewAi.text().includes(REAL_NAME), false);
+    assert.ok(hasAiStatus(`Đang gửi yêu cầu AI cho hồ sơ của ${aiAlias}…`));
+
+    aiGate.resolve();
+    await viewAi.waitFor(() =>
+      hasAiStatus(`Đã xếp hàng AI cho hồ sơ của ${aiAlias}.`),
+    );
+    assert.equal(viewAi.text().includes(REAL_NAME), false);
+    viewAi.unmount();
+    viewAi = undefined;
+
+    // Part 2: Read CV completes with real name -> enable BlindToggle -> status switches to alias immediately.
+    setHarnessBlind(false);
+    const readAppId = "app-blind-read";
+    const readAlias = harnessBlindAlias(readAppId);
+    let extraction = "failed";
+    session.client = () => ({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: session.identity(),
+              permissions: ["candidate.read", "candidate.write"],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/screening-runs/{run_id}/board") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              ...aiBoard,
+              run: {
+                ...aiBoard.run,
+                id: "run-blind-read",
+                title: "Lô ẩn tên CV",
+              },
+              items: [
+                makeRow(readAppId, {
+                  document: {
+                    upload: "ready",
+                    document_id: `doc-${readAppId}`,
+                    extraction,
+                  },
+                }),
+              ],
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { id: `cand-${readAppId}`, revision: 2 },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (
+          apiPath ===
+          "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+        ) {
+          extraction = "complete";
+          return {
+            response: { ok: true, status: 200 },
+            data: { state: "complete" },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+
+    viewRead = mount(HarnessBoardPage, {
+      session,
+      runId: "run-blind-read",
+      blocked: false,
+      pollMs: 60_000,
+      aiQueueOrder: "arrival",
+      onOpenPosition: noop,
+    });
+    const hasReadStatus = (snippet) =>
+      viewRead
+        .findAll((n) => n.props?.role === "status")
+        .some((n) => n.text().includes(snippet));
+
+    await viewRead.waitFor(
+      () =>
+        viewRead.find(
+          (n) => n.type === "button" && n.text().trim() === "Đọc lại CV",
+        ) !== null,
+    );
+    viewRead
+      .find((n) => n.type === "button" && n.text().trim() === "Đọc lại CV")
+      .props.onClick();
+    await viewRead.flush();
+    await viewRead.waitFor(() =>
+      hasReadStatus(
+        `Đã đọc CV của ${REAL_NAME}. Có thể chạy AI cho hồ sơ này.`,
+      ),
+    );
+
+    const toggleRead = findHostIn(
+      viewRead.find((n) => n.type === "header"),
+      (n) => n.type === "button" && n.text().includes("Ẩn tên khi chấm"),
+    );
+    assert.ok(toggleRead);
+    toggleRead.props.onClick();
+    await viewRead.flush();
+
+    assert.equal(viewRead.text().includes(REAL_NAME), false);
+    assert.ok(
+      hasReadStatus(
+        `Đã đọc CV của ${readAlias}. Có thể chạy AI cho hồ sơ này.`,
+      ),
+    );
+  } finally {
+    aiGate.resolve();
+    viewAi?.unmount();
+    viewRead?.unmount();
+    setHarnessBlind(false);
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
+});
+
 test("IntakeDialog Dừng đọc cancels a large selection mid-way, keeps edited rows and already read files, focuses choose button, and lets Start run", async () => {
   const { IntakeDialog: HarnessIntakeDialog } = loadTsxModule(
     "apps/desktop/src/screening/intake-dialog.tsx",
