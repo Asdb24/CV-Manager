@@ -1,4 +1,5 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
+import { reviewHash } from "../applications/review-route";
 
 export type StaffAccess = components["schemas"]["StaffAccess"];
 export type StaffRecord = components["schemas"]["StaffRecord"];
@@ -319,7 +320,7 @@ export function formatReferenceDisplay(
     state: "visible",
     candidateName: shownName(reference),
     positionTitle: reference.position_title,
-    href: `#review/${encodeURIComponent(reference.application_id)}`,
+    href: `#${reviewHash(reference.application_id)}`,
   };
 }
 

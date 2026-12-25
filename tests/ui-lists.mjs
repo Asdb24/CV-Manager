@@ -143,25 +143,96 @@ test("screen memory belongs to one signed-in account", async () => {
       // First render already has the remembered filter, avoiding an empty-filter fetch.
       assert.deepEqual(seenInitials[0], { filter: "scored", term: "an" });
       assert.equal(view2.text(), "scored:an");
+
+      // Re-rendering the mounted component with account B resets it to initial with nothing of A's.
+      seenInitials.length = 0;
+      view2.rerender({
+        session: sessionB,
+        initial: { filter: "pending", term: "" },
+      });
+      await view2.flush();
+      assert.deepEqual(seenInitials.at(-1), { filter: "pending", term: "" });
+      assert.equal(view2.text(), "pending:");
+      assert.equal(view2.text().includes("an"), false);
+      assert.equal(takeScreen(activeA, "probe.key"), null);
     } finally {
       view2.unmount();
-    }
-
-    // Switching to account B starts clean with the initial value.
-    const view3 = mount(MemoryProbe, {
-      session: sessionB,
-      initial: { filter: "pending", term: "" },
-    });
-    try {
-      assert.equal(view3.text(), "pending:");
-    } finally {
-      view3.unmount();
     }
     activeA.clear();
   } finally {
     clearScreenMemory();
     sessionA.clear();
     sessionB.clear();
+  }
+});
+
+test("useScreenMemory does not store untouched defaults and remembers explicit returns to default", async () => {
+  const session = makeSession("user-default", "sess-default");
+  clearScreenMemory();
+  try {
+    function FilterProbe({ initial }) {
+      const [value, setValue] = useScreenMemory(session, "shared.key", initial);
+      return HarnessReact.createElement(
+        "div",
+        null,
+        HarnessReact.createElement("span", null, value),
+        HarnessReact.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              setValue("all");
+            },
+          },
+          "set-all",
+        ),
+        HarnessReact.createElement(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              setValue("scored");
+            },
+          },
+          "set-scored",
+        ),
+      );
+    }
+
+    const view1 = mount(FilterProbe, { initial: "scored" });
+    try {
+      await view1.flush();
+      assert.equal(view1.find((n) => n.type === "span")?.text(), "scored");
+    } finally {
+      view1.unmount();
+    }
+
+    // Untouched default "scored" was not stored, so remounting with initial "all" opens at "all".
+    const view2 = mount(FilterProbe, { initial: "all" });
+    try {
+      assert.equal(view2.find((n) => n.type === "span")?.text(), "all");
+      view2
+        .find((n) => n.type === "button" && n.text() === "set-all")
+        .props.onClick();
+      await view2.flush();
+      view2
+        .find((n) => n.type === "button" && n.text() === "set-scored")
+        .props.onClick();
+      await view2.flush();
+    } finally {
+      view2.unmount();
+    }
+
+    // Returning to "scored" through the setter is remembered across remounts.
+    const view3 = mount(FilterProbe, { initial: "all" });
+    try {
+      assert.equal(view3.find((n) => n.type === "span")?.text(), "scored");
+    } finally {
+      view3.unmount();
+    }
+  } finally {
+    clearScreenMemory();
+    session.clear();
   }
 });
 

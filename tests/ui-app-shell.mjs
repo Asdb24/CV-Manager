@@ -1425,12 +1425,6 @@ test("one name per task", () => {
   assert.equal(staffLabels.compare, "So sánh");
   assert.equal(staffLabels.screening, "Lượt sàng lọc");
 
-  // Parallel branches (Parts 9 & 10) own reports/, compare/, and positions/ — remove once merged.
-  const PARALLEL_BRANCH_EXCLUDED_DIRS = new Set([
-    "reports",
-    "compare",
-    "positions",
-  ]);
   const FORBIDDEN_PHRASES = [
     "Đối chiếu",
     "Sàng lọc lô",
@@ -1438,21 +1432,20 @@ test("one name per task", () => {
     "Mở chấm điểm",
     "Chấm hồ sơ",
     "màn hình đánh giá",
+    "Đánh giá hồ sơ",
+    "danh sách đánh giá",
   ];
 
   const desktopSrc = path.resolve(import.meta.dirname, "../apps/desktop/src");
   const hits = [];
 
-  function walk(dir, depth = 0) {
+  function walk(dir) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
-        if (depth === 0 && PARALLEL_BRANCH_EXCLUDED_DIRS.has(entry.name)) {
-          continue;
-        }
-        walk(path.join(dir, entry.name), depth + 1);
+        walk(path.join(dir, entry.name));
         continue;
       }
-      if (!entry.isFile() || !entry.name.endsWith(".tsx")) continue;
+      if (!entry.isFile() || !/\.tsx?$/u.test(entry.name)) continue;
       const fullPath = path.join(dir, entry.name);
       const raw = readFileSync(fullPath, "utf8");
       const stripped = raw

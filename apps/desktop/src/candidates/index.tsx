@@ -19,7 +19,7 @@ export function CandidateArea({
   client: CandidateClient;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onOpenPositions?: (() => void) | undefined;
+  onOpenPositions: () => void;
   showIdentity?: boolean;
 }) {
   const snapshot = useSyncExternalStore(

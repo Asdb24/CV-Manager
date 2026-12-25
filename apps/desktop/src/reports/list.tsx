@@ -23,7 +23,11 @@ import { orderedReportRows, ReportTable } from "./table";
 
 export const ROWS_STEP = 25;
 
-export type ReportListState = { filter: RowFilter; term: string };
+export type ReportListState = {
+  filter: RowFilter;
+  term: string;
+  blind: boolean;
+};
 
 const FILTERS: readonly { value: RowFilter; label: string }[] = [
   { value: "pending", label: "Chờ chấm" },
@@ -60,22 +64,23 @@ export function ReportList({
     scored: null,
     all: null,
   });
+  const blindOn = useBlindScoring();
   const [state, setState] = useScreenMemory<ReportListState>(
     session,
     memoryKey,
-    { filter: initialFilter, term: "" },
+    { filter: initialFilter, term: "", blind: blindOn },
   );
-  const blindOn = useBlindScoring();
+  const term = state.blind === blindOn ? state.term : "";
   const counts = useMemo(() => rowCounts(rows), [rows]);
   const filtered = useMemo(
     () =>
-      filterRows(rows, state.filter, state.term, (row) =>
+      filterRows(rows, state.filter, term, (row) =>
         candidateName(row, blindOn, ""),
       ),
-    [rows, state.filter, state.term, blindOn],
+    [rows, state.filter, term, blindOn],
   );
   const ordered = useMemo(() => orderedReportRows(filtered), [filtered]);
-  const filterKey = JSON.stringify([memoryKey, state.filter, state.term]);
+  const filterKey = JSON.stringify([memoryKey, state.filter, term]);
   const [paging, setPaging] = useState<{ key: string; limit: number }>({
     key: filterKey,
     limit: ROWS_STEP,
@@ -96,10 +101,18 @@ export function ReportList({
         }
       : undefined,
   );
-  const [comparing, setComparing] = useState(false);
+  const [comparing, setComparing] = useState(chosen.length > 0);
   const canCompare = comparable && rows.length >= 2;
   const showCompareToggle = canCompare && !compareOpenByDefault;
   const showCompare = canCompare && (compareOpenByDefault || comparing);
+  const emptyText =
+    state.filter === "pending" && term.trim() === ""
+      ? "Không còn hồ sơ chờ chấm."
+      : "Không có hồ sơ nào khớp.";
+  const statusText =
+    filtered.length > 0
+      ? `Đang hiện ${String(shownCount)} trên ${String(filtered.length)} hồ sơ`
+      : emptyText;
 
   function handleFilterKeyDown(
     event: KeyboardEvent<HTMLButtonElement>,
@@ -138,10 +151,14 @@ export function ReportList({
               aria-label="Tìm theo tên ứng viên"
               autoComplete="off"
               placeholder="Tìm theo tên ứng viên"
-              value={state.term}
+              value={term}
               onChange={(event) => {
-                const term = event.target.value;
-                setState((prev) => ({ ...prev, term }));
+                const nextTerm = event.target.value;
+                setState((prev) => ({
+                  ...prev,
+                  term: nextTerm,
+                  blind: blindOn,
+                }));
               }}
               className="pl-9"
             />
@@ -197,40 +214,40 @@ export function ReportList({
         </div>
       </div>
 
-      {filtered.length > 0 && (
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3",
+          filtered.length === 0 &&
+            "rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-4",
+        )}
+      >
         <p
           role="status"
           className="m-0 text-sm text-muted-foreground tabular-nums"
         >
-          Đang hiện {String(shownCount)} trên {String(filtered.length)} hồ sơ
+          {statusText}
         </p>
-      )}
-
-      {showCompare && (
-        <CompareBar chosen={chosen} clear={clear} refused={refused} />
-      )}
-
-      {filtered.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-4">
-          <p className="m-0 text-sm text-muted-foreground">
-            {state.filter === "pending" && state.term.trim() === ""
-              ? "Không còn hồ sơ chờ chấm."
-              : "Không có hồ sơ nào khớp."}
-          </p>
-          {(state.filter !== "all" || state.term.trim() !== "") && (
+        {filtered.length === 0 &&
+          (state.filter !== "all" || term.trim() !== "") && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => {
-                setState({ filter: "all", term: "" });
+                setState({ filter: "all", term: "", blind: blindOn });
+                radioRefs.current.all?.focus();
               }}
             >
               Xem tất cả
             </Button>
           )}
-        </div>
-      ) : (
+      </div>
+
+      {showCompare && (
+        <CompareBar chosen={chosen} clear={clear} refused={refused} />
+      )}
+
+      {filtered.length > 0 && (
         <>
           <ReportTable
             rows={filtered}

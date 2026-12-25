@@ -304,6 +304,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
       session,
       positionId: null,
       applicationIds: [],
+      onGoReview() {},
     }),
   );
   assert.ok(compareStartHtml.includes("data-cv-screen="));
@@ -314,6 +315,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
       session,
       positionId: null,
       applicationIds: [APP_1, APP_2],
+      onGoReview() {},
     }),
   );
   assert.ok(compareMissingPosHtml.includes("data-cv-screen="));
@@ -898,7 +900,7 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
     assert.ok(compareHtml.includes("score-unknown-hatch"));
     assert.ok(
       compareHtml.includes(
-        "Bảng đối chiếu hồ sơ theo tiêu chí, có thể cuộn ngang",
+        "Bảng so sánh hồ sơ theo tiêu chí, có thể cuộn ngang",
       ),
     );
 
@@ -1362,52 +1364,51 @@ test("ComparePage waits for rows before rendering CompareTable and never leaks u
       assessment: null,
     },
   ];
-  const session = {
-    client: () => ({
-      GET: (apiPath, options) => {
-        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
-          const appId = options.params.path.application_id;
+  const session = makeMockSession({
+    GET: (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        const appId = options.params.path.application_id;
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: appId === APP_1 ? ctx1 : ctx2,
+        });
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        rowsCalls += 1;
+        if (failRows) {
           return Promise.resolve({
-            response: { ok: true, status: 200 },
-            data: appId === APP_1 ? ctx1 : ctx2,
+            response: { ok: false, status: 503 },
+            error: {
+              code: "REPORT_UNAVAILABLE",
+              message: "Không đọc được danh sách vị trí.",
+            },
           });
         }
-        if (apiPath === "/staff/v1/reports/applications") {
-          rowsCalls += 1;
-          if (failRows) {
-            return Promise.resolve({
-              response: { ok: false, status: 503 },
-              error: {
-                code: "REPORT_UNAVAILABLE",
-                message: "Không đọc được danh sách vị trí.",
+        return new Promise((resolve) => {
+          resolveRows = () =>
+            resolve({
+              response: { ok: true, status: 200 },
+              data: {
+                as_of: "2026-12-22T02:00:00Z",
+                sort: "total_desc",
+                limit: 25,
+                next_after: null,
+                constraints: { page_size: 25, max_page_size: 100 },
+                items: rowItems,
               },
             });
-          }
-          return new Promise((resolve) => {
-            resolveRows = () =>
-              resolve({
-                response: { ok: true, status: 200 },
-                data: {
-                  as_of: "2026-12-22T02:00:00Z",
-                  sort: "total_desc",
-                  limit: 25,
-                  next_after: null,
-                  constraints: { page_size: 25, max_page_size: 100 },
-                  items: rowItems,
-                },
-              });
-          });
-        }
-        return Promise.resolve({ response: { ok: false, status: 404 } });
-      },
-    }),
-  };
+        });
+      }
+      return Promise.resolve({ response: { ok: false, status: 404 } });
+    },
+  });
 
   setHarnessBlind(true);
   const view = mount(HarnessComparePage, {
     session,
     positionId: POS_1,
     applicationIds: [APP_1, APP_2],
+    onGoReview: () => {},
   });
   try {
     await view.flush();
@@ -1434,6 +1435,7 @@ test("ComparePage waits for rows before rendering CompareTable and never leaks u
     session,
     positionId: POS_1,
     applicationIds: [APP_1, APP_2],
+    onGoReview: () => {},
   });
   try {
     await failedView.waitFor(() =>
@@ -1448,6 +1450,7 @@ test("ComparePage waits for rows before rendering CompareTable and never leaks u
   } finally {
     failedView.unmount();
     setHarnessBlind(false);
+    session.clear();
   }
 });
 
@@ -1458,71 +1461,73 @@ test("ReportsPage says the CSV file holds real names while blind scoring is ON",
   const { setBlindScoring: setHarnessBlind } = loadTsxModule(
     "apps/desktop/src/applications/blind.ts",
   );
-  const session = {
-    client: () => ({
-      GET: async (apiPath) => {
-        if (apiPath === "/staff/v1/companies") {
-          return {
-            response: { ok: true, status: 200 },
-            data: { items: [], next_after: null },
-          };
-        }
-        if (apiPath === "/staff/v1/reports/summary") {
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              as_of: "2026-12-22T02:00:00Z",
-              filter: {
-                company_id: null,
-                company_name: null,
-                position_id: null,
-                position_title: null,
-              },
-              applications: 0,
-              rubric_versions: [],
-              stages: {
-                received: 0,
-                evaluating: 0,
-                interview: 0,
-                hired: 0,
-                not_continuing: 0,
-              },
-              assessments: {
-                scored: 0,
-                not_assessed: 0,
-                total_unknown: 0,
-                ai_assisted: 0,
-              },
-              recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
-              mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
-              ai_jobs: {
-                completed: 0,
-                queued: 0,
-                running: 0,
-                none: 0,
-                failed: 0,
-              },
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: null,
+              company_name: null,
+              position_id: null,
+              position_title: null,
             },
-          };
-        }
-        if (apiPath === "/staff/v1/reports/applications") {
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              as_of: "2026-12-22T02:00:00Z",
-              sort: "total_desc",
-              limit: 25,
-              next_after: null,
-              constraints: { page_size: 25, max_page_size: 100 },
-              items: [],
+            applications: 0,
+            rubric_versions: [],
+            stages: {
+              received: 0,
+              evaluating: 0,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
             },
-          };
-        }
-        return { response: { ok: false, status: 404 }, error: {} };
-      },
-    }),
-  };
+            assessments: {
+              scored: 0,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 0,
+            },
+            recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 0,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
 
+  clearScreenMemory();
   setHarnessBlind(true);
   const view = mount(HarnessReportsPage, { session, blocked: false });
   try {
@@ -1536,13 +1541,18 @@ test("ReportsPage says the CSV file holds real names while blind scoring is ON",
     const note = view.find(
       (n) => n.props.id === csvBtn.props["aria-describedby"],
     );
-    assert.ok(note?.text().includes("tệp CSV vẫn ghi tên thật của ứng viên"));
+    assert.equal(
+      note?.text().trim(),
+      "Đang ẩn tên khi chấm, nhưng tệp tải về vẫn ghi tên thật của ứng viên.",
+    );
     setHarnessBlind(false);
     await view.flush();
     assert.equal(view.text().includes("tên thật của ứng viên"), false);
   } finally {
     view.unmount();
     setHarnessBlind(false);
+    clearScreenMemory();
+    session.clear();
   }
 });
 
@@ -3023,6 +3033,9 @@ test("ReportsPage clears stale CSV status on filter change and aborts pending CS
   const { ReportsPage: HarnessReportsPage } = loadTsxModule(
     "apps/desktop/src/reports/page.tsx",
   );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
   const COMP_A = "comp-a";
   const COMP_B = "comp-b";
   const POS_A1 = "pos-a1";
@@ -3038,118 +3051,115 @@ test("ReportsPage clears stale CSV status on filter change and aborts pending CS
     data: new Blob(["id\n1\n"]),
   });
 
-  const session = {
-    client: () => ({
-      GET: async (apiPath, options) => {
-        if (apiPath === "/staff/v1/companies") {
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              items: [
-                { id: COMP_A, name: "Công ty A" },
-                { id: COMP_B, name: "Công ty B" },
-              ],
-              next_after: null,
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              { id: COMP_A, name: "Công ty A" },
+              { id: COMP_B, name: "Công ty B" },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        const companyId = options?.params?.path?.company_id;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items:
+              companyId === COMP_A ? [{ id: POS_A1, title: "Vị trí A1" }] : [],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: options?.params?.path?.position_id ?? POS_A1,
+            readiness: { rubric_id: null },
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        const query = options?.params?.query ?? {};
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: query.company_id ?? null,
+              company_name: null,
+              position_id: query.position_id ?? null,
+              position_title: null,
             },
-          };
-        }
-        if (apiPath === "/staff/v1/companies/{company_id}/positions") {
-          const companyId = options?.params?.path?.company_id;
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              items:
-                companyId === COMP_A
-                  ? [{ id: POS_A1, title: "Vị trí A1" }]
-                  : [],
-              next_after: null,
+            applications: 0,
+            rubric_versions: [],
+            stages: {
+              received: 0,
+              evaluating: 0,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
             },
-          };
-        }
-        if (
-          apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
-        ) {
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              id: options?.params?.path?.position_id ?? POS_A1,
-              readiness: { rubric_id: null },
+            assessments: {
+              scored: 0,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 0,
             },
-          };
-        }
-        if (
-          apiPath ===
-          "/staff/v1/companies/{company_id}/positions/{position_id}/rubric-definitions"
-        ) {
-          return {
-            response: { ok: true, status: 200 },
-            data: { items: [], next_after_version: null },
-          };
-        }
-        if (apiPath === "/staff/v1/reports/summary") {
-          const query = options?.params?.query ?? {};
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              as_of: "2026-12-22T02:00:00Z",
-              filter: {
-                company_id: query.company_id ?? null,
-                company_name: null,
-                position_id: query.position_id ?? null,
-                position_title: null,
-              },
-              applications: 0,
-              rubric_versions: [],
-              stages: {
-                received: 0,
-                evaluating: 0,
-                interview: 0,
-                hired: 0,
-                not_continuing: 0,
-              },
-              assessments: {
-                scored: 0,
-                not_assessed: 0,
-                total_unknown: 0,
-                ai_assisted: 0,
-              },
-              recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
-              mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
-              ai_jobs: {
-                completed: 0,
-                queued: 0,
-                running: 0,
-                none: 0,
-                failed: 0,
-              },
+            recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 0, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 0,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
             },
-          };
-        }
-        if (apiPath === "/staff/v1/reports/applications") {
-          return {
-            response: { ok: true, status: 200 },
-            data: {
-              as_of: "2026-12-22T02:00:00Z",
-              sort: "total_desc",
-              limit: 25,
-              next_after: null,
-              constraints: { page_size: 25, max_page_size: 100 },
-              items: [],
-            },
-          };
-        }
-        if (apiPath === "/staff/v1/reports/applications.csv") {
-          csvCalls.push({
-            query: options?.params?.query ?? {},
-            signal: options?.signal ?? null,
-          });
-          return csvHandler(options);
-        }
-        return { response: { ok: false, status: 404 }, error: {} };
-      },
-    }),
-  };
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications.csv") {
+        csvCalls.push({
+          query: options?.params?.query ?? {},
+          signal: options?.signal ?? null,
+        });
+        return csvHandler(options);
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
 
+  clearScreenMemory();
   const view = mount(HarnessReportsPage, { session, blocked: false });
   const createdUrls = [];
   const clickedDownloads = [];
@@ -3351,6 +3361,155 @@ test("ReportsPage clears stale CSV status on filter change and aborts pending CS
     URL.createObjectURL = prevCreateObjectURL;
     URL.revokeObjectURL = prevRevokeObjectURL;
     view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportsPage resets a remembered scope when the server returns 404 REPORT_FILTER_NOT_FOUND", async () => {
+  const { ReportsPage: HarnessReportsPage } = loadTsxModule(
+    "apps/desktop/src/reports/page.tsx",
+  );
+  const { clearScreenMemory, rememberScreen } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const summaryQueries = [];
+  const rowQueries = [];
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [{ id: "comp-1", name: "Công ty Mẫu Phương Đông" }],
+            next_after: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: false, status: 404 },
+          error: { code: "COMPANY_NOT_FOUND", message: "Không tìm thấy." },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/summary") {
+        const query = options?.params?.query ?? {};
+        summaryQueries.push({ ...query });
+        if (query.company_id === "comp-deleted") {
+          return {
+            response: { ok: false, status: 404 },
+            error: {
+              code: "REPORT_FILTER_NOT_FOUND",
+              message:
+                "Không tìm thấy công ty hoặc vị trí trong phạm vi được phép.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            filter: {
+              company_id: null,
+              company_name: null,
+              position_id: null,
+              position_title: null,
+            },
+            applications: 1,
+            rubric_versions: [2],
+            stages: {
+              received: 0,
+              evaluating: 1,
+              interview: 0,
+              hired: 0,
+              not_continuing: 0,
+            },
+            assessments: {
+              scored: 1,
+              not_assessed: 0,
+              total_unknown: 0,
+              ai_assisted: 1,
+            },
+            recommendations: { tot: 1, xem_xet: 0, pending: 0, loai: 0 },
+            mandatory: { pass: 1, fail: 0, unknown: 0, not_required: 0 },
+            ai_jobs: {
+              completed: 1,
+              queued: 0,
+              running: 0,
+              none: 0,
+              failed: 0,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        const query = options?.params?.query ?? {};
+        rowQueries.push({ ...query });
+        if (query.company_id === "comp-deleted") {
+          return {
+            response: { ok: false, status: 404 },
+            error: {
+              code: "REPORT_FILTER_NOT_FOUND",
+              message:
+                "Không tìm thấy công ty hoặc vị trí trong phạm vi được phép.",
+            },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: [sampleRow()],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const resetMsg = "Công ty hoặc vị trí đang lọc không còn; đang hiện tất cả.";
+  clearScreenMemory();
+  rememberScreen(session, "reports.scope", {
+    companyId: "comp-deleted",
+    positionId: null,
+  });
+  const view = mount(HarnessReportsPage, { session, blocked: false });
+  let view2 = null;
+  try {
+    await view.waitFor(
+      () => view.text().includes(resetMsg) && view.text().includes(REAL_NAME),
+    );
+    assert.equal(summaryQueries[0].company_id, "comp-deleted");
+    assert.equal(summaryQueries.at(-1).company_id, undefined);
+    assert.equal(summaryQueries.at(-1).position_id, undefined);
+    assert.equal(rowQueries.at(-1).company_id, undefined);
+    assert.equal(
+      view.find((n) => n.props.role === "alert"),
+      null,
+    );
+    assert.ok(
+      view
+        .findAll((n) => n.props.role === "status")
+        .some((n) => n.text().includes(resetMsg)),
+    );
+
+    // Remounting sends the unfiltered request immediately (deleted scope was cleared).
+    view.unmount();
+    summaryQueries.length = 0;
+    view2 = mount(HarnessReportsPage, { session, blocked: false });
+    await view2.waitFor(
+      () => summaryQueries.length >= 1 && view2.text().includes(REAL_NAME),
+    );
+    assert.equal(summaryQueries[0].company_id, undefined);
+  } finally {
+    view.unmount();
+    view2?.unmount();
+    clearScreenMemory();
+    session.clear();
   }
 });
 
@@ -4240,50 +4399,49 @@ test("ComparePage clears open proposal print portal and restores document.title 
       company_name: "Công ty A",
     }),
   ];
-  const session = {
-    client: () => ({
-      GET: (apiPath, options) => {
-        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
-          const appId = options.params.path.application_id;
-          if (appId === APP_1)
-            return Promise.resolve({
-              response: { ok: true, status: 200 },
-              data: ctx1,
-            });
-          if (appId === APP_2)
-            return Promise.resolve({
-              response: { ok: true, status: 200 },
-              data: ctx2,
-            });
-          return new Promise(() => {});
+  const session = makeMockSession({
+    GET: (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        const appId = options.params.path.application_id;
+        if (appId === APP_1)
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: ctx1,
+          });
+        if (appId === APP_2)
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: ctx2,
+          });
+        return new Promise(() => {});
+      }
+      if (apiPath === "/staff/v1/reports/applications") {
+        if (options?.params?.query?.position_id === POS_1) {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: {
+              as_of: "2026-12-24T09:00:00Z",
+              sort: "total_desc",
+              limit: 25,
+              next_after: null,
+              constraints: { page_size: 25, max_page_size: 100 },
+              items: pos1Rows,
+            },
+          });
         }
-        if (apiPath === "/staff/v1/reports/applications") {
-          if (options?.params?.query?.position_id === POS_1) {
-            return Promise.resolve({
-              response: { ok: true, status: 200 },
-              data: {
-                as_of: "2026-12-24T09:00:00Z",
-                sort: "total_desc",
-                limit: 25,
-                next_after: null,
-                constraints: { page_size: 25, max_page_size: 100 },
-                items: pos1Rows,
-              },
-            });
-          }
-          // Pending load for POS_2.
-          return new Promise(() => {});
-        }
-        return Promise.resolve({ response: { ok: false, status: 404 } });
-      },
-    }),
-  };
+        // Pending load for POS_2.
+        return new Promise(() => {});
+      }
+      return Promise.resolve({ response: { ok: false, status: 404 } });
+    },
+  });
 
   setHarnessBlind(false);
   const view = mount(HarnessComparePage, {
     session,
     positionId: POS_1,
     applicationIds: [APP_1, APP_2],
+    onGoReview: () => {},
   });
   const prevBody = globalThis.document.body;
   const prevTitle = globalThis.document.title;
@@ -4311,6 +4469,7 @@ test("ComparePage clears open proposal print portal and restores document.title 
       session,
       positionId: POS_2,
       applicationIds: [APP_1, APP_2],
+      onGoReview: () => {},
     });
     await view.flush();
     assert.equal(view.text().includes("Danh sách ứng viên đề xuất"), false);
@@ -4326,6 +4485,7 @@ test("ComparePage clears open proposal print portal and restores document.title 
     globalThis.window.print = prevPrint;
     view.unmount();
     setHarnessBlind(false);
+    session.clear();
   }
 });
 
@@ -5481,6 +5641,14 @@ test("the shared list shows 25 rows and grows by 25", async () => {
     comparable: false,
   });
   try {
+    const root = view.find((n) => n.type === "div");
+    assert.ok(root);
+    root.querySelector = (selector) => {
+      const match = /^\[data-report-open="([^"]+)"\]$/u.exec(selector);
+      if (!match) return null;
+      const id = match[1].replace(/\\(["\\])/gu, "$1");
+      return findInside(root, (n) => n.props?.["data-report-open"] === id);
+    };
     const openLinks = () =>
       view.findAll(
         (n) => n.type === "a" && n.props["data-report-open"] !== undefined,
@@ -5489,6 +5657,7 @@ test("the shared list shows 25 rows and grows by 25", async () => {
     assert.ok(view.text().includes("Chưa chấm (40)"));
     assert.ok(view.text().includes("Đang hiện 25 trên 60 hồ sơ"));
 
+    globalThis.document.activeElement = null;
     const more1 = view.find(
       (n) => n.type === "button" && n.text().trim() === "Xem thêm 25 hồ sơ",
     );
@@ -5497,7 +5666,12 @@ test("the shared list shows 25 rows and grows by 25", async () => {
     await view.flush();
     assert.equal(openLinks().length, 50);
     assert.ok(view.text().includes("Đang hiện 50 trên 60 hồ sơ"));
+    assert.equal(
+      globalThis.document.activeElement?.props?.["data-report-open"],
+      "pending-6",
+    );
 
+    globalThis.document.activeElement = null;
     const more2 = view.find(
       (n) => n.type === "button" && n.text().trim() === "Xem thêm 10 hồ sơ",
     );
@@ -5506,9 +5680,176 @@ test("the shared list shows 25 rows and grows by 25", async () => {
     await view.flush();
     assert.equal(openLinks().length, 60);
     assert.equal(
+      globalThis.document.activeElement?.props?.["data-report-open"],
+      "pending-31",
+    );
+    assert.equal(
       view.find((n) => n.type === "button" && n.text().includes("Xem thêm")),
       null,
     );
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportList hides a remembered search term when blind scoring mode changes", async () => {
+  const { ReportList: HarnessReportList } = loadTsxModule(
+    "apps/desktop/src/reports/list.tsx",
+  );
+  const { blindAlias: harnessAlias, setBlindScoring: setHarnessBlind } =
+    loadTsxModule("apps/desktop/src/applications/blind.ts");
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const session = makeSession();
+  const rows = [
+    sampleRow({
+      application_id: APP_1,
+      candidate_name: "Nguyễn Văn An",
+    }),
+    sampleRow({
+      application_id: APP_2,
+      candidate_name: "Trần Quốc Bảo",
+    }),
+  ];
+
+  setHarnessBlind(false);
+  clearScreenMemory();
+  const mountList = () =>
+    mount(HarnessReportList, {
+      session,
+      memoryKey: "review.list",
+      rows,
+      showPosition: true,
+      label: "Hồ sơ ứng tuyển",
+      initialFilter: "all",
+      comparable: false,
+    });
+  let view1 = null;
+  let view2 = null;
+  let view3 = null;
+  try {
+    view1 = mountList();
+    view1
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "Nguyễn Văn An" } });
+    await view1.flush();
+    assert.equal(
+      view1.findAll((n) => n.props["data-report-open"] !== undefined).length,
+      1,
+    );
+    view1.unmount();
+    view1 = null;
+
+    // Turning blind scoring on before returning clears the real name and shows all rows.
+    setHarnessBlind(true);
+    view2 = mountList();
+    assert.equal(view2.find((n) => n.type === "input")?.props.value, "");
+    assert.equal(view2.text().includes("Nguyễn Văn An"), false);
+    assert.equal(
+      view2.findAll((n) => n.props["data-report-open"] !== undefined).length,
+      2,
+    );
+
+    // Reverse: an alias typed under blind scoring clears once blind scoring turns off.
+    const aliasFragment = harnessAlias(APP_2).slice(-4);
+    view2
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: aliasFragment } });
+    await view2.flush();
+    assert.equal(
+      view2.findAll((n) => n.props["data-report-open"] !== undefined).length,
+      1,
+    );
+    view2.unmount();
+    view2 = null;
+
+    setHarnessBlind(false);
+    view3 = mountList();
+    assert.equal(view3.find((n) => n.type === "input")?.props.value, "");
+    assert.equal(
+      view3.findAll((n) => n.props["data-report-open"] !== undefined).length,
+      2,
+    );
+  } finally {
+    view1?.unmount();
+    view2?.unmount();
+    view3?.unmount();
+    setHarnessBlind(false);
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportList keeps its live status mounted on empty results and moves focus to Tất cả on Xem tất cả", async () => {
+  const { ReportList: HarnessReportList } = loadTsxModule(
+    "apps/desktop/src/reports/list.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const session = makeSession();
+  const rows = [
+    sampleRow({
+      application_id: APP_1,
+      candidate_name: "Nguyễn Minh Anh",
+    }),
+    sampleRow({
+      application_id: APP_2,
+      candidate_name: "Trần Quốc Bảo",
+      score_group: "insufficient",
+      assessment: null,
+      ai_job_state: null,
+    }),
+  ];
+
+  clearScreenMemory();
+  const view = mount(HarnessReportList, {
+    session,
+    memoryKey: "reports.list.focus",
+    rows,
+    showPosition: true,
+    label: "Hồ sơ ứng tuyển",
+    initialFilter: "all",
+    comparable: false,
+  });
+  try {
+    const statusNode = view.find((n) => n.props.role === "status");
+    assert.ok(statusNode);
+    assert.ok(statusNode.text().includes("Đang hiện 2 trên 2 hồ sơ"));
+
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "không khớp ai" } });
+    await view.flush();
+
+    assert.equal(
+      view.find((n) => n.props.role === "status"),
+      statusNode,
+    );
+    assert.equal(statusNode.text().trim(), "Không có hồ sơ nào khớp.");
+
+    const resetBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Xem tất cả",
+    );
+    assert.ok(resetBtn);
+    resetBtn.focus();
+    resetBtn.props.onClick();
+    await view.flush();
+
+    const allRadio = view.find(
+      (n) => n.props.role === "radio" && n.text().includes("Tất cả (2)"),
+    );
+    assert.ok(allRadio);
+    assert.equal(globalThis.document.activeElement, allRadio);
+    assert.equal(allRadio.props["aria-checked"], true);
+    assert.equal(
+      view.find((n) => n.props.role === "status"),
+      statusNode,
+    );
+    assert.ok(statusNode.text().includes("Đang hiện 2 trên 2 hồ sơ"));
   } finally {
     view.unmount();
     clearScreenMemory();
@@ -5619,6 +5960,66 @@ test("ticks survive a filter", async () => {
     );
   } finally {
     view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("ReportList reopens compare mode on remount when ticked rows are remembered", async () => {
+  const { ReportList: HarnessReportList } = loadTsxModule(
+    "apps/desktop/src/reports/list.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const session = makeSession();
+  const rows = [
+    sampleRow({ application_id: APP_1, candidate_name: "Nguyễn Minh Anh" }),
+    sampleRow({ application_id: APP_2, candidate_name: "Trần Quốc Bảo" }),
+  ];
+
+  clearScreenMemory();
+  const mountList = () =>
+    mount(HarnessReportList, {
+      session,
+      memoryKey: "review.list.compare",
+      rows,
+      showPosition: true,
+      label: "Hồ sơ ứng tuyển",
+      initialFilter: "all",
+      comparable: true,
+    });
+  let view1 = null;
+  let view2 = null;
+  try {
+    view1 = mountList();
+    view1
+      .find(
+        (n) => n.type === "button" && n.text().trim() === "So sánh ứng viên",
+      )
+      .props.onClick();
+    await view1.flush();
+    view1.findAll((n) => n.props.role === "checkbox")[0].props.onClick();
+    await view1.flush();
+    view1.findAll((n) => n.props.role === "checkbox")[1].props.onClick();
+    await view1.flush();
+    view1.unmount();
+    view1 = null;
+
+    view2 = mountList();
+    const compareToggle = view2.find(
+      (n) => n.type === "button" && n.text().trim() === "So sánh ứng viên",
+    );
+    assert.equal(compareToggle?.props["aria-pressed"], true);
+    assert.equal(view2.findAll((n) => n.props.role === "checkbox").length, 2);
+    assert.ok(
+      view2.find(
+        (n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ",
+      ),
+    );
+  } finally {
+    view1?.unmount();
+    view2?.unmount();
     clearScreenMemory();
     session.clear();
   }
@@ -6333,6 +6734,247 @@ test("compare start picks the position with the most scored applications when no
     assert.equal(wentReview, 1);
   } finally {
     view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("compare start counts Unknown-total assessments as scored and opens on all rows when fewer than two have a total", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const unknownAssessment = {
+    revision: 1,
+    total: null,
+    exact_total: null,
+    recommendation: "pending",
+    mandatory: "unknown",
+    rubric_version: 2,
+    assessed_at: "2026-12-10T09:00:00+07:00",
+    ai_assisted: false,
+  };
+  const rows = [
+    sampleRow({
+      application_id: "pos-a-1",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "An A1",
+    }),
+    sampleRow({
+      application_id: "pos-a-2",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "Bình A2",
+      score_group: "insufficient",
+      assessment: null,
+    }),
+    sampleRow({
+      application_id: "pos-b-1",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Chi B1",
+      score_group: "insufficient",
+      assessment: unknownAssessment,
+    }),
+    sampleRow({
+      application_id: "pos-b-2",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Dũng B2",
+      score_group: "insufficient",
+      assessment: unknownAssessment,
+    }),
+  ];
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/reports/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 50,
+            next_after: null,
+            items: rows,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  const view = mount(HarnessComparePage, {
+    session,
+    positionId: null,
+    applicationIds: [],
+    onGoReview: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chi B1"));
+    assert.ok(view.text().includes("Dũng B2"));
+    assert.ok(view.text().includes("Đã chấm, còn mục Chưa rõ (2)"));
+    assert.equal(
+      view.text().includes("Vị trí này chưa đủ 2 hồ sơ đã chấm."),
+      false,
+    );
+    assert.equal(
+      view.find(
+        (n) => n.type === "button" && n.text().trim() === "Đi chấm điểm",
+      ),
+      null,
+    );
+    const allRadio = view.find(
+      (n) => n.props.role === "radio" && n.text().includes("Tất cả (2)"),
+    );
+    assert.equal(allRadio?.props["aria-checked"], true);
+    assert.equal(view.findAll((n) => n.props.role === "checkbox").length, 2);
+  } finally {
+    view.unmount();
+    clearScreenMemory();
+    session.clear();
+  }
+});
+
+test("compare start remembers chosen position and keeps #compare/<id> at Tất cả after visiting #compare", async () => {
+  const { ComparePage: HarnessComparePage } = loadTsxModule(
+    "apps/desktop/src/compare/page.tsx",
+  );
+  const { clearScreenMemory, rememberScreen } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const rows = [
+    sampleRow({
+      application_id: "pos-a-1",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "An A1",
+    }),
+    sampleRow({
+      application_id: "pos-a-2",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "Bình A2",
+    }),
+    sampleRow({
+      application_id: "pos-a-3",
+      position_id: "pos-a",
+      position_title: "Vị trí A",
+      candidate_name: "Cúc A3",
+    }),
+    sampleRow({
+      application_id: "pos-b-1",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Chi B1",
+    }),
+    sampleRow({
+      application_id: "pos-b-2",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Dũng B2",
+    }),
+    sampleRow({
+      application_id: "pos-b-3",
+      position_id: "pos-b",
+      position_title: "Vị trí B",
+      candidate_name: "Em B3",
+      score_group: "insufficient",
+      assessment: null,
+    }),
+  ];
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/reports/applications") {
+        const positionId = options?.params?.query?.position_id;
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 50,
+            next_after: null,
+            items: positionId
+              ? rows.filter((row) => row.position_id === positionId)
+              : rows,
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  clearScreenMemory();
+  let view1 = null;
+  let view2 = null;
+  let view3 = null;
+  try {
+    // 1. Default is pos-a (3 scored); switch to pos-b, tick two people, unmount.
+    view1 = mount(HarnessComparePage, {
+      session,
+      positionId: null,
+      applicationIds: [],
+      onGoReview: () => {},
+    });
+    await view1.waitFor(() => view1.text().includes("An A1"));
+    view1
+      .find(
+        (n) => n.props.role === "option" && n.props["data-value"] === "pos-b",
+      )
+      .props.onClick();
+    await view1.flush();
+    assert.ok(view1.text().includes("Chi B1"));
+    assert.equal(view1.text().includes("Em B3"), false);
+    const bBoxes = view1.findAll((n) => n.props.role === "checkbox");
+    bBoxes[0].props.onClick();
+    await view1.flush();
+    view1.findAll((n) => n.props.role === "checkbox")[1].props.onClick();
+    await view1.flush();
+    view1.unmount();
+    view1 = null;
+
+    // 2. Remounting #compare restores pos-b and its two ticks.
+    view2 = mount(HarnessComparePage, {
+      session,
+      positionId: null,
+      applicationIds: [],
+      onGoReview: () => {},
+    });
+    await view2.waitFor(() => view2.text().includes("Chi B1"));
+    assert.equal(view2.text().includes("An A1"), false);
+    assert.ok(
+      view2.find(
+        (n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ",
+      ),
+    );
+    view2.unmount();
+    view2 = null;
+
+    // 3. Opening #compare/pos-b ("Chọn lại hồ sơ") still opens at "Tất cả" so unscored ticked rows are visible.
+    rememberScreen(session, "compare.chosen:pos-b", ["pos-b-1", "pos-b-3"]);
+    view3 = mount(HarnessComparePage, {
+      session,
+      positionId: "pos-b",
+      applicationIds: [],
+      onGoReview: () => {},
+    });
+    await view3.waitFor(() => view3.text().includes("Em B3"));
+    const allRadio = view3.find(
+      (n) => n.props.role === "radio" && n.text().includes("Tất cả (3)"),
+    );
+    assert.equal(allRadio?.props["aria-checked"], true);
+    assert.ok(
+      view3.find(
+        (n) => n.type === "a" && n.text().trim() === "So sánh 2 hồ sơ",
+      ),
+    );
+  } finally {
+    view1?.unmount();
+    view2?.unmount();
+    view3?.unmount();
     clearScreenMemory();
     session.clear();
   }

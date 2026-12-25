@@ -220,6 +220,7 @@ export function ReportsPage({
     },
   );
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
+  const [scopeResetNote, setScopeResetNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [download, setDownload] = useState<
     | { kind: "idle" }
@@ -297,6 +298,10 @@ export function ReportsPage({
   }, [session, scope.companyId]);
 
   useEffect(() => {
+    setScopeResetNote(null);
+  }, [session]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoaded({ kind: "loading" });
     Promise.all([
@@ -309,6 +314,18 @@ export function ReportsPage({
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
+        if (
+          error instanceof ReportRequestError &&
+          error.code === "REPORT_FILTER_NOT_FOUND" &&
+          (scope.companyId !== null || scope.positionId !== null)
+        ) {
+          setScopeResetNote(
+            "Công ty hoặc vị trí đang lọc không còn; đang hiện tất cả.",
+          );
+          setScope({ companyId: null, positionId: null });
+          return;
+        }
+        setScopeResetNote(null);
         setLoaded({
           kind: "failed",
           message: message(
@@ -321,7 +338,7 @@ export function ReportsPage({
     return () => {
       controller.abort();
     };
-  }, [repository, scope, attempt]);
+  }, [repository, scope, attempt, setScope]);
 
   useEffect(() => {
     csvRequest.current?.abort();
@@ -387,6 +404,7 @@ export function ReportsPage({
           <Select
             value={scope.companyId ?? ALL}
             onValueChange={(value) => {
+              setScopeResetNote(null);
               setScope({
                 companyId: value === ALL ? null : value,
                 positionId: null,
@@ -412,6 +430,7 @@ export function ReportsPage({
             value={scope.positionId ?? ALL}
             disabled={!scope.companyId}
             onValueChange={(value) => {
+              setScopeResetNote(null);
               setScope({
                 companyId: scope.companyId,
                 positionId: value === ALL ? null : value,
@@ -472,7 +491,8 @@ export function ReportsPage({
               id={`${id}-csv-names`}
               className="m-0 text-xs text-muted-foreground md:text-right"
             >
-              Đang chấm ẩn danh, nhưng tệp CSV vẫn ghi tên thật của ứng viên.
+              Đang ẩn tên khi chấm, nhưng tệp tải về vẫn ghi tên thật của ứng
+              viên.
             </p>
           )}
           {(download.kind === "done" || download.kind === "failed") && (
@@ -490,6 +510,11 @@ export function ReportsPage({
         </div>
       </section>
 
+      {scopeResetNote && loaded.kind !== "failed" && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          {scopeResetNote}
+        </p>
+      )}
       {loaded.kind === "loading" && (
         <p role="status" className="text-sm text-muted-foreground">
           Đang tổng hợp báo cáo…

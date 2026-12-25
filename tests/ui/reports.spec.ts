@@ -420,7 +420,7 @@ test.describe.serial("Reports", () => {
     await expect(high).toContainText("Có đề xuất AI");
     await expect(high).toContainText("Điểm đã chấm có tham khảo đề xuất AI");
     await expect(page.getByText("xếp hạng tự động")).toHaveCount(0);
-    await high.getByRole("link", { name: /Mở màn hình đánh giá/u }).click();
+    await high.getByRole("link", { name: /^Chấm điểm: mở hồ sơ của/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${IDS.high}$`));
   });
 
@@ -517,7 +517,7 @@ test.describe.serial("Reports", () => {
     expect(seen.rows.at(-1)?.searchParams.get("position_id")).toBeTruthy();
     expect(seen.rows.at(-1)?.searchParams.get("company_id")).toBeNull();
     await expect(
-      table.getByRole("link", { name: /Mở màn hình đánh giá/u }),
+      table.getByRole("link", { name: /^Chấm điểm: mở hồ sơ của/u }),
     ).toHaveCount(4);
     await page.screenshot({
       path: path.join(shotsDir, "position-applications.png"),

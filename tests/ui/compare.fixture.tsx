@@ -43,6 +43,9 @@ function render(positionId: string | null, applicationIds: string[]) {
           session={session}
           positionId={positionId}
           applicationIds={applicationIds}
+          onGoReview={() => {
+            window.location.hash = "review";
+          }}
         />
       </main>
     </UIProvider>,

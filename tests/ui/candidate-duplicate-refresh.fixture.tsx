@@ -257,6 +257,7 @@ function Harness() {
           onSelect={(id) => {
             setSelected(id ?? stable.id);
           }}
+          onOpenPositions={() => undefined}
           blocked={false}
         />
       </PdfUploads>

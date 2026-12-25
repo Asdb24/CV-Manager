@@ -27,7 +27,7 @@ export function CurrentRubricSection({
           <p className="m-0 text-sm text-muted-foreground">
             Phiên bản {rubric.version} · {authoredStatusLabel(rubric.status)}.
             Hồ sơ ứng tuyển ghim bộ tiêu chí đã duyệt khi được tạo; nhân viên
-            chấm từng tiêu chí trong màn hình đánh giá hồ sơ.
+            chấm từng tiêu chí trên màn Chấm điểm.
           </p>
           <div className="grid gap-2.5">
             {rubric.definition.criteria.map((criterion) => (

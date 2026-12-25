@@ -173,18 +173,18 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
    [Hướng dẫn sử dụng, mục 2](HUONG_DAN_SU_DUNG.md#2-thiết-lập-lần-đầu).
 3. Bấm **Tạo và đăng nhập**. Màn này chỉ hiện một lần cho mỗi thư mục dữ liệu. Ngay sau đó, màn
    **Thêm AI đề xuất điểm** mở ra và tự quét máy tìm mô hình AI còn thiếu để quản trị viên chọn
-   dùng bản có trên máy, tải về, nhập từ thư mục hoặc bấm **Để sau** (xem [mục 4](#4-mô-hình-ai)).
+   dùng bản có trên máy, tải AI về, nhập từ thư mục hoặc bấm **Dùng ngay, thêm AI sau** (xem
+   [mục 4](#4-mô-hình-ai)).
 
 > **Cảnh báo: mật khẩu của quản trị viên duy nhất không đặt lại được khi đã quên.** Màn hình ghi:
-> "Hãy ghi nhớ mật khẩu: hiện chưa có cách đặt lại mật khẩu quản trị viên duy nhất." Người dùng còn
-> nhớ mật khẩu hiện tại có thể tự đổi mật khẩu của chính mình trong **Cài đặt → Phiên làm việc**
-> (các phiên đăng nhập khác tự động đóng). Một quản trị viên cũng đặt lại được mật khẩu cho tài
-> khoản khác, kể cả quản trị viên khác (nút **Đặt lại mật khẩu**; mọi phiên của người đó đóng ngay
-> và người đó phải tự đặt mật khẩu mới ở lần đăng nhập tiếp theo), nhưng không ai tự đặt lại được
-> mật khẩu khi đã quên. Màn **Thiết lập lần đầu** không hiện lại khi đã có quản trị viên. Nếu quên
-> mật khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy lại quyền quản trị:
-> không thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa được dữ liệu ứng
-> viên.
+> "Hãy ghi lại mật khẩu này. Nếu quên, chưa có cách nào lấy lại." Người dùng còn nhớ mật khẩu hiện
+> tại có thể tự đổi mật khẩu của chính mình trong **Cài đặt → Tài khoản của bạn** (các lần đăng
+> nhập khác tự động đăng xuất). Một quản trị viên cũng đặt lại được mật khẩu cho tài khoản khác, kể
+> cả quản trị viên khác (nút **Đặt lại mật khẩu**; mọi lần đăng nhập của người đó đăng xuất ngay và
+> người đó phải tự đặt mật khẩu mới ở lần đăng nhập tiếp theo), nhưng không ai tự đặt lại được mật
+> khẩu khi đã quên. Màn **Thiết lập lần đầu** không hiện lại khi đã có quản trị viên. Nếu quên mật
+> khẩu của quản trị viên duy nhất, phiên bản này không có cách nào lấy lại quyền quản trị: không
+> thêm được tài khoản, không gia hạn được chính sách riêng tư, không xóa được dữ liệu ứng viên.
 >
 > Hãy làm cả hai việc sau ngay khi thiết lập xong:
 >
@@ -198,15 +198,16 @@ Không sửa tệp nào trong thư mục cài. Mỗi lần nâng cấp, bộ cà
 > vậy là **mất vĩnh viễn toàn bộ dữ liệu** (xem phần Gỡ cài đặt bên dưới).
 >
 > Nếu nghi ngờ mật khẩu bị lộ mà vẫn nhớ mật khẩu hiện tại: hãy tự đổi mật khẩu ngay trong **Cài
-> đặt → Phiên làm việc**; mọi phiên đăng nhập khác của tài khoản đó đóng ngay. Nếu mật khẩu của một
-> quản trị viên bị lộ và không tự đổi được (hoặc cần khóa ngay): quản trị viên thứ hai bấm **Đặt
-> lại mật khẩu** ở dòng của tài khoản đó
+> đặt → Tài khoản của bạn**; mọi lần đăng nhập khác của tài khoản đó đăng xuất ngay. Nếu mật khẩu
+> của một quản trị viên bị lộ và không tự đổi được (hoặc cần khóa ngay): quản trị viên thứ hai bấm
+> **Đặt lại mật khẩu** ở dòng của tài khoản đó
 > ([Hướng dẫn sử dụng, mục 5](HUONG_DAN_SU_DUNG.md#5-tài-khoản-nhân-viên-quản-trị-viên)); mọi
-> phiên đang mở của tài khoản đó đóng ngay, kể cả phiên của người đã lấy được mật khẩu, và mật khẩu
-> mới chỉ là mật khẩu tạm thời (người dùng bắt buộc tự đặt mật khẩu mới ở lần đăng nhập kế tiếp).
-> Quản trị viên thứ hai cũng có thể xem **Phiên đăng nhập** và **Thu hồi mọi phiên**. Một quản trị
-> viên không tự đặt lại mật khẩu khi đã quên, không tự đổi vai trò hay tự vô hiệu hóa được tài
-> khoản của chính mình (chỉ tự đổi được tên hiển thị và tự đổi mật khẩu khi nhớ mật khẩu hiện tại).
+> lần đăng nhập đang mở của tài khoản đó đăng xuất ngay, kể cả phiên của người đã lấy được mật
+> khẩu, và mật khẩu mới chỉ là mật khẩu tạm thời (người dùng bắt buộc tự đặt mật khẩu mới ở lần
+> đăng nhập kế tiếp). Quản trị viên thứ hai cũng có thể xem **Các lần đăng nhập** và **Đăng xuất
+> khỏi mọi nơi**. Một quản trị viên không tự đặt lại mật khẩu khi đã quên, không tự đổi vai trò hay
+> tự vô hiệu hóa được tài khoản của chính mình (chỉ tự đổi được tên hiển thị và tự đổi mật khẩu khi
+> nhớ mật khẩu hiện tại).
 >
 > Rủi ro cần biết: mật khẩu do quản trị viên đặt lại chỉ là mật khẩu tạm thời — ở lần đăng nhập
 > tiếp theo, người dùng bắt buộc tự đặt mật khẩu mới ở màn **Đổi mật khẩu** trước khi vào ứng dụng
@@ -335,16 +336,13 @@ và đề xuất mức cho từng tiêu chí. Mỗi lúc chỉ một mô hình �
 
 ### Mục "Mô hình AI" trong Cài đặt
 
-Bấm **Cài đặt** ở cuối thanh bên trái. Kéo xuống khối
-**Mô hình AI**, nằm dưới khối **Chính sách riêng tư mặc định**. Khối này chỉ hiện khi bạn đăng
-nhập bằng tài khoản **Quản trị viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này.
-Khối ghi: "Chấm tay dùng được khi chưa có mô hình. Hai tệp mô hình nặng tổng khoảng 5,6 GB: tải từ
-Hugging Face đúng phiên bản đã kiểm, hoặc nhập từ USB có thư mục CV-Manager-models chép từ một máy
-khác. Đã có sẵn trên máy (ví dụ tải bằng LM Studio) thì bấm quét để dùng lại, khỏi tải. Quét máy
-chỉ đọc tên và kích thước tệp, không mở nội dung tệp."
+Bấm **Cài đặt** ở cuối thanh bên trái. Kéo xuống khối **Mô hình AI** (khi đã cài đủ hai mô hình,
+khối gập gọn thành **AI: đã cài**). Khối này chỉ hiện khi bạn đăng nhập bằng tài khoản **Quản trị
+viên** trên bản đã cài; nhân viên tuyển dụng không thấy khối này. Các tùy chọn quét máy, kiểm tra
+tệp và nhập từ thư mục nằm trong phần gập **Cách khác và chi tiết** của khối này.
 
-Mỗi tệp có một dòng ghi vai trò, dung lượng ("2,74 GB", "2,87 GB"), trạng thái, giấy phép và kho
-gốc. Trạng thái là một trong:
+Mỗi tệp có một dòng ghi vai trò (**AI đọc CV**, **AI đề xuất điểm**), dung lượng ("2,74 GB",
+"2,87 GB"), trạng thái, giấy phép và kho gốc. Trạng thái là một trong:
 
 - "Đã cài": tệp có đủ số byte;
 - "Chưa cài";
@@ -366,7 +364,7 @@ thấy tiến độ và nút **Dừng**.
 
 Cần mạng Internet.
 
-1. Bấm **Tải về**. Nút ghi kèm dung lượng còn phải tải, ví dụ **Tải về (5,62 GB)**.
+1. Bấm **Tải AI về**. Nút ghi kèm dung lượng còn phải tải, ví dụ **Tải AI về (5,62 GB)**.
 2. Màn hình hiện "Đang chuẩn bị tải hoặc nhập mô hình…", rồi tên tệp và phần trăm.
 3. Xong, màn hình hiện "Đã xong. AI sẵn sàng sau lần kiểm tra tiếp theo của ứng dụng (vài giây)."
 
@@ -379,8 +377,8 @@ Cách ứng dụng tải:
   tài khoản hay token nào.
 - Tệp tải về được ghi dưới tên tạm `.part`, kiểm SHA-256 toàn tệp, khớp thì mới đổi sang tên thật.
   Không khớp thì bỏ tệp.
-- Bấm **Dừng** hoặc mất mạng giữa chừng: phần đã tải được giữ. Bấm **Tải về** lần sau để tải tiếp
-  từ chỗ đã dừng.
+- Bấm **Dừng** hoặc mất mạng giữa chừng: phần đã tải được giữ. Bấm **Tải AI về** lần sau để tải
+  tiếp từ chỗ đã dừng.
 - Tệp đã có và nguyên vẹn thì không tải lại. Vì vậy trước khi tải, ứng dụng kiểm mã từng tệp đang
   có; lúc này màn hình hiện "Đang kiểm tra {tệp}…" và phần trăm ở dòng dưới.
 
@@ -390,17 +388,19 @@ Dùng cách này khi máy không có mạng, khi Hugging Face không cho tải, 
 mô hình (ví dụ đã tải bằng LM Studio hay chép sẵn trên USB).
 
 1. Nếu nhập từ USB, cắm USB đã chuẩn bị (xem phần sau).
-2. Bấm **Quét máy tìm mô hình** (bấm **Dừng quét** nếu muốn dừng). Ứng dụng chỉ đọc tên và kích
-   thước tệp (không mở nội dung tệp) để tìm các mô hình còn thiếu trong gói `CV-Manager-models` ở
-   gốc các ổ, trong thư mục người dùng và trên các ổ đĩa cố định hay ổ rời của máy.
+2. Mở **Cách khác và chi tiết**, rồi bấm **Quét máy tìm mô hình** (bấm **Dừng quét** nếu muốn
+   dừng). Ứng dụng chỉ đọc tên và kích thước tệp (không mở nội dung tệp) để tìm các mô hình còn
+   thiếu trong gói `CV-Manager-models` ở gốc các ổ, trong thư mục người dùng và trên các ổ đĩa cố
+   định hay ổ rời của máy.
    - Tìm thấy: trạng thái mô hình đổi thành "Có trên máy, chưa đưa vào phần mềm" kèm đường dẫn tệp.
      Bấm **Dùng bản có trên máy** để chép vào phần mềm.
-   - Không thấy, hoặc muốn nhập trực tiếp từ một thư mục: gõ đường dẫn thư mục chứa đủ hai tệp vào
-     ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm **Nhập**.
+   - Không thấy, hoặc muốn nhập trực tiếp từ một thư mục: bấm **Chọn thư mục…** hoặc gõ đường dẫn
+     thư mục chứa đủ hai tệp vào ô **Nhập từ thư mục**, ví dụ `E:\CV-Manager-models`, rồi bấm
+     **Nhập**.
 3. Ứng dụng chép từng tệp vào `models\` dưới tên tạm `.import`, kiểm SHA-256, khớp thì mới đổi
    sang tên thật. Khi đã có đủ hai mô hình thì hiện "Đã xong. AI sẵn sàng sau lần kiểm tra
    tiếp theo của ứng dụng (vài giây)." Nếu mới có một mô hình thì hiện "Đã đưa vào phần mềm. AI cần
-   đủ hai mô hình, còn thiếu 1: bấm “Tải về” hoặc nhập từ thư mục."; hãy tải hoặc nhập nốt.
+   đủ hai mô hình, còn thiếu 1: bấm “Tải AI về” hoặc nhập từ thư mục."; hãy tải hoặc nhập nốt.
 
 Lưu ý khi nhập:
 
@@ -433,7 +433,7 @@ Bấm **Kiểm tra tệp** để tính lại mã SHA-256 của cả hai tệp. V
 hiện "Đang kiểm tra mã của từng tệp, có thể mất một đến vài phút…". Kết quả là một trong:
 
 - "Các tệp mô hình nguyên vẹn, khớp mã kiểm tra."
-- "Có {n} tệp hỏng. Hãy bấm “Tải về” hoặc nhập lại từ USB để thay."
+- "Có {n} tệp hỏng. Hãy bấm “Tải AI về” hoặc nhập lại từ USB để thay."
 - "Còn thiếu tệp mô hình."
 
 Ngoài nút này, ứng dụng tự kiểm SHA-256 của mô hình và chương trình chạy mô hình trước mỗi lần
@@ -449,7 +449,7 @@ khởi động mô hình.
   kiểm tra ổ chứa thư mục dữ liệu (thường là ổ C:) rồi bấm lại.
 - "Hugging Face không cho tải tệp này. Hãy nhập gói mô hình từ USB chuẩn bị trên một máy khác." —
   dùng cách 2.
-- "Mất kết nối khi tải. Bấm “Tải về” để tải tiếp từ chỗ đã dừng." — kiểm tra mạng rồi bấm lại.
+- "Mất kết nối khi tải. Bấm “Tải AI về” để tải tiếp từ chỗ đã dừng." — kiểm tra mạng rồi bấm lại.
 - "Tệp nhận được không khớp mã kiểm tra nên đã bị bỏ. Hãy thử lại." — thử lại. Khi nhập từ USB,
   chép lại tệp vào USB.
 - "Máy chủ chuyển hướng tới một nơi không phải Hugging Face nên ứng dụng dừng tải." — mạng của đơn
@@ -654,32 +654,37 @@ dữ liệu của ứng viên đó trong ứng dụng. Ứng dụng không tự 
 
 ### Ở đâu trong ứng dụng
 
-- Nút **Xóa vĩnh viễn dữ liệu** trên hồ sơ ứng viên, hoặc
-- nút **Xóa vĩnh viễn** trong danh sách **Hồ sơ hết hạn đồng ý** ở màn **Ứng viên**.
+- Nút **Xóa vĩnh viễn dữ liệu** trên hồ sơ ứng viên,
+- nút **Xóa** ở từng dòng (hoặc đánh dấu nhiều dòng rồi bấm **Xóa {n} ứng viên**) trong danh sách
+  **Ứng viên**, hoặc
+- nút **Xóa vĩnh viễn…** trong danh sách **Hồ sơ hết hạn đồng ý** ở cuối màn **Ứng viên**.
 
 Chỉ quản trị viên thấy các nút này. Với chính sách xóa mặc định do ứng dụng tạo, việc xóa luôn
 được cho phép, nên bình thường nút luôn hiện. Nếu một dòng ghi "Chính sách xóa của hồ sơ không cho
 phép xóa", hồ sơ đó gắn với một chính sách không cho xóa. Phiên bản này không đổi được chính sách
 đã gắn; ghi lại số hồ sơ và báo người phụ trách dự án. Các bước chi tiết
 ở [Hướng dẫn sử dụng, mục 17](HUONG_DAN_SU_DUNG.md#17-xóa-dữ-liệu-theo-yêu-cầu-và-hồ-sơ-hết-hạn-đồng-ý).
-Tóm tắt: hộp thoại **Xóa vĩnh viễn dữ liệu ứng viên** mở ra, gõ XÓA vào ô **Nhập XÓA để xác nhận**,
-rồi bấm **Xóa vĩnh viễn**.
+Tóm tắt: hộp thoại **Xóa vĩnh viễn dữ liệu ứng viên** (hoặc **Xóa vĩnh viễn {n} ứng viên**) mở ra,
+gõ `XÓA` (hoặc `XOA`) vào ô **Nhập XÓA để xác nhận**, rồi bấm **Xóa vĩnh viễn** (hoặc **Xóa {n}
+ứng viên**).
 
 ### Bị xóa những gì
 
 Hộp thoại ghi: "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý,
-mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công
-bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa."
+mọi hồ sơ ứng tuyển, tệp CV, thông tin trong CV, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm
+tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa."
 
 - Các dòng dữ liệu của ứng viên trong cơ sở dữ liệu bị xóa ngay, cùng một lần, không có chuyện xóa
   dở.
-- Tệp CV PDF trong `documents\` bị xóa khỏi đĩa. Khi xong hết, ứng dụng báo "Đã xóa vĩnh viễn dữ
-  liệu của ứng viên, kể cả tệp CV trên máy."
-- Nếu có tệp chưa xóa được, ứng dụng báo "Đã xóa dữ liệu trong cơ sở dữ liệu. Một số tệp CV trên
-  máy chưa xóa xong; ứng dụng sẽ xóa tiếp khi quản trị viên mở lại danh sách hết hạn đồng ý." Hãy
-  mở lại danh sách **Hồ sơ hết hạn đồng ý** cho tới khi dòng "Còn {n} lần xóa đang chờ xóa tệp CV
-  trên máy." biến mất.
-- Công ty, vị trí, JD và bộ tiêu chí không bị xóa; chúng không phải dữ liệu của ứng viên.
+- Tệp CV PDF trong `documents\` bị xóa khỏi đĩa.
+- Nếu có tệp chưa xóa được, ứng dụng báo rằng một số tệp CV trên máy chưa xóa xong và sẽ xóa tiếp
+  khi mở màn **Ứng viên**. Hãy mở lại danh sách **Hồ sơ hết hạn đồng ý** cho tới khi dòng "Còn {n}
+  tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp." biến mất.
+- Khi xóa ứng viên, công ty, vị trí, JD và bộ tiêu chí không bị xóa. Riêng thao tác **Xóa vĩnh viễn
+  công ty** ở mục **Công ty** (chỉ quản trị viên) sẽ xóa công ty cùng mọi vị trí, JD, bộ tiêu chí,
+  hồ sơ ứng tuyển, điểm chấm, đề xuất AI và lượt sàng lọc bên trong, và cho tùy chọn xóa luôn các
+  ứng viên chỉ ứng tuyển vào công ty đó (xem
+  [Hướng dẫn sử dụng, mục 6](HUONG_DAN_SU_DUNG.md#6-công-ty)).
 - Ứng dụng giữ một bản ghi rằng đã có một lần xóa, không kèm dữ liệu của người đó.
 
 ### Không bị xóa
@@ -1051,12 +1056,12 @@ cũng hiện như trên.
   liệu giữa các máy.
 - **Chỉ dùng dữ liệu tổng hợp.** Cấu hình chỉ chấp nhận dữ liệu tổng hợp (giả định). Không đưa hồ
   sơ ứng viên thật vào ứng dụng.
-- **AI chưa qua kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân
-  viên quyết định.
+- **AI chưa kiểm định độc lập.** Dự án không công bố độ chính xác của AI. AI chỉ đề xuất; nhân viên
+  quyết định.
 - **Không tự lấy lại được mật khẩu đã quên:** người dùng còn nhớ mật khẩu hiện tại có thể tự đổi
-  trong **Cài đặt → Phiên làm việc**, còn khi quên mật khẩu cần một quản trị viên khác đặt lại. Nếu
-  chỉ có một quản trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng dụng
-  (mục 2).
+  trong **Cài đặt → Tài khoản của bạn**, còn khi quên mật khẩu cần một quản trị viên khác đặt lại.
+  Nếu chỉ có một quản trị viên và người này quên mật khẩu thì không có cách khôi phục trong ứng
+  dụng (mục 2).
 - Quản trị viên sao lưu và khôi phục trong **Cài đặt** → **Sao lưu và khôi phục**; khôi phục khi
   cơ sở dữ liệu hỏng hẳn, khôi phục bản sao trước nâng cấp và `recover-secrets` chỉ có bằng lệnh
   (mục 8).

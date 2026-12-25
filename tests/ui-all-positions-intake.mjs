@@ -1198,6 +1198,219 @@ test("CandidateWorkspace Nạp CV flow opens picker then IntakeDialog titled N�
       session.clear();
     }
   }
+
+  // Part 3: clicking Mở vị trí tuyển dụng from the picker calls onOpenPositions without using location.hash.
+  {
+    const metadata = sampleMetadata();
+    const permissions = ["candidate.read", "candidate.write", "position.read"];
+    let openedPositions = 0;
+    const { session, identity } = makeSessionAndAccess(
+      permissions,
+      async (apiPath) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { identity, permissions },
+          };
+        }
+        if (apiPath === "/staff/v1/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: positionsPage([], null),
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    );
+
+    const view = mount(CandidateWorkspace, {
+      session,
+      client: makeCandidateClient(metadata),
+      access: makeDesktopAccess(session, identity),
+      selectedId: null,
+      onSelect: noop,
+      onOpenPositions: () => {
+        openedPositions += 1;
+      },
+      blocked: false,
+    });
+    try {
+      const intakeBtn = () =>
+        view.find((n) => n.type === "button" && n.text().trim() === "Nạp CV");
+      await view.waitFor(() => intakeBtn()?.props.disabled === false);
+      const hashBefore = globalThis.window.location.hash;
+
+      intakeBtn().props.onClick();
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
+          ) !== null,
+      );
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().trim() === "Mở vị trí tuyển dụng",
+        )
+        .props.onClick();
+      await view.flush();
+
+      assert.equal(openedPositions, 1);
+      assert.equal(
+        view.find((n) => n.props.role === "dialog"),
+        null,
+      );
+      assert.equal(globalThis.window.location.hash, hashBefore);
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+});
+
+test("CandidateWorkspace keeps open IntakeDialog and typed title across blocked recovery with deferred /staff/v1/access", async () => {
+  const metadata = sampleMetadata();
+  const readyPos = samplePosition({
+    id: "pos-be-keep",
+    title: "Kỹ sư Backend",
+    company_name: "Công ty An Bình",
+  });
+  const fullPermissions = [
+    "candidate.read",
+    "candidate.write",
+    "position.read",
+  ];
+  let accessGate = null;
+  const { session, identity } = makeSessionAndAccess(
+    fullPermissions,
+    async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        if (accessGate) return accessGate.promise;
+        return {
+          response: { ok: true, status: 200 },
+          data: { identity, permissions: fullPermissions },
+        };
+      }
+      if (apiPath === "/staff/v1/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: positionsPage([readyPos], null),
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/metadata") {
+        return {
+          response: { ok: true, status: 200 },
+          data: metadata,
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  );
+
+  const baseProps = {
+    session,
+    client: makeCandidateClient(metadata),
+    access: makeDesktopAccess(session, identity),
+    selectedId: null,
+    onSelect: noop,
+    onOpenPositions: noop,
+    blocked: false,
+  };
+  const view = mount(CandidateWorkspace, baseProps);
+  const titleInput = () => {
+    const dialog = view.find((n) => n.props.role === "dialog");
+    return findIn(
+      dialog,
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Tên lượt sàng lọc",
+    );
+  };
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Nạp CV" &&
+            !n.props.disabled,
+        ) !== null,
+    );
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Nạp CV")
+      .props.onClick();
+    await view.waitFor(() => {
+      const dialog = view.find((n) => n.props.role === "dialog");
+      const continueBtn = findIn(
+        dialog,
+        (n) => n.type === "button" && n.text().trim() === "Tiếp tục",
+      );
+      return continueBtn !== null && continueBtn.props.disabled === false;
+    });
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Tiếp tục")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        titleInput() !== null &&
+        !view.text().includes("Đang tải chính sách ứng viên"),
+    );
+
+    const typedTitle = "Lô giữ nguyên sau mất mạng";
+    titleInput().props.onChange({ target: { value: typedTitle } });
+    await view.flush();
+    assert.equal(titleInput()?.props.value, typedTitle);
+
+    // Connection drops: blocked becomes true and roleAccess resets to null.
+    accessGate = deferred();
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    assert.ok(view.text().includes("Chưa xác nhận được quyền hiện tại"));
+    assert.equal(titleInput()?.props.value, typedTitle);
+
+    // Connection returns: blocked becomes false while /staff/v1/access is still pending (roleAccess === null).
+    view.rerender({ ...baseProps, blocked: false });
+    await view.flush();
+    await view.flush();
+    assert.equal(
+      titleInput()?.props.value,
+      typedTitle,
+      "IntakeDialog must stay mounted with typed title while /staff/v1/access is pending",
+    );
+
+    // /staff/v1/access resolves with full permissions: typed title remains intact.
+    accessGate.resolve({
+      response: { ok: true, status: 200 },
+      data: { identity, permissions: fullPermissions },
+    });
+    accessGate = null;
+    await view.waitFor(
+      () => !view.text().includes("Đang xác nhận quyền xem hồ sơ"),
+    );
+    assert.equal(titleInput()?.props.value, typedTitle);
+
+    // When /staff/v1/access resolves WITHOUT position.read, the dialog closes.
+    accessGate = deferred();
+    view.rerender({ ...baseProps, blocked: true });
+    await view.flush();
+    view.rerender({ ...baseProps, blocked: false });
+    await view.flush();
+    accessGate.resolve({
+      response: { ok: true, status: 200 },
+      data: { identity, permissions: ["candidate.read", "candidate.write"] },
+    });
+    accessGate = null;
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "dialog") === null,
+    );
+  } finally {
+    accessGate?.resolve({
+      response: { ok: true, status: 200 },
+      data: { identity, permissions: fullPermissions },
+    });
+    view.unmount();
+    session.clear();
+  }
 });
 
 test("CompanyPositionFields and CreateApplicationDialog auto-preselect single ready position and handle unready or empty states", async () => {
