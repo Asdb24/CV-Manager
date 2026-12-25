@@ -5,9 +5,13 @@ import { AnnouncementsWorkspace } from "./announcements/workspace";
 import { ReviewScreen } from "./applications/review";
 import { candidateAdapter } from "./candidate-adapter";
 import { CandidateArea } from "./candidates";
+import { CompanyArea } from "./companies";
 import type { AccessSnapshot, DesktopAccess } from "./companies/access";
 import { ComparePage } from "./compare/page";
 import type { CompareTarget } from "./compare/model";
+import { AllPositionsPage } from "./positions/all-positions";
+import type { PositionTab } from "./positions/use-position-tab";
+import type { PositionOpenRequest } from "./positions/workspace";
 import { ReportsPage } from "./reports/page";
 import { ScreeningBoardPage } from "./screening/board";
 import { SupportWorkspace } from "./support/workspace";
@@ -35,10 +39,12 @@ export function CandidateSection({
   access,
   selectedId,
   onSelect,
+  onOpenPositions,
 }: {
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onOpenPositions: () => void;
 }) {
   const snapshot = useSyncExternalStore(access.subscribe, access.snapshot);
   const session = access.session;
@@ -52,8 +58,71 @@ export function CandidateSection({
       client={client}
       selectedId={selectedId}
       onSelect={onSelect}
+      onOpenPositions={onOpenPositions}
       showIdentity={false}
     />
+  );
+}
+
+export function PositionsSection({
+  access,
+  activeShellAccess,
+  blocked,
+  companyId,
+  positionRequest,
+  onPositionRequestTaken,
+  onSelectCompany,
+  onOpenPosition,
+  onAccessRecheck,
+}: {
+  access: DesktopAccess;
+  activeShellAccess: ShellAccessState;
+  blocked: boolean;
+  companyId: string | null;
+  positionRequest: PositionOpenRequest | null;
+  onPositionRequestTaken: () => void;
+  onSelectCompany: (id: string | null) => void;
+  onOpenPosition: (
+    companyId: string,
+    positionId: string,
+    tab?: PositionTab,
+  ) => void;
+  onAccessRecheck: () => Promise<boolean>;
+}) {
+  if (companyId === null) {
+    if (!access.session) return null;
+    return (
+      <AllPositionsPage
+        session={access.session}
+        accessSnapshot={activeShellAccess.value}
+        accessState={activeShellAccess.state}
+        accessErrorMessage={activeShellAccess.errorMessage}
+        blocked={blocked}
+        onAccessRecheck={onAccessRecheck}
+        onOpenPosition={onOpenPosition}
+        onOpenCompany={(targetCompanyId) => {
+          onSelectCompany(targetCompanyId);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <RouteHeading
+        route="positions"
+        description="Đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
+      />
+      <CompanyArea
+        access={access}
+        showIdentity={false}
+        presentation="positions"
+        positionRequest={positionRequest}
+        onPositionRequestTaken={onPositionRequestTaken}
+        selectedId={companyId}
+        onSelect={onSelectCompany}
+        onOpenPosition={onOpenPosition}
+      />
+    </>
   );
 }
 
@@ -64,12 +133,15 @@ export function SecondaryRouteContent({
   snapshot,
   activeShellAccess,
   applicationId,
+  reviewRunId,
   runId,
   compare,
   supportThreadId,
   unreadAnnouncementsCount,
   livePollTick,
   navigate,
+  openReview,
+  onOpenPosition,
   onSelectSupportThread,
   onAccessRecheck,
   onUnreadChanged,
@@ -80,12 +152,15 @@ export function SecondaryRouteContent({
   snapshot: AccessSnapshot;
   activeShellAccess: ShellAccessState;
   applicationId: string | null;
+  reviewRunId: string | null;
   runId: string | null;
   compare: CompareTarget;
   supportThreadId: string | null;
   unreadAnnouncementsCount: number;
   livePollTick: number;
   navigate: (next: StaffRoute) => void;
+  openReview: (applicationId: string, runId: string | null) => void;
+  onOpenPosition: (companyId: string, positionId: string) => void;
   onSelectSupportThread: (
     id: string | null,
     options?: { replace?: boolean },
@@ -100,6 +175,8 @@ export function SecondaryRouteContent({
         key={applicationId}
         session={access.session}
         applicationId={applicationId}
+        runId={reviewRunId}
+        openReview={openReview}
         blocked={!!snapshot.message}
       />
     ) : (
@@ -112,6 +189,9 @@ export function SecondaryRouteContent({
           session={access.session}
           openCandidates={() => {
             navigate("candidates");
+          }}
+          openPositions={() => {
+            navigate("positions");
           }}
         />
       </>
@@ -127,11 +207,12 @@ export function SecondaryRouteContent({
         blocked={!!snapshot.message}
         pollMs={configuration.screening.board_poll_ms}
         aiQueueOrder={configuration.screening.ai_queue_order}
+        onOpenPosition={onOpenPosition}
       />
     ) : (
       <RouteHeading
         route={page}
-        description="Mở một vị trí tuyển dụng rồi chọn Sàng lọc lô để nạp nhiều CV."
+        description="Mở một vị trí tuyển dụng, chọn tab Hồ sơ rồi bấm Nạp CV."
       />
     );
   }
@@ -149,6 +230,9 @@ export function SecondaryRouteContent({
             session={access.session}
             positionId={compare.positionId}
             applicationIds={compare.applicationIds}
+            onGoReview={() => {
+              navigate("review");
+            }}
           />
         )}
       </>

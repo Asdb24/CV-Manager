@@ -1032,7 +1032,14 @@ def test_list_all_positions_permissions_tenant_and_validation(
         assert (
             db.execute(
                 POSITIONS_PAGE_SQL,
-                (foreign_t, None, None, True, None, None, None, None, None, None, 20),
+                {
+                    "tenant": foreign_t,
+                    "company": None,
+                    "archived": True,
+                    "after": None,
+                    "pattern": None,
+                    "rows": 20,
+                },
             ).fetchall()
             == []
         )

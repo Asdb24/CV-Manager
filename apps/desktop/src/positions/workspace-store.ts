@@ -4,6 +4,7 @@ import {
   positionRecord,
   rubricRecord,
   type Definition,
+  type JD,
   type JobSource,
   type Position,
   type PositionRestoreCommand,
@@ -11,21 +12,33 @@ import {
   type Rubric,
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
+import type { AssistantTurn } from "./assistant-status";
 import {
   clearQuickPositionHandoff,
   saveQuickPositionHandoff,
-} from "./quick-create-flow";
-import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+} from "./quick-create-handoff";
+import { QUICK_CREATE_SOURCE_INCOMPLETE_TITLE } from "./quick-create-validation";
+import { DEFAULT_ENGINE, DEFAULT_POLICY, type Cutoffs } from "./rubric-policy";
+import type { ReusedRubric } from "./rubric-reuse";
+import type { PositionTab } from "./use-position-tab";
 import type {
   QuickPositionCreated,
   QuickPositionProgress,
   QuickPositionProgressStore,
-} from "./quick-create";
+  QuickPositionSourceFailure,
+} from "./quick-create-types";
 
-export type { QuickPositionProgress };
+export type { QuickPositionProgress, QuickPositionSourceFailure };
+
+/** Scope key for the quick-create launcher opened from Overview. */
+export const OVERVIEW_QUICK_CREATE_SCOPE = "overview";
 
 /** One request to open a position, such as a quick-search result; each request is a new object. */
-export type PositionOpenRequest = { companyId: string; positionId: string };
+export type PositionOpenRequest = {
+  companyId: string;
+  positionId: string;
+  tab?: PositionTab | undefined;
+};
 
 export interface PositionCompanyHeader {
   name: string;
@@ -67,14 +80,22 @@ export async function read<T>(
     RUBRIC_IDEMPOTENCY_CONFLICT:
       "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
   };
+  const issues = error?.quality?.issues;
+  const onlyWarningsMissing =
+    error?.code === "RUBRIC_APPROVAL_INCOMPLETE" &&
+    Array.isArray(issues) &&
+    issues.length > 0 &&
+    issues.every((issue) => issue.severity === "warning");
   throw new RequestFailure(
     result.response.status,
-    (typeof error?.code === "string" && Object.hasOwn(messages, error.code)
-      ? messages[error.code]
-      : undefined) ??
-      (typeof error?.message === "string"
-        ? error.message
-        : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối."),
+    onlyWarningsMissing
+      ? "Còn phải xác nhận đã kiểm tra nội dung tiêu chí, rồi bấm Duyệt lại."
+      : ((typeof error?.code === "string" && Object.hasOwn(messages, error.code)
+          ? messages[error.code]
+          : undefined) ??
+          (typeof error?.message === "string"
+            ? error.message
+            : "Chưa tải được dữ liệu. Kiểm tra quyền và kết nối.")),
     error?.quality ?? undefined,
   );
 }
@@ -82,6 +103,7 @@ export async function read<T>(
 export type CommandResult = {
   position?: Position;
   positionRevision?: number;
+  jd?: JD | null;
   source?: JobSource;
   rubric?: Rubric;
   restore?: PositionRestoreCommand["restore"];
@@ -90,6 +112,7 @@ export type CommandResult = {
 export type TransportResult = {
   position?: Parameters<typeof positionRecord>[0];
   positionRevision?: number;
+  jd?: JD | null;
   source?: JobSource;
   rubric?: Parameters<typeof rubricRecord>[0];
   restore?: PositionRestoreCommand["restore"];
@@ -97,6 +120,11 @@ export type TransportResult = {
 
 export type Completion =
   { ok: true; value: CommandResult } | { ok: false; error: unknown };
+
+export type RubricCommandResult = {
+  kind: "success" | "error";
+  text: string;
+};
 
 export type Pending = {
   authority: string | null;
@@ -106,12 +134,17 @@ export type Pending = {
   execute: () => Promise<TransportResult>;
   completion: Promise<Completion> | null;
   active: boolean;
-  kind: "write" | "restore";
+  kind: "write" | "restore" | "rubric";
+  attachSource?: boolean | undefined;
 };
 
 // Memory-only commands stay bound to the exact session generation and company/record authority.
 // Leaving this view cannot accidentally mint a new key after an uncertain response.
 export const commands = new WeakMap<MemorySessionState, Map<string, Pending>>();
+
+export function defaultRubricTitle(positionTitle: string): string {
+  return positionTitle ? `Bộ tiêu chí ${positionTitle}` : "";
+}
 
 export function blankDefinition(jdId = "", title = ""): Definition {
   return {
@@ -151,12 +184,14 @@ export type DraftSnapshot = {
   definition: Definition;
   definitionBase: string | null;
   definitionStart: Definition | null;
+  cutoffs: Cutoffs | null;
   copiedFromJd: string | null;
   rubricFormSerial: number;
   report: Quality | null;
   reviewed: string[];
   rubricEditor: boolean;
   aiDraft: Definition | null;
+  reused: ReusedRubric | null;
   conflict: boolean;
 };
 
@@ -194,6 +229,31 @@ type QuickPositionFailure = {
 const quickFailures = new WeakMap<
   MemorySessionState,
   Map<string, QuickPositionFailure>
+>();
+
+type KeptPendingSourceRetry = QuickPositionSourceFailure & {
+  authority: string;
+  ticket: SessionTicket;
+};
+
+const pendingSourceRetries = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptPendingSourceRetry>
+>();
+
+export type AssistantConversation = {
+  conversationJdId: string | null;
+  turns: AssistantTurn[];
+};
+
+type KeptAssistantConversation = AssistantConversation & {
+  authority: string;
+  ticket: SessionTicket;
+};
+
+const assistantConversations = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptAssistantConversation>
 >();
 
 export function equalContent(left: unknown, right: unknown): boolean {
@@ -358,14 +418,122 @@ export function quickPositionFailure(
   return failure.message;
 }
 
+/**
+ * Keeps (or, with null, forgets) a step-4 source retry for a position whose
+ * creation and JD approval succeeded while writing the JD as a source failed.
+ */
+export function keepPendingSourceRetry(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string,
+  retry: QuickPositionSourceFailure | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = pendingSourceRetries.get(session);
+  if (!store) {
+    store = new Map();
+    pendingSourceRetries.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId, positionId]);
+  if (retry === null) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    ...retry,
+    authority,
+    ticket: session.ticket(),
+  });
+}
+
+/** Pending step-4 source retry for this position by the current account, if any. */
+export function pendingSourceRetry(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string | null,
+): QuickPositionSourceFailure | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null || positionId === null) return null;
+  const store = pendingSourceRetries.get(session);
+  const key = JSON.stringify([authority, companyId, positionId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return {
+    message: kept.message,
+    checkpoint: kept.checkpoint,
+    input: kept.input,
+  };
+}
+
+/**
+ * Keeps (or, with null or empty conversation, forgets) the rubric assistant's
+ * turns for one position while `authority` is still the current account.
+ */
+export function keepAssistantConversation(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string,
+  conversation: AssistantConversation | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = assistantConversations.get(session);
+  if (!store) {
+    store = new Map();
+    assistantConversations.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId, positionId]);
+  if (
+    conversation === null ||
+    (conversation.turns.length === 0 && conversation.conversationJdId === null)
+  ) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    authority,
+    ticket: session.ticket(),
+    conversationJdId: conversation.conversationJdId,
+    turns: conversation.turns,
+  });
+}
+
+/** The rubric assistant conversation kept for this position by the current account, if any. */
+export function keptAssistantConversation(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string,
+): AssistantConversation | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = assistantConversations.get(session);
+  const key = JSON.stringify([authority, companyId, positionId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return {
+    conversationJdId: kept.conversationJdId,
+    turns: kept.turns,
+  };
+}
+
 export function createdQuickPositionMessage(
   created: QuickPositionCreated,
 ): string {
-  return created.hasJd
-    ? created.jdStatus === "approved"
-      ? "Đã tạo vị trí và duyệt mô tả công việc."
-      : "Đã tạo vị trí và lưu nháp mô tả công việc."
-    : "Đã tạo vị trí mới.";
+  if (!created.hasJd) return "Đã tạo vị trí mới.";
+  return created.sourceSaved
+    ? "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn."
+    : QUICK_CREATE_SOURCE_INCOMPLETE_TITLE;
 }
 
 export function quickPositionProgressStore(
@@ -383,6 +551,15 @@ export function quickPositionProgressStore(
     createdAway(created) {
       if (authority === null || staffAuthorityKey(session) !== authority) {
         return;
+      }
+      if (created.sourceFailure) {
+        keepPendingSourceRetry(
+          session,
+          authority,
+          created.companyId,
+          created.positionId,
+          created.sourceFailure,
+        );
       }
       saveQuickPositionHandoff({
         authority,
@@ -451,6 +628,28 @@ export function draftStore(
             failure.authority !== currentAuthority
           ) {
             failures.delete(key);
+          }
+        }
+      }
+      const retries = pendingSourceRetries.get(session);
+      if (retries) {
+        for (const [key, retry] of retries) {
+          if (
+            !session.isCurrent(retry.ticket) ||
+            retry.authority !== currentAuthority
+          ) {
+            retries.delete(key);
+          }
+        }
+      }
+      const conversations = assistantConversations.get(session);
+      if (conversations) {
+        for (const [key, conversation] of conversations) {
+          if (
+            !session.isCurrent(conversation.ticket) ||
+            conversation.authority !== currentAuthority
+          ) {
+            conversations.delete(key);
           }
         }
       }

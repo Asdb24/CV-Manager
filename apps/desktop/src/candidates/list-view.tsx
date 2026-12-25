@@ -1,7 +1,6 @@
 import { useId, useRef } from "react";
 import { IconSearch } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
-import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
@@ -16,6 +15,12 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
+import {
+  firstPage,
+  nextPage,
+  previousPage,
+  type CursorPage,
+} from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
 import { pageState } from "../selection/selection";
 import {
@@ -24,21 +29,15 @@ import {
   SelectRowCheckbox,
 } from "../selection/selection-bar";
 import type { ListSelection } from "../selection/use-selection";
-import type { Candidate, CandidateMetadata, CandidatePage } from "./client";
-import { consentLabels } from "./detail";
-import { candidateTarget } from "./erasure-model";
+import type { CandidateMetadata, CandidatePage } from "./client";
+import { contactText } from "./consent";
+import { ConsentBadge } from "./consent-badge";
+import { candidateTarget, shortCandidateId } from "./erasure-model";
 
-export type CandidateListQuery = {
+export type CandidateListQuery = CursorPage & {
   text: string;
   archived: boolean;
-  after: string | null;
 };
-
-function consentBadgeVariant(status: Candidate["consent_status"]) {
-  if (status === "active") return "success" as const;
-  if (status === "expired") return "warning" as const;
-  return "destructive" as const;
-}
 
 export function CandidateListView({
   search,
@@ -88,7 +87,7 @@ export function CandidateListView({
           className="candidate-search flex flex-wrap items-end justify-between gap-3"
           onSubmit={(event) => {
             event.preventDefault();
-            onQueryChange({ ...query, text: search, after: null });
+            onQueryChange(firstPage({ ...query, text: search }));
           }}
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
@@ -125,11 +124,9 @@ export function CandidateListView({
               id={archivedCheckboxId}
               checked={query.archived}
               onCheckedChange={(checked) => {
-                onQueryChange({
-                  ...query,
-                  archived: checked === true,
-                  after: null,
-                });
+                onQueryChange(
+                  firstPage({ ...query, archived: checked === true }),
+                );
               }}
             />
             <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
@@ -212,11 +209,16 @@ export function CandidateListView({
                         <strong className="block font-semibold text-foreground">
                           {item.display_name ?? "Hồ sơ hạn chế truy cập"}
                         </strong>
-                        <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
-                          {item.archived_at
-                            ? "Đã gỡ khỏi danh sách"
-                            : "Trong danh sách"}
-                        </span>
+                        {item.display_name === null && (
+                          <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                            {shortCandidateId(item.id)}
+                          </span>
+                        )}
+                        {item.archived_at && (
+                          <span className="mt-0.5 block text-xs whitespace-nowrap text-muted-foreground">
+                            Đã gỡ khỏi danh sách
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="min-w-[180px]">
                         <span
@@ -226,7 +228,11 @@ export function CandidateListView({
                               : "block text-xs text-muted-foreground"
                           }
                         >
-                          {item.email ?? "Không hiển thị"}
+                          {contactText(
+                            item.email,
+                            item.consent_status,
+                            "email",
+                          )}
                         </span>
                         <span
                           className={
@@ -235,23 +241,22 @@ export function CandidateListView({
                               : "mt-0.5 block text-xs text-muted-foreground"
                           }
                         >
-                          {item.phone ?? "Không hiển thị"}
+                          {contactText(
+                            item.phone,
+                            item.consent_status,
+                            "phone",
+                          )}
                         </span>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Badge
-                          className="whitespace-nowrap"
-                          variant={consentBadgeVariant(item.consent_status)}
-                        >
-                          {consentLabels[item.consent_status]}
-                        </Badge>
+                        <ConsentBadge record={item} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            aria-label={`Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`}
+                            aria-label={`Xem ${item.display_name ?? `hồ sơ hạn chế truy cập ${shortCandidateId(item.id)}`}`}
                             onClick={() => {
                               onSelect(item.id);
                             }}
@@ -296,16 +301,26 @@ export function CandidateListView({
                 variant="outline"
                 disabled={query.after === null || loading}
                 onClick={() => {
-                  onQueryChange({ ...query, after: null });
+                  onQueryChange(firstPage(query));
                 }}
               >
                 Về trang đầu
               </Button>
               <Button
                 variant="outline"
+                disabled={query.before.length === 0 || loading}
+                onClick={() => {
+                  onQueryChange(previousPage(query));
+                }}
+              >
+                Trang trước
+              </Button>
+              <Button
+                variant="outline"
                 disabled={!page.next_after || loading}
                 onClick={() => {
-                  onQueryChange({ ...query, after: page.next_after });
+                  if (page.next_after)
+                    onQueryChange(nextPage(query, page.next_after));
                 }}
               >
                 Trang tiếp

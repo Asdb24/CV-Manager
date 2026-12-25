@@ -6,6 +6,8 @@ export type Candidate = components["schemas"]["CandidateRecord"];
 export type CandidateCreate = components["schemas"]["CandidateCreate"];
 export type CandidateEdit = components["schemas"]["CandidateEdit"];
 export type CandidateGuard = components["schemas"]["CandidateGuard"];
+export type CandidateConsentRenew =
+  components["schemas"]["CandidateConsentRenew"];
 export type CandidateMetadata = components["schemas"]["CandidateMetadata"];
 export type CandidatePage = components["schemas"]["CandidatePage"];
 export type CandidateResult = components["schemas"]["CandidateResult"];
@@ -93,6 +95,12 @@ export interface CandidateClient {
   withdraw(
     id: string,
     body: CandidateGuard,
+    key: string,
+    signal: AbortSignal,
+  ): Promise<CandidateResult>;
+  renew(
+    id: string,
+    body: CandidateConsentRenew,
     key: string,
     signal: AbortSignal,
   ): Promise<CandidateResult>;

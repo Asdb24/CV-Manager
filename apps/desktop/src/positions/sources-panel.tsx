@@ -5,14 +5,12 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { formatTimestamp } from "../format";
+import { SOURCE_FIELDS } from "./jd-source";
 import type { SourceDraft } from "./workspace-store";
 
-const SOURCE_FIELDS = [
-  { key: "title", label: "Tên nguồn", rows: 2 },
-  { key: "content", label: "Nội dung nguồn", rows: 4 },
-  { key: "provenance", label: "Xuất xứ nguồn", rows: 2 },
-  { key: "license", label: "Giấy phép / quyền sử dụng", rows: 2 },
-] as const;
+/** The fold that holds the sources, and where the messages send staff to find it. */
+export const SOURCES_FOLD_LABEL = "Nâng cao: nguồn tham khảo";
+export const SOURCES_FOLD_PLACE = `mục “${SOURCES_FOLD_LABEL}” ở tab Tiêu chí`;
 
 export function SourcesDetails({
   sources,
@@ -75,7 +73,7 @@ export function SourcesDetails({
               </p>
               <details className="rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
                 <summary className="flex min-h-9 cursor-pointer items-center font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring">
-                  Thông tin phiên bản nguồn {source.version}
+                  Chi tiết kỹ thuật
                 </summary>
                 <div className="mt-2 grid gap-1 [overflow-wrap:anywhere]">
                   <p className="m-0">

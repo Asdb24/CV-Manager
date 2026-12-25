@@ -40,6 +40,7 @@ import {
 import { PasswordChangeScreen } from "./accounts/password-change-form";
 import { staffLabel } from "./accounts/view";
 import { parseCompareTarget, type CompareTarget } from "./compare/model";
+import { reviewHash } from "./applications/review-route";
 import { useBlindScoring } from "./applications/review/blind-pane";
 import "@cv/ui/reference/staff.css";
 import "./reference-live.css";
@@ -63,10 +64,11 @@ import {
 } from "./shell-preferences";
 import {
   CandidateSection,
-  RouteHeading,
+  PositionsSection,
   SecondaryRouteContent,
 } from "./shell-workspace-routes";
 import { ReportRepository } from "@cv/api-client/report";
+import { clearScreenMemory } from "./screen-memory";
 import { useQuickSearch } from "./use-quick-search";
 import { useShellAccess } from "./use-shell-access";
 import { UnsavedDraftProvider, useGuardedRoute } from "./unsaved-guard";
@@ -90,6 +92,7 @@ type Navigation = {
   companyId: string | null;
   candidateId: string | null;
   applicationId: string | null;
+  reviewRunId: string | null;
   /** `#compare/<positionId>/<a,b,c>`; a bare `#compare` lists applications to pick. */
   compare: CompareTarget;
   runId: string | null;
@@ -104,19 +107,26 @@ function parseRoute(hash: string): Navigation {
       : name === "connection"
         ? "settings"
         : "overview";
-  let id: string | null = null;
-  try {
-    id = encoded ? decodeURIComponent(encoded) : null;
-  } catch {
-    /* Invalid deep link stays on the list. */
-  }
+  const decodePart = (part: string | undefined): string | null => {
+    if (!part) return null;
+    try {
+      const value = decodeURIComponent(part);
+      return value === "" ? null : value;
+    } catch {
+      /* Invalid deep link stays on the list. */
+      return null;
+    }
+  };
+  const id = decodePart(encoded);
   const candidateId = named === "candidates" || named === "profile" ? id : null;
+  const applicationId = named === "review" ? id : null;
   return {
     // A selected candidate is the profile view, however the link spelled it.
     page: named === "candidates" && candidateId ? "profile" : named,
     companyId: named === "companies" || named === "positions" ? id : null,
     candidateId,
-    applicationId: named === "review" ? id : null,
+    applicationId,
+    reviewRunId: named === "review" && applicationId ? decodePart(rest) : null,
     compare:
       named === "compare"
         ? parseCompareTarget(encoded, rest)
@@ -215,6 +225,7 @@ function Shell() {
   const previousSession = useRef(sessionId);
   useEffect(() => {
     if (previousSession.current !== sessionId) {
+      clearScreenMemory();
       setPasswordChangedNotice("");
       setPasswordDialogOpen(false);
       setUnassessedCount(0);
@@ -278,6 +289,9 @@ function Shell() {
       focusHeading();
     });
   }
+  function openReview(applicationId: string, runId: string | null = null) {
+    go(reviewHash(applicationId, runId), focusHeading);
+  }
   function selectCandidate(id: string | null) {
     go(candidateHash(id));
   }
@@ -326,7 +340,7 @@ function Shell() {
         go(companyHash("companies", companyId), focusHeading);
       },
       openReview: (applicationId) => {
-        go(`review/${encodeURIComponent(applicationId)}`, focusHeading);
+        go(reviewHash(applicationId), focusHeading);
       },
     },
   });
@@ -536,25 +550,23 @@ function Shell() {
               access={access}
               selectedId={navigation.candidateId}
               onSelect={selectCandidate}
+              onOpenPositions={() => {
+                navigate("positions");
+              }}
             />
           )}
           {page === "positions" && (
-            <>
-              <RouteHeading
-                route={page}
-                description="Chọn công ty để đọc và quản lý vị trí, mô tả công việc và bộ tiêu chí."
-              />
-              <CompanyArea
-                access={access}
-                showIdentity={false}
-                presentation="positions"
-                positionRequest={positionRequest}
-                onPositionRequestTaken={clearPositionRequest}
-                selectedId={navigation.companyId}
-                onSelect={selectCompany}
-                onOpenPosition={openPosition}
-              />
-            </>
+            <PositionsSection
+              access={access}
+              activeShellAccess={activeShellAccess}
+              blocked={!!snapshot.message}
+              companyId={navigation.companyId}
+              positionRequest={positionRequest}
+              onPositionRequestTaken={clearPositionRequest}
+              onSelectCompany={selectCompany}
+              onOpenPosition={openPosition}
+              onAccessRecheck={recheckAccess}
+            />
           )}
           {page === "overview" &&
             (showFirstRunModels ? (
@@ -567,9 +579,14 @@ function Shell() {
             ) : (
               <OverviewDesk
                 session={access.session}
+                permissions={activeShellAccess.value?.permissions ?? []}
                 navigate={navigate}
                 openReview={(applicationId) => {
-                  go(`review/${encodeURIComponent(applicationId)}`);
+                  go(reviewHash(applicationId));
+                }}
+                openPosition={openPosition}
+                openCompany={(companyId) => {
+                  go(companyHash("positions", companyId), focusHeading);
                 }}
                 onSummaryLoaded={setUnassessedCount}
               />
@@ -602,12 +619,15 @@ function Shell() {
             snapshot={snapshot}
             activeShellAccess={activeShellAccess}
             applicationId={navigation.applicationId}
+            reviewRunId={navigation.reviewRunId}
             runId={navigation.runId}
             compare={navigation.compare}
             supportThreadId={navigation.supportThreadId}
             unreadAnnouncementsCount={unread.announcements}
             livePollTick={livePollTick}
             navigate={navigate}
+            openReview={openReview}
+            onOpenPosition={openPosition}
             onSelectSupportThread={selectSupportThread}
             onAccessRecheck={recheckAccess}
             onUnreadChanged={refreshNow}

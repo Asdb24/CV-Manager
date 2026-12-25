@@ -17,6 +17,8 @@ import {
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
+import { initialCutoffs } from "./rubric-policy";
+import { attachSourceToDefinition } from "./use-position-draft";
 import {
   RequestFailure,
   blankDefinition,
@@ -25,6 +27,7 @@ import {
   type Completion,
   type DraftSnapshot,
   type Pending,
+  type RubricCommandResult,
   type SourceDraft,
   type TransportResult,
 } from "./workspace-store";
@@ -59,8 +62,11 @@ export function usePositionCommandRunner({
   writeAllowedRef,
   restoredRef,
   onPositionSaved,
+  onJdSaved,
   onSourceSaved,
+  onAttachSource,
   onRubricSaved,
+  onFocusRubricChecks,
   onClearCommandUi,
   onSetReport,
   onSetConflict,
@@ -68,6 +74,7 @@ export function usePositionCommandRunner({
   onSetLoading,
   onSetMessage,
   onSetSuccess,
+  onSetRubricResult,
   onSetRestoredResult,
   onRefresh,
 }: {
@@ -84,8 +91,11 @@ export function usePositionCommandRunner({
   writeAllowedRef: RefObject<boolean>;
   restoredRef: RefObject<DraftSnapshot | undefined>;
   onPositionSaved: (position: Position | null) => void;
+  onJdSaved?: (() => void) | undefined;
   onSourceSaved: (sourceBase: string, sourceDraft: SourceDraft) => void;
+  onAttachSource?: ((sourceId: string) => void) | undefined;
   onRubricSaved: (rubric: Rubric) => void;
+  onFocusRubricChecks?: (() => void) | undefined;
   onClearCommandUi: () => void;
   onSetReport: (quality: Quality | null) => void;
   onSetConflict: (isConflict: boolean) => void;
@@ -93,6 +103,8 @@ export function usePositionCommandRunner({
   onSetLoading: (loading: boolean) => void;
   onSetMessage: (message: string) => void;
   onSetSuccess: (message: string) => void;
+  onSetRubricResult?:
+    ((result: RubricCommandResult | null) => void) | undefined;
   onSetRestoredResult: (
     result: { id: string; summary: PositionRestoreCommand["restore"] } | null,
   ) => void;
@@ -134,7 +146,7 @@ export function usePositionCommandRunner({
         const patch = {
           position: savedPosition,
           conflict: false,
-          ...(saved.source
+          ...(saved.source && !command.attachSource
             ? {
                 sourceBase: saved.source.id,
                 sourceDraft: {
@@ -145,14 +157,24 @@ export function usePositionCommandRunner({
                 },
               }
             : {}),
+          ...(saved.source && command.attachSource && snapshot
+            ? {
+                definition: attachSourceToDefinition(
+                  snapshot.definition,
+                  saved.source.id,
+                ),
+              }
+            : {}),
           ...(saved.rubric
             ? saved.rubric.status === "approved"
               ? {
                   rubricEditor: false,
                   aiDraft: null,
+                  reused: null,
                   definition: blankDefinition(),
                   definitionBase: null,
                   definitionStart: null,
+                  cutoffs: null,
                   copiedFromJd: null,
                   report: null,
                   reviewed: [],
@@ -162,6 +184,7 @@ export function usePositionCommandRunner({
                   definition: structuredClone(saved.rubric.definition),
                   definitionBase: saved.rubric.id,
                   definitionStart: structuredClone(saved.rubric.definition),
+                  cutoffs: initialCutoffs(saved.rubric.definition.policy),
                   report: saved.rubric.quality,
                   reviewed: [],
                 }
@@ -171,11 +194,19 @@ export function usePositionCommandRunner({
           store.set(scopeKey, { ...snapshot, ...patch });
         }
         onPositionSaved(patch.position);
-        if (patch.sourceBase !== undefined && patch.sourceDraft) {
+        if (saved.jd) {
+          onJdSaved?.();
+        }
+        if (saved.source && command.attachSource) {
+          onAttachSource?.(saved.source.id);
+        } else if (patch.sourceBase !== undefined && patch.sourceDraft) {
           onSourceSaved(patch.sourceBase, patch.sourceDraft);
         }
         if (saved.rubric) {
           onRubricSaved(saved.rubric);
+          if (saved.rubric.status === "draft") {
+            onFocusRubricChecks?.();
+          }
         }
         onClearCommandUi();
         setUncertain(false);
@@ -185,7 +216,11 @@ export function usePositionCommandRunner({
             ? { id: saved.position.id, summary: saved.restore }
             : null,
         );
-        onSetSuccess(commandSuccessText(saved));
+        const successText = commandSuccessText(saved);
+        onSetSuccess(successText);
+        onSetRubricResult?.(
+          saved.rubric ? { kind: "success", text: successText } : null,
+        );
         onRefresh();
       } else {
         const error = outcome.error;
@@ -193,13 +228,19 @@ export function usePositionCommandRunner({
           !(error instanceof RequestFailure) || outcomeUnknown(error.status);
         if (!unknown) map.delete(scopeKey);
         setUncertain(unknown);
-        onSetMessage(
+        const errorText =
           error instanceof RequestFailure
             ? error.message
-            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.",
+            : "Chưa xác nhận đã lưu. Chọn “Kiểm tra lại thao tác” trước khi sửa tiếp.";
+        onSetMessage(errorText);
+        onSetRubricResult?.(
+          command.kind === "rubric" ? { kind: "error", text: errorText } : null,
         );
         if (error instanceof RequestFailure) {
-          if (error.quality != null) onSetReport(error.quality);
+          if (error.quality != null) {
+            onSetReport(error.quality);
+            onFocusRubricChecks?.();
+          }
           onSetConflict(error.status === 409);
           if (command.kind === "restore" && error.status === 409) {
             onRestoreConflict();
@@ -213,6 +254,8 @@ export function usePositionCommandRunner({
       currentSelectedRef,
       map,
       onClearCommandUi,
+      onFocusRubricChecks,
+      onJdSaved,
       onPositionSaved,
       onRefresh,
       onRestoreConflict,
@@ -222,7 +265,9 @@ export function usePositionCommandRunner({
       onSetMessage,
       onSetReport,
       onSetRestoredResult,
+      onSetRubricResult,
       onSetSuccess,
+      onAttachSource,
       onSourceSaved,
       restoredRef,
       scopeKey,
@@ -247,6 +292,10 @@ export function usePositionCommandRunner({
   async function send(
     execute?: (key: string) => Promise<TransportResult>,
     kind: Pending["kind"] = "write",
+    options?: {
+      attachSource?: boolean | undefined;
+      key?: string | undefined;
+    },
   ) {
     if (!canWrite) return;
     if (conflict && execute) {
@@ -277,7 +326,7 @@ export function usePositionCommandRunner({
     }
     if (!command) {
       if (!execute) return;
-      const key = crypto.randomUUID();
+      const key = options?.key ?? crypto.randomUUID();
       command = {
         authority,
         key,
@@ -287,6 +336,7 @@ export function usePositionCommandRunner({
         completion: null,
         active: false,
         kind,
+        ...(options?.attachSource ? { attachSource: true } : {}),
       };
       map.set(scopeKey, command);
     }
@@ -295,6 +345,7 @@ export function usePositionCommandRunner({
     setBusy(true);
     onSetMessage("");
     onSetSuccess("");
+    onSetRubricResult?.(null);
     onSetRestoredResult(null);
     onSetConflict(false);
     const pending = command;

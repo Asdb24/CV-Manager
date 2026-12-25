@@ -156,8 +156,9 @@ test("lists two positions, clicking the second calls onOpenPosition('comp-1', 'p
     assert.ok(text.includes("Vị trí tuyển dụng"));
     assert.ok(text.includes("Mở màn Vị trí"));
     assert.ok(text.includes("Kỹ sư Backend"));
-    assert.ok(text.includes("Sẵn sàng nhận CV"));
+    assert.ok(text.includes("Nhận được CV"));
     assert.ok(text.includes("Chuyên viên Kiểm thử"));
+    assert.ok(text.includes("Chưa nhận được CV"));
     const expectedReason = positionReadinessReason(pos2.readiness);
     assert.ok(expectedReason);
     assert.ok(text.includes(expectedReason));
@@ -397,8 +398,10 @@ test("empty list and archived company stay read-only and show archived badge", a
     },
   });
   try {
-    await view.waitFor(() =>
+    await view.waitFor(() => view.text().includes("Chưa có vị trí nào."));
+    assert.equal(
       view.text().includes("Chưa có vị trí nào. Tạo vị trí ở màn Vị trí."),
+      false,
     );
 
     view.rerender({
@@ -413,6 +416,8 @@ test("empty list and archived company stay read-only and show archived badge", a
     await view.waitFor(() => view.text().includes("Vị trí đã đóng"));
     assert.equal(requests.at(-1)?.query?.include_archived, true);
     assert.ok(view.text().includes("Đã lưu trữ"));
+    assert.equal(view.text().includes("Nhận được CV"), false);
+    assert.equal(view.text().includes("Chưa nhận được CV"), false);
     assert.equal(view.findAll((node) => node.type === "input").length, 0);
     assert.equal(view.findAll((node) => node.type === "textarea").length, 0);
     assert.equal(
@@ -428,6 +433,304 @@ test("empty list and archived company stay read-only and show archived badge", a
     assert.ok(archivedBtn);
     archivedBtn.props.onClick();
     assert.deepEqual(opened, [["comp-arch", "pos-arch"]]);
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("N2: CompanyPositions renders primary 'Tạo vị trí' only with position.write on active companies and opens compact company dialog", async () => {
+  const { session, access } = makeSessionAndAccess([
+    "company.read",
+    "position.read",
+    "position.write",
+  ]);
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "comp-1",
+                name: "Công ty Mẫu Alpha",
+                office_location: "Hà Nội",
+                archived_at: null,
+                revision: 1,
+              },
+            ],
+            next_after: null,
+            constraints: {
+              name_characters: 200,
+              location_characters: 200,
+              page_size: 20,
+              max_page_size: 100,
+            },
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: { items: [], next_after: null, constraints: CONSTRAINTS },
+      };
+    },
+  });
+
+  const view = mount(CompanyPositions, {
+    session,
+    access,
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    archived: false,
+    onOpenPosition: () => {},
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chưa có vị trí nào."));
+    const createBtn = view.find(
+      (node) => node.type === "button" && node.text() === "Tạo vị trí",
+    );
+    assert.ok(createBtn, "must render primary 'Tạo vị trí' button");
+    assert.equal(createBtn.props["data-variant"], "default");
+
+    createBtn.props.onClick();
+    await view.flush();
+    const dialog = view.find((node) => node.props?.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(view.text().includes("Công ty: Công ty Mẫu Alpha"));
+    const changeBtn = view.find(
+      (node) => node.type === "button" && node.text() === "Đổi",
+    );
+    assert.ok(changeBtn);
+
+    // Clicking 'Đổi' expands the merged search-and-pick combobox.
+    changeBtn.props.onClick();
+    await view.waitFor(
+      () => view.find((node) => node.props?.role === "combobox") !== null,
+    );
+    assert.ok(view.find((node) => node.props?.role === "combobox"));
+
+    view
+      .find((node) => node.type === "button" && node.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+
+    // Archived company hides 'Tạo vị trí'.
+    view.rerender({
+      session,
+      access,
+      companyId: "comp-1",
+      companyName: "Công ty Mẫu Alpha",
+      archived: true,
+      onOpenPosition: () => {},
+    });
+    await view.flush();
+    assert.equal(
+      view.find(
+        (node) => node.type === "button" && node.text() === "Tạo vị trí",
+      ),
+      null,
+    );
+
+    // Without position.write hides 'Tạo vị trí'.
+    view.rerender({
+      session,
+      access: { ...access, permissions: ["company.read", "position.read"] },
+      companyId: "comp-1",
+      companyName: "Công ty Mẫu Alpha",
+      archived: false,
+      onOpenPosition: () => {},
+    });
+    await view.flush();
+    assert.equal(
+      view.find(
+        (node) => node.type === "button" && node.text() === "Tạo vị trí",
+      ),
+      null,
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("CompanyPositions passes constraints to QuickCreateLauncher, refreshes after partial close, and opens created position without forcing tab", async () => {
+  const { session, access } = makeSessionAndAccess([
+    "company.read",
+    "position.read",
+    "position.write",
+  ]);
+  let listGets = 0;
+  let postCount = 0;
+  let failJd = true;
+  const createdPositions = [];
+  const opened = [];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "comp-1",
+                name: "Công ty Mẫu Alpha",
+                office_location: "Hà Nội",
+                archived_at: null,
+                revision: 1,
+              },
+            ],
+            next_after: null,
+            constraints: {
+              name_characters: 200,
+              location_characters: 200,
+              page_size: 20,
+              max_page_size: 100,
+            },
+          },
+        };
+      }
+      listGets += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [...createdPositions],
+          next_after: null,
+          constraints: CONSTRAINTS,
+        },
+      };
+    },
+    POST: async (apiPath, options) => {
+      postCount += 1;
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        const pos = makePosition("pos-partial", "comp-1", options.body.title, {
+          current_jd_id: null,
+          readiness: {
+            authored_requirements: "absent",
+            rubric_id: null,
+            recommendation_policy_id: null,
+            rating_contract: "ordinal-1-5-unknown-v1",
+            rubric_binding: "unbound",
+            ai_execution: "unavailable",
+            total_out_of_5: null,
+          },
+        });
+        createdPositions.push(pos);
+        return {
+          response: { ok: true, status: 201 },
+          data: { position: pos },
+        };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        if (failJd) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { message: "Tạm thời không lưu được JD." },
+          };
+        }
+        return {
+          response: { ok: true, status: 201 },
+          data: {
+            jd: { id: "jd-new", version: 1, source: options.body.source },
+            position: { revision: 2 },
+          },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 201 },
+          data: { source: { id: "src-new" }, position_revision: 3 },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(CompanyPositions, {
+    session,
+    access,
+    companyId: "comp-1",
+    companyName: "Công ty Mẫu Alpha",
+    archived: false,
+    onOpenPosition: (...args) => {
+      opened.push(args);
+    },
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Chưa có vị trí nào."));
+    assert.equal(listGets, 1);
+
+    const openDialog = () =>
+      view
+        .find((node) => node.type === "button" && node.text() === "Tạo vị trí")
+        .props.onClick();
+    openDialog();
+    await view.flush();
+
+    // Lỗi 10: over-length title is stopped client-side using activePage.constraints with zero POSTs.
+    const titleInput = view.find(
+      (node) =>
+        node.type === "input" &&
+        node.props["aria-label"] === "Tên vị trí tuyển dụng",
+    );
+    assert.ok(titleInput);
+    titleInput.props.onChange({
+      target: { value: "A".repeat(CONSTRAINTS.title_characters + 1) },
+    });
+    await view.flush();
+    const form = view.find((node) => node.type === "form");
+    form.props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(`tối đa ${String(CONSTRAINTS.title_characters)} ký tự`),
+    );
+    assert.equal(postCount, 0);
+
+    // Lỗi 9: partial creation (step 2 succeeds, step 3 fails) -> close & keep progress refreshes list.
+    titleInput.props.onChange({ target: { value: "Kỹ sư Tạo Dở" } });
+    const jdInput = view.find(
+      (node) =>
+        node.type === "textarea" &&
+        node.props["aria-label"] === "Nội dung mô tả công việc (JD)",
+    );
+    jdInput.props.onChange({ target: { value: "Yêu cầu Node.js" } });
+    await view.flush();
+    form.props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      view.text().includes("Tạm thời không lưu được JD."),
+    );
+    assert.equal(postCount, 2);
+
+    view
+      .find((node) => node.type === "button" && node.text() === "Đóng")
+      .props.onClick();
+    await view.flush();
+    view
+      .find(
+        (node) =>
+          node.type === "button" &&
+          node.text() === "Vẫn đóng và giữ tiến trình",
+      )
+      .props.onClick();
+    await view.waitFor(
+      () => listGets === 2 && view.text().includes("Kỹ sư Tạo Dở"),
+    );
+
+    // Lỗi 12: resume and finish -> onOpenPosition receives only (companyId, positionId), no tab.
+    failJd = false;
+    view
+      .find(
+        (node) =>
+          node.type === "button" && node.text() === "Tiếp tục tạo vị trí",
+      )
+      .props.onClick();
+    await view.flush();
+    const resumeForm = view.find((node) => node.type === "form");
+    resumeForm.props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() => opened.length === 1);
+    assert.deepEqual(opened, [["comp-1", "pos-partial"]]);
   } finally {
     view.unmount();
     session.clear();

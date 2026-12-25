@@ -180,6 +180,7 @@ switch (task) {
     run(process.execPath, ["tests/shortlist-model.mjs"]);
     run(process.execPath, ["tests/ui-review-screens.mjs"]);
     run(process.execPath, ["tests/ui-rubric-health.mjs"]);
+    run(process.execPath, ["tests/ui-rubric-reuse.mjs"]);
     run(process.execPath, ["tests/first-run-setup.mjs"]);
     run(process.execPath, ["tests/models-view.mjs"]);
     run(process.execPath, ["tests/first-run-models.mjs"]);
@@ -193,9 +194,11 @@ switch (task) {
     run(process.execPath, ["tests/staff-accounts-view.mjs"]);
     run(process.execPath, ["tests/password-change-view.mjs"]);
     run(process.execPath, ["tests/ui-people-screens.mjs"]);
+    run(process.execPath, ["tests/ui-lists.mjs"]);
     run(process.execPath, ["tests/ui-settings-screens.mjs"]);
     run(process.execPath, ["tests/ui-positions-screens.mjs"]);
     run(process.execPath, ["tests/ui-screening-screens.mjs"]);
+    run(process.execPath, ["tests/ui-all-positions-intake.mjs"]);
     run(process.execPath, ["tests/ui-rubric-rules.mjs"]);
     run(process.execPath, ["tests/ui-company-positions.mjs"]);
     run(process.execPath, ["tests/ui-input-limits.mjs"]);

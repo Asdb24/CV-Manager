@@ -43,7 +43,7 @@ export const FACT_VALUE_MAX_CHARS = 2000;
 
 export const FACT_KIND: Record<FactKind, string> = {
   skill: "Kỹ năng",
-  quantity: "Số lượng",
+  quantity: "Thời lượng, con số",
   work_period: "Thời gian làm việc",
   education: "Học vấn",
   job_text: "Mô tả công việc",
@@ -54,7 +54,7 @@ function isFactKind(kind: string): kind is FactKind {
 }
 
 export function kindLabel(kind: string | null): string {
-  if (!kind) return "Dữ kiện";
+  if (!kind) return "Thông tin";
   return isFactKind(kind) ? FACT_KIND[kind] : kind;
 }
 
@@ -85,18 +85,22 @@ export function citingFacts(context: AssessmentContext): boolean {
   return context.facts.length > 0 || context.reviewable_facts > 0;
 }
 
-/** The notice before scoring, numbered as the "Dữ kiện" tab lists the CV shown. The
- * context's `reviewable_facts` also counts older readings and other CV versions, so it
+/** The notice before scoring, numbered as the "Thông tin trong CV" tab lists the CV shown.
+ * The context's `reviewable_facts` also counts older readings and other CV versions, so it
  * is never shown as a number; without the shown CV's count there is no number. */
 export function unreviewedText(shownFacts: number | null): string {
   return shownFacts !== null && shownFacts > 0
-    ? `CV có ${String(shownFacts)} dữ kiện chưa được duyệt.`
-    : "CV có dữ kiện chưa được duyệt.";
+    ? `CV có ${String(shownFacts)} thông tin chưa xem.`
+    : "CV có thông tin chưa xem.";
 }
 
 /** A text without its case, as Python's `casefold` leaves it: a PDF's "ﬂ" is "fl", "ß" is "ss". */
 function caseless(text: string): string {
   return text.toUpperCase().toLowerCase();
+}
+
+function normalized(text: string): string {
+  return caseless(text.normalize("NFC")).trim().replace(/\s+/gu, " ");
 }
 
 /** What a fact says, whichever upload or line it was read from; mirrors the server's
@@ -106,9 +110,7 @@ function statement(fact: Fact): string {
   return JSON.stringify([
     fact.kind,
     fact.alias,
-    text === null
-      ? fact.review_id
-      : caseless(text.normalize("NFC")).trim().replace(/\s+/gu, " "),
+    text === null ? fact.review_id : normalized(text),
   ]);
 }
 
@@ -154,11 +156,13 @@ export function capText(
   const cap = levelCap(context, cited);
   if (cap >= LEVELS.length) return null;
   if (!hasExperience(context, cited))
-    return `Tối đa mức ${String(cap)}: căn cứ mới chỉ là kỹ năng hoặc học vấn, chưa có dữ kiện kinh nghiệm.`;
+    return `Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức ${String(cap)}. Thêm bằng chứng về kinh nghiệm làm việc.`;
   const distinct = distinctFacts(context, cited);
   const repeated =
-    distinct < cited.length ? " (dữ kiện trùng nội dung chỉ tính một lần)" : "";
-  return `Tối đa mức ${String(cap)} với ${String(distinct)} dữ kiện${repeated}. Chọn thêm dữ kiện khác để mở mức cao hơn.`;
+    distinct < cited.length
+      ? " (Bằng chứng trùng nội dung chỉ tính một lần.)"
+      : "";
+  return `Mới có ${String(distinct)} bằng chứng khác nhau nên chỉ chọn được tới mức ${String(cap)}. Thêm bằng chứng khác để chọn mức cao hơn.${repeated}`;
 }
 
 /** The entry rests on a basis: a cited fact, or the attestation when there is none to cite. */
@@ -171,6 +175,8 @@ export function draftFrom(context: AssessmentContext): Draft {
   const latest = context.history[0];
   const usable = new Set(context.facts.map((f) => f.review_id));
   const citing = citingFacts(context);
+  const attested =
+    !citing && latest?.ratings.some((r) => r.evidence_confirmed) === true;
   return Object.fromEntries(
     context.criteria.map((criterion) => {
       const rated = latest?.ratings.find(
@@ -180,7 +186,7 @@ export function draftFrom(context: AssessmentContext): Draft {
       const facts = (rated?.evidence ?? [])
         .map((f) => f.review_id)
         .filter((id) => usable.has(id));
-      const evidence = rated ? rated.evidence_confirmed : false;
+      const evidence = citing ? (rated?.evidence_confirmed ?? false) : attested;
       const based = citing ? facts.length > 0 : evidence;
       return [
         criterion.key,
@@ -253,6 +259,76 @@ export function withEvidence(entry: DraftEntry, evidence: boolean): DraftEntry {
   return { ...entry, evidence, level: evidence ? entry.level : null };
 }
 
+/** Whether the whole-CV attestation is checked (used when there are no facts to cite). */
+export function isAttested(draft: Draft): boolean {
+  return Object.values(draft).some((entry) => entry.evidence);
+}
+
+/** Applies the whole-CV attestation to every criterion of the rubric. */
+export function withAllEvidence(
+  context: AssessmentContext,
+  draft: Draft,
+  evidence: boolean,
+): Draft {
+  return Object.fromEntries(
+    context.criteria.map((criterion) => [
+      criterion.key,
+      withEvidence(draft[criterion.key] ?? EMPTY_ENTRY, evidence),
+    ]),
+  );
+}
+
+function quoteMatchesFact(quoteText: string, factQuote: string): boolean {
+  const a = normalized(quoteText);
+  const b = normalized(factQuote);
+  if (!a || !b) return false;
+  const needle = a.length <= b.length ? a : b;
+  const haystack = a.length <= b.length ? b : a;
+  if (needle.length > 5) return haystack.includes(needle);
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const lead = /^[\p{L}\p{N}\p{M}]/u.test(needle)
+    ? "(?<![\\p{L}\\p{N}\\p{M}])"
+    : "";
+  const trail = /[\p{L}\p{N}\p{M}]$/u.test(needle)
+    ? "(?![\\p{L}\\p{N}\\p{M}+#])"
+    : "(?![\\p{L}\\p{N}\\p{M}])";
+  return new RegExp(`${lead}${escaped}${trail}`, "u").test(haystack);
+}
+
+/**
+ * Usable fact review ids suggested by an AI criterion proposal: stored ids first, or
+ * facts on the same CV upload and page whose original quote matches an AI quote.
+ */
+export function suggestedFacts(
+  context: AssessmentContext,
+  item: Pick<AiCriterionProposal, "suggested_review_ids"> & {
+    quotes?: AiCriterionProposal["quotes"] | undefined;
+  },
+  documentId?: string | null,
+): string[] {
+  const usable = new Set(context.facts.map((fact) => fact.review_id));
+  const stored = item.suggested_review_ids.filter((id) => usable.has(id));
+  if (stored.length > 0) return Array.from(new Set(stored));
+  if (!documentId) return [];
+  const quotes = item.quotes ?? [];
+  if (quotes.length === 0) return [];
+  const matched = context.facts.filter((fact) => {
+    if (
+      fact.document_id !== documentId ||
+      fact.page === null ||
+      fact.quote === null
+    )
+      return false;
+    const factPage = fact.page;
+    const factQuote = fact.quote;
+    return quotes.some(
+      (quote) =>
+        quote.page === factPage && quoteMatchesFact(quote.text, factQuote),
+    );
+  });
+  return Array.from(new Set(matched.map((fact) => fact.review_id)));
+}
+
 /**
  * Applies AI suggestions to the draft. A level needs a basis: suggested facts that are still
  * usable are cited, the level is lowered to the cap, and a hint says why when it was.
@@ -262,23 +338,32 @@ export function applyProposal(
   draft: Draft,
   hints: Record<string, string>,
   items: AiCriterionProposal[],
+  documentId?: string | null,
 ): { draft: Draft; hints: Record<string, string> } {
-  const usable = new Set(context.facts.map((fact) => fact.review_id));
   const citing = citingFacts(context);
-  const nextDraft: Draft = { ...draft };
   const nextHints = new Map(Object.entries(hints));
-  for (const item of items) {
-    const key = item.criterion_key;
-    const current = nextDraft[key] ?? EMPTY_ENTRY;
-    nextHints.delete(key);
-    if (!citing) {
+  if (!citing) {
+    const attest = items.some((item) => item.level !== null);
+    const nextDraft: Draft = attest
+      ? withAllEvidence(context, draft, true)
+      : { ...draft };
+    for (const item of items) {
+      const key = item.criterion_key;
+      const current = nextDraft[key] ?? EMPTY_ENTRY;
+      nextHints.delete(key);
       nextDraft[key] =
         item.level === null
           ? { ...current, level: null }
           : { ...current, evidence: true, level: item.level };
-      continue;
     }
-    const suggested = item.suggested_review_ids.filter((id) => usable.has(id));
+    return { draft: nextDraft, hints: Object.fromEntries(nextHints) };
+  }
+  const nextDraft: Draft = { ...draft };
+  for (const item of items) {
+    const key = item.criterion_key;
+    const current = nextDraft[key] ?? EMPTY_ENTRY;
+    nextHints.delete(key);
+    const suggested = suggestedFacts(context, item, documentId);
     const merged =
       suggested.length > 0
         ? Array.from(new Set([...current.facts, ...suggested]))
@@ -293,13 +378,13 @@ export function applyProposal(
       if (capped < item.level)
         nextHints.set(
           key,
-          `AI đề xuất mức ${String(item.level)}/5 nhưng căn cứ hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Chọn thêm dữ kiện kinh nghiệm để dùng mức này.`,
+          `AI đề xuất mức ${String(item.level)}/5 nhưng bằng chứng hiện tại chỉ cho phép tối đa mức ${String(allowed)}. Thêm bằng chứng về kinh nghiệm làm việc để dùng mức này.`,
         );
     } else {
       nextDraft[key] = { ...current, facts, level: null };
       nextHints.set(
         key,
-        `AI đề xuất mức ${String(item.level)}/5. Chọn ít nhất một dữ kiện làm căn cứ để áp dụng mức này.`,
+        `AI đề xuất mức ${String(item.level)}/5. Chọn ít nhất một bằng chứng trong CV để dùng mức này.`,
       );
     }
   }

@@ -21,6 +21,10 @@ export function CandidateDuplicateReview({
   const section = useRef<HTMLElement>(null);
   const measuredHeight = useRef(0);
   useLayoutEffect(() => {
+    if (duplicates && duplicates.items.length === 0) {
+      measuredHeight.current = 0;
+      return;
+    }
     const element = section.current;
     if (!element || !duplicates) return;
     const measure = () => {
@@ -33,6 +37,9 @@ export function CandidateDuplicateReview({
       observer.disconnect();
     };
   }, [duplicates]);
+
+  if (duplicates !== null && duplicates.items.length === 0) return null;
+
   return (
     <Card>
       <section
@@ -46,7 +53,7 @@ export function CandidateDuplicateReview({
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle>Liên hệ có thể trùng</CardTitle>
-            {duplicates && duplicates.items.length > 0 && (
+            {duplicates && (
               <Badge variant="warning">
                 <IconAlertTriangle aria-hidden="true" />
                 {duplicates.items.length} hồ sơ cần rà soát
@@ -63,7 +70,7 @@ export function CandidateDuplicateReview({
             <p className="m-0 text-sm text-muted-foreground">
               Gợi ý đang chờ xác nhận quyền và dữ liệu hiện tại.
             </p>
-          ) : duplicates.items.length ? (
+          ) : (
             <ul className="candidate-history m-0 list-none space-y-2.5 p-0 [overflow-wrap:anywhere]">
               {duplicates.items.map((item) => (
                 <li
@@ -96,10 +103,6 @@ export function CandidateDuplicateReview({
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="m-0 text-sm text-muted-foreground">
-              Không có gợi ý trùng trong phạm vi được phép.
-            </p>
           )}
         </CardContent>
       </section>

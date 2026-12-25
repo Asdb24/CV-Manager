@@ -16,6 +16,12 @@ import {
   TableRow,
 } from "@cv/ui/components/ui/table";
 import type { CompanyOwner, CompanyPage } from "@cv/api-client/company";
+import {
+  firstPage,
+  nextPage,
+  previousPage,
+  type CursorPage,
+} from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
 import { pageState } from "../selection/selection";
 import {
@@ -26,10 +32,9 @@ import {
 import type { ListSelection } from "../selection/use-selection";
 import { companyTarget } from "./delete-model";
 
-export type CompanyListQuery = {
+export type CompanyListQuery = CursorPage & {
   q: string;
   archived: boolean;
-  after: string | null;
   serial: number;
 };
 
@@ -39,7 +44,8 @@ export function CompanyListView({
   query,
   onSearchSubmit,
   onToggleArchived,
-  onPageChange,
+  onQueryChange,
+  loading = false,
   page,
   owners,
   canWrite,
@@ -51,7 +57,8 @@ export function CompanyListView({
   query: CompanyListQuery;
   onSearchSubmit: () => void;
   onToggleArchived: (archived: boolean) => void;
-  onPageChange: (after: string | null) => void;
+  onQueryChange: (next: CompanyListQuery) => void;
+  loading?: boolean | undefined;
   page: CompanyPage | null;
   owners: CompanyOwner[];
   canWrite: boolean;
@@ -259,18 +266,28 @@ export function CompanyListView({
             </span>
             <Button
               variant="outline"
-              disabled={!query.after}
+              disabled={query.after === null || loading}
               onClick={() => {
-                onPageChange(null);
+                onQueryChange(firstPage(query));
               }}
             >
               Về trang đầu
             </Button>
             <Button
               variant="outline"
-              disabled={!page.next_after}
+              disabled={query.before.length === 0 || loading}
               onClick={() => {
-                onPageChange(page.next_after);
+                onQueryChange(previousPage(query));
+              }}
+            >
+              Trang trước
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!page.next_after || loading}
+              onClick={() => {
+                if (page.next_after)
+                  onQueryChange(nextPage(query, page.next_after));
               }}
             >
               Trang tiếp

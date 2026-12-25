@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Application } from "@cv/api-client/application";
+import {
+  applicationRecord,
+  type Application,
+} from "@cv/api-client/application";
 import {
   AssessmentRepository,
   type AiProposalSource,
 } from "@cv/api-client/assessment";
-import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
+import {
+  readStaffAccess,
+  staffAccessMatches,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
+import { checkedCandidate } from "../candidate-adapter";
 import type { Candidate } from "../candidates/client";
+import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import {
   listPdfs,
   PdfRequestError,
@@ -15,12 +24,15 @@ import {
   type PdfRecord,
   type PdfTarget,
 } from "../documents/client";
+import { usePdfFacts } from "../documents/facts";
 import {
   CvAiSource,
   CvPageTarget,
   type CvPageRequest,
 } from "../documents/page-target";
 import { PdfPane } from "../documents/viewer";
+import { rememberScreen } from "../screen-memory";
+import { reviewHash } from "./review-route";
 import { AssessmentPanel } from "./review/assessment-panel";
 import {
   BlindNameProvider,
@@ -29,10 +41,10 @@ import {
 } from "./review/blind-pane";
 import { FactsTab } from "./review/facts-tab";
 import { IntegrityTab, useIntegrityReport } from "./review/integrity-tab";
+import { NextApplicationLine } from "./review/next-application-view";
 import { MISSING_UPLOAD } from "./review/quote-pdf";
 import { ReviewHeader } from "./review/review-header";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
-import { useShownFacts } from "./review/use-shown-facts";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
 type Documents =
@@ -40,14 +52,12 @@ type Documents =
   | { state: "failed"; message: string };
 
 type Loaded = {
-  application: Pick<
-    Application,
-    "id" | "position_title" | "company_name" | "stage_label"
-  >;
-  candidate: Pick<Candidate, "id" | "display_name">;
+  application: Application;
+  candidate: Candidate;
+  access: StaffAccess;
   target: PdfTarget;
   documents: Documents;
-  /** Permissions allow scoring and reviewing facts; combined with `blocked` at render. */
+  /** Permissions allow scoring and reviewing CV items; combined with `blocked` at render. */
   canWriteBase: boolean;
 };
 
@@ -83,10 +93,15 @@ const CONNECTION =
 export function ReviewScreen({
   session,
   applicationId,
+  runId = null,
+  openReview,
   blocked,
 }: {
   session: MemorySessionState;
   applicationId: string;
+  runId?: string | null | undefined;
+  openReview?:
+    ((applicationId: string, runId: string | null) => void) | undefined;
   blocked: boolean;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -104,6 +119,10 @@ export function ReviewScreen({
   useEffect(() => {
     setBlindDocumentId(null);
   }, [applicationId, blindOn]);
+  useEffect(() => {
+    if (!runId) return;
+    rememberScreen(session, `screening.return:${runId}`, applicationId);
+  }, [session, runId, applicationId]);
   const timeline = useCvTimeline(session, applicationId, factsVersion);
   const currentLoaded =
     loaded && loaded.application.id === applicationId ? loaded : null;
@@ -120,12 +139,38 @@ export function ReviewScreen({
   const activeDocumentId = blindOn
     ? (blindDocumentId ?? newest?.id ?? null)
     : (pdfRecord?.id ?? null);
-  const shownFacts = useShownFacts(
+  const shownRecord = activeDocumentId
+    ? records?.find((item) => item.id === activeDocumentId)
+    : undefined;
+  const viewingNewest =
+    !newest || !activeDocumentId || activeDocumentId === newest.id;
+  const shownVersion = shownRecord?.version_number ?? null;
+  const factsChanged = useCallback(() => {
+    setFactsVersion((version) => version + 1);
+  }, []);
+  const factsState = usePdfFacts({
     session,
-    currentLoaded?.target ?? null,
-    activeDocumentId,
-    factsVersion,
-  );
+    target: currentLoaded?.target ?? null,
+    documentId: activeDocumentId,
+    onChanged: factsChanged,
+  });
+  const showNewestCv = useCallback(() => {
+    if (!newest) return;
+    setPaneNotice(null);
+    setReturnTo(null);
+    setBlindDocumentId(null);
+    setShown({ id: newest.id, page: 1, quote: null, seq: 0 });
+  }, [newest]);
+  const handleMoved = useCallback((updated: Application) => {
+    setLoaded((previous) =>
+      previous && previous.application.id === updated.id
+        ? { ...previous, application: updated }
+        : previous,
+    );
+  }, []);
+  const handleAccessLost = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
@@ -168,7 +213,7 @@ export function ReviewScreen({
           });
           return;
         }
-        const application = applicationResult.data;
+        const application = applicationRecord(applicationResult.data);
         candidateId = application.candidate_id;
         const candidateResult = await client.GET(
           "/staff/v1/candidates/{candidate_id}",
@@ -199,7 +244,9 @@ export function ReviewScreen({
             applicationId,
             message: candidate.archived_at
               ? "Ứng viên đã được lưu trữ. Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
-              : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
+              : candidate.consent_status === "expired"
+                ? CONSENT_EXPIRED_NOTICE
+                : "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực. Xem trạng thái đồng ý trong hồ sơ ứng viên.",
             candidateId,
             retry: false,
           });
@@ -256,7 +303,8 @@ export function ReviewScreen({
         const first = fromSource ?? records[0];
         setLoaded({
           application,
-          candidate,
+          candidate: checkedCandidate(candidate),
+          access,
           target,
           documents,
           canWriteBase,
@@ -330,12 +378,7 @@ export function ReviewScreen({
   const reportSource = useCallback((next: AiProposalSource) => {
     setSource((previous) => (sameSource(previous, next) ? previous : next));
   }, []);
-  const factsChanged = useCallback(() => {
-    setFactsVersion((version) => version + 1);
-  }, []);
 
-  const candidateId =
-    currentLoaded?.candidate.id ?? currentFailure?.candidateId ?? null;
   const loadedAppId = currentLoaded?.application.id ?? null;
   const integrityReport =
     integrity.state.kind === "ready" &&
@@ -358,7 +401,7 @@ export function ReviewScreen({
           role="alert"
         >
           <h2 className="m-0 text-[1.0625rem] font-bold text-foreground">
-            Chưa mở được màn hình đánh giá
+            Chưa mở được màn hình chấm điểm
           </h2>
           <p className="m-0 text-muted-foreground">{currentFailure.message}</p>
           <div className="flex flex-wrap gap-2">
@@ -374,9 +417,25 @@ export function ReviewScreen({
                 Thử lại
               </Button>
             )}
-            {!currentFailure.candidateId && (
+            {currentFailure.candidateId ? (
               <Button variant="outline" asChild>
-                <a href="#review">Về danh sách đánh giá</a>
+                <a
+                  href={`#candidates/${encodeURIComponent(currentFailure.candidateId)}`}
+                >
+                  Mở hồ sơ ứng viên
+                </a>
+              </Button>
+            ) : (
+              <Button variant="outline" asChild>
+                <a
+                  href={
+                    runId
+                      ? `#screening/${encodeURIComponent(runId)}`
+                      : "#review"
+                  }
+                >
+                  {runId ? "Về lượt sàng lọc" : "Về danh sách chấm điểm"}
+                </a>
               </Button>
             )}
           </div>
@@ -529,11 +588,26 @@ export function ReviewScreen({
             canWrite={canWrite}
             headingLevel={2}
             refreshKey={factsVersion}
-            shownFacts={shownFacts}
+            factsState={factsState}
+            factsVersionNumber={shownVersion}
+            viewingNewestCv={viewingNewest}
+            onShowNewestCv={newest ? showNewestCv : undefined}
             facts={
               activeDocumentId !== null
                 ? (level) => (
-                    <>
+                    <div className="grid min-w-0 grid-cols-1 gap-4 [&>section]:mt-0">
+                      <FactsTab
+                        facts={factsState}
+                        canWrite={canWrite}
+                        headingLevel={level}
+                        goTo={(page, quote) => {
+                          showPage({
+                            documentId: activeDocumentId,
+                            page,
+                            quote,
+                          });
+                        }}
+                      />
                       <TimelineSection
                         state={timeline.state}
                         retry={timeline.retry}
@@ -543,23 +617,7 @@ export function ReviewScreen({
                           showPage({ documentId, page, quote });
                         }}
                       />
-                      <FactsTab
-                        key={activeDocumentId}
-                        session={session}
-                        target={target}
-                        documentId={activeDocumentId}
-                        canWrite={canWrite}
-                        headingLevel={level}
-                        onChanged={factsChanged}
-                        goTo={(page, quote) => {
-                          showPage({
-                            documentId: activeDocumentId,
-                            page,
-                            quote,
-                          });
-                        }}
-                      />
-                    </>
+                    </div>
                   )
                 : undefined
             }
@@ -577,6 +635,20 @@ export function ReviewScreen({
             )}
             integrityCount={integrityReport?.items.length ?? 0}
             openIntegrity={openIntegrity}
+            afterSave={
+              <NextApplicationLine
+                session={session}
+                current={{
+                  applicationId: application.id,
+                  positionId: application.position_id,
+                }}
+                runId={runId}
+                open={(nextId) => {
+                  if (openReview) openReview(nextId, runId);
+                  else window.location.hash = reviewHash(nextId, runId);
+                }}
+              />
+            }
           />
         </div>
       </div>
@@ -594,7 +666,7 @@ export function ReviewScreen({
             <ReviewHeader
               session={session}
               loaded={currentLoaded}
-              candidateId={candidateId}
+              runId={runId}
               blocked={blocked}
               blindOn={blindOn}
               timelineReport={timelineReport}
@@ -606,6 +678,8 @@ export function ReviewScreen({
               onOpenIntegrity={() => {
                 setOpenIntegrity((count) => count + 1);
               }}
+              onMoved={handleMoved}
+              onAccessLost={handleAccessLost}
             />
             {body()}
           </div>

@@ -20,6 +20,16 @@ const { MemorySessionState } = loadTsxModule(
 const { CandidateDialog } = loadTsxModule(
   "apps/desktop/src/candidates/dialog.tsx",
 );
+const { CandidateWorkspace } = loadTsxModule(
+  "apps/desktop/src/candidates/workspace.tsx",
+);
+const { CandidateRequestError } = loadTsxModule(
+  "apps/desktop/src/candidates/client.ts",
+);
+const { candidateCommands } = loadTsxModule(
+  "apps/desktop/src/candidates/commands.ts",
+);
+const { PdfUploads } = loadTsxModule("apps/desktop/src/documents/uploads.tsx");
 const { RescoreAction } = loadTsxModule(
   "apps/desktop/src/screening/rescore.tsx",
 );
@@ -40,6 +50,9 @@ const { FactChips } = loadTsxModule(
 );
 const { ApplicationsWorkspace } = loadTsxModule(
   "apps/desktop/src/applications/workspace.tsx",
+);
+const { StageControl } = loadTsxModule(
+  "apps/desktop/src/applications/review/stage-control.tsx",
 );
 const { applicationCommands } = loadTsxModule(
   "apps/desktop/src/applications/commands.ts",
@@ -589,7 +602,7 @@ test("the fact search under blind scoring sees only the redacted text, in any Un
     // Typing the real name must NOT match any fact in blind mode.
     searchInput.props.onChange({ target: { value: "Nguyễn Minh Anh" } });
     await view.flush();
-    assert.ok(view.text().includes("Không có dữ kiện khớp bộ lọc."));
+    assert.ok(view.text().includes("Không có thông tin khớp bộ lọc."));
 
     // Searching the visible redacted marker finds the fact.
     searchInput.props.onChange({ target: { value: "[đã ẩn]" } });
@@ -701,7 +714,7 @@ test("the applications screen is usable again when the record changes during a r
       const view = mount(ApplicationsWorkspace, baseProps);
       try {
         await view.waitFor(() =>
-          view.text().includes("Chưa có hồ sơ ứng tuyển"),
+          view.text().includes("Ứng viên chưa được đưa vào vị trí nào"),
         );
         const retryBtn = view.find(
           (n) => n.type === "button" && n.text() === "Kiểm tra lại",
@@ -722,7 +735,8 @@ test("the applications screen is usable again when the record changes during a r
         await view.waitFor(() => {
           const btn = view.find(
             (n) =>
-              n.type === "button" && n.text().includes("Tạo hồ sơ ứng tuyển"),
+              n.type === "button" &&
+              n.text().includes("Đưa vào vị trí tuyển dụng"),
           );
           return btn !== null && !btn.props.disabled;
         });
@@ -902,7 +916,7 @@ test("a fact review is resent under its key only when it is unchanged", async ()
             view.find(
               (n) =>
                 n.type === "button" &&
-                n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+                n.props["aria-label"] === "Đúng: Kỹ năng Python",
             ) !== null,
         );
 
@@ -910,13 +924,13 @@ test("a fact review is resent under its key only when it is unchanged", async ()
           view.find(
             (n) =>
               n.type === "button" &&
-              n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+              n.props["aria-label"] === "Đúng: Kỹ năng Python",
           );
         const rejectBtn = () =>
           view.find(
             (n) =>
               n.type === "button" &&
-              n.props["aria-label"] === "Loại: Kỹ năng Python",
+              n.props["aria-label"] === "Bỏ: Kỹ năng Python",
           );
 
         confirmBtn().props.onClick();
@@ -1028,7 +1042,7 @@ test("an assessment is resent under its key only when it is unchanged", async ()
       const view = mount(Probe, {});
       try {
         await view.waitFor(() => latest?.context !== null);
-        latest.setEvidence("python", true);
+        latest.setAllEvidence(true);
         latest.setLevel("python", 3);
         await view.flush();
 
@@ -1605,6 +1619,7 @@ test("the rubric assistant takes a job description written after it opened and p
     async (origin) => {
       const { session } = makeSession(origin);
       const jd1 = { id: "jd-1", version: 1, status: "draft" };
+      let appliedCount = 0;
       const baseProps = {
         session,
         companyId: "comp-1",
@@ -1613,7 +1628,10 @@ test("the rubric assistant takes a job description written after it opened and p
         sources: [],
         defaultJdId: "",
         disabled: false,
-        onApply() {},
+        onApply() {
+          appliedCount += 1;
+          return true;
+        },
       };
       const view = mount(RubricAssistant, baseProps);
       const origSetTimeout = window.setTimeout;
@@ -1621,11 +1639,12 @@ test("the rubric assistant takes a job description written after it opened and p
         origSetTimeout(fn, ms === 3000 ? 10 : ms, ...args);
       const sendBtn = () =>
         view.find(
-          (n) => n.type === "button" && n.text().includes("Gửi cho AI soạn"),
+          (n) => n.type === "button" && n.text().includes("Để AI soạn"),
         );
       try {
         const box = view.find((n) => n.type === "textarea");
         assert.ok(box);
+        assert.equal(box.props.value, "Soạn bộ tiêu chí theo mô tả công việc.");
         box.props.onChange({ target: { value: "Cần 3 năm Python" } });
         await view.flush();
         assert.equal(sendBtn().props.disabled, true);
@@ -1638,11 +1657,12 @@ test("the rubric assistant takes a job description written after it opened and p
         await view.waitFor(
           () =>
             view.find(
-              (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+              (n) => n.type === "button" && n.text() === "Đưa lại vào biểu mẫu",
             ) !== null,
         );
         assert.equal(pollCount, 2);
         assert.equal(postCount, 1);
+        assert.equal(appliedCount, 1);
       } finally {
         window.setTimeout = origSetTimeout;
         view.unmount();
@@ -1749,4 +1769,441 @@ test("the check made on an earlier visit is shown although a backup ends while t
     view.unmount();
     delete globalThis.__TAURI__;
   }
+});
+
+test("a consent renewal keeps its Idempotency-Key and body when retried after 503", async () => {
+  const { session, identity } = makeSession("http://127.0.0.1:1");
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { max_bytes: 10_000_000, queue_size: 10 },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [],
+            next_after: null,
+            limit: 25,
+            constraints: {
+              max_page_size: 100,
+              page_size: 25,
+              reason_characters: 500,
+            },
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const metadata = {
+    next_after: null,
+    source_kinds: ["candidate_provided"],
+    constraints: {
+      version: "v1",
+      name_characters: 120,
+      email_characters: 160,
+      phone_characters: 40,
+      source_characters: 500,
+      reason_characters: 500,
+      search_characters: 120,
+      page_size: 20,
+      max_page_size: 50,
+      duplicate_limit: 10,
+    },
+    policies: [],
+    limit: 10,
+    actual_erasure: "later_owner_required",
+  };
+  let current = {
+    id: "cand-renew-503",
+    scope_id: "scope-1",
+    privacy_epoch: "epoch-1",
+    revision: 2,
+    display_name: "Trần Thị Gia Hạn",
+    email: "giahan@example.com",
+    phone: "0901234567",
+    source_kind: "candidate_provided",
+    source_description: "Ứng viên tự gửi CV.",
+    consent_status: "active",
+    consent_expires_at: new Date(
+      Date.now() + 2 * 24 * 60 * 60 * 1000,
+    ).toISOString(),
+    consent_max_seconds: 604800,
+    archived_at: null,
+    policy_pins: [
+      {
+        id: "pol-source",
+        kind: "source",
+        version: "v1",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+      },
+    ],
+    eligibility: {
+      can_edit: true,
+      can_archive: true,
+      can_restore: false,
+      can_withdraw: true,
+      can_renew: true,
+      can_request_erasure: false,
+    },
+    score: null,
+  };
+  const renewCalls = [];
+  const client = {
+    metadata: async () => metadata,
+    list: async () => ({
+      constraints: metadata.constraints,
+      items: [current],
+      next_after: null,
+      limit: 10,
+    }),
+    get: async () => current,
+    history: async () => ({ items: [], next_after_revision: null, limit: 10 }),
+    duplicates: async () => ({
+      items: [],
+      limit: 10,
+      automatic_merge: false,
+    }),
+    create: async () => {
+      throw new Error("unexpected");
+    },
+    edit: async () => {
+      throw new Error("unexpected");
+    },
+    archive: async () => {
+      throw new Error("unexpected");
+    },
+    restore: async () => {
+      throw new Error("unexpected");
+    },
+    withdraw: async () => {
+      throw new Error("unexpected");
+    },
+    renew: async (id, body, key) => {
+      renewCalls.push({ id, body: structuredClone(body), key });
+      if (renewCalls.length === 1) {
+        throw new CandidateRequestError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        });
+      }
+      current = {
+        ...current,
+        revision: 3,
+        consent_expires_at: body.consent_expires_at,
+      };
+      return { candidate: current, replayed: false };
+    },
+  };
+  const access = {
+    session,
+    recheck: async () => true,
+    snapshot: () =>
+      Object.freeze({
+        state: "active",
+        message: "",
+        pending: false,
+        identity,
+      }),
+    subscribe: () => () => {},
+  };
+
+  const view = mount(
+    () =>
+      h(
+        PdfUploads,
+        { session, progressIntervalMs: 1000 },
+        h(CandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: current.id,
+          onSelect() {},
+          blocked: false,
+        }),
+      ),
+    {},
+  );
+  const dialog = () => view.find((n) => n.props?.role === "dialog");
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const renewalForm = () =>
+    findIn(
+      dialog(),
+      (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+    );
+
+  try {
+    await view.waitFor(() => {
+      const btn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+      );
+      return btn !== null && !btn.props.disabled;
+    });
+
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý")
+      .props.onClick();
+    await view.waitFor(() => dialog() !== null);
+
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+    ).props.onChange({
+      target: { value: "Ứng viên trả lời email đồng ý tiếp" },
+    });
+    await view.flush();
+
+    findIn(
+      dialog(),
+      (n) => n.props?.["data-field"] === "consent_confirmed",
+    ).props.onClick();
+    await view.flush();
+
+    // First submit returns 503 retry_same_command -> dialog stays open with "Kiểm tra lại".
+    renewalForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      (dialog()?.text() ?? "").includes(
+        "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+      ),
+    );
+    assert.equal(renewCalls.length, 1);
+
+    const retrySubmit = findIn(
+      dialog(),
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(retrySubmit);
+    assert.equal(retrySubmit.props.disabled, false);
+    assert.equal(retrySubmit.text().trim(), "Kiểm tra lại");
+
+    // Resend through "Kiểm tra lại" -> exact same id, Idempotency-Key and body.
+    renewalForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () => dialog() === null && view.text().includes("Đã gia hạn đồng ý đến"),
+    );
+
+    assert.equal(renewCalls.length, 2);
+    assert.equal(renewCalls[1].id, renewCalls[0].id);
+    assert.equal(typeof renewCalls[0].key, "string");
+    assert.ok(renewCalls[0].key.length > 0);
+    assert.equal(renewCalls[1].key, renewCalls[0].key);
+    assert.deepEqual(renewCalls[1].body, renewCalls[0].body);
+  } finally {
+    candidateCommands.purge(session);
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("D5: an uncertain stage move started in StageControl resumes in ApplicationsWorkspace with the same Idempotency-Key", async () => {
+  const stagePosts = [];
+  let appRecord = {
+    id: "app-d5",
+    candidate_id: "cand-d5",
+    company_id: "comp-1",
+    company_name: "Công ty A",
+    position_id: "pos-1",
+    position_title: "Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 1,
+    score: null,
+    archived_at: null,
+    created_at: "2026-12-20T09:00:00Z",
+    updated_at: "2026-12-20T09:00:00Z",
+  };
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (
+        req.method === "GET" &&
+        req.url.startsWith("/staff/v1/applications")
+      ) {
+        res.end(
+          JSON.stringify({
+            items: [appRecord],
+            next_after: null,
+            constraints: {
+              page_size: 25,
+              max_page_size: 100,
+              reason_characters: 500,
+            },
+          }),
+        );
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url === "/staff/v1/applications/app-d5/stage"
+      ) {
+        const body = await readJson(req);
+        stagePosts.push({ key: req.headers["idempotency-key"], body });
+        if (stagePosts.length === 1) {
+          res.statusCode = 503;
+          res.end(
+            JSON.stringify({
+              code: "DATABASE_UNAVAILABLE",
+              message: "Chưa biết đã chuyển giai đoạn chưa.",
+            }),
+          );
+          return;
+        }
+        appRecord = {
+          ...appRecord,
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 2,
+        };
+        res.end(JSON.stringify({ application: appRecord }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity } = makeSession(origin);
+      const candidate = {
+        id: "cand-d5",
+        display_name: "Nguyễn Văn D5",
+        consent_status: "active",
+        archived_at: null,
+        scope_id: "scope-d5",
+        privacy_epoch: "epoch-d5",
+        revision: 1,
+      };
+      const access = {
+        identity,
+        permissions: [
+          "candidate.read",
+          "candidate.write",
+          "company.read",
+          "position.read",
+        ],
+      };
+
+      const stageView = mount(StageControl, {
+        session,
+        application: appRecord,
+        candidate,
+        access,
+        blocked: false,
+        onMoved() {},
+      });
+      let wsView = null;
+      try {
+        const openBtn = stageView.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đã nhận · Chuyển giai đoạn"),
+        );
+        assert.ok(openBtn);
+        openBtn.props.onClick();
+        await stageView.waitFor(
+          () => stageView.find((n) => n.props.role === "dialog") !== null,
+        );
+
+        const evalRadio = stageView.find(
+          (n) =>
+            n.props.role === "radio" && n.text().trim() === "Đang đánh giá",
+        );
+        assert.ok(evalRadio);
+        evalRadio.props.onClick();
+        await stageView.flush();
+
+        const form = stageView.find((n) => n.type === "form");
+        assert.ok(form);
+        form.props.onSubmit({ preventDefault() {} });
+        await stageView.waitFor(
+          () =>
+            stagePosts.length === 1 &&
+            stageView.text().includes("Kết quả lần gửi trước chưa rõ"),
+        );
+        const firstKey = stagePosts[0].key;
+        assert.ok(firstKey);
+        assert.deepEqual(stagePosts[0].body, {
+          expected_revision: 1,
+          target_stage: "evaluating",
+          reason: null,
+        });
+
+        // Leave review screen and open the candidate profile's ApplicationsWorkspace.
+        stageView.unmount();
+        wsView = mount(ApplicationsWorkspace, {
+          session,
+          candidate,
+          access,
+          blocked: false,
+          onOpenCandidate() {},
+        });
+        await wsView.waitFor(
+          () =>
+            wsView.find(
+              (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+            ) !== null,
+        );
+
+        wsView
+          .find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          )
+          .props.onClick();
+        await wsView.waitFor(
+          () =>
+            stagePosts.length === 2 &&
+            wsView.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+        );
+        assert.equal(stagePosts[1].key, firstKey);
+        assert.deepEqual(stagePosts[1].body, stagePosts[0].body);
+        assert.equal(
+          wsView.find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          ),
+          null,
+        );
+      } finally {
+        applicationCommands.purge(session);
+        stageView.unmount();
+        wsView?.unmount();
+        session.clear();
+      }
+    },
+  );
 });

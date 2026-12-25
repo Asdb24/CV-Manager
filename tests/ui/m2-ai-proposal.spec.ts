@@ -469,15 +469,15 @@ async function reviewSeededFacts(page: Page) {
     location.hash = `review/${id}`;
   }, applicationId);
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
-  await showTab(panel, "Dữ kiện");
+  await showTab(panel, "Thông tin trong CV");
   await expect(
     panel.getByRole("radio", { name: "Tất cả", exact: true }),
   ).toBeVisible();
   const confirmAll = panel.getByRole("button", {
-    name: /^Xác nhận tất cả \d+ dữ kiện chưa duyệt$/u,
+    name: /^Xác nhận máy đọc đúng \d+ mục$/u,
   });
   if (await confirmAll.isVisible()) {
     await confirmAll.click();
@@ -486,19 +486,15 @@ async function reviewSeededFacts(page: Page) {
 }
 
 async function openApplicationAssessment(page: Page) {
-  // Switch away first so returning mounts ApplicationsWorkspace and AssessmentPanel cleanly.
+  // Switch away first so returning mounts ReviewScreen and AssessmentPanel cleanly.
   await page.evaluate(() => {
     location.hash = "overview";
   });
   await page.evaluate((id) => {
-    location.hash = `candidates/${id}`;
-  }, candidateId);
-  await page
-    .getByRole("button", { name: /^Xem ứng tuyển/u })
-    .first()
-    .click();
+    location.hash = `review/${id}`;
+  }, applicationId);
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
   await showTab(panel, "AI");
@@ -510,7 +506,7 @@ async function openApplicationAssessment(page: Page) {
   return { panel, aiPanel };
 }
 
-/** Shows one tab of the review panel: Chấm điểm, AI, Dữ kiện or Lịch sử. */
+/** Shows one tab of the review panel: Chấm điểm, AI, Thông tin trong CV or Lịch sử. */
 async function showTab(panel: Locator, name: string) {
   const tab = panel.getByRole("tab", { name: new RegExp(`^${name}`, "u") });
   await tab.click();
@@ -651,7 +647,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       ),
     ).toBeVisible();
     await expect(
-      aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }),
+      aiPanel.getByRole("button", { name: "Cho AI đọc CV này" }),
     ).toBeDisabled();
     // Manual scoring remains visible and usable.
     await showTab(panel, "Chấm điểm");
@@ -739,7 +735,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
 
-    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const runButton = aiPanel.getByRole("button", {
+      name: "Cho AI đọc CV này",
+    });
     await expect(runButton).toBeEnabled();
 
     // The polite live region exists and is rendered while still empty, so the
@@ -807,9 +805,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       name: "Xác suất các mức theo tiêu chí",
     });
     await expect(probTable).toBeHidden();
-    await aiPanel
-      .getByRole("button", { name: "Phân bố xác suất các mức 1–5" })
-      .click();
+    await aiPanel.getByRole("button", { name: "Chi tiết kỹ thuật" }).click();
     await expect(probTable).toBeVisible();
     // The level the AI chose is said in the cell's name and marked, not only bold.
     const chosen = probTable.locator(
@@ -887,16 +883,19 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     ).toBeVisible();
     await expect(testingRow.getByText("(AI chưa đủ chắc chắn)")).toBeVisible();
 
-    // The SUPPORTED quote is on page 2 of a two-page PDF: the viewer must open page 2.
-    await pythonRow.getByRole("button", { name: "Mở PDF tại trang 2" }).click();
-    const pdfDialog = sharedPage.getByRole("dialog");
-    await expect(pdfDialog).toBeVisible();
-    await expect(pdfDialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
+    // The SUPPORTED quote is on page 2 of a two-page PDF: clicking turns the inline CV pane to page 2.
+    const documentPane = sharedPage.getByRole("region", {
+      name: "CV của ứng viên",
+      exact: true,
+    });
+    await pythonRow
+      .getByRole("button", { name: "Xem trang 2 trong CV", exact: true })
+      .click();
+    await expect(sharedPage.getByRole("dialog")).toHaveCount(0);
+    await expect(documentPane.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
     await expect(
-      pdfDialog.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
+      documentPane.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
     ).toBeVisible();
-    await sharedPage.keyboard.press("Escape");
-    await expect(pdfDialog).toBeHidden();
     await expect(panel).toBeVisible();
   });
 
@@ -1012,12 +1011,12 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     const databaseRow = criterionRow(panel, "Cơ sở dữ liệu");
     await expect(
       pythonRow
-        .getByRole("list", { name: "Căn cứ của Kinh nghiệm Python" })
+        .getByRole("list", { name: "Bằng chứng của Kinh nghiệm Python" })
         .getByRole("listitem"),
     ).toHaveCount(2);
     await expect(
       databaseRow
-        .getByRole("list", { name: "Căn cứ của Cơ sở dữ liệu" })
+        .getByRole("list", { name: "Bằng chứng của Cơ sở dữ liệu" })
         .getByRole("listitem"),
     ).toHaveCount(1);
     // The draft is unsaved: the tab and the score bar say so.
@@ -1033,8 +1032,14 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await showTab(panel, "Chấm điểm");
     await expectLevel(panel, "Kinh nghiệm Python", 4);
 
-    // Change Python level from 4 to 3 -> an optional override reason input appears.
+    // Change Python level from 4 to 3 -> an optional override reason toggle appears.
     await chooseLevel(panel, "Kinh nghiệm Python", 3);
+    const overrideToggle = pythonRow.getByRole("button", {
+      name: "Ghi lý do khác AI (không bắt buộc)",
+      exact: true,
+    });
+    await expect(overrideToggle).toBeVisible();
+    await overrideToggle.click();
     const overrideInput = pythonRow.getByLabel(
       "Lý do khác đề xuất AI (không bắt buộc)",
       { exact: true },
@@ -1232,7 +1237,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     const { aiPanel } = await openApplicationAssessment(sharedPage);
 
-    await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
+    await aiPanel.getByRole("button", { name: "Cho AI đọc CV này" }).click();
     await expect(aiPanel.locator('[aria-live="polite"]')).toContainText(
       "AI đang đánh giá…",
     );
@@ -1327,7 +1332,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     const { aiPanel } = await openApplicationAssessment(sharedPage);
 
-    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const runButton = aiPanel.getByRole("button", {
+      name: "Cho AI đọc CV này",
+    });
     await runButton.click();
     await expect.poll(() => keys.length).toBe(1);
     await expect(runButton).toBeEnabled();
@@ -1563,7 +1570,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await showTab(panel, "Chấm điểm");
     const saveButton = panel.getByRole("button", { name: "Lưu đánh giá" });
     const unbindButton = panel.getByRole("button", {
-      name: "Bỏ gắn đề xuất AI",
+      name: "Lưu không kèm AI",
     });
     const overrideMessage =
       "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.";
@@ -1580,13 +1587,13 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       panel.getByText("Cần lý do khi mức khác đề xuất AI."),
     ).toHaveCount(0);
-    // No second override message in a status line: the only status that
-    // mentions a reason is the "saving with the AI proposal" help.
+    // No second override message in a status line; only the concise AI-reference note appears.
     await expect(
       panel.getByRole("status").filter({ hasText: /lý do/u }),
-    ).toHaveText([
-      /^Đang lưu kèm đề xuất AI\. Tiêu chí có mức khác AI được ghi vào lịch sử/u,
-    ]);
+    ).toHaveCount(0);
+    await expect(
+      panel.getByRole("status").filter({ hasText: "Có tham khảo đề xuất AI." }),
+    ).toHaveCount(1);
     await expect(panel.getByText("Chưa lưu được đánh giá.")).toHaveCount(0);
     await expect(unbindButton).toBeVisible();
     await expectLevel(panel, "Kinh nghiệm Python", 4);
@@ -1611,7 +1618,7 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     // still see that the older one is attached and unbind it.
     await panel.getByRole("button", { name: "Dùng tất cả đề xuất" }).click();
     await showTab(panel, "AI");
-    await aiPanel.getByRole("button", { name: "Chạy đề xuất AI" }).click();
+    await aiPanel.getByRole("button", { name: "Cho AI đọc lại" }).click();
     await expect(aiPanel.getByText("Tóm tắt", { exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -1696,7 +1703,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
 
     const { aiPanel } = await openApplicationAssessment(sharedPage);
 
-    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const runButton = aiPanel.getByRole("button", {
+      name: "Cho AI đọc CV này",
+    });
     const notice = aiPanel.getByRole("alert");
     const liveRegion = aiPanel.locator('[aria-live="polite"]');
     const busyNotice =
@@ -1728,23 +1737,48 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     const pdfsPath = `/staff/v1/candidates/${candidateId}/pdfs`;
 
     // The seeded CV is the one the AI read; a newer upload arrived after the job ran.
+    let cachedBase: AssessmentContext | null = null;
     let older: PdfRecord | null = null;
-    let proposal: AiProposal | null = null;
     let sourceState: AiProposalSource["state"] = "replaced";
     const opened: string[] = [];
 
-    await sharedPage.route(contextUrl, async (route) => {
-      if (route.request().method() !== "GET") return route.continue();
-      const base = await fetchJsonContext(route);
-      const [seeded] = (await listSeededPdfs(sharedPage, route)).items;
+    async function ensureFixture(
+      route: Route,
+    ): Promise<{ base: AssessmentContext; seeded: PdfRecord }> {
+      if (cachedBase && older) return { base: cachedBase, seeded: older };
+      const headers = {
+        authorization:
+          (await route.request().allHeaders())["authorization"] ?? "",
+      };
+      const [ctxResponse, pdfs] = await Promise.all([
+        sharedPage.request.get(contextUrl, { headers }),
+        listSeededPdfs(sharedPage, route),
+      ]);
+      expect(ctxResponse.ok()).toBe(true);
+      cachedBase = (await ctxResponse.json()) as AssessmentContext;
+      const [seeded] = pdfs.items;
       if (seeded === undefined) throw new Error("SEED_REQUIRED: no CV PDF");
       older = seeded;
-      proposal = buildSyntheticProposal(base, {
+      return { base: cachedBase, seeded: older };
+    }
+
+    function proposalForState(
+      base: AssessmentContext,
+      seeded: PdfRecord,
+    ): AiProposal {
+      const built = buildSyntheticProposal(base, {
         includeTestingCriterion: false,
         source: sourceOf(seeded, sourceState),
       });
-      const pageTwoQuote = proposal.criteria[0]?.quotes[0];
+      const pageTwoQuote = built.criteria[0]?.quotes[0];
       if (pageTwoQuote) pageTwoQuote.page = 2;
+      return built;
+    }
+
+    await sharedPage.route(contextUrl, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const { base, seeded } = await ensureFixture(route);
+      const proposal = proposalForState(base, seeded);
       const mocked: AssessmentContext = {
         ...base,
         ai: "idle",
@@ -1760,7 +1794,11 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
 
     await sharedPage.route(latestUrl, async (route) => {
-      const payload: AiAssessmentLatest = { job: makeJob(), proposal };
+      const { base, seeded } = await ensureFixture(route);
+      const payload: AiAssessmentLatest = {
+        job: makeJob(),
+        proposal: proposalForState(base, seeded),
+      };
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -1826,28 +1864,31 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
       `Các trích dẫn thuộc phiên bản ${version} mà AI đã đọc`,
     );
 
-    // The quote opens the older CV the AI read, at the quoted page, never the newer one.
+    // The quote turns the inline CV pane to the older CV the AI read, at page 2, never the newer one.
+    const documentPane = sharedPage.getByRole("region", {
+      name: "CV của ứng viên",
+      exact: true,
+    });
     await showTab(panel, "Chấm điểm");
     const pythonCard = await explanation(panel, "Kinh nghiệm Python");
     await pythonCard
-      .getByRole("button", { name: "Mở PDF tại trang 2" })
+      .getByRole("button", { name: "Xem trang 2 trong CV", exact: true })
       .click();
-    const pdfDialog = sharedPage.getByRole("dialog");
-    await expect(pdfDialog).toBeVisible();
-    await expect(pdfDialog.getByRole("heading", { level: 2 })).toHaveText(
+    await expect(sharedPage.getByRole("dialog")).toHaveCount(0);
+    await expect(documentPane.getByRole("heading", { level: 2 })).toHaveText(
       source.file_name,
     );
-    await expect(pdfDialog.getByText(`Phiên bản ${version} ·`)).toBeVisible();
-    await expect(pdfDialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
     await expect(
-      pdfDialog.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
+      documentPane.getByText(`Phiên bản ${version} ·`),
+    ).toBeVisible();
+    await expect(documentPane.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
+    await expect(
+      documentPane.locator('canvas[aria-label="Trang 2 của tài liệu PDF"]'),
     ).toBeVisible();
     expect(opened.length).toBeGreaterThan(0);
     expect(new Set(opened)).toEqual(new Set([source.id]));
-    await sharedPage.keyboard.press("Escape");
-    await expect(pdfDialog).toBeHidden();
 
-    // Once the CV the AI read can no longer be opened, its quotes stay closed with a note.
+    // Once the CV the AI read can no longer be opened, its quotes stay disabled with a note.
     sourceState = "unavailable";
     opened.length = 0;
     const reopened = await openApplicationAssessment(sharedPage);
@@ -1860,10 +1901,10 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     await expect(
       (await explanation(reopened.panel, "Kinh nghiệm Python")).getByRole(
         "button",
-        { name: "Mở PDF tại trang 2" },
+        { name: "Xem trang 2 trong CV", exact: true },
       ),
     ).toBeDisabled();
-    expect(opened).toEqual([]);
+    expect(opened).not.toContain(source.id);
     await expect(panel).toBeVisible();
   });
 
@@ -1903,7 +1944,9 @@ test.describe.serial("M2 AI proposal desktop UI", () => {
     });
 
     const { panel, aiPanel } = await openApplicationAssessment(sharedPage);
-    const runButton = aiPanel.getByRole("button", { name: "Chạy đề xuất AI" });
+    const runButton = aiPanel.getByRole("button", {
+      name: "Cho AI đọc CV này",
+    });
     const liveRegion = aiPanel.locator('[aria-live="polite"]');
     const checkingNote = aiPanel
       .getByRole("note")

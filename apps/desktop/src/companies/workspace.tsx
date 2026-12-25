@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { firstPage } from "../cursor-pages";
 import type { DeleteTarget } from "../deletion/run";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
@@ -224,7 +225,7 @@ export function CompanyWorkspace({
                     >
                       <IconArrowLeft className="size-4" aria-hidden="true" />
                       {presentation === "positions"
-                        ? "Đổi công ty"
+                        ? "Tất cả vị trí"
                         : "Về danh sách"}
                     </Button>
                   </div>
@@ -255,6 +256,10 @@ export function CompanyWorkspace({
                       archived={company.archived_at !== null}
                       openRequest={positionRequest}
                       onOpenRequestTaken={onPositionRequestTaken}
+                      onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
                       companyHeader={
                         mergePositionHeader
                           ? {
@@ -277,8 +282,12 @@ export function CompanyWorkspace({
                       session={session}
                       access={roleAccess}
                       companyId={company.id}
+                      companyName={company.name}
                       archived={company.archived_at !== null}
                       onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
                     />
                   ))}
               </div>
@@ -290,23 +299,20 @@ export function CompanyWorkspace({
                 onSearchSubmit={() => {
                   setSuccess("");
                   setQuery((previous) => ({
-                    ...previous,
+                    ...firstPage(previous),
                     q: search,
-                    after: null,
                     serial: previous.serial + 1,
                   }));
                 }}
                 onToggleArchived={(archived) => {
                   setSuccess("");
                   setQuery((previous) => ({
-                    ...previous,
+                    ...firstPage(previous),
                     archived,
-                    after: null,
                   }));
                 }}
-                onPageChange={(after) => {
-                  setQuery((previous) => ({ ...previous, after }));
-                }}
+                onQueryChange={setQuery}
+                loading={loading}
                 page={page}
                 owners={owners}
                 canWrite={canWrite}

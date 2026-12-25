@@ -1,7 +1,7 @@
 // AppShell, permission-filtered nav groups, Ctrl+K quick search, blind redaction,
 // sidebar collapse persistence, data-cv-screen placement, and Light/Dark theme persistence.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -12,6 +12,9 @@ import {
 
 const { AppShell, STAFF_NAV_LABELS } = loadTsxModule(
   "packages/ui/src/components/AppShell.tsx",
+);
+const { staffLabels } = loadTsxModule(
+  "packages/ui/src/reference/StaffFrame.tsx",
 );
 const {
   DISPLAY_PREFERENCES_STORAGE_KEY,
@@ -80,7 +83,7 @@ function findPathTo(nodes, predicate, path = []) {
   return null;
 }
 
-test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao đổi group by permission", () => {
+test("buildNavGroups enforces 2-group layout for all roles and permission-gates support/announcements under Khác", () => {
   const noComm = buildNavGroups(["company.read"], {
     unassessedCount: 5,
     unreadSupportMessages: 3,
@@ -88,21 +91,17 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
   });
   assert.deepEqual(
     noComm.map((g) => g.title),
-    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ"],
+    ["", "Khác"],
   );
   assert.deepEqual(
-    noComm.flatMap((g) => g.items.map((item) => item.id)),
-    [
-      "overview",
-      "companies",
-      "positions",
-      "candidates",
-      "review",
-      "compare",
-      "reports",
-    ],
+    noComm[0].items.map((item) => item.id),
+    ["overview", "positions", "candidates", "review", "compare", "reports"],
   );
-  const reviewItem = noComm[2].items.find((item) => item.id === "review");
+  assert.deepEqual(
+    noComm[1].items.map((item) => item.id),
+    ["companies"],
+  );
+  const reviewItem = noComm[0].items.find((item) => item.id === "review");
   assert.equal(reviewItem?.badge, 5);
 
   const supportOnly = buildNavGroups(["support.read"], {
@@ -112,11 +111,11 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
   });
   assert.deepEqual(
     supportOnly.map((g) => g.title),
-    ["Trang chủ", "Tuyển dụng", "Xử lý hồ sơ", "Trao đổi"],
+    ["", "Khác"],
   );
   assert.deepEqual(
-    supportOnly[3].items.map((i) => i.id),
-    ["support"],
+    supportOnly[1].items.map((i) => i.id),
+    ["companies", "support"],
   );
 
   const announcementOnly = buildNavGroups(["announcement.read"], {
@@ -125,8 +124,8 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
     unreadAnnouncements: 120,
   });
   assert.deepEqual(
-    announcementOnly[3].items.map((i) => i.id),
-    ["announcements"],
+    announcementOnly[1].items.map((i) => i.id),
+    ["companies", "announcements"],
   );
 
   const both = buildNavGroups(["support.manage", "announcement.read"], {
@@ -135,14 +134,21 @@ test("buildNavGroups enforces 4-group layout for all roles and hides empty Trao 
     unreadAnnouncements: 120,
   });
   assert.deepEqual(
-    both[3].items.map((i) => [i.id, i.label, i.badge, i.badgeLabel]),
+    both[1].items.map((i) => [
+      i.id,
+      i.label,
+      i.badge ?? null,
+      i.badgeLabel ?? null,
+    ]),
     [
+      ["companies", "Công ty", null, null],
       ["support", "Tin nhắn", 4, "4 chưa đọc"],
       ["announcements", "Thông báo chung", 120, "120 chưa đọc"],
     ],
   );
+  assert.equal(STAFF_NAV_LABELS.review, "Chấm điểm");
+  assert.equal(STAFF_NAV_LABELS.compare, "So sánh");
   assert.equal(STAFF_NAV_LABELS.positions, "Vị trí tuyển dụng");
-  assert.equal(STAFF_NAV_LABELS.compare, "Đối chiếu");
   assert.equal(STAFF_NAV_LABELS.reports, "Báo cáo");
   assert.equal(STAFF_NAV_LABELS.support, "Tin nhắn");
   assert.equal(STAFF_NAV_LABELS.announcements, "Thông báo chung");
@@ -1267,7 +1273,7 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
     assert.match(navBlock, /\bopenPosition,/u);
     assert.match(
       mainSource,
-      /function openPosition\(companyId: string, positionId: string\)\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
+      /function openPosition\(\s*companyId: string,\s*positionId: string,?\s*\)\s*\{\s*go\(companyHash\("positions",\s*companyId\),\s*\(\)\s*=>\s*\{\s*setPositionRequest\(\{\s*companyId,\s*positionId\s*\}\);\s*focusHeading\(\);\s*\}\);/u,
     );
     assert.match(
       navBlock,
@@ -1275,7 +1281,7 @@ test("R23: staying returns focus to a connected opener, or to main h1 when opene
     );
     assert.match(
       navBlock,
-      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(`review\/\$\{encodeURIComponent\(applicationId\)\}`,\s*focusHeading\);/u,
+      /openReview:\s*\(applicationId\)\s*=>\s*\{\s*go\(reviewHash\(applicationId\),\s*focusHeading\);/u,
     );
   } finally {
     document.querySelector = previousQuery;
@@ -1412,4 +1418,55 @@ test("N2: AppShell header always shows both notice halves wrapped and renders Th
   } finally {
     view.unmount();
   }
+});
+
+test("one name per task", () => {
+  assert.equal(staffLabels.review, "Chấm điểm");
+  assert.equal(staffLabels.compare, "So sánh");
+  assert.equal(staffLabels.screening, "Lượt sàng lọc");
+
+  // Parallel branches (Parts 9 & 10) own reports/, compare/, and positions/ — remove once merged.
+  const PARALLEL_BRANCH_EXCLUDED_DIRS = new Set([
+    "reports",
+    "compare",
+    "positions",
+  ]);
+  const FORBIDDEN_PHRASES = [
+    "Đối chiếu",
+    "Sàng lọc lô",
+    "Mở đánh giá",
+    "Mở chấm điểm",
+    "Chấm hồ sơ",
+    "màn hình đánh giá",
+  ];
+
+  const desktopSrc = path.resolve(import.meta.dirname, "../apps/desktop/src");
+  const hits = [];
+
+  function walk(dir, depth = 0) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (depth === 0 && PARALLEL_BRANCH_EXCLUDED_DIRS.has(entry.name)) {
+          continue;
+        }
+        walk(path.join(dir, entry.name), depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || !entry.name.endsWith(".tsx")) continue;
+      const fullPath = path.join(dir, entry.name);
+      const raw = readFileSync(fullPath, "utf8");
+      const stripped = raw
+        .replace(/\/\*[\s\S]*?\*\//gu, "")
+        .replace(/(^|\s)\/\/.*$/gmu, "$1");
+      for (const phrase of FORBIDDEN_PHRASES) {
+        if (stripped.includes(phrase)) {
+          const rel = path.relative(desktopSrc, fullPath).replaceAll("\\", "/");
+          hits.push(`${rel}: ${phrase}`);
+        }
+      }
+    }
+  }
+
+  walk(desktopSrc);
+  assert.deepEqual(hits, []);
 });

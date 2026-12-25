@@ -26,9 +26,11 @@ import {
   isRetryableCandidateError,
   type CandidateEditor,
 } from "./command-helpers";
-import { candidateDraft, type CandidateDraft } from "./draft";
+import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
 import type { CandidateListQuery } from "./list-view";
+import { FIRST_PAGE, firstPage } from "../cursor-pages";
 import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
+import { useScreenMemory } from "../screen-memory";
 
 export function useCandidateWorkspace({
   session,
@@ -67,12 +69,12 @@ export function useCandidateWorkspace({
   const [duplicates, setDuplicates] = useState<CandidateDuplicates | null>(
     null,
   );
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState<CandidateListQuery>({
-    text: "",
-    archived: false,
-    after: null,
-  });
+  const [search, setSearch] = useScreenMemory(session, "candidates.search", "");
+  const [query, setQuery] = useScreenMemory<CandidateListQuery>(
+    session,
+    "candidates.query",
+    { ...FIRST_PAGE, text: "", archived: false },
+  );
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
   const [success, setSuccess] = useState("");
@@ -350,11 +352,23 @@ export function useCandidateWorkspace({
             historyReads.clear();
             setHistory(null);
             setDuplicates(null);
+            const currentEditor = editorRef.current;
             if (
-              editorRef.current &&
-              editorRef.current.kind !== "create" &&
+              currentEditor?.kind === "renew" &&
+              result.record.eligibility.can_renew
+            ) {
+              if (
+                currentEditor.base &&
+                result.record.id === currentEditor.base.id &&
+                result.record.revision === currentEditor.base.revision
+              ) {
+                setEditor({ kind: "renew", base: result.record });
+              }
+            } else if (
+              currentEditor &&
+              currentEditor.kind !== "create" &&
               !(
-                editorRef.current.kind === "withdraw" &&
+                currentEditor.kind === "withdraw" &&
                 result.record.eligibility.can_withdraw
               )
             ) {
@@ -460,6 +474,9 @@ export function useCandidateWorkspace({
       setReason("");
       setFormFailure(null);
       setConflict(false);
+      if (operation.kind === "renew" || operation.kind === "withdraw") {
+        setErasures((value) => value + 1);
+      }
       // A correction arriving after selection/navigation cannot revive the old person.
       if (
         operation.kind !== "create" &&
@@ -506,12 +523,10 @@ export function useCandidateWorkspace({
       setSuccess("");
       successTarget.current = null;
       setErasedId(selectedId);
-      setQuery((previous) =>
-        previous.after === null ? previous : { ...previous, after: null },
-      );
+      setQuery((previous) => firstPage(previous));
       return;
     }
-    setQuery((previous) => ({ ...previous, after: null }));
+    setQuery((previous) => ({ ...firstPage(previous) }));
   }
 
   function refreshAfterKept() {
@@ -529,7 +544,11 @@ export function useCandidateWorkspace({
     const base = kind === "create" ? null : detail;
     if (kind !== "create" && !base) return;
     setEditor({ kind, base });
-    setDraft(candidateDraft(base, metadata));
+    setDraft(
+      kind === "renew" && base
+        ? renewalDraft(base, metadata)
+        : candidateDraft(base, metadata),
+    );
     setReason("");
     setFormFailure(null);
     setConflict(false);

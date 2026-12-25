@@ -20,8 +20,14 @@ let currentInst = null;
 let idSeq = 0;
 let mountedRoots = 0;
 let savedGlobals = null;
+const mountedHostMaps = new Set();
 
 class HostNode {
+  /** No layout runs here: every element has an empty box. */
+  getBoundingClientRect() {
+    return { height: 0, width: 0, top: 0, left: 0, right: 0, bottom: 0 };
+  }
+
   constructor(type, props) {
     this.type = type;
     this.props = props;
@@ -57,6 +63,9 @@ class HostNode {
   }
   closest() {
     return null;
+  }
+  matches(selector) {
+    return selector === ":disabled" ? Boolean(this.props?.disabled) : false;
   }
   scrollTo() {}
   getAttribute(name) {
@@ -170,7 +179,14 @@ function toggleGlobals(install) {
         classList: createClassList(),
         style: { colorScheme: "" },
       },
-      getElementById: () => null,
+      getElementById: (id) => {
+        for (const map of mountedHostMaps) {
+          for (const host of map.values()) {
+            if (host.isConnected && host.props?.id === id) return host;
+          }
+        }
+        return null;
+      },
     };
     globalThis.window ??= {
       document: globalThis.document,
@@ -367,6 +383,12 @@ const SelectContext = createContext({
   onValueChange: undefined,
   disabled: false,
 });
+const ToggleGroupContext = createContext({
+  type: "single",
+  value: undefined,
+  onValueChange: undefined,
+  disabled: false,
+});
 
 function createRadixMock() {
   return {
@@ -516,6 +538,68 @@ function createRadixMock() {
       ScrollDownButton: ({ children, ...rest }) =>
         jsx("div", { ...rest, children }),
       Separator: ({ ...rest }) => jsx("div", { role: "separator", ...rest }),
+    },
+    ToggleGroup: {
+      Root: ({
+        children,
+        type = "single",
+        value,
+        onValueChange,
+        disabled,
+        ...rest
+      }) =>
+        jsx(ToggleGroupContext.Provider, {
+          value: { type, value, onValueChange, disabled: Boolean(disabled) },
+          children: jsx("div", { role: "group", ...rest, children }),
+        }),
+      Item: function ToggleGroupItem({
+        children,
+        value,
+        disabled,
+        asChild,
+        ...rest
+      }) {
+        const ctx = useContext(ToggleGroupContext);
+        const isDisabled = Boolean(disabled || ctx.disabled);
+        const active =
+          ctx.type === "multiple"
+            ? Array.isArray(ctx.value) && ctx.value.includes(value)
+            : ctx.value === value;
+        const handleClick = (event) => {
+          rest.onClick?.(event);
+          if (isDisabled) return;
+          if (ctx.type === "multiple") {
+            const list = Array.isArray(ctx.value) ? ctx.value : [];
+            const nextValue = active
+              ? list.filter((item) => item !== value)
+              : [...list, value];
+            ctx.onValueChange?.(nextValue);
+          } else {
+            ctx.onValueChange?.(active ? "" : value);
+          }
+        };
+        const itemProps = {
+          ...(ctx.type === "single"
+            ? { role: "radio", "aria-checked": active }
+            : { "aria-pressed": active }),
+          "data-state": active ? "on" : "off",
+          disabled: isDisabled,
+          ...rest,
+          onClick: handleClick,
+        };
+        if (asChild && isValidElement(children)) {
+          return jsx(
+            children.type,
+            mergeSlotProps(itemProps, children.props),
+            children.key,
+          );
+        }
+        return jsx("button", {
+          type: "button",
+          ...itemProps,
+          children,
+        });
+      },
     },
     Dialog: {
       Root: function DialogRoot({ children, open, onOpenChange }) {
@@ -765,6 +849,7 @@ export function mount(Component, initialProps = {}) {
   let dirty = false;
   const instances = new Map();
   const hosts = new Map();
+  mountedHostMaps.add(hosts);
   const waiters = new Set();
 
   const root = {
@@ -953,6 +1038,7 @@ export function mount(Component, initialProps = {}) {
         setRef(h.props.ref, null);
       });
       hosts.clear();
+      mountedHostMaps.delete(hosts);
       tree = [];
       waiters.clear();
       toggleGlobals(false);

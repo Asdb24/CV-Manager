@@ -33,21 +33,21 @@ test("review CV facts, score by citing them, revise and compare", async ({
 
   // 1. Review the extracted facts beside the PDF page they come from.
   await page.getByRole("button", { name: "Xem CV" }).first().click();
-  const facts = page.getByRole("complementary", { name: "Dữ kiện trích xuất" });
-  await expect(facts.getByText(/Đã duyệt 0\/\d+ dữ kiện/u)).toBeVisible();
+  const facts = page.getByRole("complementary", { name: "Thông tin trong CV" });
+  await expect(facts.getByText(/Đã xem 0\/\d+\./u)).toBeVisible();
   const total = Number(
-    /Đã duyệt 0\/(\d+)/u.exec((await facts.textContent()) ?? "")?.[1],
+    /Đã xem 0\/(\d+)/u.exec((await facts.textContent()) ?? "")?.[1],
   );
   expect(total).toBeGreaterThan(0);
   for (let reviewed = 1; reviewed <= total; reviewed += 1) {
     await facts
       .getByRole("listitem")
-      .filter({ hasText: "Chưa duyệt" })
+      .filter({ hasText: "Chưa xem" })
       .first()
-      .getByRole("button", { name: "Xác nhận" })
+      .getByRole("button", { name: /^Đúng:/u })
       .click();
     await expect(
-      facts.getByText(`Đã duyệt ${String(reviewed)}/${String(total)} dữ kiện`),
+      facts.getByText(`Đã xem ${String(reviewed)}/${String(total)}.`),
     ).toBeVisible();
   }
   // The current decision stays visibly selected.
@@ -55,7 +55,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
     facts
       .getByRole("listitem")
       .first()
-      .getByRole("button", { name: "Xác nhận" }),
+      .getByRole("button", { name: /^Đã xác nhận:/u }),
   ).toHaveAttribute("aria-pressed", "true");
   await facts.getByRole("button", { name: "Trang 1" }).first().click();
   await page.screenshot({ path: path.join(shots, "01-duyet-du-kien.png") });
@@ -63,10 +63,10 @@ test("review CV facts, score by citing them, revise and compare", async ({
 
   // 2. Score: every level cites a reviewed fact; no fact means "Chưa rõ".
   await page
-    .getByRole("button", { name: /^Xem ứng tuyển/u })
+    .getByRole("link", { name: /^Chấm điểm/u })
     .first()
     .click();
-  const panel = page.getByRole("region", { name: "Đánh giá hồ sơ" });
+  const panel = page.getByRole("region", { name: "Chấm điểm" });
   const bar = panel.getByRole("group", { name: "Tổng điểm và lưu đánh giá" });
   await expect(bar.getByText("Chưa chấm")).toBeVisible();
   const level = (title: string, value: number) =>
@@ -79,11 +79,16 @@ test("review CV facts, score by citing them, revise and compare", async ({
   }
   async function check(title: string, fact: RegExp) {
     const picker = page.getByRole("dialog", {
-      name: `Dữ kiện làm căn cứ cho ${title}`,
+      name: `Bằng chứng trong CV cho ${title}`,
     });
     if (!(await picker.isVisible())) {
       await panel
-        .getByRole("button", { name: `Chọn dữ kiện làm căn cứ cho ${title}` })
+        .getByRole("button", {
+          name: new RegExp(
+            `^(?:Chọn bằng chứng trong CV|Thêm bằng chứng) cho ${title.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}$`,
+            "u",
+          ),
+        })
         .click();
     }
     await picker.getByRole("checkbox", { name: fact }).check();
@@ -96,15 +101,20 @@ test("review CV facts, score by citing them, revise and compare", async ({
   await check("Kinh nghiệm Python", /^Kỹ năng python: Python, SQL, Git/u);
   await expect(level("Kinh nghiệm Python", 2)).toBeEnabled();
   await expect(level("Kinh nghiệm Python", 3)).toBeDisabled();
-  await expect(row("Kinh nghiệm Python")).toContainText("Tối đa mức 2");
+  await expect(row("Kinh nghiệm Python")).toContainText(
+    "Mới có kỹ năng hoặc học vấn nên chỉ chọn được tới mức 2",
+  );
   await check(
     "Kinh nghiệm Python",
-    /^Số lượng[^:]*: 3 years Python developer/u,
+    /^Thời lượng, con số[^:]*: 3 years Python developer/u,
   );
   await expect(level("Kinh nghiệm Python", 4)).toBeEnabled();
   await expect(level("Kinh nghiệm Python", 5)).toBeDisabled();
+  await expect(row("Kinh nghiệm Python")).toContainText(
+    "Mới có 2 bằng chứng khác nhau nên chỉ chọn được tới mức 4",
+  );
   await choose("Kinh nghiệm Python", 4);
-  await check("Cơ sở dữ liệu", /^Số lượng[^:]*: 2 years PostgreSQL/u);
+  await check("Cơ sở dữ liệu", /^Thời lượng, con số[^:]*: 2 years PostgreSQL/u);
   await choose("Cơ sở dữ liệu", 3);
   // The CV says nothing about teamwork, so that level cannot be chosen.
   await expect(level("Làm việc nhóm", 1)).toBeDisabled();
@@ -127,9 +137,9 @@ test("review CV facts, score by citing them, revise and compare", async ({
   );
   await choose("Kinh nghiệm Python", 5);
   await bar
-    .getByLabel("Lý do sửa đánh giá")
+    .getByLabel("Vì sao bạn sửa điểm? (bắt buộc)")
     .fill("Phỏng vấn xác nhận ứng viên dẫn dắt dự án Python.");
-  await bar.getByRole("button", { name: "Lưu phiên bản mới" }).click();
+  await bar.getByRole("button", { name: "Lưu điểm đã sửa" }).click();
   await expect(panel.getByText("Đã lưu đánh giá.")).toBeVisible();
   await panel.getByRole("tab", { name: /^Lịch sử/u }).click();
   const history = panel.getByRole("list").filter({ hasText: "Phiên bản 2" });

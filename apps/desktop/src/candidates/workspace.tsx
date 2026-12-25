@@ -1,7 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
+import { SYNTHETIC_ONLY } from "../refresh";
+import { IntakeDialog } from "../screening/intake-dialog";
+import { IntakePositionDialog } from "../screening/intake-position-dialog";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
 import type { CandidateClient } from "./client";
@@ -16,12 +19,17 @@ import { useCandidateWorkspace } from "./use-workspace";
 import { ApplicationsWorkspace } from "../applications/workspace";
 import { CandidatePdfs } from "../documents/workspace";
 
+type IntakeStep =
+  | { kind: "pick" }
+  | { kind: "intake"; positionId: string; positionTitle: string };
+
 export function CandidateWorkspace({
   session,
   client,
   access,
   selectedId,
   onSelect,
+  onOpenPositions,
   blocked,
 }: {
   session: MemorySessionState;
@@ -29,6 +37,7 @@ export function CandidateWorkspace({
   access: DesktopAccess;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  onOpenPositions?: (() => void) | undefined;
   blocked: boolean;
 }) {
   const {
@@ -96,6 +105,20 @@ export function CandidateWorkspace({
       ? deletingState.targets
       : null;
 
+  const intakeTriggerRef = useRef<HTMLButtonElement>(null);
+  const [intakeState, setIntakeState] = useState<{
+    authority: string | null;
+    step: IntakeStep;
+  } | null>(null);
+  const intake =
+    intakeState && intakeState.authority === authority
+      ? intakeState.step
+      : null;
+  const canIntake =
+    canWrite &&
+    !blocked &&
+    (roleAccess?.permissions.includes("position.read") ?? false);
+
   function openDelete(targets: readonly DeleteTarget[]) {
     if (!targets.length || !authority) return;
     setDeletingState({ authority, targets });
@@ -130,6 +153,45 @@ export function CandidateWorkspace({
   );
   const eraseDisabled = !canErase || loading || pending || !!command || blocked;
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const previousSelectedRef = useRef<string | null>(selectedId);
+  const returnFocusIdRef = useRef<string | null>(null);
+  const stalePageRef = useRef<typeof page>(null);
+
+  useEffect(() => {
+    const previous = previousSelectedRef.current;
+    previousSelectedRef.current = selectedId;
+    if (previous !== null && selectedId === null) {
+      returnFocusIdRef.current = previous;
+      stalePageRef.current = page;
+    } else if (selectedId !== null) {
+      returnFocusIdRef.current = null;
+      stalePageRef.current = null;
+    }
+
+    if (selectedId !== null || returnFocusIdRef.current === null) return;
+    if (!page) {
+      stalePageRef.current = null;
+      return;
+    }
+    if (page === stalePageRef.current) return;
+
+    const targetId = returnFocusIdRef.current;
+    returnFocusIdRef.current = null;
+    stalePageRef.current = null;
+    const item = page.items.find((candidate) => candidate.id === targetId);
+    if (!item) return;
+    const label = `Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`;
+    const buttons = sectionRef.current?.querySelectorAll("button");
+    if (!buttons) return;
+    for (const button of buttons) {
+      if (button.getAttribute("aria-label") === label) {
+        button.focus();
+        return;
+      }
+    }
+  }, [selectedId, page]);
+
   const visibleDetail = detail && detail.id === selectedId ? detail : null;
   const applicationKey = visibleDetail
     ? `${visibleDetail.id}:${visibleDetail.scope_id}:${visibleDetail.privacy_epoch}`
@@ -137,6 +199,7 @@ export function CandidateWorkspace({
 
   return (
     <section
+      ref={sectionRef}
       data-cv-screen=""
       className="candidate-workspace min-w-0 space-y-5"
       aria-label="Không gian ứng viên"
@@ -148,6 +211,7 @@ export function CandidateWorkspace({
         blocked={blocked}
         canWrite={canWrite}
         canRead={canRead}
+        canIntake={canIntake}
         hasMetadata={!!metadata}
         busy={busy}
         accessLoading={accessLoading}
@@ -157,8 +221,13 @@ export function CandidateWorkspace({
         formFailure={formFailure}
         hasEditor={!!editor}
         conflict={conflict}
+        intakeButtonRef={intakeTriggerRef}
         onSelectList={() => {
           select(null);
+        }}
+        onIntake={() => {
+          if (canIntake && authority)
+            setIntakeState({ authority, step: { kind: "pick" } });
         }}
         onCreate={() => {
           open("create");
@@ -189,48 +258,80 @@ export function CandidateWorkspace({
               onHistoryMore={() => {
                 void moreHistory();
               }}
-            >
-              {canErase && visibleDetail.eligibility.can_request_erasure && (
-                <EraseCandidate
-                  candidateId={visibleDetail.id}
-                  expectedRevision={visibleDetail.revision}
-                  name={visibleDetail.display_name}
-                  disabled={eraseDisabled}
-                  onDelete={(target) => {
-                    openDelete([target]);
-                  }}
+              documents={
+                <CandidatePdfs
+                  key={[
+                    authority ?? "",
+                    visibleDetail.id,
+                    String(visibleDetail.revision),
+                    visibleDetail.privacy_epoch,
+                  ].join(":")}
+                  session={session}
+                  candidate={visibleDetail}
+                  canWrite={canWrite}
+                  onHasPdf={onHasPdf}
                 />
-              )}
-              <CandidatePdfs
-                key={[
-                  authority ?? "",
-                  visibleDetail.id,
-                  String(visibleDetail.revision),
-                  visibleDetail.privacy_epoch,
-                ].join(":")}
-                session={session}
-                candidate={visibleDetail}
-                canWrite={canWrite}
-                onHasPdf={onHasPdf}
-              />
-              <ApplicationsWorkspace
-                key={applicationKey}
-                session={session}
-                candidate={visibleDetail}
-                access={roleAccess}
-                blocked={blocked}
-                onOpenCandidate={select}
-              />
-            </CandidateDetail>
+              }
+              applications={
+                <ApplicationsWorkspace
+                  key={applicationKey}
+                  session={session}
+                  candidate={visibleDetail}
+                  access={roleAccess}
+                  blocked={blocked}
+                  onOpenCandidate={select}
+                />
+              }
+              erasure={
+                canErase && visibleDetail.eligibility.can_request_erasure ? (
+                  <EraseCandidate
+                    candidateId={visibleDetail.id}
+                    expectedRevision={visibleDetail.revision}
+                    name={visibleDetail.display_name}
+                    disabled={eraseDisabled}
+                    onDelete={(target) => {
+                      openDelete([target]);
+                    }}
+                  />
+                ) : null
+              }
+            />
           )}
-          {canErase && (
+          {selectedId === null && (
+            <CandidateListView
+              search={search}
+              onSearchChange={setSearch}
+              query={query}
+              onQueryChange={setQuery}
+              metadata={metadata}
+              loading={loading}
+              page={page}
+              selectedId={selectedId}
+              syntheticAttestation={syntheticAttestation}
+              onSelect={select}
+              onDelete={
+                canErase
+                  ? (target) => {
+                      openDelete([target]);
+                    }
+                  : undefined
+              }
+              eraseDisabled={eraseDisabled}
+              selecting={
+                canErase
+                  ? {
+                      list: listSelection,
+                      disabled: eraseDisabled,
+                      onDelete: openDelete,
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {canErase && selectedId === null && (
             <ErasureDuePanel
               session={session}
-              refreshKey={[
-                String(erasures),
-                visibleDetail?.id ?? "",
-                visibleDetail?.consent_status ?? "",
-              ].join(":")}
+              refreshKey={String(erasures)}
               disabled={eraseDisabled}
               onOpen={select}
               onDelete={(target) => {
@@ -238,35 +339,6 @@ export function CandidateWorkspace({
               }}
             />
           )}
-          <CandidateListView
-            search={search}
-            onSearchChange={setSearch}
-            query={query}
-            onQueryChange={setQuery}
-            metadata={metadata}
-            loading={loading}
-            page={page}
-            selectedId={selectedId}
-            syntheticAttestation={syntheticAttestation}
-            onSelect={select}
-            onDelete={
-              canErase
-                ? (target) => {
-                    openDelete([target]);
-                  }
-                : undefined
-            }
-            eraseDisabled={eraseDisabled}
-            selecting={
-              canErase
-                ? {
-                    list: listSelection,
-                    disabled: eraseDisabled,
-                    onDelete: openDelete,
-                  }
-                : undefined
-            }
-          />
         </>
       )}
       {deleting && (
@@ -310,6 +382,51 @@ export function CandidateWorkspace({
           }}
           onClose={() => {
             if (!pending) setEditor(null);
+          }}
+        />
+      )}
+      {intake?.kind === "pick" && canIntake && (
+        <IntakePositionDialog
+          session={session}
+          onClose={() => {
+            setIntakeState(null);
+          }}
+          onSelect={(position) => {
+            if (!authority) return;
+            setIntakeState({
+              authority,
+              step: {
+                kind: "intake",
+                positionId: position.id,
+                positionTitle: position.title,
+              },
+            });
+          }}
+          onOpenPositions={() => {
+            setIntakeState(null);
+            if (onOpenPositions) onOpenPositions();
+            else window.location.hash = "positions";
+          }}
+        />
+      )}
+      {intake?.kind === "intake" && (blocked || canIntake) && (
+        <IntakeDialog
+          session={session}
+          positionId={intake.positionId}
+          positionTitle={intake.positionTitle}
+          progressIntervalMs={
+            access.configuration.company_ui.session_recheck_ms
+          }
+          syntheticAttestation={SYNTHETIC_ONLY}
+          onClose={() => {
+            setIntakeState(null);
+            queueMicrotask(() => {
+              intakeTriggerRef.current?.focus();
+            });
+          }}
+          onStarted={(runId) => {
+            setIntakeState(null);
+            window.location.hash = `screening/${encodeURIComponent(runId)}`;
           }}
         />
       )}

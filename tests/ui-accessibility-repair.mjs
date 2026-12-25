@@ -266,7 +266,7 @@ try {
         location.hash = "review";
       });
       await page
-        .getByRole("heading", { name: "Đánh giá hồ sơ", exact: true })
+        .getByRole("heading", { name: "Chấm điểm", exact: true })
         .waitFor();
       await page.evaluate(() => {
         location.hash = "settings";

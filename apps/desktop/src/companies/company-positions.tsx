@@ -10,27 +10,35 @@ import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
-import { positionReadinessReason } from "../positions/readiness";
+import {
+  positionReadinessReason,
+  positionStatusBadge,
+} from "../positions/readiness";
+import { QuickCreateLauncher } from "../positions/quick-create-launcher";
 import { fetchPositionPage } from "../positions/workspace-commands";
 
 export function CompanyPositions({
   session,
   access,
   companyId,
+  companyName,
   archived,
   onOpenPosition,
+  onOpenCompany,
 }: {
   session: MemorySessionState;
   access: StaffAccess;
   companyId: string;
+  companyName?: string | undefined;
   archived: boolean;
   onOpenPosition: (companyId: string, positionId: string) => void;
+  onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const headingId = useId();
   const authority = staffAuthorityKey(session);
+  const authorityMatches = staffAccessMatches(session, access);
   const canRead =
-    staffAccessMatches(session, access) &&
-    access.permissions.includes("position.read");
+    authorityMatches && access.permissions.includes("position.read");
 
   const [cursor, setCursor] = useState<{
     companyId: string;
@@ -101,13 +109,32 @@ export function CompanyPositions({
             >
               Vị trí tuyển dụng
             </h2>
-            {canRead && (
-              <Button variant="outline" size="sm" asChild>
-                <a href={`#positions/${encodeURIComponent(companyId)}`}>
-                  Mở màn Vị trí
-                </a>
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!archived && authorityMatches && (
+                <QuickCreateLauncher
+                  session={session}
+                  permissions={access.permissions}
+                  defaultCompany={{ id: companyId, name: companyName ?? "" }}
+                  constraints={activePage?.constraints ?? null}
+                  buttonVariant="default"
+                  buttonSize="sm"
+                  onCreated={(created) => {
+                    onOpenPosition(created.companyId, created.positionId);
+                  }}
+                  onSaved={() => {
+                    setSerial((count) => count + 1);
+                  }}
+                  onOpenCreatedCompany={onOpenCompany}
+                />
+              )}
+              {canRead && (
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`#positions/${encodeURIComponent(companyId)}`}>
+                    Mở màn Vị trí
+                  </a>
+                </Button>
+              )}
+            </div>
           </div>
 
           {!canRead ? (
@@ -144,12 +171,16 @@ export function CompanyPositions({
             <UiStateNotice
               kind="empty"
               className="my-0"
-              title="Chưa có vị trí nào. Tạo vị trí ở màn Vị trí."
+              title="Chưa có vị trí nào."
             />
           ) : (
             <ul className="m-0 grid list-none gap-2.5 p-0">
               {activePage.items.map((item) => {
-                const reason = positionReadinessReason(item.readiness);
+                const statusBadge = positionStatusBadge(item);
+                const reason =
+                  item.archived_at === null
+                    ? positionReadinessReason(item.readiness)
+                    : null;
                 return (
                   <li
                     key={item.id}
@@ -166,23 +197,17 @@ export function CompanyPositions({
                       >
                         {item.title}
                       </Button>
-                      {item.archived_at !== null && (
-                        <Badge variant="secondary" size="sm">
-                          Đã lưu trữ
-                        </Badge>
-                      )}
+                      <Badge variant={statusBadge.variant} size="sm">
+                        {statusBadge.label}
+                      </Badge>
                     </div>
-                    <div className="min-w-0 text-sm">
-                      {reason === null ? (
-                        <Badge variant="success" size="sm">
-                          Sẵn sàng nhận CV
-                        </Badge>
-                      ) : (
+                    {reason !== null && (
+                      <div className="min-w-0 text-sm">
                         <p className="m-0 text-sm text-muted-foreground">
                           {reason}
                         </p>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}

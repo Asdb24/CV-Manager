@@ -546,7 +546,7 @@ async function openReview(page: Page) {
     exact: true,
   });
   const panel = page.getByRole("region", {
-    name: "Đánh giá hồ sơ",
+    name: "Chấm điểm",
     exact: true,
   });
   await expect(
@@ -625,9 +625,19 @@ test.describe.serial("Review split screen", () => {
   test("1. The review route shows the CV beside the assessment and the AI proposal", async () => {
     await routeReview(page, null, [4, 2, null]);
     const { documentPane, panel } = await openReview(page);
+    const header = page.locator("header", {
+      has: page.getByRole("heading", { level: 1, name: "Chấm điểm" }),
+    });
     await expect(
-      page.getByRole("heading", { level: 1, name: "Đánh giá hồ sơ" }),
+      header.getByRole("button", {
+        name: "Đang đánh giá · Chuyển giai đoạn",
+        exact: true,
+      }),
     ).toBeVisible();
+    await expect(header).not.toContainText("· Giai đoạn: Đang đánh giá");
+    await expect(
+      header.getByRole("button", { name: "Kiểm tra công bằng" }),
+    ).toHaveCount(0);
     await expect(page.getByText("Ứng viên mẫu An")).toBeVisible();
     await expect(documentPane.getByText(/Trang 1\s*\/\s*2/u)).toBeVisible();
     // The compact heading leaves the CV most of the first screen.
@@ -669,7 +679,7 @@ test.describe.serial("Review split screen", () => {
     await expect(tabs.getByRole("tab")).toHaveText([
       "Chấm điểm",
       "AI",
-      "Dữ kiện (1)",
+      "Thông tin trong CV (1)",
       "Kiểm tra CV",
       "Lịch sử (1)",
     ]);
@@ -681,8 +691,13 @@ test.describe.serial("Review split screen", () => {
     const aiTab = tabs.getByRole("tab", { name: "AI" });
     await expect(aiTab).toBeFocused();
     await expect(aiTab).toHaveAttribute("aria-selected", "true");
+    const aiRegion = panel.getByRole("region", {
+      name: "Đề xuất AI",
+      exact: true,
+    });
+    await expect(aiRegion).toBeVisible();
     await expect(
-      panel.getByRole("region", { name: "Đề xuất AI", exact: true }),
+      aiRegion.getByRole("button", { name: "Kiểm tra công bằng", exact: true }),
     ).toBeVisible();
     await page.keyboard.press("End");
     await expect(tabs.getByRole("tab", { name: /^Lịch sử/u })).toBeFocused();
@@ -751,9 +766,9 @@ test.describe.serial("Review split screen", () => {
     await documentPane.getByRole("button", { name: "Trang trước" }).click();
     await expect(documentPane.getByText(/Trang 1\s*\/\s*2/u)).toBeVisible();
     // A "Trang N" link of the extracted facts turns the same viewer.
-    await openTab(panel, "Dữ kiện");
+    await openTab(panel, "Thông tin trong CV");
     await page
-      .getByRole("complementary", { name: "Dữ kiện trích xuất" })
+      .getByRole("complementary", { name: "Thông tin trong CV" })
       .getByRole("button", { name: "Trang 2", exact: true })
       .click();
     await expect(
@@ -791,7 +806,7 @@ test.describe.serial("Review split screen", () => {
     await expect(unknown.locator(".score-fill")).toHaveCount(0);
     // A weighted Unknown leaves the server total empty; the screen does not invent one.
     const summary = breakdown.locator("dl");
-    await expect(summary).toContainText("Chưa đủ dữ kiện để tính tổng");
+    await expect(summary).toContainText("Chưa đủ thông tin để tính tổng");
     // The total sits on one line at the head of the same card.
     const total = summary
       .locator("div")
@@ -831,7 +846,7 @@ test.describe.serial("Review split screen", () => {
       location.hash = `candidates/${id}`;
     }, candidateId);
     const entry = page.getByRole("link", {
-      name: "Mở màn hình đánh giá Lập trình viên backend",
+      name: "Chấm điểm — Lập trình viên backend",
     });
     await expect(entry).toBeVisible();
     await page
@@ -844,37 +859,12 @@ test.describe.serial("Review split screen", () => {
     ).toBeVisible();
   });
 
-  test("6. In the candidate profile a quote chip still opens the PDF dialog", async () => {
-    await routeReview(page, null, [4, 2, null]);
-    await page.evaluate(() => {
-      location.hash = "overview";
-    });
-    await page.evaluate((id) => {
-      location.hash = `candidates/${id}`;
-    }, candidateId);
-    await page
-      .getByRole("button", { name: "Xem ứng tuyển Lập trình viên backend" })
-      .click();
-    const row = await explanation(
-      page.getByRole("region", { name: "Đánh giá hồ sơ", exact: true }),
-      "Kinh nghiệm Python",
-    );
-    await row
-      .getByRole("button", { name: "Mở PDF tại trang 2", exact: true })
-      .click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText(/Trang 2\s*\/\s*2/u)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-  });
-
   test("7. Without an application the route explains how to choose one", async () => {
     await page.evaluate(() => {
       location.hash = "review";
     });
     await expect(
-      page.getByRole("heading", { name: "Chọn hồ sơ ứng tuyển để đánh giá" }),
+      page.getByRole("heading", { name: "Chọn hồ sơ để chấm điểm" }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Mở danh sách ứng viên", exact: true })
@@ -999,40 +989,42 @@ test.describe.serial("Review split screen", () => {
       },
     );
     const { panel } = await openReview(page);
-    await expect(panel).toContainText("CV có 1 dữ kiện chưa được duyệt");
-    await panel.getByRole("button", { name: "Mở tab Dữ kiện" }).click();
-    await expect(panel.getByRole("tab", { name: /^Dữ kiện/u })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    const factsAside = page.getByRole("complementary", {
-      name: "Dữ kiện trích xuất",
-    });
-    await expect(factsAside).toBeInViewport();
-    await factsAside
+    await expect(panel).toContainText("CV có 1 thông tin chưa xem.");
+    await expect(
+      panel.getByRole("button", { name: "Xem từng mục", exact: true }),
+    ).toBeVisible();
+    await panel
       .getByRole("button", {
-        name: "Xác nhận: Thời gian làm việc Python",
+        name: "Xác nhận máy đọc đúng 1 mục",
         exact: true,
       })
       .click();
-    await expect(panel).not.toContainText("dữ kiện chưa được duyệt");
-    await openTab(panel, "Chấm điểm");
+    await expect(
+      panel.getByRole("tab", { name: /^Chấm điểm/u }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(panel).not.toContainText("thông tin chưa xem");
+    await expect(
+      panel.getByText("Đã xác nhận 1 mục. Bạn có thể chấm điểm.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     const pick = panel.getByRole("button", {
-      name: "Chọn dữ kiện làm căn cứ cho Kinh nghiệm Python",
+      name: "Chọn bằng chứng trong CV cho Kinh nghiệm Python",
     });
     await expect(pick).toBeEnabled();
     // The picker lists the confirmed fact; citing it opens the level segments.
     await pick.click();
     const picker = page.getByRole("dialog", {
-      name: "Dữ kiện làm căn cứ cho Kinh nghiệm Python",
+      name: "Bằng chứng trong CV cho Kinh nghiệm Python",
     });
     await picker.getByRole("checkbox").first().check();
     await page.keyboard.press("Escape");
-    await expect(
-      panel
-        .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
-        .getByRole("radio", { name: "Mức 1" }),
-    ).toBeEnabled();
+    const level1 = panel
+      .getByRole("radiogroup", { name: "Kinh nghiệm Python" })
+      .getByRole("radio", { name: "Mức 1" });
+    await expect(level1).toBeEnabled();
+    await level1.click();
+    await expect(level1).toHaveAttribute("aria-checked", "true");
 
     // The citation is a draft now: leaving asks first, and staying keeps it.
     const leave = page.getByRole("dialog", {
@@ -1090,9 +1082,7 @@ test.describe.serial("Review split screen", () => {
       documentPane.getByRole("button", { name: "Thử lại" }),
     ).toBeVisible();
     await expect(
-      scoreBar(
-        page.getByRole("region", { name: "Đánh giá hồ sơ", exact: true }),
-      ),
+      scoreBar(page.getByRole("region", { name: "Chấm điểm", exact: true })),
     ).toBeVisible();
     await expect(page.locator("main")).not.toContainText("Kiểm tra kết nối");
   });
@@ -1122,14 +1112,17 @@ test.describe.serial("Review split screen", () => {
       location.hash = `review/${id}`;
     }, APPLICATION_ID);
     const alert = page.getByRole("alert").filter({
-      hasText: "Chưa mở được màn hình đánh giá",
+      hasText: "Chưa mở được màn hình chấm điểm",
     });
     await expect(alert).toContainText(
-      "Chưa thể mở hồ sơ ứng tuyển khi quyền hoặc đồng ý của ứng viên chưa có hiệu lực.",
+      "Đồng ý của ứng viên đã hết hạn. Gia hạn đồng ý trong hồ sơ ứng viên",
     );
     await expect(alert).not.toContainText("Kiểm tra kết nối");
     await expect(
-      page.getByRole("link", { name: "Về hồ sơ ứng viên" }),
+      page.getByRole("link", { name: "Về danh sách chấm điểm" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Mở hồ sơ ứng viên" }),
     ).toBeVisible();
   });
 
@@ -1274,11 +1267,31 @@ test.describe.serial("Review split screen", () => {
     );
   });
 
-  test("17. The facts tab opens with the CV timeline; a bar turns the CV to its line", async () => {
+  test("17. The CV info tab shows extracted items before the timeline; a bar turns the CV to its line", async () => {
     await routeReview(page, null, [4, 2, null]);
     const { documentPane, panel } = await openReview(page);
-    await openTab(panel, "Dữ kiện");
+    await openTab(panel, "Thông tin trong CV");
+    const factsAside = panel.getByRole("complementary", {
+      name: "Thông tin trong CV",
+    });
     const strip = panel.getByRole("region", { name: "Dòng thời gian" });
+    await expect(factsAside).toBeVisible();
+    await expect(strip).toBeVisible();
+    const factsBeforeTimeline = await panel.evaluate((root) => {
+      const aside = root.querySelector(
+        'aside[aria-label="Thông tin trong CV"]',
+      );
+      const timeline = root.querySelector(
+        'section[aria-label="Dòng thời gian"]',
+      );
+      return Boolean(
+        aside &&
+        timeline &&
+        aside.compareDocumentPosition(timeline) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    expect(factsBeforeTimeline).toBe(true);
     await expect(strip).toContainText(
       "Thời gian đi làm theo các mốc trong CV: 8 năm 3 tháng.",
     );

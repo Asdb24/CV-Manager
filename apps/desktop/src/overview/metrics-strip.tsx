@@ -1,11 +1,9 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import {
-  IconChartDonut3,
   IconCheck,
   IconClock,
   IconCpu,
   IconRefresh,
-  IconTable,
   IconUserCheck,
   IconUsers,
 } from "@tabler/icons-react";
@@ -20,14 +18,6 @@ import {
   type DonutSegment,
 } from "@cv/ui/components/ui/donut-chart";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@cv/ui/components/ui/table";
 import { cn } from "@cv/ui/lib/utils";
 import { stageLabels } from "../applications/commands";
 import { recommendationLabel } from "../format";
@@ -183,33 +173,31 @@ export function MetricsStrip({
               ] as const
             ).map((metric, idx) => {
               const Icon = metric.icon;
-              return (
-                <div
-                  key={metric.id}
-                  className={cn(
-                    "flex flex-col justify-between px-5 py-4 transition-colors duration-200 hover:bg-muted/35",
-                    idx === 1 && "sm:border-l sm:border-border lg:border-l-0",
-                    idx === 2 && "sm:border-t sm:border-border lg:border-t-0",
-                    idx === 3 &&
-                      "sm:border-t sm:border-l sm:border-border lg:border-t-0 lg:border-l-0",
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="m-0 truncate text-xs font-semibold text-muted-foreground">
+              const cellClassName = cn(
+                "flex flex-col justify-between px-5 py-4 transition-colors duration-200 hover:bg-muted/35",
+                idx === 1 && "sm:border-l sm:border-border lg:border-l-0",
+                idx === 2 && "sm:border-t sm:border-border lg:border-t-0",
+                idx === 3 &&
+                  "sm:border-t sm:border-l sm:border-border lg:border-t-0 lg:border-l-0",
+              );
+              const content = (
+                <>
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-muted-foreground">
                       {metric.label}
-                    </p>
+                    </span>
                     <span
                       aria-hidden="true"
                       className="grid size-7 shrink-0 place-items-center rounded-[var(--radius-badge)] border border-border bg-muted/60 text-muted-foreground"
                     >
                       <Icon className="size-4" stroke={1.75} />
                     </span>
-                  </div>
+                  </span>
 
-                  <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                    <p className="m-0 font-mono text-3xl font-bold tabular-nums text-foreground">
+                  <span className="mt-2.5 flex w-full items-baseline justify-between gap-2">
+                    <span className="font-mono text-3xl font-bold tabular-nums text-foreground">
                       {metric.value}
-                    </p>
+                    </span>
                     {metric.unknownCount > 0 ? (
                       <Badge
                         variant="warning"
@@ -223,7 +211,32 @@ export function MetricsStrip({
                         {metric.tag}
                       </span>
                     )}
-                  </div>
+                  </span>
+                </>
+              );
+
+              if (metric.id === "pending") {
+                return (
+                  <button
+                    key={metric.id}
+                    type="button"
+                    aria-label={`Chờ chấm điểm: ${String(summary.assessments.not_assessed)}. Mở danh sách chờ chấm`}
+                    onClick={() => {
+                      navigate("review");
+                    }}
+                    className={cn(
+                      cellClassName,
+                      "w-full cursor-pointer bg-transparent text-left hover:bg-accent/55 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
+                    )}
+                  >
+                    {content}
+                  </button>
+                );
+              }
+
+              return (
+                <div key={metric.id} className={cellClassName}>
+                  {content}
                 </div>
               );
             })}
@@ -235,9 +248,6 @@ export function MetricsStrip({
 }
 
 export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
-  const [funnelView, setFunnelView] = useState<"chart" | "table">("chart");
-  const [evalView, setEvalView] = useState<"chart" | "table">("chart");
-
   const totalApps = summary.applications;
   const stageSegments: DonutSegment[] = STAGE_ORDER.map(
     ({ key, colorVar }) => ({
@@ -256,10 +266,10 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
       color: colorVar,
     }),
   );
-  const totalRecommendations = recommendationSegments.reduce(
-    (sum, segment) => sum + segment.value,
-    0,
-  );
+
+  const showAiJobs =
+    summary.ai_jobs.running + summary.ai_jobs.queued + summary.ai_jobs.failed >
+    0;
 
   return (
     <div className="cv-shell-stagger-2 grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -271,74 +281,17 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
             </h2>
             <InfoHint label="Giải thích biểu đồ giai đoạn">
               Phân bổ toàn bộ {totalApps} hồ sơ ứng tuyển theo từng bước tuyển
-              dụng hiện tại. Chuyển sang Bảng số để xem số liệu dạng bảng.
+              dụng hiện tại.
             </InfoHint>
-          </div>
-          <div
-            role="group"
-            aria-label="Chế độ xem tiến độ hồ sơ theo giai đoạn"
-            className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2.5 rounded-[var(--radius)] border border-border bg-muted px-1.5 pt-1.5 pb-2"
-          >
-            <Button
-              variant={funnelView === "chart" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={funnelView === "chart"}
-              className={cn(funnelView === "chart" && "cv-selected-pill-25d")}
-              onClick={() => {
-                setFunnelView("chart");
-              }}
-            >
-              <IconChartDonut3 className="size-4" aria-hidden="true" />
-              <span>Biểu đồ</span>
-            </Button>
-            <Button
-              variant={funnelView === "table" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={funnelView === "table"}
-              className={cn(funnelView === "table" && "cv-selected-pill-25d")}
-              onClick={() => {
-                setFunnelView("table");
-              }}
-            >
-              <IconTable className="size-4" aria-hidden="true" />
-              <span>Bảng số</span>
-            </Button>
           </div>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col justify-center">
-          {funnelView === "chart" ? (
-            <DonutChart
-              segments={stageSegments}
-              totalLabel="hồ sơ"
-              ariaLabel="Biểu đồ tròn số hồ sơ theo từng giai đoạn"
-              emptyLabel="Chưa có hồ sơ"
-            />
-          ) : (
-            <Table containerLabel="Bảng phân bổ hồ sơ theo giai đoạn">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Giai đoạn</TableHead>
-                  <TableHead className="text-right">Số hồ sơ</TableHead>
-                  <TableHead className="text-right">Tỷ lệ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {STAGE_ORDER.map(({ key }) => (
-                  <TableRow key={key}>
-                    <TableCell className="font-semibold">
-                      {stageLabels[key]}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {summary.stages[key]}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatPercent(summary.stages[key], totalApps)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <DonutChart
+            segments={stageSegments}
+            totalLabel="hồ sơ"
+            ariaLabel="Biểu đồ tròn số hồ sơ theo từng giai đoạn"
+            emptyLabel="Chưa có hồ sơ"
+          />
         </CardContent>
       </Card>
 
@@ -351,124 +304,69 @@ export function AnalyticsSection({ summary }: { summary: ReportSummary }) {
             <InfoHint label="Giải thích kết quả đánh giá và AI">
               Tổng hợp từ các hồ sơ nhân viên đã lưu điểm theo bộ tiêu chí đã
               duyệt ({summary.assessments.ai_assisted} bản chấm có tham khảo
-              AI). Đề xuất AI chỉ để tham khảo và không được tính là điểm; mức
-              “Chưa rõ” không được tính là 0.
+              AI).
             </InfoHint>
           </div>
-          <div
-            role="group"
-            aria-label="Chế độ xem kết quả đánh giá"
-            className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-x-2 gap-y-2.5 rounded-[var(--radius)] border border-border bg-muted px-1.5 pt-1.5 pb-2"
-          >
-            <Button
-              variant={evalView === "chart" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={evalView === "chart"}
-              className={cn(evalView === "chart" && "cv-selected-pill-25d")}
-              onClick={() => {
-                setEvalView("chart");
-              }}
-            >
-              <IconChartDonut3 className="size-4" aria-hidden="true" />
-              <span>Biểu đồ</span>
-            </Button>
-            <Button
-              variant={evalView === "table" ? "default" : "ghost"}
-              size="sm"
-              aria-pressed={evalView === "table"}
-              className={cn(evalView === "table" && "cv-selected-pill-25d")}
-              onClick={() => {
-                setEvalView("table");
-              }}
-            >
-              <IconTable className="size-4" aria-hidden="true" />
-              <span>Bảng số</span>
-            </Button>
-          </div>
         </CardHeader>
-        <CardContent className="flex flex-1 flex-col justify-between gap-4">
-          {evalView === "chart" ? (
-            <DonutChart
-              segments={recommendationSegments}
-              totalLabel="đánh giá"
-              ariaLabel="Biểu đồ tròn kết quả đánh giá hồ sơ"
-              emptyLabel="Chưa có kết quả"
-            />
-          ) : (
-            <Table containerLabel="Bảng phân bổ kết quả đánh giá hồ sơ">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Khuyến nghị</TableHead>
-                  <TableHead className="text-right">Số hồ sơ</TableHead>
-                  <TableHead className="text-right">Tỷ lệ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recommendationSegments.map((segment) => (
-                  <TableRow key={segment.key}>
-                    <TableCell className="font-semibold">
-                      {segment.label}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {segment.value}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatPercent(segment.value, totalRecommendations)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <CardContent
+          className={cn(
+            "flex flex-1 flex-col gap-4",
+            showAiJobs ? "justify-between" : "justify-center",
           )}
+        >
+          <DonutChart
+            segments={recommendationSegments}
+            totalLabel="đánh giá"
+            ariaLabel="Biểu đồ tròn kết quả đánh giá hồ sơ"
+            emptyLabel="Chưa có kết quả"
+          />
 
-          <div className="space-y-1.5 border-t border-border pt-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                <IconCpu
-                  className="size-4 text-[var(--brand-text)]"
-                  aria-hidden="true"
-                />
-                Đề xuất AI
-              </span>
-              <dl className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <div className="inline-flex items-center gap-1">
-                  <dt className="text-muted-foreground">Xong:</dt>
-                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                    {summary.ai_jobs.completed}
-                  </dd>
-                </div>
-                <div className="inline-flex items-center gap-1">
-                  <dt className="text-muted-foreground">Đang chạy:</dt>
-                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                    {summary.ai_jobs.queued + summary.ai_jobs.running}
-                  </dd>
-                </div>
-                <div className="inline-flex items-center gap-1">
-                  <dt className="text-muted-foreground">Chưa chạy:</dt>
-                  <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
-                    {summary.ai_jobs.none}
-                  </dd>
-                </div>
-                <div className="inline-flex items-center gap-1">
-                  <dt className="text-muted-foreground">Lỗi:</dt>
-                  <dd
-                    className={cn(
-                      "m-0 font-mono font-semibold tabular-nums",
-                      summary.ai_jobs.failed > 0
-                        ? "text-destructive-soft-fg"
-                        : "text-foreground",
-                    )}
-                  >
-                    {summary.ai_jobs.failed}
-                  </dd>
-                </div>
-              </dl>
+          {showAiJobs && (
+            <div className="border-t border-border pt-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                  <IconCpu
+                    className="size-4 text-[var(--brand-text)]"
+                    aria-hidden="true"
+                  />
+                  Đề xuất AI
+                </span>
+                <dl className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <div className="inline-flex items-center gap-1">
+                    <dt className="text-muted-foreground">Xong:</dt>
+                    <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                      {summary.ai_jobs.completed}
+                    </dd>
+                  </div>
+                  <div className="inline-flex items-center gap-1">
+                    <dt className="text-muted-foreground">Đang chạy:</dt>
+                    <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                      {summary.ai_jobs.queued + summary.ai_jobs.running}
+                    </dd>
+                  </div>
+                  <div className="inline-flex items-center gap-1">
+                    <dt className="text-muted-foreground">Chưa chạy:</dt>
+                    <dd className="m-0 font-mono font-semibold tabular-nums text-foreground">
+                      {summary.ai_jobs.none}
+                    </dd>
+                  </div>
+                  <div className="inline-flex items-center gap-1">
+                    <dt className="text-muted-foreground">Lỗi:</dt>
+                    <dd
+                      className={cn(
+                        "m-0 font-mono font-semibold tabular-nums",
+                        summary.ai_jobs.failed > 0
+                          ? "text-destructive-soft-fg"
+                          : "text-foreground",
+                      )}
+                    >
+                      {summary.ai_jobs.failed}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
             </div>
-            <p className="m-0 text-xs text-muted-foreground">
-              Đề xuất AI chỉ để tham khảo, không được tính là điểm; mức “Chưa
-              rõ” không tính là 0.
-            </p>
-          </div>
+          )}
         </CardContent>
       </Card>
     </div>

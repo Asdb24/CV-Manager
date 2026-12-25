@@ -9,8 +9,12 @@ export type BlindPagesReport = components["schemas"]["BlindPagesReport"];
 
 const KEY = "cv-manager.blind-scoring";
 
-/** What blind scoring hides and what it cannot, shown while it is on. */
+/** Short notice shown while blind scoring is on. */
 export const BLIND_NOTE =
+  "Đang ẩn tên để chấm công bằng. Không có dữ liệu nào bị xóa. Trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
+
+/** Full explanation of what blind scoring hides and what it cannot. */
+export const BLIND_NOTE_DETAIL =
   "Đang chấm ẩn danh: tên ứng viên được thay bằng bí danh, CV hiện đúng bản chữ AI đọc (tên, liên hệ và các dòng thông tin cá nhân có nhãn như tuổi, giới tính đã được ẩn). Những chi tiết không có nhãn như trường học, nơi làm việc vẫn có thể cho biết ứng viên là ai.";
 
 export const BLIND_FAILED =
@@ -75,7 +79,7 @@ export function candidateName(
 export const HIDDEN = "[đã ẩn]";
 
 /** Composed text in lower case without its marks ("Đỗ" -> "do"), each letter in its place. */
-function unmarked(text: string): string {
+export function unmarked(text: string): string {
   return text.replace(/\p{L}/gu, (letter) => {
     const base = letter
       .toLowerCase()

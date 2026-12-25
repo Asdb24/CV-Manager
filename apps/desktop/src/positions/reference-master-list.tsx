@@ -4,6 +4,7 @@ import { cn } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card } from "@cv/ui/components/ui/card";
+import { positionStatusBadge } from "./readiness";
 
 export function PositionMasterList({
   headingId,
@@ -109,6 +110,7 @@ export function PositionMasterList({
           <div className="grid min-w-0 gap-2">
             {page.items.map((item) => {
               const isSelected = selected === item.id;
+              const statusBadge = positionStatusBadge(item);
               return (
                 <button
                   key={item.id}
@@ -127,11 +129,8 @@ export function PositionMasterList({
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <Badge
-                      variant={item.archived_at ? "secondary" : "success"}
-                      size="sm"
-                    >
-                      {item.archived_at ? "Đã lưu trữ" : "Đang hoạt động"}
+                    <Badge variant={statusBadge.variant} size="sm">
+                      {statusBadge.label}
                     </Badge>
                     {isSelected && (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
@@ -143,17 +142,6 @@ export function PositionMasterList({
                   <strong className="text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
                     {item.title}
                   </strong>
-                  <span className="text-xs text-muted-foreground">
-                    {item.readiness.rubric_id
-                      ? "Đã có bộ tiêu chí hiện hành"
-                      : "Chưa có bộ tiêu chí hiện hành"}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    Phiên bản{" "}
-                    <span className="font-mono tabular-nums">
-                      {item.revision}
-                    </span>
-                  </span>
                 </button>
               );
             })}

@@ -15,14 +15,11 @@ import {
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
 import { Label } from "@cv/ui/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@cv/ui/components/ui/select";
 import { Textarea } from "@cv/ui/components/ui/textarea";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@cv/ui/components/ui/toggle-group";
 import { normalizeParagraph, paragraphLength } from "../format";
 import { ParagraphCount } from "../paragraph-count";
 import { stageChoices, stageLabels, stageReasonRequired } from "./commands";
@@ -119,8 +116,11 @@ export function StageDialog({
           }}
         >
           <div className="grid min-w-0 gap-2">
-            <Label htmlFor={id + "-stage"}>Giai đoạn mới</Label>
-            <Select
+            <Label id={id + "-stage-label"}>Giai đoạn mới</Label>
+            <ToggleGroup
+              type="single"
+              className="max-w-full flex-wrap"
+              aria-labelledby={id + "-stage-label"}
               value={target}
               disabled={locked || pending}
               onValueChange={(value) => {
@@ -128,21 +128,12 @@ export function StageDialog({
                 if (selected) setTarget(selected);
               }}
             >
-              <SelectTrigger id={id + "-stage"}>
-                <SelectValue placeholder="Chọn giai đoạn" />
-              </SelectTrigger>
-              <SelectContent
-                data-cv-screen=""
-                position="popper"
-                className="max-w-[calc(100vw-2rem)] text-sm [&_[data-slot=cv-select-item]]:whitespace-normal [&_[data-slot=cv-select-item]]:[overflow-wrap:anywhere]"
-              >
-                {choices.map((stage) => (
-                  <SelectItem key={stage} value={stage}>
-                    {stageLabels[stage]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {choices.map((stage) => (
+                <ToggleGroupItem key={stage} value={stage}>
+                  {stageLabels[stage]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor={id + "-reason"}>

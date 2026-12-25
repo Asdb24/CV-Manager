@@ -231,6 +231,7 @@ function FairnessBody({
   const busy =
     run.kind === "starting" || (run.kind === "shown" && run.taskId !== null);
   const check = run.kind === "shown" ? run.check : null;
+  const compared = check !== null && hasComparison(check);
   return (
     <div className="grid min-w-0 gap-3">
       <div className="flex flex-wrap gap-2">
@@ -241,23 +242,25 @@ function FairnessBody({
             start(false);
           }}
         >
-          So sánh đầu vào AI
+          Kiểm tra
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!canWrite || busy}
-          onClick={() => {
-            start(true);
-          }}
-        >
-          Chạy AI cho cả hai bản
-        </Button>
+        {compared && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canWrite || busy}
+            onClick={() => {
+              start(true);
+            }}
+          >
+            Cho AI chấm thử cả hai bản (mất vài phút)
+          </Button>
+        )}
       </div>
       <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        So sánh đầu vào cho kết quả ngay. Chạy AI mất vài phút cho mỗi bản và
-        chờ sau các việc AI đang xếp hàng; có thể đóng hộp thoại, mở lại sẽ xem
-        tiếp kết quả.
+        {compared
+          ? "Nếu chạy AI, có thể đóng hộp thoại và mở lại để xem tiếp kết quả."
+          : "So sánh phần chữ AI đọc cho kết quả ngay."}
         {!canWrite && " Bạn cần quyền sửa hồ sơ ứng viên để chạy kiểm tra."}
       </p>
       {run.kind === "starting" && (
@@ -331,8 +334,8 @@ function CheckResult({
         role="status"
         className="m-0 rounded-[var(--radius)] border border-border border-s-[3px] border-s-[var(--brand-mark)] bg-[color-mix(in_oklab,var(--muted)_55%,var(--card))] px-3 py-2.5 font-semibold text-foreground"
       >
-        CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Dữ kiện
-        rồi thử lại.
+        CV hiện tại chưa được đọc nên chưa kiểm tra được. Đọc CV ở tab Thông tin
+        trong CV rồi thử lại.
       </p>
     );
   if (check.state === "failed" && !hasComparison(check))
@@ -373,7 +376,7 @@ function CheckResult({
                 scope="col"
                 className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
               >
-                Bản sinh đôi
+                Bản đã đổi thông tin cá nhân
               </th>
             </tr>
           </thead>
@@ -435,7 +438,7 @@ function CheckResult({
                 scope="col"
                 className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
               >
-                Bản sinh đôi
+                Bản đã đổi thông tin cá nhân
               </th>
             </tr>
           </thead>
@@ -514,7 +517,7 @@ function CheckResult({
                   scope="col"
                   className="border-b border-border bg-[color-mix(in_oklab,var(--muted)_80%,var(--card))] px-2.5 py-2 text-start align-top text-xs font-semibold text-muted-foreground [overflow-wrap:anywhere]"
                 >
-                  Bản sinh đôi
+                  Bản đã đổi thông tin cá nhân
                 </th>
               </tr>
             </thead>

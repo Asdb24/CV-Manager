@@ -7,7 +7,7 @@ import type { components } from "../../packages/api-client/src/generated/staff";
 type BoardRow = components["schemas"]["BoardRow"];
 type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 
-// Batch screening (#screening/<run>) and the "Sàng lọc lô" intake on a position. Signs in
+// Batch screening (#screening/<run>) and the "Nạp CV" intake on a position. Signs in
 // to the development stack like reports.spec.ts; every screening, candidate, application,
 // PDF and AI route is mocked with page.route and serves synthetic (fictional) data, so no
 // record is written. Never resets the database or prints secrets.
@@ -394,8 +394,8 @@ async function openIntakeDialog(page: Page) {
   await positionList.locator("button[aria-pressed]").first().click();
   const detail = page.getByRole("article");
   await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
-  await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
-  return page.getByRole("dialog", { name: /Sàng lọc lô/u });
+  await detail.getByRole("button", { name: "Nạp CV", exact: true }).click();
+  return page.getByRole("dialog", { name: /Nạp CV/u });
 }
 
 test.describe.serial("Batch screening", () => {
@@ -642,8 +642,11 @@ test.describe.serial("Batch screening", () => {
     );
     expect(rerun?.key).toBeTruthy();
 
-    await high.getByRole("link", { name: /Mở chấm điểm/u }).click();
-    await expect(page).toHaveURL(new RegExp(`#review/${id(5)}$`));
+    await expect(
+      high.getByRole("link", { name: /^Chấm điểm/u }),
+    ).toHaveAttribute("href", `#review/${id(5)}/${RUN_ID}`);
+    await high.getByRole("link", { name: /^Chấm điểm/u }).click();
+    await expect(page).toHaveURL(new RegExp(`#review/${id(5)}/${RUN_ID}$`));
   });
 
   test("2. Dropping CVs files each one in order and opens the board", async () => {
@@ -923,7 +926,7 @@ test.describe.serial("Batch screening", () => {
 
     await page
       .getByRole("article")
-      .getByRole("button", { name: "Sàng lọc lô" })
+      .getByRole("button", { name: "Nạp CV", exact: true })
       .click();
     await expect(dialog).toBeVisible();
     await dialog
@@ -1116,5 +1119,233 @@ test.describe.serial("Batch screening", () => {
       .getByRole("button", { name: "Bỏ lô", exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
+  });
+
+  test("scoring goes from one CV of the batch to the next and back", async () => {
+    const app1 = id(5);
+    const app2 = id(9);
+    let savedFirst = false;
+    const criteria = [
+      {
+        key: "python",
+        title: "Kinh nghiệm Python",
+        description: "Kinh nghiệm phát triển dịch vụ Python.",
+        weight: "100",
+        mandatory: null,
+        levels: [1, 2, 3, 4, 5].map((level) => ({
+          level,
+          description: `Mức ${String(level)}`,
+          duration: null,
+        })),
+      },
+    ];
+    const savedRecord = {
+      id: id(850),
+      application_id: app1,
+      rubric_definition_id: id(900),
+      ai_proposal_id: null,
+      revision: 1,
+      previous_id: null,
+      actor_id: id(901),
+      actor_login_name: admin.login_name,
+      reason: null,
+      total: null,
+      exact_total: null,
+      recommendation: "pending",
+      reasons: [],
+      mandatory: {},
+      ratings: [
+        {
+          criterion_key: "python",
+          level: null,
+          evidence_confirmed: false,
+          evidence: [],
+          override_reason: null,
+          source: "staff",
+        },
+      ],
+      created_at: AT,
+    };
+
+    await routeApi(page, (call) => {
+      const p = call.path;
+      if (p.endsWith("/board")) {
+        return {
+          ...BOARD,
+          items: [
+            boardRow(5, "Ngô Thị Ước Cao (hư cấu)", {
+              ...(savedFirst ? { confirmed: null } : { estimate: "4.75" }),
+            }),
+            boardRow(9, "Lý Thị Một Phần (hư cấu)", { estimate: "4.40" }),
+          ],
+        };
+      }
+      if (p === `/staff/v1/applications/${app1}` && call.method === "GET") {
+        return {
+          id: app1,
+          candidate_id: id(105),
+          company_id: RUN.company_id,
+          company_name: "Công ty Mẫu",
+          position_id: POSITION_ID,
+          position_title: RUN.position_title,
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 1,
+          jd_version: 1,
+          rubric_version: 2,
+          score: null,
+        };
+      }
+      if (p === `/staff/v1/applications/${app2}` && call.method === "GET") {
+        return {
+          id: app2,
+          candidate_id: id(109),
+          company_id: RUN.company_id,
+          company_name: "Công ty Mẫu",
+          position_id: POSITION_ID,
+          position_title: RUN.position_title,
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 1,
+          jd_version: 1,
+          rubric_version: 2,
+          score: null,
+        };
+      }
+      if (p === `/staff/v1/candidates/${id(105)}` && call.method === "GET") {
+        return {
+          id: id(105),
+          display_name: "Ngô Thị Ước Cao (hư cấu)",
+          consent_status: "active",
+          archived_at: null,
+          revision: 1,
+          scope_id: id(602),
+          privacy_epoch: id(601),
+        };
+      }
+      if (p === `/staff/v1/candidates/${id(109)}` && call.method === "GET") {
+        return {
+          id: id(109),
+          display_name: "Lý Thị Một Phần (hư cấu)",
+          consent_status: "active",
+          archived_at: null,
+          revision: 1,
+          scope_id: id(602),
+          privacy_epoch: id(601),
+        };
+      }
+      if (p.endsWith("/pdfs") && call.method === "GET") {
+        return { items: [], next_after: null };
+      }
+      if (p === `/staff/v1/applications/${app1}/assessments`) {
+        if (call.method === "POST") {
+          savedFirst = true;
+          return { assessment: savedRecord, replayed: false };
+        }
+        return {
+          application_id: app1,
+          archived: false,
+          rubric_id: id(900),
+          rubric_version: 2,
+          unavailable_reason: null,
+          criteria,
+          current_revision: savedFirst ? 1 : 0,
+          history: savedFirst ? [savedRecord] : [],
+          facts: [],
+          reviewable_facts: 0,
+          evidence_policy: {
+            experience_kinds: ["work_period"],
+            levels_by_citations: [3, 4, 5],
+            skill_only_max_level: 2,
+          },
+          reason_characters: 500,
+          ai: "idle",
+          ai_reason: null,
+          job: null,
+          proposal: null,
+        };
+      }
+      if (
+        p === `/staff/v1/applications/${app2}/assessments` &&
+        call.method === "GET"
+      ) {
+        return {
+          application_id: app2,
+          archived: false,
+          rubric_id: id(900),
+          rubric_version: 2,
+          unavailable_reason: null,
+          criteria,
+          current_revision: 0,
+          history: [],
+          facts: [],
+          reviewable_facts: 0,
+          evidence_policy: {
+            experience_kinds: ["work_period"],
+            levels_by_citations: [3, 4, 5],
+            skill_only_max_level: 2,
+          },
+          reason_characters: 500,
+          ai: "idle",
+          ai_reason: null,
+          job: null,
+          proposal: null,
+        };
+      }
+      if (p.endsWith("/ai-assessments/latest")) {
+        return { job: null, proposal: null, busy: null };
+      }
+      if (p.endsWith("/timeline")) {
+        return {
+          application_id: p.includes(app2) ? app2 : app1,
+          state: "none",
+          document_id: null,
+          version_number: null,
+          version: "tl-v1",
+          as_of: { year: 2026, month: 12 },
+          work_months: 0,
+          omitted: 0,
+          notes_omitted: 0,
+          spans: [],
+          notes: [],
+        };
+      }
+      if (p.endsWith("/integrity")) {
+        return {
+          application_id: p.includes(app2) ? app2 : app1,
+          state: "none",
+          document_id: null,
+          version_number: null,
+          version: "ig-v1",
+          items: [],
+        };
+      }
+      return undefined;
+    });
+
+    await go(page, `screening/${RUN_ID}`);
+    const firstRow = page.getByRole("row", { name: /Ngô Thị Ước Cao/u });
+    const firstLink = firstRow.getByRole("link", { name: /Mở chấm điểm/u });
+    await expect(firstLink).toHaveAttribute(
+      "href",
+      `#review/${app1}/${RUN_ID}`,
+    );
+    await firstLink.click();
+    await expect(page).toHaveURL(new RegExp(`#review/${app1}/${RUN_ID}$`));
+
+    await page
+      .getByRole("button", { name: "Lưu đánh giá", exact: true })
+      .click();
+    await expect(page.getByText("Đã lưu.", { exact: true })).toBeVisible();
+    const nextButton = page.getByRole("button", {
+      name: "Hồ sơ tiếp theo: Lý Thị Một Phần (hư cấu)",
+    });
+    await expect(nextButton).toBeVisible();
+    await nextButton.click();
+    await expect(page).toHaveURL(new RegExp(`#review/${app2}/${RUN_ID}$`));
+    await expect(page.getByText("Lý Thị Một Phần (hư cấu)")).toBeVisible();
+
+    await page.getByRole("link", { name: "Về lượt sàng lọc" }).click();
+    await expect(page).toHaveURL(new RegExp(`#screening/${RUN_ID}$`));
   });
 });

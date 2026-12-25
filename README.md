@@ -55,7 +55,7 @@ CV Manager xử lý theo cách sau:
 - Doanh nghiệp khách hàng: tạo, tìm, sửa, lưu trữ và khôi phục. Khi hai người cùng sửa một bản
   ghi, ứng dụng hiện bản mới nhất để chọn tải lại hoặc ghi đè.
 - Vị trí và JD: JD có phiên bản và lịch sử. Duyệt JD mới thì vị trí cần bộ tiêu chí mới trước khi
-  nhận hồ sơ tiếp. Có hộp thoại tạo vị trí nhanh: chọn hoặc tạo doanh nghiệp, nhập tên vị trí
+  nhận hồ sơ tiếp. Có hộp thoại **Tạo vị trí**: chọn hoặc tạo doanh nghiệp, nhập tên vị trí
   và JD (có thể để trống) trong một biểu mẫu. Ứng dụng lưu lần lượt từng phần; nếu lỗi giữa chừng
   thì bấm thử lại chỉ làm tiếp phần còn thiếu.
 - Bộ tiêu chí: trọng số, mô tả 5 mức, quy tắc bắt buộc (mức tối thiểu hoặc phải có căn cứ), chính
@@ -68,18 +68,18 @@ CV Manager xử lý theo cách sau:
 
 ### Ứng viên và CV
 
-- Mỗi ứng viên phải có đồng ý sử dụng dữ liệu, hạn tối đa 7 ngày kể từ lúc ghi nhận, gắn với năm
-  chính sách: nguồn, đồng ý, lưu giữ, xóa và tài nguyên. Ứng dụng báo hồ sơ có thể trùng (cùng email
-  hoặc số điện thoại) nhưng không tự gộp.
+- Mỗi ứng viên phải có đồng ý sử dụng dữ liệu, hạn tối đa 7 ngày mỗi lần ghi nhận (gia hạn được
+  từng ứng viên), gắn với năm chính sách: nguồn, đồng ý, lưu giữ, xóa và tài nguyên. Ứng dụng báo
+  hồ sơ có thể trùng (cùng email hoặc số điện thoại) nhưng không tự gộp.
 - CV PDF: tải lên, xem ngay trong ứng dụng, gỡ và khôi phục. Bộ đọc lấy lớp chữ của PDF, kể cả PDF
   xuất từ Word hay in từ Chrome và Edge.
 - Dữ kiện (kinh nghiệm, kỹ năng, học vấn, thời gian làm việc) được tách ra kèm số trang để nhân
   viên xác nhận, sửa hoặc bỏ.
 - Hồ sơ ứng tuyển gắn ứng viên với vị trí và đi qua các giai đoạn Đã nhận, Đang đánh giá, Phỏng
   vấn, Đã tuyển, Không tiếp tục, có lý do và lịch sử.
-- Sàng lọc lô: kéo thả tối đa 100 CV vào một vị trí. Ứng dụng đọc sẵn tên và liên hệ để nhân viên
-  xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI.
-- Hàng đợi và tiến độ AI trên bảng sàng lọc: các CV đang chờ AI của cùng một lượt sàng lọc (cùng
+- Nạp CV: kéo thả nhiều tệp CV PDF vào một vị trí để mở một lượt sàng lọc. Ứng dụng đọc sẵn tên và
+  liên hệ để nhân viên xác nhận, rồi lần lượt tạo ứng viên, hồ sơ, tải CV, trích xuất và gửi AI.
+- Hàng đợi và tiến độ AI trên bảng lượt sàng lọc: các CV đang chờ AI của cùng một lượt sàng lọc (cùng
   bộ tiêu chí và JD) được đọc theo mức khớp từ khóa, khớp nhiều đọc trước. Mọi CV đang chờ vẫn
   được đọc; điểm từ khóa không được lưu, không hiện ra và không đổi thứ tự bảng xếp hạng. Bảng hiện
   thanh tiến độ của đợt AI hiện tại (`AI đã xong x/y hồ sơ (p%)`, tính cả hồ sơ AI đọc không được)
@@ -94,7 +94,7 @@ tính được, và chưa có đề xuất AI. Khi AI để "Chưa rõ"
 rõ (k/n tiêu chí) — chưa đủ"; mặc định cần ít nhất 2 tiêu chí và 50% trọng số. Ước tính không
 được lưu, không thành điểm và không vào báo cáo.
 
-### Đánh giá hồ sơ
+### Chấm điểm
 
 - Màn chấm chia đôi: CV bên trái, bên phải là các tab Chấm điểm, AI, Dữ kiện, Kiểm tra CV và Lịch
   sử. Bấm vào một trích dẫn thì CV chuyển tới đúng trang. Thanh điểm luôn hiện tổng điểm và khuyến
@@ -113,7 +113,7 @@ rõ (k/n tiêu chí) — chưa đủ"; mặc định cần ít nhất 2 tiêu ch
 
 ### Kiểm tra CV và công bằng
 
-- Gợi ý "Cần xem lại CV" báo trang mà bộ đọc bỏ qua vì không chắc chữ hiển thị bình thường, dòng
+- Gợi ý "Nên đọc kỹ CV" báo trang mà bộ đọc bỏ qua vì không chắc chữ hiển thị bình thường, dòng
   có nội dung giống lệnh gửi cho AI, và kỹ năng bị nhồi. Đây là quy tắc cố định, không dùng AI, và
   không ảnh hưởng điểm.
 - Chấm ẩn danh: bật công tắc thì tên ứng viên được thay bằng bí danh, ô CV hiện đúng phần chữ AI
@@ -183,7 +183,7 @@ flowchart LR
   lại API nếu API dừng bất thường, và tắt mọi thứ theo đúng thứ tự.
 - API (FastAPI) chỉ nghe ở 127.0.0.1, đọc PDF và xếp hàng các lượt AI.
 - PostgreSQL 18 giữ các quy tắc quan trọng ngay trong cơ sở dữ liệu: ai được xem gì, hồ sơ chuyển
-  giai đoạn ra sao, lịch sử không được sửa. Phần này có 66 migration với khoảng 17.200 dòng SQL (kể
+  giai đoạn ra sao, lịch sử không được sửa. Phần này có 69 migration (`0001`–`0069`) với khoảng 17.200 dòng SQL (kể
   cả phần hoàn tác) và khoảng 280 hàm `SECURITY DEFINER`. Các hàm này chạy bằng quyền của tài khoản
   sở hữu hàm, nên API không cần quyền đọc ghi trực tiếp vào bảng.
 - llama.cpp chạy mô hình AI trên máy, mỗi lúc một mô hình, và tắt ngay khi xong việc để trả lại bộ

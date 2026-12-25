@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AssessmentContext } from "@cv/api-client/assessment";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconCpu } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import {
   Tabs,
   TabsContent,
@@ -10,12 +11,13 @@ import {
   TabsTrigger,
 } from "@cv/ui/components/ui/tabs";
 import { TooltipProvider } from "@cv/ui/components/ui/tooltip";
+import { confirmAllLabel, type PdfFactsState } from "../../documents/facts";
 import { formatTimestamp } from "../../format";
 import { deeper, LevelHeading, type HeadingLevel } from "../../heading-level";
 import { useRegisterUnsavedDraft } from "../../unsaved-guard";
-import { AiQuoteViewer, AiTab } from "./ai-tab";
+import { AiTab } from "./ai-tab";
 import { CriterionRow } from "./criterion-row";
-import { citingFacts, unreviewedText } from "./draft";
+import { citingFacts, overridden, unreviewedText } from "./draft";
 import { HistoryTab } from "./history-tab";
 import { ScoreBar } from "./score-bar";
 import { useAiProposal, type AiProposalState } from "./use-ai-proposal";
@@ -63,7 +65,7 @@ function ProposalStrip({
               {ai.stale ? " · từ lần chạy trước" : ""}. Chỉ để tham khảo.
             </>
           ) : (
-            "Đang gắn một đề xuất AI."
+            "Có tham khảo đề xuất AI."
           )}
         </span>
       </p>
@@ -89,7 +91,7 @@ function ProposalStrip({
             disabled={busy}
             onClick={review.clearApplied}
           >
-            Bỏ gắn đề xuất AI
+            Lưu không kèm AI
           </Button>
         )}
       </div>
@@ -98,8 +100,8 @@ function ProposalStrip({
           className="m-0 flex-[1_1_100%] text-[0.8125rem] text-muted-foreground"
           role="note"
         >
-          Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để gắn
-          đề xuất đang hiện, hoặc chọn “Bỏ gắn đề xuất AI”.
+          Đang gắn đề xuất từ lần chạy trước. Chọn “Dùng tất cả đề xuất” để dùng
+          đề xuất đang hiện, hoặc chọn “Lưu không kèm AI”.
         </p>
       )}
     </div>
@@ -112,19 +114,63 @@ function ScoreTab({
   ai,
   editable,
   reviewFirst,
+  factsState,
+  factsVersionNumber,
+  viewingNewestCv,
   onOpenFacts,
-  shownFacts,
+  afterSave,
+  onOpenNewestFacts,
 }: {
   context: AssessmentContext;
   review: AssessmentDraft;
   ai: AiProposalState;
   editable: boolean;
   reviewFirst: boolean;
+  factsState: PdfFactsState | null;
+  factsVersionNumber: number | null;
+  viewingNewestCv: boolean;
   onOpenFacts: (() => void) | undefined;
-  shownFacts: number | null;
+  afterSave?: ReactNode;
+  onOpenNewestFacts: (() => void) | undefined;
 }) {
+  const doneStatusRef = useRef<HTMLDivElement>(null);
+
   if (context.unavailable_reason)
     return <p role="status">{UNAVAILABLE[context.unavailable_reason]}</p>;
+
+  const citing = citingFacts(context);
+  const doneNotice = factsState?.doneNotice ?? "";
+  const showFactsNotice =
+    reviewFirst ||
+    (factsState !== null &&
+      (factsState.stoppedHalfway || factsState.progress !== null) &&
+      factsState.unreviewed.length > 0);
+  const confirmableFacts =
+    editable &&
+    viewingNewestCv &&
+    factsState !== null &&
+    !factsState.missing &&
+    factsState.list !== null &&
+    factsState.unreviewed.length > 0
+      ? factsState
+      : null;
+  const unreviewedCount =
+    viewingNewestCv &&
+    factsState !== null &&
+    !factsState.missing &&
+    factsState.list !== null
+      ? factsState.unreviewed.length
+      : null;
+  const firstMissingOverrideKey =
+    context.criteria.find(
+      (c) =>
+        overridden(
+          review.appliedProposal,
+          c.key,
+          review.draft[c.key]?.level ?? null,
+        ) && !(review.overrideReasons[c.key] ?? "").trim(),
+    )?.key ?? null;
+
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
       {context.archived && (
@@ -133,35 +179,96 @@ function ScoreTab({
           không thể chấm thêm.
         </p>
       )}
-      {reviewFirst &&
-        (onOpenFacts ? (
-          <div
-            role="status"
-            className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning"
-          >
-            <p className="m-0 flex-[1_1_16rem]">
-              {unreviewedText(shownFacts)} Xác nhận dữ kiện ở tab{" "}
-              <strong>Dữ kiện</strong>, rồi chọn chúng làm căn cứ khi chấm.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onOpenFacts}
+      {citing && (
+        <div
+          ref={doneStatusRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className={
+            doneNotice
+              ? "rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--success)_35%,var(--border))] bg-success-soft px-3.5 py-2.5 text-[0.8125rem] font-medium text-success focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+              : "sr-only"
+          }
+        >
+          {doneNotice}
+        </div>
+      )}
+      {showFactsNotice && (
+        <div className="m-0 grid gap-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning">
+          {!viewingNewestCv ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="m-0 flex-[1_1_16rem]">
+                {unreviewedText(null)} Bạn đang xem CV bản cũ
+                {factsVersionNumber !== null
+                  ? ` (bản ${String(factsVersionNumber)})`
+                  : ""}
+                . Mở bản mới nhất để xem và xác nhận thông tin máy đọc từ CV,
+                rồi chọn làm bằng chứng khi chấm.
+              </p>
+              {onOpenNewestFacts && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenNewestFacts}
+                >
+                  Xem từng mục
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <p className="m-0 flex-[1_1_16rem]">
+                {unreviewedText(unreviewedCount)} Xác nhận thông tin máy đọc từ
+                CV, rồi chọn làm bằng chứng khi chấm.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {confirmableFacts !== null && (
+                  <>
+                    {factsVersionNumber !== null && (
+                      <span className="text-xs font-medium text-muted-foreground">
+                        CV bản {factsVersionNumber}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={confirmableFacts.busy}
+                      onClick={() => {
+                        doneStatusRef.current?.focus();
+                        void confirmableFacts.confirmAll([
+                          ...confirmableFacts.unreviewed,
+                        ]);
+                      }}
+                    >
+                      {confirmAllLabel(confirmableFacts)}
+                    </Button>
+                  </>
+                )}
+                {onOpenFacts && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onOpenFacts}
+                  >
+                    Xem từng mục
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          {factsState?.message && (
+            <p
+              role="alert"
+              className="m-0 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--destructive)_35%,var(--border))] bg-destructive-soft px-3 py-2 text-[0.8125rem] font-medium text-destructive-soft-fg"
             >
-              Mở tab Dữ kiện
-            </Button>
-          </div>
-        ) : (
-          <p
-            role="status"
-            className="m-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius)] border border-[color-mix(in_oklab,var(--warning)_35%,var(--border))] bg-warning-soft px-3.5 py-3 text-[0.8125rem] text-warning"
-          >
-            {unreviewedText(shownFacts)} Mở{" "}
-            <strong>Tài liệu CV → Xem CV</strong> để xác nhận dữ kiện trước, rồi
-            chọn chúng làm căn cứ khi chấm.
-          </p>
-        ))}
+              {factsState.message}
+            </p>
+          )}
+        </div>
+      )}
       <ProposalStrip
         review={review}
         ai={ai}
@@ -176,6 +283,20 @@ function ScoreTab({
           {ai.quotes.notice}
         </p>
       )}
+      {!citing && (
+        <div className="rounded-[var(--radius)] border border-border bg-[color-mix(in_oklab,var(--muted)_45%,var(--card))] px-3.5 py-2.5">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
+            <Checkbox
+              checked={review.attested}
+              disabled={!editable || review.saving}
+              onCheckedChange={(checked) => {
+                review.setAllEvidence(checked === true);
+              }}
+            />
+            Tôi đã đọc CV và chấm theo CV này
+          </label>
+        </div>
+      )}
       <ol
         className="m-0 grid min-w-0 list-none grid-cols-1 gap-2.5 p-0 pb-3"
         aria-label="Tiêu chí chấm"
@@ -189,52 +310,69 @@ function ScoreTab({
             ai={ai}
             editable={editable}
             reviewFirst={reviewFirst}
+            focusOverride={firstMissingOverrideKey === criterion.key}
           />
         ))}
       </ol>
       <p className="m-0 text-[0.8125rem] text-muted-foreground">
         Khuyến nghị chỉ để tham khảo. Nhân viên quyết định giai đoạn tuyển dụng.
       </p>
-      <ScoreBar context={context} review={review} editable={editable} />
+      <ScoreBar
+        context={context}
+        review={review}
+        editable={editable}
+        afterSave={
+          review.savedCount > 0 && !review.dirty && afterSave ? (
+            <Fragment key={review.savedCount}>{afterSave}</Fragment>
+          ) : undefined
+        }
+      />
     </div>
   );
 }
 
 /**
- * Manual 1–5 scoring of one application in tabs: scoring, the AI proposal, the CV's facts
- * and its review hints (when the host shows them) and the saved history. The draft and the AI state live
- * here, above the tabs, so switching tabs never loses unsaved work or stops polling. The
- * server computes every total and recommendation.
+ * Manual 1–5 scoring of one application in tabs: scoring, the AI proposal, the CV's
+ * extracted items and its review hints, and the saved history. The draft and AI state
+ * live above the tabs so switching tabs never loses unsaved work or stops polling.
  */
 export function AssessmentPanel({
   session,
   applicationId,
   canWrite,
-  headingLevel = 4,
-  refreshKey = 0,
+  headingLevel,
+  refreshKey,
   facts,
+  factsState,
+  factsVersionNumber = null,
+  viewingNewestCv = true,
+  onShowNewestCv,
   integrity,
   integrityCount = 0,
   openIntegrity = 0,
-  shownFacts = null,
+  afterSave,
 }: {
   session: MemorySessionState;
   applicationId: string;
   canWrite: boolean;
   /** Rank of the panel heading on the host screen; the blocks inside go one deeper. */
-  headingLevel?: HeadingLevel;
-  /** Changed by the host after facts were reviewed beside the panel: read them again. */
-  refreshKey?: number;
-  /** The CV's fact review, shown as the "Dữ kiện" tab when the host has the CV. */
-  facts?: ((level: HeadingLevel) => ReactNode) | undefined;
-  /** The current CV's review hints, shown as the "Kiểm tra CV" tab when the host has them. */
-  integrity?: ((level: HeadingLevel) => ReactNode) | undefined;
+  headingLevel: HeadingLevel;
+  /** Changed by the host after CV items were reviewed beside the panel: read them again. */
+  refreshKey: number;
+  /** The CV's extracted items review, shown as the "Thông tin trong CV" tab. */
+  facts: ((level: HeadingLevel) => ReactNode) | undefined;
+  /** Shared extracted-items state for the CV currently shown beside the panel. */
+  factsState: PdfFactsState | null;
+  factsVersionNumber?: number | null | undefined;
+  viewingNewestCv?: boolean | undefined;
+  onShowNewestCv?: (() => void) | undefined;
+  /** The current CV's review hints, shown as the "Kiểm tra CV" tab. */
+  integrity: ((level: HeadingLevel) => ReactNode) | undefined;
   /** How many hints the tab lists; 0 adds no count to the tab. */
-  integrityCount?: number;
+  integrityCount?: number | undefined;
   /** Raised by the host (its badge) to open the "Kiểm tra CV" tab. */
-  openIntegrity?: number;
-  /** How many facts the "Dữ kiện" tab lists (the CV the host shows); null: unknown. */
-  shownFacts?: number | null;
+  openIntegrity?: number | undefined;
+  afterSave?: ReactNode;
 }) {
   const review = useAssessmentDraft(session, applicationId, refreshKey);
   const { context } = review;
@@ -274,7 +412,7 @@ export function AssessmentPanel({
     return (
       <section
         className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
-        aria-label="Đánh giá hồ sơ"
+        aria-label="Chấm điểm"
       >
         <LevelHeading
           level={headingLevel}
@@ -296,7 +434,7 @@ export function AssessmentPanel({
       </section>
     );
 
-  // The CV has facts to review but none is confirmed yet: review comes first.
+  // The CV has items to confirm but none is confirmed yet: confirmation comes first.
   const reviewFirst = citingFacts(context) && context.facts.length === 0;
   const openFacts = facts
     ? () => {
@@ -306,6 +444,13 @@ export function AssessmentPanel({
         });
       }
     : undefined;
+  const openNewestFacts =
+    openFacts || onShowNewestCv
+      ? () => {
+          onShowNewestCv?.();
+          openFacts?.();
+        }
+      : undefined;
   // Every panel stays mounted, so a tab keeps what it read and typed while hidden.
   const panel = (value: Tab) => ({
     value,
@@ -318,7 +463,7 @@ export function AssessmentPanel({
     <TooltipProvider delayDuration={300}>
       <section
         className="assessment-panel my-4 grid min-w-0 grid-cols-1 gap-3 [&_:is(p,li,blockquote,td,th,strong,span):not(.fact-chip-text):not(.fact-chip-label)]:[overflow-wrap:anywhere]"
-        aria-label="Đánh giá hồ sơ"
+        aria-label="Chấm điểm"
       >
         <LevelHeading level={headingLevel} className="sr-only">
           Đánh giá
@@ -352,9 +497,9 @@ export function AssessmentPanel({
             </TabsTrigger>
             {facts && (
               <TabsTrigger value="facts">
-                Dữ kiện
-                {shownFacts !== null && shownFacts > 0
-                  ? ` (${String(shownFacts)})`
+                Thông tin trong CV
+                {factsState && factsState.count !== null && factsState.count > 0
+                  ? ` (${String(factsState.count)})`
                   : ""}
               </TabsTrigger>
             )}
@@ -378,12 +523,19 @@ export function AssessmentPanel({
               ai={ai}
               editable={editable}
               reviewFirst={reviewFirst}
+              factsState={factsState}
+              factsVersionNumber={factsVersionNumber}
+              viewingNewestCv={viewingNewestCv}
               onOpenFacts={openFacts}
-              shownFacts={shownFacts}
+              afterSave={afterSave}
+              onOpenNewestFacts={openNewestFacts}
             />
           </TabsContent>
           <TabsContent {...panel("ai")}>
             <AiTab
+              session={session}
+              applicationId={applicationId}
+              canWrite={canWrite}
               ai={ai}
               context={context}
               editable={editable}
@@ -409,7 +561,6 @@ export function AssessmentPanel({
             )}
           </TabsContent>
         </Tabs>
-        <AiQuoteViewer ai={ai} session={session} canWrite={canWrite} />
       </section>
     </TooltipProvider>
   );

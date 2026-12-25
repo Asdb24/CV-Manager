@@ -1,4 +1,5 @@
-import { IconArrowLeft, IconPlus } from "@tabler/icons-react";
+import type { RefObject } from "react";
+import { IconArrowLeft, IconPlus, IconUpload } from "@tabler/icons-react";
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
@@ -13,6 +14,7 @@ export function CandidateWorkspaceBanners({
   blocked,
   canWrite,
   canRead,
+  canIntake,
   hasMetadata,
   busy,
   accessLoading,
@@ -22,7 +24,9 @@ export function CandidateWorkspaceBanners({
   formFailure,
   hasEditor,
   conflict,
+  intakeButtonRef,
   onSelectList,
+  onIntake,
   onCreate,
   onReloadAll,
   onResume,
@@ -34,6 +38,7 @@ export function CandidateWorkspaceBanners({
   blocked: boolean;
   canWrite: boolean;
   canRead: boolean;
+  canIntake?: boolean | undefined;
   hasMetadata: boolean;
   busy: boolean;
   accessLoading: boolean;
@@ -43,7 +48,9 @@ export function CandidateWorkspaceBanners({
   formFailure: CandidateFailure | null;
   hasEditor: boolean;
   conflict: boolean;
+  intakeButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
   onSelectList: () => void;
+  onIntake?: (() => void) | undefined;
   onCreate: () => void;
   onReloadAll: () => void;
   onResume: () => void;
@@ -74,12 +81,21 @@ export function CandidateWorkspaceBanners({
             </Button>
           )}
           <Button
+            {...(intakeButtonRef ? { ref: intakeButtonRef } : {})}
             variant="default"
+            disabled={!(canIntake ?? (canWrite && !blocked)) || busy}
+            {...(onIntake ? { onClick: onIntake } : {})}
+          >
+            <IconUpload className="size-4" aria-hidden="true" />
+            Nạp CV
+          </Button>
+          <Button
+            variant="outline"
             disabled={!canWrite || !hasMetadata || busy}
             onClick={onCreate}
           >
             <IconPlus className="size-4" aria-hidden="true" />
-            Thêm ứng viên
+            Thêm ứng viên không có CV
           </Button>
         </div>
       </div>
