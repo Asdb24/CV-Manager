@@ -68,6 +68,7 @@ class HostNode {
     return selector === ":disabled" ? Boolean(this.props?.disabled) : false;
   }
   scrollTo() {}
+  scrollIntoView() {}
   getAttribute(name) {
     return this.props?.[name] == null ? null : String(this.props[name]);
   }

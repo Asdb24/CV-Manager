@@ -513,6 +513,9 @@ export function totalPreview(
   return `${String(hundredths / 100n)}.${String(hundredths % 100n).padStart(2, "0")}`;
 }
 
+/** Shown when a saved assessment has weighted Unknown so there is no total. */
+export const TOTAL_UNAVAILABLE_LABEL = "Chưa đủ thông tin để tính tổng";
+
 /** "3,40 / 5" for a server total string such as "3.40"; null stays null. */
 export function totalLabel(total: string | null): string | null {
   return total === null ? null : `${total.replace(".", ",")} / 5`;

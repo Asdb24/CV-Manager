@@ -1439,7 +1439,7 @@ test("the board returns to the application just scored", async () => {
         root,
         (n) => n.props?.["data-application-id"] === match[1],
       );
-      if (target && !target.scrollIntoView) {
+      if (target && !Object.hasOwn(target, "scrollIntoView")) {
         target.scrollIntoView = (opts) => {
           scrolled.push({ id: match[1], opts });
         };

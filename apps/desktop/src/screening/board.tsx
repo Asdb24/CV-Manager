@@ -289,8 +289,7 @@ export function ScreeningBoardPage({
       `[data-application-id="${escaped}"]`,
     );
     if (!link) return;
-    const scrollable: Partial<Pick<HTMLElement, "scrollIntoView">> = link;
-    scrollable.scrollIntoView?.({ block: "center" });
+    link.scrollIntoView({ block: "center" });
     link.focus();
   }, [returnTarget]);
 
@@ -469,7 +468,7 @@ export function ScreeningBoardPage({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!blindOn && <BlindToggle />}
+            <BlindToggle />
             {board && (
               <RescoreAction
                 session={session}
@@ -499,7 +498,7 @@ export function ScreeningBoardPage({
             )}
           </div>
         </div>
-        <BlindNotice on={blindOn} />
+        <BlindNotice />
       </header>
 
       {state.kind === "loading" && (

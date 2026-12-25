@@ -21,7 +21,7 @@ const { blindAlias } = loadTsxModule("apps/desktop/src/applications/blind.ts");
 const { reviewHash } = loadTsxModule(
   "apps/desktop/src/applications/review-route.ts",
 );
-const { nextBoardRow, nextReportRow } = loadTsxModule(
+const { findNextApplication, nextBoardRow, nextReportRow } = loadTsxModule(
   "apps/desktop/src/applications/review/next-application.ts",
 );
 
@@ -345,6 +345,18 @@ test("the next application is the first one still waiting", () => {
     boardRow("app-4", null, {
       ai_estimate: { total: "4.40", exact_total: "4.40" },
     }),
+    boardRow("app-no-rubric", "Chưa gắn bộ tiêu chí", {
+      rubric_version: null,
+      ai_estimate: { total: "4.30", exact_total: "4.30" },
+    }),
+    boardRow("app-hired", "Đã tuyển", {
+      stage: "hired",
+      ai_estimate: { total: "4.20", exact_total: "4.20" },
+    }),
+    boardRow("app-stopped", "Dừng tuyển", {
+      stage: "not_continuing",
+      ai_estimate: { total: "4.10", exact_total: "4.10" },
+    }),
     boardRow("app-5", "Trần Bình", {
       ai_estimate: { total: "3.90", exact_total: "3.90" },
     }),
@@ -354,26 +366,137 @@ test("the next application is the first one still waiting", () => {
     applicationId: "app-5",
     candidateName: "Trần Bình",
   });
-  assert.equal(nextBoardRow(rows.slice(0, 4), "app-1"), null);
+  assert.equal(nextBoardRow(rows.slice(0, 7), "app-1"), null);
 
-  const reportRow = (id, name, assessment) => ({
+  const reportRow = (id, name, assessment, overrides = {}) => ({
     application_id: id,
     candidate_name: name,
     assessment,
+    rubric_version: 2,
+    stage: "received",
+    ...overrides,
   });
   const reportRows = [
     reportRow("r-1", "Hiện tại", null),
     reportRow("r-2", "Đã chấm nhưng tổng null", { total: null }),
     reportRow("r-3", null, null),
+    reportRow("r-no-rubric", "Chưa gắn bộ tiêu chí", null, {
+      rubric_version: null,
+    }),
+    reportRow("r-hired", "Đã tuyển", null, { stage: "hired" }),
+    reportRow("r-stopped", "Dừng tuyển", null, { stage: "not_continuing" }),
     reportRow("r-4", "Phạm Lan", null),
   ];
   assert.deepEqual(nextReportRow(reportRows, "r-1"), {
     applicationId: "r-4",
     candidateName: "Phạm Lan",
   });
-  assert.equal(nextReportRow(reportRows.slice(0, 3), "r-1"), null);
+  assert.equal(nextReportRow(reportRows.slice(0, 6), "r-1"), null);
 
   assert.equal(reviewHash("a b", "r/1"), "review/a%20b/r%2F1");
   assert.equal(reviewHash("a b", null), "review/a%20b");
   assert.equal(reviewHash("a b"), "review/a%20b");
+});
+
+test("findNextApplication starts at BEFORE_ROWS_WITHOUT_TOTAL and stops on the first matching page", async () => {
+  const { BEFORE_ROWS_WITHOUT_TOTAL } = loadTsxModule(
+    "packages/api-client/src/report.ts",
+  );
+  const makeRow = (id, name, overrides = {}) => ({
+    application_id: id,
+    candidate_name: name,
+    assessment: null,
+    rubric_version: 2,
+    stage: "received",
+    ...overrides,
+  });
+  const cursor2 = {
+    id: "00000000-0000-0000-0000-000000000010",
+    total: null,
+  };
+  const cursor3 = {
+    id: "00000000-0000-0000-0000-000000000020",
+    total: null,
+  };
+
+  const queries = [];
+  const session = makeSession("u-next", "s-next");
+  session.client = () => ({
+    GET: async (apiPath, options) => {
+      assert.equal(apiPath, "/staff/v1/reports/applications");
+      const query = options.params.query;
+      queries.push(query);
+      if (queries.length === 1) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              makeRow("app-current", "Hiện tại"),
+              makeRow("app-assessed", "Đã chấm", {
+                assessment: { total: null },
+              }),
+              makeRow("app-no-rubric", "Chưa có bộ tiêu chí", {
+                rubric_version: null,
+              }),
+              makeRow("app-hired", "Đã tuyển", { stage: "hired" }),
+            ],
+            next_after: cursor2,
+          },
+        };
+      }
+      if (queries.length === 2) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              makeRow("app-stopped", "Dừng tuyển", {
+                stage: "not_continuing",
+              }),
+              makeRow("app-match", "Phạm Lan"),
+            ],
+            next_after: cursor3,
+          },
+        };
+      }
+      throw new Error("must not request a page after finding a match");
+    },
+  });
+
+  const found = await findNextApplication(
+    session,
+    { applicationId: "app-current", positionId: "pos-1" },
+    null,
+    new AbortController().signal,
+  );
+  assert.deepEqual(found, {
+    applicationId: "app-match",
+    candidateName: "Phạm Lan",
+  });
+  assert.equal(queries.length, 2);
+  assert.equal(queries[0].position_id, "pos-1");
+  assert.equal(queries[0].after_id, BEFORE_ROWS_WITHOUT_TOTAL.id);
+  assert.equal(queries[0].after_total, undefined);
+  assert.equal(queries[1].after_id, cursor2.id);
+
+  const emptyQueries = [];
+  session.client = () => ({
+    GET: async (_apiPath, options) => {
+      emptyQueries.push(options.params.query);
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [makeRow("app-current", "Hiện tại")],
+          next_after: emptyQueries.length === 1 ? cursor2 : null,
+        },
+      };
+    },
+  });
+  const none = await findNextApplication(
+    session,
+    { applicationId: "app-current", positionId: "pos-1" },
+    null,
+    new AbortController().signal,
+  );
+  assert.equal(none, null);
+  assert.equal(emptyQueries.length, 2);
 });

@@ -16,6 +16,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { Candidate } from "../candidates/client";
+import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import { CandidateReadSlot } from "../candidates/lifecycle";
 import { CreateApplicationDialog } from "./create-dialog";
 import { StageDialog } from "./stage-dialog";
@@ -342,7 +343,9 @@ export function ApplicationsWorkspace({
         <p role="status">
           {candidate.archived_at
             ? "Khôi phục ứng viên trước khi mở hồ sơ ứng tuyển."
-            : "Chưa thể mở ứng tuyển khi quyền hoặc đồng ý chưa có hiệu lực."}
+            : candidate.consent_status === "expired"
+              ? CONSENT_EXPIRED_NOTICE
+              : "Chưa thể mở ứng tuyển khi quyền hoặc đồng ý chưa có hiệu lực."}
         </p>
       </section>
     );
