@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
+import type { DeleteTarget } from "../deletion/run";
+import type { ReadPage } from "../selection/selection";
+import { useSelection } from "../selection/use-selection";
 import type { DesktopAccess } from "./access";
 import type { PositionTab } from "../positions/use-position-tab";
 import {
@@ -10,7 +13,7 @@ import {
 } from "../positions/workspace";
 import { pendingCompanyCommand } from "./commands";
 import { CompanyPositions } from "./company-positions";
-import { DeleteCompanyDialog } from "./delete-company";
+import { DeleteCompaniesDialog } from "./delete-company";
 import { CompanyDetailCard } from "./detail-card";
 import { CompanyEditorDialogs } from "./editor-dialogs";
 import { CompanyListView } from "./list-view";
@@ -47,12 +50,14 @@ export function CompanyWorkspace({
   ) => void;
 }) {
   const {
+    repository,
     roleAccess,
     accessLoading,
     authority,
     canRead,
     canWrite,
     canDelete,
+    bulkDisabled,
     owners,
     ownerAfter,
     search,
@@ -95,18 +100,65 @@ export function CompanyWorkspace({
     blocked,
   });
 
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  useEffect(() => {
-    setDeleteOpen(false);
-  }, [selectedId, authority, canDelete]);
+  const [deletingState, setDeletingState] = useState<{
+    authority: string | null;
+    targets: readonly DeleteTarget[];
+  } | null>(null);
+  const deleting =
+    deletingState && deletingState.authority === authority
+      ? deletingState.targets
+      : null;
+
+  function openDelete(targets: readonly DeleteTarget[]) {
+    if (!targets.length || !authority) return;
+    setDeletingState({ authority, targets });
+  }
+
+  const maxPageSize = page?.constraints.max_page_size;
+  const readAllCompanies: ReadPage = useCallback(
+    async (after, signal) => {
+      const result = await repository.list(
+        query.q,
+        query.archived,
+        after,
+        signal,
+        maxPageSize,
+      );
+      return {
+        items: result.items.map((item) => ({ id: item.id, label: item.name })),
+        next_after: result.next_after,
+      };
+    },
+    [repository, query.q, query.archived, maxPageSize],
+  );
+  const listSelection = useSelection(
+    JSON.stringify([authority, query.q, query.archived]),
+    readAllCompanies,
+  );
+
+  const deleteDialog = deleting && (
+    <DeleteCompaniesDialog
+      key={authority ?? "none"}
+      session={session}
+      targets={deleting}
+      onClose={(ids) => {
+        setDeletingState(null);
+        listSelection.remove(ids);
+        deleted(ids);
+      }}
+    />
+  );
 
   if (blocked)
     return (
-      <CompanyBlockedNotice
-        onRecheck={() => {
-          void access.recheck();
-        }}
-      />
+      <>
+        <CompanyBlockedNotice
+          onRecheck={() => {
+            void access.recheck();
+          }}
+        />
+        {deleteDialog}
+      </>
     );
 
   const mergePositionHeader =
@@ -117,204 +169,200 @@ export function CompanyWorkspace({
     company !== null;
 
   return (
-    <div data-cv-screen="" className="company-workspace min-w-0 space-y-5">
-      <CompanyWorkspaceBanners
-        presentation={presentation}
-        selectedId={selectedId}
-        company={company}
-        headerRef={header}
-        hideHeading={mergePositionHeader}
-        canRead={canRead}
-        canWrite={canWrite}
-        accessLoading={accessLoading}
-        actionProps={actionProps}
-        onOpenCreate={() => {
-          open("create");
-        }}
-        showPendingNotice={showPendingNotice}
-        pendingNoticeId={pendingNoticeId}
-        resumeWaiting={resumeWaiting}
-        onResumePending={() => {
-          const previous = pendingCompanyCommand(session);
-          if (!previous) return;
-          if (previous.id !== null && previous.id !== selectedId)
-            onSelect(previous.id);
-          else open(previous.kind);
-        }}
-        successMessage={successMessage}
-        stale={stale}
-        suggestions={suggestions}
-        failure={failure}
-        onReloadAll={() => {
-          void loadAccess();
-          void load();
-        }}
-        onReloadAccess={() => {
-          void loadAccess();
-        }}
-      />
-      {canRead && roleAccess && (
-        <>
-          {selectedId ? (
-            <div className="space-y-5">
-              {!mergePositionHeader && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      onSelect(null);
-                    }}
-                  >
-                    <IconArrowLeft className="size-4" aria-hidden="true" />
-                    {presentation === "positions"
-                      ? "Đổi công ty"
-                      : "Về danh sách"}
-                  </Button>
-                </div>
-              )}
-              {company && presentation === "companies" && (
-                <CompanyDetailCard
-                  company={company}
-                  owners={owners}
-                  canWrite={canWrite}
-                  actionProps={actionProps}
-                  onOpen={open}
-                  onDelete={
-                    canDelete
-                      ? () => {
-                          setDeleteOpen(true);
-                        }
-                      : undefined
-                  }
-                />
-              )}
-              {company &&
-                (presentation === "positions" ? (
-                  <PositionWorkspace
-                    key={JSON.stringify([authority, company.id])}
-                    session={session}
-                    access={roleAccess}
-                    companyId={company.id}
-                    archived={company.archived_at !== null}
-                    openRequest={positionRequest}
-                    onOpenRequestTaken={onPositionRequestTaken}
-                    onOpenPosition={onOpenPosition}
-                    onOpenCompany={(targetCompanyId) => {
-                      onSelect(targetCompanyId);
-                    }}
-                    companyHeader={
-                      mergePositionHeader
-                        ? {
-                            name: company.name,
-                            hint: canWrite
-                              ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
-                              : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
-                            readOnly: !canWrite,
-                            headingRef: header,
-                            onChangeCompany: () => {
-                              onSelect(null);
-                            },
+    <>
+      <div data-cv-screen="" className="company-workspace min-w-0 space-y-5">
+        <CompanyWorkspaceBanners
+          presentation={presentation}
+          selectedId={selectedId}
+          company={company}
+          headerRef={header}
+          hideHeading={mergePositionHeader}
+          canRead={canRead}
+          canWrite={canWrite}
+          accessLoading={accessLoading}
+          actionProps={actionProps}
+          onOpenCreate={() => {
+            open("create");
+          }}
+          showPendingNotice={showPendingNotice}
+          pendingNoticeId={pendingNoticeId}
+          resumeWaiting={resumeWaiting}
+          onResumePending={() => {
+            const previous = pendingCompanyCommand(session);
+            if (!previous) return;
+            if (previous.id !== null && previous.id !== selectedId)
+              onSelect(previous.id);
+            else open(previous.kind);
+          }}
+          successMessage={successMessage}
+          stale={stale}
+          suggestions={suggestions}
+          failure={failure}
+          onReloadAll={() => {
+            void loadAccess();
+            void load();
+          }}
+          onReloadAccess={() => {
+            void loadAccess();
+          }}
+        />
+        {canRead && roleAccess && (
+          <>
+            {selectedId ? (
+              <div className="space-y-5">
+                {!mergePositionHeader && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        onSelect(null);
+                      }}
+                    >
+                      <IconArrowLeft className="size-4" aria-hidden="true" />
+                      {presentation === "positions"
+                        ? "Đổi công ty"
+                        : "Về danh sách"}
+                    </Button>
+                  </div>
+                )}
+                {company && presentation === "companies" && (
+                  <CompanyDetailCard
+                    company={company}
+                    owners={owners}
+                    canWrite={canWrite}
+                    actionProps={actionProps}
+                    onOpen={open}
+                    onDelete={
+                      canDelete
+                        ? () => {
+                            openDelete([
+                              { id: company.id, label: company.name },
+                            ]);
                           }
                         : undefined
                     }
                   />
-                ) : (
-                  <CompanyPositions
-                    key={JSON.stringify([authority, company.id])}
-                    session={session}
-                    access={roleAccess}
-                    companyId={company.id}
-                    companyName={company.name}
-                    archived={company.archived_at !== null}
-                    onOpenPosition={onOpenPosition}
-                    onOpenCompany={(targetCompanyId) => {
-                      onSelect(targetCompanyId);
-                    }}
-                  />
-                ))}
-            </div>
-          ) : (
-            <CompanyListView
-              search={search}
-              onSearchChange={setSearch}
-              query={query}
-              onSearchSubmit={() => {
-                setSuccess("");
-                setQuery((previous) => ({
-                  ...previous,
-                  q: search,
-                  after: null,
-                  serial: previous.serial + 1,
-                }));
-              }}
-              onToggleArchived={(archived) => {
-                setSuccess("");
-                setQuery((previous) => ({
-                  ...previous,
-                  archived,
-                  after: null,
-                }));
-              }}
-              onPageChange={(after) => {
-                setQuery((previous) => ({ ...previous, after }));
-              }}
-              page={page}
-              owners={owners}
-              canWrite={canWrite}
-              onSelect={onSelect}
-            />
-          )}
-          {loading && <CompanyLoadingNotice />}
-        </>
-      )}
-      {editor && page && canWrite && (
-        <CompanyEditorDialogs
-          editor={editor}
-          page={page}
-          owners={owners}
-          ownerAfter={ownerAfter}
-          draft={draft}
-          setDraft={setDraft}
-          pending={pending}
-          uncertain={uncertain}
-          formError={formError}
-          conflict={conflict}
-          onSubmit={() => {
-            void submit();
-          }}
-          onReapply={() => {
-            void submit(true);
-          }}
-          onClose={closeEditor}
-          onReloadCompany={() => {
-            closeEditor();
-            void load();
-          }}
-          onReloadConflict={reloadConflict}
-          onReloadEditConflict={reloadEditConflict}
-          onMoreOwners={() => {
-            void moreOwners();
-          }}
-        />
-      )}
-      {company && canDelete && presentation === "companies" && (
-        <DeleteCompanyDialog
-          open={deleteOpen}
-          session={session}
-          company={company}
-          onClose={() => {
-            setDeleteOpen(false);
-          }}
-          onDeleted={() => {
-            setDeleteOpen(false);
-            deleted(company.id);
-          }}
-          onReloadCompany={() => {
-            setDeleteOpen(false);
-            void load();
-          }}
-        />
-      )}
-    </div>
+                )}
+                {company &&
+                  (presentation === "positions" ? (
+                    <PositionWorkspace
+                      key={JSON.stringify([authority, company.id])}
+                      session={session}
+                      access={roleAccess}
+                      companyId={company.id}
+                      archived={company.archived_at !== null}
+                      openRequest={positionRequest}
+                      onOpenRequestTaken={onPositionRequestTaken}
+                      onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
+                      companyHeader={
+                        mergePositionHeader
+                          ? {
+                              name: company.name,
+                              hint: canWrite
+                                ? "Quản lý vị trí, mô tả công việc và bộ tiêu chí của công ty này."
+                                : "Tra cứu vị trí, mô tả công việc và bộ tiêu chí đã duyệt của công ty này.",
+                              readOnly: !canWrite,
+                              headingRef: header,
+                              onChangeCompany: () => {
+                                onSelect(null);
+                              },
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <CompanyPositions
+                      key={JSON.stringify([authority, company.id])}
+                      session={session}
+                      access={roleAccess}
+                      companyId={company.id}
+                      companyName={company.name}
+                      archived={company.archived_at !== null}
+                      onOpenPosition={onOpenPosition}
+                      onOpenCompany={(targetCompanyId) => {
+                        onSelect(targetCompanyId);
+                      }}
+                    />
+                  ))}
+              </div>
+            ) : (
+              <CompanyListView
+                search={search}
+                onSearchChange={setSearch}
+                query={query}
+                onSearchSubmit={() => {
+                  setSuccess("");
+                  setQuery((previous) => ({
+                    ...previous,
+                    q: search,
+                    after: null,
+                    serial: previous.serial + 1,
+                  }));
+                }}
+                onToggleArchived={(archived) => {
+                  setSuccess("");
+                  setQuery((previous) => ({
+                    ...previous,
+                    archived,
+                    after: null,
+                  }));
+                }}
+                onPageChange={(after) => {
+                  setQuery((previous) => ({ ...previous, after }));
+                }}
+                page={page}
+                owners={owners}
+                canWrite={canWrite}
+                onSelect={onSelect}
+                selecting={
+                  canDelete && presentation === "companies"
+                    ? {
+                        list: listSelection,
+                        disabled: bulkDisabled,
+                        onDelete: openDelete,
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {loading && <CompanyLoadingNotice />}
+          </>
+        )}
+        {editor && page && canWrite && (
+          <CompanyEditorDialogs
+            editor={editor}
+            page={page}
+            owners={owners}
+            ownerAfter={ownerAfter}
+            draft={draft}
+            setDraft={setDraft}
+            pending={pending}
+            uncertain={uncertain}
+            formError={formError}
+            conflict={conflict}
+            onSubmit={() => {
+              void submit();
+            }}
+            onReapply={() => {
+              void submit(true);
+            }}
+            onClose={closeEditor}
+            onReloadCompany={() => {
+              closeEditor();
+              void load();
+            }}
+            onReloadConflict={reloadConflict}
+            onReloadEditConflict={reloadEditConflict}
+            onMoreOwners={() => {
+              void moreOwners();
+            }}
+          />
+        )}
+      </div>
+      {deleteDialog}
+    </>
   );
 }

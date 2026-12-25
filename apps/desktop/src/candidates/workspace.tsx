@@ -1,9 +1,15 @@
+import { useCallback, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
+import type { DeleteTarget } from "../deletion/run";
+import type { ReadPage } from "../selection/selection";
+import { useSelection } from "../selection/use-selection";
 import type { CandidateClient } from "./client";
+import { DeleteCandidatesDialog } from "./delete-dialog";
 import { CandidateDetail } from "./detail";
 import { CandidateEditorDialog } from "./editor-dialog";
 import { EraseCandidate, ErasureDuePanel } from "./erasure";
+import { shortCandidateId } from "./erasure-model";
 import { CandidateListView } from "./list-view";
 import { CandidateWorkspaceBanners } from "./status-banners";
 import { useCandidateWorkspace } from "./use-workspace";
@@ -66,6 +72,7 @@ export function CandidateWorkspace({
     loadAccess,
     select,
     erased,
+    refreshAfterKept,
     open,
     submit,
     resume,
@@ -79,6 +86,48 @@ export function CandidateWorkspace({
     onSelect,
     blocked,
   });
+
+  const [deletingState, setDeletingState] = useState<{
+    authority: string | null;
+    targets: readonly DeleteTarget[];
+  } | null>(null);
+  const deleting =
+    deletingState && deletingState.authority === authority
+      ? deletingState.targets
+      : null;
+
+  function openDelete(targets: readonly DeleteTarget[]) {
+    if (!targets.length || !authority) return;
+    setDeletingState({ authority, targets });
+  }
+
+  const maxPageSize =
+    page?.constraints.max_page_size ?? metadata?.constraints.max_page_size;
+  const readAllCandidates: ReadPage = useCallback(
+    async (after, signal) => {
+      const result = await client.list(
+        query.text,
+        query.archived,
+        after,
+        signal,
+        maxPageSize,
+      );
+      return {
+        items: result.items.map((item) => ({
+          id: item.id,
+          label: item.display_name ?? shortCandidateId(item.id),
+          revision: item.revision,
+        })),
+        next_after: result.next_after,
+      };
+    },
+    [client, query.text, query.archived, maxPageSize],
+  );
+  const listSelection = useSelection(
+    JSON.stringify([authority, query.text, query.archived]),
+    readAllCandidates,
+  );
+  const eraseDisabled = !canErase || loading || pending || !!command || blocked;
 
   const visibleDetail = detail && detail.id === selectedId ? detail : null;
   const applicationKey = visibleDetail
@@ -142,11 +191,12 @@ export function CandidateWorkspace({
             >
               {canErase && visibleDetail.eligibility.can_request_erasure && (
                 <EraseCandidate
-                  session={session}
                   candidateId={visibleDetail.id}
+                  expectedRevision={visibleDetail.revision}
+                  name={visibleDetail.display_name}
                   disabled={busy || blocked}
-                  onErased={() => {
-                    erased(visibleDetail.id);
+                  onDelete={(target) => {
+                    openDelete([target]);
                   }}
                 />
               )}
@@ -182,7 +232,9 @@ export function CandidateWorkspace({
               ].join(":")}
               disabled={busy || blocked}
               onOpen={select}
-              onErased={erased}
+              onDelete={(target) => {
+                openDelete([target]);
+              }}
             />
           )}
           <CandidateListView
@@ -196,8 +248,37 @@ export function CandidateWorkspace({
             selectedId={selectedId}
             syntheticAttestation={syntheticAttestation}
             onSelect={select}
+            onDelete={
+              canErase
+                ? (target) => {
+                    openDelete([target]);
+                  }
+                : undefined
+            }
+            selecting={
+              canErase
+                ? {
+                    list: listSelection,
+                    disabled: eraseDisabled,
+                    onDelete: openDelete,
+                  }
+                : undefined
+            }
           />
         </>
+      )}
+      {deleting && (
+        <DeleteCandidatesDialog
+          key={authority ?? "none"}
+          session={session}
+          targets={deleting}
+          onClose={(ids) => {
+            setDeletingState(null);
+            listSelection.remove(ids);
+            erased(ids);
+          }}
+          onKept={refreshAfterKept}
+        />
       )}
       {editor && metadata && (blocked || canWrite) && (
         <CandidateEditorDialog
@@ -213,9 +294,11 @@ export function CandidateWorkspace({
           syntheticAttestation={syntheticAttestation}
           formBusy={pending || !!command || conflict || blocked}
           pending={pending}
+          resuming={!!command}
           formFailure={formFailure}
           policiesPending={policiesPending}
           onSubmit={submit}
+          onResume={resume}
           onPoliciesMore={() => {
             void morePolicies();
           }}

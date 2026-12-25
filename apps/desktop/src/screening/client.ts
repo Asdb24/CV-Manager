@@ -1,25 +1,34 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { staffAuthorityKey } from "@cv/api-client/company";
-import type { CandidateCreate } from "../candidates/client";
+import {
+  LARGE_OPERATION_TIMEOUT_MS,
+  staffAuthorityKey,
+} from "@cv/api-client/company";
+import type { CandidateCreate, CandidateMetadata } from "../candidates/client";
 import {
   listPdfs,
   PdfRequestError,
   uploadPdf,
   type PdfRecord,
 } from "../documents/client";
+import { PDF_READING_TIMEOUT_MS } from "../documents/timeouts";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import {
   allPages,
+  draftRow,
   exactContacts,
+  fileProblem,
   intakeJob,
   pdfChoice,
   searchTerms,
+  type DraftRow,
 } from "./matching";
 import {
   IntakeError,
+  refusesFile,
   type CandidateRef,
+  type ExtractionState,
   type IntakePerson,
   type IntakePorts,
 } from "./orchestrator";
@@ -29,7 +38,7 @@ export type ScreeningBoard = components["schemas"]["ScreeningBoard"];
 export type BoardRow = components["schemas"]["BoardRow"];
 export type ScreeningItemState = components["schemas"]["ScreeningItemState"];
 export type ScreeningItemJobs = components["schemas"]["ScreeningItemJobs"];
-export type IntakePreview = components["schemas"]["IntakePreview"];
+type IntakePreview = components["schemas"]["IntakePreview"];
 export type ScreeningRescoreResult =
   components["schemas"]["ScreeningRescoreResult"];
 type CandidateRecord = components["schemas"]["CandidateRecord"];
@@ -120,10 +129,12 @@ export async function getBoard(
   signal: AbortSignal,
 ): Promise<ScreeningBoard> {
   return call(() =>
-    session.client().GET("/staff/v1/screening-runs/{run_id}/board", {
-      params: { path: { run_id: runId } },
-      signal,
-    }),
+    session
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .GET("/staff/v1/screening-runs/{run_id}/board", {
+        params: { path: { run_id: runId } },
+        signal,
+      }),
   );
 }
 
@@ -156,17 +167,19 @@ export async function rescoreRun(
   key: string,
 ): Promise<ScreeningRescoreResult> {
   return call(() =>
-    session.client().POST("/staff/v1/screening-runs/{run_id}/rescore", {
-      body: { title },
-      params: {
-        path: { run_id: runId },
-        header: { "Idempotency-Key": key },
-      },
-    }),
+    session
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .POST("/staff/v1/screening-runs/{run_id}/rescore", {
+        body: { title },
+        params: {
+          path: { run_id: runId },
+          header: { "Idempotency-Key": key },
+        },
+      }),
   );
 }
 
-/** Read a stored CV with the current parser, as "Trích xuất dữ kiện" does: the
+/** Read a stored CV with the current parser, as "Đọc CV" does: the
  * candidate's current revision, then the extraction. The answer is the reading's
  * state; the API reads the PDF before it answers. */
 export async function readCv(
@@ -174,7 +187,7 @@ export async function readCv(
   candidateId: string,
   documentId: string,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<ExtractionState> {
   const candidate = await call(() =>
     session.client().GET("/staff/v1/candidates/{candidate_id}", {
       params: { path: { candidate_id: candidateId } },
@@ -183,7 +196,7 @@ export async function readCv(
   );
   const status = await call(() =>
     session
-      .client()
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
       .POST(
         "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
         {
@@ -302,20 +315,101 @@ export async function intakeLimits(
   return limits.max_bytes;
 }
 
-/** Read a dropped PDF in memory for the confirm table; nothing is stored. */
-export async function previewPdf(
+/** Read one page of candidate policies and merge it into `previous`. */
+export async function candidateMetadata(
+  session: MemorySessionState,
+  previous: CandidateMetadata | null,
+  signal: AbortSignal,
+): Promise<CandidateMetadata | null> {
+  const after = previous?.next_after ?? null;
+  const result = await session.client().GET("/staff/v1/candidates/metadata", {
+    params: { query: after === null ? {} : { after } },
+    signal,
+  });
+  if (!result.data) return null;
+  const page = result.data;
+  if (!previous) return page;
+  const incoming = new Set(page.policies.map((item) => item.id));
+  return {
+    ...page,
+    policies: [
+      ...previous.policies.filter((item) => !incoming.has(item.id)),
+      ...page.policies,
+    ],
+  };
+}
+
+const PREVIEW_BUSY_TRIES = 40;
+const PREVIEW_BUSY_WAIT_MS = 1500;
+
+/** Read a dropped PDF in memory for the confirm table, waiting while the PDF slot is busy. */
+async function previewPdf(
   session: MemorySessionState,
   file: File,
   signal: AbortSignal,
 ): Promise<IntakePreview> {
-  return call(() =>
-    session.client().POST("/staff/v1/intake/preview", {
-      body: "",
-      bodySerializer: () => file,
-      headers: { "Content-Type": "application/pdf" },
-      signal,
-    }),
-  );
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call(() =>
+        session.client().POST("/staff/v1/intake/preview", {
+          body: "",
+          bodySerializer: () => file,
+          headers: { "Content-Type": "application/pdf" },
+          signal,
+        }),
+      );
+    } catch (error) {
+      if (
+        !(error instanceof IntakeError) ||
+        error.code !== "PDF_UPLOAD_BUSY" ||
+        attempt >= PREVIEW_BUSY_TRIES ||
+        signal.aborted
+      ) {
+        throw error;
+      }
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, PREVIEW_BUSY_WAIT_MS);
+      });
+    }
+  }
+}
+
+function personOf(preview: IntakePreview | null): IntakePerson {
+  const first = (kind: "email" | "phone") =>
+    preview?.contacts.find((item) => item.kind === kind)?.value ?? "";
+  return {
+    display_name: preview?.display_name ?? "",
+    email: first("email"),
+    phone: first("phone"),
+  };
+}
+
+/** Preview one PDF in memory and build its confirm-table row; null if aborted. */
+export async function previewDraftRow(
+  session: MemorySessionState,
+  file: File,
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<DraftRow | null> {
+  let preview: IntakePreview | null = null;
+  let note: string | null = null;
+  let blocked = fileProblem(file, maxBytes);
+  if (blocked === null) {
+    try {
+      preview = await previewPdf(session, file, signal);
+    } catch (error) {
+      if (signal.aborted) return null;
+      if (error instanceof IntakeError && refusesFile(error.code))
+        blocked = error.message;
+      else
+        note =
+          error instanceof IntakeError
+            ? error.message
+            : "Chưa đọc được CV để điền sẵn. Hãy nhập thông tin bằng tay.";
+    }
+  }
+  if (signal.aborted) return null;
+  return draftRow(crypto.randomUUID(), file, personOf(preview), note, blocked);
 }
 
 /** Candidate list pages read per contact before the check gives up. */
@@ -396,7 +490,7 @@ export function intakePorts(
   };
   const pdfError = (error: unknown) =>
     error instanceof PdfRequestError
-      ? new IntakeError(error.code, error.message)
+      ? new IntakeError(error.code, error.message, error.refused)
       : error;
   const target = (candidate: CandidateRef) => ({
     candidate_id: candidate.id,
@@ -533,7 +627,7 @@ export function intakePorts(
     async startExtraction(candidate, documentId) {
       const status = await call(() =>
         session
-          .client()
+          .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
           .POST(
             "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
             { params: extraction(candidate, documentId), signal: signal() },

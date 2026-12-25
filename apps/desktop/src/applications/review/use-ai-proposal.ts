@@ -82,10 +82,13 @@ export function useAiProposal({
 
   // Reused when an AI start request outcome is unknown.
   const pendingKey = useRef<string | null>(null);
+  const runAbortRef = useRef<AbortController | null>(null);
+  const requestingRef = useRef(false);
   const pdfCache = useRef<{ target: PdfTarget; record: PdfRecord } | null>(
     null,
   );
   const pdfAbort = useRef<AbortController | null>(null);
+  const scopeRef = useRef({ session, repository, applicationId });
   // Set when the screen shows the CV beside the panel: quotes turn that view.
   const showCvPage = useContext(CvPageTarget);
   // Told which upload the newest proposal read, so that view can name it after a new run.
@@ -94,6 +97,44 @@ export function useAiProposal({
   useEffect(() => {
     if (source) reportSource?.(source);
   }, [source, reportSource]);
+
+  useEffect(() => {
+    pendingKey.current = null;
+    runAbortRef.current?.abort();
+    runAbortRef.current = null;
+    requestingRef.current = false;
+    setRequesting(false);
+    pdfAbort.current?.abort();
+    pdfAbort.current = null;
+    pdfCache.current = null;
+    if (
+      scopeRef.current.session !== session ||
+      scopeRef.current.repository !== repository ||
+      scopeRef.current.applicationId !== applicationId
+    ) {
+      scopeRef.current = { session, repository, applicationId };
+      watched.current = { job: null, busy: false };
+      setOpeningPdf(false);
+      setViewer(null);
+      setQuoteNotice(null);
+      setNotice(null);
+      setReadinessNote(null);
+      setFinished(null);
+      setBusy(null);
+      setLatestRead(false);
+      setUnavailableReason(null);
+      setJob(null);
+      setProposal(null);
+    }
+    return () => {
+      pendingKey.current = null;
+      runAbortRef.current?.abort();
+      runAbortRef.current = null;
+      requestingRef.current = false;
+      pdfAbort.current?.abort();
+      pdfAbort.current = null;
+    };
+  }, [session, repository, applicationId]);
 
   // Sync baseline state whenever assessment context refreshes from the server.
   useEffect(() => {
@@ -128,12 +169,6 @@ export function useAiProposal({
       controller.abort();
     };
   }, [repository, applicationId, loaded]);
-
-  useEffect(() => {
-    return () => {
-      pdfAbort.current?.abort();
-    };
-  }, []);
 
   const state: AiRunState =
     unavailableReason !== null
@@ -251,6 +286,12 @@ export function useAiProposal({
   }, [checkingModels, repository, applicationId]);
 
   async function run() {
+    if (requestingRef.current) return;
+    requestingRef.current = true;
+    runAbortRef.current?.abort();
+    const controller = new AbortController();
+    const aborted = () => controller.signal.aborted;
+    runAbortRef.current = controller;
     setRequesting(true);
     setNotice(null);
     setReadinessNote(null);
@@ -260,17 +301,31 @@ export function useAiProposal({
       const created = await repository.requestAi(
         applicationId,
         pendingKey.current,
+        controller.signal,
       );
+      if (aborted()) return;
       pendingKey.current = null;
       setUnavailableReason(null);
       setJob(created);
       if (created.state === "completed") {
-        const latest = await repository.latestAi(applicationId);
-        setJob(latest.job);
-        setProposal(latest.proposal);
-        setFinished("proposal");
+        try {
+          const latest = await repository.latestAi(
+            applicationId,
+            controller.signal,
+          );
+          if (aborted()) return;
+          setJob(latest.job);
+          setProposal(latest.proposal);
+          setFinished("proposal");
+        } catch {
+          if (aborted()) return;
+          setNotice(
+            "AI đã chạy xong nhưng chưa đọc lại được đề xuất. Hãy tải lại màn hình.",
+          );
+        }
       }
     } catch (error) {
+      if (aborted()) return;
       const failure = error instanceof AssessmentRequestError ? error : null;
       if (!failure || !outcomeUnknown(failure.status)) {
         pendingKey.current = null;
@@ -281,7 +336,11 @@ export function useAiProposal({
         // AI_BUSY means this application already has a queued or running job:
         // show that job (the running state polls it) instead of starting another.
         try {
-          const latest = await repository.latestAi(applicationId);
+          const latest = await repository.latestAi(
+            applicationId,
+            controller.signal,
+          );
+          if (aborted()) return;
           const other = latest.busy ?? null;
           if (latest.job === null && other === null)
             throw new Error("AI_JOB_NOT_FOUND");
@@ -292,6 +351,7 @@ export function useAiProposal({
           setBusy(other);
           setLatestRead(true);
         } catch {
+          if (aborted()) return;
           setNotice(
             "AI đang chạy cho hồ sơ này nhưng chưa đọc được trạng thái. Hãy thử lại.",
           );
@@ -302,7 +362,11 @@ export function useAiProposal({
         );
       }
     } finally {
-      setRequesting(false);
+      if (runAbortRef.current === controller) {
+        runAbortRef.current = null;
+        requestingRef.current = false;
+        if (!aborted()) setRequesting(false);
+      }
     }
   }
 
@@ -322,6 +386,7 @@ export function useAiProposal({
     }
     pdfAbort.current?.abort();
     const controller = new AbortController();
+    const aborted = () => controller.signal.aborted;
     pdfAbort.current = controller;
     setOpeningPdf(true);
     try {
@@ -332,7 +397,7 @@ export function useAiProposal({
         missing,
         controller.signal,
       );
-      if (controller.signal.aborted) return;
+      if (aborted()) return;
       if (!found.found) {
         setQuoteNotice(found.message);
         return;
@@ -340,11 +405,14 @@ export function useAiProposal({
       pdfCache.current = { target: found.target, record: found.record };
       setViewer({ target: found.target, record: found.record, page, opener });
     } catch {
-      if (!controller.signal.aborted) {
+      if (!aborted()) {
         setQuoteNotice("Chưa mở được tài liệu PDF. Hãy thử lại.");
       }
     } finally {
-      if (!controller.signal.aborted) setOpeningPdf(false);
+      if (pdfAbort.current === controller) {
+        pdfAbort.current = null;
+        if (!aborted()) setOpeningPdf(false);
+      }
     }
   }
 

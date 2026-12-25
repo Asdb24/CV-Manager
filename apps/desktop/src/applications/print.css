@@ -23,6 +23,29 @@
   .print-report h1 {
     margin: 0 0 8pt;
     font-size: 16pt;
+    font-weight: 700;
+  }
+  .print-report h2 {
+    margin: 0 0 4pt;
+    font-size: 12pt;
+    font-weight: 700;
+    break-after: avoid;
+  }
+  .print-report section {
+    margin-top: 10pt;
+    break-inside: avoid;
+  }
+  .print-report .print-report-flow {
+    break-inside: auto;
+  }
+  .print-report .print-notes-col {
+    width: 35%;
+  }
+  .print-report .print-report-compare {
+    table-layout: fixed;
+  }
+  .print-report .print-criterion-col {
+    width: 24%;
   }
   .print-report-facts {
     display: grid;
@@ -42,6 +65,9 @@
     margin-block: 8pt;
     border-collapse: collapse;
   }
+  .print-report thead {
+    display: table-header-group;
+  }
   .print-report :is(th, td) {
     padding: 4pt 6pt;
     border: 0.5pt solid #000;
@@ -52,6 +78,9 @@
   .print-report tr {
     break-inside: avoid;
   }
+  .print-report .print-report-flow li {
+    break-inside: avoid;
+  }
   .print-report small {
     display: block;
     font-size: 8.5pt;
@@ -59,9 +88,16 @@
   }
   .print-report ul {
     margin: 0;
-    padding-inline-start: 12pt;
+    padding-inline-start: 14pt;
+    list-style: disc;
   }
-  .print-report-note {
+  .print-report p {
+    margin: 4pt 0;
+    max-width: none;
+    color: inherit;
+    line-height: inherit;
+  }
+  .print-report .print-report-note {
     margin: 4pt 0 0;
     font-size: 8.5pt;
   }

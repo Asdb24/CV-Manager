@@ -11,16 +11,17 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
 from conftest import AuthWorkspace
 from cv_api.app import create_app
 from cv_api.authentication import Authentication
-from cv_api.companies import Companies
-from cv_foundation.company_contracts import CompanyCreate
-from cv_foundation.database import configured_database
+from cv_api.companies import Companies, CompanyError
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
+from cv_foundation.company_contracts import CompanyCreate, CompanyDelete
+from cv_foundation.database import Database, Transaction, configured_database
 from cv_foundation.settings import Settings
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
@@ -681,7 +682,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     stale = workspace.client.post(
         active_path + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 1},
+        json={"expected_revision": 1, "positions": 0, "applications": 0},
     )
     assert stale.status_code == 409 and stale.json()["code"] == "COMPANY_REVISION_CONFLICT"
 
@@ -689,7 +690,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     deleted = workspace.client.post(
         active_path + "/delete",
         headers=a.headers(delete_key),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert deleted.status_code == 200, deleted.json().get("code")
     assert deleted.json() == {"id": active["id"], "replayed": False}
@@ -725,7 +726,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     replay = workspace.client.post(
         active_path + "/delete",
         headers=a.headers(delete_key),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert replay.status_code == 200
     assert replay.json() == {"id": active["id"], "replayed": True}
@@ -733,7 +734,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     conflict_revision = workspace.client.post(
         active_path + "/delete",
         headers=a.headers(delete_key),
-        json={"expected_revision": 1},
+        json={"expected_revision": 1, "positions": 0, "applications": 0},
     )
     assert (
         conflict_revision.status_code == 409
@@ -743,7 +744,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     conflict_other = workspace.client.post(
         PREFIX + "/" + kept["id"] + "/delete",
         headers=a.headers(delete_key),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert (
         conflict_other.status_code == 409
@@ -753,7 +754,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     gone = workspace.client.post(
         active_path + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert gone.status_code == 404 and gone.json()["code"] == "COMPANY_NOT_FOUND"
 
@@ -775,7 +776,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     deleted_archived = workspace.client.post(
         archived_path + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert deleted_archived.status_code == 200
     assert deleted_archived.json() == {"id": archived_company["id"], "replayed": False}
@@ -793,7 +794,10 @@ def test_company_permanent_delete_rules_replay_and_history(
             (archived_company["id"],),
         ).fetchone() == (1,)
 
-    with_position = create(workspace, a, "SYNTHETIC has position")
+    expected_changed_message = (
+        "Công ty vừa có thêm vị trí hoặc hồ sơ ứng tuyển. Xem lại số liệu rồi xác nhận lại."
+    )
+    with_position = create(workspace, a, "SYNTHETIC has active position")
     position_id = uuid4()
     with workspace.connect() as connection:
         connection.execute(
@@ -801,38 +805,69 @@ def test_company_permanent_delete_rules_replay_and_history(
             "VALUES(%s,%s,%s,'SYNTHETIC position',1)",
             (a.tenant, position_id, with_position["id"]),
         )
-    expected_message = (
-        "Công ty đã từng có vị trí tuyển dụng (kể cả vị trí đã lưu trữ) "
-        "nên không xóa được. Công ty như vậy chỉ lưu trữ được."
-    )
     refused_active = workspace.client.post(
         PREFIX + "/" + with_position["id"] + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 1},
+        json={"expected_revision": 1, "positions": 0, "applications": 0},
     )
     assert refused_active.status_code == 409
-    assert refused_active.json()["code"] == "COMPANY_HAS_POSITIONS"
-    assert refused_active.json()["message"] == expected_message
+    assert refused_active.json()["code"] == "COMPANY_CONTENTS_CHANGED"
+    assert refused_active.json()["message"] == expected_changed_message
+    assert refused_active.json()["action"] == "reload_current_revision"
 
+    deleted_active_pos = workspace.client.post(
+        PREFIX + "/" + with_position["id"] + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 1, "positions": 1, "applications": 0},
+    )
+    assert deleted_active_pos.status_code == 200
+    assert deleted_active_pos.json() == {"id": with_position["id"], "replayed": False}
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (with_position["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.position WHERE id=%s", (position_id,)
+        ).fetchone() == (0,)
+
+    with_archived_pos = create(workspace, a, "SYNTHETIC has archived position")
+    archived_pos_id = uuid4()
     with workspace.connect() as connection:
         connection.execute(
-            "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
-            (position_id,),
+            "INSERT INTO cv.position(tenant_id,id,company_id,title,revision,removed_at) "
+            "VALUES(%s,%s,%s,'SYNTHETIC archived position',1,clock_timestamp())",
+            (a.tenant, archived_pos_id, with_archived_pos["id"]),
         )
     archived_with_pos = workspace.client.post(
-        PREFIX + "/" + with_position["id"] + "/archive",
+        PREFIX + "/" + with_archived_pos["id"] + "/archive",
         headers=a.headers(),
         json={"expected_revision": 1},
     )
     assert archived_with_pos.status_code == 200
     refused_archived = workspace.client.post(
-        PREFIX + "/" + with_position["id"] + "/delete",
+        PREFIX + "/" + with_archived_pos["id"] + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 2},
+        json={"expected_revision": 2, "positions": 0, "applications": 0},
     )
     assert refused_archived.status_code == 409
-    assert refused_archived.json()["code"] == "COMPANY_HAS_POSITIONS"
-    assert refused_archived.json()["message"] == expected_message
+    assert refused_archived.json()["code"] == "COMPANY_CONTENTS_CHANGED"
+    assert refused_archived.json()["message"] == expected_changed_message
+    assert refused_archived.json()["action"] == "reload_current_revision"
+
+    deleted_archived_pos = workspace.client.post(
+        PREFIX + "/" + with_archived_pos["id"] + "/delete",
+        headers=a.headers(),
+        json={"expected_revision": 2, "positions": 1, "applications": 0},
+    )
+    assert deleted_archived_pos.status_code == 200
+    assert deleted_archived_pos.json() == {"id": with_archived_pos["id"], "replayed": False}
+    with workspace.connect() as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM cv.company WHERE id=%s", (with_archived_pos["id"],)
+        ).fetchone() == (0,)
+        assert connection.execute(
+            "SELECT count(*) FROM cv.position WHERE id=%s", (archived_pos_id,)
+        ).fetchone() == (0,)
 
     foreign_tenant, foreign_company = uuid4(), uuid4()
     with workspace.connect() as connection:
@@ -848,7 +883,7 @@ def test_company_permanent_delete_rules_replay_and_history(
     foreign_delete = workspace.client.post(
         PREFIX + "/" + str(foreign_company) + "/delete",
         headers=a.headers(),
-        json={"expected_revision": 1},
+        json={"expected_revision": 1, "positions": 0, "applications": 0},
     )
     assert (
         foreign_delete.status_code == 404 and foreign_delete.json()["code"] == "COMPANY_NOT_FOUND"
@@ -857,3 +892,188 @@ def test_company_permanent_delete_rules_replay_and_history(
         assert connection.execute(
             "SELECT count(*) FROM cv.company WHERE id=%s", (foreign_company,)
         ).fetchone() == (1,)
+
+
+def test_delete_preview_counts_assessments_proposals_and_matches_deleted_rows(
+    workspace: AuthWorkspace,
+) -> None:
+    from test_ai_proposal_sql import completed_proposal
+    from test_applications import checked, setup_recruitment
+    from test_assessments import write
+    from test_screening import add, app_id, open_run
+    from test_staff_chat import sent
+
+    r = setup_recruitment(workspace)
+    company_id = str(r.position["company_id"])
+    company = checked(workspace.client.get(f"{PREFIX}/{company_id}", headers=r.admin.headers()))
+    application = r.create()
+    run = checked(open_run(r), 201)["run"]["id"]
+    checked(add(r, run, application))
+
+    completed_proposal(r, application, level=3)
+    completed_proposal(r, application, level=4)
+    checked(write(r, application, 3, expected=0), 201)
+    checked(write(r, application, 4, expected=1, reason="Cập nhật lần 2 (hư cấu)"), 201)
+    checked(write(r, application, 5, expected=2, reason="Cập nhật lần 3 (hư cấu)"), 201)
+    sent(
+        r,
+        r.recruiter,
+        r.recruiter.user,
+        "Trao đổi hồ sơ trước khi xóa (hư cấu)",
+        application=app_id(application),
+    )
+
+    preview = checked(
+        workspace.client.post(
+            PREFIX + "/delete-preview",
+            headers={"Authorization": "Bearer " + r.admin.token},
+            json={"company_ids": [company_id]},
+        )
+    )
+    assert preview["companies"] == [
+        {
+            "id": company_id,
+            "name": company["name"],
+            "revision": company["revision"],
+            "positions": 1,
+            "applications": 1,
+        }
+    ]
+    assert preview["totals"] == {
+        "positions": 1,
+        "applications": 1,
+        "screening_runs": 1,
+        "assessments": 1,
+        "ai_proposals": 2,
+        "messages": 1,
+        "people": 1,
+    }
+    assert preview["leaving"] == [
+        {"id": r.candidate["id"], "revision": r.candidate["revision"]},
+    ]
+
+    def counts() -> dict[str, int]:
+        with workspace.connect() as db:
+            db.execute("SET LOCAL ROLE cv_guard")
+            row = db.execute(
+                "SELECT (SELECT count(*) FROM cv.position),"
+                "(SELECT count(*) FROM cv.application),"
+                "(SELECT count(*) FROM cv.screening_run),"
+                "(SELECT count(DISTINCT application_id) FROM cv.assessment),"
+                "(SELECT count(*) FROM cv.assessment),"
+                "(SELECT count(*) FROM cv.ai_assessment_proposal),"
+                "(SELECT count(*) FROM cv.support_message)"
+            ).fetchone()
+        assert row is not None
+        return dict(
+            zip(
+                (
+                    "positions",
+                    "applications",
+                    "screening_runs",
+                    "assessments",
+                    "assessment_rows",
+                    "ai_proposals",
+                    "messages",
+                ),
+                (int(value) for value in row),
+                strict=True,
+            )
+        )
+
+    before = counts()
+    assert before["assessment_rows"] == 3 and before["ai_proposals"] == 2
+    deleted = checked(
+        workspace.client.post(
+            f"{PREFIX}/{company_id}/delete",
+            headers=r.admin.headers(),
+            json={"expected_revision": company["revision"], "positions": 1, "applications": 1},
+        )
+    )
+    assert deleted == {"id": company_id, "replayed": False}
+    after = counts()
+    for key in (
+        "positions",
+        "applications",
+        "screening_runs",
+        "assessments",
+        "ai_proposals",
+        "messages",
+    ):
+        assert before[key] - after[key] == preview["totals"][key], key
+    assert after["assessment_rows"] == 0
+
+
+def test_company_delete_statement_timeout_is_scoped_to_delete_transaction(
+    workspace: AuthWorkspace, authority: RoleAuthority, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = authority
+    first = create(workspace, a, "SYNTHETIC delete timeout commit")
+    second = create(workspace, a, "SYNTHETIC delete timeout rollback")
+    base_db = configured_database(workspace.settings)
+    assert base_db is not None
+    limited = Database(
+        base_db.settings.model_copy(
+            update={
+                "connection_limit": 1,
+                "statement_timeout_ms": 5000,
+                "lock_timeout_ms": 4000,
+            }
+        )
+    )
+    api = Companies(Authentication(limited, workspace.settings), workspace.settings.resources)
+    observed: list[tuple[int, str, str]] = []
+    original_execute = Transaction.execute
+
+    def spy_execute(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        if "company_delete_v2" in statement:
+            row = original_execute(
+                tx,
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')",
+            ).fetchone()
+            assert row is not None
+            observed.append((int(row[0]), str(row[1]), str(row[2])))
+        return original_execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", spy_execute)
+    try:
+        result = api.delete(
+            a.token,
+            uuid4(),
+            UUID(first["id"]),
+            CompanyDelete(expected_revision=1, positions=0, applications=0),
+        )
+        assert str(result.id) == first["id"] and result.replayed is False
+        assert len(observed) == 1
+        delete_pid, inside_stmt, inside_lock = observed[0]
+        assert inside_stmt == str(LARGE_OPERATION_TIMEOUT_MS)
+        assert inside_lock == "4000"
+
+        with api.transaction(a.token) as (tx, _):
+            after_commit = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_commit == (delete_pid, "5000", "4000")
+
+        with pytest.raises(CompanyError) as conflict:
+            api.delete(
+                a.token,
+                uuid4(),
+                UUID(second["id"]),
+                CompanyDelete(expected_revision=99, positions=0, applications=0),
+            )
+        assert conflict.value.record.code == "COMPANY_REVISION_CONFLICT"
+
+        with api.transaction(a.token) as (tx, _):
+            after_rollback = tx.execute(
+                "SELECT pg_backend_pid(),"
+                " (SELECT setting FROM pg_settings WHERE name='statement_timeout'),"
+                " (SELECT setting FROM pg_settings WHERE name='lock_timeout')"
+            ).fetchone()
+        assert after_rollback == (delete_pid, "5000", "4000")
+    finally:
+        limited.close()

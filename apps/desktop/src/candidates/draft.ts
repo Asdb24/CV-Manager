@@ -9,6 +9,7 @@ import {
   localDateTimeOf,
   midSentence,
   normalizeParagraph,
+  paragraphLength,
   zonedTimestampOf,
 } from "../format";
 
@@ -50,10 +51,36 @@ export const policyKinds = [
 ] as const;
 
 export const sourceLabels = {
-  staff_entry: "Nhân viên ghi nhận",
-  candidate_provided: "Ứng viên cung cấp",
-  referral: "Được giới thiệu",
+  staff_entry: "Nhân viên tự nhập",
+  candidate_provided: "Ứng viên tự gửi",
+  referral: "Có người giới thiệu",
 };
+
+const sourceDescriptions: Record<CandidateCreate["source_kind"], string> = {
+  candidate_provided: "Ứng viên tự gửi CV.",
+  referral: "CV do người khác giới thiệu.",
+  staff_entry: "Nhân viên nhập theo thông tin nhận được.",
+};
+
+const filledSourceDescriptions = new Set<string>(
+  Object.values(sourceDescriptions),
+);
+
+/** Pick a source kind and prefill an editable description only when empty or still unedited. */
+export function withSourceKind(
+  draft: CandidateDraft,
+  kind: CandidateDraft["source_kind"],
+): CandidateDraft {
+  if (!kind) return { ...draft, source_kind: "" };
+  const current = draft.source_description;
+  const shouldFill =
+    current.trim() === "" || filledSourceDescriptions.has(current);
+  return {
+    ...draft,
+    source_kind: kind,
+    source_description: shouldFill ? sourceDescriptions[kind] : current,
+  };
+}
 
 /** A new consent ends six days from now, inside the seven-day retention maximum. */
 function defaultConsentExpiry(): string {
@@ -64,26 +91,38 @@ function defaultConsentExpiry(): string {
 
 /**
  * The draft for a record, or for a new candidate when `record` is null. Given
- * `metadata`, a new draft picks each policy kind's only choice that still holds
- * at the prefilled consent end, when no further page of policies remains.
+ * `metadata`, a new draft picks each policy kind's longest-lasting choice that
+ * still holds at the prefilled consent end (first listed wins on a tie), when
+ * no further page of policies remains.
  */
 export function candidateDraft(
   record: Candidate | null,
   metadata?: CandidateMetadata | null,
 ): CandidateDraft {
-  const only = (kind: CandidatePolicy["kind"]) => {
+  const consentExpiresAt = record
+    ? record.consent_expires_at
+    : defaultConsentExpiry();
+  const consentEnd = Date.parse(consentExpiresAt);
+  const longest = (kind: CandidatePolicy["kind"]) => {
     if (!metadata || metadata.next_after !== null) return "";
     // Only a policy that still holds at the prefilled consent end, so the two agree.
-    const consentEnd = Date.now() + 6 * DAY_MS;
-    const valid = metadata.policies.filter(
-      (item) => item.kind === kind && Date.parse(item.expires_at) > consentEnd,
-    );
-    return valid.length === 1 ? (valid[0]?.id ?? "") : "";
+    let best: CandidatePolicy | null = null;
+    let bestEnd = -Infinity;
+    for (const item of metadata.policies) {
+      if (item.kind !== kind) continue;
+      const end = Date.parse(item.expires_at);
+      if (!(end > consentEnd)) continue;
+      if (best === null || end > bestEnd) {
+        best = item;
+        bestEnd = end;
+      }
+    }
+    return best?.id ?? "";
   };
   const pin = (kind: CandidatePolicy["kind"]) =>
     record
       ? (record.policy_pins.find((item) => item.kind === kind)?.id ?? "")
-      : only(kind);
+      : longest(kind);
   return {
     display_name: record?.display_name ?? "",
     email: record?.email ?? "",
@@ -95,9 +134,7 @@ export function candidateDraft(
     retention_policy_id: pin("retention"),
     erasure_policy_id: pin("erasure"),
     resource_policy_id: pin("resource"),
-    consent_expires_at: record
-      ? record.consent_expires_at
-      : defaultConsentExpiry(),
+    consent_expires_at: consentExpiresAt,
     consent_confirmed: false,
     synthetic: false,
     correction_reason: "",
@@ -105,9 +142,28 @@ export function candidateDraft(
   };
 }
 
-/** Field errors for policies and the consent end that are still empty. */
+/** The chosen policies when every kind in `policyKinds` is selected and in `metadata`. */
+export function chosenPolicies(
+  draft: CandidateDraft,
+  metadata: CandidateMetadata,
+): readonly CandidatePolicy[] | null {
+  const chosen: CandidatePolicy[] = [];
+  for (const kind of policyKinds) {
+    const id = draft[`${kind}_policy_id`];
+    if (!id) return null;
+    const found = metadata.policies.find(
+      (item) => item.id === id && item.kind === kind,
+    );
+    if (!found) return null;
+    chosen.push(found);
+  }
+  return chosen;
+}
+
+/** Field errors for policies, source kind, consent end and required ticks. */
 export function missingChoices(
   draft: CandidateDraft,
+  syntheticAttestation = false,
 ): NonNullable<CandidateFailure["errors"]> {
   const errors: NonNullable<CandidateFailure["errors"]> = [];
   for (const kind of policyKinds) {
@@ -118,11 +174,29 @@ export function missingChoices(
         message: `Chọn ${midSentence(policyLabels[kind])}.`,
       });
   }
+  if (!draft.source_kind)
+    errors.push({
+      field: "source_kind",
+      code: "FIELD_REQUIRED",
+      message: "Chọn CV này từ đâu có.",
+    });
   if (!draft.consent_expires_at)
     errors.push({
       field: "consent_expires_at",
       code: "FIELD_REQUIRED",
       message: "Chọn ngày giờ hết hạn đồng ý, tối đa 7 ngày kể từ hôm nay.",
+    });
+  if (!draft.consent_confirmed)
+    errors.push({
+      field: "consent_confirmed",
+      code: "FIELD_REQUIRED",
+      message: "Đánh dấu ô này nếu ứng viên đã đồng ý.",
+    });
+  if (syntheticAttestation && !draft.synthetic)
+    errors.push({
+      field: "synthetic",
+      code: "FIELD_REQUIRED",
+      message: "Đánh dấu ô này để xác nhận là dữ liệu giả.",
     });
   return errors;
 }
@@ -157,5 +231,81 @@ export function candidateBody(
     consent_expires_at: draft.consent_expires_at,
     consent_confirmed: true,
     synthetic: true,
+  };
+}
+
+export type BatchCandidateConsent =
+  | {
+      ok: true;
+      candidate: Omit<CandidateCreate, "display_name" | "email" | "phone">;
+    }
+  | { ok: false; message: string; failure: CandidateFailure };
+
+/** Validate the shared source, policy and consent fields of a CV batch. */
+export function batchCandidateConsent(
+  draft: CandidateDraft,
+  metadata: CandidateMetadata,
+  syntheticAttestation: boolean,
+): BatchCandidateConsent {
+  const missing = [...missingChoices(draft, syntheticAttestation)];
+  const sourceLength = paragraphLength(draft.source_description);
+  let sourceError: NonNullable<CandidateFailure["errors"]>[number] | null =
+    null;
+  if (sourceLength === 0) {
+    sourceError = {
+      field: "source_description",
+      code: "FIELD_REQUIRED",
+      message: "Ô “Ghi rõ thêm về nguồn” còn trống.",
+    };
+  } else if (sourceLength > metadata.constraints.source_characters) {
+    sourceError = {
+      field: "source_description",
+      code: "VALUE_INVALID",
+      message: `Ô “Ghi rõ thêm về nguồn” chỉ nhận tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
+    };
+  }
+  if (sourceError) {
+    const beforeConsent = missing.findIndex(
+      (item) =>
+        item.field === "consent_expires_at" ||
+        item.field === "consent_confirmed" ||
+        item.field === "synthetic",
+    );
+    if (beforeConsent >= 0) missing.splice(beforeConsent, 0, sourceError);
+    else missing.push(sourceError);
+  }
+  const shared = candidateBody(
+    { ...draft, display_name: "-", email: "-", phone: "" },
+    syntheticAttestation,
+  );
+  const first = missing[0];
+  if (!first && shared) {
+    return {
+      ok: true,
+      candidate: {
+        source_kind: shared.source_kind,
+        source_description: shared.source_description,
+        source_policy_id: shared.source_policy_id,
+        consent_policy_id: shared.consent_policy_id,
+        retention_policy_id: shared.retention_policy_id,
+        erasure_policy_id: shared.erasure_policy_id,
+        resource_policy_id: shared.resource_policy_id,
+        consent_expires_at: shared.consent_expires_at,
+        consent_confirmed: shared.consent_confirmed,
+        synthetic: shared.synthetic,
+      },
+    };
+  }
+  const message = first?.message ?? "Chọn CV này từ đâu có.";
+  return {
+    ok: false,
+    message,
+    failure: {
+      code: "CANDIDATE_CONFIRMATION_REQUIRED",
+      message,
+      field: missing.length === 1 ? (first?.field ?? null) : null,
+      action: null,
+      errors: missing,
+    },
   };
 }

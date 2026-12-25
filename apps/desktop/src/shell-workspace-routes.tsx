@@ -160,7 +160,7 @@ export function SecondaryRouteContent({
       <>
         <RouteHeading
           route={page}
-          description="Số liệu hồ sơ theo công ty và vị trí, tổng điểm đã chấm và tệp CSV trong phạm vi được cấp quyền."
+          description="Xem có bao nhiêu hồ sơ, đã chấm tới đâu và tải bảng về máy."
         />
         {access.session && (
           <ReportsPage session={access.session} blocked={!!snapshot.message} />

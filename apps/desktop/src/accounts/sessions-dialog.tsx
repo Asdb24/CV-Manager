@@ -340,14 +340,21 @@ export function SessionsDialog({
               {items.map((item) => (
                 <TableRow key={item.session_id}>
                   <TableCell className="tabular-nums">
-                    {formatTimestamp(item.created_at)}
+                    <time dateTime={item.created_at} title={item.created_at}>
+                      {formatTimestamp(item.created_at)}
+                    </time>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-0.5 tabular-nums">
-                      <span>{formatTimestamp(item.expires_at)}</span>
+                      <time dateTime={item.expires_at} title={item.expires_at}>
+                        {formatTimestamp(item.expires_at)}
+                      </time>
                       {item.ended_at && item.state === "ended" && (
                         <small className="text-xs text-muted-foreground">
-                          Kết thúc {formatTimestamp(item.ended_at)}
+                          Kết thúc{" "}
+                          <time dateTime={item.ended_at} title={item.ended_at}>
+                            {formatTimestamp(item.ended_at)}
+                          </time>
                         </small>
                       )}
                     </div>

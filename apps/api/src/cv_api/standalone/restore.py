@@ -951,7 +951,7 @@ def _restore_damaged(
 def _check_damaged_installation(layout: Layout, source: Source) -> None:
     """Without the old database only the document store tells installations apart: the
     backup must name this store. A store that is not there is not made here."""
-    settings = runtime.settings_of(layout)
+    settings = runtime.installed(layout)
     root, realm = settings.dependencies.document_root, settings.realm_key
     if root is None:
         raise StandaloneError("CONFIGURATION_INVALID")

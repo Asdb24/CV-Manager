@@ -212,6 +212,7 @@ export function ReportTable({
       <TableCaption className="text-left text-muted-foreground">
         {SORT_CAPTION}. Hồ sơ chưa có tổng điểm nằm trong nhóm “
         {INSUFFICIENT_GROUP}” ở cuối bảng; đề xuất AI không được tính là điểm.
+        “Chưa rõ” không được tính là 0.
       </TableCaption>
       <TableHeader>
         <TableRow>

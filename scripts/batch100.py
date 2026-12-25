@@ -1,4 +1,4 @@
-"""Measure one batch of up to 200 synthetic CVs through the installed application, end to end.
+"""Measure one batch of synthetic CVs through the installed application, end to end.
 
     uv run --offline python -m scripts.batch100 --pdfs DIR --fixture JSON --label LABEL
         [--device cpu|cuda|auto] [--cvs N] [--source FOLDER] [--postgres-bin FOLDER]
@@ -84,8 +84,6 @@ OUTPUT = ROOT / ".local" / "batch100"
 STOP_FILE_POLL_S = 2.0
 LABEL = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 DEVICES = ("auto", "cpu", "cuda")
-# settings.py bounds screening.max_files_per_batch to 1..200.
-MAX_CVS = 200
 DEFAULT_POSTGRES_BIN = Path("C:/Program Files/PostgreSQL/18/bin")
 CPU_MANIFEST = "model-manifest.json"
 CUDA_MANIFEST = "model-manifest-cuda.json"
@@ -260,17 +258,12 @@ def ai_throughput(batches: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def patch_config(raw: dict[str, Any], device: str, cvs: int) -> dict[str, Any]:
-    """The payload's standalone.json for this run: the AI device, and a run cap that holds
-    `cvs` (never lowered: the config may already allow more)."""
+def patch_config(raw: dict[str, Any], device: str) -> dict[str, Any]:
+    """The payload's standalone.json for this run: the AI device."""
     if device not in DEVICES:
         raise ValueError(f"BATCH100_DEVICE_INVALID: {device}")
-    if not 1 <= cvs <= MAX_CVS:
-        raise ValueError(f"BATCH100_CVS_INVALID: 1..{MAX_CVS}")
     patched: dict[str, Any] = json.loads(json.dumps(raw))
     patched["local_ai"]["device"] = device
-    screening = patched["screening"]
-    screening["max_files_per_batch"] = max(int(screening["max_files_per_batch"]), cvs)
     return patched
 
 
@@ -2407,8 +2400,6 @@ def load_inputs(pdfs: Path, fixture_path: Path, cvs: int | None) -> Inputs:
         )
     if not items:
         raise SystemExit(f"BATCH100_NO_PDFS: {pdfs}")
-    if len(items) > MAX_CVS:
-        raise SystemExit(f"BATCH100_TOO_MANY_CVS: at most {MAX_CVS}")
     return Inputs(
         fixture, fixture_path, hashlib.sha256(raw).hexdigest(), pdfs, manifest_sha, items, cast
     )
@@ -2553,7 +2544,7 @@ class Run:
     def build(self, source: Path, inputs: Inputs) -> Installation:
         from scripts.standalone_payload import write_app
 
-        device, cvs = self.args.device, len(inputs.items)
+        device = self.args.device
         contracts = ROOT / "contracts"
         needed = sum(
             a["bytes"]
@@ -2578,7 +2569,7 @@ class Run:
         write_app(install.payload)
         config_path = install.payload / "app" / "config" / "standalone.json"
         raw = json.loads(config_path.read_text(encoding="utf-8"))
-        config = patch_config(raw, device, cvs)
+        config = patch_config(raw, device)
         config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
         self.report["config"]["app"] = {
             "local_ai": config["local_ai"],
@@ -2942,7 +2933,7 @@ class Run:
 
     def rescore(self, api: Api, setup: dict[str, Any], run_id: str) -> None:
         """Approve a second rubric version (same criteria, new title), then time the rescore of
-        the whole run: one transaction that copies every item (0056 screening_run_rescore_v1)."""
+        the whole run: one transaction that copies every item (0068 screening_run_rescore_v2)."""
         path = setup["position_path"]
         definition = dict(setup["definition"])
         definition["title"] = (definition["title"] + " - bản 2")[:120]
@@ -3304,7 +3295,7 @@ def arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--fixture", type=Path, help="ai_check fixture JSON the PDFs came from")
     parser.add_argument("--label", type=label, help="report name: .local/batch100/<label>.json")
     parser.add_argument("--device", choices=DEVICES, default="auto")
-    parser.add_argument("--cvs", type=int, help=f"use the first N PDFs (at most {MAX_CVS})")
+    parser.add_argument("--cvs", type=int, help="use the first N PDFs")
     parser.add_argument(
         "--source",
         type=Path,
@@ -3327,8 +3318,8 @@ def arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     missing = [name for name in ("pdfs", "fixture", "label") if getattr(args, name) is None]
     if missing:
         parser.error("needs --" + ", --".join(missing) + " (or --report)")
-    if args.cvs is not None and not 1 <= args.cvs <= MAX_CVS:
-        parser.error(f"--cvs must be 1..{MAX_CVS}")
+    if args.cvs is not None and args.cvs < 1:
+        parser.error("--cvs must be >= 1")
     return args
 
 

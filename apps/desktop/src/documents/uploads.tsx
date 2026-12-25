@@ -7,19 +7,25 @@ import {
   type PropsWithChildren,
 } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
+import { readCv } from "../screening/client";
+import { IntakeError, slotBusy, untilFree } from "../screening/orchestrator";
 import {
   PdfRequestError,
   uploadPdf,
   type PdfRecord,
   type PdfTarget,
 } from "./client";
+import { PDF_UNREADABLE_MESSAGE } from "./facts";
 
 type Phase =
   | "waiting"
   | "hashing"
   | "sending"
   | "validating"
+  | "reading"
   | "complete"
+  | "unreadable"
+  | "read_failed"
   | "cancelled"
   | "failed"
   | "duplicate";
@@ -36,6 +42,47 @@ export type UploadItem = {
   message: string | undefined;
   record?: PdfRecord;
 };
+
+const READ_FAILED_PREFIX = "Đã lưu CV nhưng chưa đọc được.";
+const READ_FAILED_MESSAGE = `${READ_FAILED_PREFIX} Bấm Đọc lại.`;
+
+function readFailureMessage(error: unknown): string {
+  if (
+    error instanceof IntakeError &&
+    error.code !== "INTAKE_CONNECTION_LOST" &&
+    error.code !== "SCREENING_REQUEST_FAILED"
+  ) {
+    const reason = error.message.trim();
+    if (reason) return `${READ_FAILED_PREFIX} ${reason}`;
+  }
+  return READ_FAILED_MESSAGE;
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new DOMException("Aborted", "AbortError"),
+      );
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 class UploadQueue {
   items: readonly UploadItem[] = [];
@@ -96,8 +143,17 @@ class UploadQueue {
   }
   retry(id: string, duplicate = false) {
     const item = this.items.find((entry) => entry.id === id);
+    if (!item) return;
+    if (item.phase === "read_failed" && item.record) {
+      this.patch(id, {
+        phase: "waiting",
+        message: undefined,
+      });
+      void this.advance();
+      return;
+    }
     if (
-      !item?.file ||
+      !item.file ||
       !["cancelled", "failed", "duplicate"].includes(item.phase)
     )
       return;
@@ -121,46 +177,84 @@ class UploadQueue {
     const session = this.session;
     if (!session?.identity() || this.active) return;
     const next = this.items.find((item) => item.phase === "waiting");
-    const file = next?.file;
-    if (!next || !file) return;
+    if (!next) return;
+    const file = next.file;
+    if (!next.record && !file) return;
     const abort = new AbortController();
     const pending = { id: next.id, abort };
     this.active = pending;
     const current = () => this.active === pending && !abort.signal.aborted;
     try {
-      this.patch(next.id, { phase: "hashing" });
-      const bytes = await file.arrayBuffer();
-      abort.signal.throwIfAborted();
-      const hash = await crypto.subtle.digest("SHA-256", bytes);
-      abort.signal.throwIfAborted();
-      this.patch(next.id, { phase: "sending" });
-      const digest = Array.from(new Uint8Array(hash), (byte) =>
-        byte.toString(16).padStart(2, "0"),
-      ).join("");
-      const record = await uploadPdf(
-        session,
-        next.target,
-        file,
-        digest,
-        next.operation,
-        next.duplicate,
-        abort.signal,
-        this.progressIntervalMs,
-        (loaded) => {
-          if (current())
-            this.patch(next.id, {
-              loaded,
-              phase: loaded >= file.size ? "validating" : "sending",
-            });
-        },
-      );
-      if (current())
+      let record = next.record;
+      if (!record && file) {
+        this.patch(next.id, { phase: "hashing" });
+        const bytes = await file.arrayBuffer();
+        abort.signal.throwIfAborted();
+        const hash = await crypto.subtle.digest("SHA-256", bytes);
+        abort.signal.throwIfAborted();
+        this.patch(next.id, { phase: "sending" });
+        const digest = Array.from(new Uint8Array(hash), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+        record = await uploadPdf(
+          session,
+          next.target,
+          file,
+          digest,
+          next.operation,
+          next.duplicate,
+          abort.signal,
+          this.progressIntervalMs,
+          (loaded) => {
+            if (current())
+              this.patch(next.id, {
+                loaded,
+                phase: loaded >= file.size ? "validating" : "sending",
+              });
+          },
+        );
+        if (!current()) return;
         this.patch(next.id, {
-          phase: "complete",
+          phase: "reading",
           loaded: file.size,
           record,
           file: undefined,
+          message: undefined,
         });
+      } else if (record) {
+        this.patch(next.id, { phase: "reading", message: undefined });
+      }
+      if (!record) return;
+      // The CV is already saved: a reading error never turns the upload into "Chưa lưu được".
+      try {
+        const state = await untilFree(
+          { sleep: (ms) => sleep(ms, abort.signal) },
+          slotBusy,
+          () =>
+            readCv(session, next.target.candidate_id, record.id, abort.signal),
+        );
+        if (!current()) return;
+        if (state === "complete" || state === "partial") {
+          this.patch(next.id, { phase: "complete", message: undefined });
+        } else if (state === "unreadable") {
+          this.patch(next.id, {
+            phase: "unreadable",
+            message: PDF_UNREADABLE_MESSAGE,
+          });
+        } else {
+          this.patch(next.id, {
+            phase: "read_failed",
+            message: READ_FAILED_MESSAGE,
+          });
+        }
+      } catch (error) {
+        if (current()) {
+          this.patch(next.id, {
+            phase: "read_failed",
+            message: readFailureMessage(error),
+          });
+        }
+      }
     } catch (error) {
       if (current()) {
         const message =

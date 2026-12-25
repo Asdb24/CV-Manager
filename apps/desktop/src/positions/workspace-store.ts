@@ -75,7 +75,7 @@ export async function read<T>(
     RUBRIC_APPROVAL_INCOMPLETE:
       "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục được báo bên dưới.",
     RUBRIC_LINEAGE_CONFLICT:
-      "Bộ tiêu chí đã có phiên bản mới. Chọn “Đọc bản mới” rồi đối chiếu bản sửa.",
+      "Bộ tiêu chí đã có phiên bản mới. Chọn “Tải lại” rồi đối chiếu bản sửa.",
     RUBRIC_IDEMPOTENCY_CONFLICT:
       "Nội dung lưu không khớp lần gửi trước. Tải lại vị trí và kiểm tra bản đã lưu trước khi sửa tiếp.",
   };

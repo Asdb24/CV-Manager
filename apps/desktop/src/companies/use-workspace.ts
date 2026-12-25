@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   CompanyRepository,
   CompanyRequestScope,
@@ -42,7 +49,7 @@ export function useCompanyWorkspace({
   onSelect: (id: string | null) => void;
   blocked: boolean;
 }) {
-  const repository = useRef(new CompanyRepository(session)).current;
+  const repository = useMemo(() => new CompanyRepository(session), [session]);
   const scope = useRef(new CompanyRequestScope()).current;
   const metadata = useRef(new CompanyRequestScope()).current;
   const mutations = useRef(new CompanyRequestScope()).current;
@@ -140,11 +147,8 @@ export function useCompanyWorkspace({
       setSuggestions([]);
     }
     setConflict(null);
-  }, [selectedId, authority, mutations]);
-
-  useEffect(() => {
     setDeletedId(null);
-  }, [selectedId, authority]);
+  }, [selectedId, authority, mutations]);
 
   const loadAccess = useCallback(async () => {
     metadata.clear();
@@ -212,9 +216,7 @@ export function useCompanyWorkspace({
         const [list, roster, detail] = await Promise.all([
           repository.list(query.q, query.archived, query.after, signal),
           repository.owners(null, signal),
-          selectedId
-            ? repository.get(selectedId, signal)
-            : Promise.resolve(null),
+          selectedId ? repository.get(selectedId, signal) : null,
         ]);
         return { list, roster, detail };
       });
@@ -392,13 +394,26 @@ export function useCompanyWorkspace({
     };
   }
 
-  function deleted(companyId: string) {
+  function deleted(ids: readonly string[]) {
+    if (ids.length === 0) return;
     setRestoreSummary(null);
     setSuggestions([]);
     successTarget.current = null;
-    setSuccess("Đã xóa vĩnh viễn công ty.");
-    setDeletedId(companyId);
-    onSelect(null);
+    setSuccess(
+      ids.length === 1
+        ? "Đã xóa vĩnh viễn công ty."
+        : `Đã xóa vĩnh viễn ${String(ids.length)} công ty.`,
+    );
+    if (selectedId !== null && ids.includes(selectedId)) {
+      setDeletedId(selectedId);
+      onSelect(null);
+      return;
+    }
+    setQuery((previous) => ({
+      ...previous,
+      after: null,
+      serial: previous.serial + 1,
+    }));
   }
 
   function open(kind: CompanyEditor["kind"]) {
@@ -593,13 +608,8 @@ export function useCompanyWorkspace({
   }
 
   async function moreOwners() {
-    if (
-      !canWrite ||
-      !ownerAfter ||
-      !page ||
-      owners.length >= page.constraints.max_page_size
-    )
-      return;
+    const limit = page?.constraints.max_page_size ?? 0;
+    if (!canWrite || !ownerAfter || !page || owners.length >= limit) return;
     try {
       const result = await scope.run(
         companyQueryKey(session, "owners", { after: ownerAfter }),
@@ -612,12 +622,7 @@ export function useCompanyWorkspace({
         authority === staffAuthorityKey(session) &&
         writeAllowed.current
       ) {
-        setOwners((previous) =>
-          [...previous, ...result.items].slice(
-            0,
-            page.constraints.max_page_size,
-          ),
-        );
+        setOwners((previous) => [...previous, ...result.items].slice(0, limit));
         setOwnerAfter(result.next_after);
       }
     } catch (error) {
@@ -653,13 +658,17 @@ export function useCompanyWorkspace({
       loading ||
       (unresolved.id !== null && company?.id !== selectedId));
 
+  const bulkDisabled = !canDelete || loading || unresolved !== undefined;
+
   return {
+    repository,
     roleAccess,
     accessLoading,
     authority,
     canRead,
     canWrite,
     canDelete,
+    bulkDisabled,
     owners,
     ownerAfter,
     search,

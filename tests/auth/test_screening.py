@@ -11,6 +11,8 @@ import copy
 import csv
 import hashlib
 import io
+import threading
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -52,8 +54,8 @@ RUNS = "/staff/v1/screening-runs"
 PREVIEW = "/staff/v1/intake/preview"
 LIMITS = "/staff/v1/intake/limits"
 PREDECESSOR = "0053_reports"
-# The database's head: the ACL snapshot below is taken there (0055 to 0066 came after 0054).
-HEAD = "0066_company_delete"
+# The database's head: the ACL snapshot below is taken there (0055 to 0069 came after 0054).
+HEAD = "0069_company_purge"
 
 
 @pytest.fixture
@@ -205,18 +207,310 @@ def test_adding_an_item_with_withdrawn_consent_reports_application_access_denied
     assert item_count(r) == 0
 
 
-def test_a_run_holds_at_most_its_cap(recruitment: Recruitment) -> None:
+def seed_applications(r: Recruitment, count: int) -> list[str]:
+    """Insert `count` synthetic candidates and applications on `r.position` in one SQL
+    transaction, copying the live policy pins of `r.candidate`'s scope."""
+    with r.workspace.connect() as db:
+        db.execute(
+            "CREATE TEMP TABLE _seed ON COMMIT DROP AS "
+            "SELECT s AS n, gen_random_uuid() AS candidate_id, gen_random_uuid() AS scope_id, "
+            "gen_random_uuid() AS contact_id, gen_random_uuid() AS application_id, "
+            "gen_random_uuid() AS privacy_epoch FROM generate_series(1, %s) AS s",
+            (count,),
+        )
+        db.execute(
+            "INSERT INTO cv.candidate(tenant_id, id, revision) "
+            "SELECT %s, candidate_id, 1 FROM _seed",
+            (r.recruiter.tenant,),
+        )
+        db.execute(
+            "INSERT INTO cv.privacy_scope(tenant_id, id, candidate_id, purpose_id, "
+            "privacy_epoch, source_policy_id, consent_policy_id, retention_policy_id, "
+            "erasure_policy_id, resource_policy_id, consent_at, consent_expires_at, synthetic) "
+            "SELECT t.tenant_id, b.scope_id, b.candidate_id, t.purpose_id, b.privacy_epoch, "
+            "t.source_policy_id, t.consent_policy_id, t.retention_policy_id, "
+            "t.erasure_policy_id, t.resource_policy_id, t.consent_at, t.consent_expires_at, "
+            "t.synthetic FROM _seed b "
+            "JOIN cv.privacy_scope t ON (t.tenant_id, t.id) = (%s, %s)",
+            (r.recruiter.tenant, r.candidate["scope_id"]),
+        )
+        db.execute(
+            "INSERT INTO cv.contact_revision(tenant_id, scope_id, id, version, display_name, "
+            "email, author_id) "
+            "SELECT %s, scope_id, contact_id, 1, 'Ứng viên lô lớn ' || n || ' (hư cấu)', "
+            "'bulk-' || n || '-' || replace(candidate_id::text, '-', '') || '@example.invalid', "
+            "%s FROM _seed",
+            (r.recruiter.tenant, r.recruiter.user),
+        )
+        db.execute(
+            "INSERT INTO cv.candidate_assertion(tenant_id, scope_id, contact_id, source_kind, "
+            "source_description, actor_id) "
+            "SELECT %s, scope_id, contact_id, 'staff_entry', "
+            "'Hồ sơ thử nghiệm tải lớn (hư cấu)', %s FROM _seed",
+            (r.recruiter.tenant, r.recruiter.user),
+        )
+        db.execute(
+            "INSERT INTO cv.candidate_profile_v2(tenant_id, candidate_id, current_scope_id, "
+            "revision) SELECT %s, candidate_id, scope_id, 1 FROM _seed",
+            (r.recruiter.tenant,),
+        )
+        db.execute(
+            "INSERT INTO cv.application(tenant_id, scope_id, id, candidate_id, position_id, "
+            "stage, revision, jd_id, rubric_definition_id) "
+            "SELECT %s, scope_id, application_id, candidate_id, %s, 'received', 1, %s, %s "
+            "FROM _seed",
+            (
+                r.recruiter.tenant,
+                r.position["position_id"],
+                r.position["jd_id"],
+                r.position["rubric_definition_id"],
+            ),
+        )
+        rows = db.execute("SELECT application_id::text FROM _seed ORDER BY n").fetchall()
+        db.commit()
+    return [str(row[0]) for row in rows]
+
+
+def test_a_run_holds_more_than_100_items_without_a_cap(recruitment: Recruitment) -> None:
     r = recruitment
     run = checked(open_run(r), 201)["run"]["id"]
-    statement = "SELECT cv.screening_item_add_v1(%s,%s,%s,2)"
-    for number in range(2):
-        application = apply(r, f"Ứng viên {number} (hư cấu)")
-        staff_call(r, statement, (run, app_id(application), uuid4()))
-    third = apply(r, "Ứng viên thừa (hư cấu)")
-    with pytest.raises(psycopg.Error) as refused:
-        staff_call(r, statement, (run, app_id(third), uuid4()))
-    assert refused.value.diag.message_primary == "SCREENING_RUN_FULL"
-    assert item_count(r) == 2
+    applications = seed_applications(r, 105)
+    with runtime(r, r.recruiter.token) as db:
+        for application_id in applications[:100]:
+            row = db.execute(
+                "SELECT cv.screening_item_add_v2(%s,%s,%s)",
+                (run, application_id, uuid4()),
+            ).fetchone()
+            assert row is not None and row[0]["added"] is True
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    for application_id in applications[100:]:
+        result = checked(
+            r.workspace.client.post(
+                f"{RUNS}/{run}/items",
+                headers=r.recruiter.headers(),
+                json={"application_id": application_id},
+            )
+        )
+        assert result["added"] is True and result["replayed"] is False
+    assert item_count(r) == 105
+    assert len(board(r, run)["items"]) == 105
+    approve_quarters_rubric(r)
+    rescored = checked(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(),
+            json={"title": "Chấm lại lô 105 CV (hư cấu)"},
+        ),
+        201,
+    )
+    assert rescored["created"] is True and rescored["replayed"] is False
+    assert rescored["items"] == 105 and rescored["skipped"] == 0
+    assert item_count(r) == 210
+    assert len(board(r, rescored["run"]["id"])["items"]) == 105
+
+
+def test_two_requests_at_once_add_the_same_application_once(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    application = apply(r, "Dư Thị Thêm Cùng Lúc (hư cấu)")
+    statement = "SELECT cv.screening_item_add_v2(%s,%s,%s)"
+    second: list[Any] = []
+    with runtime(r, r.recruiter.token) as db:
+        row = db.execute(statement, (run, app_id(application), uuid4())).fetchone()
+        assert row is not None
+        first = row[0]
+        waiting = threading.Thread(
+            target=lambda: second.append(
+                staff_call(r, statement, (run, app_id(application), uuid4()))
+            )
+        )
+        waiting.start()
+        time.sleep(0.5)
+        assert second == []
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+    waiting.join(30)
+    assert not waiting.is_alive()
+    assert first["added"] is True and first["replayed"] is False
+    [other] = second
+    assert other["added"] is False and other["replayed"] is False
+    assert other["item"] == first["item"]
+    assert item_count(r) == 1
+
+
+def test_replaying_a_key_and_v1_runtime_revocation(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    first = apply(r, "Nguyễn Văn Khóa Lặp (hư cấu)")
+    other = apply(r, "Trần Thị Khóa Khác (hư cấu)")
+    item_key = str(uuid4())
+    added = checked(add(r, run, first, item_key))
+    assert added["added"] is True and added["replayed"] is False
+    replayed = checked(add(r, run, first, item_key))
+    assert replayed["replayed"] is True and replayed["added"] is False
+    assert replayed["item"] == added["item"]
+    refusal(add(r, run, other, item_key), 409, "IDEMPOTENCY_CONFLICT")
+
+    approve_quarters_rubric(r)
+    rescore_key = str(uuid4())
+    rescored = checked(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(rescore_key),
+            json={"title": "Chấm lại lặp khóa (hư cấu)"},
+        ),
+        201,
+    )
+    assert rescored["created"] is True and rescored["replayed"] is False
+    replayed_rescore = checked(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(rescore_key),
+            json={"title": "Chấm lại lặp khóa (hư cấu)"},
+        ),
+        201,
+    )
+    assert replayed_rescore["replayed"] is True and replayed_rescore["created"] is False
+    assert replayed_rescore["run"] == rescored["run"]
+    refusal(
+        r.workspace.client.post(
+            f"{RUNS}/{run}/rescore",
+            headers=r.recruiter.headers(rescore_key),
+            json={"title": "Chấm lại tên khác (hư cấu)"},
+        ),
+        409,
+        "IDEMPOTENCY_CONFLICT",
+    )
+
+    for statement, params in (
+        ("SELECT cv.screening_item_add_v1(%s,%s,%s,10)", (run, app_id(other), uuid4())),
+        (
+            "SELECT cv.screening_run_rescore_v1(%s,%s,%s,10)",
+            (run, "Không gọi được v1 (hư cấu)", uuid4()),
+        ),
+    ):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            staff_call(r, statement, params)
+
+
+def test_populated_0067_upgrade_replays_item_and_rescore_keys_through_v2(
+    pytestconfig: pytest.Config, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    with network_workspace(
+        pytestconfig, monkeypatch, tmp_path, revision="0067_consent_renewal"
+    ) as w:
+        assert migration_revision(w) == "0067_consent_renewal"
+        r = setup_recruitment(w)
+        run = staff_call(
+            r,
+            "SELECT cv.screening_run_create_v1(%s,%s,%s)",
+            (r.position["position_id"], "Lô trước 0068 (hư cấu)", uuid4()),
+        )["run"]["id"]
+        application = staff_call(
+            r,
+            "SELECT cv.application_create_v1(%s,%s,%s)",
+            (r.candidate["id"], r.position["position_id"], uuid4()),
+        )
+        other_candidate = create_candidate(
+            r.workspace,
+            r.business,
+            display_name="Ứng viên đối chiếu (hư cấu)",
+            email=f"upgrade-{uuid4().hex[:8]}@example.invalid",
+        )
+        other = staff_call(
+            r,
+            "SELECT cv.application_create_v1(%s,%s,%s)",
+            (other_candidate["id"], r.position["position_id"], uuid4()),
+        )
+        item_key = uuid4()
+        added_v1 = staff_call(
+            r,
+            "SELECT cv.screening_item_add_v1(%s,%s,%s,50)",
+            (run, app_id(application), item_key),
+        )
+        assert added_v1["added"] is True and added_v1["replayed"] is False
+        approve_quarters_rubric(r)
+        rescore_key = uuid4()
+        rescore_title = "Chấm lại trước 0068 (hư cấu)"
+        rescored_v1 = staff_call(
+            r,
+            "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)",
+            (run, rescore_title, rescore_key),
+        )
+        assert rescored_v1["created"] is True and rescored_v1["items"] == 1
+        with w.connect() as db:
+            runs_before = db.execute(
+                "SELECT to_jsonb(x)::text FROM cv.screening_run x ORDER BY id"
+            ).fetchall()
+            items_before = db.execute(
+                "SELECT to_jsonb(x)::text FROM cv.screening_item x ORDER BY run_id, application_id"
+            ).fetchall()
+
+        migrate(w, "upgrade", HEAD)
+        assert migration_revision(w) == HEAD
+        with w.connect() as db:
+            assert (
+                db.execute(
+                    "SELECT to_jsonb(x)::text FROM cv.screening_run x ORDER BY id"
+                ).fetchall()
+                == runs_before
+            )
+            assert (
+                db.execute(
+                    "SELECT to_jsonb(x)::text FROM cv.screening_item x "
+                    "ORDER BY run_id, application_id"
+                ).fetchall()
+                == items_before
+            )
+
+        replayed_item = checked(add(r, run, application, str(item_key)))
+        assert replayed_item["replayed"] is True and replayed_item["added"] is False
+        assert replayed_item["item"]["run_id"] == added_v1["item"]["run_id"]
+        assert replayed_item["item"]["application_id"] == added_v1["item"]["application_id"]
+        assert replayed_item["item"]["added_by"] == added_v1["item"]["added_by"]
+        assert datetime.fromisoformat(replayed_item["item"]["added_at"]) == datetime.fromisoformat(
+            added_v1["item"]["added_at"]
+        )
+        refusal(add(r, run, other, str(item_key)), 409, "IDEMPOTENCY_CONFLICT")
+
+        replayed_rescore = checked(
+            w.client.post(
+                f"{RUNS}/{run}/rescore",
+                headers=r.recruiter.headers(str(rescore_key)),
+                json={"title": rescore_title},
+            ),
+            201,
+        )
+        assert replayed_rescore["replayed"] is True and replayed_rescore["created"] is False
+        assert replayed_rescore["run"]["id"] == rescored_v1["run"]["id"]
+        assert replayed_rescore["run"]["title"] == rescored_v1["run"]["title"]
+        assert (
+            replayed_rescore["run"]["rubric_definition_id"]
+            == rescored_v1["run"]["rubric_definition_id"]
+        )
+        assert datetime.fromisoformat(
+            replayed_rescore["run"]["created_at"]
+        ) == datetime.fromisoformat(rescored_v1["run"]["created_at"])
+        assert replayed_rescore["items"] == 1
+        refusal(
+            w.client.post(
+                f"{RUNS}/{run}/rescore",
+                headers=r.recruiter.headers(str(rescore_key)),
+                json={"title": "Tiêu đề khác (hư cấu)"},
+            ),
+            409,
+            "IDEMPOTENCY_CONFLICT",
+        )
+        for statement, params in (
+            ("SELECT cv.screening_item_add_v1(%s,%s,%s,50)", (run, app_id(other), uuid4())),
+            (
+                "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)",
+                (run, "Không gọi được v1 (hư cấu)", uuid4()),
+            ),
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                staff_call(r, statement, params)
 
 
 def test_board_separates_confirmed_scores_from_ai_estimates(recruitment: Recruitment) -> None:
@@ -1021,8 +1315,13 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
                 "SELECT has_schema_privilege('cv_guard','cv','CREATE')"
             ).fetchone() == (False,)
             for name, granted in (
+                ("screening_item_add_v2(uuid,uuid,uuid)", True),
+                ("screening_run_rescore_v2(uuid,text,uuid)", True),
                 ("screening_board_v3(uuid,cv.digest)", True),
                 ("screening_item_state_v1(uuid,uuid)", True),
+                ("screening_consent_v1(uuid)", True),
+                ("screening_item_add_v1(uuid,uuid,uuid,integer)", False),
+                ("screening_run_rescore_v1(uuid,text,uuid,integer)", False),
                 ("screening_board_v2(uuid,cv.digest)", False),
                 ("screening_board_v1(uuid,cv.digest)", False),
                 ("screening_board_rows_v1(uuid,cv.screening_run,cv.digest)", False),
@@ -1047,3 +1346,104 @@ def test_empty_database_downgrade_restores_privileges_and_upgrade_returns(
         migrate(w, "downgrade", PREDECESSOR)
         with w.connect() as db:
             assert acl_snapshot(db) == before
+
+
+def test_board_names_when_each_consent_ends(recruitment: Recruitment) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    first = apply(r, "Trần Văn Gia Hạn (hư cấu)")
+    second = apply(r, "Phạm Thị Thu Hồi (hư cấu)")
+    for application in (first, second):
+        checked(add(r, run, application))
+
+    def candidate_end(application: dict[str, Any]) -> str:
+        cid = application["application"]["candidate_id"]
+        record = checked(
+            r.workspace.client.get(f"/staff/v1/candidates/{cid}", headers=r.recruiter.headers())
+        )
+        return str(record["consent_expires_at"])
+
+    first_end, second_end = candidate_end(first), candidate_end(second)
+    shown = board(r, run)
+    assert datetime.fromisoformat(
+        row_of(shown, first)["consent_expires_at"]
+    ) == datetime.fromisoformat(first_end)
+    assert datetime.fromisoformat(
+        row_of(shown, second)["consent_expires_at"]
+    ) == datetime.fromisoformat(second_end)
+
+    raw = staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))
+    assert set(raw) == {app_id(first), app_id(second)}
+    assert "Gia Hạn" not in str(raw) and "example.invalid" not in str(raw)
+
+    # Renewing consent updates the board's consent_expires_at on the same row.
+    with r.workspace.connect() as db:
+        later = db.execute("SELECT clock_timestamp() + interval '22 minutes'").fetchone()
+    assert later is not None
+    renewed = checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{first['application']['candidate_id']}/consent-renewal",
+            headers=r.recruiter.headers(),
+            json={
+                "expected_revision": 1,
+                "reason": "Ứng viên đồng ý gia hạn (hư cấu)",
+                "consent_expires_at": later[0].isoformat(),
+                "consent_confirmed": True,
+                "contact": None,
+            },
+        )
+    )["candidate"]
+    assert datetime.fromisoformat(
+        row_of(board(r, run), first)["consent_expires_at"]
+    ) == datetime.fromisoformat(renewed["consent_expires_at"])
+
+    # Withdrawing consent removes the row from the board and from screening_consent_v1.
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{second['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    assert [x["application_id"] for x in board(r, run)["items"]] == [app_id(first)]
+    assert set(staff_call(r, "SELECT cv.screening_consent_v1(%s)", (run,))) == {app_id(first)}
+
+    # Callers without candidate.read authority are refused just like the board.
+    assert r.workspace.client.get(f"{RUNS}/{run}/board").status_code == 401
+    for role in ("cv_runtime", "cv_public", "cv_probe"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with r.workspace.connect(role) as db:
+                db.execute("SELECT cv.screening_consent_v1(%s)", (run,))
+    replacement = f"SYNTHETIC reset {uuid4().hex}"
+    created = checked(
+        r.workspace.client.post(
+            "/staff/v1/users",
+            headers=r.admin.headers(),
+            json={
+                "login_name": "synthetic-restricted-" + uuid4().hex[:8],
+                "password": r.workspace.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/users/{created['user_id']}/password",
+            headers=r.admin.headers(),
+            json={"password": replacement, "expected_revision": created["revision"]},
+        )
+    )
+    restricted = r.workspace.login(created["login_name"], replacement)
+    refusal(
+        r.workspace.client.get(
+            f"{RUNS}/{run}/board",
+            headers={"Authorization": "Bearer " + restricted["token"]},
+        ),
+        403,
+        "PASSWORD_CHANGE_REQUIRED",
+    )
+    with r.workspace.connect() as db:
+        body = db.execute(
+            "SELECT pg_get_functiondef('cv.screening_consent_v1(uuid)'::regprocedure)"
+        ).fetchone()
+    assert body is not None and "staff_require_v2('candidate.read')" in body[0]

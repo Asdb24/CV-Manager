@@ -20,7 +20,9 @@ from uuid import uuid4
 import psycopg
 import pytest
 from cv_api.assessments import ai_state
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
 from cv_foundation.ai_proposal_contracts import AiAssessmentLatest
+from cv_foundation.database import Transaction
 from network_fixture import network_workspace
 from psycopg import sql
 from test_ai_assessments import AiCase, store_extraction
@@ -56,7 +58,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0066_company_delete"
+HEAD = "0069_company_purge"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -135,6 +137,41 @@ def assessments(r: Recruitment) -> int:
         row = db.execute("SELECT count(*) FROM cv.assessment").fetchone()
     assert row is not None
     return int(row[0])
+
+
+def test_reading_or_copying_a_whole_run_gets_the_long_time_limit(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    approve_next_rubric(r)
+    limits: dict[str, int] = {}
+    execute = Transaction.execute
+
+    def watched(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        for name in ("screening_board_v3", "screening_run_rescore_v2", "screening_run_list"):
+            if name in statement:
+                row = execute(
+                    tx, "SELECT setting::integer FROM pg_settings WHERE name='statement_timeout'"
+                ).fetchone()
+                assert row is not None
+                limits[name] = int(row[0])
+        return execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", watched)
+    board(r, run)
+    checked(rescore(r, run), 201)
+    checked(
+        r.workspace.client.get(
+            RUNS,
+            headers=r.recruiter.headers(),
+            params={"position_id": str(r.position["position_id"])},
+        )
+    )
+    assert limits["screening_board_v3"] == LARGE_OPERATION_TIMEOUT_MS
+    assert limits["screening_run_rescore_v2"] == LARGE_OPERATION_TIMEOUT_MS
+    # The next transaction on the same pool is back at the ordinary limit.
+    assert limits["screening_run_list"] < LARGE_OPERATION_TIMEOUT_MS
 
 
 def test_a_run_is_rescored_once_on_the_newer_rubric_with_its_visible_applications(
@@ -531,7 +568,7 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
     source = checked(open_run(r), 201)["run"]["id"]
     checked(add(r, source, apply(r, "Dư Thị Cùng Lúc (hư cấu)")))
     approve_next_rubric(r)
-    statement = "SELECT cv.screening_run_rescore_v1(%s,%s,%s,50)"
+    statement = "SELECT cv.screening_run_rescore_v2(%s,%s,%s)"
     second: list[Any] = []
     # The first request holds its transaction open while the second one arrives.
     with runtime(r, r.recruiter.token) as db:
@@ -560,10 +597,12 @@ def test_two_requests_at_once_rescore_a_run_once(recruitment: Recruitment) -> No
 
 
 def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment) -> None:
-    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read.
+    # 0060 replaced the board of 0056 with screening_board_v3 and the intake's item read;
+    # 0068 replaced screening_item_add_v1 and screening_run_rescore_v1 with capless v2.
     granted = (
         "screening_run_list_v2(uuid,integer)",
-        "screening_run_rescore_v1(uuid,text,uuid,integer)",
+        "screening_item_add_v2(uuid,uuid,uuid)",
+        "screening_run_rescore_v2(uuid,text,uuid)",
         "screening_board_v3(uuid,cv.digest)",
         "screening_item_state_v1(uuid,uuid)",
         "ai_job_create_v2(uuid,uuid,uuid,uuid,cv.digest)",
@@ -574,6 +613,8 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
     )
     withheld = (
         "screening_run_list_v1(uuid,integer)",
+        "screening_item_add_v1(uuid,uuid,uuid,integer)",
+        "screening_run_rescore_v1(uuid,text,uuid,integer)",
         "screening_board_v1(uuid,cv.digest)",
         "screening_board_v2(uuid,cv.digest)",
         "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",

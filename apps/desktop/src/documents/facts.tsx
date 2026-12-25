@@ -38,6 +38,9 @@ const ACTION: Record<FactReviewWrite["decision"], string> = {
 };
 /** Recorded when a reviewed fact gets a new decision and no note was typed. */
 const DEFAULT_CHANGE_NOTE = "Nhân viên đổi quyết định.";
+/** Shared copy when extraction returns "unreadable" (scanned / image-only PDF). */
+export const PDF_UNREADABLE_MESSAGE =
+  "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.";
 // Refusals that may be resent with the same key: the outcome is unknown.
 const RETRYABLE = new Set([
   "DATABASE_UNAVAILABLE",
@@ -65,11 +68,14 @@ export function usePdfFacts({
   session,
   target,
   documentId,
+  reading = false,
   onChanged,
 }: {
   session: MemorySessionState;
   target: PdfTarget;
   documentId: string;
+  /** True while the upload queue is reading this CV; reloads once reading ends. */
+  reading?: boolean | undefined;
   /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
   onChanged?: (() => void) | undefined;
 }) {
@@ -81,19 +87,21 @@ export function usePdfFacts({
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const pending = useRef(new RetryKey());
+  const lifetimeRef = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
   const { candidate_id: candidateId, revision } = target;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
       try {
-        setList(
-          await pdfFacts(
-            session,
-            { candidate_id: candidateId, revision },
-            documentId,
-            signal,
-          ),
+        const next = await pdfFacts(
+          session,
+          { candidate_id: candidateId, revision },
+          documentId,
+          signal,
         );
+        if (signal?.aborted) return;
+        setList(next);
         setMissing(false);
       } catch (error) {
         if (signal?.aborted) return;
@@ -116,37 +124,58 @@ export function usePdfFacts({
 
   useEffect(() => {
     pending.current.settle();
+    setList(null);
+    setMissing(false);
+    setDraft(null);
+    setValue("");
+    setNote("");
+  }, [load]);
+
+  useEffect(() => {
+    if (reading) return;
     const controller = new AbortController();
+    lifetimeRef.current = controller;
+    busyRef.current = false;
+    setBusy(false);
+    setMessage("");
     void load(controller.signal);
     return () => {
       controller.abort();
+      if (lifetimeRef.current === controller) lifetimeRef.current = null;
+      busyRef.current = false;
     };
-  }, [load]);
+  }, [load, reading]);
 
   async function extract() {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     try {
       const status = await runPdfExtraction(session, target, documentId);
-      await load();
       onChanged?.();
+      if (signal?.aborted) return;
+      await load(signal);
+      if (signal?.aborted) return;
       // These runs store no facts, so the list alone would look unchanged.
-      if (status.state === "unreadable")
-        setMessage(
-          "Không đọc được chữ trong CV này nên chưa có dữ kiện. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở mục Ứng tuyển.",
-        );
+      if (status.state === "unreadable") setMessage(PDF_UNREADABLE_MESSAGE);
       else if (status.state === "failed")
         setMessage(
-          "Chưa trích xuất được dữ kiện từ CV này. Bấm Trích xuất dữ kiện để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
+          "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở mục Ứng tuyển.",
         );
     } catch (error) {
+      if (signal?.aborted) return;
       setMessage(
         error instanceof PdfRequestError
           ? error.message
-          : "Chưa trích xuất được. Kiểm tra kết nối rồi thử lại.",
+          : "Chưa đọc được CV. Kiểm tra kết nối rồi thử lại.",
       );
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }
 
@@ -159,6 +188,8 @@ export function usePdfFacts({
     decision: FactReviewWrite["decision"],
     typed: { note: string; value: string } = { note: "", value: "" },
   ) {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
     const expectedRevision = fact.history[0]?.revision ?? 0;
     const body: FactReviewWrite = {
       expected_revision: expectedRevision,
@@ -170,23 +201,27 @@ export function usePdfFacts({
         (fact.history.length > 0 ? DEFAULT_CHANGE_NOTE : null),
     };
     const key = pending.current.for([fact.item, body]);
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     try {
       await reviewPdfFact(session, target, documentId, fact.item, key, body);
+      onChanged?.();
+      if (signal?.aborted) return;
       pending.current.settle();
       setDraft(null);
       setValue("");
       setNote("");
-      await load();
-      onChanged?.();
+      await load(signal);
     } catch (error) {
       const code = error instanceof PdfRequestError ? error.code : null;
+      if (code === "FACT_REVISION_CONFLICT") onChanged?.();
+      if (signal?.aborted) return;
       // Keep the key only when the outcome is unknown; a refusal needs a new command.
       if (code !== null && !RETRYABLE.has(code)) pending.current.settle();
       if (code === "FACT_REVISION_CONFLICT") {
-        await load();
-        onChanged?.();
+        await load(signal);
+        if (signal?.aborted) return;
         setMessage(
           "Dữ kiện vừa được người khác duyệt. Danh sách đã tải lại; kiểm tra rồi duyệt lại nếu cần.",
         );
@@ -197,12 +232,18 @@ export function usePdfFacts({
             : "Chưa nhận được kết quả. Bấm lại để gửi lại cùng thao tác.",
         );
     } finally {
-      setBusy(false);
+      if (!signal?.aborted) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }
 
   /** Confirms every fact not reviewed yet, one after another, in a single click. */
   async function confirmAll(open: FactView[]) {
+    const signal = lifetimeRef.current?.signal;
+    if (busyRef.current || signal?.aborted) return;
+    busyRef.current = true;
     setBusy(true);
     setMessage("");
     // An open draft is abandoned: its typed text must not reach a later click.
@@ -234,19 +275,25 @@ export function usePdfFacts({
           ? error.message
           : "Chưa nhận được kết quả.";
     } finally {
-      await load();
       onChanged?.();
-      if (failure !== null)
-        setMessage(
-          `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
-        );
-      setBusy(false);
+      if (!signal?.aborted) {
+        await load(signal);
+        if (!signal?.aborted) {
+          if (failure !== null)
+            setMessage(
+              `Đã xác nhận ${String(done)}/${String(open.length)} dữ kiện rồi dừng lại. ${failure} Bấm lại để xác nhận phần còn lại.`,
+            );
+          busyRef.current = false;
+          setBusy(false);
+        }
+      }
     }
   }
 
   return {
     list,
     missing,
+    reading,
     message,
     busy,
     draft,
@@ -287,6 +334,7 @@ export function PdfFactsView({
   const {
     list,
     missing,
+    reading,
     message,
     busy,
     draft,
@@ -322,6 +370,21 @@ export function PdfFactsView({
     returnTo.current = null;
     (editButtons.current.get(item) ?? progressLine.current)?.focus();
   }, [busy, draft, list]);
+  if (reading)
+    return (
+      <aside
+        data-cv-screen=""
+        className="pdf-facts"
+        aria-label="Dữ kiện trích xuất"
+      >
+        <LevelHeading level={headingLevel} className="pdf-facts-title">
+          Dữ kiện trong CV
+        </LevelHeading>
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          Đang đọc CV…
+        </p>
+      </aside>
+    );
   if (missing)
     return (
       <aside
@@ -333,7 +396,7 @@ export function PdfFactsView({
           Dữ kiện trong CV
         </LevelHeading>
         <p className="m-0 text-sm text-muted-foreground">
-          Tài liệu chưa được trích xuất dữ kiện.
+          CV này chưa được đọc.
         </p>
         {canWrite && (
           <Button
@@ -343,7 +406,7 @@ export function PdfFactsView({
               void extract();
             }}
           >
-            {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
+            {busy ? "Đang đọc CV…" : "Đọc CV"}
           </Button>
         )}
         {message && (
@@ -473,11 +536,21 @@ export function PdfFactsView({
                 </p>
               )}
               <p className="pdf-fact-state text-xs">
-                {latest
-                  ? `${DECISION[latest.decision] ?? latest.decision}${
+                {latest ? (
+                  <>
+                    {`${DECISION[latest.decision] ?? latest.decision}${
                       latest.value ? `: ${latest.value}` : ""
-                    } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · ${formatTimestamp(latest.created_at)}`
-                  : "Chưa duyệt"}
+                    } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · `}
+                    <time
+                      dateTime={latest.created_at}
+                      title={latest.created_at}
+                    >
+                      {formatTimestamp(latest.created_at)}
+                    </time>
+                  </>
+                ) : (
+                  "Chưa duyệt"
+                )}
               </p>
               {latest?.note && (
                 <p className="m-0 text-xs text-foreground">
@@ -615,6 +688,7 @@ export function PdfFacts({
   documentId,
   canWrite,
   goTo,
+  reading = false,
   onChanged,
   headingLevel = 3,
 }: {
@@ -624,11 +698,19 @@ export function PdfFacts({
   canWrite: boolean;
   /** Opens the cited page; `quote` is the fact's text in the CV. */
   goTo: (page: number, quote?: string) => void;
+  /** True while the upload queue is currently reading this CV. */
+  reading?: boolean | undefined;
   /** Called after facts were extracted or reviewed, so an assessment beside can read them. */
   onChanged?: () => void;
   headingLevel?: HeadingLevel;
 }) {
-  const state = usePdfFacts({ session, target, documentId, onChanged });
+  const state = usePdfFacts({
+    session,
+    target,
+    documentId,
+    reading,
+    onChanged,
+  });
   return (
     <PdfFactsView
       state={state}

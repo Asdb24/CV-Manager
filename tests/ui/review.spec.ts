@@ -1219,12 +1219,12 @@ test.describe.serial("Review split screen", () => {
     );
     const { documentPane, panel } = await openReview(page);
     const badge = page.getByRole("button", {
-      name: /^Cần xem lại CV \(2\)/u,
+      name: /^Nên đọc kỹ CV \(2 chỗ\)/u,
     });
     await expect(badge).toBeVisible();
     await expect(badge).toHaveAttribute(
       "title",
-      "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+      "Nên đọc kỹ CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     // The hint never changes the score: the bar still shows the same state.
     await expect(scoreBar(panel)).toBeVisible();
@@ -1263,9 +1263,9 @@ test.describe.serial("Review split screen", () => {
     await routeReview(page, null, [4, 2, null]);
     const { panel } = await openReview(page);
     await expect(
-      page.getByRole("button", { name: /^Cần xem lại CV/u }),
+      page.getByRole("button", { name: /^Nên đọc kỹ/u }),
     ).toHaveCount(0);
-    await expect(page.getByText(/Cần xem lại CV \(0\)/u)).toHaveCount(0);
+    await expect(page.getByText(/Nên đọc kỹ CV \(0/u)).toHaveCount(0);
     await openTab(panel, "Kiểm tra CV");
     await expect(
       page.getByRole("complementary", { name: "Kiểm tra CV", exact: true }),

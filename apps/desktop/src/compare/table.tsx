@@ -15,7 +15,9 @@ import {
 } from "../applications/review/quote-pdf";
 import {
   confirmedRecord,
+  formatWeight,
   mandatoryRule,
+  rubricVersionLabel,
 } from "../applications/review/report-model";
 import { CvPageTarget, type CvPageRequest } from "../documents/page-target";
 import { RECOMMENDATION_VARIANT, recommendationLabel } from "../format";
@@ -29,6 +31,7 @@ import {
   RUBRIC_MISMATCH,
   rubricGroups,
   topQuote,
+  UNSCORED_LABEL,
   widestCriteria,
   type ConfirmedLevel,
 } from "./model";
@@ -74,10 +77,7 @@ export function RubricMismatch({
         aria-label="Hồ sơ theo phiên bản bộ tiêu chí"
       >
         {groups.map((group) => {
-          const label =
-            group.rubricId === null
-              ? "Chưa gắn bộ tiêu chí"
-              : `Bộ tiêu chí phiên bản ${String(group.version ?? "?")}`;
+          const label = rubricVersionLabel(group.version);
           return (
             <li
               key={group.rubricId ?? "none"}
@@ -151,7 +151,7 @@ function CandidateHead({ column }: { column: Column }) {
         </Badge>
       ) : (
         <span className="m-0 mt-1.5 text-xs font-medium text-muted-foreground">
-          Chưa đánh giá
+          {UNSCORED_LABEL}
         </span>
       )}
     </th>
@@ -162,7 +162,7 @@ function StaffLevel({ level }: { level: ConfirmedLevel }) {
   if (level === "none")
     return (
       <span className="inline-flex w-fit min-w-14 items-baseline gap-0.5 rounded-[var(--radius)] border border-dashed border-border bg-muted/55 px-2.5 py-0.5 text-[0.8125rem] font-medium leading-[1.8] text-muted-foreground">
-        Chưa đánh giá
+        {UNSCORED_LABEL}
       </span>
     );
   if (level === null)
@@ -403,7 +403,7 @@ export function CompareTable({
                     {criterion.title}
                   </span>
                   <span className="mt-0.5 block text-[0.8125rem] font-normal text-muted-foreground tabular-nums">
-                    Trọng số {criterion.weight.replace(".", ",")}%
+                    Trọng số {formatWeight(criterion.weight)}
                     {mandatory ? ` · ${mandatory}` : ""}
                   </span>
                   {wide && spread !== null && (

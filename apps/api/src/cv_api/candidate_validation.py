@@ -3,6 +3,7 @@
 from typing import Literal, cast, get_args
 
 from cv_foundation.candidate_contracts import (
+    CandidateConsentRenew,
     CandidateCreate,
     CandidateEdit,
     CandidateErrorRecord,
@@ -29,6 +30,7 @@ INPUT_MODELS: dict[str, tuple[str, type[ClosedModel]]] = {
     "archiveCandidate": ("body", CandidateGuard),
     "restoreCandidate": ("body", CandidateGuard),
     "withdrawCandidate": ("body", CandidateGuard),
+    "renewCandidateConsent": ("body", CandidateConsentRenew),
 }
 
 
@@ -69,7 +71,7 @@ def project_validation(
         elif category == "missing":
             code, message = "FIELD_REQUIRED", "Trường này là bắt buộc."
         elif field == "consent_expires_at":
-            code, message = "TIMESTAMP_INVALID", "Nhập thời điểm RFC3339 có múi giờ."
+            code, message = "TIMESTAMP_INVALID", "Chọn ngày giờ hợp lệ."
         elif "type" in category or "parsing" in category:
             code, message = "TYPE_INVALID", "Kiểm tra kiểu dữ liệu của trường."
         else:

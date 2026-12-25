@@ -151,7 +151,6 @@ export function ScreeningEntry({
               session={session}
               positionId={positionId}
               positionTitle={positionTitle}
-              maxFiles={configuration.screening.max_files_per_batch}
               progressIntervalMs={configuration.company_ui.session_recheck_ms}
               syntheticAttestation={SYNTHETIC_ONLY}
               onClose={() => {

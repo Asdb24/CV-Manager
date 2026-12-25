@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as erasure from "../apps/desktop/src/candidates/erasure-model.ts";
 import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
+const erasure = loadTsxModule("apps/desktop/src/candidates/erasure-model.ts");
 const {
   DUE_INTRO,
   ERASE_WARNING,
   confirmationMatches,
   dueStatusText,
-  receiptText,
   shortCandidateId,
 } = erasure;
 
 const { ErasureDueView } = loadTsxModule(
   "apps/desktop/src/candidates/erasure.tsx",
 );
+const { DeleteCandidatesDialog } = loadTsxModule(
+  "apps/desktop/src/candidates/delete-dialog.tsx",
+);
+
+function findButton(view, label) {
+  return view.find((n) => n.type === "button" && n.text().trim() === label);
+}
 
 test("only XÓA unlocks the erase button", () => {
   for (const typed of ["XÓA", "xóa", " Xóa ", "XOA", "xoa"])
@@ -31,6 +37,7 @@ test("a due candidate is shown by a short id, never a name", () => {
   assert.match(DUE_INTRO, /không hiện tên/u);
   const item = (consent_status, openable = false) => ({
     candidate_id: "a",
+    revision: 1,
     consent_status,
     consent_ended_at: "2026-12-01T00:00:00+07:00",
     applications: 0,
@@ -48,14 +55,17 @@ test("a due candidate is shown by a short id, never a name", () => {
   const early = { ...item("policy_not_started"), consent_ended_at: null };
   assert.match(dueStatusText(early), /kiểm tra ngày giờ của máy/u);
   assert.equal("dueRecordOpens" in erasure, false);
-  assert.match(erasure.ERASED_BEFORE, /đã được xóa vĩnh viễn trước đó/u);
+  assert.equal("ERASED_BEFORE" in erasure, false);
+  assert.equal("receiptText" in erasure, false);
 });
 
-test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () => {
+test("ErasureDueView shows Mở hồ sơ only when item.openable is true and passes revision to onDelete", () => {
   const opened = [];
+  const requested = [];
   const items = [
     {
       candidate_id: "11111111-1111-4111-8111-111111111111",
+      revision: 1,
       consent_status: "expired",
       consent_ended_at: "2026-12-01T00:00:00+07:00",
       applications: 1,
@@ -65,6 +75,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
     },
     {
       candidate_id: "22222222-2222-4222-8222-222222222222",
+      revision: 2,
       consent_status: "expired",
       consent_ended_at: "2026-12-01T00:00:00+07:00",
       applications: 0,
@@ -74,6 +85,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
     },
     {
       candidate_id: "33333333-3333-4333-8333-333333333333",
+      revision: 3,
       consent_status: "withdrawn",
       consent_ended_at: "2026-12-01T00:00:00+07:00",
       applications: 0,
@@ -83,6 +95,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
     },
     {
       candidate_id: "44444444-4444-4444-8444-444444444444",
+      revision: 4,
       consent_status: "withdrawn",
       consent_ended_at: "2026-12-01T00:00:00+07:00",
       applications: 0,
@@ -92,6 +105,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
     },
     {
       candidate_id: "55555555-5555-4555-8555-555555555555",
+      revision: 5,
       consent_status: "policy_ended",
       consent_ended_at: null,
       applications: 0,
@@ -101,6 +115,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
     },
     {
       candidate_id: "66666666-6666-4666-8666-666666666666",
+      revision: 6,
       consent_status: "policy_not_started",
       consent_ended_at: null,
       applications: 0,
@@ -111,13 +126,14 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
   ];
   const view = mount(ErasureDueView, {
     state: { kind: "ready", due: { files_pending: 0, items } },
-    session: {},
     disabled: false,
     onRetry: () => {},
     onOpen: (id) => {
       opened.push(id);
     },
-    onErased: () => {},
+    onDelete: (target) => {
+      requested.push(target);
+    },
   });
   try {
     const openButtons = view.findAll(
@@ -129,6 +145,20 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true", () =>
       "11111111-1111-4111-8111-111111111111",
       "44444444-4444-4444-8444-444444444444",
     ]);
+
+    const eraseButtons = view.findAll(
+      (node) =>
+        node.type === "button" && node.text().trim() === "Xóa vĩnh viễn",
+    );
+    assert.equal(eraseButtons.length, 6);
+    eraseButtons[4].props.onClick();
+    assert.deepEqual(requested, [
+      {
+        id: "55555555-5555-4555-8555-555555555555",
+        label: "Hồ sơ #55555555",
+        revision: 5,
+      },
+    ]);
   } finally {
     view.unmount();
   }
@@ -139,8 +169,257 @@ test("the warning says it cannot be undone and what stays outside the app", () =
   assert.match(ERASE_WARNING, /CSV đã xuất/u);
 });
 
-test("the receipt says whether the files on disk are gone", () => {
-  const receipt = (complete) => ({ candidate_id: "a", requests: [], complete });
-  assert.match(receiptText(receipt(true)), /kể cả tệp CV/u);
-  assert.match(receiptText(receipt(false)), /chưa xóa xong/u);
+test("eraseCandidate sends expected_revision in the POST body and captures status on error", async () => {
+  const calls = [];
+  const fakeSession = {
+    client: () => ({
+      POST: async (apiPath, options) => {
+        calls.push({ apiPath, options });
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            candidate_id: "cand-9",
+            requests: [],
+            complete: true,
+          },
+        };
+      },
+    }),
+  };
+  const receipt = await erasure.eraseCandidate(fakeSession, "cand-9", 4);
+  assert.equal(receipt.complete, true);
+  assert.deepEqual(calls, [
+    {
+      apiPath: "/staff/v1/candidates/{candidate_id}/erasure",
+      options: {
+        params: { path: { candidate_id: "cand-9" } },
+        body: { expected_revision: 4 },
+      },
+    },
+  ]);
+
+  const errorSession = {
+    client: () => ({
+      POST: async () => ({
+        response: { ok: false, status: 409 },
+        error: {
+          code: "ERASURE_POLICY_REQUIRED",
+          message: "Chính sách không cho xóa.",
+        },
+      }),
+    }),
+  };
+  await assert.rejects(
+    erasure.eraseCandidate(errorSession, "cand-9", 4),
+    (error) =>
+      error instanceof erasure.ErasureRequestError &&
+      error.status === 409 &&
+      error.code === "ERASURE_POLICY_REQUIRED",
+  );
+});
+
+test("DeleteCandidatesDialog unlocks on xóa, hides Đóng while running, reports kept 409 and pending files", async () => {
+  const posts = [];
+  let releaseFirst;
+  let firstStarted;
+  const firstArrived = new Promise((resolve) => {
+    firstStarted = resolve;
+  });
+  const closedWith = [];
+
+  const fakeSession = {
+    client: () => ({
+      POST: async (apiPath, options) => {
+        const id = options.params.path.candidate_id;
+        posts.push({ apiPath, id, body: options.body });
+        if (id === "c1") {
+          firstStarted();
+          await new Promise((resolve) => {
+            releaseFirst = resolve;
+          });
+          return {
+            response: { ok: true, status: 200 },
+            data: { candidate_id: "c1", requests: [], complete: false },
+          };
+        }
+        return {
+          response: { ok: false, status: 409 },
+          error: {
+            code: "ERASURE_POLICY_REQUIRED",
+            message: "Chính sách xóa không cho phép lúc này.",
+          },
+        };
+      },
+    }),
+  };
+
+  const view = mount(DeleteCandidatesDialog, {
+    session: fakeSession,
+    targets: [
+      { id: "c1", label: "Nguyễn Văn A", revision: 1 },
+      { id: "c2", label: "Trần Thị B", revision: 2 },
+    ],
+    onClose: (ids) => {
+      closedWith.push(ids);
+    },
+  });
+  try {
+    assert.ok(view.text().includes("Xóa vĩnh viễn 2 ứng viên"));
+    const submitBtn = () => findButton(view, "Xóa 2 ứng viên");
+    assert.equal(submitBtn()?.props.disabled, true);
+
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "xóa" },
+      });
+    await view.flush();
+    assert.equal(submitBtn()?.props.disabled, false);
+
+    view
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
+    await firstArrived;
+    await view.flush();
+
+    // While running, Đóng is absent and Dừng is shown.
+    assert.equal(findButton(view, "Đóng"), null);
+    assert.ok(findButton(view, "Dừng"));
+
+    releaseFirst();
+    await view.waitFor(() =>
+      view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+    );
+
+    assert.deepEqual(posts, [
+      {
+        apiPath: "/staff/v1/candidates/{candidate_id}/erasure",
+        id: "c1",
+        body: { expected_revision: 1 },
+      },
+      {
+        apiPath: "/staff/v1/candidates/{candidate_id}/erasure",
+        id: "c2",
+        body: { expected_revision: 2 },
+      },
+    ]);
+    assert.ok(view.text().includes("1 ứng viên chưa xóa được:"));
+    assert.ok(
+      view
+        .text()
+        .includes("Trần Thị B: Chính sách xóa không cho phép lúc này."),
+    );
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Một số tệp CV trên máy chưa xóa xong. Ứng dụng sẽ xóa tiếp khi quản trị viên mở danh sách hết hạn đồng ý.",
+        ),
+    );
+
+    findButton(view, "Đóng").props.onClick();
+    await view.flush();
+    assert.deepEqual(closedWith, [["c1"]]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("DeleteCandidatesDialog treats 404 CANDIDATE_NOT_FOUND as deleted and 409 CANDIDATE_REVISION_CONFLICT as kept", async () => {
+  const closedNotFound = [];
+  const notFoundView = mount(DeleteCandidatesDialog, {
+    session: {
+      client: () => ({
+        POST: async () => ({
+          response: { ok: false, status: 404 },
+          error: {
+            code: "CANDIDATE_NOT_FOUND",
+            message: "Không tìm thấy ứng viên.",
+          },
+        }),
+      }),
+    },
+    targets: [{ id: "c-gone", label: "Ứng viên đã xóa", revision: 1 }],
+    onClose: (ids) => {
+      closedNotFound.push(ids);
+    },
+  });
+  try {
+    notFoundView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
+    await notFoundView.flush();
+    notFoundView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
+    await notFoundView.waitFor(() =>
+      notFoundView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+    );
+    findButton(notFoundView, "Đóng").props.onClick();
+    await notFoundView.flush();
+    assert.deepEqual(closedNotFound, [["c-gone"]]);
+  } finally {
+    notFoundView.unmount();
+  }
+
+  const closedConflict = [];
+  const conflictMessage =
+    "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.";
+  const conflictView = mount(DeleteCandidatesDialog, {
+    session: {
+      client: () => ({
+        POST: async (_apiPath, options) => {
+          const id = options.params.path.candidate_id;
+          if (id === "c1") {
+            return {
+              response: { ok: false, status: 409 },
+              error: {
+                code: "CANDIDATE_REVISION_CONFLICT",
+                message: conflictMessage,
+              },
+            };
+          }
+          return {
+            response: { ok: true, status: 200 },
+            data: { candidate_id: id, requests: [], complete: true },
+          };
+        },
+      }),
+    },
+    targets: [
+      { id: "c1", label: "Hồ sơ đổi phiên bản", revision: 5 },
+      { id: "c2", label: "Hồ sơ bình thường", revision: 1 },
+    ],
+    onClose: (ids) => {
+      closedConflict.push(ids);
+    },
+  });
+  try {
+    conflictView
+      .find((n) => n.type === "input")
+      .props.onChange({
+        target: { value: "XÓA" },
+      });
+    await conflictView.flush();
+    conflictView
+      .find((n) => n.type === "form")
+      .props.onSubmit({
+        preventDefault() {},
+      });
+    await conflictView.waitFor(() =>
+      conflictView.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
+    );
+    assert.ok(conflictView.text().includes(conflictMessage));
+    findButton(conflictView, "Đóng").props.onClick();
+    await conflictView.flush();
+    assert.deepEqual(closedConflict, [["c2"]]);
+  } finally {
+    conflictView.unmount();
+  }
 });

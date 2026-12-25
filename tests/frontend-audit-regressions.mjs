@@ -1,0 +1,1230 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  React as HarnessReact,
+  loadTsxModule,
+  mount,
+} from "./helpers/react-harness.mjs";
+
+const h = HarnessReact.createElement;
+
+const hadWindow = "window" in globalThis;
+if (!hadWindow) {
+  globalThis.window = {
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout,
+  };
+}
+
+const { useAssessmentDraft } = loadTsxModule(
+  "apps/desktop/src/applications/review/use-assessment-draft.ts",
+);
+const { useAiProposal } = loadTsxModule(
+  "apps/desktop/src/applications/review/use-ai-proposal.ts",
+);
+const { useShownFacts } = loadTsxModule(
+  "apps/desktop/src/applications/review/use-shown-facts.ts",
+);
+const { useCompanyWorkspace } = loadTsxModule(
+  "apps/desktop/src/companies/use-workspace.ts",
+);
+const { ScreeningBoardPage } = loadTsxModule(
+  "apps/desktop/src/screening/board.tsx",
+);
+const { PdfFacts } = loadTsxModule("apps/desktop/src/documents/facts.tsx");
+const { RubricAssistant } = loadTsxModule(
+  "apps/desktop/src/positions/rubric-assistant.tsx",
+);
+
+if (!hadWindow) {
+  delete globalThis.window;
+}
+
+function makeAssessmentContext(overrides = {}) {
+  return {
+    application_id: "app-1",
+    rubric_id: "rub-1",
+    rubric_version: 1,
+    rubric_name: "Rubric mẫu",
+    unavailable_reason: null,
+    archived: false,
+    current_revision: 0,
+    criteria: [
+      {
+        key: "c1",
+        title: "Kinh nghiệm",
+        weight: "100",
+        mandatory: false,
+        mandatory_rule: null,
+      },
+    ],
+    facts: [],
+    latest: null,
+    history: [],
+    ai: "ready",
+    ai_reason: null,
+    job: null,
+    proposal: null,
+    ...overrides,
+  };
+}
+
+function makeSessionDouble(name, handlers) {
+  const identity = {
+    instance_id: `inst-${name}`,
+    tenant_id: `tenant-${name}`,
+    user_id: `user-${name}`,
+    session_id: `sess-${name}`,
+    login_name: `staff-${name}`,
+    role: "admin",
+    expires_at: new Date(Date.now() + 3600_000).toISOString(),
+  };
+  let generation = 0;
+  return {
+    context: {
+      instanceId: identity.instance_id,
+      realmKey: `realm-${name}`,
+      mode: "standalone",
+      origin: "http://127.0.0.1:8237",
+      timeoutMs: 5000,
+    },
+    identity: () => identity,
+    ticket: () => ({ generation, instanceId: identity.instance_id }),
+    isCurrent: (t) =>
+      t.generation === generation && t.instanceId === identity.instance_id,
+    subscribe: () => () => {},
+    client: () => ({
+      GET: (path, options) => handlers.GET(path, options),
+      POST: (path, options) => handlers.POST(path, options),
+    }),
+  };
+}
+
+test("useAssessmentDraft switches repository when session prop changes and ignores aborted reloadFacts", async () => {
+  const calls = [];
+  const pendingGets = [];
+
+  const sessionA = makeSessionDouble("A", {
+    GET: (path, options) => {
+      calls.push({ session: "A", path });
+      return new Promise((resolve) => {
+        pendingGets.push({ session: "A", signal: options?.signal, resolve });
+      });
+    },
+    POST: async () => ({
+      response: { ok: true, status: 201 },
+      data: { revision: 1 },
+    }),
+  });
+  const sessionB = makeSessionDouble("B", {
+    GET: (path, options) => {
+      calls.push({ session: "B", path });
+      return new Promise((resolve) => {
+        pendingGets.push({ session: "B", signal: options?.signal, resolve });
+      });
+    },
+    POST: async () => ({
+      response: { ok: true, status: 201 },
+      data: { revision: 1 },
+    }),
+  });
+
+  let latest;
+  function Harness({ session, refreshKey }) {
+    latest = useAssessmentDraft(session, "app-1", refreshKey);
+    return h("div", null, latest.context?.rubric_name ?? "loading");
+  }
+
+  const view = mount(Harness, { session: sessionA, refreshKey: 0 });
+  await view.flush();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].session, "A");
+
+  // Resolve initial load on session A.
+  pendingGets.shift().resolve({
+    response: { ok: true, status: 200 },
+    data: makeAssessmentContext({ rubric_name: "Rubric A" }),
+  });
+  await view.waitFor(() => latest.context?.rubric_name === "Rubric A");
+
+  // Replace session prop with session B -> must fetch through session B, not pinned session A.
+  view.rerender({ session: sessionB, refreshKey: 0 });
+  await view.flush();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].session, "B");
+  pendingGets.shift().resolve({
+    response: { ok: true, status: 200 },
+    data: makeAssessmentContext({ rubric_name: "Rubric B" }),
+  });
+  await view.waitFor(() => latest.context?.rubric_name === "Rubric B");
+
+  // Trigger two overlapping reloadFacts calls; settle the newer one first, then the aborted older one.
+  view.rerender({ session: sessionB, refreshKey: 1 });
+  await view.flush();
+  const staleReload = pendingGets.shift();
+  view.rerender({ session: sessionB, refreshKey: 2 });
+  await view.flush();
+  const freshReload = pendingGets.shift();
+  assert.equal(staleReload.signal.aborted, true);
+
+  freshReload.resolve({
+    response: { ok: true, status: 200 },
+    data: makeAssessmentContext({ rubric_name: "Rubric Fresh" }),
+  });
+  await view.waitFor(() => latest.context?.rubric_name === "Rubric Fresh");
+
+  staleReload.resolve({
+    response: { ok: true, status: 200 },
+    data: makeAssessmentContext({ rubric_name: "Rubric Stale" }),
+  });
+  await view.flush();
+  assert.equal(latest.context?.rubric_name, "Rubric Fresh");
+
+  view.unmount();
+});
+
+test("useCompanyWorkspace switches CompanyRepository when session prop changes", async () => {
+  const listSessions = [];
+  const makeCompanySession = (name) => {
+    let sessionRef;
+    sessionRef = makeSessionDouble(name, {
+      GET: async (path) => {
+        if (path === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              identity: sessionRef.identity(),
+              permissions: ["company.read", "company.write"],
+            },
+          };
+        }
+        if (path === "/staff/v1/companies") {
+          listSessions.push(name);
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [],
+              next_after: null,
+              constraints: { max_page_size: 50 },
+            },
+          };
+        }
+        if (path === "/staff/v1/companies/owners") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        throw new Error(`Unexpected GET ${path}`);
+      },
+      POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    });
+    return sessionRef;
+  };
+
+  const sessionA = makeCompanySession("A");
+  const sessionB = makeCompanySession("B");
+
+  function Harness({ session }) {
+    const ws = useCompanyWorkspace({
+      session,
+      selectedId: null,
+      onSelect: () => {},
+      blocked: false,
+    });
+    return h("div", null, ws.loading ? "loading" : "ready");
+  }
+
+  const view = mount(Harness, { session: sessionA });
+  await view.waitFor(() => listSessions.includes("A"));
+
+  // Switch to sessionB: repository must switch to sessionB and query list on sessionB.
+  view.rerender({ session: sessionB });
+  await view.waitFor(() => listSessions.includes("B"));
+  assert.deepEqual(listSessions, ["A", "B"]);
+  view.unmount();
+});
+
+test("useAiProposal prevents double-submit, resets idempotency key on app switch, and reports post-completed latestAi failure accurately", async () => {
+  const requests = [];
+  let failLatestAfterComplete = false;
+  let resolveRequest;
+
+  const repository = {
+    requestAi: (applicationId, key, signal) => {
+      requests.push({ applicationId, key, signal });
+      return new Promise((resolve) => {
+        resolveRequest = resolve;
+      });
+    },
+    latestAi: async () => {
+      if (failLatestAfterComplete) {
+        throw new Error("network hiccup");
+      }
+      return { job: null, proposal: null, busy: null };
+    },
+    context: async () => makeAssessmentContext(),
+  };
+
+  const session = makeSessionDouble("AI", {
+    GET: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+
+  let latest;
+  function Harness({ appId }) {
+    latest = useAiProposal({
+      session,
+      repository,
+      applicationId: appId,
+      context: makeAssessmentContext({ application_id: appId }),
+      editable: true,
+    });
+    return h("div", null, latest.notice ?? latest.state);
+  }
+
+  const view = mount(Harness, { appId: "app-1" });
+  await view.flush();
+
+  // 1. Rapid double-click in same tick -> only ONE requestAi call.
+  const firstRun = latest.run();
+  const secondRun = latest.run();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].applicationId, "app-1");
+
+  // 2. Switching applicationId mid-flight aborts old request and resets pendingKey.
+  view.rerender({ appId: "app-2" });
+  await view.flush();
+  assert.equal(requests[0].signal.aborted, true);
+  resolveRequest({ id: "job-old", state: "queued" });
+  await Promise.all([firstRun, secondRun]);
+  await view.flush();
+
+  // New run on app-2 must use a fresh idempotency key (never app-1's key).
+  failLatestAfterComplete = true;
+  const runB = latest.run();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].applicationId, "app-2");
+  assert.notEqual(requests[1].key, requests[0].key);
+
+  // 3. Job completes immediately, but follow-up latestAi fails transiently -> accurate completed notice.
+  resolveRequest({ id: "job-2", state: "completed" });
+  await runB;
+  await view.flush();
+  assert.ok(
+    latest.notice?.includes("AI đã chạy xong"),
+    `Expected completed-job notice, got: ${String(latest.notice)}`,
+  );
+  assert.equal(latest.notice?.includes("Chưa khởi chạy"), false);
+
+  view.unmount();
+});
+
+test("useShownFacts ignores late-resolving aborted response from an earlier version", async () => {
+  const pending = [];
+  const session = makeSessionDouble("Facts", {
+    GET: (_path, options) =>
+      new Promise((resolve) => {
+        pending.push({ signal: options?.signal, resolve });
+      }),
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+  const target = { candidate_id: "cand-1", revision: 1 };
+
+  let shown = null;
+  function Harness({ version }) {
+    shown = useShownFacts(session, target, "doc-1", version);
+    return h("div", null, shown === null ? "null" : String(shown));
+  }
+
+  const view = mount(Harness, { version: 1 });
+  await view.flush();
+  const req1 = pending.shift();
+
+  // Version bumps while req1 is still pending.
+  view.rerender({ version: 2 });
+  await view.flush();
+  const req2 = pending.shift();
+  assert.equal(req1.signal.aborted, true);
+
+  // Newer response resolves with 5 facts first.
+  req2.resolve({
+    response: { ok: true, status: 200 },
+    data: { facts: Array.from({ length: 5 }, (_, i) => ({ item: i })) },
+  });
+  await view.waitFor(() => shown === 5);
+
+  // Stale aborted req1 resolves late with 1 fact -> MUST be ignored.
+  req1.resolve({
+    response: { ok: true, status: 200 },
+    data: { facts: [{ item: 0 }] },
+  });
+  await view.flush();
+  assert.equal(shown, 5);
+  view.unmount();
+});
+
+test("ScreeningBoardPage clears stale source board when switching from rescore run to normal run and ignores aborted source rejections", async () => {
+  const makeBoard = (id, source, items) => ({
+    run: {
+      id,
+      title: `Lượt ${id}`,
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      company_id: "comp-1",
+      rubric_version: source ? 2 : 1,
+      created_at: "2026-10-20T09:00:00Z",
+      source,
+    },
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+    items,
+  });
+
+  const makeRow = (appId, candName, score) => ({
+    application_id: appId,
+    candidate_id: `cand-${appId}`,
+    candidate_name: candName,
+    stage: "received",
+    integrity: { count: 0, codes: [] },
+    rubric_version: 2,
+    rubric_matches_run: true,
+    document: {
+      document_id: `doc-${appId}`,
+      upload: "ready",
+      extraction: "complete",
+    },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: {
+      id: `job-${appId}`,
+      state: "completed",
+      created_at: "2026-10-20T09:00:00Z",
+      started_at: "2026-10-20T09:00:00Z",
+      finished_at: "2026-10-20T09:01:00Z",
+      step: null,
+      step_started_at: null,
+      error_code: null,
+      error_message: null,
+    },
+    pinned_job: null,
+    ai_proposal: {
+      id: `prop-${appId}`,
+      created_at: "2026-10-20T09:01:00Z",
+      state: "ready",
+      mandatory_state: "met",
+    },
+    ai_estimate: {
+      total: score,
+      mandatory_state: "met",
+      recommendation: "shortlist",
+    },
+    ai_partial_estimate: null,
+    ai_coverage: null,
+  });
+
+  const sourceDeferred = [];
+  let session;
+  session = makeSessionDouble("Board", {
+    GET: (path, options) => {
+      if (path === "/staff/v1/access") {
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        });
+      }
+      if (path === "/staff/v1/screening-runs/{run_id}/board") {
+        const runId = options?.params?.path?.run_id;
+        if (runId === "run-rescore") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard(
+              "run-rescore",
+              { id: "run-source", title: "Lượt gốc", rubric_version: 1 },
+              [
+                makeRow("app-1", "Nguyễn Văn A", 90),
+                makeRow("app-2", "Trần Thị B", 60),
+              ],
+            ),
+          });
+        }
+        if (runId === "run-source") {
+          return new Promise((resolve, reject) => {
+            sourceDeferred.push({
+              signal: options?.signal,
+              resolve: () =>
+                resolve({
+                  response: { ok: true, status: 200 },
+                  data: makeBoard("run-source", null, [
+                    makeRow("app-2", "Trần Thị B", 95),
+                    makeRow("app-1", "Nguyễn Văn A", 50),
+                  ]),
+                }),
+              reject,
+            });
+          });
+        }
+        if (runId === "run-normal") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard("run-normal", null, [
+              makeRow("app-1", "Nguyễn Văn A", 90),
+              makeRow("app-2", "Trần Thị B", 60),
+            ]),
+          });
+        }
+      }
+      return Promise.resolve({ response: { ok: true, status: 200 }, data: {} });
+    },
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+
+  const hadDocument = "document" in globalThis;
+  const prevDocument = globalThis.document;
+  if (!globalThis.document) {
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      hidden: false,
+    };
+  }
+  const prevDocAdd = globalThis.document.addEventListener;
+  const prevDocRemove = globalThis.document.removeEventListener;
+  const prevHidden = globalThis.document.hidden;
+  globalThis.document.addEventListener = () => {};
+  globalThis.document.removeEventListener = () => {};
+  globalThis.document.hidden = false;
+
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "run-rescore",
+    blocked: false,
+    pollMs: 5000,
+    aiQueueOrder: "fifo",
+  });
+  try {
+    await view.waitFor(() => sourceDeferred.length === 1);
+    sourceDeferred.shift().resolve();
+    await view.waitFor(
+      () =>
+        view.text().includes("Lượt run-rescore") &&
+        view.text().includes("Lên 1 bậc") &&
+        view.text().includes("Xuống 1 bậc"),
+    );
+
+    // Switch to an ordinary run (source: null) -> must clear stale source rank diffs!
+    view.rerender({
+      session,
+      runId: "run-normal",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "fifo",
+    });
+    await view.waitFor(() => view.text().includes("Lượt run-normal"));
+    assert.equal(view.text().includes("Lên 1 bậc"), false);
+    assert.equal(view.text().includes("Xuống 1 bậc"), false);
+
+    // Switching back and aborting mid-flight while blocked flips true must not crash or apply stale source.
+    view.rerender({
+      session,
+      runId: "run-rescore",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "fifo",
+    });
+    await view.waitFor(() => sourceDeferred.length === 1);
+    const abortedReq = sourceDeferred.shift();
+    view.rerender({
+      session,
+      runId: "run-rescore",
+      blocked: true,
+      pollMs: 5000,
+      aiQueueOrder: "fifo",
+    });
+    await view.flush();
+    assert.equal(abortedReq.signal.aborted, true);
+    abortedReq.reject(new DOMException("Aborted", "AbortError"));
+    await view.flush();
+  } finally {
+    view.unmount();
+    if (!hadDocument) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = prevDocument;
+      globalThis.document.addEventListener = prevDocAdd;
+      globalThis.document.removeEventListener = prevDocRemove;
+      globalThis.document.hidden = prevHidden;
+    }
+  }
+});
+
+test("PdfFacts finishes confirmAll and submit notifications after unmount without issuing further GETs", async () => {
+  const factList = (items) => ({
+    extraction_id: "ext-1",
+    facts: items.map((item) => ({
+      item,
+      assertion: {
+        kind: "skill",
+        alias: null,
+        polarity: "asserted",
+        quote: `Quote ${String(item)}`,
+        locator: { page: 1 },
+      },
+      history: [],
+    })),
+  });
+
+  const pendingPosts = [];
+  const pendingGets = [];
+  let getCount = 0;
+  let changed = 0;
+  const session = makeSessionDouble("Pdf", {
+    GET: (_path, options) => {
+      getCount += 1;
+      return new Promise((resolve) => {
+        pendingGets.push({ signal: options?.signal, resolve });
+      });
+    },
+    POST: (_path, options) =>
+      new Promise((resolve) => {
+        pendingPosts.push({
+          item: options?.params?.path?.item,
+          signal: options?.signal,
+          resolve,
+        });
+      }),
+  });
+
+  const view = mount(PdfFacts, {
+    session,
+    target: { candidate_id: "cand-1", revision: 1 },
+    documentId: "doc-1",
+    canWrite: true,
+    goTo: () => {},
+    onChanged: () => {
+      changed += 1;
+    },
+    headingLevel: 3,
+  });
+  await view.waitFor(() => pendingGets.length === 1);
+  pendingGets.shift().resolve({
+    response: { ok: true, status: 200 },
+    data: factList([1, 2, 3]),
+  });
+  await view.waitFor(() => view.text().includes("Xác nhận tất cả"));
+
+  const confirmAllBtn = view.find(
+    (n) => n.type === "button" && n.text().includes("Xác nhận tất cả"),
+  );
+  assert.ok(confirmAllBtn);
+  confirmAllBtn.props.onClick();
+  await view.waitFor(() => pendingPosts.length === 1);
+  assert.equal(pendingPosts[0].item, 1);
+  assert.equal(pendingPosts[0].signal, undefined);
+
+  // Unmount mid-loop: confirmAll keeps posting items 2 & 3, notifies onChanged once, and issues no extra GET.
+  view.unmount();
+  pendingPosts[0].resolve({ response: { ok: true, status: 200 }, data: {} });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pendingPosts.length, 2);
+  assert.equal(pendingPosts[1].item, 2);
+  assert.equal(pendingPosts[1].signal, undefined);
+
+  pendingPosts[1].resolve({ response: { ok: true, status: 200 }, data: {} });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(pendingPosts.length, 3);
+  assert.equal(pendingPosts[2].item, 3);
+  assert.equal(pendingPosts[2].signal, undefined);
+
+  pendingPosts[2].resolve({ response: { ok: true, status: 200 }, data: {} });
+  await new Promise((r) => setTimeout(r, 10));
+  const postedItems = pendingPosts.map((p) => p.item);
+  assert.deepEqual(postedItems, [1, 2, 3]);
+  assert.equal(changed, 1);
+  assert.equal(getCount, 1);
+
+  // Single-fact submit and FACT_REVISION_CONFLICT also notify onChanged even after unmount.
+  for (const outcome of [
+    { response: { ok: true, status: 200 }, data: {} },
+    {
+      response: { ok: false, status: 409 },
+      error: { code: "FACT_REVISION_CONFLICT", message: "Conflict" },
+    },
+  ]) {
+    const startPosts = pendingPosts.length;
+    const startGets = getCount;
+    const startChanged = changed;
+    const singleView = mount(PdfFacts, {
+      session,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-1",
+      canWrite: true,
+      goTo: () => {},
+      onChanged: () => {
+        changed += 1;
+      },
+      headingLevel: 3,
+    });
+    await singleView.waitFor(() => pendingGets.length === 1);
+    pendingGets.shift().resolve({
+      response: { ok: true, status: 200 },
+      data: factList([1]),
+    });
+    await singleView.waitFor(() =>
+      singleView.find(
+        (n) =>
+          n.type === "button" &&
+          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+      ),
+    );
+    singleView
+      .find(
+        (n) =>
+          n.type === "button" &&
+          String(n.props["aria-label"] ?? "").startsWith("Xác nhận:"),
+      )
+      .props.onClick();
+    await singleView.waitFor(() => pendingPosts.length === startPosts + 1);
+    assert.equal(pendingPosts[startPosts].signal, undefined);
+    singleView.unmount();
+    pendingPosts[startPosts].resolve(outcome);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(changed, startChanged + 1);
+    assert.equal(getCount, startGets + 1);
+  }
+});
+
+test("RubricAssistant prevents double-submit and aborts in-flight draft POST on unmount", async () => {
+  const postCalls = [];
+  const session = makeSessionDouble("Rubric", {
+    GET: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+    POST: (_path, options) =>
+      new Promise((resolve) => {
+        postCalls.push({
+          positionId: options?.params?.path?.position_id,
+          signal: options?.signal,
+          resolve,
+        });
+      }),
+  });
+
+  const jds = [
+    {
+      id: "jd-1",
+      version_number: 1,
+      status: "approved",
+      summary: "JD mẫu",
+      content: "Nội dung JD",
+      created_at: "2026-10-20T09:00:00Z",
+    },
+  ];
+
+  const view = mount(RubricAssistant, {
+    session,
+    companyId: "comp-1",
+    positionId: "pos-1",
+    jds,
+    sources: [],
+    defaultJdId: "jd-1",
+    disabled: false,
+    onApply: () => {},
+  });
+  await view.flush();
+
+  const textarea = view.find((n) => n.type === "textarea");
+  assert.ok(textarea);
+  textarea.props.onChange({
+    target: { value: "Ưu tiên kinh nghiệm PostgreSQL" },
+  });
+  await view.flush();
+
+  const sendBtn = view.find(
+    (n) => n.type === "button" && n.text().includes("Để AI soạn"),
+  );
+  assert.ok(sendBtn);
+  // Rapid double-click in same tick -> only ONE POST call.
+  sendBtn.props.onClick();
+  sendBtn.props.onClick();
+  await view.flush();
+  assert.equal(postCalls.length, 1);
+  assert.equal(postCalls[0].positionId, "pos-1");
+
+  // Callers mount RubricAssistant with key={position.id}, so switching positions unmounts & remounts.
+  view.unmount();
+  assert.equal(postCalls[0].signal.aborted, true);
+  postCalls[0].resolve({
+    response: { ok: true, status: 201 },
+    data: { draft_id: "draft-stale" },
+  });
+  const view2 = mount(RubricAssistant, {
+    session,
+    companyId: "comp-1",
+    positionId: "pos-2",
+    jds,
+    sources: [],
+    defaultJdId: "jd-1",
+    disabled: false,
+    onApply: () => {},
+  });
+  await view2.flush();
+  assert.equal(view2.text().includes("draft-stale"), false);
+  view2.unmount();
+});
+
+test("useAiProposal resets openingPdf, viewer, proposal, job, and notices across applicationId switch", async () => {
+  const pdfRequests = [];
+  const session = makeSessionDouble("AiSwitch", {
+    GET: (path, options) => {
+      if (path.includes("/applications/")) {
+        return new Promise((resolve) => {
+          pdfRequests.push({ signal: options?.signal, resolve });
+        });
+      }
+      return Promise.resolve({ response: { ok: true, status: 200 }, data: {} });
+    },
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+
+  const job1 = { id: "job-1", state: "completed", error_code: null };
+  const prop1 = {
+    id: "prop-1",
+    job_id: "job-1",
+    created_at: "2026-10-20T09:00:00Z",
+    source: {
+      state: "ready",
+      document_id: "doc-1",
+      version_number: 1,
+    },
+    criteria: [],
+    findings: [],
+    questions: [],
+  };
+
+  const repository = {
+    requestAi: async () => job1,
+    latestAi: async (applicationId) =>
+      applicationId === "app-1"
+        ? { job: job1, proposal: prop1, busy: null }
+        : { job: null, proposal: null, busy: null },
+    context: async (applicationId) =>
+      makeAssessmentContext({ application_id: applicationId }),
+  };
+
+  let latest;
+  function Harness({ appId, ctx }) {
+    latest = useAiProposal({
+      session,
+      repository,
+      applicationId: appId,
+      context: ctx,
+      editable: true,
+    });
+    return h("div", null, latest.proposal?.id ?? "none");
+  }
+
+  const ctx1 = makeAssessmentContext({
+    application_id: "app-1",
+    job: job1,
+    proposal: prop1,
+  });
+  const ctx2 = makeAssessmentContext({
+    application_id: "app-2",
+    job: null,
+    proposal: null,
+  });
+
+  const view = mount(Harness, { appId: "app-1", ctx: ctx1 });
+  await view.waitFor(() => latest.proposal?.id === "prop-1");
+
+  // Start opening a quote PDF (in flight) -> opening becomes true.
+  latest.quotes.open(1, "trích dẫn");
+  await view.waitFor(() => latest.quotes.opening === true);
+  assert.equal(pdfRequests.length, 1);
+
+  // Switch to app-2 mid-flight -> PDF request aborts, openingPdf resets to false (not stuck),
+  // and app-1's proposal/job/viewer/notices are all cleared.
+  view.rerender({ appId: "app-2", ctx: ctx2 });
+  await view.flush();
+  assert.equal(pdfRequests[0].signal.aborted, true);
+  assert.equal(latest.quotes.opening, false);
+  assert.equal(latest.quotes.viewer, null);
+  assert.equal(latest.proposal, null);
+  assert.equal(latest.job, null);
+
+  // Resolving aborted PDF lookup late must keep opening=false and viewer=null.
+  pdfRequests[0].resolve({ response: { ok: false, status: 500 }, data: null });
+  await view.flush();
+  assert.equal(latest.quotes.opening, false);
+  assert.equal(latest.quotes.viewer, null);
+  view.unmount();
+});
+
+test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target state on switch", async () => {
+  // 1. useAssessmentDraft clears context, draft, reason, and hints when session switches and load fails.
+  const sessionA = makeSessionDouble("DraftA", {
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: makeAssessmentContext({ rubric_name: "Rubric A" }),
+    }),
+    POST: async () => ({ response: { ok: true, status: 201 }, data: {} }),
+  });
+  const sessionB = makeSessionDouble("DraftB", {
+    GET: async () => ({
+      response: { ok: false, status: 503 },
+      error: { code: "UNAVAILABLE", message: "Mất kết nối B." },
+    }),
+    POST: async () => ({ response: { ok: true, status: 201 }, data: {} }),
+  });
+  let draftState;
+  function DraftHarness({ session }) {
+    draftState = useAssessmentDraft(session, "app-1", 0);
+    return h("div", null, draftState.context?.rubric_name ?? "empty");
+  }
+  const draftView = mount(DraftHarness, { session: sessionA });
+  await draftView.waitFor(() => draftState.context?.rubric_name === "Rubric A");
+  draftState.setReason("Lý do ở phiên A");
+  await draftView.flush();
+  assert.equal(draftState.reason, "Lý do ở phiên A");
+
+  draftView.rerender({ session: sessionB });
+  await draftView.waitFor(() => draftState.message === "Mất kết nối B.");
+  assert.equal(draftState.context, null);
+  assert.equal(draftState.reason, "");
+  assert.deepEqual(draftState.draft, {});
+  draftView.unmount();
+
+  // 2. PdfFacts clears doc-1 facts immediately when switching to doc-2 (even if doc-2 load fails).
+  const pdfSession = makeSessionDouble("PdfSwitch", {
+    GET: async (_path, options) => {
+      if (options?.params?.path?.document_id === "doc-1") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            extraction_id: "ext-1",
+            facts: [
+              {
+                item: 1,
+                assertion: {
+                  kind: "skill",
+                  alias: null,
+                  polarity: "asserted",
+                  quote: "Kỹ năng ở hồ sơ 1",
+                  locator: { page: 1 },
+                },
+                history: [],
+              },
+            ],
+          },
+        };
+      }
+      return {
+        response: { ok: false, status: 503 },
+        error: { code: "UNAVAILABLE", message: "Chưa tải được tài liệu 2." },
+      };
+    },
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+  const pdfView = mount(PdfFacts, {
+    session: pdfSession,
+    target: { candidate_id: "cand-1", revision: 1 },
+    documentId: "doc-1",
+    canWrite: true,
+    headingLevel: 3,
+  });
+  await pdfView.waitFor(() => pdfView.text().includes("Kỹ năng ở hồ sơ 1"));
+  pdfView.rerender({
+    session: pdfSession,
+    target: { candidate_id: "cand-1", revision: 1 },
+    documentId: "doc-2",
+    canWrite: true,
+    headingLevel: 3,
+  });
+  await pdfView.waitFor(() =>
+    pdfView.text().includes("Chưa tải được tài liệu 2."),
+  );
+  assert.equal(pdfView.text().includes("Kỹ năng ở hồ sơ 1"), false);
+  pdfView.unmount();
+
+  // 3. RubricAssistant clears turns, pickedJdId, and previous_draft_id when switching positionId.
+  const sentBodies = [];
+  const rubricSession = makeSessionDouble("RubricSwitch", {
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        draft_id: "draft-pos-1",
+        state: "completed",
+        queue_ahead: 0,
+        result: {
+          definition: {
+            criteria: [],
+            scale: { min: 1, max: 5 },
+            thresholds: [],
+          },
+          summary: "Bản nháp vị trí 1",
+        },
+      },
+    }),
+    POST: async (_path, options) => {
+      sentBodies.push({
+        positionId: options?.params?.path?.position_id,
+        body: options?.body,
+      });
+      return {
+        response: { ok: true, status: 201 },
+        data: { draft_id: `draft-${options?.params?.path?.position_id}` },
+      };
+    },
+  });
+  const jds1 = [
+    {
+      id: "jd-pos-1",
+      version_number: 1,
+      status: "approved",
+      summary: "JD 1",
+      content: "Nội dung JD 1",
+      created_at: "2026-10-20T09:00:00Z",
+    },
+  ];
+  const jds2 = [
+    {
+      id: "jd-pos-2",
+      version_number: 1,
+      status: "approved",
+      summary: "JD 2",
+      content: "Nội dung JD 2",
+      created_at: "2026-10-20T09:00:00Z",
+    },
+  ];
+  const rubricView = mount(RubricAssistant, {
+    session: rubricSession,
+    companyId: "comp-1",
+    positionId: "pos-1",
+    jds: jds1,
+    sources: [],
+    defaultJdId: "jd-pos-1",
+    disabled: false,
+    onApply: () => {},
+  });
+  await rubricView.flush();
+  rubricView
+    .find((n) => n.type === "textarea")
+    .props.onChange({ target: { value: "Yêu cầu vị trí 1" } });
+  await rubricView.flush();
+  rubricView
+    .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+    .props.onClick();
+  await rubricView.waitFor(() =>
+    rubricView.text().includes("Yêu cầu vị trí 1"),
+  );
+
+  // Callers mount RubricAssistant with key={position.id}, so switching positions unmounts & remounts.
+  rubricView.unmount();
+  const rubricView2 = mount(RubricAssistant, {
+    session: rubricSession,
+    companyId: "comp-1",
+    positionId: "pos-2",
+    jds: jds2,
+    sources: [],
+    defaultJdId: "jd-pos-2",
+    disabled: false,
+    onApply: () => {},
+  });
+  await rubricView2.flush();
+  assert.equal(rubricView2.text().includes("Yêu cầu vị trí 1"), false);
+  rubricView2
+    .find((n) => n.type === "textarea")
+    .props.onChange({ target: { value: "Yêu cầu vị trí 2" } });
+  await rubricView2.flush();
+  rubricView2
+    .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+    .props.onClick();
+  await rubricView2.waitFor(() => sentBodies.length === 2);
+  assert.equal(sentBodies[1].positionId, "pos-2");
+  assert.equal(sentBodies[1].body.jd_id, "jd-pos-2");
+  assert.equal(sentBodies[1].body.previous_draft_id, null);
+  rubricView2.unmount();
+});
+
+test("ScreeningBoardPage clears source-A immediately when switching from rescore-A to rescore-B while source-B is pending or blocked", async () => {
+  const makeBoard = (id, source, items) => ({
+    run: {
+      id,
+      title: `Lượt ${id}`,
+      position_id: "pos-1",
+      position_title: "Kỹ sư Backend",
+      company_id: "comp-1",
+      rubric_version: source ? 2 : 1,
+      created_at: "2026-10-20T09:00:00Z",
+      source,
+    },
+    partial_rule: { min_weight_percent: 60, min_known: 2 },
+    ai_median_ms: null,
+    newer_rubric: null,
+    items,
+  });
+  const makeRow = (appId, candName, score) => ({
+    application_id: appId,
+    candidate_id: `cand-${appId}`,
+    candidate_name: candName,
+    stage: "received",
+    integrity: { count: 0, codes: [] },
+    rubric_version: 2,
+    rubric_matches_run: true,
+    document: {
+      document_id: `doc-${appId}`,
+      upload: "ready",
+      extraction: "complete",
+    },
+    confirmed: null,
+    confirmed_elsewhere: null,
+    ai_job: {
+      id: `job-${appId}`,
+      state: "completed",
+      created_at: "2026-10-20T09:00:00Z",
+      started_at: "2026-10-20T09:00:00Z",
+      finished_at: "2026-10-20T09:01:00Z",
+      step: null,
+      step_started_at: null,
+      error_code: null,
+      error_message: null,
+    },
+    pinned_job: null,
+    ai_proposal: {
+      id: `prop-${appId}`,
+      created_at: "2026-10-20T09:01:00Z",
+      state: "ready",
+      mandatory_state: "met",
+    },
+    ai_estimate: {
+      total: score,
+      mandatory_state: "met",
+      recommendation: "shortlist",
+    },
+    ai_partial_estimate: null,
+    ai_coverage: null,
+  });
+
+  const sourceBDeferred = [];
+  let session;
+  session = makeSessionDouble("RescoreSwitch", {
+    GET: (path, options) => {
+      if (path === "/staff/v1/access") {
+        return Promise.resolve({
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        });
+      }
+      if (path === "/staff/v1/screening-runs/{run_id}/board") {
+        const runId = options?.params?.path?.run_id;
+        if (runId === "rescore-A") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard(
+              "rescore-A",
+              { id: "source-A", title: "Lượt gốc A", rubric_version: 1 },
+              [
+                makeRow("app-1", "Nguyễn Văn A", 90),
+                makeRow("app-2", "Trần Thị B", 60),
+              ],
+            ),
+          });
+        }
+        if (runId === "source-A") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard("source-A", null, [
+              makeRow("app-2", "Trần Thị B", 95),
+              makeRow("app-1", "Nguyễn Văn A", 50),
+            ]),
+          });
+        }
+        if (runId === "rescore-B") {
+          return Promise.resolve({
+            response: { ok: true, status: 200 },
+            data: makeBoard(
+              "rescore-B",
+              { id: "source-B", title: "Lượt gốc B", rubric_version: 1 },
+              [
+                makeRow("app-1", "Nguyễn Văn A", 90),
+                makeRow("app-2", "Trần Thị B", 60),
+              ],
+            ),
+          });
+        }
+        if (runId === "source-B") {
+          return new Promise((resolve) => {
+            sourceBDeferred.push({
+              resolve: () =>
+                resolve({
+                  response: { ok: true, status: 200 },
+                  data: makeBoard("source-B", null, [
+                    makeRow("app-1", "Nguyễn Văn A", 92),
+                    makeRow("app-2", "Trần Thị B", 55),
+                  ]),
+                }),
+            });
+          });
+        }
+      }
+      return Promise.resolve({ response: { ok: true, status: 200 }, data: {} });
+    },
+    POST: async () => ({ response: { ok: true, status: 200 }, data: {} }),
+  });
+
+  const hadDocument = "document" in globalThis;
+  const prevDocument = globalThis.document;
+  if (!globalThis.document) {
+    globalThis.document = {
+      addEventListener() {},
+      removeEventListener() {},
+      hidden: false,
+    };
+  }
+  const view = mount(ScreeningBoardPage, {
+    session,
+    runId: "rescore-A",
+    blocked: false,
+    pollMs: 5000,
+    aiQueueOrder: "fifo",
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Lượt rescore-A") &&
+        view.text().includes("Lên 1 bậc"),
+    );
+
+    // Switch to rescore-B while source-B is still loading -> must NOT compare against source-A!
+    view.rerender({
+      session,
+      runId: "rescore-B",
+      blocked: false,
+      pollMs: 5000,
+      aiQueueOrder: "fifo",
+    });
+    await view.waitFor(
+      () =>
+        view.text().includes("Lượt rescore-B") && sourceBDeferred.length === 1,
+    );
+    assert.equal(view.text().includes("Lên 1 bậc"), false);
+    assert.equal(view.text().includes("Xuống 1 bậc"), false);
+
+    // Once source-B resolves (same rank order as rescore-B), "Giữ nguyên" appears instead.
+    sourceBDeferred.shift().resolve();
+    await view.waitFor(() => view.text().includes("Giữ nguyên"));
+    assert.equal(view.text().includes("Lên 1 bậc"), false);
+  } finally {
+    view.unmount();
+    if (!hadDocument) delete globalThis.document;
+    else globalThis.document = prevDocument;
+  }
+});

@@ -28,9 +28,9 @@ import {
   evidencePrivatePath,
 } from "../../scripts/evidence.mjs";
 
-/** The text a date and time field holds: the browser drops seconds that are zero. */
+/** The text a date and time field holds: minutes without seconds (`step` 60). */
 function fieldDateTime(instant: string): string {
-  return localDateTimeOf(instant).replace(/(:\d{2}):00$/u, "$1");
+  return localDateTimeOf(instant);
 }
 
 // This is an explicit synthetic fixture configuration, not a fabricated API reply.
@@ -218,13 +218,13 @@ async function edit(page: Page, email: string) {
     .fill("SYNTHETIC staff source correction");
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();
@@ -236,7 +236,18 @@ async function edit(page: Page, email: string) {
     .check();
 }
 
+async function openPolicies(page: Page) {
+  const toggle = page.getByRole("button", {
+    name: "Xem hoặc đổi chính sách",
+    exact: true,
+  });
+  if (await toggle.isVisible()) {
+    await toggle.click();
+  }
+}
+
 async function loadAllPolicies(page: Page) {
+  await openPolicies(page);
   const more = page.getByRole("button", {
     name: "Chính sách tiếp",
     exact: true,
@@ -305,12 +316,12 @@ async function pickPoliciesAndSourceKind(page: Page, container: Locator) {
     await pickComboOption(
       page,
       container.getByRole("combobox", { name: label, exact: true }),
-      `${policy.version} · ${policy.description}`,
+      `${policy.description} · ${policy.version}`,
     );
   }
   await pickComboOption(
     page,
-    container.getByRole("combobox", { name: "Loại nguồn", exact: true }),
+    container.getByRole("combobox", { name: "CV này từ đâu có?", exact: true }),
     sourceLabels[fixture.create.source_kind],
   );
 }
@@ -331,7 +342,7 @@ async function assertCandidateDialogLayout(page: Page) {
     if (!policy) throw new Error("ACTUAL_SELECTED_LAYOUT_POLICY_REQUIRED");
     const select = dialog.getByRole("combobox", { name: label, exact: true });
     await expect(select).toHaveText(
-      `${policy.version} · ${policy.description}`,
+      `${policy.description} · ${policy.version}`,
     );
     const describedBy = await select.getAttribute("aria-describedby");
     const hintId = describedBy
@@ -579,13 +590,13 @@ test("real create form keeps source and consent explicit, then supports search a
     .click();
   await expect(
     page.getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     }),
   ).not.toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     }),
   ).not.toBeChecked();
@@ -596,20 +607,20 @@ test("real create form keeps source and consent explicit, then supports search a
   await dialog.getByLabel("Email", { exact: true }).fill(email);
   await pickPoliciesAndSourceKind(page, dialog);
   await page
-    .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
+    .getByLabel("Ghi rõ thêm về nguồn", { exact: true })
     .fill("SYNTHETIC explicit source assertion, not external verification");
   await page
-    .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
+    .getByLabel("Được dùng hồ sơ đến", { exact: true })
     .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();
@@ -621,7 +632,7 @@ test("real create form keeps source and consent explicit, then supports search a
   await page.getByRole("button", { name: "Lưu ứng viên", exact: true }).click();
   expect((await created).status()).toBe(201);
   await expect(
-    page.getByText("Đã tạo ứng viên.", { exact: true }),
+    page.getByText("Đã thêm ứng viên. Tiếp theo: tải CV lên.", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("article")).toContainText(name);
   const id = await page.evaluate(() =>
@@ -678,7 +689,7 @@ for (const [width, height] of [
       .getByRole("button", { name: "Lưu ứng viên", exact: true })
       .click();
     await expect(
-      page.getByText("Đã lưu hiệu chỉnh ứng viên.", { exact: true }),
+      page.getByText("Đã lưu thay đổi.", { exact: true }),
     ).toBeVisible();
     expect((await read(first.id)).email).toBe(changed);
     await persisted(first.id, first.revision + 1, changed);
@@ -689,9 +700,12 @@ for (const [width, height] of [
       .getByRole("button", { name: "Gỡ khỏi danh sách", exact: true })
       .click();
     await page
-      .getByLabel("Lý do thao tác", { exact: true })
+      .getByLabel("Lý do (không bắt buộc)", { exact: true })
       .fill("SYNTHETIC operational removal");
-    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Gỡ khỏi danh sách", exact: true })
+      .click();
     await expect(page.getByRole("article")).toContainText(
       "Đã gỡ khỏi danh sách",
     );
@@ -699,9 +713,12 @@ for (const [width, height] of [
       .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
       .click();
     await page
-      .getByLabel("Lý do thao tác", { exact: true })
+      .getByLabel("Lý do (không bắt buộc)", { exact: true })
       .fill("SYNTHETIC eligible restore");
-    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Đưa lại vào danh sách", exact: true })
+      .click();
     await expect(page.getByRole("article")).toContainText("Trong danh sách");
     expect((await read(second.id)).email).toBe(email);
     await persisted(second.id, second.revision, email);
@@ -759,20 +776,20 @@ test("actual committed response loss preserves exact key/body across area dispos
       location.hash = "candidates";
     });
     await expect(
-      page.getByText("Còn thao tác chưa xác nhận kết quả", { exact: true }),
+      page.getByText("Chưa biết đã lưu được chưa", { exact: true }),
     ).toBeVisible();
     release?.();
     await page
-      .getByRole("button", { name: /Chờ kết quả thao tác|Thử lại thao tác/ })
+      .getByRole("button", { name: /Đang chờ kết quả…|Kiểm tra lại/ })
       .click();
     await expect(
-      page.getByRole("button", { name: "Thử lại thao tác", exact: true }),
+      page.getByRole("button", { name: "Kiểm tra lại", exact: true }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "Thử lại thao tác", exact: true })
+      .getByRole("button", { name: "Kiểm tra lại", exact: true })
       .click();
     await expect(
-      page.getByText("Còn thao tác chưa xác nhận kết quả", { exact: true }),
+      page.getByText("Chưa biết đã lưu được chưa", { exact: true }),
     ).toHaveCount(0);
     expect(keys).toHaveLength(2);
     expect(keys[0]).not.toBe("");
@@ -833,7 +850,7 @@ test("old actual correction response after navigation cannot revive previous per
     );
     await expect(page.getByRole("article")).not.toContainText(changed);
     await expect(
-      page.getByText("Đã lưu hiệu chỉnh ứng viên.", { exact: true }),
+      page.getByText("Đã lưu thay đổi.", { exact: true }),
     ).toHaveCount(0);
     await persisted(first.id, first.revision + 1, changed);
   } finally {
@@ -941,9 +958,7 @@ test("actual stale revision refuses the old editor without replacing its correct
   await expect(page.getByRole("dialog")).toContainText("Hồ sơ đã thay đổi");
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(refused);
   await persisted(person.id, person.revision + 1, accepted);
-  await page
-    .getByRole("button", { name: "Đọc phiên bản hiện tại", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Tải lại", exact: true }).click();
   await expect(page.getByRole("article")).toContainText(accepted);
 });
 
@@ -1015,20 +1030,20 @@ test("account disabled while a real edit is held refuses final write and clears 
 async function explicitCreateAuthority(page: Page) {
   await pickPoliciesAndSourceKind(page, page.getByRole("dialog"));
   await page
-    .getByLabel("Nội dung ghi nhận nguồn", { exact: true })
+    .getByLabel("Ghi rõ thêm về nguồn", { exact: true })
     .fill(fixture.create.source_description);
   await page
-    .getByLabel("Đồng ý có hiệu lực đến", { exact: true })
+    .getByLabel("Được dùng hồ sơ đến", { exact: true })
     .fill(fieldDateTime(fixture.create.consent_expires_at));
   await page
     .getByRole("checkbox", {
-      name: "Tôi ghi nhận sự đồng ý rõ ràng cho hoạt động tuyển dụng và phiên bản chính sách đã chọn.",
+      name: "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
       exact: true,
     })
     .check();
   await page
     .getByRole("checkbox", {
-      name: "Tôi xác nhận đây là dữ liệu tổng hợp dùng cho phát triển và kiểm tra.",
+      name: "Đây là dữ liệu giả để thử phần mềm, không phải người thật.",
       exact: true,
     })
     .check();
@@ -1167,7 +1182,9 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       phone: displayedPhone,
     });
     await expect(
-      page.getByText("Đã tạo ứng viên.", { exact: true }),
+      page.getByText("Đã thêm ứng viên. Tiếp theo: tải CV lên.", {
+        exact: true,
+      }),
     ).toBeVisible();
     const id = await page.evaluate(() =>
       decodeURIComponent(location.hash.slice("#candidates/".length)),

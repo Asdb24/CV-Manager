@@ -119,7 +119,7 @@ export function candidateAdapter(
           },
         }),
       ),
-    list: async (query, archived, after, signal) => {
+    list: async (query, archived, after, signal, limit) => {
       const read = () =>
         execute((wire) =>
           wire.GET("/staff/v1/candidates", {
@@ -129,6 +129,7 @@ export function candidateAdapter(
                 ...(query ? { q: query } : {}),
                 include_archived: archived,
                 ...(after === null ? {} : { after }),
+                ...(limit === undefined ? {} : { limit }),
               },
             },
           }),

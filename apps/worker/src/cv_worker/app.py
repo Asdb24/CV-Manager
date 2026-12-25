@@ -25,6 +25,8 @@ def create_app(settings: Settings) -> FastAPI:
             yield
         finally:
             await worker.stop()
+            if database is not None:
+                database.close()
 
     app = FastAPI(title="Owned document worker", version="0.1.1", lifespan=lifespan)
 

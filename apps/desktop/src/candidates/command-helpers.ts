@@ -1,6 +1,6 @@
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { midSentence, normalizeParagraph, paragraphLength } from "../format";
+import { normalizeParagraph, paragraphLength } from "../format";
 import { describeRestore } from "../restore-summary";
 import {
   hasRestoreSummary,
@@ -12,8 +12,10 @@ import {
   type CandidateRequestError,
 } from "./client";
 import type { CandidateCommand } from "./commands";
-import { actionLabels } from "./detail";
 import { candidateBody, missingChoices, type CandidateDraft } from "./form";
+
+/** Recorded when staff archive or restore a candidate without typing a reason. */
+const DEFAULT_LIFECYCLE_REASON = "Nhân viên không ghi lý do.";
 
 export type CandidateEditor = {
   kind: CandidateCommand["kind"];
@@ -137,15 +139,17 @@ export function buildCandidateCommand({
   };
 
   if (editor.kind === "create" || editor.kind === "edit") {
-    const missing = missingChoices(draft);
-    if (missing.length) {
+    const missing = missingChoices(draft, syntheticAttestation);
+    const [firstMissing, ...otherMissing] = missing;
+    if (firstMissing) {
       return {
         ok: false,
         failure: {
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Chọn đủ chính sách và ngày hết hạn đồng ý ở các ô báo lỗi rồi lưu lại.",
-          field: null,
+          message: otherMissing.length
+            ? "Chưa lưu được. Kiểm tra lại các ô báo lỗi rồi lưu lại."
+            : firstMissing.message,
+          field: otherMissing.length ? null : firstMissing.field,
           action: null,
           errors: missing,
         },
@@ -165,24 +169,11 @@ export function buildCandidateCommand({
       };
     }
     const body = candidateBody(draft, syntheticAttestation);
-    if (!body) {
-      return {
-        ok: false,
-        failure: {
-          code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message: syntheticAttestation
-            ? "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu."
-            : "Chọn loại nguồn và xác nhận đồng ý trước khi lưu.",
-          field: null,
-          action: null,
-          errors: [],
-        },
-      };
-    }
+    if (!body) return { ok: false, failure: null };
     const refused = refuseParagraphs([
       {
         field: "source_description",
-        label: "Nội dung ghi nhận nguồn",
+        label: "Ghi rõ thêm về nguồn",
         text: draft.source_description,
         limit: constraints.source_characters,
       },
@@ -221,15 +212,21 @@ export function buildCandidateCommand({
   }
 
   if (!editor.base) return { ok: false, failure: null };
-  const refused = refuseParagraphs([
-    {
-      field: "reason",
-      label: "Lý do thao tác",
-      text: reason,
-      limit: constraints.reason_characters,
-    },
-  ]);
-  if (refused) return { ok: false, failure: refused };
+  const normalizedReason = normalizeParagraph(reason);
+  if (
+    editor.kind === "withdraw" ||
+    paragraphLength(reason) > constraints.reason_characters
+  ) {
+    const refused = refuseParagraphs([
+      {
+        field: "reason",
+        label: "Lý do thao tác",
+        text: reason,
+        limit: constraints.reason_characters,
+      },
+    ]);
+    if (refused) return { ok: false, failure: refused };
+  }
   return {
     ok: true,
     operation: {
@@ -238,7 +235,10 @@ export function buildCandidateCommand({
       id: editor.base.id,
       body: {
         expected_revision: editor.base.revision,
-        reason: normalizeParagraph(reason),
+        reason:
+          editor.kind === "withdraw"
+            ? normalizedReason
+            : normalizedReason || DEFAULT_LIFECYCLE_REASON,
       },
     },
   };
@@ -248,15 +248,15 @@ export function describeCandidateSuccess(
   kind: CandidateCommand["kind"],
   result: CandidateMutationResult,
 ): string {
-  if (kind === "restore" && hasRestoreSummary(result)) {
-    return describeRestore(
-      result.restore,
-      result.candidate.archived_at !== null,
-    );
+  if (kind === "restore") {
+    return hasRestoreSummary(result)
+      ? describeRestore(result.restore, result.candidate.archived_at !== null)
+      : "Đã đưa lại vào danh sách.";
   }
-  if (kind === "create") return "Đã tạo ứng viên.";
-  if (kind === "edit") return "Đã lưu hiệu chỉnh ứng viên.";
-  return `Đã ghi nhận: ${midSentence(actionLabels[kind])}.`;
+  if (kind === "create") return "Đã thêm ứng viên. Tiếp theo: tải CV lên.";
+  if (kind === "edit") return "Đã lưu thay đổi.";
+  if (kind === "archive") return "Đã gỡ khỏi danh sách.";
+  return "Đã rút lại đồng ý.";
 }
 
 export function isRetryableCandidateError(

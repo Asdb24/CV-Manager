@@ -222,8 +222,8 @@ export function PositionConflictNotice({
     <UiStateNotice kind="conflict" className="my-0" title="Dữ liệu đã thay đổi">
       <p className="m-0 text-sm text-muted-foreground">
         {restoreConflict
-          ? "Vị trí đã thay đổi. Đọc bản mới và kiểm tra trạng thái trước khi xác nhận khôi phục."
-          : "Nội dung đang sửa được giữ lại. Chọn “Đọc bản mới”, đối chiếu thay đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn."}
+          ? "Vị trí đã thay đổi. Tải lại và kiểm tra trạng thái trước khi xác nhận khôi phục."
+          : "Nội dung đang sửa được giữ lại. Chọn “Tải lại”, đối chiếu thay đổi rồi chọn “Áp dụng lại” nếu muốn lưu bản sửa của bạn."}
       </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <Button
@@ -232,7 +232,7 @@ export function PositionConflictNotice({
           disabled={busy}
           onClick={onRefresh}
         >
-          Đọc bản mới
+          Tải lại
         </Button>
         <Button
           type="button"

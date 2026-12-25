@@ -134,7 +134,7 @@ const TEST_CONFIG = {
   request_timeout_ms: 1000,
   company_ui: { session_recheck_ms: 60_000 },
   document_upload: { progress_interval_ms: 1000 },
-  batch_screening: { max_files: 20, progress_interval_ms: 1000 },
+  batch_screening: { progress_interval_ms: 1000 },
 };
 
 // Required by screening/entry.tsx when positions/workspace.tsx is imported.
@@ -152,6 +152,10 @@ const { CandidateWorkspaceBanners } =
   await import("../apps/desktop/src/candidates/status-banners.tsx");
 const { CandidateForm, candidateBody, candidateDraft } =
   await import("../apps/desktop/src/candidates/form.tsx");
+const { batchCandidateConsent } =
+  await import("../apps/desktop/src/candidates/draft.ts");
+const { CandidateDialog } =
+  await import("../apps/desktop/src/candidates/dialog.tsx");
 const { buildCandidateCommand } =
   await import("../apps/desktop/src/candidates/command-helpers.ts");
 const { CandidateDuplicateReview } =
@@ -405,7 +409,8 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   assert.ok(bannersHtml.includes("Chưa xác nhận được quyền hiện tại"));
   assert.ok(bannersHtml.includes("Nhờ quản trị viên kiểm tra cấu hình"));
   assert.ok(bannersHtml.includes("Đã tạo ứng viên."));
-  assert.ok(bannersHtml.includes("Còn thao tác chưa xác nhận kết quả"));
+  assert.ok(bannersHtml.includes("Chưa biết đã lưu được chưa"));
+  assert.ok(bannersHtml.includes("Kiểm tra lại"));
   assert.ok(bannersHtml.includes('role="alert"'));
   assert.ok(bannersHtml.includes('role="status"'));
 
@@ -455,7 +460,66 @@ test("Candidate screens render data-cv-screen, staffLabel, focusable headings, a
   );
   assert.ok(listHtml.includes("Trần Quốc Bảo (giả định)"));
   assert.ok(listHtml.includes("Không hiển thị"));
+  assert.equal((listHtml.match(/role="checkbox"/gu) ?? []).length, 1);
+  assert.equal(listHtml.includes('aria-label="Xóa '), false);
   assertNoVietnameseInFontMono(listHtml, "CandidateListView");
+
+  const candDeleteHtml = render(
+    h(CandidateListView, {
+      search: "",
+      onSearchChange: noop,
+      query: { text: "", archived: false, after: null },
+      onQueryChange: noop,
+      metadata,
+      loading: false,
+      page: {
+        items: [
+          sampleCandidate(),
+          sampleCandidate({
+            id: "6214ce28-8aba-4813-86ba-5eb175340d48",
+            display_name: null,
+            email: null,
+            phone: null,
+            consent_status: "expired",
+            eligibility: {
+              ...sampleCandidate().eligibility,
+              can_request_erasure: false,
+            },
+          }),
+        ],
+        next_after: null,
+      },
+      selectedId: null,
+      syntheticAttestation: false,
+      onSelect: noop,
+      onDelete: noop,
+      selecting: {
+        list: {
+          selection: new Map(),
+          toggle: noop,
+          clear: noop,
+          remove: noop,
+          targets: () => [],
+          all: { kind: "idle" },
+          countAll: noop,
+          selectAll: noop,
+        },
+        disabled: false,
+        onDelete: noop,
+      },
+    }),
+  );
+  assert.ok(
+    candDeleteHtml.includes('aria-label="Xóa Trần Quốc Bảo (giả định)"'),
+  );
+  assert.equal((candDeleteHtml.match(/aria-label="Xóa /gu) ?? []).length, 1);
+  // 1 filter checkbox + 1 header checkbox + 2 row checkboxes.
+  assert.equal((candDeleteHtml.match(/role="checkbox"/gu) ?? []).length, 4);
+  assert.ok(candDeleteHtml.includes('aria-label="Chọn cả trang"'));
+  assert.ok(
+    candDeleteHtml.includes('aria-label="Chọn Trần Quốc Bảo (giả định)"'),
+  );
+  assert.ok(candDeleteHtml.includes('aria-label="Chọn Hồ sơ #6214CE28"'));
 
   const detailHtml = render(
     h(CandidateDetail, {
@@ -573,24 +637,22 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
   assert.match(ERASE_WARNING, /CSV đã xuất/u);
   assert.match(DUE_INTRO, /không hiện tên/u);
 
-  const { session } = makeSession({ role: "admin" });
   const dueId = "6214ce28-8aba-4813-86ba-5eb175340d48";
   const triggerHtml = render(
     h(EraseCandidate, {
-      session,
       candidateId: dueId,
+      expectedRevision: 3,
       disabled: false,
-      onErased: noop,
+      onDelete: noop,
     }),
   );
   assert.ok(triggerHtml.includes("Xóa vĩnh viễn dữ liệu"));
 
   const dueBase = {
-    session,
     disabled: false,
     onRetry: noop,
     onOpen: noop,
-    onErased: noop,
+    onDelete: noop,
   };
   const loadingHtml = render(
     h(ErasureDueView, { ...dueBase, state: { kind: "loading" } }),
@@ -623,6 +685,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
           items: [
             {
               candidate_id: dueId,
+              revision: 2,
               consent_status: "expired",
               consent_ended_at: "2026-12-01T00:00:00+07:00",
               applications: 1,
@@ -632,6 +695,7 @@ test("EraseCandidate and ErasureDueView preserve erasure wording, confirmation, 
             },
             {
               candidate_id: closedDueId,
+              revision: 1,
               consent_status: "expired",
               consent_ended_at: "2026-12-01T00:00:00+07:00",
               applications: 0,
@@ -762,24 +826,71 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
   assert.ok(listDataHtml.includes("Công ty Mẫu Phương Đông"));
   assert.ok(listDataHtml.includes("Chưa có email"));
   assert.ok(listDataHtml.includes("Chưa có điện thoại"));
+  assert.equal((listDataHtml.match(/role="checkbox"/gu) ?? []).length, 1);
   assertNoVietnameseInFontMono(listDataHtml, "CompanyListView");
+
+  const listSelectingHtml = render(
+    h(CompanyListView, {
+      search: "",
+      onSearchChange: noop,
+      query: { q: "", archived: false, after: null, serial: 0 },
+      onSearchSubmit: noop,
+      onToggleArchived: noop,
+      onPageChange: noop,
+      page: {
+        items: [
+          sampleCompany(),
+          sampleCompany({
+            id: "comp-2",
+            name: "Công ty Chưa Có Liên Hệ",
+            contact_email: null,
+            contact_phone: null,
+          }),
+        ],
+        next_after: null,
+        constraints: COMPANY_CONSTRAINTS,
+      },
+      owners: OWNERS,
+      canWrite: true,
+      onSelect: noop,
+      selecting: {
+        list: {
+          selection: new Map(),
+          toggle: noop,
+          clear: noop,
+          remove: noop,
+          targets: () => [],
+          all: { kind: "idle" },
+          countAll: noop,
+          selectAll: noop,
+        },
+        disabled: false,
+        onDelete: noop,
+      },
+    }),
+  );
+  assert.equal((listSelectingHtml.match(/role="checkbox"/gu) ?? []).length, 4);
+  assert.ok(listSelectingHtml.includes('aria-label="Chọn cả trang"'));
+  assert.ok(
+    listSelectingHtml.includes('aria-label="Chọn Công ty Mẫu Phương Đông"'),
+  );
+  assert.ok(
+    listSelectingHtml.includes('aria-label="Chọn Công ty Chưa Có Liên Hệ"'),
+  );
 
   const btnProps = () => ({ disabled: false, "aria-describedby": undefined });
   const detailHtml = render(
     h(CompanyDetailCard, {
       company: sampleCompany({ contact_email: null, contact_phone: null }),
       owners: OWNERS,
-      canWrite: true,
+      canWrite: false,
       actionProps: btnProps,
       onOpen: noop,
     }),
   );
   assert.ok(detailHtml.includes("Xem vị trí tuyển dụng"));
-  assert.match(
-    detailHtml,
-    /<button\b[^>]*data-variant="outline"[^>]*>Sửa công ty<\/button>/u,
-  );
-  assert.equal(detailHtml.includes("Xóa vĩnh viễn"), false);
+  assert.equal(detailHtml.includes("Sửa công ty"), false);
+  assert.equal(detailHtml.includes("Xóa vĩnh viễn công ty"), false);
   assertNoVietnameseInFontMono(detailHtml, "CompanyDetailCard");
 
   const adminActiveDetailHtml = render(
@@ -792,7 +903,11 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
       onDelete: noop,
     }),
   );
-  assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn"));
+  assert.match(
+    adminActiveDetailHtml,
+    /<button\b[^>]*data-variant="outline"[^>]*>Sửa công ty<\/button>/u,
+  );
+  assert.ok(adminActiveDetailHtml.includes("Xóa vĩnh viễn công ty"));
   assertNoVietnameseInFontMono(
     adminActiveDetailHtml,
     "CompanyDetailCard admin active",
@@ -809,7 +924,7 @@ test("Company screens render data-cv-screen, staffLabel, and all states", () => 
     }),
   );
   assert.ok(adminArchivedDetailHtml.includes("Khôi phục công ty"));
-  assert.ok(adminArchivedDetailHtml.includes("Xóa vĩnh viễn"));
+  assert.ok(adminArchivedDetailHtml.includes("Xóa vĩnh viễn công ty"));
   assertNoVietnameseInFontMono(
     adminArchivedDetailHtml,
     "CompanyDetailCard admin archived",
@@ -897,7 +1012,6 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
       },
       page: 1,
       setPage: noop,
-      onPreview: noop,
       quote: { text: "5 năm Python", seq: 1 },
       clearQuote: noop,
     }),
@@ -923,6 +1037,7 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
   const baseState = {
     list: null,
     missing: false,
+    reading: false,
     message: "",
     busy: false,
     draft: null,
@@ -943,7 +1058,8 @@ test("Document screens preserve data-cv-screen, ARIA, and non-monospace Vietname
       goTo: noop,
     }),
   );
-  assert.ok(missingHtml.includes("Trích xuất dữ kiện"));
+  assert.ok(missingHtml.includes("CV này chưa được đọc."));
+  assert.ok(missingHtml.includes("Đọc CV"));
   assert.ok(missingHtml.includes('role="alert"'));
 
   const factsHtml = render(
@@ -1324,7 +1440,10 @@ function makeWorkspaceFixture({
   permissions = ["candidate.read", "candidate.write"],
   accessStatus = 200,
   onCreate = null,
+  onWithdraw = null,
   onGet = null,
+  onList = null,
+  onDue = null,
   applications = null,
   assessmentContexts = null,
   duplicatesByCandidate = null,
@@ -1419,6 +1538,7 @@ function makeWorkspaceFixture({
         };
       }
       if (apiPath === "/staff/v1/erasure/due") {
+        if (onDue) return onDue();
         return {
           response: { ok: true, status: 200 },
           data: { files_pending: 0, items: [] },
@@ -1429,7 +1549,7 @@ function makeWorkspaceFixture({
     POST: async (apiPath, options) => {
       if (apiPath === "/staff/v1/candidates/{candidate_id}/erasure") {
         const candidateId = options?.params?.path?.candidate_id;
-        if (onErase) return onErase(candidateId);
+        if (onErase) return onErase(candidateId, options?.body);
       }
       return { response: { ok: false, status: 404 }, error: {} };
     },
@@ -1437,12 +1557,15 @@ function makeWorkspaceFixture({
 
   const client = {
     metadata: async () => metadata,
-    list: async () => ({
-      items: [...records.values()],
-      next_after: null,
-      limit: 25,
-      constraints: metadata.constraints,
-    }),
+    list: async () => {
+      onList?.();
+      return {
+        items: [...records.values()],
+        next_after: null,
+        limit: 25,
+        constraints: metadata.constraints,
+      };
+    },
     get: async (id) => {
       onGet?.(id);
       const found = records.get(id);
@@ -1468,8 +1591,9 @@ function makeWorkspaceFixture({
     restore: async () => {
       throw new Error("Unexpected restore");
     },
-    withdraw: async () => {
-      throw new Error("Unexpected withdraw");
+    withdraw: async (id, body, key, signal) => {
+      if (!onWithdraw) throw new Error("Unexpected withdraw");
+      return onWithdraw(id, body, key, signal);
     },
   };
 
@@ -1555,7 +1679,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
       const sourceInput = view.find(
         (n) =>
           n.type === "textarea" &&
-          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
       );
       assert.ok(sourceInput);
       sourceInput.props.onChange({ target: { value: "Ghi nhận thử nghiệm" } });
@@ -1589,7 +1713,7 @@ test("CandidateWorkspace keeps create dialog open on inactive consent refresh bu
         view.find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )?.props.value,
         "Ghi nhận thử nghiệm",
       );
@@ -1823,7 +1947,7 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
         .find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )
         .props.onChange({
           target: { value: "  Ứng viên gửi\r\n\n  qua cổng tuyển dụng  " },
@@ -1861,7 +1985,9 @@ test("CandidateWorkspace selects newly created candidate B and shows success ban
           view.text().includes("Ứng viên B (giả định)"),
       );
       assert.deepEqual(selectedHistory, ["cand-B"]);
-      assert.ok(view.text().includes("Đã tạo ứng viên."));
+      assert.ok(
+        view.text().includes("Đã thêm ứng viên. Tiếp theo: tải CV lên."),
+      );
       assert.equal(
         view.find((n) => n.props.role === "dialog"),
         null,
@@ -2074,7 +2200,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     const sourceArea = formView.find(
       (n) =>
         n.type === "textarea" &&
-        n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+        n.props["aria-label"] === "Ghi rõ thêm về nguồn",
     );
     const correctionArea = formView.find(
       (n) =>
@@ -2092,10 +2218,11 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     const correctionHint = formView.find(
       (n) => n.props.id === correctionArea.props["aria-describedby"],
     );
-    assert.ok(
+    assert.equal(
       sourceHint
         ?.text()
         .includes("Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."),
+      false,
     );
     assert.ok(sourceHint?.text().includes("3/10 ký tự."));
     assert.ok(correctionHint?.text().includes("3/10 ký tự."));
@@ -2113,7 +2240,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
       formView.find(
         (n) =>
           n.type === "textarea" &&
-          n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
       )?.props["aria-invalid"],
       true,
     );
@@ -2164,19 +2291,20 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     assert.ok(limit?.text().includes("3/10 ký tự."));
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       false,
     );
 
+    // Archive reason is optional: blank text keeps the submit button enabled.
     dialogView.rerender({ ...dialogBaseProps, reason: "   \n\t  " });
     await dialogView.flush();
     assert.ok(dialogView.text().includes("0/10 ký tự."));
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
-      true,
+      false,
     );
 
     // Raw text > 10 chars due to extra newlines/spaces, but normalized ("a b") is 3 <= 10.
@@ -2189,7 +2317,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     );
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       false,
     );
@@ -2204,7 +2332,7 @@ test("Candidate paragraph fields normalize whitespace on submit and count/valida
     );
     assert.equal(
       dialogView.find(
-        (n) => n.type === "button" && n.text().trim() === "Xác nhận",
+        (n) => n.type === "button" && n.text().trim() === "Gỡ khỏi danh sách",
       )?.props.disabled,
       true,
     );
@@ -2330,7 +2458,9 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
       applications: [app1],
       assessmentContexts,
       duplicatesByCandidate,
-      onErase: onErase ? (candidateId) => onErase(candidateId, records) : null,
+      onErase: onErase
+        ? (candidateId, body) => onErase(candidateId, body, records)
+        : null,
     });
 
     function GuardedCandidate() {
@@ -2566,12 +2696,14 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
   // 3. Erasing the opened candidate with a dirty assessment leaves cleanly without re-fetching it.
   {
     const getCalls = [];
+    const erasedPayloads = [];
     const { Wrapper, selectedHistory } = makeScenario({
       permissions: ["candidate.read", "candidate.write", "staff.manage"],
       onGet: (id) => {
         getCalls.push(id);
       },
-      onErase: (candidateId, records) => {
+      onErase: (candidateId, body, records) => {
+        erasedPayloads.push({ candidateId, body });
         records.delete(candidateId);
         return {
           response: { ok: true, status: 200 },
@@ -2606,7 +2738,7 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
       assert.ok(eraseForm);
       eraseForm.props.onSubmit({ preventDefault() {} });
       await view.waitFor(() =>
-        view.text().includes("Đã xóa vĩnh viễn dữ liệu của ứng viên"),
+        view.text().includes("Đã xóa vĩnh viễn 1 ứng viên."),
       );
 
       const cand1GetsBeforeClose = getCalls.filter(
@@ -2639,6 +2771,9 @@ test("CandidateWorkspace keeps detail and unsaved assessment dialog open on guar
         view.find((n) => n.props.role === "alert"),
         null,
       );
+      assert.deepEqual(erasedPayloads, [
+        { candidateId: "cand-1", body: { expected_revision: 3 } },
+      ]);
     } finally {
       restoreRect();
       view.unmount();
@@ -2816,7 +2951,7 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
         .find(
           (n) =>
             n.type === "textarea" &&
-            n.props["aria-label"] === "Nội dung ghi nhận nguồn",
+            n.props["aria-label"] === "Ghi rõ thêm về nguồn",
         )
         .props.onChange({ target: { value: "Ghi nhận thử pending" } });
       await view.flush();
@@ -2892,4 +3027,2962 @@ test("CandidateEditorDialog create/edit form disables Đóng and ignores close w
       view.unmount();
     }
   });
+});
+
+test("CandidateWorkspace allows withdrawing an expired candidate and keeps the withdraw dialog open across expired refresh", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  // 1. Expired record with eligibility.can_withdraw=true keeps Rút lại đồng ý clickable,
+  //    preserves typed reason across an expired focus refresh, and submits the withdrawal.
+  {
+    const expiredRecord = sampleCandidate({
+      id: "cand-exp",
+      revision: 2,
+      display_name: null,
+      email: null,
+      phone: null,
+      source_description: null,
+      consent_status: "expired",
+      eligibility: {
+        can_edit: false,
+        can_archive: false,
+        can_restore: false,
+        can_withdraw: true,
+        can_renew: true,
+        can_request_erasure: true,
+      },
+    });
+    const withdrawnRecord = sampleCandidate({
+      ...expiredRecord,
+      revision: 3,
+      consent_status: "withdrawn",
+      eligibility: {
+        ...expiredRecord.eligibility,
+        can_withdraw: false,
+        can_renew: false,
+      },
+    });
+    const records = new Map([["cand-exp", expiredRecord]]);
+    const withdrawCalls = [];
+    let getCount = 0;
+    const fixture = makeWorkspaceFixture({
+      records,
+      onGet: () => {
+        getCount += 1;
+      },
+      onWithdraw: async (id, body) => {
+        withdrawCalls.push({ id, body });
+        records.set(id, withdrawnRecord);
+        return { candidate: withdrawnRecord, replayed: false };
+      },
+    });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-exp",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã hết hạn") &&
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Rút lại đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      assert.equal(
+        view.find((n) => n.type === "button" && n.text().includes("Sửa hồ sơ"))
+          ?.props.disabled,
+        true,
+      );
+      const withdrawBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+      );
+      withdrawBtn.props.onClick();
+      await view.flush();
+
+      const reasonArea = view.find(
+        (n) =>
+          n.type === "textarea" && n.props["aria-label"] === "Lý do thao tác",
+      );
+      assert.ok(reasonArea);
+      reasonArea.props.onChange({
+        target: { value: "Ứng viên xác nhận rút đồng ý sau hết hạn" },
+      });
+      await view.flush();
+
+      // Background refresh observing the still-expired record must not drop the withdraw dialog.
+      const getsBeforeFocus = getCount;
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(() => getCount > getsBeforeFocus);
+      await view.flush();
+      assert.ok(
+        view.find((n) => n.props.role === "dialog"),
+        "Withdraw dialog must remain open while consent is expired and can_withdraw is true",
+      );
+      assert.equal(
+        view.find(
+          (n) =>
+            n.type === "textarea" && n.props["aria-label"] === "Lý do thao tác",
+        )?.props.value,
+        "Ứng viên xác nhận rút đồng ý sau hết hạn",
+      );
+
+      const form = view.find(
+        (n) =>
+          n.type === "form" &&
+          n.props["aria-label"] === "Thay đổi trạng thái ứng viên",
+      );
+      assert.ok(form);
+      form.props.onSubmit({ preventDefault() {} });
+
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã được rút lại") &&
+          view.find((n) => n.props.role === "dialog") === null,
+      );
+      assert.deepEqual(withdrawCalls, [
+        {
+          id: "cand-exp",
+          body: {
+            expected_revision: 2,
+            reason: "Ứng viên xác nhận rút đồng ý sau hết hạn",
+          },
+        },
+      ]);
+      assert.equal(
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+        )?.props.disabled,
+        true,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+
+  // 2. If another session withdraws meanwhile (can_withdraw flips to false), refresh closes the dialog.
+  {
+    const expiredRecord = sampleCandidate({
+      id: "cand-exp-2",
+      revision: 1,
+      display_name: null,
+      email: null,
+      phone: null,
+      source_description: null,
+      consent_status: "expired",
+      eligibility: {
+        can_edit: false,
+        can_archive: false,
+        can_restore: false,
+        can_withdraw: true,
+        can_renew: true,
+        can_request_erasure: true,
+      },
+    });
+    const records = new Map([["cand-exp-2", expiredRecord]]);
+    const fixture = makeWorkspaceFixture({ records });
+    function Wrapper() {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId: "cand-exp-2",
+          onSelect: noop,
+          blocked: false,
+        }),
+      );
+    }
+    const view = mount(Wrapper, {});
+    const restoreRect = patchBoundingClientRect();
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Rút lại đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Rút lại đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(view.find((n) => n.props.role === "dialog"));
+
+      records.set(
+        "cand-exp-2",
+        sampleCandidate({
+          ...expiredRecord,
+          revision: 2,
+          consent_status: "withdrawn",
+          eligibility: {
+            ...expiredRecord.eligibility,
+            can_withdraw: false,
+            can_renew: false,
+          },
+        }),
+      );
+      globalThis.window.dispatchEvent(new Event("focus"));
+      await view.waitFor(
+        () =>
+          view.text().includes("Đồng ý đã được rút lại") &&
+          view.find((n) => n.props.role === "dialog") === null,
+      );
+    } finally {
+      restoreRect();
+      view.unmount();
+    }
+  }
+});
+
+test("EraseCandidate sends the revision captured on open and reloads on CANDIDATE_REVISION_CONFLICT", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const conflictMessage =
+    "Hồ sơ này vừa được thay đổi. Tải lại rồi xem lại trước khi xóa.";
+  const expiredRecord = sampleCandidate({
+    id: "cand-stale",
+    revision: 3,
+    display_name: null,
+    email: null,
+    phone: null,
+    source_description: null,
+    consent_status: "expired",
+  });
+  const renewedRecord = sampleCandidate({
+    id: "cand-stale",
+    revision: 4,
+    display_name: "Nguyễn Văn Mới Gia Hạn (giả định)",
+    consent_status: "active",
+  });
+  const records = new Map([["cand-stale", expiredRecord]]);
+  const erasePayloads = [];
+  const selectedHistory = [];
+  let getCount = 0;
+  const fixture = makeWorkspaceFixture({
+    records,
+    permissions: ["candidate.read", "candidate.write", "staff.manage"],
+    onGet: () => {
+      getCount += 1;
+    },
+    onErase: (candidateId, body) => {
+      erasePayloads.push({ candidateId, body });
+      return {
+        response: { ok: false, status: 409 },
+        error: {
+          code: "CANDIDATE_REVISION_CONFLICT",
+          message: conflictMessage,
+        },
+      };
+    },
+  });
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId: "cand-stale",
+        onSelect: (nextId) => {
+          selectedHistory.push(nextId);
+        },
+        blocked: false,
+      }),
+    );
+  }
+  const view = mount(Wrapper, {});
+  const restoreRect = patchBoundingClientRect();
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+        ) !== null,
+    );
+    const eraseBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Xóa vĩnh viễn dữ liệu"),
+    );
+    eraseBtn.props.onClick({ currentTarget: eraseBtn });
+    await view.flush();
+
+    // Another session renews while the confirm dialog is open and a focus refresh updates detail.
+    records.set("cand-stale", renewedRecord);
+    const getsBeforeRefresh = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(() => getCount > getsBeforeRefresh);
+    await view.flush();
+
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    const findIn = (node, pred) => {
+      if (!node || typeof node !== "object") return null;
+      if (pred(node)) return node;
+      for (const child of node.children ?? []) {
+        const hit = findIn(child, pred);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const input = findIn(dialog, (n) => n.type === "input");
+    assert.ok(input);
+    input.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+
+    const form = findIn(
+      dialog,
+      (n) =>
+        n.type === "form" &&
+        n.props.className?.includes("candidate-erasure-form"),
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view.text().includes(conflictMessage) &&
+        findIn(
+          view.find((n) => n.props.role === "dialog"),
+          (n) => n.type === "button" && n.text().trim() === "Đóng",
+        ) !== null,
+    );
+    // Must send revision 3 (seen when opening the dialog), not 4 (refreshed behind it).
+    assert.deepEqual(erasePayloads, [
+      { candidateId: "cand-stale", body: { expected_revision: 3 } },
+    ]);
+    assert.deepEqual(selectedHistory, []);
+
+    const getsBeforeReload = getCount;
+    const closeBtn = findIn(
+      view.find((n) => n.props.role === "dialog"),
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(closeBtn);
+    closeBtn.props.onClick();
+    await view.waitFor(
+      () =>
+        getCount > getsBeforeReload &&
+        view.find((n) => n.props.role === "dialog") === null,
+    );
+    await view.waitFor(() =>
+      view.text().includes("Nguyễn Văn Mới Gia Hạn (giả định)"),
+    );
+  } finally {
+    restoreRect();
+    view.unmount();
+  }
+});
+
+test("CandidateWorkspace keeps due-list erase dialog open when a background refresh bumps the open candidate revision", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const dueId = "22222222-2222-4222-8222-222222222222";
+  const candX = sampleCandidate({
+    id: "cand-X",
+    revision: 1,
+    display_name: "Ứng viên X (giả định)",
+    consent_status: "active",
+    archived_at: null,
+  });
+  const records = new Map([["cand-X", candX]]);
+  let dueItems = [
+    {
+      candidate_id: dueId,
+      revision: 2,
+      consent_status: "expired",
+      consent_ended_at: "2026-12-01T00:00:00+07:00",
+      applications: 1,
+      positions: ["Kỹ sư Backend"],
+      erasure_allowed: true,
+      openable: true,
+    },
+  ];
+  let getCount = 0;
+  let listCount = 0;
+  let dueCount = 0;
+  const erasePayloads = [];
+  let resolveEraseStarted;
+  const eraseStarted = new Promise((resolve) => {
+    resolveEraseStarted = resolve;
+  });
+  let resolveErase;
+  const erasePromise = new Promise((resolve) => {
+    resolveErase = resolve;
+  });
+
+  const fixture = makeWorkspaceFixture({
+    records,
+    permissions: ["candidate.read", "candidate.write", "staff.manage"],
+    onGet: () => {
+      getCount += 1;
+    },
+    onList: () => {
+      listCount += 1;
+    },
+    onDue: () => {
+      dueCount += 1;
+      return {
+        response: { ok: true, status: 200 },
+        data: { files_pending: 0, items: dueItems },
+      };
+    },
+    onErase: (candidateId, body) => {
+      erasePayloads.push({ candidateId, body });
+      resolveEraseStarted();
+      return erasePromise;
+    },
+  });
+
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const detailArticle = (view) =>
+    view.find(
+      (n) =>
+        n.type === "article" && n.props["aria-label"] === "Chi tiết ứng viên",
+    );
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId: "cand-X",
+        onSelect: noop,
+        blocked: false,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  const restoreRect = patchBoundingClientRect();
+  try {
+    await view.waitFor(
+      () =>
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 1") === true &&
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+        ) !== null,
+    );
+
+    const dueCountBeforeRefresh = dueCount;
+    const dueEraseBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Xóa vĩnh viễn",
+    );
+    assert.ok(dueEraseBtn);
+    dueEraseBtn.props.onClick({ currentTarget: dueEraseBtn });
+    await view.flush();
+
+    const dialogBefore = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialogBefore);
+    const inputBefore = findIn(dialogBefore, (n) => n.type === "input");
+    assert.ok(inputBefore);
+    inputBefore.props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+
+    // Another session archives X (revision 1 -> 2, consent still active) and focus refreshes X.
+    records.set(
+      "cand-X",
+      sampleCandidate({
+        ...candX,
+        revision: 2,
+        archived_at: "2026-12-20T10:00:00Z",
+      }),
+    );
+    const getsBeforeArchiveRefresh = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(
+      () =>
+        getCount > getsBeforeArchiveRefresh &&
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 2") === true,
+    );
+    await view.flush();
+
+    assert.equal(dueCount, dueCountBeforeRefresh);
+    const dialogAfter = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialogAfter);
+    const inputAfter = findIn(dialogAfter, (n) => n.type === "input");
+    assert.equal(inputAfter?.props.value, "XÓA");
+
+    // Submit Y's erasure, then bump X's revision again while the request is in flight.
+    const form = findIn(
+      dialogAfter,
+      (n) =>
+        n.type === "form" &&
+        n.props.className?.includes("candidate-erasure-form"),
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+    await eraseStarted;
+    await view.flush();
+    assert.ok(
+      view.text().includes("Đang xóa 1 trên 1 ứng viên: Hồ sơ #22222222"),
+    );
+
+    records.set(
+      "cand-X",
+      sampleCandidate({
+        ...candX,
+        revision: 3,
+        archived_at: null,
+      }),
+    );
+    const getsDuringErase = getCount;
+    globalThis.window.dispatchEvent(new Event("focus"));
+    await view.waitFor(
+      () =>
+        getCount > getsDuringErase &&
+        detailArticle(view)?.text().includes("Phiên bản hồ sơ 3") === true,
+    );
+    await view.flush();
+
+    assert.equal(dueCount, dueCountBeforeRefresh);
+    assert.ok(view.find((n) => n.props.role === "dialog"));
+    assert.ok(
+      view.text().includes("Đang xóa 1 trên 1 ứng viên: Hồ sơ #22222222"),
+    );
+
+    // Resolve Y's erasure with pending CV files: the receipt stays visible and closing refreshes.
+    dueItems = [];
+    resolveErase({
+      response: { ok: true, status: 200 },
+      data: { candidate_id: dueId, requests: [], complete: false },
+    });
+    await view.waitFor(() =>
+      view.text().includes("Một số tệp CV trên máy chưa xóa xong"),
+    );
+
+    const listCountBeforeClose = listCount;
+    const dueCountBeforeClose = dueCount;
+    const closeBtn = findIn(
+      view.find((n) => n.props.role === "dialog"),
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    );
+    assert.ok(closeBtn);
+    closeBtn.props.onClick();
+
+    await view.waitFor(
+      () =>
+        view.find((n) => n.props.role === "dialog") === null &&
+        dueCount > dueCountBeforeClose &&
+        listCount > listCountBeforeClose &&
+        view.text().includes("Không có hồ sơ nào hết hạn đồng ý."),
+    );
+    assert.deepEqual(erasePayloads, [
+      { candidateId: dueId, body: { expected_revision: 2 } },
+    ]);
+  } finally {
+    restoreRect();
+    view.unmount();
+  }
+});
+
+test("the default policy is the one that lasts longest", () => {
+  const base = sampleMetadata();
+  const nonConsent = base.policies.filter((item) => item.kind !== "consent");
+  const shorter = {
+    id: "pol-consent-short",
+    kind: "consent",
+    version: "v1",
+    description: "Chính sách đồng ý ngắn",
+    owner_role: "agency-admin",
+    expires_at: "2027-01-31T00:00:00Z",
+    source_kinds: [],
+  };
+  const longer = {
+    id: "pol-consent-long",
+    kind: "consent",
+    version: "v2",
+    description: "Chính sách đồng ý dài",
+    owner_role: "agency-admin",
+    expires_at: "2027-06-30T00:00:00Z",
+    source_kinds: [],
+  };
+
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, shorter, longer],
+    }).consent_policy_id,
+    "pol-consent-long",
+  );
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, longer, shorter],
+    }).consent_policy_id,
+    "pol-consent-long",
+  );
+
+  // Equal ends: the first listed wins.
+  const tiedFirst = {
+    ...longer,
+    id: "pol-consent-first",
+    expires_at: "2027-06-30T00:00:00Z",
+  };
+  const tiedSecond = {
+    ...longer,
+    id: "pol-consent-second",
+    expires_at: "2027-06-30T00:00:00+00:00",
+  };
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      policies: [...nonConsent, tiedFirst, tiedSecond],
+    }).consent_policy_id,
+    "pol-consent-first",
+  );
+
+  // While next_after is set, defaults stay blank.
+  assert.equal(
+    candidateDraft(null, {
+      ...base,
+      next_after: "cursor-2",
+      policies: [...nonConsent, longer],
+    }).consent_policy_id,
+    "",
+  );
+});
+
+test("five chosen policies fold into one line", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const draft = candidateDraft(null, metadata);
+  const view = mount(HarnessPolicyFields, {
+    draft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: false,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    assert.ok(view.text().includes("Áp dụng 5 chính sách hiện hành"));
+    assert.ok(
+      view
+        .text()
+        .includes("Hết hạn thì hồ sơ tạm khóa cho tới khi gia hạn đồng ý."),
+    );
+    assert.equal(
+      view.text().includes("Sau khi hồ sơ có CV thì không gia hạn được"),
+      false,
+    );
+    assert.equal(
+      view.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+      null,
+    );
+    const foldBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xem hoặc đổi chính sách"),
+    );
+    assert.ok(foldBtn);
+    assert.equal(foldBtn.props["aria-expanded"], false);
+
+    foldBtn.props.onClick();
+    await view.flush();
+
+    const expandedBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Thu gọn chính sách"),
+    );
+    assert.ok(expandedBtn);
+    assert.equal(expandedBtn.props["aria-expanded"], true);
+    for (const label of [
+      "Chính sách nguồn",
+      "Chính sách đồng ý",
+      "Chính sách lưu giữ",
+      "Chính sách xóa dữ liệu",
+      "Chính sách tài nguyên",
+    ]) {
+      assert.ok(
+        view.find((n) => n.props["aria-label"] === label),
+        `expected ${label} control after opening fold`,
+      );
+    }
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a missing or refused policy opens the policies", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const complete = candidateDraft(null, metadata);
+  const missingSource = { ...complete, source_policy_id: "" };
+  const baseProps = {
+    onChange: noop,
+    metadata,
+    syntheticAttestation: false,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  };
+
+  // One kind without a policy -> open at once, and still open after rerendering with it chosen.
+  const viewMissing = mount(HarnessPolicyFields, {
+    ...baseProps,
+    draft: missingSource,
+  });
+  try {
+    assert.ok(
+      viewMissing.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+    );
+    const sourceKindTrigger = viewMissing.find(
+      (n) => n.props["aria-label"] === "CV này từ đâu có?",
+    );
+    assert.equal(sourceKindTrigger?.props.disabled, true);
+    assert.ok(
+      viewMissing.text().includes("Chọn chính sách nguồn ở phần dưới trước."),
+    );
+
+    viewMissing.rerender({ ...baseProps, draft: complete });
+    await viewMissing.flush();
+    assert.ok(
+      viewMissing.find((n) => n.props["aria-label"] === "Chính sách nguồn"),
+      "policies stay open after missing kind is chosen",
+    );
+  } finally {
+    viewMissing.unmount();
+  }
+
+  // A consent_policy_id error -> opens folded policies.
+  const viewError = mount(HarnessPolicyFields, {
+    ...baseProps,
+    draft: complete,
+  });
+  try {
+    assert.equal(
+      viewError.find((n) => n.props["aria-label"] === "Chính sách đồng ý"),
+      null,
+    );
+    viewError.rerender({
+      ...baseProps,
+      draft: complete,
+      failure: {
+        code: "POLICY_EXPIRED",
+        message: "Chính sách không còn hiệu lực.",
+        field: "consent_policy_id",
+        action: null,
+        errors: [
+          {
+            field: "consent_policy_id",
+            code: "POLICY_EXPIRED",
+            message: "Chọn lại chính sách đồng ý.",
+          },
+        ],
+      },
+    });
+    await viewError.flush();
+    assert.ok(
+      viewError.find((n) => n.props["aria-label"] === "Chính sách đồng ý"),
+    );
+    assert.ok(viewError.text().includes("Chọn lại chính sách đồng ý."));
+  } finally {
+    viewError.unmount();
+  }
+});
+
+test("nothing is ticked or preselected", () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const metadata = {
+    ...sampleMetadata(),
+    source_kinds: ["staff_entry"],
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+      source_kinds: item.kind === "source" ? ["staff_entry"] : [],
+    })),
+  };
+  const draft = candidateDraft(null, metadata);
+  assert.equal(draft.source_kind, "");
+  assert.equal(draft.consent_confirmed, false);
+  assert.equal(draft.synthetic, false);
+
+  const view = mount(HarnessPolicyFields, {
+    draft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: true,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const checkboxes = view.findAll((n) => n.props.role === "checkbox");
+    assert.equal(checkboxes.length, 2);
+    for (const box of checkboxes) {
+      assert.equal(box.props["aria-checked"], false);
+    }
+    const sourceKindTrigger = view.find(
+      (n) => n.props["aria-label"] === "CV này từ đâu có?",
+    );
+    assert.ok(sourceKindTrigger);
+    assert.equal(sourceKindTrigger.props.disabled, false);
+    assert.ok(sourceKindTrigger.text().includes("Chọn nguồn"));
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a new source policy keeps an allowed source kind", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const base = sampleMetadata();
+  const others = base.policies
+    .filter((item) => item.kind !== "source")
+    .map((item) => ({ ...item, expires_at: "2099-01-01T00:00:00+07:00" }));
+  const metadata = {
+    ...base,
+    policies: [
+      {
+        id: "pol-source-1",
+        kind: "source",
+        version: "v1",
+        description: "Nguồn một",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["staff_entry", "referral"],
+      },
+      {
+        id: "pol-source-2",
+        kind: "source",
+        version: "v2",
+        description: "Nguồn hai",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["referral"],
+      },
+      {
+        id: "pol-source-3",
+        kind: "source",
+        version: "v3",
+        description: "Nguồn ba",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+        source_kinds: ["staff_entry"],
+      },
+      ...others,
+    ],
+  };
+
+  let latest = {
+    ...candidateDraft(null, metadata),
+    source_policy_id: "pol-source-1",
+    source_kind: "referral",
+  };
+  function Wrapper() {
+    const [draft, setDraft] = HarnessReact.useState(latest);
+    latest = draft;
+    return HarnessReact.createElement(HarnessPolicyFields, {
+      draft,
+      onChange: setDraft,
+      metadata,
+      syntheticAttestation: false,
+      busy: false,
+      failure: null,
+      onPoliciesMore: noop,
+      policiesPending: false,
+    });
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    const foldBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Xem hoặc đổi chính sách"),
+    );
+    assert.ok(foldBtn);
+    foldBtn.props.onClick();
+    await view.flush();
+
+    // Option text is "${description} · ${version}".
+    const option2 = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-value"] === "pol-source-2",
+    );
+    assert.ok(option2);
+    assert.equal(option2.text(), "Nguồn hai · v2");
+    option2.props.onClick({});
+    await view.flush();
+    assert.equal(latest.source_policy_id, "pol-source-2");
+    assert.equal(latest.source_kind, "referral");
+
+    const option3 = view.find(
+      (n) =>
+        n.props.role === "option" && n.props["data-value"] === "pol-source-3",
+    );
+    assert.ok(option3);
+    option3.props.onClick({});
+    await view.flush();
+    assert.equal(latest.source_policy_id, "pol-source-3");
+    assert.equal(latest.source_kind, "");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("N1 source fields autofill editable sentences without overwriting typed text and keep untouched expiry seconds", async () => {
+  const { CandidatePolicyFields: HarnessPolicyFields } = loadTsxModule(
+    "apps/desktop/src/candidates/policy-fields.tsx",
+  );
+  const { session } = makeSession();
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+
+  let latest = candidateDraft(null, metadata);
+  function Wrapper() {
+    const [draft, setDraft] = HarnessReact.useState(latest);
+    latest = draft;
+    return HarnessReact.createElement(HarnessPolicyFields, {
+      draft,
+      onChange: setDraft,
+      metadata,
+      syntheticAttestation: true,
+      busy: false,
+      failure: null,
+      onPoliciesMore: noop,
+      policiesPending: false,
+    });
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    assert.ok(view.text().includes("CV này từ đâu có?"));
+    assert.ok(view.text().includes("Ghi rõ thêm về nguồn"));
+    assert.ok(view.text().includes("Được dùng hồ sơ đến"));
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng, theo các chính sách ở trên.",
+        ),
+    );
+    assert.ok(
+      view
+        .text()
+        .includes("Đây là dữ liệu giả để thử phần mềm, không phải người thật."),
+    );
+    assert.equal(
+      view
+        .text()
+        .includes("Đây là lời ghi nhận có nguồn, chưa xác minh độc lập."),
+      false,
+    );
+
+    const opt = (val) =>
+      view.find(
+        (n) => n.props.role === "option" && n.props["data-value"] === val,
+      );
+    assert.equal(opt("candidate_provided")?.text(), "Ứng viên tự gửi");
+    assert.equal(opt("referral")?.text(), "Có người giới thiệu");
+    assert.equal(opt("staff_entry")?.text(), "Nhân viên tự nhập");
+
+    const sourceArea = () =>
+      view.find(
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ghi rõ thêm về nguồn",
+      );
+
+    opt("candidate_provided").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "Ứng viên tự gửi CV.");
+
+    // Unedited filled-in sentence updates when switching source kind.
+    opt("referral").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "CV do người khác giới thiệu.");
+
+    opt("staff_entry").props.onClick({});
+    await view.flush();
+    assert.equal(
+      sourceArea().props.value,
+      "Nhân viên nhập theo thông tin nhận được.",
+    );
+
+    // Typed text is never overwritten when switching source kind again.
+    sourceArea().props.onChange({
+      target: { value: "Anh Nam giới thiệu qua Zalo." },
+    });
+    await view.flush();
+    opt("candidate_provided").props.onClick({});
+    await view.flush();
+    assert.equal(sourceArea().props.value, "Anh Nam giới thiệu qua Zalo.");
+
+    const expiryInput = view.find(
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Được dùng hồ sơ đến",
+    );
+    assert.ok(expiryInput);
+    assert.equal(expiryInput.props.step, 60);
+    assert.match(expiryInput.props.value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  } finally {
+    view.unmount();
+  }
+
+  // Editing an existing candidate with non-zero seconds shows minutes only but submits original instant untouched.
+  const exactExpiry = "2026-12-28T09:05:45+07:00";
+  const existing = sampleCandidate({
+    consent_expires_at: exactExpiry,
+    policy_pins: metadata.policies.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      version: item.version,
+      owner_role: item.owner_role,
+      expires_at: item.expires_at,
+    })),
+  });
+  const editDraft = candidateDraft(existing, metadata);
+  const editView = mount(HarnessPolicyFields, {
+    draft: editDraft,
+    onChange: noop,
+    metadata,
+    syntheticAttestation: true,
+    busy: false,
+    failure: null,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const expiryInput = editView.find(
+      (n) =>
+        n.type === "input" && n.props["aria-label"] === "Được dùng hồ sơ đến",
+    );
+    assert.equal(expiryInput?.props.step, 60);
+    assert.match(expiryInput?.props.value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  } finally {
+    editView.unmount();
+  }
+  const built = buildCandidateCommand({
+    editor: { kind: "edit", base: existing },
+    draft: {
+      ...editDraft,
+      consent_confirmed: true,
+      synthetic: true,
+      scope_change_confirmed: true,
+      correction_reason: "Cập nhật email.",
+    },
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: metadata.constraints,
+  });
+  assert.equal(built.ok, true);
+  assert.equal(built.operation.body.consent_expires_at, exactExpiry);
+});
+
+test("missing source and ticks produce field errors, mark checkboxes invalid, and focus first field", async () => {
+  const { CandidateForm: HarnessCandidateForm } = loadTsxModule(
+    "apps/desktop/src/candidates/form.tsx",
+  );
+  const { session } = makeSession();
+  const metadata = {
+    ...sampleMetadata(),
+    policies: sampleMetadata().policies.map((item) => ({
+      ...item,
+      expires_at: "2099-01-01T00:00:00+07:00",
+    })),
+  };
+  const emptyDraft = {
+    ...candidateDraft(null, metadata),
+    display_name: "Nguyễn An",
+    email: "an@example.test",
+  };
+
+  // Single-candidate create returns individual field errors instead of a joint message.
+  const missingAll = buildCandidateCommand({
+    editor: { kind: "create", base: null },
+    draft: emptyDraft,
+    reason: "",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: true,
+    constraints: metadata.constraints,
+  });
+  assert.equal(missingAll.ok, false);
+  assert.deepEqual(
+    missingAll.failure?.errors?.map((e) => [e.field, e.message]),
+    [
+      ["source_kind", "Chọn CV này từ đâu có."],
+      ["consent_confirmed", "Đánh dấu ô này nếu ứng viên đã đồng ý."],
+      ["synthetic", "Đánh dấu ô này để xác nhận là dữ liệu giả."],
+    ],
+  );
+
+  // Batch consent with only ticks missing returns non-null failure with field errors.
+  const onlyTicks = batchCandidateConsent(
+    {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "Ứng viên tự gửi CV.",
+    },
+    metadata,
+    true,
+  );
+  assert.equal(onlyTicks.ok, false);
+  assert.ok(onlyTicks.failure);
+  assert.deepEqual(
+    onlyTicks.failure.errors?.map((e) => [e.field, e.message]),
+    [
+      ["consent_confirmed", "Đánh dấu ô này nếu ứng viên đã đồng ý."],
+      ["synthetic", "Đánh dấu ô này để xác nhận là dữ liệu giả."],
+    ],
+  );
+  assert.equal(onlyTicks.message, "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+
+  // CandidateForm renders errors next to checkboxes with aria-invalid/describedby and focuses first error.
+  const formProps = {
+    draft: {
+      ...emptyDraft,
+      source_kind: "candidate_provided",
+      source_description: "Ứng viên tự gửi CV.",
+    },
+    onChange: noop,
+    metadata,
+    editing: false,
+    syntheticAttestation: true,
+    busy: false,
+    pending: false,
+    failure: null,
+    onSubmit: noop,
+    onClose: noop,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  };
+  const view = mount(HarnessCandidateForm, formProps);
+  try {
+    const form = view.find((n) => n.type === "form");
+    assert.ok(form);
+    form.querySelector = (selector) => {
+      const m = /^\[data-field="([^"]+)"\]$/u.exec(selector);
+      if (!m) return null;
+      return view.find((n) => n.props["data-field"] === m[1]);
+    };
+
+    view.rerender({ ...formProps, failure: onlyTicks.failure });
+    await view.flush();
+
+    const consentBox = view.find(
+      (n) => n.props["data-field"] === "consent_confirmed",
+    );
+    const syntheticBox = view.find(
+      (n) => n.props["data-field"] === "synthetic",
+    );
+    assert.ok(consentBox);
+    assert.ok(syntheticBox);
+    assert.equal(consentBox.props["aria-invalid"], true);
+    assert.equal(syntheticBox.props["aria-invalid"], true);
+    const consentErr = view.find(
+      (n) => n.props.id === consentBox.props["aria-describedby"],
+    );
+    const syntheticErr = view.find(
+      (n) => n.props.id === syntheticBox.props["aria-describedby"],
+    );
+    assert.equal(consentErr?.props.role, "alert");
+    assert.equal(consentErr?.text(), "Đánh dấu ô này nếu ứng viên đã đồng ý.");
+    assert.equal(syntheticErr?.props.role, "alert");
+    assert.equal(
+      syntheticErr?.text(),
+      "Đánh dấu ô này để xác nhận là dữ liệu giả.",
+    );
+    assert.equal(globalThis.document.activeElement, consentBox);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("N1: uploading a CV automatically reads it, retries on busy, keeps the saved CV on read failure with Đọc lại, and simplifies CV rows", async () => {
+  const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
+    "apps/desktop/src/documents/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { intakeTiming: harnessTiming } = loadTsxModule(
+    "apps/desktop/src/screening/orchestrator.ts",
+  );
+
+  const prevRetryMs = harnessTiming.busyRetryMs;
+  harnessTiming.busyRetryMs = 5;
+
+  const makePdfRecord = (overrides = {}) => ({
+    id: "doc-auto-1",
+    document_id: "doc-auto-1",
+    revision: 1,
+    state: "finalized",
+    byte_count: 16,
+    content_digest: "a".repeat(64),
+    integrity_verified_at: "2026-12-20T09:00:00Z",
+    security_state: "not_required",
+    parser_state: "pending",
+    removed_at: null,
+    invalidated_at: null,
+    file_name: "cv-nguyen-an.pdf",
+    page_count: 3,
+    version_number: 1,
+    ...overrides,
+  });
+
+  const makeFakePdf = (name = "cv-nguyen-an.pdf") => {
+    const bytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+    return {
+      name,
+      size: bytes.byteLength,
+      arrayBuffer: async () => bytes.buffer.slice(0),
+    };
+  };
+
+  try {
+    // 1. Happy path + PDF_EXTRACTION_BUSY / PDF_UPLOAD_BUSY retries + zero auto-confirm calls.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let uploadPuts = 0;
+      let extractCalls = 0;
+      let reviewCalls = 0;
+      const busyErrors = [
+        {
+          code: "PDF_EXTRACTION_BUSY",
+          message: "Đang đọc CV khác. Hãy thử lại.",
+        },
+        {
+          code: "PDF_UPLOAD_BUSY",
+          message: "Lần tải tệp này đang được xử lý. Hãy thử lại.",
+        },
+      ];
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extractCalls >= 3 ? "complete" : "pending" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/progress"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { received_bytes: 0 },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractCalls += 1;
+            const busy = busyErrors.shift();
+            if (busy) {
+              return { response: { ok: false, status: 503 }, error: busy };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}"
+          ) {
+            reviewCalls += 1;
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            uploadPuts += 1;
+            const saved = makePdfRecord();
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        const fileInput = view.find(
+          (n) => n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+        );
+        fileInput.props.onChange({
+          target: { files: [makeFakePdf()], value: "cv-nguyen-an.pdf" },
+        });
+
+        await view.waitFor(
+          () =>
+            view.text().includes("Đã đọc xong") &&
+            view.text().includes("3 trang"),
+        );
+        assert.equal(uploadPuts, 1);
+        assert.equal(extractCalls, 3);
+        assert.equal(reviewCalls, 0, "auto-read must never confirm facts");
+        // Single valid CV row: shows name, page count without 'bản 1', 'Xem CV', and no checklist.
+        assert.ok(view.text().includes("3 trang"));
+        assert.equal(view.text().includes("bản 1"), false);
+        assert.ok(
+          view.find((n) => n.type === "button" && n.text().includes("Xem CV")),
+        );
+        assert.equal(view.text().includes("Xem PDF"), false);
+        assert.equal(view.text().includes("Đã tải xong"), false);
+        assert.equal(view.text().includes("Đã kiểm tra toàn vẹn"), false);
+        assert.equal(view.text().includes("Chưa mở xem trước"), false);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // 2. Reading failure ("failed") keeps the saved CV (never "Chưa lưu được") and "Đọc lại" retries extraction only.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let uploadPosts = 0;
+      let uploadPuts = 0;
+      let extractCalls = 0;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extractCalls >= 2 ? "partial" : "failed" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            uploadPosts += 1;
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractCalls += 1;
+            if (extractCalls === 1) {
+              return {
+                response: { ok: true, status: 200 },
+                data: { state: "failed" },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "partial" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            uploadPuts += 1;
+            const saved = makePdfRecord({ id: "doc-saved-1" });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf()], value: "cv-nguyen-an.pdf" },
+          });
+
+        await view.waitFor(
+          () =>
+            view
+              .text()
+              .includes("Đã lưu CV nhưng chưa đọc được. Bấm Đọc lại.") &&
+            view.text().includes("3 trang"),
+        );
+        assert.equal(view.text().includes("Chưa lưu được"), false);
+        assert.ok(view.text().includes("Đã lưu CV"));
+        assert.ok(view.text().includes("3 trang"));
+        const retryReadBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+        );
+        assert.ok(retryReadBtn);
+
+        retryReadBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.equal(uploadPosts, 1, "Đọc lại must not re-upload the CV");
+        assert.equal(uploadPuts, 1, "Đọc lại must not re-send CV bytes");
+        assert.equal(extractCalls, 2);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // 3. Duplicate upload copy ("CV này đã có" / "Vẫn lưu tệp này") and bad-state single lines from GET .../extraction (parser_state stays "pending").
+    {
+      const { session } = makeSession();
+      const uploadBodies = [];
+      const queriedExtractionIds = [];
+      const badRecords = [
+        makePdfRecord({
+          id: "doc-v2",
+          file_name: "cv-ok-v2.pdf",
+          version_number: 2,
+          page_count: 2,
+        }),
+        makePdfRecord({
+          id: "doc-removed",
+          file_name: "cv-removed.pdf",
+          version_number: 1,
+          removed_at: "2026-12-20T09:00:00Z",
+        }),
+        makePdfRecord({
+          id: "doc-invalid",
+          file_name: "cv-invalid.pdf",
+          version_number: 3,
+          invalidated_at: "2026-12-20T09:00:00Z",
+        }),
+        makePdfRecord({
+          id: "doc-quarantined",
+          file_name: "cv-quarantined.pdf",
+          version_number: 4,
+          security_state: "quarantined",
+        }),
+        makePdfRecord({
+          id: "doc-unverified",
+          file_name: "cv-unverified.pdf",
+          version_number: 5,
+          integrity_verified_at: null,
+        }),
+        makePdfRecord({
+          id: "doc-unreadable",
+          file_name: "cv-unreadable.pdf",
+          version_number: 6,
+        }),
+        makePdfRecord({
+          id: "doc-failed",
+          file_name: "cv-failed.pdf",
+          version_number: 7,
+        }),
+        makePdfRecord({
+          id: "doc-pending",
+          file_name: "cv-pending.pdf",
+          version_number: 8,
+        }),
+        makePdfRecord({
+          id: "doc-running",
+          file_name: "cv-running.pdf",
+          version_number: 9,
+        }),
+      ];
+      const statesById = {
+        "doc-unreadable": "unreadable",
+        "doc-failed": "failed",
+        "doc-pending": "pending",
+        "doc-running": "running",
+        "doc-unverified": "complete",
+      };
+      session.client = () => ({
+        GET: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          }
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: badRecords, next_after: null },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            const docId = options?.params?.path?.document_id;
+            queriedExtractionIds.push(docId);
+            if (docId === "doc-v2") {
+              // Transient error must be ignored without marking the healthy CV broken.
+              return {
+                response: { ok: false, status: 503 },
+                error: {
+                  code: "PDF_EXTRACTION_UNAVAILABLE",
+                  message: "Tạm bận.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: statesById[docId] ?? "complete" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads") {
+            uploadBodies.push(options?.body);
+            if (!options?.body?.allow_duplicate) {
+              return {
+                response: { ok: false, status: 409 },
+                error: {
+                  code: "PDF_DUPLICATE_REVIEW",
+                  message: "Hồ sơ đã có tài liệu trùng nội dung.",
+                },
+              };
+            }
+            return { response: { ok: true, status: 200 }, data: {} };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: makePdfRecord({ id: "doc-dup-saved", version_number: 10 }),
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.text().includes("Không đọc được chữ trong CV này.") &&
+            view.text().includes("Chưa đọc được chữ trong CV này."),
+        );
+        const text = view.text();
+        assert.ok(text.includes("2 trang · bản 2"));
+        assert.ok(text.includes("Đã gỡ"));
+        assert.ok(text.includes("Tệp này không còn mở được. Tải lại CV."));
+        assert.ok(text.includes("Đang kiểm tra tệp, chưa mở được."));
+        assert.ok(text.includes("Tệp chưa được kiểm tra."));
+        assert.ok(text.includes("Không đọc được chữ trong CV này."));
+        assert.ok(text.includes("Chưa đọc được chữ trong CV này."));
+        assert.equal(text.includes("Đang cách ly"), false);
+        // Non-viewable records are never queried for extraction status.
+        assert.equal(queriedExtractionIds.includes("doc-removed"), false);
+        assert.equal(queriedExtractionIds.includes("doc-invalid"), false);
+        assert.equal(queriedExtractionIds.includes("doc-quarantined"), false);
+        // Pending, running, and transient-error rows carry no problem line.
+        const rowOf = (name) =>
+          view.find((n) => n.type === "li" && n.text().includes(name));
+        for (const cleanName of [
+          "cv-ok-v2.pdf",
+          "cv-pending.pdf",
+          "cv-running.pdf",
+        ]) {
+          const rowText = rowOf(cleanName)?.text() ?? "";
+          assert.equal(rowText.includes("Không đọc được"), false);
+          assert.equal(rowText.includes("Chưa đọc được"), false);
+        }
+
+        // Upload duplicate -> "CV này đã có" + "Vẫn lưu tệp này" retries with allow_duplicate: true.
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: {
+              files: [makeFakePdf("cv-trung.pdf")],
+              value: "cv-trung.pdf",
+            },
+          });
+        await view.waitFor(() => view.text().includes("CV này đã có"));
+        const keepBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Vẫn lưu tệp này",
+        );
+        assert.ok(keepBtn);
+        keepBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.deepEqual(
+          uploadBodies.map((b) => b.allow_duplicate),
+          [false, true],
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+  } finally {
+    harnessTiming.busyRetryMs = prevRetryMs;
+  }
+});
+
+test("N4: optional archive/restore reasons default cleanly, withdraw stays required, and restore/success copy is concise", async () => {
+  const {
+    buildCandidateCommand: harnessBuildCommand,
+    describeCandidateSuccess: harnessDescribeSuccess,
+  } = loadTsxModule("apps/desktop/src/candidates/command-helpers.ts");
+  const { describeRestore: harnessDescribeRestore } = loadTsxModule(
+    "apps/desktop/src/restore-summary.ts",
+  );
+  const { CandidateEditorDialog: HarnessEditorDialog } = loadTsxModule(
+    "apps/desktop/src/candidates/editor-dialog.tsx",
+  );
+
+  const { session } = makeSession();
+  const metadata = sampleMetadata();
+  const baseCandidate = sampleCandidate();
+  const baseDraft = candidateDraft(baseCandidate, metadata);
+
+  // Empty reason on archive/restore succeeds with DEFAULT_LIFECYCLE_REASON.
+  for (const kind of ["archive", "restore"]) {
+    const cmd = harnessBuildCommand({
+      editor: { kind, base: baseCandidate },
+      draft: baseDraft,
+      reason: "   \n\t  ",
+      session,
+      authority: "auth-1",
+      syntheticAttestation: false,
+      constraints: metadata.constraints,
+    });
+    assert.equal(cmd.ok, true);
+    assert.equal(cmd.operation.body.reason, "Nhân viên không ghi lý do.");
+  }
+
+  // Empty reason on withdraw is still refused.
+  const emptyWithdraw = harnessBuildCommand({
+    editor: { kind: "withdraw", base: baseCandidate },
+    draft: baseDraft,
+    reason: "   ",
+    session,
+    authority: "auth-1",
+    syntheticAttestation: false,
+    constraints: metadata.constraints,
+  });
+  assert.equal(emptyWithdraw.ok, false);
+  assert.equal(emptyWithdraw.failure?.field, "reason");
+
+  // Concise candidate success messages.
+  assert.equal(
+    harnessDescribeSuccess("create", { candidate: baseCandidate }),
+    "Đã thêm ứng viên. Tiếp theo: tải CV lên.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("edit", { candidate: baseCandidate }),
+    "Đã lưu thay đổi.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("archive", { candidate: baseCandidate }),
+    "Đã gỡ khỏi danh sách.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("withdraw", { candidate: baseCandidate }),
+    "Đã rút lại đồng ý.",
+  );
+  assert.equal(
+    harnessDescribeSuccess("restore", { candidate: baseCandidate }),
+    "Đã đưa lại vào danh sách.",
+  );
+
+  // Concise restore summaries (0 related, N positions, at least N applications, re-archived).
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: [],
+        archived_related_kind: "position",
+        archived_related_has_more: false,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: ["p1", "p2", "p3"],
+        archived_related_kind: "position",
+        archived_related_has_more: false,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách. Còn 3 vị trí đang lưu trữ, khôi phục riêng nếu cần.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: ["a1", "a2"],
+        archived_related_kind: "application",
+        archived_related_has_more: true,
+      },
+      false,
+    ),
+    "Đã đưa lại vào danh sách. Còn ít nhất 2 hồ sơ ứng tuyển đang lưu trữ, khôi phục riêng nếu cần.",
+  );
+  assert.equal(
+    harnessDescribeRestore(
+      {
+        archived_related_ids: [],
+        archived_related_kind: "application",
+        archived_related_has_more: false,
+      },
+      true,
+    ),
+    "Đã khôi phục, nhưng sau đó mục này lại được lưu trữ.",
+  );
+
+  // CandidateEditorDialog labels and buttons for restore, withdraw, and conflict reload.
+  const baseProps = {
+    metadata,
+    blocked: false,
+    stale: false,
+    conflict: true,
+    draft: baseDraft,
+    onDraftChange: noop,
+    reason: "",
+    onReasonChange: noop,
+    syntheticAttestation: false,
+    formBusy: false,
+    pending: false,
+    formFailure: null,
+    policiesPending: false,
+    onSubmit: noop,
+    onPoliciesMore: noop,
+    onReloadConflict: noop,
+    onClose: noop,
+  };
+  const restoreView = mount(HarnessEditorDialog, {
+    ...baseProps,
+    editor: { kind: "restore", base: baseCandidate },
+  });
+  try {
+    assert.ok(restoreView.text().includes("Lý do (không bắt buộc)"));
+    const area = restoreView.find((n) => n.type === "textarea");
+    assert.equal(area?.props["aria-required"], undefined);
+    const submitBtn = restoreView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitBtn?.text().trim(), "Đưa lại vào danh sách");
+    assert.equal(submitBtn?.props.disabled, false);
+    assert.ok(
+      restoreView.find(
+        (n) => n.type === "button" && n.text().trim() === "Tải lại",
+      ),
+    );
+  } finally {
+    restoreView.unmount();
+  }
+
+  const withdrawView = mount(HarnessEditorDialog, {
+    ...baseProps,
+    editor: { kind: "withdraw", base: baseCandidate },
+  });
+  try {
+    assert.ok(withdrawView.text().includes("Lý do thao tác"));
+    const area = withdrawView.find((n) => n.type === "textarea");
+    assert.equal(area?.props["aria-required"], "true");
+    const submitBtn = withdrawView.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submitBtn?.text().trim(), "Rút lại đồng ý vĩnh viễn");
+    assert.equal(submitBtn?.props.disabled, true);
+  } finally {
+    withdrawView.unmount();
+  }
+});
+
+test("Lỗi 2, 3, 4, 5, 6: unreadable/server-reason reading, viewer reload without false red state, long reading timeout, revision bump retry, and live PdfFacts reading state", async () => {
+  const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
+    "apps/desktop/src/documents/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { PDF_UNREADABLE_MESSAGE } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
+  const { PDF_READING_TIMEOUT_MS } = loadTsxModule(
+    "apps/desktop/src/documents/timeouts.ts",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  const makePdfRecord = (overrides = {}) => ({
+    id: "doc-fix-1",
+    document_id: "doc-fix-1",
+    revision: 1,
+    state: "finalized",
+    byte_count: 16,
+    content_digest: "b".repeat(64),
+    integrity_verified_at: "2026-12-20T09:00:00Z",
+    security_state: "not_required",
+    parser_state: "pending",
+    removed_at: null,
+    invalidated_at: null,
+    file_name: "cv-scan.pdf",
+    page_count: 1,
+    version_number: 1,
+    ...overrides,
+  });
+
+  const makeFakePdf = (name = "cv-scan.pdf") => {
+    const bytes = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
+    return new File([bytes], name, { type: "application/pdf" });
+  };
+
+  // Ensure window timers/document exist for PdfViewer inside this test file.
+  const prevWinSetTimeout = window.setTimeout;
+  const prevWinClearTimeout = window.clearTimeout;
+  const prevWinDocument = window.document;
+  window.setTimeout = globalThis.setTimeout.bind(globalThis);
+  window.clearTimeout = globalThis.clearTimeout.bind(globalThis);
+  window.document ??= { getElementById: () => null };
+
+  try {
+    // Lỗi 2: unreadable CV shows PDF_UNREADABLE_MESSAGE with no Đọc lại button; server refusal preserves reason.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let nextMode = "unreadable";
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: nextMode === "unreadable" ? "unreadable" : "failed",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            if (nextMode === "unreadable")
+              return {
+                response: { ok: true, status: 200 },
+                data: { state: "unreadable" },
+              };
+            return {
+              response: { ok: false, status: 403 },
+              error: {
+                code: "CANDIDATE_ACCESS_DENIED",
+                message: "Quyền hoặc đồng ý đã hết hiệu lực.",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({ id: `doc-${nextMode}` });
+            records.push(saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("scan.pdf")], value: "scan.pdf" },
+          });
+        await view.waitFor(() => view.text().includes(PDF_UNREADABLE_MESSAGE));
+        assert.equal(
+          view.find(
+            (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+          ),
+          null,
+          "unreadable CV must not show Đọc lại",
+        );
+
+        nextMode = "denied";
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("denied.pdf")], value: "denied.pdf" },
+          });
+        await view.waitFor(() =>
+          view
+            .text()
+            .includes(
+              "Đã lưu CV nhưng chưa đọc được. Quyền hoặc đồng ý đã hết hiệu lực.",
+            ),
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 3: preview failure never marks a healthy row broken; closing viewer calls reload() to reflect real invalidation.
+    {
+      const { session } = makeSession();
+      let listCalls = 0;
+      let invalidated = false;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+            listCalls += 1;
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                items: [
+                  makePdfRecord({
+                    id: "doc-preview-1",
+                    file_name: "cv-healthy.pdf",
+                    invalidated_at: invalidated ? "2026-12-20T10:00:00Z" : null,
+                  }),
+                ],
+                next_after: null,
+              },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+          ) {
+            return {
+              response: { ok: false, status: 503, headers: new Headers() },
+              error: { code: "PDF_UPLOAD_BUSY", message: "Hệ thống đang bận." },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                document_id: "doc-preview-1",
+                version_number: 1,
+                facts: [],
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) => n.type === "button" && n.text().includes("Xem CV"),
+            ) !== null,
+        );
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(() => view.text().includes("Hệ thống đang bận."));
+
+        const beforeClose = listCalls;
+        view
+          .find(
+            (n) =>
+              n.type === "button" && n.props["aria-label"] === "Đóng hộp thoại",
+          )
+          .props.onClick();
+        await view.flush();
+        await view.waitFor(
+          () =>
+            listCalls > beforeClose &&
+            !view.find(
+              (n) => n.type === "button" && n.text().trim() === "Tải lại",
+            ).props.disabled,
+        );
+        assert.equal(
+          view.text().includes("Tệp này không còn mở được. Tải lại CV."),
+          false,
+          "temporary preview error must not mark a healthy CV broken",
+        );
+
+        // Now server marks the PDF invalidated; opening and closing reloads and shows the row warning.
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(
+          () => view.find((n) => n.props?.role === "dialog") !== null,
+        );
+        invalidated = true;
+        view
+          .find(
+            (n) =>
+              n.type === "button" && n.props["aria-label"] === "Đóng hộp thoại",
+          )
+          .props.onClick();
+        await view.waitFor(() =>
+          view.text().includes("Tệp này không còn mở được. Tải lại CV."),
+        );
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 4: reading timeout exceeds the control timeout (PDF_READING_TIMEOUT_MS = 120s > 70s) and slow reads still finish as "Đã đọc xong".
+    {
+      assert.ok(
+        PDF_READING_TIMEOUT_MS >= 120_000,
+        "PDF_READING_TIMEOUT_MS must cover slot wait + worker_task_timeout_ms",
+      );
+      const identity = {
+        instance_id: "00000000-0000-4000-8000-000000000001",
+        tenant_id: "00000000-0000-4000-8000-000000000002",
+        user_id: "00000000-0000-4000-8000-000000000003",
+        session_id: "00000000-0000-4000-8000-000000000004",
+        login_name: "recruiter.anh",
+        display_name: "Nguyễn Minh Anh",
+        role: "recruiter",
+        expires_at: "2099-01-01T00:00:00Z",
+      };
+      const session = new HarnessSessionState({
+        instanceId: identity.instance_id,
+        realmKey: TEST_CONFIG.realm_key,
+        mode: "standalone",
+        origin: "http://127.0.0.1:1",
+        timeoutMs: 80,
+      });
+      session.accept(session.ticket(), { token: "synthetic-token", identity });
+
+      const prevFetch = globalThis.fetch;
+      const records = [];
+      let slowReadCompleted = false;
+      globalThis.fetch = async (input, init) => {
+        const reqUrl = input instanceof Request ? input.url : String(input);
+        const method =
+          init?.method ?? (input instanceof Request ? input.method : "GET");
+        const pathname = new URL(reqUrl).pathname;
+        const json = (body, status = 200) =>
+          new Response(JSON.stringify(body), {
+            status,
+            headers: { "Content-Type": "application/json" },
+          });
+        if (method === "GET" && pathname === "/staff/v1/candidates/cand-1")
+          return json(sampleCandidate());
+        if (
+          method === "GET" &&
+          pathname === "/staff/v1/candidates/cand-1/pdfs/limits"
+        )
+          return json({ max_bytes: 10_000_000, queue_size: 10 });
+        if (method === "GET" && pathname === "/staff/v1/candidates/cand-1/pdfs")
+          return json({ items: [...records], next_after: null });
+        if (method === "GET" && pathname.endsWith("/extraction"))
+          return json({ state: slowReadCompleted ? "complete" : "pending" });
+        if (method === "GET" && pathname.endsWith("/progress"))
+          return json({ received_bytes: 0 });
+        if (
+          method === "POST" &&
+          pathname === "/staff/v1/candidates/cand-1/pdfs/uploads"
+        )
+          return json({});
+        if (method === "PUT" && pathname.endsWith("/bytes")) {
+          const saved = makePdfRecord({ id: "doc-slow-1" });
+          records.splice(0, records.length, saved);
+          return json(saved);
+        }
+        if (method === "POST" && pathname.endsWith("/extraction")) {
+          // Wait 200ms (> 80ms control timeout) while respecting init.signal so old 10s/80ms timeout aborts and fails.
+          await new Promise((resolve, reject) => {
+            const sig = init?.signal;
+            if (sig?.aborted) {
+              reject(sig.reason);
+              return;
+            }
+            const onAbort = () => {
+              clearTimeout(timer);
+              reject(sig.reason);
+            };
+            const timer = setTimeout(() => {
+              sig?.removeEventListener("abort", onAbort);
+              resolve();
+            }, 200);
+            sig?.addEventListener("abort", onAbort, { once: true });
+          });
+          slowReadCompleted = true;
+          return json({ state: "complete" });
+        }
+        return json({}, 404);
+      };
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("slow.pdf")], value: "slow.pdf" },
+          });
+        await view.waitFor(() => view.text().includes("Đã đọc xong"), 2000);
+        assert.equal(slowReadCompleted, true);
+      } finally {
+        view.unmount();
+        session.clear();
+        globalThis.fetch = prevFetch;
+      }
+    }
+
+    // Lỗi 5: after candidate revision bumps, Đọc lại stays visible and reads using the new revision.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let currentRevision = 1;
+      const extractionRevisions = [];
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate({ revision: currentRevision }),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: extractionRevisions.length >= 2 ? "complete" : "failed",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath, options) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            extractionRevisions.push(options?.params?.query?.revision);
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                state: extractionRevisions.length === 1 ? "failed" : "complete",
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({ id: "doc-rev-1" });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      function RevisionHost({ revision }) {
+        return HarnessReact.createElement(
+          HarnessPdfUploads,
+          { session, progressIntervalMs: 1000 },
+          HarnessReact.createElement(HarnessCandidatePdfs, {
+            key: revision,
+            session,
+            candidate: sampleCandidate({ revision }),
+            canWrite: true,
+          }),
+        );
+      }
+      const view = mount(RevisionHost, { revision: 1 });
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: { files: [makeFakePdf("rev.pdf")], value: "rev.pdf" },
+          });
+        await view.waitFor(() =>
+          view.text().includes("Đã lưu CV nhưng chưa đọc được. Bấm Đọc lại."),
+        );
+
+        // Candidate revision changes (e.g., consent renewed).
+        currentRevision = 2;
+        view.rerender({ revision: 2 });
+        await view.flush();
+
+        const retryBtn = view.find(
+          (n) => n.type === "button" && n.text().trim() === "Đọc lại",
+        );
+        assert.ok(
+          retryBtn,
+          "Đọc lại must remain visible after revision changes",
+        );
+        retryBtn.props.onClick();
+        await view.waitFor(() => view.text().includes("Đã đọc xong"));
+        assert.deepEqual(extractionRevisions, [1, 2]);
+      } finally {
+        view.unmount();
+      }
+    }
+
+    // Lỗi 6: PdfFacts inside viewer shows "Đang đọc CV…" while queue reads, and reloads automatically once reading ends.
+    {
+      const { session } = makeSession();
+      const records = [];
+      let releaseExtraction;
+      const extractionGate = new Promise((resolve) => {
+        releaseExtraction = resolve;
+      });
+      let extracted = false;
+      let factsCalls = 0;
+      session.client = () => ({
+        GET: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}")
+            return {
+              response: { ok: true, status: 200 },
+              data: sampleCandidate(),
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/limits")
+            return {
+              response: { ok: true, status: 200 },
+              data: { max_bytes: 10_000_000, queue_size: 10 },
+            };
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs")
+            return {
+              response: { ok: true, status: 200 },
+              data: { items: [...records], next_after: null },
+            };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: extracted ? "complete" : "running" },
+            };
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+          ) {
+            return new Promise(() => {});
+          }
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+          ) {
+            factsCalls += 1;
+            if (!extracted) {
+              return {
+                response: { ok: false, status: 409 },
+                error: {
+                  code: "FACT_EXTRACTION_REQUIRED",
+                  message: "CV chưa được đọc.",
+                },
+              };
+            }
+            return {
+              response: { ok: true, status: 200 },
+              data: {
+                document_id: "doc-live-1",
+                version_number: 1,
+                facts: [
+                  {
+                    item: 1,
+                    assertion: {
+                      kind: "skill",
+                      alias: "Python",
+                      quote: "5 năm Python",
+                      polarity: "asserted",
+                      locator: { page: 1 },
+                    },
+                    history: [],
+                  },
+                ],
+              },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        POST: async (apiPath) => {
+          if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs/uploads")
+            return { response: { ok: true, status: 200 }, data: {} };
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction"
+          ) {
+            await extractionGate;
+            extracted = true;
+            return {
+              response: { ok: true, status: 200 },
+              data: { state: "complete" },
+            };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+        PUT: async (apiPath) => {
+          if (
+            apiPath ===
+            "/staff/v1/candidates/{candidate_id}/pdfs/uploads/{operation}/bytes"
+          ) {
+            const saved = makePdfRecord({
+              id: "doc-live-1",
+              file_name: "cv-live.pdf",
+            });
+            records.splice(0, records.length, saved);
+            return { response: { ok: true, status: 200 }, data: saved };
+          }
+          return { response: { ok: false, status: 404 }, error: {} };
+        },
+      });
+
+      const view = mount(
+        () =>
+          HarnessReact.createElement(
+            HarnessPdfUploads,
+            { session, progressIntervalMs: 1000 },
+            HarnessReact.createElement(HarnessCandidatePdfs, {
+              session,
+              candidate: sampleCandidate(),
+              canWrite: true,
+            }),
+          ),
+        {},
+      );
+      try {
+        await view.waitFor(
+          () =>
+            view.find(
+              (n) =>
+                n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+            ) !== null,
+        );
+        view
+          .find(
+            (n) =>
+              n.type === "input" && n.props["aria-label"] === "Chọn tệp PDF",
+          )
+          .props.onChange({
+            target: {
+              files: [makeFakePdf("cv-live.pdf")],
+              value: "cv-live.pdf",
+            },
+          });
+        await view.waitFor(
+          () =>
+            view.text().includes("Đang đọc CV") &&
+            view.find(
+              (n) => n.type === "button" && n.text().includes("Xem CV"),
+            ) !== null,
+        );
+
+        view
+          .find((n) => n.type === "button" && n.text().includes("Xem CV"))
+          .props.onClick();
+        await view.waitFor(() => {
+          const aside = view.find(
+            (n) =>
+              n.type === "aside" &&
+              n.props["aria-label"] === "Dữ kiện trích xuất",
+          );
+          return aside !== null && aside.text().includes("Đang đọc CV…");
+        });
+        const aside = view.find(
+          (n) =>
+            n.type === "aside" &&
+            n.props["aria-label"] === "Dữ kiện trích xuất",
+        );
+        assert.equal(aside.text().includes("CV này chưa được đọc."), false);
+        assert.equal(
+          view.find((n) => n.type === "button" && n.text().trim() === "Đọc CV"),
+          null,
+        );
+        assert.equal(factsCalls, 0);
+
+        releaseExtraction();
+        await view.waitFor(() => view.text().includes("5 năm Python"));
+        assert.equal(factsCalls, 1);
+      } finally {
+        releaseExtraction();
+        view.unmount();
+      }
+    }
+  } finally {
+    window.setTimeout = prevWinSetTimeout;
+    window.clearTimeout = prevWinClearTimeout;
+    window.document = prevWinDocument;
+  }
+});
+
+test("Lỗi 12: candidate create dialog stays retryable after 503 with Kiểm tra lại and resends the same Idempotency-Key", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
+  const { CandidateForm: HarnessCandidateForm } = loadTsxModule(
+    "apps/desktop/src/candidates/form.tsx",
+  );
+  const { candidateCommands } = loadTsxModule(
+    "apps/desktop/src/candidates/commands.ts",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+  const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+    "packages/api-client/src/session.ts",
+  );
+
+  // Disabled form that is not pending never claims "Đang lưu…".
+  const blockedForm = mount(HarnessCandidateForm, {
+    draft: candidateDraft(null, sampleMetadata()),
+    onChange: noop,
+    metadata: sampleMetadata(),
+    editing: false,
+    syntheticAttestation: false,
+    busy: true,
+    pending: false,
+    failure: null,
+    onSubmit: noop,
+    onClose: noop,
+    onPoliciesMore: noop,
+    policiesPending: false,
+  });
+  try {
+    const submit = blockedForm.find(
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.equal(submit?.props.disabled, true);
+    assert.equal(submit?.text().trim(), "Lưu ứng viên");
+  } finally {
+    blockedForm.unmount();
+  }
+
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "recruiter.anh",
+    display_name: "Nguyễn Minh Anh",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
+  const session = new HarnessSessionState({
+    instanceId: identity.instance_id,
+    realmKey: TEST_CONFIG.realm_key,
+    mode: "standalone",
+    origin: TEST_CONFIG.api_origin,
+    timeoutMs: 1000,
+  });
+  session.accept(session.ticket(), { token: "synthetic-token", identity });
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity,
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const metadata = sampleMetadata();
+  const createdCandidate = sampleCandidate({
+    id: "cand-created-503",
+    display_name: "Nguyễn Văn B",
+    email: "b@example.com",
+  });
+  const createCalls = [];
+  const client = {
+    metadata: async () => metadata,
+    list: async () => ({
+      constraints: metadata.constraints,
+      items: [],
+      next_after: null,
+      limit: 10,
+    }),
+    get: async () => createdCandidate,
+    history: async () => ({ items: [], next_after_revision: null, limit: 10 }),
+    duplicates: async () => ({
+      items: [],
+      limit: 10,
+      automatic_merge: false,
+    }),
+    create: async (body, key) => {
+      createCalls.push({ body, key });
+      if (createCalls.length === 1) {
+        throw new HarnessCandidateError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message:
+            "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        });
+      }
+      return { candidate: createdCandidate, replayed: false };
+    },
+    edit: async () => {
+      throw new Error("unexpected");
+    },
+    archive: async () => {
+      throw new Error("unexpected");
+    },
+    restore: async () => {
+      throw new Error("unexpected");
+    },
+    withdraw: async () => {
+      throw new Error("unexpected");
+    },
+  };
+  const selectedIds = [];
+  const access = {
+    configuration: TEST_CONFIG,
+    session,
+    policiesPending: false,
+    snapshot: () =>
+      Object.freeze({
+        state: "active",
+        message: "",
+        pending: false,
+        identity,
+      }),
+    subscribe: () => noop,
+  };
+
+  const view = mount(
+    () =>
+      HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session,
+          client,
+          access,
+          selectedId: null,
+          onSelect: (id) => {
+            selectedIds.push(id);
+          },
+          blocked: false,
+        }),
+      ),
+    {},
+  );
+  try {
+    await view.waitFor(() => {
+      const addBtn = view.find(
+        (n) => n.type === "button" && n.text().includes("Thêm ứng viên"),
+      );
+      return addBtn !== null && !addBtn.props.disabled;
+    });
+    view
+      .find((n) => n.type === "button" && n.text().includes("Thêm ứng viên"))
+      .props.onClick();
+    await view.waitFor(
+      () => view.find((n) => n.props?.role === "dialog") !== null,
+    );
+
+    const dialog = () => view.find((n) => n.props?.role === "dialog");
+    const findIn = (node, pred) => {
+      if (!node || typeof node !== "object") return null;
+      if (pred(node)) return node;
+      for (const child of node.children ?? []) {
+        const hit = findIn(child, pred);
+        if (hit) return hit;
+      }
+      return null;
+    };
+    const findAllIn = (node, pred, out = []) => {
+      if (!node || typeof node !== "object") return out;
+      if (pred(node)) out.push(node);
+      for (const child of node.children ?? []) findAllIn(child, pred, out);
+      return out;
+    };
+    const candidateForm = () =>
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "form" && n.props["aria-label"] === "Thông tin ứng viên",
+      );
+    // Flush after each change because CandidateForm updates draft from the current render.
+    findIn(
+      dialog(),
+      (n) => n.type === "input" && n.props["aria-label"] === "Họ và tên",
+    ).props.onChange({ target: { value: "Nguyễn Văn B" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) => n.type === "input" && n.props["aria-label"] === "Email",
+    ).props.onChange({ target: { value: "b@example.com" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) =>
+        n.props?.role === "option" &&
+        n.props["data-value"] === "candidate_provided",
+    ).props.onClick();
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ghi rõ thêm về nguồn",
+    ).props.onChange({ target: { value: "Ứng viên gửi qua email" } });
+    await view.flush();
+    const boxCount = findAllIn(
+      dialog(),
+      (n) => n.props?.role === "checkbox",
+    ).length;
+    for (let i = 0; i < boxCount; i += 1) {
+      findAllIn(dialog(), (n) => n.props?.role === "checkbox")[
+        i
+      ].props.onClick();
+      await view.flush();
+    }
+
+    // First submit hits 503 -> dialog stays open with enabled "Kiểm tra lại" submit button.
+    candidateForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() =>
+      (dialog()?.text() ?? "").includes(
+        "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng.",
+      ),
+    );
+    assert.equal(createCalls.length, 1);
+
+    const retrySubmit = findIn(
+      dialog(),
+      (n) => n.type === "button" && n.props.type === "submit",
+    );
+    assert.ok(retrySubmit);
+    assert.equal(retrySubmit.props.disabled, false);
+    assert.equal(retrySubmit.text().trim(), "Kiểm tra lại");
+
+    // Resend directly from the dialog -> exact same Idempotency-Key and body, succeeds and closes dialog.
+    candidateForm().props.onSubmit({ preventDefault() {} });
+    await view.waitFor(() => dialog() === null);
+    assert.equal(createCalls.length, 2);
+    assert.equal(createCalls[1].key, createCalls[0].key);
+    assert.deepEqual(createCalls[1].body, createCalls[0].body);
+    assert.deepEqual(selectedIds, ["cand-created-503"]);
+  } finally {
+    candidateCommands.purge(session);
+    view.unmount();
+    session.clear();
+  }
 });

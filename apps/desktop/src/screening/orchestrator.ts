@@ -72,14 +72,21 @@ export type IntakeRow = Readonly<{
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
 
-/** Stopped by a sign-out: the session ended between requests (INTAKE_STOPPED) or
- * the server ended it during one (AUTH_DENIED). Signing in again resumes it. */
-export function resumable(row: IntakeRow): boolean {
+/** Refusals that retrying the same row cannot fix; staff must act outside the queue. */
+const FINAL_CODES = new Set([
+  "PDF_EXTRACTION_UNREADABLE",
+  "SCREENING_CV_REPLACED",
+  "SCREENING_CANDIDATE_CORRECTED",
+  "SCREENING_PDF_LIST_TOO_LONG",
+]);
+
+/** Failed rows that can pass on a second try without editing the person or replacing the CV. */
+export function retryable(row: IntakeRow): boolean {
+  if (rowState(row) !== "failed" || row.failure === null) return false;
+  const { code } = row.failure;
+  if (refusesFile(code) || FINAL_CODES.has(code)) return false;
   return (
-    row.step !== "done" &&
-    !row.running &&
-    (row.failure?.code === "INTAKE_STOPPED" ||
-      row.failure?.code === "AUTH_DENIED")
+    !personEditable(row) || code === "AUTH_DENIED" || PASSING_CODES.has(code)
   );
 }
 
@@ -270,8 +277,8 @@ export function intakeFailure(error: unknown): IntakeFailure {
   };
 }
 
-async function untilFree<T>(
-  ports: IntakePorts,
+export async function untilFree<T>(
+  ports: Pick<IntakePorts, "sleep">,
   codes: readonly string[],
   call: () => Promise<T>,
   tries: number = intakeTiming.busyTries,
@@ -341,7 +348,7 @@ async function onCurrentRevision(
   }
 }
 
-const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
+export const slotBusy = ["PDF_EXTRACTION_BUSY", "PDF_UPLOAD_BUSY"] as const;
 
 async function extract(
   row: IntakeRow,
@@ -591,18 +598,21 @@ export class IntakeQueue {
     }
   }
 
+  #requeue(row: IntakeRow) {
+    this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+  }
+
   /** Put a failed row back in line, from the step that failed, and run. */
   retry(id: string): Promise<void> {
     const row = this.#snapshot.rows.find((item) => item.id === id);
-    if (row && rowState(row) === "failed")
-      this.#replace({ ...row, failure: null, aiBusyCount: 0 });
+    if (row && rowState(row) === "failed") this.#requeue(row);
     return this.run();
   }
 
-  /** Put every row stopped by a sign-out or "stop" back in line, and run. */
+  /** Put every retryable row back in line, and run. */
   resume(): Promise<void> {
     for (const row of this.#snapshot.rows)
-      if (resumable(row)) this.#replace({ ...row, failure: null });
+      if (retryable(row)) this.#requeue(row);
     return this.run();
   }
 
@@ -674,12 +684,32 @@ export function runAiOutcome(
 /** How long a CV waits when the PDF slots are taken before it is read again. */
 export const READ_CV_BUSY_RETRY_MS = 15_000;
 
-/** Answers that pass by themselves: the PDF slots are taken, the candidate changed
- * between reading its revision and the reading (the next try reads it again), or the
- * stored PDF was not ready to read for a moment. */
-const READ_CV_LATER = new Set([
+/** Refusals of the PDF bytes: the upload refuses the same file for the same
+ * reason, so a row with one is never filed. */
+const PDF_REFUSALS = new Set([
+  "PDF_UPLOAD_LIMIT",
+  "PDF_MEDIA_TYPE_INVALID",
+  "PDF_CORRUPT",
+  "PDF_ENCRYPTED",
+  "PDF_UNSUPPORTED",
+  "PDF_PAGE_LIMIT",
+  "PDF_COMPLEXITY_LIMIT",
+  "PDF_SIGNATURE_INVALID",
+  "PDF_NO_TEXT",
+]);
+
+export function refusesFile(code: string): boolean {
+  return PDF_REFUSALS.has(code);
+}
+
+/** Answers that pass by themselves: the PDF slots are taken, an upload dropped or timed
+ * out, the candidate changed between reading its revision and the reading (the next try
+ * reads it again), or the stored PDF was not ready to read for a moment. */
+const PASSING_CODES = new Set([
   "PDF_EXTRACTION_BUSY",
   "PDF_UPLOAD_BUSY",
+  "PDF_UPLOAD_INTERRUPTED",
+  "PDF_UPLOAD_TIMEOUT",
   "STORAGE_CONFLICT",
   "STORAGE_UNAVAILABLE",
   "CANDIDATE_REVISION_CONFLICT",
@@ -696,7 +726,7 @@ export function readCvOutcome(
   unknownInARow: number,
 ): RunAiOutcome {
   if (error === null || error === undefined) return { kind: "queued" };
-  if (error instanceof IntakeError && READ_CV_LATER.has(error.code))
+  if (error instanceof IntakeError && PASSING_CODES.has(error.code))
     return { kind: "park", ms: READ_CV_BUSY_RETRY_MS };
   if (
     error instanceof IntakeError &&

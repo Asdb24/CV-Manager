@@ -42,7 +42,7 @@ export function CompanyDetailCard({
       onClick={onDelete}
     >
       <IconTrash className="size-4" aria-hidden="true" />
-      Xóa vĩnh viễn
+      Xóa vĩnh viễn công ty
     </Button>
   );
   return (

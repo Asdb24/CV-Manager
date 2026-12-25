@@ -19,7 +19,11 @@ from cv_api.auth_boundary import pdf_byte_limit
 from cv_api.auth_routes import OperationKey, StaffProof
 from cv_api.authentication import token_digest
 from cv_api.documents import DocumentError, DocumentReceipt, Documents, PdfPage, PdfRecord
-from cv_api.errors import STATUS_MESSAGES
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    STATUS_MESSAGES,
+)
 from cv_api.pdf_validation import validate_pdf
 
 Revision = Annotated[int, Query(ge=1, le=2**31 - 1)]
@@ -61,7 +65,7 @@ class PdfLifecycle(ClosedModel):
 _ERRORS = {
     "AUTH_DENIED": (401, STATUS_MESSAGES[401]),
     "DATABASE_UNAVAILABLE": (503, STATUS_MESSAGES[503]),
-    "DATABASE_MIGRATIONS_REQUIRED": (503, "Cơ sở dữ liệu cần cập nhật trước khi dùng tài liệu."),
+    "DATABASE_MIGRATIONS_REQUIRED": (503, DATABASE_MIGRATIONS_REQUIRED_MESSAGE),
     "INTERNAL_ERROR": (500, STATUS_MESSAGES[500]),
     "STORAGE_BUSY": (503, "Kho tài liệu đang bận. Hãy thử lại sau ít phút."),
     "STORAGE_IO_FAILED": (503, "Không đọc hoặc ghi được kho tài liệu. Liên hệ quản trị viên."),
@@ -100,17 +104,17 @@ _ERRORS = {
     ),
     "PDF_COMPLEXITY_LIMIT": (422, "Tệp PDF vượt giới hạn xử lý nội dung."),
     "PDF_STORAGE_DISABLED": (503, "Kho PDF chưa được cấu hình."),
-    "PDF_EXTRACTION_BUSY": (503, "Đang trích xuất tài liệu khác. Hãy thử lại."),
-    "PDF_EXTRACTION_UNAVAILABLE": (503, "Hiện chưa thể trích xuất tài liệu."),
-    "FACT_EXTRACTION_REQUIRED": (
-        409,
-        "Tài liệu chưa được trích xuất dữ kiện. Hãy trích xuất trước.",
-    ),
+    "PDF_EXTRACTION_BUSY": (503, "Đang đọc CV khác. Hãy thử lại."),
+    "PDF_EXTRACTION_UNAVAILABLE": (503, "Hiện chưa thể đọc CV."),
+    "FACT_EXTRACTION_REQUIRED": (409, "CV chưa được đọc. Hãy đọc CV trước."),
     "FACT_INPUT_INVALID": (422, "Kiểm tra quyết định, giá trị sửa và ghi chú."),
-    "FACT_NOT_FOUND": (404, "Không tìm thấy dữ kiện này trong lần trích xuất hiện tại."),
-    "FACT_REVISION_CONFLICT": (409, "Dữ kiện vừa được người khác duyệt. Hãy tải lại."),
+    "FACT_NOT_FOUND": (404, "Không tìm thấy thông tin này trong bản đọc CV hiện tại."),
+    "FACT_REVISION_CONFLICT": (
+        409,
+        "Thông tin trong CV vừa được người khác xác nhận. Hãy tải lại.",
+    ),
     "FACT_NOTE_REQUIRED": (422, "Nhập ghi chú khi đổi quyết định đã có."),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác."),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE),
 }
 
 
@@ -124,6 +128,8 @@ async def pdf_error(_: Request, exc: Exception) -> JSONResponse:
 
 
 def byte_range(value: str, length: int) -> tuple[int, int] | None:
+    if length <= 0:
+        return None
     match = _RANGE.fullmatch(value)
     if match is None:
         return None

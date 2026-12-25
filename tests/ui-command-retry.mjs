@@ -267,7 +267,7 @@ test("a dialog stays open while its command is being sent, and an empty batch is
         const trigger = rescoreView.find(
           (n) =>
             n.type === "button" &&
-            n.text().includes("Chấm lại theo bộ tiêu chí mới"),
+            n.text().includes("Xem thứ tự theo tiêu chí mới"),
         );
         assert.ok(trigger);
         trigger.props.onClick();
@@ -316,7 +316,6 @@ test("a dialog stays open while its command is being sent, and an empty batch is
         session,
         positionId: "pos-1",
         positionTitle: "Kỹ sư Backend",
-        maxFiles: 20,
         progressIntervalMs: 5000,
         syntheticAttestation: false,
         onClose() {},
@@ -705,13 +704,13 @@ test("the applications screen is usable again when the record changes during a r
           view.text().includes("Chưa có hồ sơ ứng tuyển"),
         );
         const retryBtn = view.find(
-          (n) => n.type === "button" && n.text() === "Thử lại thao tác",
+          (n) => n.type === "button" && n.text() === "Kiểm tra lại",
         );
         assert.ok(retryBtn);
         retryBtn.props.onClick();
         await postArrived.promise;
         await view.flush();
-        assert.ok(view.text().includes("Đang chờ kết quả thao tác ứng tuyển."));
+        assert.ok(view.text().includes("Đang chờ kết quả lưu."));
 
         // Candidate privacy_epoch changes while POST is still in flight.
         view.rerender({
@@ -1534,10 +1533,10 @@ test("staff have a CV that nothing has read yet read from an ordinary board, the
           "the AI has no text to read",
         );
         findBtn("Đọc lại CV").props.onClick();
-        await view.waitFor(() => findBtn("Chạy AI theo bộ tiêu chí này"));
+        await view.waitFor(() => findBtn("Chạy AI"));
         assert.equal(extractCalls, 1);
         assert.equal(findBtn("Đọc lại CV"), null);
-        findBtn("Chạy AI theo bộ tiêu chí này").props.onClick();
+        findBtn("Chạy AI").props.onClick();
         await view.waitFor(() => asked === 1);
       } finally {
         view.unmount();

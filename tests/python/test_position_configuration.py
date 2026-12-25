@@ -40,6 +40,8 @@ def test_position_page_policy_is_not_silently_repaired() -> None:
 
 
 def test_actual_position_operations_and_public_schema_separation() -> None:
+    from scripts.export_schema import partition
+
     settings = Settings.model_validate_json(
         Path("infra/config/test.json").read_text(encoding="utf-8")
     )
@@ -64,6 +66,17 @@ def test_actual_position_operations_and_public_schema_separation() -> None:
             if isinstance(op, dict) and "operationId" in op
         }
         assert ops <= actual
+    live_ops = {
+        op["operationId"]
+        for path in schema["paths"].values()
+        for op in path.values()
+        if isinstance(op, dict) and "operationId" in op
+    }
+    assert "listAllPositions" in live_ops
+    assert {"PositionListRecord", "PositionListPage"} <= set(schema["components"]["schemas"])
+    assert not {"PositionListRecord", "PositionListPage"} & set(
+        partition(schema, {"public"})["components"]["schemas"]
+    )
     assert all("/staff/" not in path for path in public["paths"])
     private_dtos = {
         name for name in staff["components"]["schemas"] if name.startswith(("JD", "Position"))

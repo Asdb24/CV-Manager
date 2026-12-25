@@ -472,6 +472,8 @@ export function ApplicationsWorkspace({
       </section>
     );
 
+  const sameCandidate = command?.candidateId === candidate.id;
+
   return (
     <section
       data-cv-screen=""
@@ -537,8 +539,10 @@ export function ApplicationsWorkspace({
         >
           <p className="m-0">
             {working || command.active
-              ? "Đang chờ kết quả thao tác ứng tuyển."
-              : "Còn thao tác ứng tuyển chưa xác nhận kết quả. Thử lại sẽ xác nhận lần gửi trước."}
+              ? "Đang chờ kết quả lưu."
+              : sameCandidate
+                ? "Chưa biết đã lưu được chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước."
+                : "Chưa biết lần lưu của một ứng viên khác đã xong chưa. Bấm “Mở ứng viên của thao tác” để kiểm tra."}
           </p>
           <Button
             type="button"
@@ -546,9 +550,7 @@ export function ApplicationsWorkspace({
             disabled={working || command.active || !canWrite}
             onClick={retry}
           >
-            {command.candidateId === candidate.id
-              ? "Thử lại thao tác"
-              : "Mở ứng viên của thao tác"}
+            {sameCandidate ? "Kiểm tra lại" : "Mở ứng viên của thao tác"}
           </Button>
         </div>
       )}

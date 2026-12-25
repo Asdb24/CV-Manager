@@ -573,7 +573,7 @@ def _short_spell_notes(
             notes.append(
                 Note(
                     code="SHORT_SPELLS",
-                    start=run[0].span.start,
+                    start=_index_to_month(run[0].start_idx),
                     end=_index_to_month(end_idx),
                     months=None,
                     text=(

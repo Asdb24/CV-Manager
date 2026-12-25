@@ -32,7 +32,7 @@ test("review CV facts, score by citing them, revise and compare", async ({
   await page.goto(`/#candidates/${candidate}`);
 
   // 1. Review the extracted facts beside the PDF page they come from.
-  await page.getByRole("button", { name: "Xem PDF" }).first().click();
+  await page.getByRole("button", { name: "Xem CV" }).first().click();
   const facts = page.getByRole("complementary", { name: "Dữ kiện trích xuất" });
   await expect(facts.getByText(/Đã duyệt 0\/\d+ dữ kiện/u)).toBeVisible();
   const total = Number(

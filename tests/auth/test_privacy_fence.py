@@ -50,7 +50,7 @@ from scripts.standalone_payload import write_app
 
 __all__ = ["recruitment"]
 
-HEAD = "0066_company_delete"
+HEAD = "0069_company_purge"
 PREDECESSOR = "0058_candidate_erasure"
 REPLAY = "SELECT cv.privacy_fence_replay_v1(%s,%s,%s,%s)"
 FUNCTIONS = (
@@ -230,7 +230,7 @@ def test_an_erasure_fences_every_scope_of_the_candidate_with_its_time(
     # The correction ended the old scope's consent, but the person did not withdraw.
     assert [row for row in fence(r) if row.subject in scopes] == []
 
-    receipt = checked(erase(r, candidate))
+    receipt = checked(erase(r, candidate, 2))
     assert len(receipt["requests"]) == 2
     with r.workspace.connect() as db:
         times = {

@@ -33,6 +33,7 @@ export const actionLabels = {
   archive: "Gỡ khỏi danh sách",
   restore: "Đưa lại vào danh sách",
   withdraw: "Rút lại đồng ý",
+  renew: "Gia hạn đồng ý",
 };
 
 function consentBadgeVariant(status: Candidate["consent_status"]) {
@@ -137,6 +138,7 @@ export function CandidateDetail({
                 · Đồng ý có hiệu lực đến{" "}
                 <time
                   dateTime={record.consent_expires_at}
+                  title={record.consent_expires_at}
                   className={
                     consentExpiryMono
                       ? "font-mono font-semibold text-foreground tabular-nums"
@@ -243,7 +245,10 @@ export function CandidateDetail({
                         : "text-sm text-foreground"
                     }
                   >
-                    <time dateTime={record.consent_expires_at}>
+                    <time
+                      dateTime={record.consent_expires_at}
+                      title={record.consent_expires_at}
+                    >
                       {consentExpiryText}
                     </time>
                   </dd>
@@ -361,6 +366,7 @@ export function CandidateDetail({
                       Hết hạn:{" "}
                       <time
                         dateTime={pin.expires_at}
+                        title={pin.expires_at}
                         className={
                           isNumericTimestamp(pinExpiryText)
                             ? "font-mono tabular-nums"
@@ -414,6 +420,7 @@ export function CandidateDetail({
                           Thời điểm:{" "}
                           <time
                             dateTime={item.observed_at}
+                            title={item.observed_at}
                             className={
                               isNumericTimestamp(observedText)
                                 ? "font-mono tabular-nums"

@@ -67,8 +67,9 @@ export class MemorySessionState {
    * confirms the same session is still alive; anything else is discarded.
    */
   async restore(): Promise<boolean> {
+    const hasSession = () => this.#value !== undefined;
     const stored = this.#persistence?.read();
-    if (!stored || this.#value) return false;
+    if (!stored || hasSession()) return false;
     const ticket = this.ticket();
     let value: LoginResult | undefined;
     try {
@@ -83,6 +84,7 @@ export class MemorySessionState {
       // A damaged entry is the same as none.
     }
     const confirmed = value ? await this.#confirmed(value) : null;
+    if (!this.isCurrent(ticket) || hasSession()) return false;
     if (!value || !confirmed?.verified) {
       this.#persistence?.remove();
       return false;

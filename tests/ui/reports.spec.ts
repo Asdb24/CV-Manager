@@ -356,18 +356,20 @@ test.describe.serial("Reports", () => {
       page.getByRole("heading", { level: 1, name: "Báo cáo" }),
     ).toBeVisible();
     const stages = page.getByRole("region", { name: "Giai đoạn" });
-    await expect(stages).toContainText("4 hồ sơ trong phạm vi");
+    await expect(stages).toContainText("4 hồ sơ");
+    await expect(stages).not.toContainText("trong phạm vi");
     await expect(stages).toContainText("Phỏng vấn1");
     const assessed = page.getByRole("region", { name: "Đánh giá đã chấm" });
     await expect(assessed).toContainText("2 / 4 hồ sơ có tổng điểm");
-    await expect(assessed).toContainText("Đã chấm, tổng điểm chưa xác định1");
+    await expect(assessed).toContainText("Đã chấm nhưng còn mục Chưa rõ1");
     await expect(assessed).toContainText("Chưa đánh giá1");
     const recommendations = page.getByRole("region", { name: "Khuyến nghị" });
     await expect(recommendations).toContainText("Trên 3 hồ sơ đã chấm");
     await expect(recommendations).toContainText("Tuyển1");
     const ai = page.getByRole("region", { name: "Đề xuất AI" });
     await expect(ai).toContainText("1 / 3 bản chấm có tham khảo AI");
-    await expect(page.getByText(/^Số liệu lúc /u)).toContainText(
+    await expect(page.getByText(/^Số liệu lúc /u)).toBeVisible();
+    await expect(page.getByText(/^Số liệu lúc /u)).not.toContainText(
       "Bộ tiêu chí phiên bản 2",
     );
     await page.screenshot({
@@ -434,7 +436,7 @@ test.describe.serial("Reports", () => {
       .poll(() => seen.rows.at(-1)?.searchParams.get("position_id"))
       .toBe(POSITION_ID);
     const downloading = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Tải CSV" }).click();
+    await page.getByRole("button", { name: "Tải bảng Excel (.csv)" }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe(
       "bao-cao-ho-so-20261201-030000.csv",
@@ -447,7 +449,7 @@ test.describe.serial("Reports", () => {
     expect(bytes.toString("utf8")).toContain("'=1+1 Mẫu (hư cấu)");
     expect(seen.csv.at(-1)?.searchParams.get("position_id")).toBe(POSITION_ID);
     await expect(
-      page.getByRole("status").filter({ hasText: "Đã tạo tệp" }),
+      page.getByRole("status").filter({ hasText: "Đã lưu" }),
     ).toBeVisible();
   });
 
