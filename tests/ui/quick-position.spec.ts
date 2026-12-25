@@ -1211,7 +1211,13 @@ test("case 5 + #8 + #10: Escape restores focus, Enter submit retains focus on su
     exact: true,
   });
   await expect(heading).toBeVisible();
-  await expectAssistantFocused(page);
+  // Without a JD the next step is the description, so its box has the focus.
+  await expect(
+    page.getByRole("tab", { name: "Mô tả", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toBeFocused();
   const activeTagAfterCreate = await page.evaluate(
     () => document.activeElement?.tagName ?? "",
   );
