@@ -17,25 +17,22 @@ import { RetryKey } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
+import { DialogFooter } from "@cv/ui/components/ui/dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cv/ui/components/ui/dialog";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
-import {
-  ERASE_CONFIRMATION,
+  candidateTarget,
   confirmationMatches,
   removeCandidate,
-  shortCandidateId,
 } from "../candidates/erasure-model";
+import {
+  ConfirmDeleteField,
+  DeleteDialog,
+  DeleteTargetList,
+  ErrorNote,
+} from "../deletion/dialog-parts";
 import {
   deletedIds,
   finished,
+  keptIds,
   type DeleteOutcome,
   type DeleteTarget,
 } from "../deletion/run";
@@ -51,6 +48,8 @@ import {
   samePreview,
 } from "./delete-model";
 
+const COUNTING_PREVIEW_NOTICE = "Đang đếm dữ liệu sẽ bị xóa…";
+
 type PreviewState =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
@@ -65,19 +64,17 @@ export function DeleteCompaniesDialog({
   session,
   targets,
   onClose,
+  onReload,
 }: {
   session: MemorySessionState;
   targets: readonly DeleteTarget[];
-  onClose: (deletedIds: readonly string[]) => void;
+  onClose: (deletedIds: readonly string[], keptIds: readonly string[]) => void;
+  onReload?: (() => void) | undefined;
 }) {
   const repository = useMemo(() => new CompanyRepository(session), [session]);
   const retryKey = useRef(new RetryKey()).current;
   const targetIds = useMemo(() => targets.map((t) => t.id), [targets]);
-  const inputId = useId();
   const leavingId = useId();
-  const opener = useRef<Element | null>(
-    typeof document === "undefined" ? null : document.activeElement,
-  );
   const intakeBusy = useSyncExternalStore(
     subscribeIntake,
     () => intakeRunning(session),
@@ -93,7 +90,6 @@ export function DeleteCompaniesDialog({
   const [changedNotice, setChangedNotice] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [intakeHeld, setIntakeHeld] = useState(false);
 
   const confirmedCompaniesRef = useRef<Map<string, CompanyDeleteItem>>(
     new Map(),
@@ -102,6 +98,7 @@ export function DeleteCompaniesDialog({
   const inActionRef = useRef(false);
   const aliveRef = useRef(true);
   const closedRef = useRef(false);
+  const isAlive = () => aliveRef.current;
 
   const removePerson = useCallback(
     (target: DeleteTarget): Promise<DeleteOutcome> => {
@@ -142,6 +139,7 @@ export function DeleteCompaniesDialog({
         closedRef.current = true;
         onCloseRef.current(
           companyRunRef.current ? deletedIds(companyRunRef.current) : [],
+          companyRunRef.current ? keptIds(companyRunRef.current) : [],
         );
       }
     };
@@ -175,16 +173,20 @@ export function DeleteCompaniesDialog({
   function handleClose() {
     if (busy || closedRef.current) return;
     closedRef.current = true;
-    onClose(companyRunner.run ? deletedIds(companyRunner.run) : []);
+    const ids = companyRunner.run ? deletedIds(companyRunner.run) : [];
+    const kept = companyRunner.run ? keptIds(companyRunner.run) : [];
+    onClose(ids, kept);
+    if (
+      ids.length === 0 &&
+      (peopleRunner.run !== null || companyRunner.run !== null)
+    ) {
+      onReload?.();
+    }
   }
 
-  async function startCompaniesStep() {
-    if (intakeRunning(session)) {
-      if (aliveRef.current) setIntakeHeld(true);
-      return;
-    }
-    if (aliveRef.current) setIntakeHeld(false);
-    await companyRunner.start(targets);
+  function startCompaniesStep() {
+    if (intakeRunning(session)) return Promise.resolve(undefined);
+    return companyRunner.start(targets);
   }
 
   async function handleSubmit() {
@@ -199,14 +201,13 @@ export function DeleteCompaniesDialog({
     setChecking(true);
     setChangedNotice(false);
     setActionError(null);
-    setIntakeHeld(false);
     const displayed = previewState.preview;
     try {
       const fresh = await repository.deletePreview(
         targetIds,
         new AbortController().signal,
       );
-      if (!aliveRef.current) return;
+      if (!isAlive()) return;
       if (!samePreview(displayed, fresh)) {
         setPreviewState({ kind: "ready", preview: fresh });
         setTyped("");
@@ -221,13 +222,10 @@ export function DeleteCompaniesDialog({
       currentLeavingRef.current = new Set(fresh.leaving.map((item) => item.id));
       setChecking(false);
       if (deleteLeaving && fresh.leaving.length > 0) {
-        const leavingTargets: DeleteTarget[] = fresh.leaving.map((item) => ({
-          id: item.id,
-          label: shortCandidateId(item.id),
-          revision: item.revision,
-        }));
+        const leavingTargets: DeleteTarget[] =
+          fresh.leaving.map(candidateTarget);
         const peopleResult = await peopleRunner.start(leavingTargets);
-        if (!aliveRef.current) return;
+        if (!isAlive()) return;
         if (finished(peopleResult) && !peopleResult.stopped) {
           await startCompaniesStep();
         }
@@ -235,12 +233,12 @@ export function DeleteCompaniesDialog({
         await startCompaniesStep();
       }
     } catch (error) {
-      if (aliveRef.current) {
+      if (isAlive()) {
         setActionError(companyFailure(error).record.message);
       }
     } finally {
       inActionRef.current = false;
-      if (aliveRef.current) setChecking(false);
+      if (isAlive()) setChecking(false);
     }
   }
 
@@ -248,7 +246,6 @@ export function DeleteCompaniesDialog({
     if (inActionRef.current || intakeRunning(session)) return;
     inActionRef.current = true;
     setActionError(null);
-    setIntakeHeld(false);
     try {
       if (companyRunner.run !== null) {
         await companyRunner.resume();
@@ -265,32 +262,32 @@ export function DeleteCompaniesDialog({
             new AbortController().signal,
           );
         } catch (error) {
-          if (aliveRef.current) {
+          if (isAlive()) {
             setActionError(companyFailure(error).record.message);
           }
           return;
         } finally {
-          if (aliveRef.current) setChecking(false);
+          if (isAlive()) setChecking(false);
         }
-        if (!aliveRef.current || intakeRunning(session)) return;
+        if (!isAlive() || intakeRunning(session)) return;
         currentLeavingRef.current = new Set(
           fresh.leaving.map((item) => item.id),
         );
         const nextPeople = await peopleRunner.resume();
-        if (!aliveRef.current) return;
+        if (!isAlive()) return;
         if (finished(nextPeople) && !nextPeople.stopped) {
           await startCompaniesStep();
         }
         return;
       }
       const cleared = await peopleRunner.resume();
-      if (!aliveRef.current) return;
+      if (!isAlive()) return;
       if (finished(cleared) && !cleared.stopped) {
         await startCompaniesStep();
       }
     } finally {
       inActionRef.current = false;
-      if (aliveRef.current) setChecking(false);
+      if (isAlive()) setChecking(false);
     }
   }
 
@@ -298,323 +295,262 @@ export function DeleteCompaniesDialog({
   const started = peopleRunner.run !== null || companyRunner.run !== null;
 
   return (
-    <Dialog
-      open={true}
-      onOpenChange={(next) => {
-        if (!next && !busy) handleClose();
-      }}
+    <DeleteDialog
+      className="company-delete-dialog"
+      title={
+        single
+          ? "Xóa vĩnh viễn công ty"
+          : `Xóa vĩnh viễn ${String(targets.length)} công ty`
+      }
+      description={
+        single
+          ? `Xóa ${targets[0]?.label ?? ""}. Không thể hoàn tác.`
+          : `Xóa ${String(targets.length)} công ty đã chọn. Không thể hoàn tác.`
+      }
+      busy={busy}
+      onClose={handleClose}
     >
-      <DialogContent
-        data-cv-screen=""
-        className="company-delete-dialog max-w-lg"
-        showCloseButton={!busy}
-        onEscapeKeyDown={(event) => {
-          if (busy) event.preventDefault();
-        }}
-        onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
-        }}
-        onCloseAutoFocus={(event) => {
-          if (
-            opener.current instanceof HTMLElement &&
-            opener.current.isConnected
-          ) {
-            event.preventDefault();
-            opener.current.focus();
-          }
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {single
-              ? "Xóa vĩnh viễn công ty"
-              : `Xóa vĩnh viễn ${String(targets.length)} công ty`}
-          </DialogTitle>
-          <DialogDescription>
-            {single
-              ? `Xóa ${targets[0]?.label ?? ""}. Không thể hoàn tác.`
-              : `Xóa ${String(targets.length)} công ty đã chọn. Không thể hoàn tác.`}
-          </DialogDescription>
-        </DialogHeader>
-
-        {!started ? (
-          previewState.kind === "loading" ? (
-            <>
-              <p role="status" className="m-0 text-sm text-muted-foreground">
-                Đang đếm dữ liệu sẽ bị xóa…
-              </p>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    handleClose();
-                  }}
-                >
-                  Đóng
-                </Button>
-              </DialogFooter>
-            </>
-          ) : previewState.kind === "failed" ? (
-            <>
-              <p
-                role="alert"
-                className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+      {!started ? (
+        previewState.kind === "loading" ? (
+          <>
+            <p role="status" className="m-0 text-sm text-muted-foreground">
+              {COUNTING_PREVIEW_NOTICE}
+            </p>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  handleClose();
+                }}
               >
-                {previewState.message}
-              </p>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    handleClose();
-                  }}
-                >
-                  Đóng
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setPreviewAttempt((value) => value + 1);
-                  }}
-                >
-                  Thử lại
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            (() => {
-              const { preview } = previewState;
-              const lines = previewLines(preview);
-              const keptLine = keptPeopleLine(preview, deleteLeaving);
-              const emptyCompany = preview.totals.positions === 0;
-              return (
-                <form
-                  className="company-delete-form space-y-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void handleSubmit();
-                  }}
-                >
-                  {emptyCompany ? (
-                    <p className="m-0 text-sm text-foreground">
-                      {single
-                        ? "Công ty này chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."
-                        : "Các công ty đã chọn chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."}
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      <div className="space-y-1">
-                        <p className="m-0 text-sm font-medium text-foreground">
-                          Sẽ bị xóa:
-                        </p>
-                        <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-foreground">
-                          {lines.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      </div>
-                      {keptLine && (
-                        <p className="m-0 text-sm text-muted-foreground">
-                          {keptLine}
-                        </p>
-                      )}
-                      {preview.leaving.length > 0 && (
-                        <div className="space-y-1.5 rounded-[var(--radius)] border border-border bg-muted/40 p-3">
-                          <label
-                            htmlFor={leavingId}
-                            className="flex cursor-pointer items-start gap-2.5 text-sm font-medium text-foreground"
-                          >
-                            <Checkbox
-                              id={leavingId}
-                              checked={deleteLeaving}
-                              disabled={checking}
-                              onCheckedChange={(checked) => {
-                                setDeleteLeaving(checked === true);
-                              }}
-                            />
-                            <span>
-                              {single
-                                ? `Xóa luôn ${String(preview.leaving.length)} ứng viên chỉ ứng tuyển vào công ty này`
-                                : `Xóa luôn ${String(preview.leaving.length)} ứng viên chỉ ứng tuyển vào các công ty này`}
-                            </span>
-                          </label>
-                          <p className="m-0 pl-8 text-xs text-muted-foreground">
-                            Xóa cả tệp CV, thông tin liên hệ và điểm của họ.
-                            Người có hồ sơ ở công ty khác không bị xóa.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Các bản sao lưu tạo trước đó vẫn còn dữ liệu này.
-                  </p>
-                  {changedNotice && (
-                    <p
-                      role="alert"
-                      className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                    >
-                      Dữ liệu vừa thay đổi. Xem lại số liệu bên trên rồi xác
-                      nhận lại.
-                    </p>
-                  )}
-                  {actionError && (
-                    <p
-                      role="alert"
-                      className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                    >
-                      {actionError}
-                    </p>
-                  )}
-                  {intakeBusy && (
-                    <p
-                      role="alert"
-                      className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                    >
-                      {INTAKE_RUNNING_NOTICE}
-                    </p>
-                  )}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor={inputId}>
-                      Nhập {ERASE_CONFIRMATION} để xác nhận
-                    </Label>
-                    <Input
-                      id={inputId}
-                      autoComplete="off"
-                      value={typed}
-                      disabled={checking}
-                      onChange={(event) => {
-                        setTyped(event.target.value);
-                        setActionError(null);
-                      }}
-                    />
-                  </div>
-                  <DialogFooter>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        handleClose();
-                      }}
-                    >
-                      Đóng
-                    </Button>
-                    <Button
-                      type="submit"
-                      variant="destructive"
-                      disabled={
-                        busy || intakeBusy || !confirmationMatches(typed)
-                      }
-                    >
-                      {single
-                        ? "Xóa công ty"
-                        : `Xóa ${String(targets.length)} công ty`}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              );
-            })()
-          )
+                Đóng
+              </Button>
+            </DialogFooter>
+          </>
+        ) : previewState.kind === "failed" ? (
+          <>
+            <ErrorNote>{previewState.message}</ErrorNote>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  handleClose();
+                }}
+              >
+                Đóng
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPreviewAttempt((value) => value + 1);
+                }}
+              >
+                Thử lại
+              </Button>
+            </DialogFooter>
+          </>
         ) : (
-          <div className="space-y-4">
-            {intakeBusy && (
-              <p
-                role="alert"
-                className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+          (() => {
+            const { preview } = previewState;
+            const lines = previewLines(preview);
+            const keptLine = keptPeopleLine(preview, deleteLeaving);
+            const emptyCompany = preview.totals.positions === 0;
+            return (
+              <form
+                className="company-delete-form space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleSubmit();
+                }}
               >
-                {INTAKE_RUNNING_NOTICE}
-              </p>
-            )}
-            {actionError && (
-              <p
-                role="alert"
-                className="m-0 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-              >
-                {actionError}
-              </p>
-            )}
-            {peopleRunner.run !== null && (
-              <div className="space-y-2">
-                <p className="m-0 text-sm font-semibold text-foreground">
-                  Bước 1 trên 2: xóa ứng viên
-                </p>
-                <DeleteRunView
-                  run={peopleRunner.run}
-                  running={peopleRunner.running}
-                  stopping={peopleRunner.stopping}
-                  noun="ứng viên"
-                  hasNextStep={companyRunner.run === null}
-                  resumeDisabled={busy || intakeBusy}
-                  onStop={peopleRunner.stop}
-                  onResume={() => {
-                    void handleResume();
-                  }}
-                />
-                {companyRunner.run === null && !peopleRunner.running && (
-                  <>
-                    <p className="m-0 text-sm text-muted-foreground">
-                      Chưa xóa công ty nào vì chưa xóa hết ứng viên.
-                    </p>
-                    {intakeHeld &&
-                      finished(peopleRunner.run) &&
-                      !peopleRunner.run.stopped && (
-                        <div className="flex flex-wrap justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={busy || intakeBusy}
-                            onClick={() => {
-                              void handleResume();
-                            }}
-                          >
-                            Tiếp tục xóa
-                          </Button>
-                        </div>
-                      )}
-                  </>
+                {!single && preview.companies.length > 0 && (
+                  <DeleteTargetList
+                    label="Danh sách công ty sẽ bị xóa"
+                    items={preview.companies.map((company) => ({
+                      id: company.id,
+                      text: `${company.name} — ${String(company.positions)} vị trí, ${String(company.applications)} hồ sơ`,
+                    }))}
+                  />
                 )}
-              </div>
-            )}
-            {companyRunner.run !== null && (
-              <div className="space-y-2">
-                {peopleRunner.run !== null && (
-                  <p className="m-0 text-sm font-semibold text-foreground">
-                    Bước 2 trên 2: xóa công ty
+                {emptyCompany ? (
+                  <p className="m-0 text-sm text-foreground">
+                    {single
+                      ? "Công ty này chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."
+                      : "Các công ty đã chọn chưa có vị trí nào. Lịch sử thay đổi của công ty cũng bị xóa."}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="space-y-1">
+                      <p className="m-0 text-sm font-medium text-foreground">
+                        Sẽ bị xóa:
+                      </p>
+                      <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-foreground">
+                        {lines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    {keptLine && (
+                      <p className="m-0 text-sm text-muted-foreground">
+                        {keptLine}
+                      </p>
+                    )}
+                    {preview.leaving.length > 0 && (
+                      <div className="space-y-1.5 rounded-[var(--radius)] border border-border bg-muted/40 p-3">
+                        <label
+                          htmlFor={leavingId}
+                          className="flex cursor-pointer items-start gap-2.5 text-sm font-medium text-foreground"
+                        >
+                          <Checkbox
+                            id={leavingId}
+                            checked={deleteLeaving}
+                            disabled={checking}
+                            onCheckedChange={(checked) => {
+                              setDeleteLeaving(checked === true);
+                            }}
+                          />
+                          <span>
+                            {single
+                              ? `Xóa luôn ${String(preview.leaving.length)} ứng viên chỉ ứng tuyển vào công ty này`
+                              : `Xóa luôn ${String(preview.leaving.length)} ứng viên chỉ ứng tuyển vào các công ty này`}
+                          </span>
+                        </label>
+                        <p className="m-0 pl-8 text-xs text-muted-foreground">
+                          Xóa cả tệp CV, thông tin liên hệ và điểm của họ. Người
+                          có hồ sơ ở công ty khác không bị xóa.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <p className="m-0 text-xs text-muted-foreground">
+                  Các bản sao lưu tạo trước đó vẫn còn dữ liệu này.
+                </p>
+                {checking && (
+                  <p
+                    role="status"
+                    className="m-0 text-sm text-muted-foreground"
+                  >
+                    {COUNTING_PREVIEW_NOTICE}
                   </p>
                 )}
-                <DeleteRunView
-                  run={companyRunner.run}
-                  running={companyRunner.running}
-                  stopping={companyRunner.stopping}
-                  noun="công ty"
-                  resumeDisabled={busy || intakeBusy}
-                  onStop={companyRunner.stop}
-                  onResume={() => {
-                    void handleResume();
+                {changedNotice && (
+                  <ErrorNote>
+                    Dữ liệu vừa thay đổi. Xem lại số liệu bên trên rồi xác nhận
+                    lại.
+                  </ErrorNote>
+                )}
+                {actionError && <ErrorNote>{actionError}</ErrorNote>}
+                {intakeBusy && <ErrorNote>{INTAKE_RUNNING_NOTICE}</ErrorNote>}
+                <ConfirmDeleteField
+                  value={typed}
+                  readOnly={checking}
+                  onChange={(value) => {
+                    setTyped(value);
+                    setActionError(null);
                   }}
                 />
-              </div>
-            )}
-            {!busy && (
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    handleClose();
-                  }}
-                >
-                  Đóng
-                </Button>
-              </DialogFooter>
-            )}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      handleClose();
+                    }}
+                  >
+                    Đóng
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={busy || intakeBusy || !confirmationMatches(typed)}
+                  >
+                    {single
+                      ? "Xóa công ty"
+                      : `Xóa ${String(targets.length)} công ty`}
+                  </Button>
+                </DialogFooter>
+              </form>
+            );
+          })()
+        )
+      ) : (
+        <div className="space-y-4">
+          {intakeBusy && <ErrorNote>{INTAKE_RUNNING_NOTICE}</ErrorNote>}
+          {actionError && <ErrorNote>{actionError}</ErrorNote>}
+          {peopleRunner.run !== null && (
+            <div className="space-y-2">
+              <p className="m-0 text-sm font-semibold text-foreground">
+                Bước 1 trên 2: xóa ứng viên
+              </p>
+              {checking ? (
+                <p role="status" className="m-0 text-sm text-muted-foreground">
+                  {COUNTING_PREVIEW_NOTICE}
+                </p>
+              ) : (
+                <>
+                  <DeleteRunView
+                    run={peopleRunner.run}
+                    running={peopleRunner.running}
+                    stopping={peopleRunner.stopping}
+                    noun="ứng viên"
+                    hasNextStep={companyRunner.run === null}
+                    resumeDisabled={busy || intakeBusy}
+                    onStop={peopleRunner.stop}
+                    onResume={() => {
+                      void handleResume();
+                    }}
+                  />
+                  {companyRunner.run === null && !peopleRunner.running && (
+                    <p className="m-0 text-sm text-muted-foreground">
+                      {finished(peopleRunner.run)
+                        ? "Đã xử lý hết ứng viên, chưa xóa công ty nào. Bấm Tiếp tục xóa để xóa công ty."
+                        : "Chưa xóa công ty nào vì chưa xóa hết ứng viên."}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {companyRunner.run !== null && (
+            <div className="space-y-2">
+              {peopleRunner.run !== null && (
+                <p className="m-0 text-sm font-semibold text-foreground">
+                  Bước 2 trên 2: xóa công ty
+                </p>
+              )}
+              <DeleteRunView
+                run={companyRunner.run}
+                running={companyRunner.running}
+                stopping={companyRunner.stopping}
+                noun="công ty"
+                resumeDisabled={busy || intakeBusy}
+                onStop={companyRunner.stop}
+                onResume={() => {
+                  void handleResume();
+                }}
+              />
+            </div>
+          )}
+          {!busy && (
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  handleClose();
+                }}
+              >
+                Đóng
+              </Button>
+            </DialogFooter>
+          )}
+        </div>
+      )}
+    </DeleteDialog>
   );
 }

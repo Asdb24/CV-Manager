@@ -62,9 +62,13 @@ export function RenewalForm({
       ?.focus();
   }, [failure]);
 
-  const error = (field: CandidateFailure["field"]) =>
-    failure?.errors?.find((item) => item.field === field)?.message ??
-    (failure?.field === field ? failure.message : null);
+  const error = (field: CandidateFailure["field"]) => {
+    if (!failure) return null;
+    return (
+      failure.errors?.find((item) => item.field === field)?.message ??
+      (failure.field === field ? failure.message : null)
+    );
+  };
 
   const contactId = `${idPrefix}-contact`;
   const expiresId = `${idPrefix}-consent_expires_at`;
@@ -289,7 +293,7 @@ export function RenewalForm({
         )}
       </div>
 
-      {showGeneralFailure && failure && (
+      {showGeneralFailure && (
         <UiStateNotice kind="error" title={failure.message}>
           {unattachedErrors.map((item) => (
             <p key={`${item.code}:${item.message}`} className="m-0 mt-1">

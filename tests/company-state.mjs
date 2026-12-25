@@ -890,6 +890,9 @@ async function withDeleteWorkspace(initialCompany, options, run) {
               setDeleting(null);
               ws.deleted(ids);
             },
+            onReload() {
+              void ws.load();
+            },
           })
         : null,
     );
@@ -1091,11 +1094,13 @@ await withDeleteWorkspace(
         view.find((n) => n.props.role === "alert") !== null,
     );
     findButton(view, "Tiếp tục xóa").props.onClick();
+    await view.flush();
 
     await view.waitFor(() =>
       view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
     );
     findButton(view, "Đóng").props.onClick();
+    await view.flush();
     await view.waitFor(
       () =>
         selectedId() === null &&
@@ -1164,6 +1169,7 @@ await withDeleteWorkspace(
       view.text().includes("Đã xóa vĩnh viễn 1 công ty."),
     );
     findButton(view, "Đóng").props.onClick();
+    await view.flush();
     await view.waitFor(
       () =>
         selectedId() === null &&
@@ -1398,13 +1404,19 @@ await withDeleteWorkspace(
         .props.onClick();
       await view.flush();
       findButton(view, "Xóa 1 công ty").props.onClick();
-      await view.waitFor(() => view.find((n) => n.type === "input") !== null);
+      // The list's search form is on the screen too: look for the dialog's own form and field.
+      const deleteForm = () =>
+        view.find((n) => n.props.className?.includes("company-delete-form"));
+      await view.waitFor(() => deleteForm() !== null);
 
-      view.find((n) => n.type === "input").props.onChange({
-        target: { value: "XÓA" },
-      });
+      view
+        .findAll((n) => n.type === "input")
+        .at(-1)
+        .props.onChange({
+          target: { value: "XÓA" },
+        });
       await view.flush();
-      view.find((n) => n.type === "form").props.onSubmit({
+      deleteForm().props.onSubmit({
         preventDefault() {},
       });
       await deleteArrived;
@@ -1427,6 +1439,7 @@ await withDeleteWorkspace(
       assert.ok(view.text().includes("Đã xóa vĩnh viễn 1 công ty."));
 
       findButton(view, "Đóng").props.onClick();
+      await view.flush();
       await view.waitFor(
         () =>
           view.find((n) => n.props.role === "dialog") === null &&
@@ -1481,6 +1494,64 @@ await withDeleteWorkspace(
     await new Promise((resolve) => apiServer.close(resolve));
   }
 }
+
+// (d8) Closing after a lost-reply 503 reloads the company page so a committed deletion becomes 404 instead of stale data.
+await withDeleteWorkspace(
+  {
+    id: "comp-1",
+    name: "Công ty Mất Kết Nối Sau Xóa",
+    revision: 1,
+    archived_at: null,
+  },
+  {
+    onDeleteRequest: (_req, res, { markDeleted }) => {
+      markDeleted();
+      res.statusCode = 503;
+      res.end(
+        JSON.stringify({
+          code: "DATABASE_UNAVAILABLE",
+          message: "Mất kết nối sau khi gửi.",
+          field: null,
+          action: "retry_same_key",
+        }),
+      );
+    },
+  },
+  async ({ view, workspace }) => {
+    findButton(view, "Xóa vĩnh viễn công ty").props.onClick();
+    await view.waitFor(() => view.find((n) => n.type === "input") !== null);
+
+    view
+      .find((n) => n.type === "input")
+      .props.onChange({ target: { value: "XÓA" } });
+    await view.flush();
+    view
+      .find(
+        (n) =>
+          n.type === "form" &&
+          n.props.className?.includes("company-delete-form"),
+      )
+      .props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view.text().includes("Mất kết nối sau khi gửi.") &&
+        findButton(view, "Đóng") !== null,
+    );
+    findButton(view, "Đóng").props.onClick();
+    await view.flush();
+
+    await view.waitFor(
+      () =>
+        !workspace().loading &&
+        workspace().company === null &&
+        workspace().failure?.code === "COMPANY_NOT_FOUND",
+    );
+    assert.ok(
+      view.text().includes("Không tìm thấy công ty trong phạm vi được phép."),
+    );
+  },
+);
 
 console.log(
   "COMPANY_SCOPE_REALM_CANCEL_AND_HTTP_LOGOUT: PASS (unit supplement, not DB/native proof)",

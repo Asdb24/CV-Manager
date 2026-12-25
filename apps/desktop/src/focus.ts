@@ -24,3 +24,12 @@ export function focusLost(
 ): boolean {
   return active === null || active === body || !active.isConnected;
 }
+
+/** Focuses the current screen heading (`main h1`, or standalone `h1`). */
+export function focusScreenHeading(): void {
+  if (typeof document === "undefined") return;
+  (
+    document.querySelector<HTMLElement>("main h1") ??
+    document.querySelector<HTMLElement>("h1")
+  )?.focus();
+}

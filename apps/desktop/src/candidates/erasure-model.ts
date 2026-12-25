@@ -2,6 +2,7 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import type { MemorySessionState } from "@cv/api-client/session";
 import {
+  DELETE_CONFIRMATION,
   DELETE_FAILED,
   outcomeOf,
   type DeleteOutcome,
@@ -13,7 +14,7 @@ export type ErasureDueItem = components["schemas"]["ErasureDueItem"];
 export type ErasureReceipt = components["schemas"]["ErasureReceipt"];
 
 /** What the admin types to unlock the erase button. */
-export const ERASE_CONFIRMATION = "XÓA";
+export const ERASE_CONFIRMATION = DELETE_CONFIRMATION;
 
 export const ERASE_WARNING =
   "Xóa vĩnh viễn mọi dữ liệu của ứng viên này: thông tin liên hệ, nguồn và đồng ý, mọi hồ sơ ứng tuyển, tệp CV, dữ kiện, phiếu chấm, đề xuất AI, kết quả sàng lọc và kiểm tra công bằng. Không thể hoàn tác. Các tệp CSV đã xuất ra máy trước đó không bị xóa.";
@@ -36,6 +37,18 @@ export function shortCandidateId(id: string): string {
   return `Hồ sơ #${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
+export function candidateTarget(item: {
+  id: string;
+  display_name?: string | null | undefined;
+  revision: number;
+}): DeleteTarget {
+  return {
+    id: item.id,
+    label: item.display_name ?? shortCandidateId(item.id),
+    revision: item.revision,
+  };
+}
+
 export function dueStatusText(item: ErasureDueItem): string {
   if (item.consent_status === "withdrawn") return "Đã rút lại đồng ý";
   if (item.consent_status === "expired") return "Hết hạn đồng ý";
@@ -43,8 +56,6 @@ export function dueStatusText(item: ErasureDueItem): string {
     return "Chính sách của hồ sơ chưa bắt đầu: kiểm tra ngày giờ của máy trước khi xóa";
   return "Chính sách của hồ sơ đã hết hiệu lực";
 }
-
-export const ERASURE_FAILED = DELETE_FAILED;
 
 export class ErasureRequestError extends Error {
   // Plain fields, not parameter properties: Node strips types but does not compile them.
@@ -71,7 +82,7 @@ function refusal(status: number, error: unknown): ErasureRequestError {
   return new ErasureRequestError(
     status,
     "ERASURE_REQUEST_FAILED",
-    ERASURE_FAILED,
+    DELETE_FAILED,
   );
 }
 
@@ -95,7 +106,7 @@ export async function removeCandidate(
   target: DeleteTarget,
 ): Promise<DeleteOutcome> {
   if (target.revision === undefined)
-    return { kind: "interrupted", reason: ERASURE_FAILED };
+    return { kind: "interrupted", reason: DELETE_FAILED };
   try {
     const receipt = await eraseCandidate(session, target.id, target.revision);
     return { kind: "deleted", filesPending: !receipt.complete };
@@ -114,7 +125,7 @@ export async function removeCandidate(
       {
         status: 0,
         code: "CONNECTION_LOST",
-        message: ERASURE_FAILED,
+        message: DELETE_FAILED,
       },
       "candidate",
     );

@@ -3,13 +3,13 @@ import { IconTrash } from "@tabler/icons-react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
-import type { DeleteTarget } from "../deletion/run";
+import { DELETE_FAILED, type DeleteTarget } from "../deletion/run";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import {
   DUE_INTRO,
-  ERASURE_FAILED,
   ErasureRequestError,
+  candidateTarget,
   dueStatusText,
   listErasureDue,
   shortCandidateId,
@@ -47,11 +47,13 @@ export function EraseCandidate({
         variant={variant}
         disabled={disabled}
         onClick={() => {
-          onDelete({
-            id: candidateId,
-            label: name ?? shortCandidateId(candidateId),
-            revision: expectedRevision,
-          });
+          onDelete(
+            candidateTarget({
+              id: candidateId,
+              display_name: name,
+              revision: expectedRevision,
+            }),
+          );
         }}
       >
         <IconTrash className="size-4" aria-hidden="true" />
@@ -273,7 +275,7 @@ export function ErasureDuePanel({
             message:
               error instanceof ErasureRequestError
                 ? error.message
-                : ERASURE_FAILED,
+                : DELETE_FAILED,
           });
       },
     );
