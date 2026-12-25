@@ -51,6 +51,7 @@ export function rubricApprovalBlocker(
   definition: Definition,
   jds: readonly JD[],
   sources: readonly JobSource[],
+  canUseJdSource = false,
 ): string | null {
   const cited = new Set(
     definition.criteria.flatMap((criterion) => criterion.source_ids),
@@ -68,6 +69,10 @@ export function rubricApprovalBlocker(
         (source) =>
           `Nguồn “${source.title}” (bản ${String(source.version)}) còn là bản nháp: mở từng tiêu chí, mở mục “Nâng cao”, bỏ chọn bản này và chọn bản đã duyệt (chưa có thì duyệt nguồn ở ${SOURCES_FOLD_PLACE} trước).`,
       ),
+    ...(canUseJdSource &&
+    definition.criteria.some((criterion) => criterion.source_ids.length === 0)
+      ? ["Bấm “Dùng JD đã duyệt làm nguồn” ở cuối thẻ này trước khi duyệt."]
+      : []),
   ];
   return steps.length > 0 ? steps.join(" ") : null;
 }
@@ -80,6 +85,7 @@ export function RubricEditorBlock({
   copiedFromJd = null,
   jds,
   sources,
+  canUseJdSource = false,
   currentJdId = null,
   bounds,
   disabled,
@@ -88,7 +94,6 @@ export function RubricEditorBlock({
   reviewed,
   lastResult = null,
   editorHeadingRef,
-  reusedNoticeRef,
   checksHeadingRef,
   onDefinitionChange,
   onCutoffsChange,
@@ -102,6 +107,7 @@ export function RubricEditorBlock({
   copiedFromJd?: string | null | undefined;
   jds: JD[];
   sources: JobSource[];
+  canUseJdSource?: boolean | undefined;
   currentJdId?: string | null | undefined;
   bounds: Bounds;
   disabled: boolean;
@@ -110,7 +116,6 @@ export function RubricEditorBlock({
   reviewed: string[];
   lastResult?: string | null | undefined;
   editorHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
-  reusedNoticeRef?: RefObject<HTMLDivElement | null> | undefined;
   checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onDefinitionChange: (next: Definition) => void;
   onCutoffsChange: (next: Cutoffs | null) => void;
@@ -162,7 +167,12 @@ export function RubricEditorBlock({
     })),
     bounds.decimal_characters,
   );
-  const draftBlocker = rubricApprovalBlocker(definition, jds, sources);
+  const draftBlocker = rubricApprovalBlocker(
+    definition,
+    jds,
+    sources,
+    canUseJdSource,
+  );
   const totalBlocker =
     normalizedTotal !== null && normalizedTotal !== "100"
       ? "Tổng trọng số phải đúng 100 để duyệt."
@@ -198,11 +208,7 @@ export function RubricEditorBlock({
         </h4>
 
         {reused && (
-          <ReusedRubricNotice
-            reused={reused}
-            definition={definition}
-            noticeRef={reusedNoticeRef}
-          />
+          <ReusedRubricNotice reused={reused} definition={definition} />
         )}
 
         <RubricForm

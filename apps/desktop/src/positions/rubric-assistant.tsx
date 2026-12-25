@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { IconRefresh, IconSend, IconSparkles } from "@tabler/icons-react";
+import { staffAuthorityKey } from "@cv/api-client/company";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
@@ -23,8 +24,17 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { FoldButton } from "../fold-button";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
-import { assistantStatus, type AssistantTurn } from "./assistant-status";
+import {
+  assistantStatus,
+  completedDraftIds,
+  isWaitingTurn,
+  type AssistantTurn,
+} from "./assistant-status";
 import { qualityErrors } from "./quality";
+import {
+  keepAssistantConversation,
+  keptAssistantConversation,
+} from "./workspace-store";
 
 const POLL_MS = 3000;
 // rubric_assistant.max_requirement_chars of the shipped configuration; the server refuses a
@@ -40,8 +50,6 @@ const REASONS: Record<string, string> = {
   RUBRIC_ASSIST_PROMPT_MISMATCH:
     "Cấu hình trợ lý AI chưa được kiểm định; liên hệ người quản trị.",
 };
-
-type Turn = AssistantTurn;
 
 function failure(error: unknown): string {
   const value = error as
@@ -62,11 +70,15 @@ function isUnavailableError(error: unknown): boolean {
 
 function DraftSummary({
   result,
+  applied,
   disabled,
+  disabledDescribedBy,
   onApply,
 }: {
   result: RubricDraftResult;
+  applied: boolean;
   disabled: boolean;
+  disabledDescribedBy?: string | undefined;
   onApply: () => void;
 }) {
   const errors = qualityErrors(result.quality.issues, result.definition);
@@ -114,7 +126,9 @@ function DraftSummary({
           className="rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft p-3 text-sm text-destructive-soft-fg"
         >
           <p className="m-0 font-semibold">
-            Bấm “Đưa vào biểu mẫu”, rồi bổ sung trong biểu mẫu trước khi duyệt:
+            {applied
+              ? "Bổ sung trong biểu mẫu trước khi duyệt:"
+              : "Bấm “Đưa vào biểu mẫu”, rồi bổ sung trong biểu mẫu trước khi duyệt:"}
           </p>
           <ul className="mt-1 mb-0 list-disc pl-5">
             {errors.map(({ code, text }) => (
@@ -130,8 +144,13 @@ function DraftSummary({
         </p>
       )}
       <div>
-        <Button type="button" disabled={disabled} onClick={onApply}>
-          Đưa vào biểu mẫu
+        <Button
+          type="button"
+          disabled={disabled}
+          aria-describedby={disabledDescribedBy}
+          onClick={onApply}
+        >
+          {applied ? "Đưa lại vào biểu mẫu" : "Đưa vào biểu mẫu"}
         </Button>
       </div>
     </div>
@@ -148,6 +167,7 @@ export function RubricAssistant({
   sources,
   defaultJdId,
   disabled,
+  disabledDescribedBy,
   onApply,
   onAvailabilityChange,
 }: {
@@ -158,19 +178,37 @@ export function RubricAssistant({
   sources: JobSource[];
   defaultJdId: string;
   disabled: boolean;
-  onApply: (definition: Definition, result: RubricDraftResult) => void;
+  disabledDescribedBy?: string | undefined;
+  onApply: (
+    definition: Definition,
+    result: RubricDraftResult,
+    options?: { auto?: boolean | undefined },
+  ) => boolean;
   onAvailabilityChange?: ((available: boolean) => void) | undefined;
 }) {
   const idPrefix = useId();
   const sourcesPanelId = `${idPrefix}-assistant-sources`;
+  const authority = staffAuthorityKey(session);
+  const [keptInitial] = useState(() =>
+    keptAssistantConversation(session, companyId, positionId),
+  );
   // Once a conversation starts, keep its first JD until staff start a new one.
-  const [conversationJdId, setConversationJdId] = useState<string | null>(null);
+  const [conversationJdId, setConversationJdId] = useState<string | null>(
+    () => keptInitial?.conversationJdId ?? null,
+  );
   const jdId = conversationJdId ?? defaultJdId;
   const onApplyRef = useRef(onApply);
   onApplyRef.current = onApply;
   const onAvailabilityChangeRef = useRef(onAvailabilityChange);
   onAvailabilityChangeRef.current = onAvailabilityChange;
-  const autoAppliedRef = useRef(new Set<string>());
+  const autoAppliedRef = useRef(
+    new Set<string>(completedDraftIds(keptInitial?.turns)),
+  );
+  const resumedDraftIdRef = useRef<string | null>(
+    isWaitingTurn(keptInitial?.turns.at(-1))
+      ? (keptInitial?.turns.at(-1)?.draftId ?? null)
+      : null,
+  );
   // Every approved source is sent by default; when two or more exist, staff can
   // narrow them inside "Nâng cao".
   const approvedSources = sources.filter(
@@ -183,8 +221,12 @@ export function RubricAssistant({
   const sourceIds = approvedSources
     .filter((source) => pickedSources[source.id] ?? true)
     .map((source) => source.id);
-  const [text, setText] = useState(DEFAULT_AI_REQUIREMENT);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [text, setText] = useState(() =>
+    keptInitial && keptInitial.turns.length > 0 ? "" : DEFAULT_AI_REQUIREMENT,
+  );
+  const [turns, setTurns] = useState<AssistantTurn[]>(
+    () => keptInitial?.turns ?? [],
+  );
   const [sending, setSending] = useState(false);
   const sendAbortRef = useRef<AbortController | null>(null);
   const sendingRef = useRef(false);
@@ -201,13 +243,20 @@ export function RubricAssistant({
     turnItems.current[index]?.focus();
   }, [turns.length]);
 
+  useEffect(() => {
+    keepAssistantConversation(
+      session,
+      authority,
+      companyId,
+      positionId,
+      turns.length === 0 && conversationJdId === null
+        ? null
+        : { conversationJdId, turns },
+    );
+  }, [session, authority, companyId, positionId, conversationJdId, turns]);
+
   const last = turns.at(-1);
-  const waiting =
-    last?.draftId != null &&
-    last.error === null &&
-    (last.state === null ||
-      last.state.state === "queued" ||
-      last.state.state === "running");
+  const waiting = isWaitingTurn(last);
   // The conversation continues from the last draft that finished.
   const previous = [...turns]
     .reverse()
@@ -239,18 +288,15 @@ export function RubricAssistant({
         if (controller.signal.aborted) return;
         if (result.data) {
           const state = result.data;
-          setTurns((old) =>
-            old.map((turn) =>
-              turn.draftId === draftId ? { ...turn, state } : turn,
-            ),
-          );
+          let applied: boolean | undefined;
           if (state.state === "completed") {
             onAvailabilityChangeRef.current?.(true);
             if (state.result && !autoAppliedRef.current.has(draftId)) {
               autoAppliedRef.current.add(draftId);
-              onApplyRef.current(
+              applied = onApplyRef.current(
                 structuredClone(state.result.definition),
                 state.result,
+                { auto: true },
               );
             }
           } else if (
@@ -259,6 +305,17 @@ export function RubricAssistant({
           ) {
             onAvailabilityChangeRef.current?.(false);
           }
+          setTurns((old) =>
+            old.map((turn) =>
+              turn.draftId === draftId
+                ? {
+                    ...turn,
+                    state,
+                    ...(applied !== undefined ? { applied } : {}),
+                  }
+                : turn,
+            ),
+          );
           if (state.state !== "queued" && state.state !== "running") return;
         } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
@@ -280,9 +337,14 @@ export function RubricAssistant({
         void poll();
       }, POLL_MS);
     };
-    timer = window.setTimeout(() => {
+    if (resumedDraftIdRef.current === draftId) {
+      resumedDraftIdRef.current = null;
       void poll();
-    }, POLL_MS);
+    } else {
+      timer = window.setTimeout(() => {
+        void poll();
+      }, POLL_MS);
+    }
     return () => {
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
@@ -335,6 +397,7 @@ export function RubricAssistant({
             draftId: result.data.draft_id,
             state: null,
             error: null,
+            applied: false,
           },
         ]);
         setText("");
@@ -370,6 +433,15 @@ export function RubricAssistant({
         if (!controller.signal.aborted) setSending(false);
       }
     }
+  }
+
+  function applyTurn(index: number, result: RubricDraftResult) {
+    if (!onApply(structuredClone(result.definition), result, { auto: false })) {
+      return;
+    }
+    setTurns((old) =>
+      old.map((item, i) => (i === index ? { ...item, applied: true } : item)),
+    );
   }
 
   const activeJd = jds.find((jd) => jd.id === jdId);
@@ -546,11 +618,12 @@ export function RubricAssistant({
                   {turn.state?.state === "completed" && turn.state.result && (
                     <DraftSummary
                       result={turn.state.result}
+                      applied={turn.applied === true}
                       disabled={disabled}
+                      disabledDescribedBy={disabledDescribedBy}
                       onApply={() => {
-                        const result = turn.state?.result;
-                        if (result) {
-                          onApply(structuredClone(result.definition), result);
+                        if (turn.state?.result) {
+                          applyTurn(index, turn.state.result);
                         }
                       }}
                     />
@@ -586,6 +659,7 @@ export function RubricAssistant({
               disabled={
                 disabled || waiting || sending || !text.trim() || jdId === ""
               }
+              aria-describedby={disabledDescribedBy}
               onClick={() => {
                 void send();
               }}
@@ -598,6 +672,8 @@ export function RubricAssistant({
               variant="outline"
               disabled={waiting || sending || turns.length === 0}
               onClick={() => {
+                autoAppliedRef.current.clear();
+                resumedDraftIdRef.current = null;
                 setTurns([]);
                 setText(DEFAULT_AI_REQUIREMENT);
                 setConversationJdId(null);

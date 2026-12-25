@@ -292,7 +292,10 @@ export function usePositionCommandRunner({
   async function send(
     execute?: (key: string) => Promise<TransportResult>,
     kind: Pending["kind"] = "write",
-    options?: { attachSource?: boolean | undefined },
+    options?: {
+      attachSource?: boolean | undefined;
+      key?: string | undefined;
+    },
   ) {
     if (!canWrite) return;
     if (conflict && execute) {
@@ -323,7 +326,7 @@ export function usePositionCommandRunner({
     }
     if (!command) {
       if (!execute) return;
-      const key = crypto.randomUUID();
+      const key = options?.key ?? crypto.randomUUID();
       command = {
         authority,
         key,

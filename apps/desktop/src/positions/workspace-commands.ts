@@ -15,6 +15,7 @@ import {
 } from "@cv/api-client/position";
 import { withCriterionKeys } from "./criterion-key";
 import { decimalInput } from "./exact-decimal";
+import { jdSourceOrDefault } from "./jd-source";
 import {
   read,
   type Pending,
@@ -469,7 +470,10 @@ export function buildPositionSubmitActions({
   send: (
     execute?: (key: string) => Promise<TransportResult>,
     kind?: Pending["kind"],
-    options?: { attachSource?: boolean | undefined },
+    options?: {
+      attachSource?: boolean | undefined;
+      key?: string | undefined;
+    },
   ) => Promise<void>;
   setJdAsked: (status: "draft" | "approved" | null) => void;
   setMessage: (message: string) => void;
@@ -480,7 +484,7 @@ export function buildPositionSubmitActions({
     void send(
       saveJdCommand(session, companyId, position, {
         content: draft.jdContent,
-        source: draft.jdSource,
+        source: jdSourceOrDefault(draft.jdSource),
         referenceDate: draft.referenceDate,
         status,
       }),
@@ -534,7 +538,10 @@ export function buildPositionSubmitActions({
         ),
       );
     },
-    submitJdSource: async (sourceDraft: SourceDraft) => {
+    submitJdSource: async (
+      sourceDraft: SourceDraft,
+      options?: { key?: string | undefined },
+    ) => {
       if (!position) return;
       await send(
         saveSourceCommand(
@@ -546,7 +553,10 @@ export function buildPositionSubmitActions({
           "approved",
         ),
         "write",
-        { attachSource: true },
+        {
+          attachSource: true,
+          ...(options?.key !== undefined ? { key: options.key } : {}),
+        },
       );
     },
     submitRubric: (status: "draft" | "approved") => {

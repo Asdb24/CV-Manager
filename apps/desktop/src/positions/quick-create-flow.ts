@@ -1,11 +1,10 @@
-import { sourceDraftFromJd } from "./jd-source";
+import { jdSourceOrDefault, sourceDraftFromJd } from "./jd-source";
 import {
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
   type PermissionCollection,
 } from "./quick-create-handoff";
 import {
-  DEFAULT_JD_SOURCE,
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
   QUICK_CREATE_SOURCE_ERROR,
@@ -19,42 +18,6 @@ import {
   type QuickCreateOutcome,
   type QuickCreatePositionBody,
   type QuickCreateSourceBody,
-  type QuickCreateTransport,
-} from "./quick-create-validation";
-
-export {
-  QUICK_POSITION_HANDOFF_TTL_MS,
-  QuickCreateApiError,
-  QuickCreateStaleError,
-  canCreateCompanyInQuickPosition,
-  canOpenQuickPosition,
-  clearQuickPositionHandoff,
-  consumeQuickPositionHandoff,
-  isQuickCreateStaleFailure,
-  readQuickCreateErrorMessage,
-  saveQuickPositionHandoff,
-  type PermissionCollection,
-  type QuickPositionHandoff,
-} from "./quick-create-handoff";
-
-export {
-  DEFAULT_JD_SOURCE,
-  QUICK_CREATE_JD_ERROR,
-  QUICK_CREATE_POSITION_ERROR,
-  QUICK_CREATE_SOURCE_ERROR,
-  createQuickCreateCheckpoint,
-  prepareStepIdempotencyKey,
-  validateQuickCreateInput,
-  type QuickCreateCheckpoint,
-  type QuickCreateCompanyBody,
-  type QuickCreateConstraints,
-  type QuickCreateField,
-  type QuickCreateInput,
-  type QuickCreateJdBody,
-  type QuickCreateOutcome,
-  type QuickCreatePositionBody,
-  type QuickCreateSourceBody,
-  type QuickCreateStep,
   type QuickCreateTransport,
 } from "./quick-create-validation";
 
@@ -308,7 +271,7 @@ export async function runQuickCreateFlow(
       expected_revision: positionRevision,
       previous_jd_id: null,
       content: trimmedJd,
-      source: input.jdSource.trim() || DEFAULT_JD_SOURCE,
+      source: jdSourceOrDefault(input.jdSource),
       reference_date: input.referenceDate.trim() || null,
       status: "approved",
     };
@@ -353,7 +316,7 @@ export async function runQuickCreateFlow(
     const derivedSource = sourceDraftFromJd(
       {
         version: next.jdVersion ?? 1,
-        source: next.jdSource ?? (input.jdSource.trim() || DEFAULT_JD_SOURCE),
+        source: next.jdSource ?? jdSourceOrDefault(input.jdSource),
       },
       input.jdUsageRight,
     );

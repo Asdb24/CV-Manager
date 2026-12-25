@@ -4,8 +4,9 @@ import {
   type Company,
   type CompanyPage,
 } from "@cv/api-client/company";
+import type { PositionPage } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { readQuickCreateErrorMessage } from "./quick-create-flow";
+import { readQuickCreateErrorMessage } from "./quick-create-handoff";
 import {
   COMPANY_SEARCH_DEBOUNCE_MS,
   deduplicateActiveCompanies,
@@ -13,6 +14,53 @@ import {
   type QuickPositionCompanyOption,
   type QuickPositionDraft,
 } from "./quick-create-types";
+import { fetchPositionPage } from "./workspace-commands";
+
+/** Fetches position field constraints once when opened outside the positions screen. */
+export function useQuickPositionConstraints(
+  session: MemorySessionState,
+  constraints: PositionPage["constraints"] | null,
+  companyId: string | null,
+): PositionPage["constraints"] | null {
+  const [fetched, setFetched] = useState<PositionPage["constraints"] | null>(
+    null,
+  );
+  const doneRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      constraints !== null ||
+      fetched !== null ||
+      doneRef.current ||
+      companyId === null
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    const ticket = session.ticket();
+    void fetchPositionPage(
+      session,
+      companyId,
+      { after: null, query: "", includeArchived: false },
+      controller.signal,
+    ).then(
+      (page) => {
+        if (controller.signal.aborted || !session.isCurrent(ticket)) return;
+        doneRef.current = true;
+        setFetched(page.constraints);
+      },
+      () => {
+        if (controller.signal.aborted || !session.isCurrent(ticket)) return;
+        doneRef.current = true;
+      },
+    );
+    return () => {
+      controller.abort();
+    };
+  }, [session, constraints, fetched, companyId]);
+
+  return constraints ?? fetched;
+}
 
 export interface UseQuickCompanyListParams {
   session: MemorySessionState;
@@ -270,17 +318,6 @@ export function useQuickCompanyList({
                 (current || effectiveDefaultCompanyId || ""),
             );
           }
-        } else if (items.length > 0) {
-          setExistingCompanyId((current) => {
-            const preferredId = selectedCompanyOptionRef.current?.id;
-            if (preferredId && items.some((item) => item.id === preferredId)) {
-              return preferredId;
-            }
-            if (current && items.some((item) => item.id === current)) {
-              return current;
-            }
-            return keepUnchosen ? "" : (items[0]?.id ?? "");
-          });
         }
         setCompaniesLoading(false);
       } catch (loadError: unknown) {
@@ -440,12 +477,8 @@ export function useQuickCompanyList({
     setLoadAttempt((value) => value + 1);
   }
 
-  const selectedCompanyName =
-    companies.find((item) => item.id === existingCompanyId)?.name ??
-    (selectedCompanyOption?.id === existingCompanyId
-      ? selectedCompanyOption.name
-      : undefined) ??
-    (defaultCompany?.id === existingCompanyId ? defaultCompany.name : "");
+  const listStale =
+    companiesLoading || companySearch.trim() !== debouncedCompanySearch;
 
   return {
     companies,
@@ -455,6 +488,7 @@ export function useQuickCompanyList({
     debouncedCompanySearch,
     companiesNextAfter,
     companiesLoading,
+    listStale,
     loadingMoreCompanies,
     companiesError,
     loadMoreError,
@@ -462,7 +496,6 @@ export function useQuickCompanyList({
     existingCompanyId,
     unavailableCompanyId,
     selectedCompanyOption,
-    selectedCompanyName,
     savedCompanyUnavailable,
     announceUnavailableCompany,
     handleLoadMoreCompanies,

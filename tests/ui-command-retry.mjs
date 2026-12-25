@@ -1616,6 +1616,7 @@ test("the rubric assistant takes a job description written after it opened and p
         disabled: false,
         onApply() {
           appliedCount += 1;
+          return true;
         },
       };
       const view = mount(RubricAssistant, baseProps);
@@ -1642,7 +1643,7 @@ test("the rubric assistant takes a job description written after it opened and p
         await view.waitFor(
           () =>
             view.find(
-              (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+              (n) => n.type === "button" && n.text() === "Đưa lại vào biểu mẫu",
             ) !== null,
         );
         assert.equal(pollCount, 2);

@@ -7,6 +7,7 @@ import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
+import { DEFAULT_JD_SOURCE } from "./jd-source";
 
 export function JdHistoryDetails({
   position,
@@ -228,6 +229,7 @@ export function JdComposerFieldset({
               id={`${idPrefix}-source`}
               value={jdSource}
               maxLength={constraints?.jd_source_characters}
+              placeholder={`Mặc định: ${DEFAULT_JD_SOURCE}`}
               onChange={(event) => {
                 onJdSourceChange(event.target.value);
               }}

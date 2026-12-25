@@ -6,7 +6,6 @@ import type { DeleteTarget } from "../deletion/run";
 import type { ReadPage } from "../selection/selection";
 import { useSelection } from "../selection/use-selection";
 import type { DesktopAccess } from "./access";
-import type { PositionTab } from "../positions/use-position-tab";
 import {
   PositionWorkspace,
   type PositionOpenRequest,
@@ -43,11 +42,7 @@ export function CompanyWorkspace({
   presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
-  onOpenPosition: (
-    companyId: string,
-    positionId: string,
-    tab?: PositionTab,
-  ) => void;
+  onOpenPosition: (companyId: string, positionId: string) => void;
 }) {
   const {
     repository,

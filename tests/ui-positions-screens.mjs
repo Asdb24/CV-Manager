@@ -640,7 +640,7 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
       sources: [SAMPLE_SOURCE],
       defaultJdId: "jd-1",
       disabled: false,
-      onApply: noop,
+      onApply: () => true,
     }),
   );
   assert.ok(assistantHtml.includes("Trợ lý AI soạn bộ tiêu chí"));
@@ -1491,7 +1491,7 @@ test("N1: rubric assistant hides source checkboxes for 0-1 approved sources and 
     sources,
     defaultJdId: SAMPLE_JD.id,
     disabled: false,
-    onApply: noop,
+    onApply: () => true,
   });
   const view = mount(RubricAssistant, props([SAMPLE_SOURCE, draft]));
   const ticked = () =>
@@ -4268,6 +4268,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
     disabled: false,
     onApply: () => {
       appliedDrafts += 1;
+      return true;
     },
     onAvailabilityChange: (available) => {
       availabilityEvents.push(available);
@@ -4296,7 +4297,7 @@ test("B6: RubricAssistant has no JD dropdown, sends defaultJdId, warns when curr
     await view.waitFor(
       () =>
         view.find(
-          (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+          (n) => n.type === "button" && n.text() === "Đưa lại vào biểu mẫu",
         ) !== null,
     );
     assert.equal(posted[0].jd_id, "jd-2");
@@ -4553,7 +4554,7 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     return HarnessReact.createElement(HarnessRubricTab, {
       session,
       companyId: "comp-1",
-      positionId: "pos-1",
+      position: SAMPLE_POSITION,
       canWrite: true,
       archived: false,
       currentJdId: SAMPLE_JD.id,
@@ -4576,7 +4577,8 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
         setSerial((n) => n + 1);
         setEditor(true);
       },
-      onApplyAiDraft: noop,
+      onApplyAiDraft: () => true,
+      onReuseRubric: noop,
       onDefinitionChange: noop,
       onCutoffsChange: setCutoffs,
       onToggleReviewed: noop,
@@ -4813,7 +4815,7 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
   const tabBase = {
     session,
     companyId: "comp-1",
-    positionId: "pos-1",
+    position: SAMPLE_POSITION,
     canWrite: true,
     archived: false,
     currentJdId: approvedJd.id,
@@ -4832,7 +4834,8 @@ test("C5: RubricSourceFromJd gating, validation, submission payload, and attachS
     report: null,
     reviewed: [],
     onStartBlank: noop,
-    onApplyAiDraft: noop,
+    onApplyAiDraft: () => true,
+    onReuseRubric: noop,
     onDefinitionChange: noop,
     onToggleReviewed: noop,
     onSaveRubric: noop,
@@ -5805,7 +5808,7 @@ test("Fix 6: RubricTab clears assistantUnavailable only when a later draft compl
   const view = mount(HarnessRubricTab, {
     session,
     companyId: "comp-1",
-    positionId: "pos-1",
+    position: SAMPLE_POSITION,
     canWrite: true,
     archived: false,
     currentJdId: SAMPLE_JD.id,
@@ -5825,7 +5828,8 @@ test("Fix 6: RubricTab clears assistantUnavailable only when a later draft compl
     report: null,
     reviewed: [],
     onStartBlank: noop,
-    onApplyAiDraft: noop,
+    onApplyAiDraft: () => true,
+    onReuseRubric: noop,
     onDefinitionChange: noop,
     onCutoffsChange: noop,
     onToggleReviewed: noop,
@@ -5865,7 +5869,7 @@ test("Fix 6: RubricTab clears assistantUnavailable only when a later draft compl
     await view.waitFor(
       () =>
         view.find(
-          (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+          (n) => n.type === "button" && n.text() === "Đưa lại vào biểu mẫu",
         ) !== null,
     );
     assert.equal(
@@ -6338,7 +6342,7 @@ test("Fix 11: RubricTab surfaces latest saved draft with primary Tiếp tục b�
   const view = mount(HarnessRubricTab, {
     session,
     companyId: "comp-1",
-    positionId: "pos-1",
+    position: SAMPLE_POSITION,
     canWrite: true,
     archived: false,
     currentJdId: SAMPLE_JD.id,
@@ -6358,7 +6362,8 @@ test("Fix 11: RubricTab surfaces latest saved draft with primary Tiếp tục b�
     report: null,
     reviewed: [],
     onStartBlank: noop,
-    onApplyAiDraft: noop,
+    onApplyAiDraft: () => true,
+    onReuseRubric: noop,
     onDefinitionChange: noop,
     onCutoffsChange: noop,
     onToggleReviewed: noop,
@@ -6623,4 +6628,941 @@ test("position conflict notices and lineage conflict copy name the reload button
       return true;
     },
   );
+});
+
+test("Lỗi 2: approving a JD without opening Nâng cao defaults source to DEFAULT_JD_SOURCE, clears dirty, and shows default placeholder", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { DEFAULT_JD_SOURCE } = loadTsxModule(
+    "apps/desktop/src/positions/jd-source.ts",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const { session, access } = makeSessionAndAccess([
+    "position.read",
+    "position.write",
+  ]);
+  let posState = {
+    ...SAMPLE_POSITION,
+    id: "pos-no-jd",
+    revision: 1,
+    current_jd_id: null,
+    readiness: {
+      ...SAMPLE_POSITION.readiness,
+      authored_requirements: "absent",
+      rubric_id: null,
+    },
+  };
+  let liveJds = [];
+  const postedJdBodies = [];
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { ...SAMPLE_PAGE, items: [posState] },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return { response: { ok: true, status: 200 }, data: posState };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: liveJds, next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null, bounds: SAMPLE_BOUNDS },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: { items: [], next_after: null },
+      };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/jd-versions")) {
+        postedJdBodies.push(options.body);
+        const savedJd = {
+          ...SAMPLE_JD,
+          id: "jd-defaulted-1",
+          position_id: posState.id,
+          version: 1,
+          content: options.body.content,
+          source: options.body.source,
+          reference_date: options.body.reference_date,
+          status: options.body.status,
+        };
+        liveJds = [savedJd];
+        posState = {
+          ...posState,
+          revision: posState.revision + 1,
+          current_jd_id: savedJd.id,
+          readiness: {
+            ...posState.readiness,
+            authored_requirements: "approved",
+          },
+        };
+        return {
+          response: { ok: true, status: 201 },
+          data: { jd: savedJd, position: posState },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+  });
+  try {
+    await view.waitFor(() => view.text().includes(posState.title));
+    view
+      .find((n) => n.type === "button" && n.text().includes(posState.title))
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Duyệt JD mới"));
+
+    // Nguồn JD input in closed Nâng cao advertises the default placeholder.
+    const jdSourceInput = view.find(
+      (n) =>
+        n.type === "input" &&
+        String(n.props.placeholder ?? "") === `Mặc định: ${DEFAULT_JD_SOURCE}`,
+    );
+    assert.ok(jdSourceInput, "Nguồn JD must display default placeholder");
+
+    // Fill only Nội dung JD without opening Nâng cao, then approve.
+    const jdContentBox = view.find(
+      (n) => n.type === "textarea" && n.props.rows === 5,
+    );
+    assert.ok(jdContentBox);
+    jdContentBox.props.onChange({
+      target: { value: "Cần kỹ sư Python 3 năm kinh nghiệm." },
+    });
+    await view.flush();
+    assert.ok(view.text().includes("Có nội dung chưa lưu."));
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Duyệt JD mới")
+      .props.onClick();
+    await view.waitFor(() => postedJdBodies.length === 1);
+    assert.equal(postedJdBodies[0].source, DEFAULT_JD_SOURCE);
+    await view.waitFor(() => !view.text().includes("Có nội dung chưa lưu."));
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("Lỗi 3: recording source attaches to existing AI draft criteria, and applyAiDraft attaches approved sources recorded while AI was drafting", async () => {
+  const { usePositionDraft: HarnessUsePositionDraft } = loadTsxModule(
+    "apps/desktop/src/positions/use-position-draft.ts",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const unsourcedDefinition = {
+    ...structuredClone(SAMPLE_DEFINITION),
+    criteria: SAMPLE_DEFINITION.criteria.map((criterion) => ({
+      ...criterion,
+      source_ids: [],
+    })),
+  };
+  const draftResult = {
+    prompt_version: "rd-v1",
+    turn: 1,
+    definition: unsourcedDefinition,
+    notes_vi: "",
+    quality: { weight_total: "100", issues: [] },
+  };
+
+  // Order 1: AI drafts first (no approved sources), then source is recorded & attached.
+  let state1 = null;
+  const store1 = new Map();
+  function ProbeOrder1({ sources }) {
+    state1 = HarnessUsePositionDraft({
+      session,
+      authority: "auth-1",
+      scopeKey: "scope-l3-1",
+      store: store1,
+      initial: undefined,
+      selected: SAMPLE_POSITION.id,
+      position: SAMPLE_POSITION,
+      jds: [SAMPLE_JD],
+      sources,
+      rubrics: [],
+    });
+    return null;
+  }
+  const view1 = mount(ProbeOrder1, { sources: [] });
+  try {
+    assert.equal(state1.applyAiDraft(unsourcedDefinition, draftResult), true);
+    await view1.flush();
+    assert.deepEqual(
+      state1.definition.criteria.map((c) => c.source_ids),
+      [[], []],
+    );
+
+    state1.attachSource("src-retried");
+    await view1.flush();
+    assert.deepEqual(
+      state1.definition.criteria.map((c) => c.source_ids),
+      [["src-retried"], ["src-retried"]],
+    );
+  } finally {
+    view1.unmount();
+  }
+
+  // Order 2: source approved while AI was drafting; draft arrives later with source_ids: [].
+  let state2 = null;
+  const store2 = new Map();
+  function ProbeOrder2({ sources }) {
+    state2 = HarnessUsePositionDraft({
+      session,
+      authority: "auth-1",
+      scopeKey: "scope-l3-2",
+      store: store2,
+      initial: undefined,
+      selected: SAMPLE_POSITION.id,
+      position: SAMPLE_POSITION,
+      jds: [SAMPLE_JD],
+      sources,
+      rubrics: [],
+    });
+    return null;
+  }
+  const view2 = mount(ProbeOrder2, {
+    sources: [
+      { ...SAMPLE_SOURCE, id: "src-draft-ignored", status: "draft" },
+      { ...SAMPLE_SOURCE, id: "src-approved-late", status: "approved" },
+    ],
+  });
+  try {
+    assert.equal(state2.applyAiDraft(unsourcedDefinition, draftResult), true);
+    await view2.flush();
+    assert.deepEqual(
+      state2.definition.criteria.map((c) => c.source_ids),
+      [["src-approved-late"], ["src-approved-late"]],
+    );
+  } finally {
+    view2.unmount();
+    session.clear();
+  }
+});
+
+test("Lỗi 11: RubricTab hides RubricSourceFromJd while step-4 sourceRetry owns recording the source", () => {
+  const { RubricTab: HarnessRubricTab } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-tab.tsx",
+  );
+  const { createQuickCreateCheckpoint } = loadTsxModule(
+    "apps/desktop/src/positions/quick-create-validation.ts",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  const baseProps = {
+    session,
+    companyId: "comp-1",
+    position: SAMPLE_POSITION,
+    canWrite: true,
+    archived: false,
+    currentJdId: SAMPLE_JD.id,
+    jds: [SAMPLE_JD],
+    sources: [],
+    rubrics: [],
+    rubricAfter: null,
+    bounds: SAMPLE_BOUNDS,
+    disabled: false,
+    conflict: false,
+    rubricEditor: false,
+    rubricFormSerial: 0,
+    aiDraft: null,
+    definition: blankDefinition(SAMPLE_JD.id, "Bộ tiêu chí"),
+    cutoffs: null,
+    copiedFromJd: null,
+    report: null,
+    reviewed: [],
+    onStartBlank: noop,
+    onApplyAiDraft: () => true,
+    onReuseRubric: noop,
+    onDefinitionChange: noop,
+    onCutoffsChange: noop,
+    onToggleReviewed: noop,
+    onSaveRubric: noop,
+    onUseRubric: noop,
+    onMoreRubrics: noop,
+    onSubmitJdSource: async () => {},
+  };
+
+  const retryObj = {
+    message: "Máy chủ tạm bận.",
+    checkpoint: {
+      ...createQuickCreateCheckpoint(),
+      companyId: "comp-1",
+      positionId: SAMPLE_POSITION.id,
+      positionRevision: 2,
+      jdId: SAMPLE_JD.id,
+      jdVersion: SAMPLE_JD.version,
+      jdSource: SAMPLE_JD.source,
+      jdSaved: true,
+    },
+    input: {
+      companyMode: "existing",
+      existingCompanyId: "comp-1",
+      existingCompanyName: "Công ty A",
+      newCompanyName: "",
+      newCompanyLocation: "",
+      title: SAMPLE_POSITION.title,
+      jdContent: SAMPLE_JD.content,
+      jdSource: SAMPLE_JD.source,
+      jdUsageRight: "Chỉ dùng đến 31/12, không chia sẻ",
+      referenceDate: "",
+    },
+  };
+
+  const view = mount(HarnessRubricTab, { ...baseProps, sourceRetry: retryObj });
+  try {
+    assert.equal(
+      view.text().includes("Dùng JD đã duyệt làm nguồn"),
+      false,
+      "C5 block must be hidden while sourceRetry is present",
+    );
+    view.rerender({ ...baseProps, sourceRetry: null });
+    assert.ok(
+      view.text().includes("Dùng JD đã duyệt làm nguồn"),
+      "C5 block appears once sourceRetry is cleared",
+    );
+  } finally {
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("Lỗi 13: approved JD with no source keeps Nâng cao sources fold closed, points approval bar to Dùng JD đã duyệt làm nguồn, and unblocks after click", async (t) => {
+  const { PositionWorkspace: HarnessPositionWorkspace } = loadTsxModule(
+    "apps/desktop/src/positions/workspace.tsx",
+  );
+  const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
+  globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  t.after(() => {
+    Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame });
+  });
+
+  const { session, access } = makeSessionAndAccess([
+    "position.read",
+    "position.write",
+  ]);
+  const approvedJd = {
+    ...SAMPLE_JD,
+    id: "jd-l13",
+    version: 1,
+    status: "approved",
+  };
+  let posState = {
+    ...SAMPLE_POSITION,
+    id: "pos-l13",
+    revision: 2,
+    current_jd_id: approvedJd.id,
+    readiness: {
+      ...SAMPLE_POSITION.readiness,
+      authored_requirements: "approved",
+      rubric_id: null,
+    },
+  };
+  let liveSources = [];
+  const unsourcedDraft = {
+    ...structuredClone(SAMPLE_DEFINITION),
+    jd_id: approvedJd.id,
+    criteria: SAMPLE_DEFINITION.criteria.map((c) => ({
+      ...c,
+      source_ids: [],
+    })),
+  };
+
+  session.client = () => ({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { ...SAMPLE_PAGE, items: [posState] },
+        };
+      }
+      if (
+        apiPath === "/staff/v1/companies/{company_id}/positions/{position_id}"
+      ) {
+        return { response: { ok: true, status: 200 }, data: posState };
+      }
+      if (apiPath.endsWith("/jd-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [approvedJd], next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: liveSources, next_after_version: null },
+        };
+      }
+      if (apiPath.endsWith("/rubric-definitions")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after_version: null, bounds: SAMPLE_BOUNDS },
+        };
+      }
+      if (apiPath.endsWith("/rubric-drafts/{draft_id}")) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "completed",
+            queue_ahead: 0,
+            error_code: null,
+            message: null,
+            result: {
+              prompt_version: "rd-v1",
+              turn: 1,
+              definition: unsourcedDraft,
+              notes_vi: "",
+              quality: {
+                weight_total: "100",
+                approval_ready: false,
+                execution_ready: false,
+                issues: [
+                  {
+                    id: "SOURCE_REFERENCE_REQUIRED:python_backend",
+                    code: "SOURCE_REFERENCE_REQUIRED",
+                    criterion_key: "python_backend",
+                    field: "criteria",
+                    severity: "error",
+                    message: "Chọn ít nhất một nguồn đã duyệt.",
+                  },
+                ],
+              },
+            },
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: { items: [], next_after: null },
+      };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath.endsWith("/rubric-drafts")) {
+        return {
+          response: { ok: true, status: 202 },
+          data: { draft_id: "d-l13" },
+        };
+      }
+      if (apiPath.endsWith("/job-source-versions")) {
+        const savedSource = {
+          ...SAMPLE_SOURCE,
+          id: "src-c5-new",
+          position_id: posState.id,
+          version: 1,
+          status: "approved",
+          title: options.body.title,
+          content: options.body.content,
+          provenance: options.body.provenance,
+          license: options.body.license,
+        };
+        liveSources = [savedSource];
+        posState = { ...posState, revision: posState.revision + 1 };
+        return {
+          response: { ok: true, status: 201 },
+          data: { source: savedSource, position_revision: posState.revision },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const origSetTimeout = globalThis.window.setTimeout;
+  globalThis.window.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 3000 ? 5 : ms, ...args);
+  const view = mount(HarnessPositionWorkspace, {
+    session,
+    access,
+    companyId: "comp-1",
+    archived: false,
+  });
+  try {
+    await view.waitFor(() => view.text().includes(posState.title));
+    view
+      .find((n) => n.type === "button" && n.text().includes(posState.title))
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text().includes("Để AI soạn"),
+        ) !== null,
+    );
+
+    // Run AI assistant -> auto-applies unsourced draft with SOURCE_REFERENCE_REQUIRED report.
+    view
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+      .props.onClick();
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "Bấm “Dùng JD đã duyệt làm nguồn” ở cuối thẻ này trước khi duyệt.",
+        ),
+    );
+
+    const sourcesFold = view.find(
+      (n) => n.props?.["data-fold"] === "position-sources",
+    );
+    assert.ok(sourcesFold);
+    assert.equal(
+      sourcesFold.props["aria-expanded"],
+      false,
+      "Nâng cao: nguồn tham khảo must stay closed when C5 is available",
+    );
+    const approveBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới",
+      );
+    assert.equal(approveBtn().props.disabled, true);
+
+    // Click C5 -> source is recorded and attached -> approval blocker disappears.
+    view
+      .find(
+        (n) => n.type === "button" && n.text() === "Dùng JD đã duyệt làm nguồn",
+      )
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        !view
+          .text()
+          .includes(
+            "Bấm “Dùng JD đã duyệt làm nguồn” ở cuối thẻ này trước khi duyệt.",
+          ),
+    );
+    assert.equal(approveBtn().props.disabled, false);
+  } finally {
+    globalThis.window.setTimeout = origSetTimeout;
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("Lỗi 15: RubricAssistant keeps manual wording when onApply returns false and updates wording/button once applied", async () => {
+  const { RubricAssistant: HarnessAssistant } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-assistant.tsx",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  session.client = () => ({
+    POST: async () => ({
+      response: { ok: true, status: 202 },
+      data: { draft_id: "d-l15" },
+    }),
+    GET: async () => ({
+      response: { ok: true, status: 200 },
+      data: {
+        state: "completed",
+        queue_ahead: 0,
+        error_code: null,
+        message: null,
+        result: {
+          prompt_version: "rd-v1",
+          turn: 1,
+          definition: SAMPLE_DEFINITION,
+          notes_vi: "",
+          quality: {
+            weight_total: "100",
+            issues: [
+              {
+                id: "POLICY_MISSING",
+                code: "POLICY_MISSING",
+                criterion_key: null,
+                field: "policy",
+                severity: "error",
+                message: "Thiếu chính sách khuyến nghị.",
+              },
+            ],
+          },
+        },
+      },
+    }),
+  });
+
+  const origSetTimeout = globalThis.window.setTimeout;
+  globalThis.window.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 3000 ? 5 : ms, ...args);
+  let acceptApply = false;
+  const view = mount(HarnessAssistant, {
+    session,
+    companyId: "comp-1",
+    positionId: "pos-l15",
+    jds: [SAMPLE_JD],
+    sources: [SAMPLE_SOURCE],
+    defaultJdId: SAMPLE_JD.id,
+    disabled: false,
+    onApply: () => acceptApply,
+  });
+  try {
+    view
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu",
+        ) !== null,
+    );
+    const status = view.find((n) => n.props?.role === "status");
+    assert.ok(
+      status
+        .text()
+        .includes(
+          "Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không.",
+        ),
+    );
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Bấm “Đưa vào biểu mẫu”, rồi bổ sung trong biểu mẫu trước khi duyệt:",
+        ),
+    );
+
+    // Now staff accept manual apply.
+    acceptApply = true;
+    view
+      .find((n) => n.type === "button" && n.text() === "Đưa vào biểu mẫu")
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text() === "Đưa lại vào biểu mẫu",
+        ) !== null,
+    );
+    assert.ok(
+      status.text().includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+    );
+    assert.ok(view.text().includes("Bổ sung trong biểu mẫu trước khi duyệt:"));
+    assert.equal(view.text().includes("Bấm “Đưa vào biểu mẫu”, rồi"), false);
+  } finally {
+    globalThis.window.setTimeout = origSetTimeout;
+    view.unmount();
+    session.clear();
+  }
+});
+
+test("Extra A: RubricAssistant keeps turns and conversationJdId across unmount/remount, resumes polling, and clears on account switch", async () => {
+  const { RubricAssistant: HarnessAssistant } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-assistant.tsx",
+  );
+  const { session } = makeSessionAndAccess(["position.read", "position.write"]);
+  let ready = false;
+  let polls = 0;
+  let appliedCount = 0;
+  session.client = () => ({
+    POST: async () => ({
+      response: { ok: true, status: 202 },
+      data: { draft_id: "d-resume-1" },
+    }),
+    GET: async () => {
+      polls += 1;
+      if (!ready) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            state: "running",
+            queue_ahead: 0,
+            error_code: null,
+            message: null,
+            result: null,
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          state: "completed",
+          queue_ahead: 0,
+          error_code: null,
+          message: null,
+          result: {
+            prompt_version: "rd-v1",
+            turn: 1,
+            definition: SAMPLE_DEFINITION,
+            notes_vi: "",
+            quality: { weight_total: "100", issues: [] },
+          },
+        },
+      };
+    },
+  });
+
+  const jd1 = { ...SAMPLE_JD, id: "jd-a1", version: 1 };
+  const jd2 = { ...SAMPLE_JD, id: "jd-a2", version: 2 };
+  const origSetTimeout = globalThis.window.setTimeout;
+  globalThis.window.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 3000 ? 5 : ms, ...args);
+  try {
+    const view1 = mount(HarnessAssistant, {
+      session,
+      companyId: "comp-1",
+      positionId: "pos-extra-a",
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      defaultJdId: jd1.id,
+      disabled: false,
+      onApply: () => {
+        appliedCount += 1;
+        return true;
+      },
+    });
+    view1
+      .find((n) => n.type === "textarea")
+      .props.onChange({ target: { value: "Cần kiến trúc sư dữ liệu" } });
+    await view1.flush();
+    view1
+      .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+      .props.onClick();
+    await view1.waitFor(() => polls >= 1);
+    assert.equal(appliedCount, 0);
+    // Leave position while AI is still running.
+    view1.unmount();
+
+    // Return to the same position (even if defaultJdId moved to jd2): resumes polling and applies.
+    ready = true;
+    const view2 = mount(HarnessAssistant, {
+      session,
+      companyId: "comp-1",
+      positionId: "pos-extra-a",
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      defaultJdId: jd2.id,
+      disabled: false,
+      onApply: () => {
+        appliedCount += 1;
+        return true;
+      },
+    });
+    try {
+      assert.ok(view2.text().includes("Cần kiến trúc sư dữ liệu"));
+      assert.ok(view2.text().includes("Trợ lý đọc JD bản 1."));
+      await view2.waitFor(() => appliedCount === 1);
+      assert.ok(
+        view2
+          .find((n) => n.props?.role === "status")
+          .text()
+          .includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+      );
+    } finally {
+      view2.unmount();
+    }
+
+    // Account switch clears stored conversation.
+    session.accept(session.ticket(), {
+      token: "synthetic-token-other",
+      identity: {
+        instance_id: "00000000-0000-4000-8000-000000000001",
+        tenant_id: "00000000-0000-4000-8000-000000000002",
+        user_id: "00000000-0000-4000-8000-000000000099",
+        session_id: "00000000-0000-4000-8000-000000000099",
+        login_name: "other-recruiter",
+        role: "recruiter",
+        expires_at: "2099-01-01T00:00:00Z",
+      },
+    });
+    const view3 = mount(HarnessAssistant, {
+      session,
+      companyId: "comp-1",
+      positionId: "pos-extra-a",
+      jds: [jd1, jd2],
+      sources: [SAMPLE_SOURCE],
+      defaultJdId: jd2.id,
+      disabled: false,
+      onApply: () => true,
+    });
+    try {
+      assert.equal(view3.text().includes("Cần kiến trúc sư dữ liệu"), false);
+    } finally {
+      view3.unmount();
+    }
+  } finally {
+    globalThis.window.setTimeout = origSetTimeout;
+    session.clear();
+  }
+});
+
+test("Extra B: AI auto-apply preserves focus when staff are typing in another input and moves focus to heading otherwise", async () => {
+  const { RubricTab: HarnessRubricTab } = loadTsxModule(
+    "apps/desktop/src/positions/rubric-tab.tsx",
+  );
+  const origSetTimeout = globalThis.window.setTimeout;
+  globalThis.window.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 3000 ? 5 : ms, ...args);
+
+  async function runScenario(focusOtherInput) {
+    const { session } = makeSessionAndAccess([
+      "position.read",
+      "position.write",
+    ]);
+    let resolvePoll;
+    const pollGate = new Promise((resolve) => {
+      resolvePoll = resolve;
+    });
+    session.client = () => ({
+      POST: async () => ({
+        response: { ok: true, status: 202 },
+        data: { draft_id: focusOtherInput ? "d-focus-keep" : "d-focus-move" },
+      }),
+      GET: async () => pollGate,
+    });
+
+    function FocusHarness() {
+      const [editor, setEditor] = HarnessReact.useState(false);
+      const [serial, setSerial] = HarnessReact.useState(0);
+      const [def, setDef] = HarnessReact.useState(() =>
+        blankDefinition(SAMPLE_JD.id, "Mẫu"),
+      );
+      return HarnessReact.createElement(
+        HarnessReact.Fragment,
+        null,
+        HarnessReact.createElement("input", {
+          "aria-label": "Ô nhập bên ngoài",
+          value: "",
+          onChange: noop,
+        }),
+        HarnessReact.createElement(HarnessRubricTab, {
+          session,
+          companyId: "comp-1",
+          position: {
+            ...SAMPLE_POSITION,
+            id: focusOtherInput ? "pos-b-keep" : "pos-b-move",
+          },
+          canWrite: true,
+          archived: false,
+          currentJdId: SAMPLE_JD.id,
+          jds: [SAMPLE_JD],
+          sources: [SAMPLE_SOURCE],
+          rubrics: [],
+          rubricAfter: null,
+          bounds: SAMPLE_BOUNDS,
+          disabled: false,
+          conflict: false,
+          rubricEditor: editor,
+          rubricFormSerial: serial,
+          aiDraft: editor ? def : null,
+          definition: def,
+          cutoffs: initialCutoffs(DEFAULT_POLICY),
+          copiedFromJd: null,
+          report: null,
+          reviewed: [],
+          onStartBlank: noop,
+          onApplyAiDraft: (nextDef) => {
+            setDef(nextDef);
+            setEditor(true);
+            setSerial((n) => n + 1);
+            return true;
+          },
+          onReuseRubric: noop,
+          onDefinitionChange: setDef,
+          onCutoffsChange: noop,
+          onToggleReviewed: noop,
+          onSaveRubric: noop,
+          onUseRubric: noop,
+          onMoreRubrics: noop,
+        }),
+      );
+    }
+
+    const view = mount(FocusHarness, {});
+    try {
+      view
+        .find((n) => n.type === "button" && n.text().includes("Để AI soạn"))
+        .props.onClick();
+      await view.waitFor(() => view.text().includes("Đã gửi yêu cầu cho AI."));
+
+      const externalInput = view.find(
+        (n) =>
+          n.type === "input" && n.props?.["aria-label"] === "Ô nhập bên ngoài",
+      );
+      assert.ok(externalInput);
+      if (focusOtherInput) {
+        externalInput.focus();
+      } else {
+        globalThis.document.activeElement = null;
+      }
+
+      resolvePoll({
+        response: { ok: true, status: 200 },
+        data: {
+          state: "completed",
+          queue_ahead: 0,
+          error_code: null,
+          message: null,
+          result: {
+            prompt_version: "rd-v1",
+            turn: 1,
+            definition: SAMPLE_DEFINITION,
+            notes_vi: "",
+            quality: { weight_total: "100", issues: [] },
+          },
+        },
+      });
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) => n.type === "h4" && n.text() === "Soạn bộ tiêu chí",
+          ) !== null,
+      );
+
+      const formHeading = view.find(
+        (n) => n.type === "h4" && n.text() === "Soạn bộ tiêu chí",
+      );
+      const status = view.find(
+        (n) =>
+          n.props?.role === "status" &&
+          n.text().includes("Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."),
+      );
+      assert.ok(status);
+
+      if (focusOtherInput) {
+        assert.equal(globalThis.document.activeElement, externalInput);
+        const assistantFold = view.find(
+          (n) => n.props?.["data-fold"] === "rubric-assistant",
+        );
+        assert.equal(
+          assistantFold?.props["aria-expanded"],
+          true,
+          "assistant remains unhidden so role=status announces completion",
+        );
+      } else {
+        assert.equal(globalThis.document.activeElement, formHeading);
+      }
+    } finally {
+      view.unmount();
+      session.clear();
+    }
+  }
+
+  try {
+    await runScenario(true);
+    await runScenario(false);
+  } finally {
+    globalThis.window.setTimeout = origSetTimeout;
+  }
 });

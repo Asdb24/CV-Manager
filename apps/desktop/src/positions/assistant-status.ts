@@ -7,7 +7,32 @@ export type AssistantTurn = {
   draftId: string | null;
   state: RubricDraftState | null;
   error: string | null;
+  applied?: boolean | undefined;
 };
+
+/** True while a sent turn is still queued or running on the server. */
+export function isWaitingTurn(turn: AssistantTurn | undefined): boolean {
+  return (
+    turn?.draftId != null &&
+    turn.error === null &&
+    (turn.state === null ||
+      turn.state.state === "queued" ||
+      turn.state.state === "running")
+  );
+}
+
+/** Draft ids that already finished, so returning to a position does not re-apply them. */
+export function completedDraftIds(
+  turns: readonly AssistantTurn[] | undefined,
+): string[] {
+  return (
+    turns?.flatMap((turn) =>
+      turn.draftId !== null && turn.state?.state === "completed"
+        ? [turn.draftId]
+        : [],
+    ) ?? []
+  );
+}
 
 /**
  * The newest turn in one sentence, for a status line that stays in the page: each step is
@@ -25,7 +50,11 @@ export function assistantStatus(turn: AssistantTurn | undefined): string {
       return "AI đang soạn bản nháp; việc này có thể mất vài phút.";
     case "completed":
       return state.result
-        ? `AI đã soạn xong bản nháp lượt ${String(state.result.turn)}: ${String(state.result.definition.criteria.length)} tiêu chí. Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không.`
+        ? `AI đã soạn xong bản nháp lượt ${String(state.result.turn)}: ${String(state.result.definition.criteria.length)} tiêu chí. ${
+            turn.applied
+              ? "Đã đưa vào biểu mẫu; kiểm tra rồi bấm duyệt."
+              : "Nhân viên xem lại rồi tự quyết định có đưa vào biểu mẫu hay không."
+          }`
         : "";
     default:
       return "";

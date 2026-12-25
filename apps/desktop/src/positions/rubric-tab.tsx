@@ -13,6 +13,8 @@ import type {
 import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
+import { canUseJdAsSource } from "./jd-source";
+import type { QuickPositionSourceFailure } from "./quick-create-types";
 import { RubricAssistant } from "./rubric-assistant";
 import { RubricHistoryDetails } from "./rubric-history";
 import { RubricEditorBlock } from "./rubric-panel";
@@ -22,16 +24,38 @@ import { REUSED_NOTICE_ID, RubricReuse } from "./rubric-reuse-dialog";
 import { RubricSourceFromJd } from "./rubric-source-from-jd";
 import type { SourceDraft } from "./workspace-store";
 
+function isEditableControl(node: Element | null): boolean {
+  if (!node) return false;
+  const candidate: Partial<Element> & {
+    type?: unknown;
+    isContentEditable?: unknown;
+  } = node;
+  const tag =
+    typeof candidate.tagName === "string"
+      ? candidate.tagName.toLowerCase()
+      : typeof candidate.type === "string"
+        ? candidate.type.toLowerCase()
+        : "";
+  if (tag === "input" || tag === "textarea" || tag === "select") {
+    return true;
+  }
+  if (candidate.isContentEditable === true) return true;
+  return (
+    typeof candidate.getAttribute === "function" &&
+    candidate.getAttribute("contenteditable") === "true"
+  );
+}
+
 export function RubricTab({
   session,
   companyId,
-  positionId,
   position,
   canWrite,
   archived,
   currentJdId,
   jds,
   sources,
+  sourceRetry = null,
   rubrics,
   rubricAfter,
   bounds,
@@ -62,13 +86,13 @@ export function RubricTab({
 }: {
   session: MemorySessionState;
   companyId: string;
-  positionId: string;
-  position?: Position | undefined;
+  position: Position;
   canWrite: boolean;
   archived: boolean;
   currentJdId: string | null;
   jds: JD[];
   sources: JobSource[];
+  sourceRetry?: QuickPositionSourceFailure | null | undefined;
   rubrics: Rubric[];
   rubricAfter: number | null;
   bounds: Bounds | null;
@@ -87,8 +111,11 @@ export function RubricTab({
   lastResult?: string | null | undefined;
   checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onStartBlank: () => void;
-  onApplyAiDraft: (definition: Definition, result: RubricDraftResult) => void;
-  onReuseRubric?: ((rubric: Rubric, from: ReusedRubric) => unknown) | undefined;
+  onApplyAiDraft: (
+    definition: Definition,
+    result: RubricDraftResult,
+  ) => boolean;
+  onReuseRubric: (rubric: Rubric, from: ReusedRubric) => unknown;
   onDefinitionChange: (next: Definition) => void;
   onCutoffsChange: (next: Cutoffs | null) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
@@ -99,10 +126,11 @@ export function RubricTab({
 }) {
   const idPrefix = useId();
   const assistantPanelId = `${idPrefix}-assistant`;
+  const historyIncompleteId = `${idPrefix}-history-incomplete`;
   const [assistantUnavailable, setAssistantUnavailable] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(() => !rubricEditor);
   const editorHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const reusedNoticeRef = useRef<HTMLDivElement | null>(null);
+  const pendingAutoApplyRef = useRef(false);
   const lastOpenedSerial = useRef<number | null>(
     rubricEditor ? rubricFormSerial : null,
   );
@@ -110,34 +138,48 @@ export function RubricTab({
   useEffect(() => {
     if (!rubricEditor) {
       lastOpenedSerial.current = null;
+      pendingAutoApplyRef.current = false;
       setAssistantOpen(true);
       return;
     }
     if (lastOpenedSerial.current === rubricFormSerial) return;
     lastOpenedSerial.current = rubricFormSerial;
-    setAssistantOpen(false);
+    const wasAutoApply = pendingAutoApplyRef.current;
+    pendingAutoApplyRef.current = false;
     if (reused !== null) {
-      const notice =
-        typeof document === "undefined"
-          ? null
-          : document.getElementById(REUSED_NOTICE_ID);
-      if (notice instanceof HTMLElement) {
-        notice.focus();
-      } else {
-        reusedNoticeRef.current?.focus();
+      setAssistantOpen(false);
+      if (typeof document !== "undefined") {
+        document.getElementById(REUSED_NOTICE_ID)?.focus();
       }
       return;
     }
+    const keepTypingFocus =
+      wasAutoApply &&
+      typeof document !== "undefined" &&
+      isEditableControl(document.activeElement);
+    if (keepTypingFocus) {
+      return;
+    }
+    setAssistantOpen(false);
     editorHeadingRef.current?.focus();
   }, [rubricEditor, rubricFormSerial, reused]);
 
   const canAuthor = canWrite && !archived;
-  const hasApprovedSource = sources.some(
-    (source) => source.status === "approved",
-  );
-  const currentApprovedJd = currentJdId
-    ? jds.find((jd) => jd.id === currentJdId && jd.status === "approved")
+  const historyIncomplete = canAuthor && rubricAfter !== null;
+  const historyDescribedBy = historyIncomplete
+    ? historyIncompleteId
     : undefined;
+  const currentJd = currentJdId
+    ? (jds.find((jd) => jd.id === currentJdId) ?? null)
+    : null;
+  const jdSourceAvailable =
+    canAuthor &&
+    onSubmitJdSource !== undefined &&
+    canUseJdAsSource({
+      currentJd,
+      sources,
+      hasSourceRetry: sourceRetry !== null,
+    });
   const latestRubric = rubrics.at(-1);
   const draftRubric =
     canAuthor &&
@@ -157,35 +199,32 @@ export function RubricTab({
           title="Trợ lý AI chưa sẵn sàng. Bạn vẫn soạn bộ tiêu chí được."
         />
       )}
-      {(!rubricEditor ||
-        (position !== undefined && onReuseRubric !== undefined)) && (
-        <div className="flex flex-wrap items-start gap-2">
-          {!rubricEditor && (
-            <Button
-              type="button"
-              variant={
-                assistantUnavailable && !draftRubric ? "default" : "outline"
-              }
-              data-next-step-target=""
-              disabled={disabled || rubricAfter !== null}
-              onClick={onStartBlank}
-            >
-              Tự soạn, không dùng AI
-            </Button>
-          )}
-          {position && onReuseRubric && (
-            <RubricReuse
-              key={position.id}
-              session={session}
-              companyId={companyId}
-              position={position}
-              rubricDirty={rubricDirty}
-              disabled={disabled || rubricAfter !== null}
-              onReuse={onReuseRubric}
-            />
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-start gap-2">
+        {!rubricEditor && (
+          <Button
+            type="button"
+            variant={
+              assistantUnavailable && !draftRubric ? "default" : "outline"
+            }
+            data-next-step-target=""
+            disabled={disabled || rubricAfter !== null}
+            aria-describedby={historyDescribedBy}
+            onClick={onStartBlank}
+          >
+            Tự soạn, không dùng AI
+          </Button>
+        )}
+        <RubricReuse
+          key={position.id}
+          session={session}
+          companyId={companyId}
+          position={position}
+          rubricDirty={rubricDirty}
+          disabled={disabled || rubricAfter !== null}
+          disabledDescribedBy={historyDescribedBy}
+          onReuse={onReuseRubric}
+        />
+      </div>
     </div>
   ) : null;
 
@@ -210,12 +249,19 @@ export function RubricTab({
         <RubricAssistant
           session={session}
           companyId={companyId}
-          positionId={positionId}
+          positionId={position.id}
           jds={jds}
           sources={sources}
           defaultJdId={currentJdId ?? jds.at(-1)?.id ?? ""}
           disabled={disabled || rubricAfter !== null}
-          onApply={onApplyAiDraft}
+          disabledDescribedBy={historyDescribedBy}
+          onApply={(nextDefinition, nextResult, options) => {
+            const accepted = onApplyAiDraft(nextDefinition, nextResult);
+            if (accepted && options?.auto) {
+              pendingAutoApplyRef.current = true;
+            }
+            return accepted;
+          }}
           onAvailabilityChange={(available) => {
             setAssistantUnavailable(!available);
           }}
@@ -245,6 +291,23 @@ export function RubricTab({
         </div>
       )}
 
+      {historyIncomplete && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card,0.75rem)] border border-border bg-card px-4 py-3">
+          <p id={historyIncompleteId} className="m-0 text-sm text-foreground">
+            Cần tải hết lịch sử bộ tiêu chí trước khi soạn.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={onMoreRubrics}
+          >
+            Thêm lịch sử bộ tiêu chí
+          </Button>
+        </div>
+      )}
+
       {canAuthor && (
         <div className="grid min-w-0 gap-4">
           {assistantUnavailable
@@ -263,6 +326,7 @@ export function RubricTab({
           copiedFromJd={copiedFromJd}
           jds={jds}
           sources={sources}
+          canUseJdSource={jdSourceAvailable}
           currentJdId={currentJdId}
           bounds={bounds}
           disabled={disabled}
@@ -271,7 +335,6 @@ export function RubricTab({
           reviewed={reviewed}
           lastResult={lastResult}
           editorHeadingRef={editorHeadingRef}
-          reusedNoticeRef={reusedNoticeRef}
           checksHeadingRef={checksHeadingRef}
           onDefinitionChange={onDefinitionChange}
           onCutoffsChange={onCutoffsChange}
@@ -290,18 +353,15 @@ export function RubricTab({
         onMore={onMoreRubrics}
       />
 
-      {canAuthor &&
-        !hasApprovedSource &&
-        currentApprovedJd !== undefined &&
-        onSubmitJdSource !== undefined && (
-          <RubricSourceFromJd
-            key={currentApprovedJd.id}
-            jd={currentApprovedJd}
-            bounds={bounds}
-            disabled={disabled}
-            onSubmit={onSubmitJdSource}
-          />
-        )}
+      {jdSourceAvailable && currentJd !== null && (
+        <RubricSourceFromJd
+          key={currentJd.id}
+          jd={currentJd}
+          bounds={bounds}
+          disabled={disabled}
+          onSubmit={onSubmitJdSource}
+        />
+      )}
     </div>
   );
 }

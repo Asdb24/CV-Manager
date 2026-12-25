@@ -15,7 +15,6 @@ import {
   positionStatusBadge,
 } from "../positions/readiness";
 import { QuickCreateLauncher } from "../positions/quick-create-launcher";
-import type { PositionTab } from "../positions/use-position-tab";
 import { fetchPositionPage } from "../positions/workspace-commands";
 
 export function CompanyPositions({
@@ -32,11 +31,7 @@ export function CompanyPositions({
   companyId: string;
   companyName?: string | undefined;
   archived: boolean;
-  onOpenPosition: (
-    companyId: string,
-    positionId: string,
-    tab?: PositionTab,
-  ) => void;
+  onOpenPosition: (companyId: string, positionId: string) => void;
   onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const headingId = useId();
@@ -119,16 +114,15 @@ export function CompanyPositions({
                 <QuickCreateLauncher
                   session={session}
                   permissions={access.permissions}
-                  scope={companyId}
                   defaultCompany={{ id: companyId, name: companyName ?? "" }}
+                  constraints={activePage?.constraints ?? null}
                   buttonVariant="default"
                   buttonSize="sm"
                   onCreated={(created) => {
-                    onOpenPosition(
-                      created.companyId,
-                      created.positionId,
-                      "criteria",
-                    );
+                    onOpenPosition(created.companyId, created.positionId);
+                  }}
+                  onSaved={() => {
+                    setSerial((count) => count + 1);
                   }}
                   onOpenCreatedCompany={onOpenCompany}
                 />

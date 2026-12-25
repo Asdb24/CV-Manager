@@ -8,6 +8,18 @@ const { OverviewDesk } = loadTsxModule("apps/desktop/src/overview.tsx");
 const { blindAlias, setBlindScoring } = loadTsxModule(
   "apps/desktop/src/applications/blind.ts",
 );
+const { staffAuthorityKey } = loadTsxModule(
+  "packages/api-client/src/company.ts",
+);
+const { createQuickCreateCheckpoint } = loadTsxModule(
+  "apps/desktop/src/positions/quick-create-validation.ts",
+);
+const {
+  OVERVIEW_QUICK_CREATE_SCOPE,
+  keepQuickPositionFailure,
+  keepQuickPositionProgress,
+  trackQuickPositionRun,
+} = loadTsxModule("apps/desktop/src/positions/workspace-store.ts");
 
 function sampleSummary(overrides = {}) {
   return {
@@ -712,5 +724,141 @@ test("C3: without position.write the 'Tạo vị trí' button is absent on Overv
     );
   } finally {
     view.unmount();
+  }
+});
+
+test("OverviewDesk launcher surfaces pending background run, late success handoff without tab, and late failure/kept progress", async () => {
+  setBlindScoring(false);
+  const openedPositions = [];
+  const session = fakeSession(async (apiPath) =>
+    apiPath === "/staff/v1/reports/summary"
+      ? { response: { ok: true, status: 200 }, data: sampleSummary() }
+      : {
+          response: { ok: true, status: 200 },
+          data: {
+            as_of: "2026-12-22T02:00:00Z",
+            sort: "total_desc",
+            limit: 25,
+            next_after: null,
+            constraints: { page_size: 25, max_page_size: 100 },
+            items: sampleRows(),
+          },
+        },
+  );
+  const authority = staffAuthorityKey(session);
+  let resolveRun;
+  const pendingRun = new Promise((resolve) => {
+    resolveRun = resolve;
+  });
+  trackQuickPositionRun(
+    session,
+    authority,
+    OVERVIEW_QUICK_CREATE_SCOPE,
+    pendingRun,
+  );
+
+  const view = mount(OverviewDesk, {
+    session,
+    permissions: ["position.read", "position.write", "company.write"],
+    navigate: () => {},
+    openReview: () => {},
+    openPosition: (...args) => {
+      openedPositions.push(args);
+    },
+  });
+  try {
+    await view.waitFor(() => view.text().includes("Tổng hồ sơ ứng tuyển"));
+    const createBtn = view.find(
+      (n) => n.type === "button" && n.text().includes("Tạo vị trí"),
+    );
+    assert.ok(createBtn);
+    assert.equal(createBtn.props["aria-disabled"], true);
+    assert.ok(
+      view.text().includes("Lần tạo vị trí trước vẫn đang chờ máy chủ trả lời"),
+    );
+
+    resolveRun({
+      ok: true,
+      created: {
+        companyId: "comp-1",
+        positionId: "pos-bg-1",
+        positionRevision: 1,
+        title: "Kỹ sư nền",
+        hasJd: true,
+        sourceSaved: true,
+        sourceFailure: null,
+      },
+    });
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text() === "Mở vị trí vừa tạo",
+        ) !== null,
+    );
+    assert.ok(
+      view
+        .text()
+        .includes("Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn."),
+    );
+    const openBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Mở vị trí vừa tạo",
+    );
+    openBtn.props.onClick();
+    await view.flush();
+    assert.deepEqual(openedPositions, [["comp-1", "pos-bg-1"]]);
+  } finally {
+    view.unmount();
+  }
+
+  // Late failure + kept checkpoint is shown when returning to Overview.
+  const partialCp = {
+    ...createQuickCreateCheckpoint(),
+    companyId: "comp-kept",
+    companyName: "Công ty Giữ Lại",
+  };
+  keepQuickPositionProgress(session, authority, OVERVIEW_QUICK_CREATE_SCOPE, {
+    checkpoint: partialCp,
+    draft: {
+      companyMode: "new",
+      existingCompanyId: "",
+      existingCompanyName: "",
+      newCompanyName: "Công ty Giữ Lại",
+      newCompanyLocation: "",
+      title: "Chuyên viên QA",
+      jdContent: "",
+      jdSource: "",
+      jdUsageRight: "",
+      referenceDate: "",
+      advancedOpen: false,
+    },
+  });
+  keepQuickPositionFailure(
+    session,
+    authority,
+    OVERVIEW_QUICK_CREATE_SCOPE,
+    "Không kết nối được máy chủ.",
+  );
+
+  const view2 = mount(OverviewDesk, {
+    session,
+    permissions: ["position.read", "position.write", "company.write"],
+    navigate: () => {},
+    openReview: () => {},
+    openPosition: (...args) => {
+      openedPositions.push(args);
+    },
+  });
+  try {
+    await view2.waitFor(() =>
+      view2.text().includes("Lần tạo vị trí trước chưa xong"),
+    );
+    assert.ok(view2.text().includes("Không kết nối được máy chủ."));
+    assert.ok(
+      view2.find(
+        (n) => n.type === "button" && n.text() === "Thử lại tạo vị trí",
+      ),
+    );
+  } finally {
+    view2.unmount();
   }
 });

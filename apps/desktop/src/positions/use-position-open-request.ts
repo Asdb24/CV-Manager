@@ -42,6 +42,10 @@ export function usePositionOpenRequest({
   const handled = useRef<PositionOpenRequest | null>(null);
   // Runs after every render; the ref takes each request once.
   useEffect(() => {
+    const handoffPositionId = handoffHandledPositionRef?.current ?? null;
+    if (handoffHandledPositionRef) {
+      handoffHandledPositionRef.current = null;
+    }
     if (
       openRequest === null ||
       openRequest.companyId !== companyId ||
@@ -51,11 +55,7 @@ export function usePositionOpenRequest({
     }
     handled.current = openRequest;
     onOpenRequestTaken?.();
-    if (
-      handoffHandledPositionRef &&
-      handoffHandledPositionRef.current === openRequest.positionId
-    ) {
-      handoffHandledPositionRef.current = null;
+    if (handoffPositionId === openRequest.positionId) {
       return;
     }
     if (selectionLocked) {

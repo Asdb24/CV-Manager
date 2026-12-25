@@ -2,9 +2,9 @@ import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   QUICK_CREATE_SOURCE_ERROR,
+  QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
   type QuickCreateCheckpoint,
-} from "./quick-create-flow";
-import { SOURCES_FOLD_PLACE } from "./sources-panel";
+} from "./quick-create-validation";
 import type {
   DeferredQuickNotice,
   QuickPositionSourceFailure,
@@ -13,12 +13,12 @@ import type {
 export function PositionSourceRetryNotice({
   retry,
   busy,
-  retrying,
+  disabled,
   onRetry,
 }: {
   retry: QuickPositionSourceFailure | null;
   busy: boolean;
-  retrying: boolean;
+  disabled: boolean;
   onRetry: () => void;
 }) {
   if (!retry) return null;
@@ -26,30 +26,27 @@ export function PositionSourceRetryNotice({
     <UiStateNotice
       kind="error"
       className="my-0"
-      title="Đã tạo vị trí và duyệt mô tả công việc, nhưng chưa ghi được nguồn"
+      title={QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}
     >
       <p className="m-0 text-sm text-muted-foreground">
-        {retry.stale
-          ? `Vị trí đã thay đổi hoặc đã lưu trữ nên không thể thử lại bước ghi nguồn. Mở ${SOURCES_FOLD_PLACE} để kiểm tra.`
-          : "Vị trí và mô tả công việc đã được lưu. Bấm “Thử lại ghi nguồn” để ghi tiếp mô tả công việc làm nguồn đã duyệt."}
+        Vị trí và mô tả công việc đã được lưu. Bấm “Thử lại ghi nguồn” để ghi
+        tiếp mô tả công việc làm nguồn đã duyệt.
       </p>
       {retry.message !== QUICK_CREATE_SOURCE_ERROR && (
         <p className="mt-1 mb-0 text-sm text-muted-foreground">
           {retry.message}
         </p>
       )}
-      {!retry.stale && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy || retrying}
-            onClick={onRetry}
-          >
-            {retrying ? "Đang thử lại…" : "Thử lại ghi nguồn"}
-          </Button>
-        </div>
-      )}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={onRetry}
+        >
+          {busy ? "Đang thử lại…" : "Thử lại ghi nguồn"}
+        </Button>
+      </div>
     </UiStateNotice>
   );
 }

@@ -3,7 +3,7 @@ import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import type { QuickCreateConstraints } from "./quick-create-flow";
+import type { QuickCreateConstraints } from "./quick-create-validation";
 import type { QuickPositionError } from "./quick-create-types";
 
 export interface QuickPositionNewCompanyFieldsProps {

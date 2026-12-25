@@ -224,8 +224,17 @@ test("a draft is asked for, shown, and only prefills the form for staff to revie
     panel.getByText("Ghi chú của AI: Chưa rõ yêu cầu tiếng Anh."),
   ).toBeVisible();
   await expect(panel.getByRole("alert")).toContainText(
+    "Bổ sung trong biểu mẫu trước khi duyệt:",
+  );
+  await expect(panel.getByRole("alert")).not.toContainText(
+    "Bấm “Đưa vào biểu mẫu”",
+  );
+  await expect(panel.getByRole("alert")).toContainText(
     "Thêm các khoảng điểm ở phần Chính sách khuyến nghị.",
   );
+  await expect(
+    panel.getByRole("button", { name: "Đưa lại vào biểu mẫu", exact: true }),
+  ).toBeVisible();
   await expect(
     panel.getByText("3 cảnh báo cần nhân viên xem lại"),
   ).toBeVisible();

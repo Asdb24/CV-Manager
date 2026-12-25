@@ -8,7 +8,7 @@ export interface ReusedRubric {
   version: number;
 }
 
-export interface ReuseTarget {
+interface ReuseTarget {
   positionTitle: string;
   jdId: string;
   sources: readonly JobSource[];

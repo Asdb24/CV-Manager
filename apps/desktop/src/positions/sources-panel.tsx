@@ -5,18 +5,12 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
 import { formatTimestamp } from "../format";
+import { SOURCE_FIELDS } from "./jd-source";
 import type { SourceDraft } from "./workspace-store";
 
 /** The fold that holds the sources, and where the messages send staff to find it. */
 export const SOURCES_FOLD_LABEL = "Nâng cao: nguồn tham khảo";
 export const SOURCES_FOLD_PLACE = `mục “${SOURCES_FOLD_LABEL}” ở tab Tiêu chí`;
-
-const SOURCE_FIELDS = [
-  { key: "title", label: "Tên nguồn", rows: 2 },
-  { key: "content", label: "Nội dung nguồn", rows: 4 },
-  { key: "provenance", label: "Xuất xứ nguồn", rows: 2 },
-  { key: "license", label: "Giấy phép / quyền sử dụng", rows: 2 },
-] as const;
 
 export function SourcesDetails({
   sources,

@@ -1,30 +1,23 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type {
   Definition,
+  JD,
   JobSource,
   Position,
   PositionPage,
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
+import { jdSourceOrDefault, sourceDraftFromJd } from "./jd-source";
 import {
   clearQuickPositionHandoff,
   consumeQuickPositionHandoff,
-  runQuickCreateFlow,
   saveQuickPositionHandoff,
-  type PermissionCollection,
-} from "./quick-create-flow";
-import { createQuickCreateTransport } from "./quick-create-transport";
+} from "./quick-create-handoff";
 import type {
   QuickPositionCreated,
   QuickPositionSourceFailure,
-} from "./quick-create";
+} from "./quick-create-types";
 import type { PositionTab } from "./use-position-tab";
 import { useQuickCreateProgress } from "./use-quick-create-progress";
 import {
@@ -33,13 +26,13 @@ import {
   pendingSourceRetry,
   type DeferredQuickNotice,
   type DraftSnapshot,
+  type SourceDraft,
 } from "./workspace-store";
 
 export function usePositionQuickHandoff({
   session,
   authority,
   companyId,
-  permissions,
   selected,
   busy,
   uncertain,
@@ -47,6 +40,7 @@ export function usePositionQuickHandoff({
   selectionLocked,
   aiDraft,
   position,
+  jds,
   sources,
   page,
   restoredRef,
@@ -63,12 +57,12 @@ export function usePositionQuickHandoff({
   onRefresh,
   onStatusReset,
   onSuccess,
+  onSubmitJdSource,
   choose,
 }: {
   session: MemorySessionState;
   authority: string | null;
   companyId: string;
-  permissions: PermissionCollection;
   selected: string | null;
   busy: boolean;
   uncertain: boolean;
@@ -76,6 +70,7 @@ export function usePositionQuickHandoff({
   selectionLocked: boolean;
   aiDraft: Definition | null;
   position: Position | null;
+  jds: readonly JD[];
   sources: readonly JobSource[];
   page: PositionPage | null;
   restoredRef: RefObject<DraftSnapshot | undefined>;
@@ -88,12 +83,15 @@ export function usePositionQuickHandoff({
   onSelectPosition: (id: string) => void;
   onSelectTab: (tab: PositionTab | null) => void;
   onOpenPosition?:
-    | ((companyId: string, positionId: string, tab?: PositionTab) => void)
-    | undefined;
+    ((companyId: string, positionId: string) => void) | undefined;
   onOpenCompany?: ((companyId: string) => void) | undefined;
   onRefresh: () => void;
   onStatusReset: () => void;
   onSuccess: (message: string) => void;
+  onSubmitJdSource: (
+    draft: SourceDraft,
+    options?: { key?: string | undefined },
+  ) => Promise<void>;
   choose: (id: string | null) => boolean;
 }) {
   const [droppedQuickProgress, setDroppedQuickProgress] = useState<
@@ -105,19 +103,21 @@ export function usePositionQuickHandoff({
     useState<QuickPositionSourceFailure | null>(() =>
       pendingSourceRetry(session, companyId, selected),
     );
-  const [retryingSource, setRetryingSource] = useState(false);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
 
   useEffect(() => {
     setSourceRetry(pendingSourceRetry(session, companyId, selected));
   }, [session, companyId, selected]);
+
+  const clearSourceRetryFor = useCallback(
+    (positionId: string | null) => {
+      if (positionId === null) return;
+      keepPendingSourceRetry(session, authority, companyId, positionId, null);
+      if (positionId === selected) {
+        setSourceRetry(null);
+      }
+    },
+    [session, authority, companyId, selected],
+  );
 
   // Clear an obsolete step-4 retry once an approved source exists or the position is archived.
   useEffect(() => {
@@ -145,19 +145,17 @@ export function usePositionQuickHandoff({
         setDeferredQuickNotice({
           message: handoff.message,
           positionId: handoff.positionId,
-          tab: handoff.tab ?? "criteria",
         });
         return true;
       }
       resetEditorState();
       setDeferredQuickNotice(null);
-      onSelectTab(handoff.tab ?? "criteria");
+      onSelectTab(null);
       onSelectPosition(handoff.positionId);
-      setSourceRetry(
-        pendingSourceRetry(session, companyId, handoff.positionId),
-      );
+      const retry = pendingSourceRetry(session, companyId, handoff.positionId);
+      setSourceRetry(retry);
       onStatusReset();
-      if (handoff.message !== "") {
+      if (retry === null && handoff.message !== "") {
         onSuccess(handoff.message);
       }
       focusSelectedHeadingRef.current = true;
@@ -194,13 +192,14 @@ export function usePositionQuickHandoff({
       if (!takeQuickHandoff(false)) {
         onStatusReset();
         const baseMessage = createdQuickPositionMessage(created);
-        if (baseMessage !== "") {
-          onSuccess(
-            created.companyId !== companyId && created.companyName !== ""
-              ? `${baseMessage} Vị trí thuộc công ty ${created.companyName}.`
-              : baseMessage,
-          );
-        }
+        const prefix = baseMessage.endsWith(".")
+          ? baseMessage
+          : `${baseMessage}.`;
+        onSuccess(
+          created.companyId !== companyId && created.companyName !== ""
+            ? `${prefix} Vị trí thuộc công ty ${created.companyName}.`
+            : baseMessage,
+        );
       }
     },
   });
@@ -300,24 +299,22 @@ export function usePositionQuickHandoff({
       ) {
         onStatusReset();
         setDeferredQuickNotice({
-          message:
-            createdMessage ||
-            "Đã tạo vị trí và duyệt mô tả công việc (chưa ghi được nguồn).",
+          message: createdMessage,
           positionId: created.positionId,
-          tab: "criteria",
         });
         onRefresh();
         return;
       }
+      const retry = created.sourceFailure ?? null;
       resetEditorState();
       setDeferredQuickNotice(null);
       onStatusReset();
-      if (createdMessage !== "") {
+      if (retry === null) {
         onSuccess(createdMessage);
       }
-      onSelectTab("criteria");
+      onSelectTab(null);
       onSelectPosition(created.positionId);
-      setSourceRetry(created.sourceFailure ?? null);
+      setSourceRetry(retry);
       focusSelectedHeadingRef.current = true;
       onRefresh();
       return;
@@ -328,11 +325,10 @@ export function usePositionQuickHandoff({
         companyId: created.companyId,
         positionId: created.positionId,
         message: createdMessage,
-        tab: "criteria",
       });
     }
     if (onOpenPosition) {
-      onOpenPosition(created.companyId, created.positionId, "criteria");
+      onOpenPosition(created.companyId, created.positionId);
       return;
     }
     if (typeof window !== "undefined") {
@@ -343,75 +339,53 @@ export function usePositionQuickHandoff({
 
   function handleOpenDeferredPosition() {
     if (!deferredQuickNotice) return;
-    const {
-      positionId,
-      message: noticeMessage,
-      tab: noticeTab,
-    } = deferredQuickNotice;
+    const { positionId, message: noticeMessage } = deferredQuickNotice;
     if (choose(positionId)) {
       setDeferredQuickNotice(null);
-      if (noticeTab) onSelectTab(noticeTab);
-      setSourceRetry(pendingSourceRetry(session, companyId, positionId));
-      if (noticeMessage !== "") onSuccess(noticeMessage);
+      onSelectTab(null);
+      const retry = pendingSourceRetry(session, companyId, positionId);
+      setSourceRetry(retry);
+      if (retry === null && noticeMessage !== "") onSuccess(noticeMessage);
       focusSelectedHeadingRef.current = true;
     }
   }
 
-  async function retryQuickSource() {
+  function retryQuickSource() {
     if (
       sourceRetry === null ||
-      sourceRetry.stale ||
-      retryingSource ||
       busy ||
       uncertain ||
-      selected === null
+      selected === null ||
+      position === null ||
+      position.id !== selected
     ) {
       return;
     }
-    const targetPositionId = selected;
-    const ticket = session.ticket();
-    setRetryingSource(true);
-    try {
-      const outcome = await runQuickCreateFlow(
-        sourceRetry.input,
-        sourceRetry.checkpoint,
-        createQuickCreateTransport(session),
-        permissions,
-      );
-      if (!mountedRef.current || !session.isCurrent(ticket)) return;
-      if (outcome.ok) {
-        keepPendingSourceRetry(
-          session,
-          authority,
-          companyId,
-          targetPositionId,
-          null,
-        );
-        setSourceRetry(null);
-        onStatusReset();
-        onSuccess("Đã ghi mô tả công việc làm nguồn đã duyệt.");
-        onRefresh();
-        return;
-      }
-      const updatedRetry: QuickPositionSourceFailure = {
-        ...sourceRetry,
-        message: outcome.message,
-        stale: outcome.stale === true,
-        checkpoint: outcome.checkpoint,
-      };
-      keepPendingSourceRetry(
-        session,
-        authority,
-        companyId,
-        targetPositionId,
-        updatedRetry,
-      );
-      setSourceRetry(updatedRetry);
-    } finally {
-      if (mountedRef.current && session.isCurrent(ticket)) {
-        setRetryingSource(false);
-      }
-    }
+    const currentJd =
+      position.current_jd_id !== null
+        ? jds.find(
+            (jd) =>
+              jd.id === position.current_jd_id &&
+              jd.position_id === position.id,
+          )
+        : undefined;
+    const jdForSource = currentJd ?? {
+      version: sourceRetry.checkpoint.jdVersion ?? 1,
+      source:
+        sourceRetry.checkpoint.jdSource ??
+        jdSourceOrDefault(sourceRetry.input.jdSource),
+    };
+    const sourceDraft = sourceDraftFromJd(
+      jdForSource,
+      sourceRetry.input.jdUsageRight,
+    );
+    const sameRevision =
+      sourceRetry.checkpoint.positionRevision !== null &&
+      position.revision === sourceRetry.checkpoint.positionRevision;
+    void onSubmitJdSource(
+      sourceDraft,
+      sameRevision ? { key: sourceRetry.checkpoint.keys.source } : undefined,
+    );
   }
 
   return {
@@ -428,7 +402,7 @@ export function usePositionQuickHandoff({
     setDeferredQuickNotice,
     quickProgressStore: progress.quickProgressStore,
     sourceRetry,
-    retryingSource,
+    clearSourceRetryFor,
     retryQuickSource,
     openQuickCreate,
     handleQuickPartialClose: progress.handleQuickPartialClose,

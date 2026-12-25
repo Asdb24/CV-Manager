@@ -79,32 +79,47 @@ registerHooks({
   },
 });
 
+const { runQuickCreateFlow } =
+  await import("../apps/desktop/src/positions/quick-create-flow.ts");
+
 const {
-  DEFAULT_JD_SOURCE,
-  QUICK_CREATE_JD_ERROR,
-  QUICK_CREATE_POSITION_ERROR,
-  QUICK_CREATE_SOURCE_ERROR,
   QUICK_POSITION_HANDOFF_TTL_MS,
   canCreateCompanyInQuickPosition,
   canOpenQuickPosition,
   clearQuickPositionHandoff,
   consumeQuickPositionHandoff,
-  createQuickCreateCheckpoint,
   isQuickCreateStaleFailure,
-  prepareStepIdempotencyKey,
   QuickCreateApiError,
   QuickCreateStaleError,
   readQuickCreateErrorMessage,
-  runQuickCreateFlow,
   saveQuickPositionHandoff,
+} = await import("../apps/desktop/src/positions/quick-create-handoff.ts");
+
+const {
+  QUICK_CREATE_JD_ERROR,
+  QUICK_CREATE_POSITION_ERROR,
+  QUICK_CREATE_SOURCE_ERROR,
+  QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
+  createQuickCreateCheckpoint,
+  prepareStepIdempotencyKey,
   validateQuickCreateInput,
-} = await import("../apps/desktop/src/positions/quick-create-flow.ts");
+} = await import("../apps/desktop/src/positions/quick-create-validation.ts");
 
-const { QUICK_CREATE_JD_USAGE_RIGHT, C5_JD_USAGE_RIGHT, sourceDraftFromJd } =
-  await import("../apps/desktop/src/positions/jd-source.ts");
+const { companyListAnnouncement } =
+  await import("../apps/desktop/src/positions/quick-create-types.ts");
 
-const { QuickPositionDialog, QuickPositionFormContent } =
+const {
+  DEFAULT_JD_SOURCE,
+  QUICK_CREATE_JD_USAGE_RIGHT,
+  C5_JD_USAGE_RIGHT,
+  sourceDraftFromJd,
+} = await import("../apps/desktop/src/positions/jd-source.ts");
+
+const { QuickPositionDialog } =
   await import("../apps/desktop/src/positions/quick-create.tsx");
+
+const { QuickPositionFormContent } =
+  await import("../apps/desktop/src/positions/quick-create-form.tsx");
 
 // Minimal browser/build-time global shims required only because workspace.tsx
 // transitively imports screening/store.ts (top-level window listener) and
@@ -138,6 +153,7 @@ const {
 } = await import("../apps/desktop/src/positions/workspace.tsx");
 const {
   OVERVIEW_QUICK_CREATE_SCOPE,
+  createdQuickPositionMessage,
   keepPendingSourceRetry,
   pendingSourceRetry,
 } = await import("../apps/desktop/src/positions/workspace-store.ts");
@@ -185,7 +201,8 @@ function sampleCompany(id, name) {
 }
 
 function baseFormProps(overrides = {}) {
-  return {
+  const { companyChanging = false, ...rest } = overrides;
+  const props = {
     canCreateCompany: true,
     companies: [
       sampleCompany("comp-1", "Công ty Mẫu Alpha"),
@@ -198,6 +215,7 @@ function baseFormProps(overrides = {}) {
     loadingMoreCompanies: false,
     loadMoreError: null,
     defaultCompanyId: "comp-1",
+    defaultCompany: null,
     companyMode: "existing",
     existingCompanyId: "comp-1",
     newCompanyName: "",
@@ -212,7 +230,59 @@ function baseFormProps(overrides = {}) {
     error: null,
     advancedOpen: false,
     closeConfirmVisible: false,
-    ...overrides,
+    savedCompanyUnavailable: false,
+    ...rest,
+  };
+  const companyLocked = Boolean(props.checkpoint.companyId);
+  const companyListStale = props.companyListStale ?? props.companiesLoading;
+  const compactCompanyMode =
+    props.compactCompanyMode ??
+    (!companyLocked &&
+      props.companyMode === "existing" &&
+      props.defaultCompany !== null &&
+      props.defaultCompany.name.trim() !== "" &&
+      props.existingCompanyId === props.defaultCompany.id &&
+      !companyChanging);
+  const searchHasNoMatches =
+    props.searchHasNoMatches ??
+    (!compactCompanyMode &&
+      !companyLocked &&
+      props.companyMode === "existing" &&
+      !companyListStale &&
+      !props.companiesError &&
+      props.companySearch.trim() !== "" &&
+      props.companies.length === 0);
+  const selectedCompanyName =
+    props.selectedCompanyName ??
+    props.companies.find((company) => company.id === props.existingCompanyId)
+      ?.name ??
+    (props.defaultCompany && props.existingCompanyId === props.defaultCompany.id
+      ? props.defaultCompany.name
+      : "");
+  const statusAnnouncement =
+    props.statusAnnouncement ??
+    (props.pending
+      ? "Đang lưu thông tin vị trí..."
+      : companyLocked || compactCompanyMode
+        ? ""
+        : companyListAnnouncement({
+            mode: props.companyMode,
+            loading: props.companiesLoading,
+            loadingMore: props.loadingMoreCompanies,
+            error: props.companiesError,
+            savedCompanyGone: props.savedCompanyUnavailable,
+            listOpen: Boolean(props.companyListOpen),
+            search: props.companySearch,
+            count: props.companies.length,
+            nextAfter: props.companiesNextAfter,
+          }));
+  return {
+    ...props,
+    compactCompanyMode,
+    companyListStale,
+    searchHasNoMatches,
+    selectedCompanyName,
+    statusAnnouncement,
   };
 }
 
@@ -1009,7 +1079,6 @@ test("Finding #10: constraints validation rejects over-length company/title/JD/s
     titleMaxLength: 12,
     jdContentMaxLength: 20,
     jdSourceMaxLength: 10,
-    jdUsageRightMaxLength: 12,
   };
 
   const cases = [
@@ -1084,21 +1153,6 @@ test("Finding #10: constraints validation rejects over-length company/title/JD/s
       expectedStep: "jd",
       expectedField: "jdSource",
       expectedFragment: "tối đa 10 ký tự",
-    },
-    {
-      label: "over-length JD usage right blocks before step 1 createCompany",
-      input: baseInput({
-        companyMode: "new",
-        existingCompanyId: "",
-        newCompanyName: "Hợp lệ",
-        title: "Hợp lệ",
-        jdContent: "Hợp lệ",
-        jdSource: "Hợp lệ",
-        jdUsageRight: "1234567890123",
-      }),
-      expectedStep: "source",
-      expectedField: "jdUsageRight",
-      expectedFragment: "tối đa 12 ký tự",
     },
   ];
 
@@ -1447,7 +1501,6 @@ test("New #9: structured error.field covers all 9 fields and server JD errors me
     titleMaxLength: 12,
     jdContentMaxLength: 20,
     jdSourceMaxLength: 10,
-    jdUsageRightMaxLength: 20,
   };
 
   const allNineFieldCases = [
@@ -3392,7 +3445,6 @@ test("pending step-4 source retries stay scoped to session/authority/position an
   const authority = staffAuthorityKey(session);
   const retry = {
     message: QUICK_CREATE_SOURCE_ERROR,
-    stale: false,
     checkpoint: {
       ...createQuickCreateCheckpoint(makeKeyGenerator("s4")),
       companyId: "comp-1",
@@ -3405,6 +3457,20 @@ test("pending step-4 source retries stay scoped to session/authority/position an
     },
     input: baseInput(),
   };
+
+  assert.equal(
+    createdQuickPositionMessage({
+      companyId: "comp-1",
+      positionId: "pos-1",
+      positionRevision: 2,
+      title: "Kỹ sư Backend",
+      hasJd: true,
+      sourceSaved: false,
+      sourceFailure: retry,
+    }),
+    QUICK_CREATE_SOURCE_INCOMPLETE_TITLE,
+    "missing-source handoff message must state the incomplete source step",
+  );
 
   keepPendingSourceRetry(session, authority, "comp-1", "pos-1", retry);
   assert.deepEqual(pendingSourceRetry(session, "comp-1", "pos-1"), retry);

@@ -4,7 +4,7 @@ import type {
   QuickCreateField,
   QuickCreateInput,
   QuickCreateOutcome,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import type { QuickPositionCreated } from "./quick-create-types";
 
 export function afterPaint(fn: () => void): void {
@@ -63,7 +63,6 @@ export function quickCreateOutcomeToCreated(
       sourceSaved: false,
       sourceFailure: {
         message: outcome.message,
-        stale: outcome.stale === true,
         checkpoint: outcome.checkpoint,
         input: submittedInput,
       },

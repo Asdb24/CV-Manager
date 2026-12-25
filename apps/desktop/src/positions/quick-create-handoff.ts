@@ -1,5 +1,3 @@
-import type { PositionTab } from "./use-position-tab";
-
 export const QUICK_POSITION_HANDOFF_TTL_MS = 15_000;
 
 export type PermissionCollection = readonly string[] | ReadonlySet<string>;
@@ -73,7 +71,6 @@ export type QuickPositionHandoff = {
   companyId: string;
   positionId: string;
   message: string;
-  tab?: PositionTab | undefined;
   createdAtMs?: number | undefined;
 };
 
@@ -140,7 +137,6 @@ export function saveQuickPositionHandoff(
     companyId,
     positionId,
     message: handoff.message,
-    ...(handoff.tab !== undefined ? { tab: handoff.tab } : {}),
     createdAtMs,
   };
 }

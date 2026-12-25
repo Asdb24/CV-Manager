@@ -15,7 +15,7 @@ import {
   type StaffAccess,
 } from "@cv/api-client/company";
 import { describeRestore } from "../restore-summary";
-import { canOpenQuickPosition } from "./quick-create-flow";
+import { canOpenQuickPosition } from "./quick-create-handoff";
 import { usePositionCommandRunner } from "./use-position-command-runner";
 import { usePositionDraft } from "./use-position-draft";
 import { usePositionFocus } from "./use-position-focus";
@@ -54,8 +54,7 @@ export function usePositionWorkspace({
   openRequest: PositionOpenRequest | null;
   onOpenRequestTaken: (() => void) | undefined;
   onOpenPosition?:
-    | ((companyId: string, positionId: string, tab?: PositionTab) => void)
-    | undefined;
+    ((companyId: string, positionId: string) => void) | undefined;
   onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const authority = staffAuthorityKey(session);
@@ -131,6 +130,9 @@ export function usePositionWorkspace({
   const focusCurrentRubricRef = useRef(false);
   const rubricChecksHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focusRubricChecksRef = useRef(false);
+  const clearSourceRetryRef = useRef<(positionId: string | null) => void>(
+    () => {},
+  );
   const view = useRef(0);
 
   const draft = usePositionDraft({
@@ -192,6 +194,14 @@ export function usePositionWorkspace({
     setChecksFocusSerial((value) => value + 1);
   }, []);
 
+  const handleAttachSource = useCallback(
+    (sourceId: string) => {
+      draft.attachSource(sourceId);
+      clearSourceRetryRef.current(currentSelected.current);
+    },
+    [draft.attachSource],
+  );
+
   const runner = usePositionCommandRunner({
     session,
     authority,
@@ -208,7 +218,7 @@ export function usePositionWorkspace({
     onPositionSaved: setPosition,
     onJdSaved: handleJdSaved,
     onSourceSaved: handleSourceSaved,
-    onAttachSource: draft.attachSource,
+    onAttachSource: handleAttachSource,
     onRubricSaved: handleRubricSaved,
     onFocusRubricChecks: handleFocusRubricChecks,
     onClearCommandUi: handleClearCommandUi,
@@ -283,11 +293,25 @@ export function usePositionWorkspace({
     ],
   );
 
+  const submitActions = buildPositionSubmitActions({
+    session,
+    companyId,
+    position,
+    rubrics,
+    draft,
+    hasPendingCommand: runner.hasPendingCommand,
+    send: runner.send,
+    setJdAsked,
+    setMessage,
+    clearRubricResult: () => {
+      setRubricResult(null);
+    },
+  });
+
   const quick = usePositionQuickHandoff({
     session,
     authority,
     companyId,
-    permissions: access.permissions,
     selected,
     busy: runner.busy,
     uncertain: runner.uncertain,
@@ -295,6 +319,7 @@ export function usePositionWorkspace({
     selectionLocked,
     aiDraft: draft.aiDraft,
     position,
+    jds,
     sources,
     page,
     restoredRef: restored,
@@ -311,8 +336,10 @@ export function usePositionWorkspace({
     onRefresh: refresh,
     onStatusReset: resetStatusBanners,
     onSuccess: setSuccess,
+    onSubmitJdSource: submitActions.submitJdSource,
     choose,
   });
+  clearSourceRetryRef.current = quick.clearSourceRetryFor;
 
   const { setDeferredQuickNotice } = quick;
   const chooseAndClearNotice = useCallback(
@@ -527,21 +554,6 @@ export function usePositionWorkspace({
     draft.conflict ||
     archived ||
     !!position?.archived_at;
-
-  const submitActions = buildPositionSubmitActions({
-    session,
-    companyId,
-    position,
-    rubrics,
-    draft,
-    hasPendingCommand: runner.hasPendingCommand,
-    send: runner.send,
-    setJdAsked,
-    setMessage,
-    clearRubricResult: () => {
-      setRubricResult(null);
-    },
-  });
 
   return {
     openRequestRefused,

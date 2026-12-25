@@ -9,13 +9,13 @@ import { InfoHint } from "@cv/ui/components/ui/info-hint";
 import { PositionApplications } from "../reports/position-applications";
 import { ScreeningEntry } from "../screening/entry";
 import { JdComposerFieldset, JdHistoryDetails } from "./jd-editor";
+import { canUseJdAsSource } from "./jd-source";
 import { QuickPositionDialog } from "./quick-create";
 import { readyForApplications } from "./readiness";
 import { LivePositionDetails } from "./reference-details";
 import { rubricSourceBlocksApproval } from "./rubric-panel";
 import { RubricTab } from "./rubric-tab";
 import { SourcesDetails } from "./sources-panel";
-import type { PositionTab } from "./use-position-tab";
 import { usePositionWorkspace } from "./use-position-workspace";
 import { PositionWorkspaceDialogs } from "./workspace-dialogs";
 import {
@@ -62,8 +62,7 @@ export function PositionWorkspace({
   openRequest?: PositionOpenRequest | null | undefined;
   onOpenRequestTaken?: (() => void) | undefined;
   onOpenPosition?:
-    | ((companyId: string, positionId: string, tab?: PositionTab) => void)
-    | undefined;
+    ((companyId: string, positionId: string) => void) | undefined;
   onOpenCompany?: ((companyId: string) => void) | undefined;
 }) {
   const ws = usePositionWorkspace({
@@ -271,9 +270,6 @@ export function PositionWorkspace({
 
   const activePosition =
     ws.position && ws.position.id === ws.selected ? ws.position : null;
-  const sourceBlocksApproval =
-    ws.rubricEditor &&
-    rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
   const currentJd = activePosition?.current_jd_id
     ? (ws.jds.find(
         (jd) =>
@@ -281,6 +277,15 @@ export function PositionWorkspace({
           jd.position_id === activePosition.id,
       ) ?? null)
     : null;
+  const jdSourceAvailable = canUseJdAsSource({
+    currentJd,
+    sources: ws.sources,
+    hasSourceRetry: ws.sourceRetry !== null,
+  });
+  const sourceBlocksApproval =
+    ws.rubricEditor &&
+    !jdSourceAvailable &&
+    rubricSourceBlocksApproval(ws.definition, ws.sources, ws.report);
 
   return (
     <div
@@ -316,11 +321,9 @@ export function PositionWorkspace({
       {quickProgressNotice}
       <PositionSourceRetryNotice
         retry={ws.sourceRetry}
-        busy={ws.busy || ws.uncertain}
-        retrying={ws.retryingSource}
-        onRetry={() => {
-          void ws.retryQuickSource();
-        }}
+        busy={ws.busy}
+        disabled={ws.disabled || activePosition === null}
+        onRetry={ws.retryQuickSource}
       />
       {ws.uncertain && (
         <UiStateNotice
@@ -504,13 +507,13 @@ export function PositionWorkspace({
               key={activePosition.id}
               session={session}
               companyId={companyId}
-              positionId={activePosition.id}
               position={activePosition}
               canWrite={ws.canWrite}
               archived={archived || activePosition.archived_at !== null}
               currentJdId={activePosition.current_jd_id}
               jds={ws.jds}
               sources={ws.sources}
+              sourceRetry={ws.sourceRetry}
               rubrics={ws.rubrics}
               rubricAfter={ws.rubricAfter}
               bounds={ws.bounds}

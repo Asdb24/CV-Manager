@@ -114,6 +114,7 @@ function Harness() {
           setReport(result.quality);
           setReviewed([]);
           setSerial((value) => value + 1);
+          return true;
         }}
       />
       {draft && (

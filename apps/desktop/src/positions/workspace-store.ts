@@ -12,10 +12,12 @@ import {
   type Rubric,
 } from "@cv/api-client/position";
 import { staffAuthorityKey } from "@cv/api-client/company";
+import type { AssistantTurn } from "./assistant-status";
 import {
   clearQuickPositionHandoff,
   saveQuickPositionHandoff,
-} from "./quick-create-flow";
+} from "./quick-create-handoff";
+import { QUICK_CREATE_SOURCE_INCOMPLETE_TITLE } from "./quick-create-validation";
 import { DEFAULT_ENGINE, DEFAULT_POLICY, type Cutoffs } from "./rubric-policy";
 import type { ReusedRubric } from "./rubric-reuse";
 import type { PositionTab } from "./use-position-tab";
@@ -49,7 +51,6 @@ export interface PositionCompanyHeader {
 export interface DeferredQuickNotice {
   message: string;
   positionId: string;
-  tab?: PositionTab | undefined;
 }
 
 export class RequestFailure extends Error {
@@ -238,6 +239,21 @@ type KeptPendingSourceRetry = QuickPositionSourceFailure & {
 const pendingSourceRetries = new WeakMap<
   MemorySessionState,
   Map<string, KeptPendingSourceRetry>
+>();
+
+export type AssistantConversation = {
+  conversationJdId: string | null;
+  turns: AssistantTurn[];
+};
+
+type KeptAssistantConversation = AssistantConversation & {
+  authority: string;
+  ticket: SessionTicket;
+};
+
+const assistantConversations = new WeakMap<
+  MemorySessionState,
+  Map<string, KeptAssistantConversation>
 >();
 
 export function equalContent(left: unknown, right: unknown): boolean {
@@ -450,9 +466,64 @@ export function pendingSourceRetry(
   }
   return {
     message: kept.message,
-    stale: kept.stale,
     checkpoint: kept.checkpoint,
     input: kept.input,
+  };
+}
+
+/**
+ * Keeps (or, with null or empty conversation, forgets) the rubric assistant's
+ * turns for one position while `authority` is still the current account.
+ */
+export function keepAssistantConversation(
+  session: MemorySessionState,
+  authority: string | null,
+  companyId: string,
+  positionId: string,
+  conversation: AssistantConversation | null,
+): void {
+  if (authority === null || staffAuthorityKey(session) !== authority) return;
+  draftStore(session);
+  let store = assistantConversations.get(session);
+  if (!store) {
+    store = new Map();
+    assistantConversations.set(session, store);
+  }
+  const key = JSON.stringify([authority, companyId, positionId]);
+  if (
+    conversation === null ||
+    (conversation.turns.length === 0 && conversation.conversationJdId === null)
+  ) {
+    store.delete(key);
+    return;
+  }
+  store.set(key, {
+    authority,
+    ticket: session.ticket(),
+    conversationJdId: conversation.conversationJdId,
+    turns: conversation.turns,
+  });
+}
+
+/** The rubric assistant conversation kept for this position by the current account, if any. */
+export function keptAssistantConversation(
+  session: MemorySessionState,
+  companyId: string,
+  positionId: string,
+): AssistantConversation | null {
+  const authority = staffAuthorityKey(session);
+  if (authority === null) return null;
+  const store = assistantConversations.get(session);
+  const key = JSON.stringify([authority, companyId, positionId]);
+  const kept = store?.get(key);
+  if (!kept) return null;
+  if (!session.isCurrent(kept.ticket) || kept.authority !== authority) {
+    store?.delete(key);
+    return null;
+  }
+  return {
+    conversationJdId: kept.conversationJdId,
+    turns: kept.turns,
   };
 }
 
@@ -462,7 +533,7 @@ export function createdQuickPositionMessage(
   if (!created.hasJd) return "Đã tạo vị trí mới.";
   return created.sourceSaved
     ? "Đã tạo vị trí, duyệt mô tả công việc và ghi làm nguồn."
-    : "";
+    : QUICK_CREATE_SOURCE_INCOMPLETE_TITLE;
 }
 
 export function quickPositionProgressStore(
@@ -495,7 +566,6 @@ export function quickPositionProgressStore(
         companyId: created.companyId,
         positionId: created.positionId,
         message: createdQuickPositionMessage(created),
-        tab: "criteria",
       });
     },
     failedAway(message) {
@@ -569,6 +639,17 @@ export function draftStore(
             retry.authority !== currentAuthority
           ) {
             retries.delete(key);
+          }
+        }
+      }
+      const conversations = assistantConversations.get(session);
+      if (conversations) {
+        for (const [key, conversation] of conversations) {
+          if (
+            !session.isCurrent(conversation.ticket) ||
+            conversation.authority !== currentAuthority
+          ) {
+            conversations.delete(key);
           }
         }
       }

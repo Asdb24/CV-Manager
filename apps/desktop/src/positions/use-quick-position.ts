@@ -1,30 +1,33 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { QUICK_CREATE_JD_USAGE_RIGHT } from "./jd-source";
+import { runQuickCreateFlow } from "./quick-create-flow";
+import { canCreateCompanyInQuickPosition } from "./quick-create-handoff";
 import {
-  canCreateCompanyInQuickPosition,
   createQuickCreateCheckpoint,
-  runQuickCreateFlow,
   type QuickCreateCheckpoint,
   type QuickCreateConstraints,
   type QuickCreateField,
   type QuickCreateInput,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import {
   afterPaint,
   dialogContains,
   focusQuickCreateErrorTarget,
   quickCreateOutcomeToCreated,
 } from "./quick-create-focus";
-import { companyListAnnouncement } from "./quick-create-form";
 import { createQuickCreateTransport } from "./quick-create-transport";
 import {
+  companyListAnnouncement,
   type QuickPositionCreated,
   type QuickPositionDialogProps,
   type QuickPositionDraft,
   type QuickPositionError,
   type QuickPositionFormContentProps,
 } from "./quick-create-types";
-import { useQuickCompanyList } from "./use-quick-company-list";
+import {
+  useQuickCompanyList,
+  useQuickPositionConstraints,
+} from "./use-quick-company-list";
 
 export function useQuickPositionDialog({
   session,
@@ -143,6 +146,22 @@ export function useQuickPositionDialog({
     mountedRef,
   });
 
+  const constraintsCompanyId =
+    (effectiveDefaultCompanyId !== null &&
+    effectiveDefaultCompanyId.trim() !== ""
+      ? effectiveDefaultCompanyId
+      : null) ??
+    (companyList.existingCompanyId.trim() !== ""
+      ? companyList.existingCompanyId
+      : null) ??
+    companyList.companies[0]?.id ??
+    null;
+  const effectiveConstraints = useQuickPositionConstraints(
+    session,
+    constraints,
+    constraintsCompanyId,
+  );
+
   const hasPartialCreation =
     checkpoint.companyId !== null || checkpoint.positionId !== null;
   const effectiveCompanyMode: "existing" | "new" =
@@ -161,10 +180,22 @@ export function useQuickPositionDialog({
     effectiveCompanyMode === "existing" &&
     checkpoint.companyId === null &&
     !compactCompanyMode &&
-    !companyList.companiesLoading &&
+    !companyList.listStale &&
     companyList.companiesError === null &&
     companyList.debouncedCompanySearch.trim() !== "" &&
     companyList.companies.length === 0;
+  const selectedCompanyName =
+    companyList.companies.find(
+      (item) => item.id === companyList.existingCompanyId,
+    )?.name ??
+    (companyList.selectedCompanyOption !== null &&
+    companyList.selectedCompanyOption.id === companyList.existingCompanyId
+      ? companyList.selectedCompanyOption.name
+      : undefined) ??
+    (defaultCompany !== null &&
+    defaultCompany.id === companyList.existingCompanyId
+      ? defaultCompany.name
+      : "");
 
   const restoreFocusOnClose = useCallback(() => {
     if (skipRestoreFocusRef.current) return;
@@ -252,9 +283,9 @@ export function useQuickPositionDialog({
     companyNameMaxLength: companyList.companyConstraints?.name_characters,
     companyLocationMaxLength:
       companyList.companyConstraints?.location_characters,
-    titleMaxLength: constraints?.title_characters,
-    jdContentMaxLength: constraints?.jd_content_characters,
-    jdSourceMaxLength: constraints?.jd_source_characters,
+    titleMaxLength: effectiveConstraints?.title_characters,
+    jdContentMaxLength: effectiveConstraints?.jd_content_characters,
+    jdSourceMaxLength: effectiveConstraints?.jd_source_characters,
   };
 
   function focusErrorTarget(
@@ -306,13 +337,13 @@ export function useQuickPositionDialog({
     setSuccessAnnouncement("");
 
     const ticket = session.ticket();
-    const selectedCompanyName = companyList.selectedCompanyName || undefined;
+    const chosenCompanyName = selectedCompanyName || undefined;
     const transport = createQuickCreateTransport(session);
 
     const submittedInput: QuickCreateInput = {
       companyMode: effectiveCompanyMode,
       existingCompanyId: companyList.existingCompanyId,
-      existingCompanyName: selectedCompanyName,
+      existingCompanyName: chosenCompanyName,
       newCompanyName,
       newCompanyLocation,
       title,
@@ -361,7 +392,7 @@ export function useQuickPositionDialog({
         submittedInput,
         effectiveCompanyMode === "new"
           ? newCompanyName.trim()
-          : companyList.selectedCompanyName,
+          : selectedCompanyName,
       );
 
       if (created !== null) {
@@ -513,6 +544,7 @@ export function useQuickPositionDialog({
     canCreateCompany,
     companies: companyList.companies,
     companiesLoading: companyList.companiesLoading,
+    companyListStale: companyList.listStale,
     companiesError: companyList.companiesError,
     companySearch: companyList.companySearch,
     searchHasNoMatches,
@@ -522,9 +554,9 @@ export function useQuickPositionDialog({
     savedCompanyUnavailable: companyList.savedCompanyUnavailable,
     defaultCompanyId: effectiveDefaultCompanyId,
     defaultCompany,
-    companyChanging,
+    compactCompanyMode,
     companyListOpen,
-    selectedCompanyName: companyList.selectedCompanyName,
+    selectedCompanyName,
     companyMode: effectiveCompanyMode,
     existingCompanyId: companyList.existingCompanyId,
     newCompanyName,
@@ -572,6 +604,7 @@ export function useQuickPositionDialog({
     onCompanyListOpenChange: setCompanyListOpen,
     onCompanySearchChange: (value) => {
       companyList.setCompanySearch(value);
+      if (value !== "") companyList.selectExistingCompany("");
       if (error?.step === "company") setError(null);
     },
     onClearCompanySearch: () => {
@@ -646,8 +679,6 @@ export function useQuickPositionDialog({
     contentRef,
     companyListOpenRef,
     closeCompanyList,
-    pending,
-    hasPartialCreation,
     handleRequestClose,
     restoreFocusOnClose,
     formProps,

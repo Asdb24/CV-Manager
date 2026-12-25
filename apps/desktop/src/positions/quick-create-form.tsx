@@ -3,51 +3,10 @@ import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
-import { DEFAULT_JD_SOURCE } from "./quick-create-flow";
+import { DEFAULT_JD_SOURCE } from "./jd-source";
 import { QuickPositionCompanySection } from "./quick-create-company";
 import { QuickPositionFeedbackNotices } from "./quick-create-notices";
-import {
-  SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT,
-  type QuickPositionFormContentProps,
-} from "./quick-create-types";
-
-/** What the status line reads about the company list. A failed list and its retry are
- * read in both modes: the retry is offered while a new company is typed too. */
-export function companyListAnnouncement({
-  mode,
-  loading,
-  loadingMore,
-  error,
-  savedCompanyGone,
-  listOpen,
-  search,
-  count,
-  nextAfter,
-}: {
-  mode: "existing" | "new";
-  loading: boolean;
-  loadingMore: boolean;
-  error: string | null;
-  savedCompanyGone: boolean;
-  listOpen: boolean;
-  search: string;
-  count: number;
-  nextAfter: string | null;
-}): string {
-  if (loading) return "Đang tải danh sách công ty...";
-  if (loadingMore) return "Đang tải thêm danh sách công ty...";
-  if (error !== null) return error;
-  if (savedCompanyGone) return SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[mode];
-  const searched = search.trim() !== "";
-  if (mode === "new" || (!listOpen && !searched)) return "";
-  if (count === 0) {
-    return searched ? "Không tìm thấy công ty nào." : "Không có công ty nào.";
-  }
-  const suffix = nextAfter !== null ? ", còn thêm kết quả." : ".";
-  return searched
-    ? `Tìm thấy ${String(count)} công ty${suffix}`
-    : `Có ${String(count)} công ty${suffix}`;
-}
+import type { QuickPositionFormContentProps } from "./quick-create-types";
 
 export function QuickPositionFormContent({
   titleId: titleIdProp,
@@ -55,6 +14,7 @@ export function QuickPositionFormContent({
   canCreateCompany,
   companies,
   companiesLoading = false,
+  companyListStale,
   companiesError = null,
   companySearch = "",
   searchHasNoMatches,
@@ -64,7 +24,7 @@ export function QuickPositionFormContent({
   savedCompanyUnavailable = false,
   defaultCompanyId = null,
   defaultCompany = null,
-  companyChanging = true,
+  compactCompanyMode,
   companyListOpen = false,
   selectedCompanyName,
   companyMode,
@@ -154,14 +114,6 @@ export function QuickPositionFormContent({
   const jdStale = jdPartialFailure && error.stale === true;
 
   const savedCompanyNoticeVisible = !companyLocked && savedCompanyUnavailable;
-  const compactCompanyMode =
-    !companyLocked &&
-    effectiveCompanyMode === "existing" &&
-    !savedCompanyNoticeVisible &&
-    defaultCompany !== null &&
-    defaultCompany.name.trim() !== "" &&
-    !companyChanging &&
-    existingCompanyId === defaultCompany.id;
 
   const companySelectError =
     !companyLocked &&
@@ -182,16 +134,6 @@ export function QuickPositionFormContent({
   const jdContentError = !jdLocked && error?.field === "jdContent";
   const jdUsageRightError = !sourceLocked && error?.field === "jdUsageRight";
   const jdFieldError = referenceDateError || jdSourceError || jdContentError;
-
-  const effectiveSearchHasNoMatches =
-    searchHasNoMatches ??
-    (effectiveCompanyMode === "existing" &&
-      !companyLocked &&
-      !compactCompanyMode &&
-      !companiesLoading &&
-      companiesError === null &&
-      companySearch.trim() !== "" &&
-      companies.length === 0);
 
   const lockedCompanyName =
     checkpoint.companyName ??
@@ -220,7 +162,7 @@ export function QuickPositionFormContent({
     jdStale ||
     (companyListNeeded && (companiesLoading || companiesError !== null)) ||
     (companyListNeeded && savedCompanyUnavailable) ||
-    effectiveSearchHasNoMatches ||
+    searchHasNoMatches ||
     (companyListNeeded && companies.length === 0 && existingCompanyId === "");
 
   const submitLabel = pending
@@ -236,24 +178,6 @@ export function QuickPositionFormContent({
             : error !== null
               ? "Thử lại"
               : "Tạo vị trí";
-
-  const effectiveStatusAnnouncement =
-    statusAnnouncement ??
-    (pending
-      ? "Đang lưu thông tin vị trí..."
-      : companyLocked || compactCompanyMode
-        ? ""
-        : companyListAnnouncement({
-            mode: effectiveCompanyMode,
-            loading: companiesLoading,
-            loadingMore: loadingMoreCompanies,
-            error: companiesError,
-            savedCompanyGone: savedCompanyNoticeVisible,
-            listOpen: companyListOpen,
-            search: companySearch,
-            count: companies.length,
-            nextAfter: companiesNextAfter,
-          }));
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -274,7 +198,7 @@ export function QuickPositionFormContent({
       </header>
 
       <div className="sr-only" role="status" aria-live="polite">
-        {effectiveStatusAnnouncement}
+        {statusAnnouncement}
       </div>
 
       <form
@@ -302,15 +226,16 @@ export function QuickPositionFormContent({
           savedCompanyNoticeVisible={savedCompanyNoticeVisible}
           companies={companies}
           companiesLoading={companiesLoading}
+          listStale={companyListStale}
           companiesError={companiesError}
           companySearch={companySearch}
-          searchHasNoMatches={effectiveSearchHasNoMatches}
+          searchHasNoMatches={searchHasNoMatches}
           companiesNextAfter={companiesNextAfter}
           loadingMoreCompanies={loadingMoreCompanies}
           loadMoreError={loadMoreError}
           defaultCompanyId={defaultCompanyId}
           defaultCompany={defaultCompany}
-          companyChanging={companyChanging}
+          compactCompanyMode={compactCompanyMode}
           companyListOpen={companyListOpen}
           selectedCompanyName={selectedCompanyName}
           existingCompanyId={existingCompanyId}
@@ -440,7 +365,6 @@ export function QuickPositionFormContent({
             disabled={sourceLocked}
             readOnly={pending}
             value={jdUsageRight}
-            maxLength={constraints?.jdUsageRightMaxLength}
             aria-invalid={jdUsageRightError || undefined}
             aria-describedby={
               jdUsageRightError ? jdUsageRightErrorId : jdUsageRightHintId

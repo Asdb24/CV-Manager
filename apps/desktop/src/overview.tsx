@@ -25,10 +25,8 @@ import {
   type RowsState,
 } from "./overview/pending-queue";
 import { WorkflowGuide } from "./overview/workflow-guide";
-import type { PermissionCollection } from "./positions/quick-create-flow";
+import type { PermissionCollection } from "./positions/quick-create-handoff";
 import { QuickCreateLauncher } from "./positions/quick-create-launcher";
-import type { PositionTab } from "./positions/use-position-tab";
-import { OVERVIEW_QUICK_CREATE_SCOPE } from "./positions/workspace-store";
 
 /** The cursor just before the first row without a total. */
 const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
@@ -41,9 +39,7 @@ export type OverviewDeskProps = {
   permissions?: PermissionCollection | undefined;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
-  openPosition?:
-    | ((companyId: string, positionId: string, tab?: PositionTab) => void)
-    | undefined;
+  openPosition?: ((companyId: string, positionId: string) => void) | undefined;
   openCompany?: ((companyId: string) => void) | undefined;
   onSummaryLoaded?: ((unassessedCount: number) => void) | undefined;
 };
@@ -184,16 +180,11 @@ export function OverviewDesk({
             <QuickCreateLauncher
               session={session}
               permissions={permissions}
-              scope={OVERVIEW_QUICK_CREATE_SCOPE}
               buttonVariant="outline"
               buttonIcon={<IconPlus className="size-4" aria-hidden="true" />}
               onCreated={(created) => {
                 if (openPosition) {
-                  openPosition(
-                    created.companyId,
-                    created.positionId,
-                    "criteria",
-                  );
+                  openPosition(created.companyId, created.positionId);
                 } else {
                   navigate("positions");
                 }

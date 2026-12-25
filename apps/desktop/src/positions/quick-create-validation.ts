@@ -5,16 +5,16 @@ import {
   type PermissionCollection,
 } from "./quick-create-handoff";
 
-export const DEFAULT_JD_SOURCE = "Nhân viên nhập trực tiếp";
-
 export const QUICK_CREATE_POSITION_ERROR =
   "Chưa tạo được vị trí tuyển dụng. Bấm thử lại để tiếp tục.";
 
 export const QUICK_CREATE_JD_ERROR =
   "Đã tạo vị trí, nhưng chưa lưu được mô tả công việc.";
 
-export const QUICK_CREATE_SOURCE_ERROR =
-  "Đã tạo vị trí và duyệt mô tả công việc, nhưng chưa ghi được nguồn.";
+export const QUICK_CREATE_SOURCE_INCOMPLETE_TITLE =
+  "Đã tạo vị trí và duyệt mô tả công việc, nhưng chưa ghi được nguồn";
+
+export const QUICK_CREATE_SOURCE_ERROR = `${QUICK_CREATE_SOURCE_INCOMPLETE_TITLE}.`;
 
 export type QuickCreateStep = "company" | "position" | "jd" | "source";
 
@@ -35,7 +35,6 @@ export type QuickCreateConstraints = {
   titleMaxLength?: number | undefined;
   jdContentMaxLength?: number | undefined;
   jdSourceMaxLength?: number | undefined;
-  jdUsageRightMaxLength?: number | undefined;
 };
 
 export type QuickCreateCheckpoint = {
@@ -394,17 +393,6 @@ export function validateQuickCreateInput(
         step: "source",
         field: "jdUsageRight",
         message: "Vui lòng nhập quyền sử dụng JD.",
-      };
-    }
-    if (
-      constraints?.jdUsageRightMaxLength !== undefined &&
-      constraints.jdUsageRightMaxLength > 0 &&
-      trimmedUsageRight.length > constraints.jdUsageRightMaxLength
-    ) {
-      return {
-        step: "source",
-        field: "jdUsageRight",
-        message: `Quyền sử dụng JD tối đa ${String(constraints.jdUsageRightMaxLength)} ký tự.`,
       };
     }
   }

@@ -1,21 +1,8 @@
 import { Dialog, DialogContent } from "@cv/ui/components/ui/dialog";
-import { canOpenQuickPosition } from "./quick-create-flow";
 import { QuickPositionFormContent } from "./quick-create-form";
+import { canOpenQuickPosition } from "./quick-create-handoff";
 import type { QuickPositionDialogProps } from "./quick-create-types";
 import { useQuickPositionDialog } from "./use-quick-position";
-
-export { QuickPositionFormContent } from "./quick-create-form";
-export type {
-  QuickPositionCompanyOption,
-  QuickPositionCreated,
-  QuickPositionDialogProps,
-  QuickPositionDraft,
-  QuickPositionError,
-  QuickPositionFormContentProps,
-  QuickPositionProgress,
-  QuickPositionProgressStore,
-  QuickPositionSourceFailure,
-} from "./quick-create-types";
 
 function QuickPositionDialogPanel(
   props: Omit<QuickPositionDialogProps, "open">,

@@ -22,7 +22,6 @@ import { Button } from "@cv/ui/components/ui/button";
 import { staffLabels, type StaffRoute } from "@cv/ui/reference/StaffFrame";
 import "@cv/ui/styles.css";
 import { CompanyArea } from "./companies";
-import type { PositionTab } from "./positions/use-position-tab";
 import type { PositionOpenRequest } from "./positions/workspace";
 import { CompanyLogin } from "./companies/login";
 import { FirstRunSetup } from "./companies/setup";
@@ -274,13 +273,9 @@ function Shell() {
       ),
     );
   }
-  function openPosition(
-    companyId: string,
-    positionId: string,
-    tab?: PositionTab,
-  ) {
+  function openPosition(companyId: string, positionId: string) {
     go(companyHash("positions", companyId), () => {
-      setPositionRequest({ companyId, positionId, tab });
+      setPositionRequest({ companyId, positionId });
       focusHeading();
     });
   }

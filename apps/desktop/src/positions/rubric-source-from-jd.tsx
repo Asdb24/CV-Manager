@@ -3,20 +3,19 @@ import type { Bounds, JD } from "@cv/api-client/position";
 import { Button } from "@cv/ui/components/ui/button";
 import { Label } from "@cv/ui/components/ui/label";
 import { Textarea } from "@cv/ui/components/ui/textarea";
-import { C5_JD_USAGE_RIGHT, sourceDraftFromJd } from "./jd-source";
+import {
+  C5_JD_USAGE_RIGHT,
+  SOURCE_FIELDS,
+  sourceDraftFromJd,
+} from "./jd-source";
 import type { SourceDraft } from "./workspace-store";
 
-const FIELDS = [
-  { key: "title", label: "Tên nguồn", rows: 2 },
-  { key: "content", label: "Nội dung nguồn", rows: 3 },
-  { key: "provenance", label: "Xuất xứ nguồn", rows: 2 },
-  { key: "license", label: "Giấy phép / quyền sử dụng", rows: 2 },
-] as const;
-
 /**
- * Legacy helper shown only on older positions that have an approved JD but no
- * approved source yet. Staff review/edit all four fields and click to record
- * the approved source and attach it to criteria without a source.
+ * Shown whenever a position has an approved current JD and no approved source
+ * yet (for example, a position created without a JD whose JD was approved later,
+ * or an older position), except while a quick-create step-4 retry notice owns
+ * the source step. Staff review/edit all four fields and click to record the
+ * approved source and attach it to criteria without a source.
  */
 export function RubricSourceFromJd({
   jd,
@@ -52,7 +51,7 @@ export function RubricSourceFromJd({
         Kiểm tra bốn ô dưới đây rồi bấm. Sửa quyền sử dụng nếu khách hàng nêu
         khác.
       </p>
-      {FIELDS.map((field) => {
+      {SOURCE_FIELDS.map((field) => {
         const fieldId = `${idPrefix}-${field.key}`;
         return (
           <div key={field.key} className="flex min-w-0 flex-col gap-1.5">

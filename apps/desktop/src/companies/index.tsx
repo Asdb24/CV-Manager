@@ -5,7 +5,6 @@ import { CompanyLogin } from "./login";
 import { CompanyWorkspace } from "./workspace";
 import { staffRoleLabel } from "../format";
 import { staffLabel } from "../accounts/view";
-import type { PositionTab } from "../positions/use-position-tab";
 import type { PositionOpenRequest } from "../positions/workspace";
 import "./style.css";
 
@@ -26,11 +25,7 @@ export function CompanyArea({
   presentation?: "companies" | "positions";
   positionRequest?: PositionOpenRequest | null | undefined;
   onPositionRequestTaken?: (() => void) | undefined;
-  onOpenPosition: (
-    companyId: string,
-    positionId: string,
-    tab?: PositionTab,
-  ) => void;
+  onOpenPosition: (companyId: string, positionId: string) => void;
 }) {
   const snapshot = useSyncExternalStore(
     access.subscribe,

@@ -234,9 +234,26 @@ function makeRealSession() {
 function makeFakeSession(handler) {
   const requests = [];
   let current = true;
+  const identity = {
+    instance_id: "00000000-0000-4000-8000-000000000001",
+    tenant_id: "00000000-0000-4000-8000-000000000002",
+    user_id: "00000000-0000-4000-8000-000000000003",
+    session_id: "00000000-0000-4000-8000-000000000004",
+    login_name: "synthetic-recruiter",
+    role: "recruiter",
+    expires_at: "2099-01-01T00:00:00Z",
+  };
   const session = {
-    ticket: () => 1,
+    context: {
+      instanceId: identity.instance_id,
+      realmKey: "synthetic-rubric-reuse",
+      mode: "standalone",
+      origin: "http://127.0.0.1:1",
+    },
+    identity: () => (current ? identity : null),
+    ticket: () => ({ generation: 1 }),
     isCurrent: () => current,
+    subscribe: () => () => {},
     expire() {
       current = false;
     },
@@ -1668,7 +1685,6 @@ test("applying a reused rubric in RubricTab focuses the in-form notice and folds
     return h(RubricTab, {
       session,
       companyId: "comp-1",
-      positionId: openPos.id,
       position: openPos,
       canWrite: true,
       archived: false,
@@ -1738,5 +1754,539 @@ test("applying a reused rubric in RubricTab focuses the in-form notice and folds
     }
   } finally {
     view.unmount();
+  }
+});
+
+test("Lỗi 19: dialog names the selected company even when off page one and keeps position/company names in preview after search changes", async () => {
+  const openPos = makePosition({ id: "pos-open", company_id: "comp-open" });
+  const compB = makeCompany("comp-b", "Công ty B (mẫu)");
+  const compC = makeCompany("comp-c", "Công ty C (mẫu)");
+  const posOpenSib = makePosition({
+    id: "pos-open-sib",
+    company_id: "comp-open",
+    title: "Kỹ sư cùng công ty",
+  });
+  const posB = makePosition({
+    id: "pos-b",
+    company_id: "comp-b",
+    title: "Kế toán (mẫu)",
+  });
+  const rubB = makeRubric({
+    id: "rub-b",
+    position_id: "pos-b",
+    version: 3,
+    definition: makeDefinition({ title: "Bộ tiêu chí B" }),
+  });
+
+  const { session } = makeFakeSession(async (apiPath, options) => {
+    if (apiPath === "/staff/v1/companies") {
+      const q = (options.params?.query?.q ?? "").toLowerCase();
+      // Open company is intentionally NOT on page 1.
+      const all = [compB, compC];
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: q ? all.filter((c) => c.name.toLowerCase().includes(q)) : all,
+          next_after: null,
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+      const cid = options.params?.path?.company_id;
+      const q = (options.params?.query?.q ?? "").toLowerCase();
+      const list = cid === "comp-b" ? [posB] : [posOpenSib];
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: q
+            ? list.filter((p) => p.title.toLowerCase().includes(q))
+            : list,
+          next_after: null,
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    return { response: { ok: true, status: 200 }, data: rubB };
+  });
+
+  const origSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 300 ? 5 : ms, ...args);
+  const view = mount(RubricReuse, {
+    session,
+    companyId: "comp-open",
+    position: openPos,
+    rubricDirty: false,
+    disabled: false,
+    onReuse: () => true,
+  });
+  try {
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Kỹ sư cùng công ty"));
+    assert.ok(
+      view.text().includes("Công ty đang chọn: công ty của vị trí đang mở"),
+      "column 2 must identify the open company even when absent from page 1",
+    );
+
+    view
+      .find((n) => n.type === "button" && n.text().includes("Công ty B (mẫu)"))
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Kế toán (mẫu)"));
+    assert.ok(view.text().includes("Công ty đang chọn: Công ty B (mẫu)"));
+
+    view
+      .find((n) => n.type === "button" && n.text().includes("Kế toán (mẫu)"))
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("2 tiêu chí, bản 3, duyệt"));
+    assert.ok(
+      view.text().includes("Vị trí: Kế toán (mẫu) — Công ty B (mẫu)"),
+      "preview must name both position and other company",
+    );
+
+    // Change BOTH searches so Công ty B and Kế toán vanish from the lists.
+    const inputs = view.findAll((n) => n.type === "input");
+    assert.equal(inputs.length, 2);
+    inputs[0].props.onChange({ target: { value: "Công ty C" } });
+    inputs[1].props.onChange({ target: { value: "Không khớp" } });
+    await view.waitFor(() => {
+      const companyList = view.find(
+        (n) => n.props?.["aria-label"] === "Danh sách công ty",
+      );
+      return (
+        companyList !== null &&
+        companyList.text().includes("Công ty C (mẫu)") &&
+        !companyList.text().includes("Công ty B (mẫu)") &&
+        view.text().includes("Công ty này không có vị trí nào khác phù hợp.")
+      );
+    });
+    assert.ok(view.text().includes("Công ty đang chọn: Công ty B (mẫu)"));
+    assert.ok(view.text().includes("Vị trí: Kế toán (mẫu) — Công ty B (mẫu)"));
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+    view.unmount();
+  }
+});
+
+test("Lỗi 20: incomplete rubric history shows visible prompt with button calling onMoreRubrics and links aria-describedby", async () => {
+  const openPos = makePosition({ id: "pos-hist", company_id: "comp-1" });
+  const { session } = makeFakeSession(async () => ({
+    response: { ok: true, status: 200 },
+    data: {
+      items: [],
+      next_after: null,
+      constraints: { search_characters: 100 },
+    },
+  }));
+  let moreCalls = 0;
+  const view = mount(RubricTab, {
+    session,
+    companyId: "comp-1",
+    position: openPos,
+    canWrite: true,
+    archived: false,
+    currentJdId: openPos.current_jd_id,
+    jds: [],
+    sources: [makeSource("src-1", "approved")],
+    rubrics: [],
+    rubricAfter: 20,
+    bounds: SAMPLE_BOUNDS,
+    disabled: false,
+    conflict: false,
+    rubricEditor: false,
+    rubricFormSerial: 0,
+    rubricDirty: false,
+    aiDraft: null,
+    reused: null,
+    definition: blankDefinition(openPos.current_jd_id, "Bộ tiêu chí"),
+    cutoffs: null,
+    copiedFromJd: null,
+    report: null,
+    reviewed: [],
+    onStartBlank: noop,
+    onApplyAiDraft: () => true,
+    onReuseRubric: noop,
+    onDefinitionChange: noop,
+    onCutoffsChange: noop,
+    onToggleReviewed: noop,
+    onSaveRubric: noop,
+    onUseRubric: noop,
+    onMoreRubrics: () => {
+      moreCalls += 1;
+    },
+  });
+  try {
+    const prompt = view.find(
+      (n) =>
+        n.type === "p" &&
+        n.text() === "Cần tải hết lịch sử bộ tiêu chí trước khi soạn.",
+    );
+    assert.ok(prompt && prompt.props.id);
+
+    for (const label of [
+      "Tự soạn, không dùng AI",
+      "Dùng lại bộ tiêu chí của vị trí khác",
+      "Để AI soạn",
+    ]) {
+      const btn = view.find(
+        (n) => n.type === "button" && n.text().includes(label),
+      );
+      assert.ok(btn, `expected button ${label}`);
+      assert.equal(btn.props.disabled, true);
+      assert.ok(
+        String(btn.props["aria-describedby"] ?? "").includes(prompt.props.id),
+        `${label} must reference incomplete-history prompt via aria-describedby`,
+      );
+    }
+
+    const moreBtn = view.find(
+      (n) => n.type === "button" && n.text() === "Thêm lịch sử bộ tiêu chí",
+    );
+    assert.ok(moreBtn);
+    moreBtn.props.onClick();
+    assert.equal(moreCalls, 1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Lỗi 21: one persistent sr-only role=status updates from empty to loading to loaded preview summary", async () => {
+  const openPos = makePosition({ id: "pos-open", company_id: "comp-1" });
+  const posOther = makePosition({
+    id: "pos-other",
+    company_id: "comp-1",
+    title: "Chuyên viên QA",
+  });
+  const rubOther = makeRubric({
+    id: "rub-other",
+    position_id: "pos-other",
+    version: 4,
+    definition: makeDefinition({ title: "Bộ QA" }),
+  });
+  const previewGate = deferred();
+  const { session } = makeFakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/companies") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [makeCompany("comp-1", "Công ty A")],
+          next_after: null,
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    if (apiPath === "/staff/v1/companies/{company_id}/positions") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [posOther],
+          next_after: null,
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    return previewGate.promise;
+  });
+
+  const view = mount(RubricReuse, {
+    session,
+    companyId: "comp-1",
+    position: openPos,
+    rubricDirty: false,
+    disabled: false,
+    onReuse: () => true,
+  });
+  try {
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Chuyên viên QA"));
+
+    const liveStatus = () =>
+      view.find(
+        (n) =>
+          n.props?.role === "status" && n.props?.["aria-live"] === "polite",
+      );
+    const statusNode = liveStatus();
+    assert.ok(statusNode);
+    assert.equal(statusNode.text(), "");
+
+    view
+      .find((n) => n.type === "button" && n.text().includes("Chuyên viên QA"))
+      .props.onClick();
+    await view.waitFor(() => liveStatus()?.text() === "Đang tải bộ tiêu chí…");
+    assert.equal(liveStatus(), statusNode, "same status node must be reused");
+    const loadingStatusNodes = view.findAll(
+      (n) => n.props?.role === "status" && n.text() === "Đang tải bộ tiêu chí…",
+    );
+    assert.equal(
+      loadingStatusNodes.length,
+      1,
+      "loading text must not duplicate role=status",
+    );
+
+    previewGate.resolve({
+      response: { ok: true, status: 200 },
+      data: rubOther,
+    });
+    await view.waitFor(() =>
+      liveStatus()?.text().includes("2 tiêu chí, bản 4, duyệt"),
+    );
+    assert.equal(liveStatus(), statusNode, "same status node updates on load");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Lỗi 23 (1): debounced company search sends q and drops a stale slower response", async () => {
+  const openPos = makePosition({ id: "pos-open", company_id: "comp-1" });
+  const alphaGate = deferred();
+  const companyQueries = [];
+  const { session } = makeFakeSession(async (apiPath, options) => {
+    if (apiPath === "/staff/v1/companies") {
+      const q = options.params?.query?.q ?? "";
+      companyQueries.push(q);
+      if (q === "Alpha") return alphaGate.promise;
+      if (q === "Beta") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [makeCompany("comp-beta", "Công ty Beta Mới")],
+            next_after: null,
+            constraints: { search_characters: 100 },
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [makeCompany("comp-1", "Công ty Ban Đầu")],
+          next_after: null,
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    return {
+      response: { ok: true, status: 200 },
+      data: {
+        items: [],
+        next_after: null,
+        constraints: { search_characters: 100 },
+      },
+    };
+  });
+
+  const origSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...args) =>
+    origSetTimeout(fn, ms === 300 ? 5 : ms, ...args);
+  const view = mount(RubricReuse, {
+    session,
+    companyId: "comp-1",
+    position: openPos,
+    rubricDirty: false,
+    disabled: false,
+    onReuse: () => true,
+  });
+  try {
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Công ty Ban Đầu"));
+
+    const companySearch = view.findAll((n) => n.type === "input")[0];
+    companySearch.props.onChange({ target: { value: "Alpha" } });
+    await view.waitFor(() => companyQueries.includes("Alpha"));
+
+    companySearch.props.onChange({ target: { value: "Beta" } });
+    await view.waitFor(() => view.text().includes("Công ty Beta Mới"));
+    assert.ok(companyQueries.includes("Beta"));
+
+    // Resolve stale Alpha response late: Beta must remain shown.
+    alphaGate.resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        items: [makeCompany("comp-alpha", "Công ty Alpha Cũ")],
+        next_after: null,
+        constraints: { search_characters: 100 },
+      },
+    });
+    await settle(view);
+    assert.ok(view.text().includes("Công ty Beta Mới"));
+    assert.equal(view.text().includes("Công ty Alpha Cũ"), false);
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+    view.unmount();
+  }
+});
+
+test("Lỗi 23 (2): paged load-more sends next_after, keeps page 1 on page-2 failure, and retries with the same cursor", async () => {
+  const openPos = makePosition({ id: "pos-open", company_id: "comp-1" });
+  const afterSeen = [];
+  let page2Attempts = 0;
+  const { session } = makeFakeSession(async (apiPath, options) => {
+    if (apiPath === "/staff/v1/companies") {
+      const after = options.params?.query?.after ?? null;
+      afterSeen.push(after);
+      if (after === "cursor-p2") {
+        page2Attempts += 1;
+        if (page2Attempts === 1) {
+          return {
+            response: { ok: false, status: 503 },
+            error: { message: "Trang hai tạm lỗi." },
+          };
+        }
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [makeCompany("comp-2", "Công ty Trang Hai")],
+            next_after: null,
+            constraints: { search_characters: 100 },
+          },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          items: [makeCompany("comp-1", "Công ty Trang Một")],
+          next_after: "cursor-p2",
+          constraints: { search_characters: 100 },
+        },
+      };
+    }
+    return {
+      response: { ok: true, status: 200 },
+      data: {
+        items: [],
+        next_after: null,
+        constraints: { search_characters: 100 },
+      },
+    };
+  });
+
+  const view = mount(RubricReuse, {
+    session,
+    companyId: "comp-1",
+    position: openPos,
+    rubricDirty: false,
+    disabled: false,
+    onReuse: () => true,
+  });
+  try {
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text() === "Dùng lại bộ tiêu chí của vị trí khác",
+      )
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Công ty Trang Một"));
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Thêm công ty khác")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Trang hai tạm lỗi."));
+    assert.ok(
+      view.text().includes("Công ty Trang Một"),
+      "existing page 1 items must remain visible on page 2 failure",
+    );
+
+    view
+      .find((n) => n.type === "button" && n.text() === "Thử lại")
+      .props.onClick();
+    await view.waitFor(() => view.text().includes("Công ty Trang Hai"));
+    assert.ok(view.text().includes("Công ty Trang Một"));
+    assert.deepEqual(afterSeen, [null, "cursor-p2", "cursor-p2"]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("Lỗi 23 (3): remounting usePositionDraft with stored snapshot restores reused notice, definition, and rubricDirty", async () => {
+  const fakeSession = { ticket: () => ({ generation: 1 }) };
+  const store = new Map();
+  const scopeKey = "scope-remount-reused";
+  const openPos = makePosition({ id: "pos-1", current_jd_id: "jd-new" });
+  const copied = makeRubric({
+    id: "r-other",
+    version: 5,
+    definition: makeDefinition({ title: "Bộ tiêu chí khách hàng khác" }),
+  });
+  const from = {
+    companyName: "Công ty Khách Cũ",
+    positionTitle: "Trưởng nhóm vận hành",
+    version: 5,
+  };
+
+  let firstDraft = null;
+  function MountProbe({ initial }) {
+    firstDraft = usePositionDraft({
+      session: fakeSession,
+      authority: "auth-1",
+      scopeKey,
+      store,
+      initial,
+      selected: openPos.id,
+      position: openPos,
+      jds: [],
+      sources: [makeSource("src-1", "approved")],
+      rubrics: [],
+    });
+    return null;
+  }
+
+  const view1 = mount(MountProbe, { initial: undefined });
+  try {
+    assert.equal(firstDraft.reuseRubric(copied, from), true);
+    await view1.flush();
+  } finally {
+    view1.unmount();
+  }
+
+  const savedSnapshot = store.get(scopeKey);
+  assert.ok(savedSnapshot);
+
+  let restoredDraft = null;
+  function RemountProbe() {
+    restoredDraft = usePositionDraft({
+      session: fakeSession,
+      authority: "auth-1",
+      scopeKey,
+      store,
+      initial: savedSnapshot,
+      selected: openPos.id,
+      position: openPos,
+      jds: [],
+      sources: [makeSource("src-1", "approved")],
+      rubrics: [],
+    });
+    return null;
+  }
+
+  const view2 = mount(RemountProbe, {});
+  try {
+    await view2.flush();
+    assert.deepEqual(restoredDraft.reused, from);
+    assert.equal(restoredDraft.rubricDirty, true);
+    assert.equal(restoredDraft.rubricEditor, true);
+    assert.deepEqual(
+      restoredDraft.definition.criteria.map((c) => c.title),
+      copied.definition.criteria.map((c) => c.title),
+    );
+  } finally {
+    view2.unmount();
   }
 });

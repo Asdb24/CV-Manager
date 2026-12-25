@@ -2,14 +2,14 @@ import type { RefObject } from "react";
 import { CompanyRequestError, type Company } from "@cv/api-client/company";
 import type { PositionPage } from "@cv/api-client/position";
 import type { MemorySessionState } from "@cv/api-client/session";
+import type { PermissionCollection } from "./quick-create-handoff";
 import type {
-  PermissionCollection,
   QuickCreateCheckpoint,
   QuickCreateConstraints,
   QuickCreateField,
   QuickCreateInput,
   QuickCreateStep,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 
 export const COMPANY_SEARCH_DEBOUNCE_MS = 250;
 
@@ -28,6 +28,44 @@ export const SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT = {
   existing: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Hãy chọn lại công ty khách hàng.`,
   new: `${SAVED_COMPANY_UNAVAILABLE_TITLE}. Vị trí sẽ thuộc công ty mới bạn nhập.`,
 } as const;
+
+/** What the status line reads about the company list. A failed list and its retry are
+ * read in both modes: the retry is offered while a new company is typed too. */
+export function companyListAnnouncement({
+  mode,
+  loading,
+  loadingMore,
+  error,
+  savedCompanyGone,
+  listOpen,
+  search,
+  count,
+  nextAfter,
+}: {
+  mode: "existing" | "new";
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  savedCompanyGone: boolean;
+  listOpen: boolean;
+  search: string;
+  count: number;
+  nextAfter: string | null;
+}): string {
+  if (loading) return "Đang tải danh sách công ty...";
+  if (loadingMore) return "Đang tải thêm danh sách công ty...";
+  if (error !== null) return error;
+  if (savedCompanyGone) return SAVED_COMPANY_UNAVAILABLE_ANNOUNCEMENT[mode];
+  const searched = search.trim() !== "";
+  if (mode === "new" || (!listOpen && !searched)) return "";
+  if (count === 0) {
+    return searched ? "Không tìm thấy công ty nào." : "Không có công ty nào.";
+  }
+  const suffix = nextAfter !== null ? ", còn thêm kết quả." : ".";
+  return searched
+    ? `Tìm thấy ${String(count)} công ty${suffix}`
+    : `Có ${String(count)} công ty${suffix}`;
+}
 
 /** The company itself is gone for this user, not the connection. */
 export function isCompanyUnavailable(error: unknown): boolean {
@@ -61,7 +99,6 @@ export type QuickPositionCompanyOption = {
  */
 export type QuickPositionSourceFailure = {
   message: string;
-  stale: boolean;
   checkpoint: QuickCreateCheckpoint;
   input: QuickCreateInput;
 };
@@ -158,9 +195,10 @@ export type QuickPositionFormContentProps = {
   canCreateCompany: boolean;
   companies: readonly Company[];
   companiesLoading?: boolean | undefined;
+  companyListStale: boolean;
   companiesError?: string | null | undefined;
   companySearch?: string | undefined;
-  searchHasNoMatches?: boolean | undefined;
+  searchHasNoMatches: boolean;
   companiesNextAfter?: string | null | undefined;
   loadingMoreCompanies?: boolean | undefined;
   loadMoreError?: string | null | undefined;
@@ -171,9 +209,9 @@ export type QuickPositionFormContentProps = {
   savedCompanyUnavailable?: boolean | undefined;
   defaultCompanyId?: string | null | undefined;
   defaultCompany?: QuickPositionCompanyOption | null | undefined;
-  companyChanging?: boolean | undefined;
+  compactCompanyMode: boolean;
   companyListOpen?: boolean | undefined;
-  selectedCompanyName?: string | undefined;
+  selectedCompanyName: string;
   companyMode: "existing" | "new";
   existingCompanyId: string;
   newCompanyName: string;
@@ -188,7 +226,7 @@ export type QuickPositionFormContentProps = {
   error?: QuickPositionError | null | undefined;
   advancedOpen?: boolean | undefined;
   closeConfirmVisible?: boolean | undefined;
-  statusAnnouncement?: string | undefined;
+  statusAnnouncement: string;
   constraints?: QuickCreateConstraints | undefined;
   companyInputRef?: RefObject<HTMLInputElement | null> | undefined;
   newCompanyNameRef?: RefObject<HTMLInputElement | null> | undefined;

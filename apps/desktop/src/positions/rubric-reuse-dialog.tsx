@@ -23,7 +23,7 @@ import {
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp } from "../format";
-import { readQuickCreateErrorMessage } from "./quick-create-flow";
+import { readQuickCreateErrorMessage } from "./quick-create-handoff";
 import type { ReusedRubric } from "./rubric-reuse";
 import { usePagedSearch } from "./use-paged-search";
 import { fetchPositionPage, fetchRubric } from "./workspace-commands";
@@ -33,6 +33,10 @@ export const REUSED_NOTICE_ID = "rubric-reused-notice";
 
 const PREVIEW_FAILURE =
   "Chưa tải được bộ tiêu chí. Kiểm tra kết nối rồi thử lại.";
+
+function previewSummary(rubric: Rubric): string {
+  return `${String(rubric.definition.criteria.length)} tiêu chí, bản ${String(rubric.version)}, duyệt ${formatTimestamp(rubric.created_at)}`;
+}
 
 function PickList({
   searchLabel,
@@ -216,14 +220,14 @@ function PositionPicker({
 
 function RubricPreview({
   selectedPosition,
-  otherCompany,
+  companyName,
   loading,
   error,
   rubric,
   onRetry,
 }: {
   selectedPosition: Position | null;
-  otherCompany: boolean;
+  companyName: string | null;
   loading: boolean;
   error: string;
   rubric: Rubric | null;
@@ -238,9 +242,7 @@ function RubricPreview({
   }
   if (loading) {
     return (
-      <p role="status" className="m-0 text-sm text-muted-foreground">
-        Đang tải bộ tiêu chí…
-      </p>
+      <p className="m-0 text-sm text-muted-foreground">Đang tải bộ tiêu chí…</p>
     );
   }
   if (error !== "") {
@@ -260,9 +262,15 @@ function RubricPreview({
   if (rubric === null) return null;
   return (
     <div className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-3.5 text-sm">
+      <p className="m-0 text-sm text-muted-foreground">
+        Vị trí:{" "}
+        <span className="font-medium text-foreground">
+          {selectedPosition.title}
+        </span>
+        {companyName !== null ? ` — ${companyName}` : ""}
+      </p>
       <p className="m-0 font-semibold text-foreground">
-        {String(rubric.definition.criteria.length)} tiêu chí, bản{" "}
-        {String(rubric.version)}, duyệt {formatTimestamp(rubric.created_at)}
+        {previewSummary(rubric)}
       </p>
       <ul className="m-0 grid list-none gap-2 p-0">
         {rubric.definition.criteria.map((criterion) => (
@@ -289,7 +297,7 @@ function RubricPreview({
           </li>
         ))}
       </ul>
-      {otherCompany && (
+      {companyName !== null && (
         <UiStateNotice
           kind="info"
           live={false}
@@ -424,6 +432,17 @@ function RubricReuseDialog({
     previewAttempt,
   ]);
 
+  const previewCompanyName =
+    pickedCompany.id === companyId ? null : pickedCompany.name;
+  const previewStatus =
+    pickedPosition === null || previewError !== ""
+      ? ""
+      : previewLoading
+        ? "Đang tải bộ tiêu chí…"
+        : previewRubric !== null
+          ? previewSummary(previewRubric)
+          : "";
+
   return (
     <Dialog
       open
@@ -518,19 +537,31 @@ function RubricReuseDialog({
             })}
           </PickList>
 
-          <PositionPicker
-            key={pickedCompany.id}
-            session={session}
-            companyId={pickedCompany.id}
-            openPositionId={position.id}
-            selectedPositionId={selectedPositionId}
-            onSelect={setPickedPosition}
-          />
+          <div className="grid min-w-0 content-start gap-2.5">
+            <p className="m-0 text-sm text-muted-foreground">
+              Công ty đang chọn:{" "}
+              <span className="font-medium text-foreground">
+                {pickedCompany.name ?? "công ty của vị trí đang mở"}
+              </span>
+            </p>
+            <PositionPicker
+              key={pickedCompany.id}
+              session={session}
+              companyId={pickedCompany.id}
+              openPositionId={position.id}
+              selectedPositionId={selectedPositionId}
+              onSelect={setPickedPosition}
+            />
+          </div>
         </div>
+
+        <p role="status" aria-live="polite" className="sr-only">
+          {previewStatus}
+        </p>
 
         <RubricPreview
           selectedPosition={pickedPosition}
-          otherCompany={pickedCompany.id !== companyId}
+          companyName={previewCompanyName}
           loading={previewLoading}
           error={previewError}
           rubric={previewRubric}
@@ -582,6 +613,7 @@ export function RubricReuse({
   position,
   rubricDirty,
   disabled,
+  disabledDescribedBy,
   onReuse,
 }: {
   session: MemorySessionState;
@@ -589,11 +621,16 @@ export function RubricReuse({
   position: Position;
   rubricDirty: boolean;
   disabled: boolean;
+  disabledDescribedBy?: string | undefined;
   onReuse: (rubric: Rubric, from: ReusedRubric) => unknown;
 }) {
   const [open, setOpen] = useState(false);
   const noJd = position.current_jd_id === null;
   const noJdId = useId();
+  const describedBy =
+    [noJd ? noJdId : null, disabledDescribedBy ?? null]
+      .filter((value): value is string => value !== null)
+      .join(" ") || undefined;
 
   return (
     <div className="grid gap-1">
@@ -602,7 +639,7 @@ export function RubricReuse({
           type="button"
           variant="link"
           disabled={disabled || noJd}
-          aria-describedby={noJd ? noJdId : undefined}
+          aria-describedby={describedBy}
           onClick={() => {
             setOpen(true);
           }}

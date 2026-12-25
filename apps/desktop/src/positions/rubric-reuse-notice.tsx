@@ -1,4 +1,3 @@
-import type { RefObject } from "react";
 import type { Definition } from "@cv/api-client/position";
 import { UiStateNotice } from "@cv/ui";
 import type { ReusedRubric } from "./rubric-reuse";
@@ -8,11 +7,9 @@ import { SOURCES_FOLD_PLACE } from "./sources-panel";
 export function ReusedRubricNotice({
   reused,
   definition,
-  noticeRef,
 }: {
   reused: ReusedRubric;
   definition: Definition;
-  noticeRef?: RefObject<HTMLDivElement | null> | undefined;
 }) {
   const missingSource = definition.criteria.some(
     (criterion) => criterion.source_ids.length === 0,
@@ -20,7 +17,6 @@ export function ReusedRubricNotice({
   return (
     <div
       id={REUSED_NOTICE_ID}
-      ref={noticeRef}
       tabIndex={-1}
       className="focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
     >

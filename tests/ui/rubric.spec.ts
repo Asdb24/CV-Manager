@@ -1466,9 +1466,7 @@ test("real conflict retains unsaved content until reload and deliberate reapplic
   expect(saved.title).toBe(localTitle);
   expect(saved.revision).toBe(created.revision + 2);
   // Real backend validation on the existing JD DTO keeps the typed form visible.
-  await workspace
-    .getByLabel("Nội dung JD", { exact: true })
-    .fill("SYNTHETIC retained draft");
+  await workspace.getByLabel("Nội dung JD", { exact: true }).fill("   ");
   const invalid = page.waitForResponse(
     (reply) =>
       reply.url().endsWith("/jd-versions") &&
@@ -1480,7 +1478,7 @@ test("real conflict retains unsaved content until reload and deliberate reapplic
   expect((await invalid).status()).toBe(422);
   await expect(
     workspace.getByLabel("Nội dung JD", { exact: true }),
-  ).toHaveValue("SYNTHETIC retained draft");
+  ).toHaveValue("   ");
   await page.screenshot({
     path: evidenceScratch("phase10-conflict-validation.png"),
   });

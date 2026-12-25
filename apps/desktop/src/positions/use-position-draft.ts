@@ -10,6 +10,7 @@ import type {
   RubricDraftResult,
 } from "@cv/api-client/position";
 import { decimalInput } from "./exact-decimal";
+import { jdSourceOrDefault } from "./jd-source";
 import {
   DEFAULT_ENGINE,
   DEFAULT_POLICY,
@@ -64,15 +65,17 @@ function keepPresentWarnings(
 
 export function attachSourceToDefinition(
   definition: Definition,
-  sourceId: string,
+  sourceIds: string | readonly string[],
 ): Definition {
+  const ids = typeof sourceIds === "string" ? [sourceIds] : [...sourceIds];
+  if (ids.length === 0) return definition;
   const sourced = (criterion: Definition["criteria"][number]) =>
     criterion.source_ids.length > 0;
   if (definition.criteria.every(sourced)) return definition;
   return {
     ...definition,
     criteria: definition.criteria.map((criterion) =>
-      sourced(criterion) ? criterion : { ...criterion, source_ids: [sourceId] },
+      sourced(criterion) ? criterion : { ...criterion, source_ids: [...ids] },
     ),
   };
 }
@@ -159,7 +162,8 @@ export function usePositionDraft({
   const jdSaved = jds.some(
     (jd) =>
       jd.content === jdContent &&
-      (jd.source ?? "") === jdSource &&
+      ((jd.source ?? "") === jdSource ||
+        jd.source === jdSourceOrDefault(jdSource)) &&
       (jd.reference_date ?? "") === referenceDate,
   );
   const sourceEntered = Object.values(sourceDraft).some(
@@ -402,16 +406,20 @@ export function usePositionDraft({
         nextDraft,
         position?.current_jd_id ?? null,
       );
+      const approvedSourceIds = sources
+        .filter((source) => source.status === "approved")
+        .map((source) => source.id);
+      const withSources = attachSourceToDefinition(next, approvedSourceIds);
       return replaceRubric({
-        next,
+        next: withSources,
         start: null,
         copiedFrom,
-        nextAiDraft: structuredClone(next),
+        nextAiDraft: structuredClone(withSources),
         nextReused: null,
         nextReport: result.quality,
       });
     },
-    [position?.current_jd_id, replaceRubric],
+    [position?.current_jd_id, sources, replaceRubric],
   );
 
   const reuseRubric = useCallback(

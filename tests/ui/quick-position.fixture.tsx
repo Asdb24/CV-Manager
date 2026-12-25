@@ -13,8 +13,7 @@ import {
   type PositionOpenRequest,
 } from "../../apps/desktop/src/positions/workspace";
 import { QuickCreateLauncher } from "../../apps/desktop/src/positions/quick-create-launcher";
-import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quick-create-flow";
-import type { PositionTab } from "../../apps/desktop/src/positions/use-position-tab";
+import { clearQuickPositionHandoff } from "../../apps/desktop/src/positions/quick-create-handoff";
 
 // Explicit synthetic component fixture, never production settings/defaults.
 // All API requests to ORIGIN are intercepted by page.route in the Playwright spec.
@@ -34,7 +33,7 @@ export interface QuickPositionProbe {
   mount(options: QuickPositionMountOptions): void;
   setPermissions(permissions: QuickPositionPermissions): void;
   navigate(hash: string): void;
-  openPosition(companyId: string, positionId: string, tab?: PositionTab): void;
+  openPosition(companyId: string, positionId: string): void;
 }
 
 declare global {
@@ -129,18 +128,10 @@ function Harness({
 
   const authority = staffAuthorityKey(session);
 
-  function openPosition(
-    companyId: string,
-    positionId: string,
-    tab?: PositionTab,
-  ) {
+  function openPosition(companyId: string, positionId: string) {
     window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
     setRoute({ view: "positions", companyId });
-    setOpenRequest(
-      tab !== undefined
-        ? { companyId, positionId, tab }
-        : { companyId, positionId },
-    );
+    setOpenRequest({ companyId, positionId });
   }
 
   return (
@@ -153,7 +144,7 @@ function Harness({
               session={session}
               permissions={access.permissions}
               onCreated={(created) => {
-                openPosition(created.companyId, created.positionId, "criteria");
+                openPosition(created.companyId, created.positionId);
               }}
               onOpenCreatedCompany={(companyId) => {
                 window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
@@ -252,12 +243,8 @@ window.quickPositionProbe = {
   navigate(hash: string) {
     window.location.hash = hash.startsWith("#") ? hash : `#${hash}`;
   },
-  openPosition(companyId: string, positionId: string, tab?: PositionTab) {
+  openPosition(companyId: string, positionId: string) {
     window.location.hash = `#positions/${encodeURIComponent(companyId)}`;
-    openPositionRef?.(
-      tab !== undefined
-        ? { companyId, positionId, tab }
-        : { companyId, positionId },
-    );
+    openPositionRef?.({ companyId, positionId });
   },
 };

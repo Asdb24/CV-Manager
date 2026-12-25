@@ -5,7 +5,7 @@ import {
   QUICK_CREATE_JD_ERROR,
   QUICK_CREATE_POSITION_ERROR,
   type QuickCreateCheckpoint,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import type { QuickPositionError } from "./quick-create-types";
 
 export function QuickPositionFeedbackNotices({

@@ -20,6 +20,7 @@ let currentInst = null;
 let idSeq = 0;
 let mountedRoots = 0;
 let savedGlobals = null;
+const mountedHostMaps = new Set();
 
 class HostNode {
   constructor(type, props) {
@@ -170,7 +171,14 @@ function toggleGlobals(install) {
         classList: createClassList(),
         style: { colorScheme: "" },
       },
-      getElementById: () => null,
+      getElementById: (id) => {
+        for (const map of mountedHostMaps) {
+          for (const host of map.values()) {
+            if (host.isConnected && host.props?.id === id) return host;
+          }
+        }
+        return null;
+      },
     };
     globalThis.window ??= {
       document: globalThis.document,
@@ -765,6 +773,7 @@ export function mount(Component, initialProps = {}) {
   let dirty = false;
   const instances = new Map();
   const hosts = new Map();
+  mountedHostMaps.add(hosts);
   const waiters = new Set();
 
   const root = {
@@ -953,6 +962,7 @@ export function mount(Component, initialProps = {}) {
         setRef(h.props.ref, null);
       });
       hosts.clear();
+      mountedHostMaps.delete(hosts);
       tree = [];
       waiters.clear();
       toggleGlobals(false);

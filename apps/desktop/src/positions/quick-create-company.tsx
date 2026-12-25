@@ -12,7 +12,7 @@ import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
-import type { QuickCreateConstraints } from "./quick-create-flow";
+import type { QuickCreateConstraints } from "./quick-create-validation";
 import {
   QuickPositionCompanyListStatus,
   QuickPositionNewCompanyFields,
@@ -33,6 +33,7 @@ export interface QuickPositionCompanySectionProps {
   savedCompanyNoticeVisible: boolean;
   companies: readonly Company[];
   companiesLoading: boolean;
+  listStale: boolean;
   companiesError: string | null;
   companySearch: string;
   searchHasNoMatches: boolean;
@@ -41,9 +42,9 @@ export interface QuickPositionCompanySectionProps {
   loadMoreError: string | null;
   defaultCompanyId: string | null;
   defaultCompany?: QuickPositionCompanyOption | null | undefined;
-  companyChanging?: boolean | undefined;
+  compactCompanyMode: boolean;
   companyListOpen?: boolean | undefined;
-  selectedCompanyName?: string | undefined;
+  selectedCompanyName: string;
   existingCompanyId: string;
   newCompanyName: string;
   newCompanyLocation: string;
@@ -78,6 +79,7 @@ export function QuickPositionCompanySection({
   savedCompanyNoticeVisible,
   companies,
   companiesLoading,
+  listStale,
   companiesError,
   companySearch,
   searchHasNoMatches,
@@ -86,9 +88,9 @@ export function QuickPositionCompanySection({
   loadMoreError,
   defaultCompanyId,
   defaultCompany = null,
-  companyChanging = true,
+  compactCompanyMode,
   companyListOpen: companyListOpenProp,
-  selectedCompanyName: selectedCompanyNameProp,
+  selectedCompanyName,
   existingCompanyId,
   newCompanyName,
   newCompanyLocation,
@@ -136,11 +138,7 @@ export function QuickPositionCompanySection({
   }, [companySearch, listOpen]);
 
   useEffect(() => {
-    if (!listOpen) {
-      setActiveIndex(-1);
-      return;
-    }
-    if (companies.length === 0) {
+    if (!listOpen || listStale || companies.length === 0) {
       setActiveIndex(-1);
       return;
     }
@@ -151,40 +149,27 @@ export function QuickPositionCompanySection({
       );
       return selectedIdx >= 0 ? selectedIdx : 0;
     });
-  }, [listOpen, companies, existingCompanyId]);
+  }, [listOpen, listStale, companies, existingCompanyId]);
 
   const companyInputId = `${idPrefix}-company-combobox`;
   const companyListboxId = `${idPrefix}-company-listbox`;
   const companySelectErrorId = `${idPrefix}-company-select-error`;
 
-  const resolvedSelectedName =
-    selectedCompanyNameProp ??
-    companies.find((item) => item.id === existingCompanyId)?.name ??
-    (defaultCompany?.id === existingCompanyId ? defaultCompany.name : "");
-
-  const compactCompanyName =
-    !companyLocked &&
-    effectiveCompanyMode === "existing" &&
-    !savedCompanyNoticeVisible &&
-    defaultCompany !== null &&
-    defaultCompany.name.trim() !== "" &&
-    !companyChanging &&
-    existingCompanyId === defaultCompany.id
-      ? defaultCompany.name
-      : null;
-
   const showDropdown =
     listOpen && !pending && companiesError === null && !searchHasNoMatches;
 
   const activeCompany =
-    showDropdown && activeIndex >= 0 && activeIndex < companies.length
+    showDropdown &&
+    !listStale &&
+    activeIndex >= 0 &&
+    activeIndex < companies.length
       ? companies[activeIndex]
       : undefined;
   const activeOptionId = activeCompany
     ? `${idPrefix}-company-opt-${activeCompany.id}`
     : undefined;
 
-  const inputValue = typingSearch ? companySearch : resolvedSelectedName;
+  const inputValue = typingSearch ? companySearch : selectedCompanyName;
 
   function pickCompany(company: Company) {
     if (pending) return;
@@ -240,9 +225,15 @@ export function QuickPositionCompanySection({
       setActiveIndex(companies.length - 1);
       return;
     }
-    if (event.key === "Enter" && showDropdown && activeCompany) {
-      event.preventDefault();
-      pickCompany(activeCompany);
+    if (event.key === "Enter" && showDropdown) {
+      if (listStale) {
+        event.preventDefault();
+        return;
+      }
+      if (activeCompany) {
+        event.preventDefault();
+        pickCompany(activeCompany);
+      }
       return;
     }
     if (event.key === "Escape" && listOpen) {
@@ -288,11 +279,13 @@ export function QuickPositionCompanySection({
           </div>
           <Badge variant="success">Đã xác nhận</Badge>
         </div>
-      ) : compactCompanyName !== null ? (
+      ) : compactCompanyMode ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3.5 py-2.5">
           <p className="m-0 text-sm text-foreground">
             Công ty:{" "}
-            <strong className="font-semibold">{compactCompanyName}</strong>
+            <strong className="font-semibold">
+              {defaultCompany?.name || selectedCompanyName}
+            </strong>
           </p>
           <Button
             type="button"
@@ -378,8 +371,17 @@ export function QuickPositionCompanySection({
                   value={inputValue}
                   placeholder="Tìm và chọn công ty khách hàng..."
                   className="pr-10"
-                  onClick={() => {
+                  onFocus={(event) => {
                     if (pending) return;
+                    if (!typingSearch) {
+                      event.currentTarget.select();
+                    }
+                  }}
+                  onClick={(event) => {
+                    if (pending) return;
+                    if (!typingSearch) {
+                      event.currentTarget.select();
+                    }
                     setListOpen(true);
                   }}
                   onChange={(event) => {
@@ -446,7 +448,7 @@ export function QuickPositionCompanySection({
                 >
                   {companies.map((company, index) => {
                     const isSelected = company.id === existingCompanyId;
-                    const isActive = index === activeIndex;
+                    const isActive = !listStale && index === activeIndex;
                     return (
                       <div
                         key={company.id}

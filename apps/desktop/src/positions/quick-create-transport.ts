@@ -5,7 +5,7 @@ import {
   QUICK_CREATE_POSITION_ERROR,
   QUICK_CREATE_SOURCE_ERROR,
   type QuickCreateTransport,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import {
   isQuickCreateStaleFailure,
   QuickCreateApiError,

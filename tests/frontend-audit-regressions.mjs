@@ -733,7 +733,7 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
     sources: [],
     defaultJdId: "jd-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await view.flush();
 
@@ -770,7 +770,7 @@ test("RubricAssistant prevents double-submit and aborts in-flight draft POST on 
     sources: [],
     defaultJdId: "jd-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await view2.flush();
   assert.equal(view2.text().includes("draft-stale"), false);
@@ -1009,7 +1009,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     sources: [],
     defaultJdId: "jd-pos-1",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await rubricView.flush();
   rubricView
@@ -1033,7 +1033,7 @@ test("useAssessmentDraft, PdfFacts, and RubricAssistant clear stale cross-target
     sources: [],
     defaultJdId: "jd-pos-2",
     disabled: false,
-    onApply: () => {},
+    onApply: () => true,
   });
   await rubricView2.flush();
   assert.equal(rubricView2.text().includes("Yêu cầu vị trí 1"), false);

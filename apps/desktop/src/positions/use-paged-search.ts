@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { readQuickCreateErrorMessage } from "./quick-create-flow";
+import { readQuickCreateErrorMessage } from "./quick-create-handoff";
 import { COMPANY_SEARCH_DEBOUNCE_MS } from "./quick-create-types";
 import { RequestFailure } from "./workspace-store";
 
-export type SearchPage<T> = {
+type SearchPage<T> = {
   items: T[];
   next_after: string | null;
   constraints: { search_characters: number };

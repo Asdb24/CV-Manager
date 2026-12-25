@@ -3,7 +3,7 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import {
   createQuickCreateCheckpoint,
   type QuickCreateCheckpoint,
-} from "./quick-create-flow";
+} from "./quick-create-validation";
 import type {
   QuickPositionCreated,
   QuickPositionDraft,
