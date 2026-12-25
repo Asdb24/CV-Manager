@@ -28,7 +28,7 @@ import { FIRST_PAGE, firstPage } from "../cursor-pages";
 import { describeRestore } from "../restore-summary";
 import { useScreenMemory } from "../screen-memory";
 import { draftOf, type CompanyDraft } from "./form";
-import { authorityLost, DATA_REFRESH_MS } from "../refresh";
+import { authorityLost } from "../refresh";
 import {
   companyCommands,
   executeCompanyCommand,
@@ -39,6 +39,7 @@ import {
 import type { CompanyActionKind } from "./detail-card";
 import type { CompanyEditor } from "./editor-dialogs";
 import type { CompanyListQuery } from "./list-view";
+import { useCompanyRefresh } from "./use-refresh";
 
 export function useCompanyWorkspace({
   session,
@@ -260,95 +261,8 @@ export function useCompanyWorkspace({
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!canRead || leavingDeleted) return;
-    let cancelled = false;
-    const isCancelled = () => cancelled;
-    let validating = false;
-    // One controller per effect run: leaving the view cancels the access read.
-    const lifetime = new AbortController();
-    const refresh = async () => {
-      if (cancelled || validating || submitting.current) return;
-      validating = true;
-      const ticket = session.ticket();
-      try {
-        const verified = await readStaffAccess(session, lifetime.signal);
-        if (isCancelled() || !session.isCurrent(ticket)) return;
-        setRoleAccess(verified);
-        if (!verified.permissions.includes("company.write")) {
-          remembered.clear();
-          setEditor(null);
-          setDraft(draftOf(null));
-          command.current = null;
-        }
-        if (!verified.permissions.includes("company.read")) {
-          setPage(null);
-          setCompany(null);
-          setOwners([]);
-          return;
-        }
-        const value = await scope.run<Company | CompanyPage>(
-          companyQueryKey(session, "rights", { selectedId }),
-          (signal) =>
-            selectedId
-              ? repository.get(selectedId, signal)
-              : repository.list(query.q, query.archived, query.after, signal),
-        );
-        if (
-          isCancelled() ||
-          !value ||
-          !session.isCurrent(ticket) ||
-          authority !== staffAuthorityKey(session)
-        )
-          return;
-        setStale(false);
-        if ("id" in value) {
-          setCompany(value);
-          const editing = editorRef.current;
-          // A newer revision may be our own write with an unconfirmed reply.
-          if (
-            editing &&
-            editing.base &&
-            !command.current &&
-            value.revision !== editing.base.revision
-          )
-            setConflict(value);
-        } else setPage(value);
-      } catch (error) {
-        if (!isCancelled() && session.isCurrent(ticket)) {
-          if (!authorityLost(error)) {
-            // Offline, 429 or 5xx: keep the last authorized view and draft.
-            setStale(true);
-            return;
-          }
-          setFailure(companyFailure(error).record);
-          setPage(null);
-          setCompany(null);
-          setRoleAccess(null);
-          setOwners([]);
-          setEditor(null);
-          setDraft(draftOf(null));
-        }
-      } finally {
-        validating = false;
-      }
-    };
-    const timer = setInterval(() => {
-      void refresh();
-    }, DATA_REFRESH_MS);
-    const focus = () => {
-      void refresh();
-    };
-    window.addEventListener("focus", focus);
-    return () => {
-      cancelled = true;
-      lifetime.abort();
-      clearInterval(timer);
-      window.removeEventListener("focus", focus);
-    };
-  }, [
-    canRead,
-    leavingDeleted,
+  useCompanyRefresh({
+    enabled: canRead && !leavingDeleted,
     authority,
     blocked,
     selectedId,
@@ -357,7 +271,34 @@ export function useCompanyWorkspace({
     repository,
     scope,
     remembered,
-  ]);
+    submittingRef: submitting,
+    editorRef,
+    commandRef: command,
+    onRoleAccess: setRoleAccess,
+    onWriteRevoked: () => {
+      setEditor(null);
+      setDraft(draftOf(null));
+      command.current = null;
+    },
+    onReadRevoked: () => {
+      setPage(null);
+      setCompany(null);
+      setOwners([]);
+    },
+    onCompany: setCompany,
+    onPage: setPage,
+    onConflict: setConflict,
+    onStale: setStale,
+    onAuthorityLost: (record) => {
+      setFailure(record);
+      setPage(null);
+      setCompany(null);
+      setRoleAccess(null);
+      setOwners([]);
+      setEditor(null);
+      setDraft(draftOf(null));
+    },
+  });
 
   function closeEditor() {
     if (editor?.kind !== "restore" && (submitting.current || pending)) return;

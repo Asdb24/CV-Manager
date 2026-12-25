@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
 import type { MemorySessionState } from "@cv/api-client/session";
@@ -14,6 +14,7 @@ import {
 import { pendingCompanyCommand } from "./commands";
 import { CompanyPositions } from "./company-positions";
 import { DeleteCompaniesDialog } from "./delete-company";
+import { companyTarget } from "./delete-model";
 import { CompanyDetailCard } from "./detail-card";
 import { CompanyEditorDialogs } from "./editor-dialogs";
 import { CompanyListView } from "./list-view";
@@ -111,6 +112,10 @@ export function CompanyWorkspace({
   }
 
   const maxPageSize = page?.constraints.max_page_size;
+  const pageTargets = useMemo(
+    () => (page ? page.items.map(companyTarget) : null),
+    [page],
+  );
   const readAllCompanies: ReadPage = useCallback(
     async (after, signal) => {
       const result = await repository.list(
@@ -121,7 +126,7 @@ export function CompanyWorkspace({
         maxPageSize,
       );
       return {
-        items: result.items.map((item) => ({ id: item.id, label: item.name })),
+        items: result.items.map(companyTarget),
         next_after: result.next_after,
       };
     },
@@ -130,6 +135,7 @@ export function CompanyWorkspace({
   const listSelection = useSelection(
     JSON.stringify([authority, query.q, query.archived]),
     readAllCompanies,
+    pageTargets,
   );
 
   const deleteDialog = deleting && (
@@ -137,10 +143,13 @@ export function CompanyWorkspace({
       key={authority ?? "none"}
       session={session}
       targets={deleting}
-      onClose={(ids) => {
+      onClose={(ids, keptIds) => {
         setDeletingState(null);
-        listSelection.remove(ids);
+        listSelection.remove([...ids, ...keptIds]);
         deleted(ids);
+      }}
+      onReload={() => {
+        void load();
       }}
     />
   );
@@ -231,9 +240,7 @@ export function CompanyWorkspace({
                     onDelete={
                       canDelete
                         ? () => {
-                            openDelete([
-                              { id: company.id, label: company.name },
-                            ]);
+                            openDelete([companyTarget(company)]);
                           }
                         : undefined
                     }

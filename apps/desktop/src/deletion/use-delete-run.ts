@@ -13,9 +13,9 @@ export function useDeleteRun(
   run: DeleteRun | null;
   running: boolean;
   stopping: boolean;
-  start(targets: readonly DeleteTarget[]): Promise<DeleteRun>;
-  resume(): Promise<DeleteRun>;
-  stop(): void;
+  start: (targets: readonly DeleteTarget[]) => Promise<DeleteRun>;
+  resume: () => Promise<DeleteRun>;
+  stop: () => void;
 } {
   const [run, setRun] = useState<DeleteRun | null>(null);
   const [running, setRunning] = useState(false);
@@ -35,6 +35,17 @@ export function useDeleteRun(
       stopRef.current = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!running || typeof window === "undefined") return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [running]);
 
   const execute = useCallback(
     async (initial: DeleteRun): Promise<DeleteRun> => {

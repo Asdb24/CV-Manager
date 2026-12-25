@@ -1,5 +1,5 @@
 import type { components } from "./generated/staff";
-import { LARGE_OPERATION_TIMEOUT_MS, type MemorySessionState } from "./session";
+import type { MemorySessionState } from "./session";
 
 export type Company = components["schemas"]["CompanyRecord"];
 export type CompanyPage = components["schemas"]["CompanyPage"];
@@ -12,6 +12,10 @@ export type CompanyCommand = components["schemas"]["CompanyCommandResult"];
 export type CompanyRestore = components["schemas"]["CompanyArchive"];
 export type CompanyRestoreCommand =
   components["schemas"]["CompanyRestoreResult"];
+
+/** For a request over a whole run or company, whose size has no cap. Longer than the
+ * server's own limit (time_limits.py), so the server's answer arrives first. */
+export const LARGE_OPERATION_TIMEOUT_MS = 130_000;
 
 export type CompanyDelete = components["schemas"]["CompanyDelete"];
 export type CompanyDeleteCommand = components["schemas"]["CompanyDeleteResult"];

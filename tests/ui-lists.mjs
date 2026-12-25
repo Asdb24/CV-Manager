@@ -213,7 +213,7 @@ test("rows filter by state and by the name on screen", () => {
   assert.deepEqual(rowCounts(rows), { pending: 2, scored: 1, all: 3 });
 
   const realName = (item) => item.candidate_name ?? "";
-  assert.deepEqual(filterRows(rows, "all", "en", realName), [en]);
+  assert.deepEqual(filterRows(rows, "all", "le en", realName), [en]);
   assert.deepEqual(filterRows(rows, "pending", "", realName), [an, en]);
   assert.deepEqual(filterRows(rows, "scored", "", realName), [binh]);
 

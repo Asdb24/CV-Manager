@@ -1,10 +1,10 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
+import type { MemorySessionState } from "@cv/api-client/session";
 import {
   LARGE_OPERATION_TIMEOUT_MS,
-  type MemorySessionState,
-} from "@cv/api-client/session";
-import { staffAuthorityKey } from "@cv/api-client/company";
+  staffAuthorityKey,
+} from "@cv/api-client/company";
 import type { CandidateCreate, CandidateMetadata } from "../candidates/client";
 import {
   listPdfs,

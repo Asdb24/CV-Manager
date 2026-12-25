@@ -18,7 +18,7 @@ import {
  */
 export function useCompareSelection(
   rows: readonly ReportRow[],
-  memory?: { session: MemorySessionState | undefined; key: string } | undefined,
+  memory?: { session: MemorySessionState | undefined; key: string },
 ) {
   const [ids, setIds] = useScreenMemory<string[]>(
     memory?.session,

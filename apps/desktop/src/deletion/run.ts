@@ -20,6 +20,8 @@ export type DeleteRun = {
   stopped: boolean;
 };
 
+export const DELETE_CONFIRMATION = "XÓA";
+
 export const DELETE_FAILED =
   "Chưa xóa được dữ liệu. Kiểm tra kết nối rồi thử lại.";
 
@@ -54,9 +56,13 @@ export function deletedIds(run: DeleteRun): string[] {
   return ids;
 }
 
+export function keptIds(run: DeleteRun): string[] {
+  return run.kept.map((item) => item.target.id);
+}
+
 export function outcomeOf(
   failure: { status: number; code: string; message: string },
-  kind?: "candidate" | "company",
+  kind: "candidate" | "company",
 ): DeleteOutcome {
   if (failure.status === 404) return { kind: "deleted", filesPending: false };
   if (
@@ -71,16 +77,9 @@ export function outcomeOf(
       ? { kind: "kept", reason: failure.message }
       : { kind: "interrupted", reason: failure.message };
   }
-  if (kind === "company") {
-    return failure.status === 409
-      ? { kind: "kept", reason: failure.message }
-      : { kind: "interrupted", reason: failure.message };
-  }
-  if (failure.code === "SCOPE_DENIED")
-    return { kind: "interrupted", reason: failure.message };
-  if (CANDIDATE_KEPT_CODES.has(failure.code) || failure.status === 409)
-    return { kind: "kept", reason: failure.message };
-  return { kind: "interrupted", reason: failure.message };
+  return failure.status === 409
+    ? { kind: "kept", reason: failure.message }
+    : { kind: "interrupted", reason: failure.message };
 }
 
 export async function advance(
