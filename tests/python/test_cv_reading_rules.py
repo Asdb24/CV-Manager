@@ -15,7 +15,7 @@ import pytest
 from cv_api.ai_assessments import redacted_pages
 from cv_api.screening import guess_display_name
 from cv_worker.contact_values import contact_values
-from cv_worker.local_ai.citations import REDACTED, as_ai1_reads
+from cv_worker.local_ai.citations import REDACTED, as_ai1_reads, locate
 from cv_worker.pdf_extract import definition_digest, parser_definition
 from cv_worker.pdf_normalization import Extraction, normalize_pdf_pages
 from cv_worker.pdf_ontology import INTRODUCTIONS, LABEL_HEADINGS, STANDALONE_HEADINGS
@@ -1597,6 +1597,56 @@ def test_an_employer_below_a_heading_is_not_the_candidate(opening: tuple[str, ..
     got = read(*opening, "KINH NGHIỆM LÀM VIỆC", "Bạch Mai - Điều dưỡng khoa Nội", BEFORE)
     assert withheld(got.shown[0])
     assert got.shown[3] == "Bạch Mai - Điều dưỡng khoa Nội"
+
+
+def test_redacted_opening_name_never_hides_employer_or_title_below() -> None:
+    def redact(text: str, recorded: str | None) -> list[str]:
+        extraction = normalize_pdf_pages(
+            [Page(page=1, state="extracted", text=text, reason=None)], content_digest="0" * 64
+        )
+        redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")}, recorded)
+        assert not isinstance(redacted, str), redacted
+        return redacted[2]
+
+    hospital_cv = (
+        "Họ và tên: Nguyễn Văn An\n"
+        "Vị trí: Điều dưỡng\n"
+        "Kinh nghiệm làm việc\n"
+        "Bạch Mai\n"
+        "Chăm sóc bệnh nhân tại Bạch Mai."
+    )
+    hospital_pages = redact(hospital_cv, None)
+    hospital_shown = as_ai1_reads(hospital_pages)[0].splitlines()
+    assert withheld(hospital_shown[0])
+    assert hospital_shown[3:] == ["Bạch Mai", "Chăm sóc bệnh nhân tại Bạch Mai."]
+    assert locate("Chăm sóc bệnh nhân tại Bạch Mai.", hospital_pages) is not None
+
+    company_cv = (
+        "NGUYỄN VĂN AN\n"
+        "Kỹ sư vận hành\n"
+        "Kinh nghiệm làm việc\n"
+        "Hoàng Anh Gia Lai - Kỹ sư vận hành (03/2020 – nay)\n"
+        "Vận hành hệ thống tại Hoàng Anh Gia Lai."
+    )
+    company_pages = redact(company_cv, "Nguyễn Văn An")
+    company_shown = as_ai1_reads(company_pages)[0].splitlines()
+    assert withheld(company_shown[0])
+    assert company_shown[3:] == [
+        "Hoàng Anh Gia Lai - Kỹ sư vận hành (03/2020 – nay)",
+        "Vận hành hệ thống tại Hoàng Anh Gia Lai.",
+    ]
+    assert locate("Vận hành hệ thống tại Hoàng Anh Gia Lai.", company_pages) is not None
+
+    title_cv = (
+        "TRƯỞNG CA SẢN XUẤT\n"
+        "NGUYỄN VĂN AN\n"
+        "Kinh nghiệm làm việc\n"
+        "01/2020 – nay: Trưởng ca sản xuất tại Nhà máy ABC"
+    )
+    title_pages = redact(title_cv, "Nguyễn Văn An")
+    title_shown = as_ai1_reads(title_pages)[0].splitlines()
+    assert title_shown[0] == "TRƯỞNG CA SẢN XUẤT"
+    assert withheld(title_shown[1])
 
 
 @pytest.mark.parametrize("line", ["Từ Xa (Remote)", "REST API DAO"])

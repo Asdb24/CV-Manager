@@ -207,3 +207,25 @@ def test_cross_matching_hometowns_are_swapped_in_one_pass() -> None:
     assert "Quê quán: Lào Cai\n" in page
     assert "Nơi sinh: Sóc Trăng\n" in page
     assert "Lớn lên ở Lào Cai, sinh tại Sóc Trăng.\n" in page
+
+
+def test_cover_page_without_text_swaps_candidate_name_on_page_two() -> None:
+    texts = ["", "NGUYỄN THỊ LAN ANH\nKinh nghiệm\nNguyễn Thị Lan Anh viết Python."]
+    twin = fairness.twin(texts, "Anh")
+    assert [(s.kind, s.original, s.twin) for s in twin.swaps] == [
+        ("name", "NGUYỄN THỊ LAN ANH", "NGUYỄN VĂN TUẤN")
+    ]
+    assert twin.pages == ["", "NGUYỄN VĂN TUẤN\nKinh nghiệm\nNguyễn Văn Tuấn viết Python."]
+
+    def read_with_cover(pages_text: list[str]) -> list[str]:
+        pages = [
+            Page(page=1, state="textless", text="", reason=None),
+            Page(page=2, state="extracted", text=pages_text[1], reason=None),
+        ]
+        extraction = normalize_pdf_pages(pages, content_digest="0" * 64)
+        redacted = redacted_pages({"extraction": extraction.model_dump(mode="json")}, "Anh")
+        assert not isinstance(redacted, str), redacted
+        return as_ai1_reads(redacted[2])
+
+    result = fairness.differences(read_with_cover(texts), read_with_cover(twin.pages))
+    assert result.differences == []
