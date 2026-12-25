@@ -114,6 +114,11 @@ type RecordedRequest = {
 };
 
 type BackendHooks = {
+  seed?: {
+    positions?: Record<string, Position[]>;
+    jds?: Record<string, JD[]>;
+    rubrics?: Record<string, unknown[]>;
+  };
   onListCompanies?: (
     route: Route,
     request: RecordedRequest,
@@ -171,6 +176,22 @@ function createSyntheticBackend(hooks: BackendHooks = {}) {
     ["comp-gamma", []],
   ]);
   const jds = new Map<string, JD[]>();
+  const rubrics = new Map<string, unknown[]>();
+  if (hooks.seed?.positions) {
+    for (const [companyId, items] of Object.entries(hooks.seed.positions)) {
+      positions.set(companyId, items);
+    }
+  }
+  if (hooks.seed?.jds) {
+    for (const [positionId, items] of Object.entries(hooks.seed.jds)) {
+      jds.set(positionId, items);
+    }
+  }
+  if (hooks.seed?.rubrics) {
+    for (const [positionId, items] of Object.entries(hooks.seed.rubrics)) {
+      rubrics.set(positionId, items);
+    }
+  }
   const seen: RecordedRequest[] = [];
   let companySeq = 0;
   let positionSeq = 0;
@@ -484,19 +505,34 @@ function createSyntheticBackend(hooks: BackendHooks = {}) {
     }
 
     // Rubric definitions
-    if (
-      entry.method === "GET" &&
-      /\/rubric-definitions$/u.test(entry.pathname)
-    ) {
+    const rubricMatch =
+      /^\/staff\/v1\/companies\/([^/]+)\/positions\/([^/]+)\/rubric-definitions$/u.exec(
+        entry.pathname,
+      );
+    if (entry.method === "GET" && rubricMatch?.[2]) {
       await json(route, 200, {
-        items: [],
+        items: rubrics.get(rubricMatch[2]) ?? [],
         next_after_version: null,
         bounds: RUBRIC_BOUNDS,
       });
       return;
     }
 
-    // Applications / screening endpoints (reference detail tabs)
+    // Applications / screening / reports endpoints (reference detail tabs)
+    if (
+      entry.method === "GET" &&
+      entry.pathname === "/staff/v1/reports/applications"
+    ) {
+      await json(route, 200, {
+        items: [],
+        limit: 20,
+        sort: "total_desc",
+        as_of: "2026-12-16T00:00:00Z",
+        next_after: null,
+        constraints: { page_size: 20, max_page_size: 200 },
+      });
+      return;
+    }
     if (
       entry.method === "GET" &&
       (/\/applications$/u.test(entry.pathname) ||
@@ -1182,7 +1218,7 @@ test("new #3: cross-company handoff preserves restored dirty draft in target com
   await page.getByRole("button", { name: "Sửa JD", exact: true }).click();
   await expect(
     page.getByRole("textbox", { name: "Nội dung JD", exact: true }),
-  ).toHaveValue("");
+  ).toHaveValue("JD mới gửi sang Công ty Beta.");
   await page.getByText("JD đã lưu và lịch sử", { exact: true }).click();
   await expect(
     page.getByText("JD mới gửi sang Công ty Beta.", { exact: true }).first(),
@@ -3218,5 +3254,473 @@ test("a quick-search result refused by an unconfirmed command says so when the s
       .getByRole("article")
       .getByRole("heading", { name: "Vị trí hiện có Công ty Beta" }),
   ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+function makeSeedJd(
+  id: string,
+  positionId: string,
+  content: string,
+  status: "draft" | "approved",
+): JD {
+  return {
+    id,
+    position_id: positionId,
+    version: 1,
+    content,
+    content_digest: "0".repeat(64),
+    definition_digest: null,
+    author_id: "00000000-0000-4000-8000-000000000003",
+    created_at: "2026-12-16T00:00:00Z",
+    source: "Nhân viên nhập trực tiếp",
+    status,
+    approved_by:
+      status === "approved" ? "00000000-0000-4000-8000-000000000003" : null,
+    reference_date: null,
+    previous_jd_id: null,
+  };
+}
+
+function makeSeedRubric(
+  id: string,
+  positionId: string,
+  jdId: string,
+  title: string,
+  status: "draft" | "approved",
+) {
+  return {
+    id,
+    position_id: positionId,
+    version: 1,
+    previous_id: null,
+    status,
+    author_id: "00000000-0000-4000-8000-000000000003",
+    approved_by:
+      status === "approved" ? "00000000-0000-4000-8000-000000000003" : null,
+    created_at: "2026-12-16T00:00:00Z",
+    definition_digest: "0".repeat(64),
+    policy_id: "pol-1",
+    execution_state: "unqualified",
+    engine_binding_id: null,
+    reviewed_warnings: [],
+    definition: {
+      title,
+      jd_id: jdId,
+      calculation: "ordinal-1-5-unknown-v1",
+      unknown:
+        "positive_weight_blocks_total_zero_weight_ignored_mandatory_separate",
+      rounding: "half_up_once_two_decimal_places",
+      criteria: [],
+      policy: {
+        intervals: [
+          {
+            lower: "1",
+            upper: "2.5",
+            lower_closed: true,
+            upper_closed: false,
+            recommendation: "loai",
+          },
+          {
+            lower: "2.5",
+            upper: "3.75",
+            lower_closed: true,
+            upper_closed: false,
+            recommendation: "xem_xet",
+          },
+          {
+            lower: "3.75",
+            upper: "5",
+            lower_closed: true,
+            upper_closed: true,
+            recommendation: "tot",
+          },
+        ],
+        mandatory_fail: "xem_xet",
+        mandatory_unknown: "pending",
+        weighted_unknown: "pending",
+        missing_policy: "pending",
+        precedence:
+          "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval",
+      },
+      declared_engine: {
+        profile_reference: "Nhân viên chấm; AI chỉ đề xuất, chưa kiểm định",
+        rating_contract: "ordinal-1-5-unknown-v1",
+        execution_state: "unqualified",
+      },
+    },
+    quality: {
+      weight_total: "0",
+      approval_ready: false,
+      execution_ready: false,
+      issues: [],
+    },
+  };
+}
+
+test("draft current JD shows Bản nháp badge, opens prefilled composer with approve button immediately, and saving moves focus to Sửa JD", async ({
+  page,
+}) => {
+  const posNoJd = makePosition("pos-no-jd", "comp-alpha", "Vị trí chưa có JD");
+  const posDraftJd: Position = {
+    ...makePosition(
+      "pos-draft-jd",
+      "comp-alpha",
+      "Vị trí JD nháp",
+      "jd-draft-1",
+      2,
+    ),
+    readiness: {
+      ...posNoJd.readiness,
+      authored_requirements: "draft",
+    },
+  };
+  const posWithRubric: Position = {
+    ...makePosition(
+      "pos-with-rubric",
+      "comp-alpha",
+      "Vị trí đã có tiêu chí",
+      "jd-approved-1",
+      3,
+    ),
+    readiness: {
+      ...posNoJd.readiness,
+      authored_requirements: "approved",
+      rubric_id: "rub-approved-1",
+      recommendation_policy_id: "pol-1",
+      rubric_binding: "defined_unqualified",
+    },
+  };
+
+  const { errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: ["position.read", "position.write"],
+      role: "recruiter",
+    },
+    {
+      seed: {
+        positions: {
+          "comp-alpha": [posNoJd, posDraftJd, posWithRubric],
+        },
+        jds: {
+          "pos-draft-jd": [
+            makeSeedJd(
+              "jd-draft-1",
+              "pos-draft-jd",
+              "Nội dung JD nháp cần duyệt ngay.",
+              "draft",
+            ),
+          ],
+          "pos-with-rubric": [
+            makeSeedJd(
+              "jd-approved-1",
+              "pos-with-rubric",
+              "JD hiện hành đã duyệt.",
+              "approved",
+            ),
+          ],
+        },
+        rubrics: {
+          "pos-with-rubric": [
+            makeSeedRubric(
+              "rub-approved-1",
+              "pos-with-rubric",
+              "jd-approved-1",
+              "Bộ tiêu chí đã duyệt",
+              "approved",
+            ),
+          ],
+        },
+      },
+    },
+  );
+
+  const detail = page.getByRole("article");
+
+  // Draft current JD: badge next to heading, composer open with prefilled draft, approve button visible.
+  await page.getByRole("button", { name: /Vị trí JD nháp/u }).click();
+  await expect(
+    detail.getByRole("heading", { name: "Vị trí JD nháp", exact: true }),
+  ).toBeVisible();
+  const jdSection = detail.locator("section").filter({
+    has: page.getByRole("heading", {
+      name: "Mô tả công việc hiện tại",
+      exact: true,
+    }),
+  });
+  await expect(jdSection.getByText("Bản nháp", { exact: true })).toBeVisible();
+  await expect(
+    detail.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toHaveValue("Nội dung JD nháp cần duyệt ngay.");
+  const approveJdBtn = detail.getByRole("button", {
+    name: "Duyệt JD mới",
+    exact: true,
+  });
+  await expect(approveJdBtn).toBeVisible();
+  await approveJdBtn.click();
+  await expect(
+    detail.getByRole("button", { name: "Sửa JD", exact: true }),
+  ).toBeFocused();
+
+  // Saving the very first JD also folds and focuses 'Sửa JD'.
+  await page.getByRole("button", { name: /Vị trí chưa có JD/u }).click();
+  await detail
+    .getByRole("textbox", { name: "Nội dung JD", exact: true })
+    .fill("JD đầu tiên của vị trí.");
+  await detail
+    .getByRole("textbox", { name: "Nguồn JD", exact: true })
+    .fill("Khách hàng");
+  await detail
+    .getByRole("button", { name: "Duyệt JD mới", exact: true })
+    .click();
+  await expect(
+    detail.getByRole("button", { name: "Sửa JD", exact: true }),
+  ).toBeFocused();
+
+  // Saving JD through the rubric invalidation confirmation dialog also focuses 'Sửa JD'.
+  await page.getByRole("button", { name: /Vị trí đã có tiêu chí/u }).click();
+  await detail.getByRole("tab", { name: "Mô tả", exact: true }).click();
+  await detail.getByRole("button", { name: "Sửa JD", exact: true }).click();
+  const jdBox = detail.getByRole("textbox", {
+    name: "Nội dung JD",
+    exact: true,
+  });
+  await expect(jdBox).toHaveValue("JD hiện hành đã duyệt.");
+  await jdBox.fill("JD hiện hành đã duyệt — bổ sung một dòng.");
+  await detail
+    .getByRole("button", { name: "Duyệt JD mới", exact: true })
+    .click();
+  const confirmDialog = page.getByRole("dialog", {
+    name: "Duyệt JD mới",
+    exact: true,
+  });
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog
+    .getByRole("button", { name: "Vẫn duyệt JD mới", exact: true })
+    .click();
+  await expect(confirmDialog).toHaveCount(0);
+  await expect(
+    detail.getByRole("button", { name: "Sửa JD", exact: true }),
+  ).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test("header next-step button moves focus straight from each default opening tab without opening intake dialog", async ({
+  page,
+}) => {
+  const posNoJd = makePosition("pos-step-jd", "comp-alpha", "Bước 1 chưa JD");
+  const posDraftJd: Position = {
+    ...makePosition(
+      "pos-step-draft-jd",
+      "comp-alpha",
+      "Bước 1 JD nháp",
+      "jd-step-draft",
+      2,
+    ),
+    readiness: { ...posNoJd.readiness, authored_requirements: "draft" },
+  };
+  const posNoRubric: Position = {
+    ...makePosition(
+      "pos-step-rubric",
+      "comp-alpha",
+      "Bước 2 chưa tiêu chí",
+      "jd-step-2",
+      2,
+    ),
+    readiness: { ...posNoJd.readiness, authored_requirements: "approved" },
+  };
+  const posDraftRubric: Position = {
+    ...makePosition(
+      "pos-step-draft-rubric",
+      "comp-alpha",
+      "Bước 2 có bản nháp",
+      "jd-step-3",
+      2,
+    ),
+    readiness: { ...posNoJd.readiness, authored_requirements: "approved" },
+  };
+  const posReady: Position = {
+    ...makePosition(
+      "pos-step-ready",
+      "comp-alpha",
+      "Bước 3 sẵn sàng",
+      "jd-step-4",
+      3,
+    ),
+    readiness: {
+      ...posNoJd.readiness,
+      authored_requirements: "approved",
+      rubric_id: "rub-step-ready",
+      recommendation_policy_id: "pol-1",
+      rubric_binding: "defined_unqualified",
+    },
+  };
+
+  const { errors } = await mountWorkspace(
+    page,
+    {
+      companyId: "comp-alpha",
+      permissions: [
+        "position.read",
+        "position.write",
+        "candidate.read",
+        "candidate.write",
+      ],
+      role: "recruiter",
+    },
+    {
+      seed: {
+        positions: {
+          "comp-alpha": [
+            posNoJd,
+            posDraftJd,
+            posNoRubric,
+            posDraftRubric,
+            posReady,
+          ],
+        },
+        jds: {
+          "pos-step-draft-jd": [
+            makeSeedJd(
+              "jd-step-draft",
+              "pos-step-draft-jd",
+              "JD nháp chờ duyệt.",
+              "draft",
+            ),
+          ],
+          "pos-step-rubric": [
+            makeSeedJd(
+              "jd-step-2",
+              "pos-step-rubric",
+              "JD đã duyệt bước 2.",
+              "approved",
+            ),
+          ],
+          "pos-step-draft-rubric": [
+            makeSeedJd(
+              "jd-step-3",
+              "pos-step-draft-rubric",
+              "JD đã duyệt có nháp tiêu chí.",
+              "approved",
+            ),
+          ],
+          "pos-step-ready": [
+            makeSeedJd(
+              "jd-step-4",
+              "pos-step-ready",
+              "JD sẵn sàng nạp CV.",
+              "approved",
+            ),
+          ],
+        },
+        rubrics: {
+          "pos-step-draft-rubric": [
+            makeSeedRubric(
+              "rub-step-draft",
+              "pos-step-draft-rubric",
+              "jd-step-3",
+              "Bộ tiêu chí nháp v1",
+              "draft",
+            ),
+          ],
+          "pos-step-ready": [
+            makeSeedRubric(
+              "rub-step-ready",
+              "pos-step-ready",
+              "jd-step-4",
+              "Bộ tiêu chí sẵn sàng",
+              "approved",
+            ),
+          ],
+        },
+      },
+    },
+  );
+
+  const detail = page.getByRole("article");
+
+  // 1. No JD (opens on Mô tả): pressing 'Duyệt mô tả công việc' focuses 'Nội dung JD'.
+  await page.getByRole("button", { name: /Bước 1 chưa JD/u }).click();
+  await expect(
+    detail.getByRole("tab", { name: "Mô tả", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await detail
+    .getByRole("button", { name: "Duyệt mô tả công việc", exact: true })
+    .click();
+  await expect(
+    detail.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toBeFocused();
+
+  // 2. Draft JD folded on Mô tả: pressing 'Duyệt mô tả công việc' opens 'Sửa JD' and focuses 'Nội dung JD'.
+  await page.getByRole("button", { name: /Bước 1 JD nháp/u }).click();
+  await expect(
+    detail.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toHaveValue("JD nháp chờ duyệt.");
+  await detail.getByRole("button", { name: "Sửa JD", exact: true }).click();
+  await expect(
+    detail.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toHaveCount(0);
+  await detail
+    .getByRole("button", { name: "Duyệt mô tả công việc", exact: true })
+    .click();
+  await expect(
+    detail.getByRole("textbox", { name: "Nội dung JD", exact: true }),
+  ).toBeFocused();
+
+  // 3. Approved JD, no rubric (opens on Tiêu chí): pressing 'Soạn bộ tiêu chí' focuses assistant textbox.
+  await page.getByRole("button", { name: /Bước 2 chưa tiêu chí/u }).click();
+  await expect(
+    detail.getByRole("tab", { name: "Tiêu chí", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await detail
+    .getByRole("button", { name: "Soạn bộ tiêu chí", exact: true })
+    .click();
+  await expect(
+    detail
+      .getByRole("region", { name: "Trợ lý soạn bộ tiêu chí", exact: true })
+      .getByRole("textbox"),
+  ).toBeFocused();
+
+  // 4. Saved draft rubric (opens on Tiêu chí): pressing 'Soạn bộ tiêu chí' focuses 'Tiếp tục bản nháp 1'.
+  await page.getByRole("button", { name: /Bước 2 có bản nháp/u }).click();
+  await expect(
+    detail.getByRole("tab", { name: "Tiêu chí", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  const resumeDraftBtn = detail.getByRole("button", {
+    name: "Tiếp tục bản nháp 1",
+    exact: true,
+  });
+  await expect(resumeDraftBtn).toBeVisible();
+  await detail
+    .getByRole("button", { name: "Soạn bộ tiêu chí", exact: true })
+    .click();
+  await expect(resumeDraftBtn).toBeFocused();
+  await resumeDraftBtn.click();
+  await expect(
+    detail.getByLabel("Tên bộ tiêu chí", { exact: true }),
+  ).toHaveValue("Bộ tiêu chí nháp v1");
+
+  // 5. Ready position (opens on Hồ sơ): pressing header 'Nạp CV' focuses ScreeningEntry's 'Nạp CV' without opening dialog.
+  await page.getByRole("button", { name: /Bước 3 sẵn sàng/u }).click();
+  await expect(
+    detail.getByRole("tab", { name: "Hồ sơ", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    detail.getByText(
+      "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const entryIntakeBtn = detail
+    .getByRole("tabpanel", { name: "Hồ sơ" })
+    .getByRole("button", { name: "Nạp CV", exact: true });
+  await expect(entryIntakeBtn).toBeVisible();
+  await detail
+    .getByRole("button", { name: "Nạp CV", exact: true })
+    .first()
+    .click();
+  await expect(entryIntakeBtn).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

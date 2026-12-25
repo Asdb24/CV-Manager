@@ -18,7 +18,7 @@ import { IntakeError } from "./orchestrator";
 
 const configuration = clientConfiguration();
 
-/** "Sàng lọc lô" on a position: open a batch, and the position's earlier runs. */
+/** "Nạp CV" on a position: open a batch, and the position's earlier runs. */
 export function ScreeningEntry({
   session,
   positionId,
@@ -74,7 +74,7 @@ export function ScreeningEntry({
                   id={`screening-${positionId}`}
                   className="m-0 text-base font-semibold text-foreground"
                 >
-                  Sàng lọc lô
+                  Nạp CV
                 </h3>
                 {runs !== null && runs.length > 0 && (
                   <Badge variant="secondary" size="sm">
@@ -95,6 +95,7 @@ export function ScreeningEntry({
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   type="button"
+                  data-next-step-target=""
                   disabled={notReadyReason !== null}
                   aria-describedby={notReadyReason ? reasonId : undefined}
                   onClick={() => {
@@ -102,7 +103,7 @@ export function ScreeningEntry({
                   }}
                 >
                   <IconUpload className="size-4" aria-hidden="true" />
-                  Sàng lọc lô
+                  Nạp CV
                 </Button>
                 {notReadyReason && (
                   <p

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, type RefObject } from "react";
 import type {
   Bounds,
   Definition,
@@ -17,7 +17,6 @@ import { qualityErrors, qualityWarnings } from "./quality";
 import { RubricBar } from "./rubric-bar";
 import { RubricForm } from "./rubric-form";
 import { policySentence, type Cutoffs } from "./rubric-policy";
-import { initialCutoffs } from "./rubric-policy-editor";
 import { rubricProblems } from "./rubric-problems";
 import { weightTotal } from "./rubric-weights";
 import { useRubricRows } from "./use-rubric-rows";
@@ -341,6 +340,7 @@ export function rubricApprovalBlocker(
 export function RubricEditorBlock({
   aiDraft,
   definition,
+  cutoffs,
   copiedFromJd = null,
   jds,
   sources,
@@ -354,11 +354,13 @@ export function RubricEditorBlock({
   editorHeadingRef,
   checksHeadingRef,
   onDefinitionChange,
+  onCutoffsChange,
   onToggleReviewed,
   onSave,
 }: {
   aiDraft: Definition | null;
   definition: Definition;
+  cutoffs: Cutoffs | null;
   copiedFromJd?: string | null | undefined;
   jds: JD[];
   sources: JobSource[];
@@ -372,14 +374,12 @@ export function RubricEditorBlock({
   editorHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   checksHeadingRef?: RefObject<HTMLHeadingElement | null> | undefined;
   onDefinitionChange: (next: Definition) => void;
+  onCutoffsChange: (next: Cutoffs | null) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSave: (status: "draft" | "approved") => void;
 }) {
   const idPrefix = useId();
   const rows = useRubricRows(definition.criteria.length);
-  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(() =>
-    initialCutoffs(definition.policy),
-  );
   const criterionFirstInputs = useRef(new Map<string, HTMLInputElement>());
   const pendingFocusRowId = useRef<string | null>(null);
 
@@ -433,191 +433,206 @@ export function RubricEditorBlock({
       .filter((item): item is string => item !== null)
       .join(" ") || null;
 
-  const warningGroups = report ? qualityWarnings(report.issues, definition) : [];
+  const firstProblem = problems[0];
+  const sendBlocker = conflict
+    ? "Dữ liệu đã thay đổi: chọn “Đọc bản mới” và “Áp dụng lại” ở đầu trang trước khi lưu hoặc duyệt."
+    : firstProblem
+      ? problems.length > 1
+        ? `${firstProblem.text} Còn ${String(problems.length - 1)} mục khác cần sửa.`
+        : firstProblem.text
+      : null;
+
+  const warningGroups = report
+    ? qualityWarnings(report.issues, definition)
+    : [];
 
   return (
     <div className="grid min-w-0 gap-4">
-      <h4
-        ref={editorHeadingRef}
-        tabIndex={-1}
-        className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        Soạn bộ tiêu chí
-      </h4>
-
-      <RubricForm
-        initialDefinition={aiDraft}
-        value={definition}
-        change={onDefinitionChange}
-        jds={jds}
-        sources={sources}
-        currentJdId={currentJdId}
-        bounds={bounds}
-        disabled={disabled}
-        rows={rows}
-        copiedFromJd={copiedFromJd}
-        aiWeights={aiWeights}
-        cutoffs={cutoffs}
-        onCutoffsChange={setCutoffs}
-        registerFirstInput={registerFirstInput}
-      />
-
-      {problems.length > 0 && (
-        <section
-          aria-label="Cần sửa trước khi lưu"
-          className="grid gap-2 rounded-[var(--radius-card,0.75rem)] border border-destructive/35 bg-destructive-soft/40 p-4"
+      <div className="grid min-w-0 gap-4 [&_:is(input,textarea,button)]:scroll-mb-44!">
+        <h4
+          ref={editorHeadingRef}
+          tabIndex={-1}
+          data-next-step-target=""
+          className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {problems.map((problem, index) => {
-            const criterionIndex = problem.criterion;
-            const criterion =
-              criterionIndex !== null
-                ? definition.criteria[criterionIndex]
-                : undefined;
-            const name =
-              criterionIndex !== null
-                ? criterion?.title.trim() ||
-                  `tiêu chí ${String(criterionIndex + 1)}`
-                : "";
-            return (
-              <div
-                key={`${String(index)}-${problem.text}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-              >
-                <p role="alert" className="m-0">
-                  {problem.text}
-                </p>
-                {criterionIndex !== null && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      openAndFocusCriterion(criterionIndex);
-                    }}
-                  >
-                    Mở tiêu chí “{name}”
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      )}
+          Soạn bộ tiêu chí
+        </h4>
 
-      {report && (
-        <section
-          aria-label="Kiểm tra chất lượng"
-          className="grid gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
-        >
-          <h4
-            ref={checksHeadingRef}
-            tabIndex={-1}
-            className="m-0 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+        <RubricForm
+          initialDefinition={aiDraft}
+          value={definition}
+          change={onDefinitionChange}
+          jds={jds}
+          sources={sources}
+          currentJdId={currentJdId}
+          bounds={bounds}
+          disabled={disabled}
+          rows={rows}
+          copiedFromJd={copiedFromJd}
+          aiWeights={aiWeights}
+          cutoffs={cutoffs}
+          onCutoffsChange={onCutoffsChange}
+          registerFirstInput={registerFirstInput}
+        />
+
+        {problems.length > 0 && (
+          <section
+            aria-label="Cần sửa trước khi lưu"
+            className="grid gap-2 rounded-[var(--radius-card,0.75rem)] border border-destructive/35 bg-destructive-soft/40 p-4"
           >
-            Kết quả kiểm tra từ máy chủ
-          </h4>
-          <p className="m-0 text-sm text-muted-foreground">
-            Tổng trọng số của nội dung được kiểm tra:{" "}
-            <span className="font-mono font-semibold text-foreground tabular-nums">
-              {report.weight_total}
-            </span>
-            . Kết quả không xác nhận chất lượng AI.
-          </p>
-          <div className="grid gap-2">
-            {qualityErrors(report.issues, definition).map(
-              ({ code, text, keys }) => {
-                const targets = keys.flatMap((key) => {
+            {problems.map((problem, index) => {
+              const criterionIndex = problem.criterion;
+              const criterion =
+                criterionIndex !== null
+                  ? definition.criteria[criterionIndex]
+                  : undefined;
+              const name =
+                criterionIndex !== null
+                  ? criterion?.title.trim() ||
+                    `tiêu chí ${String(criterionIndex + 1)}`
+                  : "";
+              return (
+                <div
+                  key={`${String(index)}-${problem.text}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+                >
+                  <p role="alert" className="m-0">
+                    {problem.text}
+                  </p>
+                  {criterionIndex !== null && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        openAndFocusCriterion(criterionIndex);
+                      }}
+                    >
+                      Mở tiêu chí “{name}”
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {report && (
+          <section
+            aria-label="Kiểm tra chất lượng"
+            className="grid gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
+          >
+            <h4
+              ref={checksHeadingRef}
+              tabIndex={-1}
+              className="m-0 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              Kết quả kiểm tra từ máy chủ
+            </h4>
+            <p className="m-0 text-sm text-muted-foreground">
+              Tổng trọng số của nội dung được kiểm tra:{" "}
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {report.weight_total}
+              </span>
+              . Kết quả không xác nhận chất lượng AI.
+            </p>
+            <div className="grid gap-2">
+              {qualityErrors(report.issues, definition).map(
+                ({ code, text, keys }) => {
+                  const targets = keys.flatMap((key) => {
+                    const index = definition.criteria.findIndex(
+                      (criterion) => criterion.key === key,
+                    );
+                    if (index < 0) return [];
+                    const name =
+                      definition.criteria[index]?.title.trim() || key;
+                    return [{ key, index, name }];
+                  });
+                  return (
+                    <div
+                      key={code}
+                      className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+                    >
+                      <p role="alert" className="m-0">
+                        {text}
+                      </p>
+                      {targets.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {targets.map(({ key, index, name }) => (
+                            <Button
+                              key={key}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                openAndFocusCriterion(index);
+                              }}
+                            >
+                              Mở tiêu chí “{name}”
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                },
+              )}
+              {warningGroups.map((group) => {
+                const checkId = `${idPrefix}-warn-${group.code}`;
+                const checked =
+                  group.ids.length > 0 &&
+                  group.ids.every((id) => reviewed.includes(id));
+                const unseenNames = group.keys.flatMap((key) => {
                   const index = definition.criteria.findIndex(
                     (criterion) => criterion.key === key,
                   );
                   if (index < 0) return [];
-                  const name = definition.criteria[index]?.title.trim() || key;
-                  return [{ key, index, name }];
+                  const rowId = rows.ids[index];
+                  if (rowId !== undefined && rows.isSeen(rowId)) return [];
+                  return [definition.criteria[index]?.title.trim() || key];
                 });
                 return (
                   <div
-                    key={code}
-                    className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+                    key={group.code}
+                    className="grid gap-1.5 rounded-[var(--radius,0.5rem)] border border-warning/40 bg-warning-soft/50 p-3"
                   >
-                    <p role="alert" className="m-0">
-                      {text}
-                    </p>
-                    {targets.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {targets.map(({ key, index, name }) => (
-                          <Button
-                            key={key}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              openAndFocusCriterion(index);
-                            }}
-                          >
-                            Mở tiêu chí “{name}”
-                          </Button>
-                        ))}
+                    <div className="flex items-start gap-2.5">
+                      <Checkbox
+                        id={checkId}
+                        disabled={disabled}
+                        checked={checked}
+                        onCheckedChange={(next) => {
+                          onToggleReviewed(group.ids, next === true);
+                        }}
+                      />
+                      <div className="grid gap-1">
+                        <Label
+                          htmlFor={checkId}
+                          className="cursor-pointer text-sm font-medium text-foreground"
+                        >
+                          {group.text}
+                        </Label>
+                        {unseenNames.length > 0 && (
+                          <p className="m-0 text-xs text-muted-foreground">
+                            Chưa xem: {unseenNames.join("; ")}.
+                          </p>
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              },
-            )}
-            {warningGroups.map((group) => {
-              const checkId = `${idPrefix}-warn-${group.code}`;
-              const checked =
-                group.ids.length > 0 &&
-                group.ids.every((id) => reviewed.includes(id));
-              const unseenNames = group.keys.flatMap((key) => {
-                const index = definition.criteria.findIndex(
-                  (criterion) => criterion.key === key,
-                );
-                if (index < 0) return [];
-                const rowId = rows.ids[index];
-                if (rowId !== undefined && rows.isSeen(rowId)) return [];
-                return [definition.criteria[index]?.title.trim() || key];
-              });
-              return (
-                <div
-                  key={group.code}
-                  className="grid gap-1.5 rounded-[var(--radius,0.5rem)] border border-warning/40 bg-warning-soft/50 p-3"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <Checkbox
-                      id={checkId}
-                      disabled={disabled}
-                      checked={checked}
-                      onCheckedChange={(next) => {
-                        onToggleReviewed(group.ids, next === true);
-                      }}
-                    />
-                    <div className="grid gap-1">
-                      <Label
-                        htmlFor={checkId}
-                        className="cursor-pointer text-sm font-medium text-foreground"
-                      >
-                        {group.text}
-                      </Label>
-                      {unseenNames.length > 0 && (
-                        <p className="m-0 text-xs text-muted-foreground">
-                          Chưa xem: {unseenNames.join("; ")}.
-                        </p>
-                      )}
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
 
       <RubricBar
         total={normalizedTotal}
         policy={definition.policy}
         disabled={disabled}
         conflict={conflict}
-        hasProblems={problems.length > 0}
+        sendBlocker={sendBlocker}
         approvalBlocker={approvalBlocker}
         lastResult={lastResult}
         onSave={onSave}

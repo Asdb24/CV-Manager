@@ -147,7 +147,7 @@ export function RubricAssistant({
   defaultJdId,
   disabled,
   onApply,
-  onUnavailable,
+  onAvailabilityChange,
 }: {
   session: MemorySessionState;
   companyId: string;
@@ -157,14 +157,14 @@ export function RubricAssistant({
   defaultJdId: string;
   disabled: boolean;
   onApply: (definition: Definition, result: RubricDraftResult) => void;
-  onUnavailable?: (() => void) | undefined;
+  onAvailabilityChange?: ((available: boolean) => void) | undefined;
 }) {
   const idPrefix = useId();
   // Once a conversation starts, keep its first JD until staff start a new one.
   const [conversationJdId, setConversationJdId] = useState<string | null>(null);
   const jdId = conversationJdId ?? defaultJdId;
-  const onUnavailableRef = useRef(onUnavailable);
-  onUnavailableRef.current = onUnavailable;
+  const onAvailabilityChangeRef = useRef(onAvailabilityChange);
+  onAvailabilityChangeRef.current = onAvailabilityChange;
   // Every approved source until staff say otherwise, also one approved after this opened.
   const [pickedSources, setPickedSources] = useState<Record<string, boolean>>(
     {},
@@ -233,17 +233,19 @@ export function RubricAssistant({
               turn.draftId === draftId ? { ...turn, state } : turn,
             ),
           );
-          if (
+          if (state.state === "completed") {
+            onAvailabilityChangeRef.current?.(true);
+          } else if (
             state.state === "failed" &&
             state.error_code === "RUBRIC_ASSIST_UNAVAILABLE"
           ) {
-            onUnavailableRef.current?.();
+            onAvailabilityChangeRef.current?.(false);
           }
           if (state.state !== "queued" && state.state !== "running") return;
         } else if (!outcomeUnknown(result.response.status)) {
           // Refused (access withdrawn, position gone): asking again cannot help.
           if (isUnavailableError(result.error)) {
-            onUnavailableRef.current?.();
+            onAvailabilityChangeRef.current?.(false);
           }
           const error = failure(result.error);
           setTurns((old) =>
@@ -305,7 +307,7 @@ export function RubricAssistant({
         setText("");
       } else {
         if (isUnavailableError(result.error)) {
-          onUnavailableRef.current?.();
+          onAvailabilityChangeRef.current?.(false);
         }
         setTurns((old) => [
           ...old,
@@ -512,6 +514,7 @@ export function RubricAssistant({
             <Textarea
               ref={requirementBox}
               id={`${idPrefix}-requirement`}
+              data-next-step-target=""
               rows={3}
               value={text}
               maxLength={REQUIREMENT_MAX}

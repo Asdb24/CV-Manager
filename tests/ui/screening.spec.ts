@@ -670,7 +670,10 @@ test.describe.serial("Batch screening", () => {
     await positionList.locator("button[aria-pressed]").first().click();
     const detail = page.getByRole("article");
     await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
-    await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
+    await detail
+      .getByRole("tabpanel", { name: "Hồ sơ" })
+      .getByRole("button", { name: "Nạp CV", exact: true })
+      .click();
 
     const dialog = page.getByRole("dialog", { name: /Sàng lọc lô/u });
     await dialog.getByLabel("Chọn tệp CV dạng PDF").setInputFiles([

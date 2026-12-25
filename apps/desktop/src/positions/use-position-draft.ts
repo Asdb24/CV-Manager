@@ -9,7 +9,14 @@ import type {
   Rubric,
   RubricDraftResult,
 } from "@cv/api-client/position";
-import { DEFAULT_ENGINE, DEFAULT_POLICY } from "./rubric-policy";
+import { decimalInput } from "./exact-decimal";
+import {
+  DEFAULT_ENGINE,
+  DEFAULT_POLICY,
+  initialCutoffs,
+  policyCutoffs,
+  type Cutoffs,
+} from "./rubric-policy";
 import {
   blankDefinition,
   blankSource,
@@ -99,6 +106,9 @@ export function usePositionDraft({
   const [definitionStart, setDefinitionStart] = useState<Definition | null>(
     initial?.definitionStart ?? null,
   );
+  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(
+    initial?.cutoffs ?? null,
+  );
   const [copiedFromJd, setCopiedFromJd] = useState<string | null>(
     initial?.copiedFromJd ?? null,
   );
@@ -152,8 +162,17 @@ export function usePositionDraft({
   );
   const rubricAtStart =
     definitionStart !== null && equalContent(definition, definitionStart);
+  const parsedCutoffs = definition.policy
+    ? policyCutoffs(definition.policy)
+    : null;
+  const cutoffsDirty =
+    cutoffs !== null &&
+    (parsedCutoffs === null ||
+      decimalInput(cutoffs.review) !== parsedCutoffs.review ||
+      decimalInput(cutoffs.hire) !== parsedCutoffs.hire);
   const rubricDirty =
-    rubricEditor && ((!rubricSaved && !rubricAtStart) || reviewed.length > 0);
+    rubricEditor &&
+    ((!rubricSaved && !rubricAtStart) || reviewed.length > 0 || cutoffsDirty);
   const jdDirty = jdEntered && !jdSaved;
   const dirty =
     (!!title && title !== position?.title) ||
@@ -184,6 +203,7 @@ export function usePositionDraft({
       definition,
       definitionBase,
       definitionStart,
+      cutoffs,
       copiedFromJd,
       rubricFormSerial,
       report,
@@ -209,6 +229,7 @@ export function usePositionDraft({
     definition,
     definitionBase,
     definitionStart,
+    cutoffs,
     copiedFromJd,
     rubricFormSerial,
     report,
@@ -224,10 +245,24 @@ export function usePositionDraft({
     setDefinition(blankDefinition());
     setDefinitionBase(null);
     setDefinitionStart(null);
+    setCutoffs(null);
     setCopiedFromJd(null);
     setReportState(null);
     setReviewed([]);
   }, []);
+
+  const syncSavedRubric = useCallback(
+    (rubric: Rubric) => {
+      setAiDraft(null);
+      setDefinition(structuredClone(rubric.definition));
+      setDefinitionBase(rubric.id);
+      setDefinitionStart(structuredClone(rubric.definition));
+      setCutoffs(initialCutoffs(rubric.definition.policy));
+      setReport(rubric.quality);
+      setReviewed([]);
+    },
+    [setReport],
+  );
 
   const resetDrafts = useCallback(() => {
     setTitle("");
@@ -281,6 +316,7 @@ export function usePositionDraft({
       }
       setDefinition(next);
       setDefinitionStart(start);
+      setCutoffs(initialCutoffs(next.policy));
       setCopiedFromJd(copiedFrom);
       setAiDraft(nextAiDraft);
       setDefinitionBase(rubrics.at(-1)?.id ?? null);
@@ -365,6 +401,8 @@ export function usePositionDraft({
     definitionBase,
     setDefinitionBase,
     setDefinitionStart,
+    cutoffs,
+    setCutoffs,
     copiedFromJd,
     rubricFormSerial,
     report,
@@ -375,10 +413,12 @@ export function usePositionDraft({
     aiDraft,
     setAiDraft,
     jdDirty,
+    rubricDirty,
     dirty,
     dirtyRef,
     aiDraftRef,
     clearRubricDraft,
+    syncSavedRubric,
     resetDrafts,
     useJd,
     useSource,

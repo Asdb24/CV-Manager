@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -65,6 +66,7 @@ export type LivePositionDetailsProps = {
   includeArchived: boolean;
   onArchived: (value: boolean) => void;
   onRefresh: () => void;
+  onOpenJd?: (() => void) | undefined;
   onRename?: () => void;
   onArchive?: () => void;
   onRestore?: () => void;
@@ -110,16 +112,30 @@ export function LivePositionDetails({
   includeArchived,
   onArchived,
   onRefresh,
+  onOpenJd,
   onRename,
   onArchive,
   onRestore,
 }: LivePositionDetailsProps) {
   const id = useId();
   const [query, setQuery] = useState(search);
+  const panelRefs = useRef<Partial<Record<PositionTab, HTMLDivElement | null>>>(
+    {},
+  );
+  const pendingNextStepTab = useRef<PositionTab | null>(null);
+  const [nextStepSerial, setNextStepSerial] = useState(0);
+
+  const panelRef = (name: PositionTab) => (node: HTMLDivElement | null) => {
+    panelRefs.current[name] = node;
+  };
 
   useEffect(() => {
     setQuery(search);
   }, [search]);
+
+  useEffect(() => {
+    pendingNextStepTab.current = null;
+  }, [selected]);
 
   // The position already on screen stays mounted while it is read again or when that read
   // fails: its panels hold typed text and the assistant's exchange.
@@ -129,6 +145,24 @@ export function LivePositionDetails({
     current?.readiness ?? null,
     requestedTab,
   );
+
+  useEffect(() => {
+    const targetTab = pendingNextStepTab.current;
+    if (targetTab === null || tab !== targetTab) return;
+    const panel = panelRefs.current[tab];
+    if (!panel) return;
+    const candidates = [
+      ...panel.querySelectorAll<HTMLElement>("[data-next-step-target]"),
+    ];
+    const target =
+      candidates.find(
+        (node) => !node.closest("[hidden]") && !node.matches(":disabled"),
+      ) ?? candidates.find((node) => !node.closest("[hidden]"));
+    if (!target) return;
+    pendingNextStepTab.current = null;
+    target.scrollIntoView({ block: "nearest" });
+    target.focus();
+  }, [nextStepSerial, tab, loading, jdPanel, rubricPanel, applicants]);
   const unavailableNotice = unavailable ? (
     <UiStateNotice
       kind="error"
@@ -409,7 +443,13 @@ export function LivePositionDetails({
                         size="sm"
                         disabled={disabled}
                         onClick={() => {
-                          setTab(nextStep ? nextStep.tab : "applicants");
+                          const targetTab: PositionTab = nextStep
+                            ? nextStep.tab
+                            : "applicants";
+                          setTab(targetTab);
+                          if (targetTab === "description") onOpenJd?.();
+                          pendingNextStepTab.current = targetTab;
+                          setNextStepSerial((value) => value + 1);
                         }}
                       >
                         {nextStep ? nextStep.action : "Nạp CV"}
@@ -435,6 +475,7 @@ export function LivePositionDetails({
                       next === "criteria" ||
                       next === "applicants"
                     ) {
+                      pendingNextStepTab.current = null;
                       setTab(next);
                     }
                   }}
@@ -451,11 +492,24 @@ export function LivePositionDetails({
 
                   {/* Mounted while another tab shows, so an exchange with the assistant, an
                       opened history and typed text survive a look at another tab. */}
-                  <TabsContent value="description" {...keptPanel}>
+                  <TabsContent
+                    value="description"
+                    ref={panelRef("description")}
+                    {...keptPanel}
+                  >
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
-                      <h3 className="m-0 text-base font-semibold text-foreground">
-                        Mô tả công việc hiện tại
-                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="m-0 text-base font-semibold text-foreground">
+                          Mô tả công việc hiện tại
+                        </h3>
+                        {current.current_jd_id !== null &&
+                          current.readiness.authored_requirements !==
+                            "approved" && (
+                            <Badge variant="secondary" size="sm">
+                              {statusLabel(jd?.status ?? "draft")}
+                            </Badge>
+                          )}
+                      </div>
                       {jd ? (
                         <>
                           <p className="m-0 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
@@ -505,7 +559,11 @@ export function LivePositionDetails({
                     </section>
                   </TabsContent>
 
-                  <TabsContent value="criteria" {...keptPanel}>
+                  <TabsContent
+                    value="criteria"
+                    ref={panelRef("criteria")}
+                    {...keptPanel}
+                  >
                     <section className="grid gap-3 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 p-4">
                       <h3
                         ref={currentRubricHeadingRef}
@@ -581,7 +639,11 @@ export function LivePositionDetails({
                     {rubricPanel}
                   </TabsContent>
 
-                  <TabsContent value="applicants" className="grid gap-4">
+                  <TabsContent
+                    value="applicants"
+                    ref={panelRef("applicants")}
+                    className="grid gap-4"
+                  >
                     {loading ? null : applicants}
                   </TabsContent>
                 </Tabs>

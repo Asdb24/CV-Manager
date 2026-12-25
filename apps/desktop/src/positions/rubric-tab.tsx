@@ -14,6 +14,7 @@ import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { RubricAssistant } from "./rubric-assistant";
 import { RubricEditorBlock, RubricHistoryDetails } from "./rubric-panel";
+import type { Cutoffs } from "./rubric-policy";
 
 export function RubricTab({
   session,
@@ -33,6 +34,7 @@ export function RubricTab({
   rubricFormSerial,
   aiDraft,
   definition,
+  cutoffs,
   copiedFromJd,
   report,
   reviewed,
@@ -41,6 +43,7 @@ export function RubricTab({
   onStartBlank,
   onApplyAiDraft,
   onDefinitionChange,
+  onCutoffsChange,
   onToggleReviewed,
   onSaveRubric,
   onUseRubric,
@@ -63,6 +66,7 @@ export function RubricTab({
   rubricFormSerial: number;
   aiDraft: Definition | null;
   definition: Definition;
+  cutoffs: Cutoffs | null;
   copiedFromJd: string | null;
   report: Quality | null;
   reviewed: string[];
@@ -71,6 +75,7 @@ export function RubricTab({
   onStartBlank: () => void;
   onApplyAiDraft: (definition: Definition, result: RubricDraftResult) => void;
   onDefinitionChange: (next: Definition) => void;
+  onCutoffsChange: (next: Cutoffs | null) => void;
   onToggleReviewed: (ids: readonly string[], checked: boolean) => void;
   onSaveRubric: (status: "draft" | "approved") => void;
   onUseRubric: (rubric: Rubric) => void;
@@ -98,6 +103,14 @@ export function RubricTab({
   }, [rubricEditor, rubricFormSerial]);
 
   const canAuthor = canWrite && !archived;
+  const latestRubric = rubrics.at(-1);
+  const draftRubric =
+    canAuthor &&
+    !rubricEditor &&
+    rubricAfter === null &&
+    latestRubric?.status === "draft"
+      ? latestRubric
+      : null;
 
   const manualBlock = canAuthor ? (
     <div key="manual" className="grid gap-2">
@@ -113,7 +126,10 @@ export function RubricTab({
         <div>
           <Button
             type="button"
-            variant={assistantUnavailable ? "default" : "outline"}
+            variant={
+              assistantUnavailable && !draftRubric ? "default" : "outline"
+            }
+            data-next-step-target=""
             disabled={disabled || rubricAfter !== null}
             onClick={onStartBlank}
           >
@@ -151,8 +167,8 @@ export function RubricTab({
           defaultJdId={currentJdId ?? jds.at(-1)?.id ?? ""}
           disabled={disabled || rubricAfter !== null}
           onApply={onApplyAiDraft}
-          onUnavailable={() => {
-            setAssistantUnavailable(true);
+          onAvailabilityChange={(available) => {
+            setAssistantUnavailable(!available);
           }}
         />
       </div>
@@ -161,6 +177,25 @@ export function RubricTab({
 
   return (
     <div className="grid min-w-0 gap-4">
+      {draftRubric && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card,0.75rem)] border border-border bg-card px-4 py-3">
+          <p className="m-0 text-sm text-foreground">
+            Có bộ tiêu chí bản {String(draftRubric.version)} đang là bản nháp.
+          </p>
+          <Button
+            type="button"
+            variant="default"
+            data-next-step-target=""
+            disabled={disabled}
+            onClick={() => {
+              onUseRubric(draftRubric);
+            }}
+          >
+            Tiếp tục bản nháp {String(draftRubric.version)}
+          </Button>
+        </div>
+      )}
+
       {canAuthor && (
         <div className="grid min-w-0 gap-4">
           {assistantUnavailable
@@ -174,6 +209,7 @@ export function RubricTab({
           key={rubricFormSerial}
           aiDraft={aiDraft}
           definition={definition}
+          cutoffs={cutoffs}
           copiedFromJd={copiedFromJd}
           jds={jds}
           sources={sources}
@@ -187,6 +223,7 @@ export function RubricTab({
           editorHeadingRef={editorHeadingRef}
           checksHeadingRef={checksHeadingRef}
           onDefinitionChange={onDefinitionChange}
+          onCutoffsChange={onCutoffsChange}
           onToggleReviewed={onToggleReviewed}
           onSave={onSaveRubric}
         />

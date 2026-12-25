@@ -13,32 +13,20 @@ import {
 } from "@cv/ui/components/ui/select";
 import { FoldButton } from "../fold-button";
 import { recommendationLabel } from "../format";
-import { compareExact, decimalInput } from "./exact-decimal";
+import { compareExact, decimalInput, isExactDecimal } from "./exact-decimal";
 import {
   bandedPolicy,
   cutoffProblem,
   DEFAULT_CUTOFFS,
   DEFAULT_POLICY,
+  initialCutoffs,
   policyCutoffs,
+  policyIntervalText,
   policySentence,
   type Cutoffs,
 } from "./rubric-policy";
 
-export type PolicyInterval = Policy["intervals"][number];
-
-const POLICY_PRECEDENCE: NonNullable<Policy["precedence"]> =
-  "missing_policy_then_unknown_then_mandatory_fail_then_exact_interval";
-
-/** Converts a standard 3-band policy's stored cut-offs to Vietnamese decimal display text. */
-export function initialCutoffs(policy: Policy | null): Cutoffs | null {
-  const parsed = policy ? policyCutoffs(policy) : null;
-  return parsed
-    ? {
-        review: parsed.review.replace(".", ","),
-        hire: parsed.hire.replace(".", ","),
-      }
-    : null;
-}
+type PolicyInterval = Policy["intervals"][number];
 
 function isDefaultPolicy(policy: Policy | null): boolean {
   if (!policy) return false;
@@ -69,9 +57,11 @@ function IntervalAuthor({
   const [upperEdge, setUpperEdge] = useState("");
   const [label, setLabel] = useState("");
 
+  const normalizedLower = decimalInput(lower);
+  const normalizedUpper = decimalInput(upper);
   const canAdd =
-    lower !== "" &&
-    upper !== "" &&
+    isExactDecimal(normalizedLower, decimalCharacters) &&
+    isExactDecimal(normalizedUpper, decimalCharacters) &&
     lowerEdge !== "" &&
     upperEdge !== "" &&
     (label === "loai" || label === "xem_xet" || label === "tot");
@@ -170,12 +160,10 @@ function IntervalAuthor({
           variant="outline"
           disabled={disabled || !canAdd}
           onClick={() => {
-            if (label !== "loai" && label !== "xem_xet" && label !== "tot") {
-              return;
-            }
+            if (!canAdd) return;
             onAdd({
-              lower,
-              upper,
+              lower: normalizedLower,
+              upper: normalizedUpper,
               lower_closed: lowerEdge === "yes",
               upper_closed: upperEdge === "yes",
               recommendation: label,
@@ -211,12 +199,8 @@ function PolicyIntervalRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-card px-3 py-2 text-sm">
       <span>
-        <span className="font-mono tabular-nums">
-          {interval.lower_closed ? "[" : "("}
-          {interval.lower}; {interval.upper}
-          {interval.upper_closed ? "]" : ")"}
-        </span>
-        : {recommendationLabel(interval.recommendation)}
+        {policyIntervalText(interval)}:{" "}
+        {recommendationLabel(interval.recommendation)}
       </span>
       <Button
         ref={removeRef}
@@ -245,17 +229,37 @@ export function RubricPolicyEditor({
   onChange: (policy: Policy) => void;
   bounds: Bounds;
   disabled: boolean;
-  cutoffs?: Cutoffs | null | undefined;
-  onCutoffsChange?: ((next: Cutoffs | null) => void) | undefined;
+  cutoffs: Cutoffs | null;
+  onCutoffsChange: (next: Cutoffs | null) => void;
 }) {
   const idPrefix = useId();
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [localCutoffs, setLocalCutoffs] = useState<Cutoffs | null>(() =>
-    initialCutoffs(policy),
-  );
+  const [editorOpen, setEditorOpen] = useState(() => {
+    if (!policy || !policyCutoffs(policy) || !cutoffs) return false;
+    return (
+      cutoffProblem(
+        {
+          review: decimalInput(cutoffs.review),
+          hire: decimalInput(cutoffs.hire),
+        },
+        bounds.decimal_characters,
+      ) !== null
+    );
+  });
+  const cutoffFoldButton = useRef<HTMLButtonElement>(null);
+  const focusCutoffFold = useRef(false);
   const intervalRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
   const intervalLowerInput = useRef<HTMLInputElement>(null);
   const focusIntervalIndex = useRef<number | null>(null);
+
+  const parsed = policy ? policyCutoffs(policy) : null;
+  const isThreeBand = parsed !== null;
+
+  useEffect(() => {
+    if (!isThreeBand || !focusCutoffFold.current) return;
+    focusCutoffFold.current = false;
+    focusIntervalIndex.current = null;
+    cutoffFoldButton.current?.focus();
+  }, [isThreeBand]);
 
   const intervalCount = policy?.intervals.length ?? 0;
   useEffect(() => {
@@ -270,16 +274,7 @@ export function RubricPolicyEditor({
     node?.focus();
   }, [intervalCount]);
 
-  const activeCutoffs =
-    onCutoffsChange !== undefined ? (cutoffs ?? null) : localCutoffs;
-  const setCutoffs = (next: Cutoffs | null) => {
-    if (onCutoffsChange !== undefined) onCutoffsChange(next);
-    else setLocalCutoffs(next);
-  };
-
-  const parsed = policy ? policyCutoffs(policy) : null;
-  const shownCutoffs: Cutoffs =
-    activeCutoffs ??
+  const shownCutoffs: Cutoffs = cutoffs ??
     initialCutoffs(policy) ?? {
       review: DEFAULT_CUTOFFS.review.replace(".", ","),
       hire: DEFAULT_CUTOFFS.hire.replace(".", ","),
@@ -297,16 +292,18 @@ export function RubricPolicyEditor({
   const problemId = `${idPrefix}-cutoff-problem`;
 
   const applyDefault = () => {
+    focusCutoffFold.current = true;
+    focusIntervalIndex.current = null;
     const next = structuredClone(DEFAULT_POLICY);
     onChange(next);
-    setCutoffs(initialCutoffs(next));
+    onCutoffsChange(initialCutoffs(next));
     setEditorOpen(false);
   };
 
   const handleCutoffChange = (field: keyof Cutoffs, raw: string) => {
     if (!policy) return;
     const nextRaw: Cutoffs = { ...shownCutoffs, [field]: raw };
-    setCutoffs(nextRaw);
+    onCutoffsChange(nextRaw);
     const nextNormalized: Cutoffs = {
       review: decimalInput(nextRaw.review),
       hire: decimalInput(nextRaw.hire),
@@ -320,15 +317,11 @@ export function RubricPolicyEditor({
     if (nextValue !== "loai" && nextValue !== "xem_xet") return;
     if (!policy) {
       const next: Policy = {
+        ...bandedPolicy(DEFAULT_CUTOFFS, nextValue),
         intervals: [],
-        mandatory_fail: nextValue,
-        mandatory_unknown: "pending",
-        weighted_unknown: "pending",
-        precedence: POLICY_PRECEDENCE,
-        missing_policy: "pending",
       };
       onChange(next);
-      setCutoffs(null);
+      onCutoffsChange(null);
       return;
     }
     if (
@@ -380,6 +373,7 @@ export function RubricPolicyEditor({
             )}
           </p>
           <FoldButton
+            ref={cutoffFoldButton}
             open={editorOpen}
             onToggle={() => {
               setEditorOpen((was) => !was);
@@ -511,16 +505,21 @@ export function RubricPolicyEditor({
                   }}
                   onRemove={() => {
                     const nextCount = policy.intervals.length - 1;
-                    focusIntervalIndex.current =
-                      nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
                     const next: Policy = {
                       ...policy,
                       intervals: policy.intervals.filter(
                         (_, at) => at !== index,
                       ),
                     };
+                    if (policyCutoffs(next) !== null) {
+                      focusCutoffFold.current = true;
+                      focusIntervalIndex.current = null;
+                    } else {
+                      focusIntervalIndex.current =
+                        nextCount > 0 ? Math.min(index, nextCount - 1) : -1;
+                    }
                     onChange(next);
-                    setCutoffs(initialCutoffs(next));
+                    onCutoffsChange(initialCutoffs(next));
                   }}
                 />
               ))}
@@ -537,8 +536,12 @@ export function RubricPolicyEditor({
                 ...policy,
                 intervals: [...policy.intervals, interval],
               };
+              if (policyCutoffs(next) !== null) {
+                focusCutoffFold.current = true;
+                focusIntervalIndex.current = null;
+              }
               onChange(next);
-              setCutoffs(initialCutoffs(next));
+              onCutoffsChange(initialCutoffs(next));
             }}
           />
         </div>

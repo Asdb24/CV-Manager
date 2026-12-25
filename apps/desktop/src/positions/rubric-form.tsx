@@ -82,11 +82,10 @@ export function RubricForm({
   rows: ReturnType<typeof useRubricRows>;
   copiedFromJd?: string | null | undefined;
   aiWeights?: readonly string[] | null | undefined;
-  cutoffs?: Cutoffs | null | undefined;
-  onCutoffsChange?: ((next: Cutoffs | null) => void) | undefined;
+  cutoffs: Cutoffs | null;
+  onCutoffsChange: (next: Cutoffs | null) => void;
   registerFirstInput?:
-    | ((rowId: string, node: HTMLInputElement | null) => void)
-    | undefined;
+    ((rowId: string, node: HTMLInputElement | null) => void) | undefined;
 }) {
   const idPrefix = useId();
   const criterionFoldButtons = useRef(new Map<string, HTMLButtonElement>());

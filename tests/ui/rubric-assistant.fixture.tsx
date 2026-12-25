@@ -11,6 +11,10 @@ import type {
 } from "../../packages/api-client/src/position";
 import { RubricAssistant } from "../../apps/desktop/src/positions/rubric-assistant";
 import { RubricEditorBlock } from "../../apps/desktop/src/positions/rubric-panel";
+import {
+  initialCutoffs,
+  type Cutoffs,
+} from "../../apps/desktop/src/positions/rubric-policy";
 
 // Explicit synthetic component fixtures, never production settings/defaults. The API origin
 // is answered by the spec (page.route); nothing reaches a server.
@@ -88,6 +92,7 @@ declare global {
 
 function Harness() {
   const [definition, setDefinition] = useState<Definition>(blank);
+  const [cutoffs, setCutoffs] = useState<Cutoffs | null>(null);
   const [draft, setDraft] = useState<Definition | null>(null);
   const [report, setReport] = useState<Quality | null>(null);
   const [reviewed, setReviewed] = useState<string[]>([]);
@@ -105,6 +110,7 @@ function Harness() {
         onApply={(next, result) => {
           setDraft(next);
           setDefinition(structuredClone(next));
+          setCutoffs(initialCutoffs(next.policy));
           setReport(result.quality);
           setReviewed([]);
           setSerial((value) => value + 1);
@@ -115,6 +121,7 @@ function Harness() {
           key={serial}
           aiDraft={draft}
           definition={definition}
+          cutoffs={cutoffs}
           copiedFromJd={null}
           jds={jds}
           sources={sources}
@@ -125,6 +132,7 @@ function Harness() {
           report={report}
           reviewed={reviewed}
           onDefinitionChange={setDefinition}
+          onCutoffsChange={setCutoffs}
           onToggleReviewed={(ids, checked) => {
             setReviewed((old) => {
               if (checked) {

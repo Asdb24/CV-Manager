@@ -41,6 +41,7 @@ import {
   commands,
   draftStore,
   type PositionOpenRequest,
+  type RubricCommandResult,
   type SourceDraft,
 } from "./workspace-store";
 
@@ -98,6 +99,9 @@ export function usePositionWorkspace({
   const [readFailed, setReadFailed] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState("");
+  const [rubricResult, setRubricResult] = useState<RubricCommandResult | null>(
+    null,
+  );
   const [restoredResult, setRestoredResult] = useState<{
     id: string;
     summary: PositionRestoreCommand["restore"];
@@ -162,22 +166,9 @@ export function usePositionWorkspace({
         focusCurrentRubricRef.current = true;
         return;
       }
-      draft.setAiDraft(null);
-      draft.setDefinition(structuredClone(rubric.definition));
-      draft.setDefinitionBase(rubric.id);
-      draft.setDefinitionStart(structuredClone(rubric.definition));
-      draft.setReport(rubric.quality);
-      draft.setReviewed([]);
+      draft.syncSavedRubric(rubric);
     },
-    [
-      draft.clearRubricDraft,
-      draft.setAiDraft,
-      draft.setDefinition,
-      draft.setDefinitionBase,
-      draft.setDefinitionStart,
-      draft.setReport,
-      draft.setReviewed,
-    ],
+    [draft.clearRubricDraft, draft.syncSavedRubric],
   );
 
   const handleClearCommandUi = useCallback(() => {
@@ -227,6 +218,7 @@ export function usePositionWorkspace({
     onSetLoading: setLoading,
     onSetMessage: setMessage,
     onSetSuccess: setSuccess,
+    onSetRubricResult: setRubricResult,
     onSetRestoredResult: setRestoredResult,
     onRefresh: refresh,
   });
@@ -238,6 +230,7 @@ export function usePositionWorkspace({
   const resetEditorState = useCallback(() => {
     setPosition(null);
     draft.resetDrafts();
+    setRubricResult(null);
     focusCurrentRubricRef.current = false;
     focusRubricChecksRef.current = false;
     setRestoredResult(null);
@@ -325,6 +318,10 @@ export function usePositionWorkspace({
     },
     [choose, selected, setDeferredQuickNotice],
   );
+
+  useEffect(() => {
+    setRubricResult(null);
+  }, [draft.rubricFormSerial]);
 
   useEffect(() => {
     alive.current = true;
@@ -580,9 +577,16 @@ export function usePositionWorkspace({
     message,
     setMessage,
     successMessage,
+    rubricResult:
+      rubricResult && (rubricResult.kind === "error" || !draft.rubricDirty)
+        ? rubricResult.text
+        : null,
     ...draft,
     useJd: (jd: JD) => {
       draft.useJd(jd);
+      setJdOpenSerial((value) => value + 1);
+    },
+    openJdEditor: () => {
       setJdOpenSerial((value) => value + 1);
     },
     requestedTab,
@@ -668,6 +672,7 @@ export function usePositionWorkspace({
           definition: keyed,
           reviewedWarnings: draft.reviewed,
         }),
+        "rubric",
       );
     },
     reapplyConflict: () => {
@@ -677,6 +682,7 @@ export function usePositionWorkspace({
       draft.setReviewed([]);
       draft.setConflict(false);
       draft.setRestoreConflict(false);
+      setRubricResult(null);
       setMessage(
         "Đã chọn áp dụng lại trên phiên bản đang hiển thị. Kiểm tra nội dung rồi bấm lưu.",
       );

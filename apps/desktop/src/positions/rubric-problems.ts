@@ -49,7 +49,10 @@ export function rubricProblems(
         const upper = decimalInput(duration.upper);
         if (!isExactDecimal(upper, maxChars)) return true;
         const cmp = compareExact(lower, upper);
-        if (cmp > 0 || (cmp === 0 && !(duration.lower_closed && duration.upper_closed))) {
+        if (
+          cmp > 0 ||
+          (cmp === 0 && !(duration.lower_closed && duration.upper_closed))
+        ) {
           return true;
         }
       }

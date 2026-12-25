@@ -9,10 +9,12 @@ export function PositionApplications({
   session,
   positionId,
   positionTitle,
+  canIntake = false,
 }: {
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
+  canIntake?: boolean | undefined;
 }) {
   const { state, retry } = useReportRows(session, positionId);
   const { chosen, select, refused, clear } = useCompareSelection(
@@ -46,8 +48,9 @@ export function PositionApplications({
       {state.kind === "ready" &&
         (state.rows.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">
-            Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng
-            lúc.
+            {canIntake
+              ? "Chưa có hồ sơ nào. Bấm Nạp CV ở trên để đưa nhiều tệp PDF vào cùng lúc."
+              : "Chưa có hồ sơ nào."}
           </p>
         ) : (
           <>
