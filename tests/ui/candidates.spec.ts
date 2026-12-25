@@ -650,6 +650,13 @@ test("real create form keeps source and consent explicit, then supports search a
   );
   await persisted(id, 1, email);
   await page
+    .getByRole("button", { name: "Danh sách ứng viên", exact: true })
+    .click();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(
+    page.getByLabel("Tìm theo tên hoặc liên hệ", { exact: true }),
+  ).toBeVisible();
+  await page
     .getByLabel("Tìm theo tên hoặc liên hệ", { exact: true })
     .fill(name);
   await page.getByRole("button", { name: "Tìm", exact: true }).click();
@@ -682,9 +689,6 @@ for (const [width, height] of [
     await expect(
       page.getByRole("region", { name: "Rà soát hồ sơ có liên hệ trùng" }),
     ).toContainText(second.display_name ?? "");
-    await expect(page.getByRole("article")).toContainText(
-      "Chấm trong mục Ứng tuyển, riêng cho từng vị trí",
-    );
     await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByLabel("Họ và tên", { exact: true })).toBeFocused();
@@ -703,6 +707,9 @@ for (const [width, height] of [
     ).toBeVisible();
     expect((await read(first.id)).email).toBe(changed);
     await persisted(first.id, first.revision + 1, changed);
+    await page
+      .locator("summary", { hasText: "Lịch sử nguồn và hiệu chỉnh" })
+      .click();
     await expect(
       page.getByRole("region", { name: "Lịch sử nguồn và hiệu chỉnh" }),
     ).toContainText("SYNTHETIC staff source correction");
@@ -1221,15 +1228,21 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       .innerText();
     expect(phone).toBe(displayedPhone);
     for (const query of [phone, canonicalPhone]) {
+      await page
+        .getByRole("button", { name: "Danh sách ứng viên", exact: true })
+        .click();
+      await expect(
+        page.getByLabel("Tìm theo tên hoặc liên hệ", { exact: true }),
+      ).toBeVisible();
       const found = await searchCandidates(page, query);
       const body: unknown = await found.json();
       expect(body).toMatchObject({
         items: [{ id, email: null, phone: displayedPhone, score: null }],
       });
       await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
-      await expect(
-        page.getByRole("button", { name: `Xem ${name}`, exact: true }),
-      ).toBeVisible();
+      await page
+        .getByRole("button", { name: `Xem ${name}`, exact: true })
+        .click();
       await expect(article).toContainText(displayedPhone);
       expect(
         await page.evaluate(() =>
@@ -1266,21 +1279,18 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       new Date(Date.now() + fixture.request_timeout_ms * 2).toISOString(),
     );
     await searchCandidates(page, group);
+    await expect(page.getByRole("table")).toContainText(
+      other.email ?? "ACTUAL_EMAIL_REQUIRED",
+    );
     await selectCandidate(page, stable);
-    const table = page.getByRole("table", { includeHidden: true });
     const article = page.getByRole("article", {
       name: "Chi tiết ứng viên",
       includeHidden: true,
     });
-    await expect(table).toContainText(other.email ?? "ACTUAL_EMAIL_REQUIRED");
     const draftEmail = `preserved-${randomUUID()}@synthetic.example.invalid`;
     await edit(page, draftEmail);
     const actual = await expired(other);
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(table).not.toContainText(
-      other.email ?? "ACTUAL_EMAIL_REQUIRED",
-    );
-    await expect(table).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
+    await focusAuthority(page, stable.id, group);
     await expect(article).toContainText(
       stable.email ?? "ACTUAL_EMAIL_REQUIRED",
     );
@@ -1291,13 +1301,19 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       page.getByLabel("Lý do hiệu chỉnh", { exact: true }),
     ).toHaveValue("SYNTHETIC staff source correction");
     await focusAuthority(page, stable.id, group);
-    await expect(table).not.toContainText(
-      other.email ?? "ACTUAL_EMAIL_REQUIRED",
-    );
     await expect(page.getByLabel("Email", { exact: true })).toHaveValue(
       draftEmail,
     );
     await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { name: "Danh sách ứng viên", exact: true })
+      .click();
+    await expect(page.getByRole("table")).not.toContainText(
+      other.email ?? "ACTUAL_EMAIL_REQUIRED",
+    );
+    await expect(page.getByRole("table")).toContainText(
+      stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+    );
     await persisted(stable.id, stable.revision, stable.email);
     await persisted(other.id, other.revision, other.email);
     evidenceJson(`candidate-regressions/${randomUUID()}.json`, {
@@ -1329,7 +1345,6 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       ).toISOString(),
     );
     await searchCandidates(page, group);
-    await selectCandidate(page, stable);
     await expect(page.getByRole("table")).toContainText(
       other.email ?? "ACTUAL_EMAIL_REQUIRED",
     );
@@ -1376,13 +1391,20 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       );
       release?.();
       await ended;
-      await focusAuthority(page, stable.id, group);
       await expect(page.getByRole("table")).not.toContainText(
         other.email ?? "ACTUAL_EMAIL_REQUIRED",
       );
+      await selectCandidate(page, stable);
+      await focusAuthority(page, stable.id, group);
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
+      await page
+        .getByRole("button", { name: "Danh sách ứng viên", exact: true })
+        .click();
+      await expect(page.getByRole("table")).not.toContainText(
+        other.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
       await persisted(other.id, other.revision, other.email);
       evidenceJson(`candidate-regressions/${randomUUID()}.json`, {
         kind: "held-list-after-replacement",
@@ -1414,10 +1436,10 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       new Date(Date.now() + fixture.request_timeout_ms).toISOString(),
     );
     await searchCandidates(page, group);
-    await selectCandidate(page, stable);
     await expect(page.getByRole("table")).toContainText(
       other.email ?? "ACTUAL_EMAIL_REQUIRED",
     );
+    await selectCandidate(page, stable);
     let release: (() => void) | undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -1469,18 +1491,12 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       );
       await expect(staleNotice).toBeVisible();
       expect(failures).toBeGreaterThan(0);
-      await expect(page.getByRole("table")).toContainText(
-        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
-      );
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
       const actual = await expired(other);
       release?.();
       await ended;
-      await expect(page.getByRole("table")).toContainText(
-        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
-      );
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
@@ -1490,6 +1506,12 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
+      await page
+        .getByRole("button", { name: "Danh sách ứng viên", exact: true })
+        .click();
+      await expect(page.getByRole("table")).toContainText(
+        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
       await expect(page.getByRole("table")).not.toContainText(
         other.email ?? "ACTUAL_EMAIL_REQUIRED",
       );

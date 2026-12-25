@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Application } from "@cv/api-client/application";
+import {
+  applicationRecord,
+  type Application,
+} from "@cv/api-client/application";
 import {
   AssessmentRepository,
   type AiProposalSource,
 } from "@cv/api-client/assessment";
-import { readStaffAccess, staffAccessMatches } from "@cv/api-client/company";
+import {
+  readStaffAccess,
+  staffAccessMatches,
+  type StaffAccess,
+} from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
+import { checkedCandidate } from "../candidate-adapter";
 import type { Candidate } from "../candidates/client";
 import { CONSENT_EXPIRED_NOTICE } from "../candidates/consent";
 import {
@@ -16,6 +24,7 @@ import {
   type PdfRecord,
   type PdfTarget,
 } from "../documents/client";
+import { usePdfFacts } from "../documents/facts";
 import {
   CvAiSource,
   CvPageTarget,
@@ -36,7 +45,6 @@ import { NextApplicationLine } from "./review/next-application-view";
 import { MISSING_UPLOAD } from "./review/quote-pdf";
 import { ReviewHeader } from "./review/review-header";
 import { TimelineSection, useCvTimeline } from "./review/timeline-section";
-import { useShownFacts } from "./review/use-shown-facts";
 
 /** The uploads staff can open, newest first, or why the list could not be read. */
 type Documents =
@@ -44,17 +52,12 @@ type Documents =
   | { state: "failed"; message: string };
 
 type Loaded = {
-  application: Pick<
-    Application,
-    "id" | "position_id" | "position_title" | "company_name" | "stage_label"
-  >;
-  candidate: Pick<
-    Candidate,
-    "id" | "display_name" | "consent_status" | "consent_expires_at"
-  >;
+  application: Application;
+  candidate: Candidate;
+  access: StaffAccess;
   target: PdfTarget;
   documents: Documents;
-  /** Permissions allow scoring and reviewing facts; combined with `blocked` at render. */
+  /** Permissions allow scoring and reviewing CV items; combined with `blocked` at render. */
   canWriteBase: boolean;
 };
 
@@ -136,12 +139,38 @@ export function ReviewScreen({
   const activeDocumentId = blindOn
     ? (blindDocumentId ?? newest?.id ?? null)
     : (pdfRecord?.id ?? null);
-  const shownFacts = useShownFacts(
+  const shownRecord = activeDocumentId
+    ? records?.find((item) => item.id === activeDocumentId)
+    : undefined;
+  const viewingNewest =
+    !newest || !activeDocumentId || activeDocumentId === newest.id;
+  const shownVersion = shownRecord?.version_number ?? null;
+  const factsChanged = useCallback(() => {
+    setFactsVersion((version) => version + 1);
+  }, []);
+  const factsState = usePdfFacts({
     session,
-    currentLoaded?.target ?? null,
-    activeDocumentId,
-    factsVersion,
-  );
+    target: currentLoaded?.target ?? null,
+    documentId: activeDocumentId,
+    onChanged: factsChanged,
+  });
+  const showNewestCv = useCallback(() => {
+    if (!newest) return;
+    setPaneNotice(null);
+    setReturnTo(null);
+    setBlindDocumentId(null);
+    setShown({ id: newest.id, page: 1, quote: null, seq: 0 });
+  }, [newest]);
+  const handleMoved = useCallback((updated: Application) => {
+    setLoaded((previous) =>
+      previous && previous.application.id === updated.id
+        ? { ...previous, application: updated }
+        : previous,
+    );
+  }, []);
+  const handleAccessLost = useCallback(() => {
+    setAttempt((count) => count + 1);
+  }, []);
   // Where a citation was clicked while the CV is stacked above the work.
   const [returnTo, setReturnTo] = useState<HTMLElement | null>(null);
   const pane = useRef<HTMLElement>(null);
@@ -184,7 +213,7 @@ export function ReviewScreen({
           });
           return;
         }
-        const application = applicationResult.data;
+        const application = applicationRecord(applicationResult.data);
         candidateId = application.candidate_id;
         const candidateResult = await client.GET(
           "/staff/v1/candidates/{candidate_id}",
@@ -274,7 +303,8 @@ export function ReviewScreen({
         const first = fromSource ?? records[0];
         setLoaded({
           application,
-          candidate,
+          candidate: checkedCandidate(candidate),
+          access,
           target,
           documents,
           canWriteBase,
@@ -347,9 +377,6 @@ export function ReviewScreen({
   );
   const reportSource = useCallback((next: AiProposalSource) => {
     setSource((previous) => (sameSource(previous, next) ? previous : next));
-  }, []);
-  const factsChanged = useCallback(() => {
-    setFactsVersion((version) => version + 1);
   }, []);
 
   const loadedAppId = currentLoaded?.application.id ?? null;
@@ -561,11 +588,26 @@ export function ReviewScreen({
             canWrite={canWrite}
             headingLevel={2}
             refreshKey={factsVersion}
-            shownFacts={shownFacts}
+            factsState={factsState}
+            factsVersionNumber={shownVersion}
+            viewingNewestCv={viewingNewest}
+            onShowNewestCv={newest ? showNewestCv : undefined}
             facts={
               activeDocumentId !== null
                 ? (level) => (
-                    <>
+                    <div className="grid min-w-0 grid-cols-1 gap-4 [&>section]:mt-0">
+                      <FactsTab
+                        facts={factsState}
+                        canWrite={canWrite}
+                        headingLevel={level}
+                        goTo={(page, quote) => {
+                          showPage({
+                            documentId: activeDocumentId,
+                            page,
+                            quote,
+                          });
+                        }}
+                      />
                       <TimelineSection
                         state={timeline.state}
                         retry={timeline.retry}
@@ -575,23 +617,7 @@ export function ReviewScreen({
                           showPage({ documentId, page, quote });
                         }}
                       />
-                      <FactsTab
-                        key={activeDocumentId}
-                        session={session}
-                        target={target}
-                        documentId={activeDocumentId}
-                        canWrite={canWrite}
-                        headingLevel={level}
-                        onChanged={factsChanged}
-                        goTo={(page, quote) => {
-                          showPage({
-                            documentId: activeDocumentId,
-                            page,
-                            quote,
-                          });
-                        }}
-                      />
-                    </>
+                    </div>
                   )
                 : undefined
             }
@@ -652,6 +678,8 @@ export function ReviewScreen({
               onOpenIntegrity={() => {
                 setOpenIntegrity((count) => count + 1);
               }}
+              onMoved={handleMoved}
+              onAccessLost={handleAccessLost}
             />
             {body()}
           </div>

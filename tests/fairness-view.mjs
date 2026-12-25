@@ -163,8 +163,9 @@ test("a history line sums up the record", () => {
 });
 
 test("the wording stays neutral and says it is not a score", () => {
+  assert.match(FAIRNESS_INTRO, /không ảnh hưởng điểm/iu);
   const texts = [
-    FAIRNESS_INTRO,
+    FAIRNESS_INTRO.replace(/không ảnh hưởng điểm/iu, ""),
     inputVerdict(
       check({
         same_input: false,
@@ -392,6 +393,102 @@ test("FairnessCheckButton keeps the input comparison alongside the failure reaso
     assert.ok(alert.text().includes(failureMessage));
   } finally {
     harnessFairness.forgetCheck(authority, appId);
+    view.unmount();
+  }
+});
+
+test("N3: FairnessCheckButton starts with one Kiểm tra button, reveals AI test only after comparison, and uses plain Vietnamese labels", async () => {
+  const appId = "app-n3-fairness";
+  const posts = [];
+  let nextReply = check({
+    application_id: appId,
+    same_input: false,
+    differences: [
+      {
+        page: 1,
+        original: "Quê quán: Hà Nội",
+        twin: "Quê quán: Đà Nẵng",
+      },
+    ],
+  });
+  const base = fairnessSession("unused", nextReply);
+  const session = {
+    ...base,
+    client: () => ({
+      GET: base.client().GET,
+      POST: async (apiPath, options) => {
+        if (apiPath === CHECK_LIST_PATH) {
+          posts.push(options?.body);
+          return {
+            response: { ok: true, status: 200 },
+            data: nextReply,
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    }),
+  };
+
+  const view = mount(FairnessCheckButton, {
+    session,
+    applicationId: appId,
+    canWrite: true,
+  });
+  const aiButton = () =>
+    view.find(
+      (n) =>
+        n.type === "button" &&
+        n.text().includes("Cho AI chấm thử cả hai bản (mất vài phút)"),
+    );
+  const checkButton = () =>
+    view.find((n) => n.type === "button" && n.text().trim() === "Kiểm tra");
+  try {
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Kiểm tra công bằng"),
+      )
+      .props.onClick();
+    await view.flush();
+
+    // Initially only one primary action button ("Kiểm tra"); AI run button is hidden.
+    assert.ok(checkButton());
+    assert.equal(aiButton(), null);
+
+    // Click "Kiểm tra" -> POST { run_ai: false } -> shows comparison table & reveals AI button.
+    checkButton().props.onClick();
+    await view.waitFor(() => aiButton() !== null);
+    assert.deepEqual(posts, [{ run_ai: false }]);
+    assert.ok(view.text().includes("Bản đã đổi thông tin cá nhân"));
+    assert.equal(view.text().includes("Bản sinh đôi"), false);
+
+    // Click AI button -> POST { run_ai: true } -> renders AI comparison table with updated header.
+    nextReply = check({
+      application_id: appId,
+      same_input: true,
+      differences: [],
+      levels: [level("python", 4, 3)],
+    });
+    aiButton().props.onClick();
+    await view.waitFor(() =>
+      view.text().includes("Mức AI đề xuất cho từng tiêu chí"),
+    );
+    assert.deepEqual(posts, [{ run_ai: false }, { run_ai: true }]);
+    assert.ok(view.text().includes("Bản đã đổi thông tin cá nhân"));
+    assert.equal(view.text().includes("Bản sinh đôi"), false);
+
+    // Unavailable CV notice points staff to "tab Thông tin trong CV" and hides AI button.
+    nextReply = check({
+      application_id: appId,
+      state: "unavailable",
+      document_id: null,
+      version_number: null,
+      rubric_version: null,
+      swaps: [],
+    });
+    checkButton().props.onClick();
+    await view.waitFor(() => view.text().includes("tab Thông tin trong CV"));
+    assert.equal(aiButton(), null);
+  } finally {
     view.unmount();
   }
 });

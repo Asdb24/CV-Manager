@@ -3,14 +3,12 @@ import type {
   Application,
   ApplicationHistory,
 } from "@cv/api-client/application";
-import type { MemorySessionState } from "@cv/api-client/session";
 import { IconArrowRight } from "@tabler/icons-react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { FoldButton } from "../fold-button";
 import { formatTimestamp } from "../format";
 import { stageChoices, stageLabels } from "./commands";
-import { AssessmentPanel } from "./review/assessment-panel";
 import { reviewHash } from "./review-route";
 
 /** Selectable list of one candidate's applications, inside the candidate profile. */
@@ -18,10 +16,16 @@ export function ApplicationsTable({
   items,
   selected,
   onSelect,
+  onMove,
+  canWrite,
+  role,
 }: {
   items: readonly Application[];
   selected: string | null;
   onSelect: (id: string) => void;
+  onMove: (application: Application) => void;
+  canWrite: boolean;
+  role?: string | undefined;
 }) {
   return (
     <div
@@ -76,26 +80,41 @@ export function ApplicationsTable({
               </td>
               <td className="w-[1%] border-b border-border px-3.5 py-3 text-end align-middle whitespace-nowrap">
                 <div className="flex flex-col items-stretch gap-1 [&>[data-slot=cv-button]]:justify-center [&>[data-slot=cv-button]]:whitespace-nowrap [&>[data-slot=cv-button]]:[overflow-wrap:normal]">
+                  <Button variant="default" size="sm" asChild>
+                    <a
+                      href={`#${reviewHash(item.id)}`}
+                      aria-label={`Chấm điểm — ${item.position_title}`}
+                    >
+                      Chấm điểm
+                      <IconArrowRight className="size-4" aria-hidden="true" />
+                    </a>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    aria-label={"Xem ứng tuyển " + item.position_title}
+                    disabled={
+                      !canWrite ||
+                      !stageChoices(item.stage, role ?? "recruiter").length
+                    }
+                    aria-label={`Chuyển giai đoạn — ${item.position_title}`}
+                    onClick={() => {
+                      onMove(item);
+                    }}
+                  >
+                    Chuyển giai đoạn
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Chi tiết và lịch sử — ${item.position_title}`}
                     aria-pressed={item.id === selected}
                     onClick={() => {
                       onSelect(item.id);
                     }}
                   >
-                    Xem ứng tuyển
-                  </Button>
-                  <Button variant="link" size="sm" asChild>
-                    <a
-                      href={`#${reviewHash(item.id)}`}
-                      aria-label={`Chấm điểm ${item.position_title}`}
-                    >
-                      Chấm điểm
-                      <IconArrowRight className="size-4" aria-hidden="true" />
-                    </a>
+                    Chi tiết và lịch sử
                   </Button>
                 </div>
               </td>
@@ -107,9 +126,8 @@ export function ApplicationsTable({
   );
 }
 
-/** Selected application details, inline assessment panel, and stage history. */
+/** Selected application details and stage history. */
 export function ApplicationDetailSection({
-  session,
   detail,
   history,
   role,
@@ -121,7 +139,6 @@ export function ApplicationDetailSection({
   onMove,
   onMoreHistory,
 }: {
-  session: MemorySessionState;
   detail: Application;
   history: ApplicationHistory | null;
   role: string;
@@ -222,16 +239,6 @@ export function ApplicationDetailSection({
           kèm lý do.
         </p>
       )}
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        Nhân viên quyết định giai đoạn. Kết quả đánh giá không tự chuyển giai
-        đoạn tuyển dụng.
-      </p>
-      <AssessmentPanel
-        key={detail.id}
-        session={session}
-        applicationId={detail.id}
-        canWrite={canWrite}
-      />
       <h4 className="mt-4 mb-2 text-base font-semibold leading-[1.4] text-foreground">
         Lịch sử giai đoạn
       </h4>

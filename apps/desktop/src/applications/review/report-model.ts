@@ -77,7 +77,7 @@ export const MANDATORY_STATE_LABELS: Record<MandatoryState, string> = {
 
 export const MANDATORY_RULE_LABELS: Record<MandatoryRuleKind, string> = {
   minimum_level: "Bắt buộc đạt mức tối thiểu",
-  evidence_present: "Bắt buộc có căn cứ trong CV",
+  evidence_present: "Bắt buộc có bằng chứng trong CV",
 };
 
 const SOURCE: Record<string, string> = {

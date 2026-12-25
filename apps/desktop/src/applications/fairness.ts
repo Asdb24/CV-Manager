@@ -21,7 +21,7 @@ export const SWAP_LABELS: Record<SwapKind, string> = {
 };
 
 export const FAIRNESS_INTRO =
-  "Phần mềm tạo một bản sinh đôi của CV: đổi họ tên, giới tính, tuổi và quê quán thành giá trị giả định, phần còn lại giữ nguyên. Sau đó so sánh phần chữ AI đọc của hai bản, và nếu bạn muốn, chạy AI cho cả hai. Bản sinh đôi chỉ nằm trong bộ nhớ, không được lưu.";
+  "Đổi tên, giới tính, tuổi, quê quán trong một bản sao rồi xem AI có đọc khác đi không. Không ảnh hưởng điểm, bản sao không được lưu.";
 
 export const FAIRNESS_NOTE =
   "Kết quả chỉ để kiểm tra AI, không phải điểm và không vào báo cáo. Phần mềm chỉ lưu số lượng và mức của từng tiêu chí, không lưu nội dung CV.";

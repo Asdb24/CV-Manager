@@ -25,7 +25,7 @@ const points = new Intl.NumberFormat("vi-VN", {
 const percent = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 function totalText(record: AssessmentRecord): string {
-  return totalLabel(record.total) ?? "Chưa đủ dữ kiện để tính tổng";
+  return totalLabel(record.total) ?? "Chưa đủ thông tin để tính tổng";
 }
 
 function actor(record: AssessmentRecord): string {

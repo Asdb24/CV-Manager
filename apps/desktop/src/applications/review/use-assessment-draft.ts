@@ -14,9 +14,10 @@ import {
   draftChanged,
   draftFrom,
   EMPTY_ENTRY,
+  isAttested,
   keepDraft,
   ratingsFor,
-  withEvidence,
+  withAllEvidence,
   withFacts,
   type Draft,
 } from "./draft";
@@ -67,6 +68,7 @@ export function useAssessmentDraft(
     Record<string, string>
   >({});
   const [overrideError, setOverrideError] = useState<string | null>(null);
+  const [overrideFocusSeq, setOverrideFocusSeq] = useState(0);
   const [hints, setHints] = useState<Record<string, string>>({});
   // Reused after a lost response so a retry cannot create a second revision.
   const pendingKey = useRef(new RetryKey());
@@ -113,6 +115,7 @@ export function useAssessmentDraft(
       setAppliedCriteria(new Set());
       setOverrideReasons({});
       setOverrideError(null);
+      setOverrideFocusSeq(0);
       setHints({});
     }
     void load(controller.signal);
@@ -166,8 +169,11 @@ export function useAssessmentDraft(
     change(key, (entry) => withFacts(context, entry, facts));
   }
 
-  function setEvidence(key: string, evidence: boolean) {
-    change(key, (entry) => withEvidence(entry, evidence));
+  function setAllEvidence(evidence: boolean) {
+    if (!context) return;
+    setHints({});
+    setOverrideError(null);
+    setDraft((prev) => withAllEvidence(context, prev, evidence));
   }
 
   function setOverrideReason(key: string, text: string) {
@@ -193,6 +199,7 @@ export function useAssessmentDraft(
       draft,
       switching ? {} : hints,
       items,
+      proposal.source.document_id,
     );
     setDraft(applied.draft);
     setHints(applied.hints);
@@ -203,6 +210,7 @@ export function useAssessmentDraft(
     setAppliedCriteria(new Set());
     setOverrideReasons({});
     setOverrideError(null);
+    setOverrideFocusSeq(0);
     setHints({});
   }
 
@@ -262,6 +270,7 @@ export function useAssessmentDraft(
         setOverrideError(
           "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
         );
+        setOverrideFocusSeq((value) => value + 1);
       } else if (failure?.code === "ASSESSMENT_PROPOSAL_INVALID") {
         // Saving again with the same proposal would fail the same way: unbind it
         // and keep the staff's levels so they can save without it.
@@ -283,6 +292,8 @@ export function useAssessmentDraft(
       }
     }
   }
+
+  const attested = isAttested(draft);
 
   const dirty =
     context !== null &&
@@ -307,6 +318,7 @@ export function useAssessmentDraft(
     repository,
     context,
     draft,
+    attested,
     reason,
     setReason,
     message,
@@ -316,6 +328,7 @@ export function useAssessmentDraft(
     appliedCriteria,
     overrideReasons,
     overrideError,
+    overrideFocusSeq,
     hints,
     dirty,
     retry: () => {
@@ -324,7 +337,7 @@ export function useAssessmentDraft(
     },
     setLevel,
     setFacts,
-    setEvidence,
+    setAllEvidence,
     setOverrideReason,
     applyItems,
     clearApplied,

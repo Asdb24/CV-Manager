@@ -51,6 +51,9 @@ const { FactChips } = loadTsxModule(
 const { ApplicationsWorkspace } = loadTsxModule(
   "apps/desktop/src/applications/workspace.tsx",
 );
+const { StageControl } = loadTsxModule(
+  "apps/desktop/src/applications/review/stage-control.tsx",
+);
 const { applicationCommands } = loadTsxModule(
   "apps/desktop/src/applications/commands.ts",
 );
@@ -599,7 +602,7 @@ test("the fact search under blind scoring sees only the redacted text, in any Un
     // Typing the real name must NOT match any fact in blind mode.
     searchInput.props.onChange({ target: { value: "Nguyễn Minh Anh" } });
     await view.flush();
-    assert.ok(view.text().includes("Không có dữ kiện khớp bộ lọc."));
+    assert.ok(view.text().includes("Không có thông tin khớp bộ lọc."));
 
     // Searching the visible redacted marker finds the fact.
     searchInput.props.onChange({ target: { value: "[đã ẩn]" } });
@@ -711,7 +714,7 @@ test("the applications screen is usable again when the record changes during a r
       const view = mount(ApplicationsWorkspace, baseProps);
       try {
         await view.waitFor(() =>
-          view.text().includes("Chưa có hồ sơ ứng tuyển"),
+          view.text().includes("Ứng viên chưa được đưa vào vị trí nào"),
         );
         const retryBtn = view.find(
           (n) => n.type === "button" && n.text() === "Kiểm tra lại",
@@ -732,7 +735,8 @@ test("the applications screen is usable again when the record changes during a r
         await view.waitFor(() => {
           const btn = view.find(
             (n) =>
-              n.type === "button" && n.text().includes("Tạo hồ sơ ứng tuyển"),
+              n.type === "button" &&
+              n.text().includes("Đưa vào vị trí tuyển dụng"),
           );
           return btn !== null && !btn.props.disabled;
         });
@@ -912,7 +916,7 @@ test("a fact review is resent under its key only when it is unchanged", async ()
             view.find(
               (n) =>
                 n.type === "button" &&
-                n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+                n.props["aria-label"] === "Đúng: Kỹ năng Python",
             ) !== null,
         );
 
@@ -920,13 +924,13 @@ test("a fact review is resent under its key only when it is unchanged", async ()
           view.find(
             (n) =>
               n.type === "button" &&
-              n.props["aria-label"] === "Xác nhận: Kỹ năng Python",
+              n.props["aria-label"] === "Đúng: Kỹ năng Python",
           );
         const rejectBtn = () =>
           view.find(
             (n) =>
               n.type === "button" &&
-              n.props["aria-label"] === "Loại: Kỹ năng Python",
+              n.props["aria-label"] === "Bỏ: Kỹ năng Python",
           );
 
         confirmBtn().props.onClick();
@@ -1038,7 +1042,7 @@ test("an assessment is resent under its key only when it is unchanged", async ()
       const view = mount(Probe, {});
       try {
         await view.waitFor(() => latest?.context !== null);
-        latest.setEvidence("python", true);
+        latest.setAllEvidence(true);
         latest.setLevel("python", 3);
         await view.flush();
 
@@ -2024,4 +2028,182 @@ test("a consent renewal keeps its Idempotency-Key and body when retried after 50
     view.unmount();
     session.clear();
   }
+});
+
+test("D5: an uncertain stage move started in StageControl resumes in ApplicationsWorkspace with the same Idempotency-Key", async () => {
+  const stagePosts = [];
+  let appRecord = {
+    id: "app-d5",
+    candidate_id: "cand-d5",
+    company_id: "comp-1",
+    company_name: "Công ty A",
+    position_id: "pos-1",
+    position_title: "Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 1,
+    jd_version: 1,
+    rubric_version: 1,
+    score: null,
+    archived_at: null,
+    created_at: "2026-12-20T09:00:00Z",
+    updated_at: "2026-12-20T09:00:00Z",
+  };
+
+  await withHttpServer(
+    async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (
+        req.method === "GET" &&
+        req.url.startsWith("/staff/v1/applications")
+      ) {
+        res.end(
+          JSON.stringify({
+            items: [appRecord],
+            next_after: null,
+            constraints: {
+              page_size: 25,
+              max_page_size: 100,
+              reason_characters: 500,
+            },
+          }),
+        );
+        return;
+      }
+      if (
+        req.method === "POST" &&
+        req.url === "/staff/v1/applications/app-d5/stage"
+      ) {
+        const body = await readJson(req);
+        stagePosts.push({ key: req.headers["idempotency-key"], body });
+        if (stagePosts.length === 1) {
+          res.statusCode = 503;
+          res.end(
+            JSON.stringify({
+              code: "DATABASE_UNAVAILABLE",
+              message: "Chưa biết đã chuyển giai đoạn chưa.",
+            }),
+          );
+          return;
+        }
+        appRecord = {
+          ...appRecord,
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 2,
+        };
+        res.end(JSON.stringify({ application: appRecord }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end("{}");
+    },
+    async (origin) => {
+      const { session, identity } = makeSession(origin);
+      const candidate = {
+        id: "cand-d5",
+        display_name: "Nguyễn Văn D5",
+        consent_status: "active",
+        archived_at: null,
+        scope_id: "scope-d5",
+        privacy_epoch: "epoch-d5",
+        revision: 1,
+      };
+      const access = {
+        identity,
+        permissions: [
+          "candidate.read",
+          "candidate.write",
+          "company.read",
+          "position.read",
+        ],
+      };
+
+      const stageView = mount(StageControl, {
+        session,
+        application: appRecord,
+        candidate,
+        access,
+        blocked: false,
+        onMoved() {},
+      });
+      let wsView = null;
+      try {
+        const openBtn = stageView.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đã nhận · Chuyển giai đoạn"),
+        );
+        assert.ok(openBtn);
+        openBtn.props.onClick();
+        await stageView.waitFor(
+          () => stageView.find((n) => n.props.role === "dialog") !== null,
+        );
+
+        const evalRadio = stageView.find(
+          (n) =>
+            n.props.role === "radio" && n.text().trim() === "Đang đánh giá",
+        );
+        assert.ok(evalRadio);
+        evalRadio.props.onClick();
+        await stageView.flush();
+
+        const form = stageView.find((n) => n.type === "form");
+        assert.ok(form);
+        form.props.onSubmit({ preventDefault() {} });
+        await stageView.waitFor(
+          () =>
+            stagePosts.length === 1 &&
+            stageView.text().includes("Kết quả lần gửi trước chưa rõ"),
+        );
+        const firstKey = stagePosts[0].key;
+        assert.ok(firstKey);
+        assert.deepEqual(stagePosts[0].body, {
+          expected_revision: 1,
+          target_stage: "evaluating",
+          reason: null,
+        });
+
+        // Leave review screen and open the candidate profile's ApplicationsWorkspace.
+        stageView.unmount();
+        wsView = mount(ApplicationsWorkspace, {
+          session,
+          candidate,
+          access,
+          blocked: false,
+          onOpenCandidate() {},
+        });
+        await wsView.waitFor(
+          () =>
+            wsView.find(
+              (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+            ) !== null,
+        );
+
+        wsView
+          .find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          )
+          .props.onClick();
+        await wsView.waitFor(
+          () =>
+            stagePosts.length === 2 &&
+            wsView.text().includes("Đã chuyển sang giai đoạn Đang đánh giá."),
+        );
+        assert.equal(stagePosts[1].key, firstKey);
+        assert.deepEqual(stagePosts[1].body, stagePosts[0].body);
+        assert.equal(
+          wsView.find(
+            (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+          ),
+          null,
+        );
+      } finally {
+        applicationCommands.purge(session);
+        stageView.unmount();
+        wsView?.unmount();
+        session.clear();
+      }
+    },
+  );
 });

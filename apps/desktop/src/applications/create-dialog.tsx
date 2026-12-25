@@ -189,10 +189,9 @@ export function CreateApplicationDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>Tạo hồ sơ ứng tuyển</DialogTitle>
+          <DialogTitle>Đưa ứng viên vào vị trí</DialogTitle>
           <DialogDescription>
-            Chọn vị trí cho ứng viên đang xem. Máy chủ sẽ gắn bản mô tả công
-            việc và bộ tiêu chí đã duyệt hiện hành khi lưu.
+            Chọn vị trí ứng viên muốn ứng tuyển.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -364,10 +363,10 @@ export function CreateApplicationDialog({
             </Button>
             <Button type="submit" disabled={pending || (!locked && !canSubmit)}>
               {pending
-                ? "Đang tạo hồ sơ…"
+                ? "Đang lưu…"
                 : locked
                   ? "Thử lại thao tác"
-                  : "Tạo hồ sơ"}
+                  : "Đưa vào vị trí"}
             </Button>
           </DialogFooter>
         </form>

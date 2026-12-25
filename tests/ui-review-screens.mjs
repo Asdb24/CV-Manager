@@ -379,7 +379,7 @@ test("migrated Batch 3 screen roots carry data-cv-screen and accessible loading/
     }),
   );
   assert.ok(workspaceReadyHtml.includes("data-cv-screen="));
-  assert.ok(workspaceReadyHtml.includes("Tạo hồ sơ ứng tuyển"));
+  assert.ok(workspaceReadyHtml.includes("Đưa vào vị trí tuyển dụng"));
 });
 
 test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono to Vietnamese labels", () => {
@@ -437,6 +437,8 @@ test("ScoreBar and HistoryTab never count Unknown as 0 and never apply font-mono
       headingLevel: 3,
     }),
   );
+  assert.ok(historyHtml.includes("Chưa đủ thông tin để tính tổng"));
+  assert.equal(historyHtml.includes("Chưa đủ dữ kiện để tính tổng"), false);
   assert.ok(historyHtml.includes("Chưa rõ, không tính là 0"));
   assert.ok(historyHtml.includes("score-unknown-hatch"));
   assert.equal(
@@ -506,14 +508,11 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
     stale: false,
     run: async () => {},
     quotes: {
-      inline: true,
-      opening: false,
-      notice: null,
       open() {},
-      viewer: null,
-      close() {},
+      notice: null,
     },
   };
+  const aiSession = makeSession();
 
   setBlindScoring(true);
   try {
@@ -522,6 +521,9 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
         BlindNameProvider,
         { value: REAL_NAME },
         React.createElement(AiTab, {
+          session: aiSession,
+          applicationId: APP_1,
+          canWrite: true,
           ai: aiState,
           context: ctx,
           editable: true,
@@ -533,6 +535,9 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
     assert.ok(html.includes('aria-live="polite"'));
     assert.ok(html.includes("Đề xuất của AI chỉ để tham khảo"));
     assert.ok(html.includes("AI đã đề xuất xong lúc"));
+    assert.ok(html.includes("Cho AI đọc lại"));
+    assert.ok(html.includes("Chi tiết kỹ thuật"));
+    assert.ok(html.includes("Kiểm tra công bằng"));
     assert.ok(html.includes("[đã ẩn]"));
     assert.equal(
       html.includes("Nguyễn Minh Anh"),
@@ -543,8 +548,30 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
     setBlindScoring(false);
   }
 
+  const reviewFirstHtml = renderWithUi(
+    React.createElement(AiTab, {
+      session: aiSession,
+      applicationId: APP_1,
+      canWrite: true,
+      ai: { ...aiState, proposal: null, finished: null },
+      context: ctx,
+      editable: true,
+      reviewFirst: true,
+      headingLevel: 3,
+    }),
+  );
+  assert.ok(reviewFirstHtml.includes("Cho AI đọc CV này"));
+  assert.ok(
+    reviewFirstHtml.includes(
+      "Xác nhận thông tin máy đọc từ CV ở tab Chấm điểm trước, rồi bấm “Dùng tất cả đề xuất”.",
+    ),
+  );
+
   const failedHtml = renderWithUi(
     React.createElement(AiTab, {
+      session: aiSession,
+      applicationId: APP_1,
+      canWrite: true,
       ai: {
         ...aiState,
         state: "failed",
@@ -757,12 +784,30 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
         loaded: {
           application: {
             id: APP_1,
-            position_title: "Kỹ sư Backend",
+            candidate_id: "cand-1",
+            company_id: "comp-1",
             company_name: "Công ty Mẫu Phương Đông",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
             stage_label: "Đang đánh giá",
+            revision: 1,
+            score: null,
+            archived_at: null,
           },
-          candidate: { id: "cand-1", display_name: REAL_NAME },
-          canWriteBase: true,
+          candidate: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            revision: 1,
+          },
+          access: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
         },
         runId: null,
         blocked: false,
@@ -779,6 +824,8 @@ test("ReportTable, CompareBar, CompareTable, and ReviewHeader keep blind privacy
       ),
     );
     assert.equal(blindHeaderHtml.includes("Nguyễn Minh Anh"), false);
+    assert.equal(blindHeaderHtml.includes("· Giai đoạn:"), false);
+    assert.equal(blindHeaderHtml.includes("Kiểm tra công bằng"), false);
 
     const ctx1 = sampleContext({
       application_id: APP_1,
@@ -898,6 +945,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review.tsx",
     "apps/desktop/src/applications/review-route.ts",
     "apps/desktop/src/applications/stage-dialog.tsx",
+    "apps/desktop/src/applications/use-application-command.ts",
     "apps/desktop/src/applications/workspace.tsx",
     "apps/desktop/src/applications/workspace-sections.tsx",
     "apps/desktop/src/applications/review/ai-tab.tsx",
@@ -917,6 +965,7 @@ test("Batch 3 source guardrails: data-cv-screen on portals, draft safety, under 
     "apps/desktop/src/applications/review/report-print.tsx",
     "apps/desktop/src/applications/review/review-header.tsx",
     "apps/desktop/src/applications/review/score-bar.tsx",
+    "apps/desktop/src/applications/review/stage-control.tsx",
     "apps/desktop/src/applications/review/timeline-section.tsx",
     "apps/desktop/src/applications/review/use-assessment-draft.ts",
     "apps/desktop/src/compare/page.tsx",
@@ -1097,6 +1146,9 @@ test("FactsTab keeps a fact that names the candidate from being corrected while 
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",
   );
+  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
   const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
     "apps/desktop/src/applications/review/blind-pane.tsx",
   );
@@ -1148,16 +1200,19 @@ test("FactsTab keeps a fact that names the candidate from being corrected while 
   };
 
   function Wrapper() {
+    const facts = useHarnessPdfFacts({
+      session,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-1",
+      onChanged: () => {},
+    });
     return HarnessReact.createElement(
       HarnessBlindNameProvider,
       { value: REAL_NAME },
       HarnessReact.createElement(HarnessFactsTab, {
-        session,
-        target: { candidate_id: "cand-1", revision: 1 },
-        documentId: "doc-1",
+        facts,
         canWrite: true,
         goTo: () => {},
-        onChanged: () => {},
         headingLevel: 3,
       }),
     );
@@ -1831,6 +1886,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
   );
 
   // 1. The header's back link: staying gives the link the focus again, leaving goes.
+  const headerSession = makeSession();
   function DirtyHeader() {
     useHarnessRegisterUnsavedDraft(true);
     const { route } = useHarnessGuardedRoute((hash) => hash);
@@ -1838,16 +1894,34 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
       "div",
       { "data-route": route },
       HarnessReact.createElement(HarnessReviewHeader, {
-        session: makeSession(),
+        session: headerSession,
         loaded: {
           application: {
             id: APP_1,
-            position_title: "Kỹ sư Backend",
+            candidate_id: "cand-1",
+            company_id: "comp-1",
             company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
             stage_label: "Đang đánh giá",
+            revision: 1,
+            score: null,
+            archived_at: null,
           },
-          candidate: { id: "cand-1", display_name: REAL_NAME },
-          canWriteBase: true,
+          candidate: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            revision: 1,
+          },
+          access: {
+            identity: headerSession.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
         },
         runId: null,
         blocked: false,
@@ -1946,9 +2020,15 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
   }
   const chipView = mount(ChipWrapper, {});
   try {
+    assert.ok(
+      chipView.find(
+        (n) => n.type === "button" && n.text().includes("Thêm bằng chứng"),
+      ),
+    );
     const remove1 = chipView.find(
       (n) =>
         n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Bỏ bằng chứng:") &&
         String(n.props["aria-label"] ?? "").includes("Python"),
     );
     assert.ok(remove1);
@@ -1963,6 +2043,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     const remove2 = chipView.find(
       (n) =>
         n.type === "button" &&
+        String(n.props["aria-label"] ?? "").startsWith("Bỏ bằng chứng:") &&
         String(n.props["aria-label"] ?? "").includes("SQL"),
     );
     assert.ok(remove2);
@@ -1971,7 +2052,7 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     assert.ok(
       globalThis.document.activeElement
         ?.text()
-        .includes("Chọn dữ kiện làm căn cứ"),
+        .includes("Chọn bằng chứng trong CV"),
     );
   } finally {
     chipView.unmount();
@@ -2055,6 +2136,10 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     session: panelSession,
     applicationId: APP_1,
     canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
     integrity: () =>
       HarnessReact.createElement("p", null, "Nội dung kiểm tra CV"),
     openIntegrity: 1,
@@ -2072,6 +2157,10 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
       session: panelSession,
       applicationId: APP_1,
       canWrite: true,
+      headingLevel: 2,
+      refreshKey: 0,
+      facts: undefined,
+      factsState: null,
       integrity: undefined,
       openIntegrity: 1,
     });
@@ -2084,208 +2173,6 @@ test("Keyboard focus returns cleanly on ReviewHeader dialog cancel, FactChips re
     panelView.unmount();
     globalThis.requestAnimationFrame = prevRaf;
     globalThis.cancelAnimationFrame = prevCancelRaf;
-  }
-});
-
-test("ApplicationsWorkspace prompts through UnsavedDraftProvider when switching inline application while dirty, and switching AssessmentPanel tabs never prompts", async () => {
-  const { ApplicationsWorkspace: HarnessApplicationsWorkspace } = loadTsxModule(
-    "apps/desktop/src/applications/workspace.tsx",
-  );
-  const { UnsavedDraftProvider: HarnessUnsavedDraftProvider } = loadTsxModule(
-    "apps/desktop/src/unsaved-guard.tsx",
-  );
-
-  const app1 = {
-    id: APP_1,
-    candidate_id: "cand-1",
-    company_id: "comp-1",
-    company_name: "Công ty Mẫu",
-    position_id: POS_1,
-    position_title: "Kỹ sư Backend",
-    stage: "evaluating",
-    stage_label: "Đang đánh giá",
-    revision: 1,
-    jd_version: 1,
-    rubric_version: 2,
-    score: null,
-  };
-  const app2 = {
-    ...app1,
-    id: APP_2,
-    position_id: "22222222-2222-4222-8222-222222222202",
-    position_title: "Kỹ sư Frontend",
-  };
-  const session = makeMockSession({
-    GET: async (apiPath, options) => {
-      if (apiPath === "/staff/v1/applications") {
-        return {
-          response: { ok: true, status: 200 },
-          data: {
-            items: [app1, app2],
-            next_after: null,
-            constraints: { reason_characters: 500 },
-          },
-        };
-      }
-      if (apiPath === "/staff/v1/applications/{application_id}") {
-        const id = options.params.path.application_id;
-        return {
-          response: { ok: true, status: 200 },
-          data: id === APP_1 ? app1 : app2,
-        };
-      }
-      if (apiPath === "/staff/v1/applications/{application_id}/history") {
-        return {
-          response: { ok: true, status: 200 },
-          data: { items: [], next_after_revision: null },
-        };
-      }
-      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
-        const id = options.params.path.application_id;
-        return {
-          response: { ok: true, status: 200 },
-          data: sampleContext({
-            application_id: id,
-            current_revision: 0,
-            history: [],
-            facts: [],
-            reviewable_facts: 0,
-          }),
-        };
-      }
-      if (
-        apiPath ===
-        "/staff/v1/applications/{application_id}/ai-assessments/latest"
-      ) {
-        return {
-          response: { ok: true, status: 200 },
-          data: { job: null, proposal: null, busy: null },
-        };
-      }
-      return { response: { ok: false, status: 404 }, error: {} };
-    },
-  });
-  const candidate = {
-    id: "cand-1",
-    display_name: REAL_NAME,
-    consent_status: "active",
-    archived_at: null,
-    scope_id: "scope-1",
-    privacy_epoch: "epoch-1",
-    revision: 1,
-  };
-  const access = {
-    identity: session.identity(),
-    permissions: ["candidate.read", "candidate.write"],
-    constraints: { reason_characters: 500 },
-  };
-
-  function Wrapper() {
-    return HarnessReact.createElement(
-      HarnessUnsavedDraftProvider,
-      null,
-      HarnessReact.createElement(HarnessApplicationsWorkspace, {
-        session,
-        candidate,
-        access,
-        blocked: false,
-        onOpenCandidate: () => {},
-      }),
-    );
-  }
-
-  const view = mount(Wrapper, {});
-  try {
-    await view.waitFor(() =>
-      view.find(
-        (n) =>
-          n.type === "button" &&
-          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
-      ),
-    );
-    const selectApp1 = view.find(
-      (n) =>
-        n.type === "button" &&
-        n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
-    );
-    selectApp1.props.onClick();
-    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
-
-    // Make the inline assessment draft dirty.
-    view.find((n) => n.props.role === "checkbox").props.onClick();
-    await view.waitFor(() => view.text().includes("Bản đang sửa"));
-
-    // Switching tabs inside AssessmentPanel while dirty must NOT prompt.
-    const historyTab = view.find(
-      (n) => n.props.role === "tab" && n.text().includes("Lịch sử"),
-    );
-    assert.ok(historyTab);
-    historyTab.props.onClick();
-    await view.flush();
-    assert.equal(
-      view.find((n) => n.props.role === "dialog"),
-      null,
-    );
-    const scoreTab = view.find(
-      (n) => n.props.role === "tab" && n.text().includes("Chấm điểm"),
-    );
-    scoreTab.props.onClick();
-    await view.flush();
-    assert.equal(
-      view.find((n) => n.props.role === "dialog"),
-      null,
-    );
-
-    // Switching to application 2 opens the shared confirmation dialog.
-    const selectApp2 = () =>
-      view.find(
-        (n) =>
-          n.type === "button" &&
-          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Frontend",
-      );
-    selectApp2().props.onClick();
-    await view.flush();
-    const dialog = view.find((n) => n.props.role === "dialog");
-    assert.ok(dialog);
-    assert.ok(dialog.text().includes("Bản nháp đánh giá chưa lưu"));
-
-    // Staying keeps application 1 and its unsaved draft.
-    view
-      .find(
-        (n) => n.type === "button" && n.text().includes("Ở lại tiếp tục chấm"),
-      )
-      .props.onClick();
-    await view.flush();
-    assert.equal(
-      view.find((n) => n.props.role === "dialog"),
-      null,
-    );
-    assert.equal(
-      view.find(
-        (n) =>
-          n.type === "button" &&
-          n.props["aria-label"] === "Xem ứng tuyển Kỹ sư Backend",
-      )?.props["aria-pressed"],
-      true,
-    );
-    assert.ok(view.text().includes("Bản đang sửa"));
-
-    // Confirming switches to application 2.
-    selectApp2().props.onClick();
-    await view.flush();
-    view
-      .find((n) => n.type === "button" && n.text().includes("Rời màn hình"))
-      .props.onClick();
-    await view.waitFor(() =>
-      view.find((n) => n.type === "h4" && n.text() === "Kỹ sư Frontend"),
-    );
-    assert.equal(
-      view.find((n) => n.props.role === "dialog"),
-      null,
-    );
-    assert.equal(selectApp2()?.props["aria-pressed"], true);
-  } finally {
-    view.unmount();
   }
 });
 
@@ -2422,6 +2309,11 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
     session,
     applicationId: APP_1,
     canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
   });
   try {
     await view.waitFor(() =>
@@ -2429,7 +2321,7 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
         (n) => n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
       ),
     );
-    // Apply AI proposal, then diverge on python so override reason box appears.
+    // Apply AI proposal, then diverge so the optional override link appears.
     view
       .find(
         (n) => n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
@@ -2438,14 +2330,33 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
     await view.flush();
     assert.ok(
       view.find(
-        (n) => n.type === "button" && n.text().includes("Bỏ gắn đề xuất AI"),
+        (n) => n.type === "button" && n.text().includes("Lưu không kèm AI"),
       ),
     );
 
-    // Unchecking python's attestation sets its level to null (!== AI's 5), exposing override textarea.
+    // Unchecking the single whole-CV attestation sets levels to null (!== AI's levels),
+    // exposing the optional override link (textarea opens only after clicking it).
     const checkboxes = view.findAll((n) => n.props.role === "checkbox");
     assert.ok(checkboxes.length >= 1);
     checkboxes[0].props.onClick();
+    await view.waitFor(() =>
+      view.find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes("Ghi lý do khác AI (không bắt buộc)"),
+      ),
+    );
+    assert.equal(
+      view.find((n) => n.type === "textarea"),
+      null,
+    );
+    view
+      .find(
+        (n) =>
+          n.type === "button" &&
+          n.text().includes("Ghi lý do khác AI (không bắt buộc)"),
+      )
+      .props.onClick();
     await view.waitFor(() => view.find((n) => n.type === "textarea"));
     view
       .find((n) => n.type === "textarea")
@@ -2469,7 +2380,7 @@ test("AssessmentPanel clears applied AI proposal, override reasons, revision rea
 
     assert.equal(
       view.find(
-        (n) => n.type === "button" && n.text().includes("Bỏ gắn đề xuất AI"),
+        (n) => n.type === "button" && n.text().includes("Lưu không kèm AI"),
       ),
       null,
       "409 conflict must unbind applied AI proposal",
@@ -2552,6 +2463,11 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     session: sessionAfterSaveFail,
     applicationId: APP_1,
     canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
   });
   try {
     await view1.waitFor(() =>
@@ -2630,6 +2546,11 @@ test("AssessmentPanel tells both save/conflict outcome and reload failure when r
     session: sessionAfterConflictFail,
     applicationId: APP_1,
     canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
   });
   try {
     // Modify a criterion so the revision reason field and save button open.
@@ -2704,6 +2625,7 @@ test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, 
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -2895,7 +2817,9 @@ test("ReviewScreen in blind mode syncs FactsTab, TimelineSection, IntegrityTab, 
         view.text().includes("Thời gian đi làm theo các mốc trong CV") &&
         view.text().includes("Rust Rust Rust") &&
         view.find(
-          (n) => n.props.role === "tab" && n.text().includes("Dữ kiện (1)"),
+          (n) =>
+            n.props.role === "tab" &&
+            n.text().includes("Thông tin trong CV (1)"),
         ) !== null,
     );
     assert.ok(factsRequestedFor.includes("doc-2"));
@@ -3430,54 +3354,6 @@ test("ReportsPage clears stale CSV status on filter change and aborts pending CS
 });
 
 test("StageDialog normalizes single-paragraph reason, counts normalized characters, and sends null for optional blank text", async () => {
-  const selectMod = loadTsxModule("packages/ui/src/components/ui/select.tsx");
-  const origSelect = selectMod.Select;
-  const origSelectTrigger = selectMod.SelectTrigger;
-  const origSelectItem = selectMod.SelectItem;
-  const SelectCtx = HarnessReact.createContext({
-    value: "",
-    disabled: false,
-    onValueChange: undefined,
-  });
-  selectMod.Select = function MockSelect({
-    value,
-    disabled,
-    onValueChange,
-    children,
-  }) {
-    return HarnessReact.createElement(
-      SelectCtx.Provider,
-      { value: { value, disabled: Boolean(disabled), onValueChange } },
-      children,
-    );
-  };
-  selectMod.SelectTrigger = function MockSelectTrigger({ children, ...rest }) {
-    const ctx = HarnessReact.useContext(SelectCtx);
-    return HarnessReact.createElement(
-      "button",
-      { type: "button", role: "combobox", disabled: ctx.disabled, ...rest },
-      children,
-    );
-  };
-  selectMod.SelectItem = function MockSelectItem({ value, children, ...rest }) {
-    const ctx = HarnessReact.useContext(SelectCtx);
-    return HarnessReact.createElement(
-      "button",
-      {
-        type: "button",
-        role: "option",
-        "data-select-value": value,
-        "aria-selected": ctx.value === value,
-        disabled: ctx.disabled,
-        ...rest,
-        onClick: () => {
-          if (!ctx.disabled) ctx.onValueChange?.(value);
-        },
-      },
-      children,
-    );
-  };
-
   const { StageDialog: HarnessStageDialog } = loadTsxModule(
     "apps/desktop/src/applications/stage-dialog.tsx",
   );
@@ -3518,13 +3394,18 @@ test("StageDialog normalizes single-paragraph reason, counts normalized characte
     onRestoreFocus: () => {},
   });
 
+  const stageLabelByKey = {
+    interview: "Phỏng vấn",
+    received: "Đã nhận",
+    not_continuing: "Không tiếp tục",
+  };
   const selectStage = async (stage) => {
-    const option = view.find(
-      (n) =>
-        n.props.role === "option" && n.props["data-select-value"] === stage,
+    const label = stageLabelByKey[stage];
+    const radio = view.find(
+      (n) => n.props.role === "radio" && n.text().trim() === label,
     );
-    assert.ok(option, `Missing stage option ${stage}`);
-    option.props.onClick();
+    assert.ok(radio, `Missing stage radio ${stage}`);
+    radio.props.onClick();
     await view.flush();
   };
   const setReason = async (value) => {
@@ -3553,6 +3434,15 @@ test("StageDialog normalizes single-paragraph reason, counts normalized characte
   };
 
   try {
+    // On open, no stage radio is active and submit is disabled until a stage is picked.
+    const initialRadios = view.findAll((n) => n.props.role === "radio");
+    assert.ok(initialRadios.length > 0);
+    assert.equal(
+      initialRadios.some((n) => n.props["data-state"] === "on"),
+      false,
+    );
+    assert.equal(submitBtn()?.props.disabled, true);
+
     // Optional stage move ("evaluating" -> "interview").
     await selectStage("interview");
 
@@ -3624,9 +3514,6 @@ test("StageDialog normalizes single-paragraph reason, counts normalized characte
     });
   } finally {
     view.unmount();
-    selectMod.Select = origSelect;
-    selectMod.SelectTrigger = origSelectTrigger;
-    selectMod.SelectItem = origSelectItem;
   }
 });
 
@@ -3684,6 +3571,11 @@ test("AssessmentPanel keeps its unsaved draft registered when canWrite turns fal
         session,
         applicationId: APP_1,
         canWrite,
+        headingLevel: 2,
+        refreshKey: 0,
+        facts: undefined,
+        factsState: null,
+        integrity: undefined,
       }),
     );
   }
@@ -3768,6 +3660,11 @@ test("AssessmentPanel keeps its unsaved draft registered when canWrite turns fal
           session: archivedSession,
           applicationId: APP_1,
           canWrite: false,
+          headingLevel: 2,
+          refreshKey: 0,
+          facts: undefined,
+          factsState: null,
+          integrity: undefined,
         }),
       ),
     {},
@@ -3795,6 +3692,9 @@ test("AssessmentPanel keeps its unsaved draft registered when canWrite turns fal
 test("FactsTab allows correcting NFD facts when blind scoring is OFF and still locks candidate-naming facts when ON", async () => {
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",
+  );
+  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
   );
   const { BlindNameProvider: HarnessBlindNameProvider } = loadTsxModule(
     "apps/desktop/src/applications/review/blind-pane.tsx",
@@ -3875,16 +3775,19 @@ test("FactsTab allows correcting NFD facts when blind scoring is OFF and still l
   };
 
   function Wrapper({ candidateName }) {
+    const facts = useHarnessPdfFacts({
+      session,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-nfd-1",
+      onChanged: () => {},
+    });
     return HarnessReact.createElement(
       HarnessBlindNameProvider,
       { value: candidateName },
       HarnessReact.createElement(HarnessFactsTab, {
-        session,
-        target: { candidate_id: "cand-1", revision: 1 },
-        documentId: "doc-nfd-1",
+        facts,
         canWrite: true,
         goTo: () => {},
-        onChanged: () => {},
         headingLevel: 3,
       }),
     );
@@ -3911,7 +3814,9 @@ test("FactsTab allows correcting NFD facts when blind scoring is OFF and still l
     assert.equal(offEditNoName.props["aria-disabled"], undefined);
     assert.equal(offEditWithName.props["aria-disabled"], undefined);
     assert.equal(
-      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      view
+        .text()
+        .includes("Thông tin này có tên ứng viên: tắt chấm ẩn danh để sửa"),
       false,
     );
 
@@ -3933,7 +3838,9 @@ test("FactsTab allows correcting NFD facts when blind scoring is OFF and still l
     assert.equal(onEditNoName?.props["aria-disabled"], undefined);
     assert.equal(onEditWithName?.props["aria-disabled"], true);
     assert.equal(
-      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      view
+        .text()
+        .includes("Thông tin này có tên ứng viên: tắt chấm ẩn danh để sửa"),
       true,
     );
 
@@ -3956,7 +3863,9 @@ test("FactsTab allows correcting NFD facts when blind scoring is OFF and still l
     assert.equal(findEdit(view, "Python")?.props["aria-disabled"], undefined);
     assert.equal(findEdit(view, "Backend")?.props["aria-disabled"], undefined);
     assert.equal(
-      view.text().includes("Dữ kiện có tên ứng viên: tắt chấm ẩn danh để sửa"),
+      view
+        .text()
+        .includes("Thông tin này có tên ứng viên: tắt chấm ẩn danh để sửa"),
       false,
     );
   } finally {
@@ -4772,28 +4681,26 @@ test("ReviewHeader shares one print controller between InterviewKitButton and Re
   let fetchCount = 0;
   let failNext = false;
   const pending = [];
-  const session = {
-    client: () => ({
-      GET: (_path, options) => {
-        fetchCount += 1;
-        return new Promise((resolve, reject) => {
-          if (failNext) {
-            failNext = false;
-            reject(new Error("network down"));
-            return;
-          }
-          pending.push({
-            signal: options?.signal,
-            resolve: () =>
-              resolve({
-                response: { ok: true, status: 200 },
-                data: sampleContext({ application_id: APP_1 }),
-              }),
-          });
+  const session = makeMockSession({
+    GET: (_path, options) => {
+      fetchCount += 1;
+      return new Promise((resolve, reject) => {
+        if (failNext) {
+          failNext = false;
+          reject(new Error("network down"));
+          return;
+        }
+        pending.push({
+          signal: options?.signal,
+          resolve: () =>
+            resolve({
+              response: { ok: true, status: 200 },
+              data: sampleContext({ application_id: APP_1 }),
+            }),
         });
-      },
-    }),
-  };
+      });
+    },
+  });
 
   function Wrapper({ reportsLoading }) {
     return HarnessReact.createElement(
@@ -4804,12 +4711,30 @@ test("ReviewHeader shares one print controller between InterviewKitButton and Re
         loaded: {
           application: {
             id: APP_1,
-            position_title: "Kỹ sư Backend",
+            candidate_id: "cand-1",
+            company_id: "comp-1",
             company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
             stage_label: "Đang đánh giá",
+            revision: 1,
+            score: null,
+            archived_at: null,
           },
-          candidate: { id: "cand-1", display_name: REAL_NAME },
-          canWriteBase: true,
+          candidate: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            revision: 1,
+          },
+          access: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
         },
         candidateId: "cand-1",
         blocked: false,
@@ -5113,6 +5038,9 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
   const { FactsTab: HarnessFactsTab } = loadTsxModule(
     "apps/desktop/src/applications/review/facts-tab.tsx",
   );
+  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
   const { StageDialog: HarnessStageDialog } = loadTsxModule(
     "apps/desktop/src/applications/stage-dialog.tsx",
   );
@@ -5157,15 +5085,22 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
     },
   });
 
-  const factsView = mount(HarnessFactsTab, {
-    session: factsSession,
-    target: { candidate_id: "cand-1", revision: 1 },
-    documentId: "doc-old",
-    canWrite: true,
-    goTo: () => {},
-    onChanged: () => {},
-    headingLevel: 3,
-  });
+  function FactsHost() {
+    const facts = useHarnessPdfFacts({
+      session: factsSession,
+      target: { candidate_id: "cand-1", revision: 1 },
+      documentId: "doc-old",
+      onChanged: () => {},
+    });
+    return HarnessReact.createElement(HarnessFactsTab, {
+      facts,
+      canWrite: true,
+      goTo: () => {},
+      headingLevel: 3,
+    });
+  }
+
+  const factsView = mount(FactsHost, {});
   try {
     await factsView.waitFor(() =>
       factsView.text().includes("CV này chưa được đọc."),
@@ -5176,9 +5111,7 @@ test("N1 & N2: FactsTab shows Đọc CV when extraction is missing and StageDial
     assert.ok(readBtn);
     readBtn.props.onClick();
     await factsView.waitFor(() => extractCalls === 1);
-    await factsView.waitFor(() =>
-      factsView.text().includes("Đã duyệt 0/0 dữ kiện."),
-    );
+    await factsView.waitFor(() => factsView.text().includes("Đã xem 0/0."));
   } finally {
     factsView.unmount();
   }
@@ -5285,18 +5218,23 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     session: assessmentSession,
     applicationId: APP_1,
     canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: () => HarnessReact.createElement("p", null, "Tab thông tin"),
+    factsState: null,
+    integrity: undefined,
   });
   try {
-    await assessView.waitFor(() =>
-      assessView.text().includes("Tài liệu CV → Xem CV"),
-    );
+    await assessView.waitFor(() => assessView.text().includes("Xem từng mục"));
     assert.equal(assessView.text().includes("Xem PDF"), false);
+    assert.equal(assessView.text().includes("Mở tab Dữ kiện"), false);
     const aiTabTrigger = assessView.find(
       (n) => n.props?.role === "tab" && n.text().trim() === "AI",
     );
     assert.ok(aiTabTrigger);
     aiTabTrigger.props.onClick();
     await assessView.waitFor(() => assessView.text().includes("“Đọc CV”"));
+    assert.ok(assessView.text().includes("Thông tin trong CV"));
     assert.equal(assessView.text().includes("Trích xuất dữ kiện"), false);
   } finally {
     assessView.unmount();
@@ -5465,6 +5403,23 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     appSession.clear();
   }
 });
+
+function findInside(node, pred) {
+  if (!node || typeof node !== "object") return null;
+  if (pred(node)) return node;
+  for (const child of node.children ?? []) {
+    const hit = findInside(child, pred);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function findAllInside(node, pred, out = []) {
+  if (!node || typeof node !== "object") return out;
+  if (pred(node)) out.push(node);
+  for (const child of node.children ?? []) findAllInside(child, pred, out);
+  return out;
+}
 
 test("the shared list shows 25 rows and grows by 25", async () => {
   const { ReportList: HarnessReportList } = loadTsxModule(
@@ -5829,6 +5784,7 @@ test("after a save the scoring bar offers the next application", async () => {
             revision: 1,
             scope_id: "scope-1",
             privacy_epoch: "epoch-1",
+            score: null,
           },
         };
       }
@@ -6040,10 +5996,16 @@ test("after a save the scoring bar offers the next application", async () => {
     await view.flush();
 
     // 4. Editing again opens reason field & "Lưu điểm đã sửa"; reverting back to clean keeps field open.
-    const sqlCheckbox = () =>
-      view.findAll((n) => n.props.role === "checkbox")[1];
-    assert.ok(sqlCheckbox());
-    sqlCheckbox().props.onClick();
+    const pickPythonLevel = (level) => {
+      view
+        .find(
+          (n) =>
+            n.props.role === "radio" &&
+            n.props["aria-label"] === `Mức ${String(level)}`,
+        )
+        .props.onClick();
+    };
+    pickPythonLevel(5);
     await view.waitFor(() => view.find((n) => n.type === "input"));
     assert.ok(view.text().includes("Vì sao bạn sửa điểm? (bắt buộc)"));
     assert.ok(
@@ -6052,8 +6014,8 @@ test("after a save the scoring bar offers the next application", async () => {
       ),
     );
     assert.ok(view.text().includes("Ghi vì sao sửa rồi mới lưu được."));
-    // Revert checkbox so draft is no longer dirty; latched reason field stays open under cursor.
-    sqlCheckbox().props.onClick();
+    // Back to the saved level: the draft is clean again, the reason field stays open under the cursor.
+    pickPythonLevel(4);
     await view.flush();
     assert.equal(view.text().includes("Bản đang sửa"), false);
     assert.ok(view.find((n) => n.type === "input"));
@@ -6216,7 +6178,9 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
         loaded: {
           application: {
             id: APP_1,
+            candidate_id: "cand-1",
             position_title: "Kỹ sư Backend",
+            stage: "evaluating",
             company_name: "Công ty Mẫu Phương Đông",
             stage_label: "Đang đánh giá",
           },
@@ -6226,7 +6190,11 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
             consent_status: "active",
             consent_expires_at: consentExpiresAt,
           },
-          canWriteBase: true,
+          access: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+            constraints: { reason_characters: 500 },
+          },
         },
         candidateId: "cand-1",
         blocked: false,
@@ -6234,6 +6202,7 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
         timelineReport: null,
         integrityReport: null,
         onOpenIntegrity() {},
+        onMoved() {},
       }),
     );
 
@@ -6266,4 +6235,1789 @@ test("E3 & N4: ReviewHeader warns when active consent ends within 2 days, stays 
   assert.ok(blindSoonHtml.includes("Hiện lại tên ứng viên"));
   assert.equal(blindSoonHtml.includes("Ẩn tên khi chấm"), false);
   assert.equal(blindSoonHtml.includes("aria-pressed"), false);
+});
+
+test("AssessmentPanel prompts through UnsavedDraftProvider when leaving while dirty, and switching AssessmentPanel tabs never prompts or drops the draft", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const {
+    UnsavedDraftProvider: HarnessUnsavedDraftProvider,
+    useUnsavedDraft: useHarnessUnsavedDraft,
+  } = loadTsxModule("apps/desktop/src/unsaved-guard.tsx");
+
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            current_revision: 0,
+            history: [],
+            facts: [],
+            reviewable_facts: 0,
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  let guard = null;
+  function PanelHost() {
+    guard = useHarnessUnsavedDraft();
+    return HarnessReact.createElement(HarnessAssessmentPanel, {
+      session,
+      applicationId: APP_1,
+      canWrite: true,
+      headingLevel: 2,
+      refreshKey: 0,
+      facts: undefined,
+      factsState: null,
+      integrity: undefined,
+    });
+  }
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessUnsavedDraftProvider,
+      null,
+      HarnessReact.createElement(PanelHost, null),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    await view.waitFor(() => view.find((n) => n.props.role === "checkbox"));
+    assert.equal(guard.isDirty(), false);
+
+    // Check whole-CV attestation and pick level 3 on criterion 1.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.waitFor(() => view.text().includes("Bản đang sửa"));
+    const level3 = view.find(
+      (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+    );
+    assert.ok(level3);
+    level3.props.onClick();
+    await view.flush();
+    assert.equal(guard.isDirty(), true);
+
+    // Switching tabs inside AssessmentPanel while dirty must NOT prompt or lose the draft.
+    const historyTab = view.find(
+      (n) => n.props.role === "tab" && n.text().includes("Lịch sử"),
+    );
+    assert.ok(historyTab);
+    historyTab.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    const scoreTab = view.find(
+      (n) => n.props.role === "tab" && n.text().includes("Chấm điểm"),
+    );
+    scoreTab.props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.ok(view.text().includes("Bản đang sửa"));
+    assert.equal(
+      view.find(
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+      )?.props["data-state"],
+      "on",
+    );
+
+    // Attempting to leave opens the shared confirmation dialog.
+    let left = 0;
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    const dialog = view.find((n) => n.props.role === "dialog");
+    assert.ok(dialog);
+    assert.ok(dialog.text().includes("Bản nháp đánh giá chưa lưu"));
+    assert.equal(left, 0);
+
+    // Staying keeps the draft intact.
+    view
+      .find(
+        (n) => n.type === "button" && n.text().includes("Ở lại tiếp tục chấm"),
+      )
+      .props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(left, 0);
+    assert.ok(view.text().includes("Bản đang sửa"));
+    assert.equal(
+      view.find(
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+      )?.props["data-state"],
+      "on",
+    );
+
+    // Confirming runs the leave action and closes the dialog.
+    guard.confirmLeave(() => {
+      left += 1;
+    });
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Rời màn hình"))
+      .props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "dialog"),
+      null,
+    );
+    assert.equal(left, 1);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("the stage changes from the scoring screen", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const { applicationCommands } = loadTsxModule(
+    "apps/desktop/src/applications/commands.ts",
+  );
+
+  const stagePosts = [];
+  const assessmentPosts = [];
+  let app = {
+    id: APP_1,
+    candidate_id: "cand-1",
+    company_id: "comp-1",
+    company_name: "Công ty Mẫu",
+    position_id: POS_1,
+    position_title: "Kỹ sư Backend",
+    stage: "received",
+    stage_label: "Đã nhận",
+    revision: 3,
+    jd_version: 1,
+    rubric_version: 2,
+    score: null,
+    archived_at: null,
+  };
+  let savedRevision = 0;
+
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return { response: { ok: true, status: 200 }, data: app };
+      }
+      if (apiPath === "/staff/v1/applications") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [app],
+            next_after: null,
+            constraints: {
+              page_size: 25,
+              max_page_size: 100,
+              reason_characters: 500,
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 0,
+            current_revision: savedRevision,
+            history:
+              savedRevision > 0
+                ? [
+                    {
+                      ...sampleContext().history[0],
+                      revision: 1,
+                      ratings: [
+                        {
+                          criterion_key: "python",
+                          level: 3,
+                          source: "staff",
+                          evidence_confirmed: true,
+                          override_reason: null,
+                          evidence: [],
+                        },
+                        {
+                          criterion_key: "sql",
+                          level: null,
+                          source: "staff",
+                          evidence_confirmed: true,
+                          override_reason: null,
+                          evidence: [],
+                        },
+                      ],
+                    },
+                  ]
+                : [],
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/timeline") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "unavailable",
+            document_id: null,
+            version_number: null,
+            version: "tl-v1",
+            as_of: { year: 2026, month: 12 },
+            work_months: 0,
+            omitted: 0,
+            notes_omitted: 0,
+            spans: [],
+            notes: [],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/integrity") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            application_id: APP_1,
+            state: "unavailable",
+            document_id: null,
+            version_number: null,
+            version: "ig-v1",
+            items: [],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/stage") {
+        stagePosts.push(options?.body);
+        app = {
+          ...app,
+          stage: "evaluating",
+          stage_label: "Đang đánh giá",
+          revision: 4,
+        };
+        return {
+          response: { ok: true, status: 200 },
+          data: { application: app },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        assessmentPosts.push(options?.body);
+        savedRevision = 1;
+        return {
+          response: { ok: true, status: 201 },
+          data: { assessment: { id: "rev-1", revision: 1 } },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  const firstCriterion = () => {
+    const list = view.find(
+      (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+    );
+    return list ? findInside(list, (n) => n.type === "li") : null;
+  };
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Tôi đã đọc CV và chấm theo CV này") &&
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đã nhận · Chuyển giai đoạn"),
+        ) !== null,
+    );
+
+    // Attest the whole CV and pick unsaved level 3 on criterion 1.
+    const attestLabel = view.find(
+      (n) =>
+        n.type === "label" &&
+        n.text().includes("Tôi đã đọc CV và chấm theo CV này"),
+    );
+    const attestBox = findInside(
+      attestLabel,
+      (n) => n.props.role === "checkbox",
+    );
+    assert.ok(attestBox);
+    attestBox.props.onClick();
+    await view.flush();
+
+    const level3Btn = () =>
+      findInside(
+        firstCriterion(),
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 3",
+      );
+    assert.ok(level3Btn());
+    level3Btn().props.onClick();
+    await view.flush();
+    assert.equal(level3Btn()?.props["data-state"], "on");
+
+    // Open StageDialog from header stage button.
+    const stageBtn = view.find(
+      (n) =>
+        n.type === "button" && n.text().includes("Đã nhận · Chuyển giai đoạn"),
+    );
+    assert.ok(stageBtn);
+    stageBtn.props.onClick();
+    await view.waitFor(
+      () => view.find((n) => n.props.role === "dialog") !== null,
+    );
+
+    const dialog = view.find((n) => n.props.role === "dialog");
+    const dialogRadios = findAllInside(dialog, (n) => n.props.role === "radio");
+    assert.ok(dialogRadios.length > 0);
+    assert.equal(
+      dialogRadios.some((n) => n.props["data-state"] === "on"),
+      false,
+    );
+
+    const evalRadio = dialogRadios.find(
+      (n) => n.text().trim() === "Đang đánh giá",
+    );
+    assert.ok(evalRadio);
+    evalRadio.props.onClick();
+    await view.flush();
+
+    const form = findInside(
+      view.find((n) => n.props.role === "dialog"),
+      (n) => n.type === "form",
+    );
+    assert.ok(form);
+    form.props.onSubmit({ preventDefault() {} });
+
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Đang đánh giá · Chuyển giai đoạn"),
+        ) !== null && view.find((n) => n.props.role === "dialog") === null,
+    );
+    assert.equal(stagePosts.length, 1);
+    assert.equal(stagePosts[0].expected_revision, 3);
+    assert.equal(stagePosts[0].target_stage, "evaluating");
+
+    // Unsaved level 3 on criterion 1 survived the stage transition.
+    assert.equal(level3Btn()?.props["data-state"], "on");
+
+    // Saving the assessment succeeds (201) with level 3 and expected_revision: 0.
+    view
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view.waitFor(
+      () =>
+        assessmentPosts.length === 1 &&
+        view.text().includes("Đã lưu đánh giá."),
+    );
+    assert.equal(assessmentPosts[0].expected_revision, 0);
+    const pythonRating = assessmentPosts[0].ratings.find(
+      (r) => r.criterion_key === "python",
+    );
+    assert.equal(pythonRating?.level, 3);
+    assert.equal(pythonRating?.evidence_confirmed, true);
+  } finally {
+    applicationCommands.purge(session);
+    view.unmount();
+  }
+});
+
+test("without the write permission the stage is only shown", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "received",
+            stage_label: "Đã nhận",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+            archived_at: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: { items: [], next_after: null },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 0,
+            current_revision: 0,
+            history: [],
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.text().includes("Đã nhận") &&
+        view.text().includes("Kinh nghiệm Python"),
+    );
+    assert.equal(
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Chuyển giai đoạn"),
+      ),
+      null,
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("facts are confirmed from the scoring tab", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+
+  const confirmedItems = new Set();
+  const factPosts = [];
+  const rawFacts = [
+    { item: 1, kind: "skill", alias: "Python", quote: "Python 5 năm" },
+    {
+      item: 2,
+      kind: "work_period",
+      alias: null,
+      quote: "2021–2025: Kỹ sư Backend tại Công ty A",
+    },
+    {
+      item: 3,
+      kind: "job_text",
+      alias: null,
+      quote: "Thiết kế dịch vụ API chịu tải cao",
+    },
+  ];
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+            archived_at: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "doc-v2",
+                file_name: "cv-v2.pdf",
+                version_number: 2,
+                page_count: 2,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+      ) {
+        return new Promise(() => {});
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: "doc-v2",
+            version_number: 2,
+            facts: rawFacts.map((f) => ({
+              item: f.item,
+              assertion: {
+                section: "work",
+                kind: f.kind,
+                polarity: "asserted",
+                locator: { page: 1 },
+                quote: f.quote,
+                alias: f.alias,
+                quantity: null,
+              },
+              history: confirmedItems.has(f.item)
+                ? [
+                    {
+                      revision: 1,
+                      decision: "confirmed",
+                      value: null,
+                      note: null,
+                      actor_login_name: "synthetic-staff",
+                      created_at: "2026-12-20T09:00:00+07:00",
+                    },
+                  ]
+                : [],
+            })),
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            current_revision: 0,
+            history: [],
+            reviewable_facts: rawFacts.length - confirmedItems.size,
+            facts: rawFacts
+              .filter((f) => confirmedItems.has(f.item))
+              .map((f) => ({
+                review_id: `rev-${String(f.item)}`,
+                document_id: "doc-v2",
+                kind: f.kind,
+                alias: f.alias,
+                value: null,
+                quote: f.quote,
+                page: 1,
+              })),
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: (apiPath, options) => {
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}"
+      ) {
+        const item = options?.params?.path?.item;
+        return new Promise((resolve) => {
+          factPosts.push({
+            item,
+            body: options?.body,
+            release: () => {
+              confirmedItems.add(item);
+              resolve({ response: { ok: true, status: 200 }, data: {} });
+            },
+          });
+        });
+      }
+      return Promise.resolve({
+        response: { ok: false, status: 404 },
+        error: {},
+      });
+    },
+  });
+
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  const scorePanel = () =>
+    view.find((n) => n.props.role === "tabpanel" && !n.props.hidden);
+  try {
+    await view.waitFor(
+      () =>
+        scorePanel()?.text().includes("CV bản 2") &&
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Xác nhận máy đọc đúng 3 mục",
+        ) !== null &&
+        findInside(
+          scorePanel(),
+          (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+        ) !== null,
+    );
+    assert.equal(factPosts.length, 0);
+
+    findInside(
+      scorePanel(),
+      (n) =>
+        n.type === "button" &&
+        n.text().trim() === "Xác nhận máy đọc đúng 3 mục",
+    ).props.onClick();
+
+    await view.waitFor(() => factPosts.length === 1);
+    assert.equal(factPosts[0].item, 1);
+    assert.equal(factPosts[0].body.decision, "confirmed");
+    assert.equal(factPosts[0].body.expected_revision, 0);
+
+    // Release 1st POST -> 2nd POST starts, button disabled & reads "Đang xác nhận 1/3…".
+    factPosts[0].release();
+    await view.waitFor(
+      () =>
+        factPosts.length === 2 &&
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" && n.text().trim() === "Đang xác nhận 1/3…",
+        ) !== null,
+    );
+    const midBtn = findInside(
+      scorePanel(),
+      (n) => n.type === "button" && n.text().trim() === "Đang xác nhận 1/3…",
+    );
+    assert.equal(midBtn?.props.disabled, true);
+    assert.equal(factPosts[1].item, 2);
+    assert.equal(factPosts[1].body.decision, "confirmed");
+    assert.equal(factPosts[1].body.expected_revision, 0);
+
+    // Release 2nd POST -> 3rd POST starts, button disabled & reads "Đang xác nhận 2/3…".
+    factPosts[1].release();
+    await view.waitFor(
+      () =>
+        factPosts.length === 3 &&
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" && n.text().trim() === "Đang xác nhận 2/3…",
+        ) !== null,
+    );
+    assert.equal(factPosts[2].item, 3);
+    assert.equal(factPosts[2].body.decision, "confirmed");
+    assert.equal(factPosts[2].body.expected_revision, 0);
+
+    // Release 3rd POST -> success notice appears, yellow notice disappears, citation picker unlocks.
+    factPosts[2].release();
+    await view.waitFor(
+      () =>
+        scorePanel()
+          ?.text()
+          .includes("Đã xác nhận 3 mục. Bạn có thể chấm điểm.") &&
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" &&
+            n.props["aria-label"] ===
+              "Chọn bằng chứng trong CV cho Kinh nghiệm Python",
+        ) !== null,
+    );
+    assert.equal(scorePanel().text().includes("Xác nhận máy đọc đúng"), false);
+    assert.equal(
+      scorePanel().text().includes("CV có 3 thông tin chưa xem."),
+      false,
+    );
+
+    const pickBtn = findInside(
+      scorePanel(),
+      (n) =>
+        n.type === "button" &&
+        n.props["aria-label"] ===
+          "Chọn bằng chứng trong CV cho Kinh nghiệm Python",
+    );
+    assert.equal(pickBtn?.props.disabled, false);
+
+    const criterion1 = () => {
+      const list = findInside(
+        scorePanel(),
+        (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+      );
+      return list ? findInside(list, (n) => n.type === "li") : null;
+    };
+    const level1Btn = () =>
+      findInside(
+        criterion1(),
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 1",
+      );
+    assert.equal(level1Btn()?.props.disabled, true);
+
+    const firstFactBox = findInside(
+      criterion1(),
+      (n) => n.props.role === "checkbox",
+    );
+    assert.ok(firstFactBox);
+    firstFactBox.props.onClick();
+    await view.flush();
+    assert.equal(level1Btn()?.props.disabled, false);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("a stop halfway says how far it got", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+
+  const confirmedItems = new Set();
+  const postedItems = [];
+  const rawFacts = [
+    { item: 1, kind: "skill", alias: "Python", quote: "Python 5 năm" },
+    {
+      item: 2,
+      kind: "work_period",
+      alias: null,
+      quote: "2021–2025: Kỹ sư Backend",
+    },
+    {
+      item: 3,
+      kind: "job_text",
+      alias: null,
+      quote: "Thiết kế dịch vụ API",
+    },
+  ];
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+            archived_at: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "doc-v2",
+                file_name: "cv-v2.pdf",
+                version_number: 2,
+                page_count: 2,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+      ) {
+        return new Promise(() => {});
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: "doc-v2",
+            version_number: 2,
+            facts: rawFacts.map((f) => ({
+              item: f.item,
+              assertion: {
+                section: "work",
+                kind: f.kind,
+                polarity: "asserted",
+                locator: { page: 1 },
+                quote: f.quote,
+                alias: f.alias,
+                quantity: null,
+              },
+              history: confirmedItems.has(f.item)
+                ? [
+                    {
+                      revision: 1,
+                      decision: "confirmed",
+                      value: null,
+                      note: null,
+                      actor_login_name: "synthetic-staff",
+                      created_at: "2026-12-20T09:00:00+07:00",
+                    },
+                  ]
+                : [],
+            })),
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            current_revision: 0,
+            history: [],
+            reviewable_facts: rawFacts.length - confirmedItems.size,
+            facts: rawFacts
+              .filter((f) => confirmedItems.has(f.item))
+              .map((f) => ({
+                review_id: `rev-${String(f.item)}`,
+                document_id: "doc-v2",
+                kind: f.kind,
+                alias: f.alias,
+                value: null,
+                quote: f.quote,
+                page: 1,
+              })),
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts/{item}"
+      ) {
+        const item = options?.params?.path?.item;
+        postedItems.push(item);
+        if (postedItems.length === 1) {
+          confirmedItems.add(item);
+          return { response: { ok: true, status: 200 }, data: {} };
+        }
+        return {
+          response: { ok: false, status: 500 },
+          error: { code: "INTERNAL_ERROR", message: "Lỗi máy chủ." },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  const scorePanel = () =>
+    view.find((n) => n.props.role === "tabpanel" && !n.props.hidden);
+  try {
+    await view.waitFor(
+      () =>
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Xác nhận máy đọc đúng 3 mục",
+        ) !== null,
+    );
+    findInside(
+      scorePanel(),
+      (n) =>
+        n.type === "button" &&
+        n.text().trim() === "Xác nhận máy đọc đúng 3 mục",
+    ).props.onClick();
+
+    await view.waitFor(
+      () =>
+        scorePanel()?.text().includes("Đã xác nhận 1/3 mục rồi dừng lại.") &&
+        findInside(
+          scorePanel(),
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Xác nhận máy đọc đúng 2 mục",
+        ) !== null,
+    );
+    assert.deepEqual(postedItems, [1, 2]);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("facts of another CV are never shown", async () => {
+  const { usePdfFacts: useHarnessPdfFacts } = loadTsxModule(
+    "apps/desktop/src/documents/facts.tsx",
+  );
+  const pending = [];
+  const session = makeMockSession({
+    GET: (_apiPath, options) =>
+      new Promise((resolve) => {
+        pending.push({
+          docId: options?.params?.path?.document_id,
+          signal: options?.signal,
+          resolve,
+        });
+      }),
+  });
+  const target = { candidate_id: "cand-1", revision: 1 };
+  let latest = null;
+  function Probe({ documentId }) {
+    latest = useHarnessPdfFacts({ session, target, documentId });
+    return null;
+  }
+
+  const view = mount(Probe, { documentId: "doc-1" });
+  try {
+    await view.waitFor(() => pending.length === 1);
+    assert.equal(pending[0].docId, "doc-1");
+
+    // Switch to doc-2 before doc-1 responds.
+    view.rerender({ documentId: "doc-2" });
+    await view.waitFor(() => pending.length === 2);
+    assert.equal(pending[0].signal.aborted, true);
+    assert.equal(pending[1].docId, "doc-2");
+
+    // Late doc-1 response arrives -> must never populate doc-2's list or count.
+    pending[0].resolve({
+      response: { ok: true, status: 200 },
+      data: {
+        document_id: "doc-1",
+        version_number: 1,
+        facts: [
+          {
+            item: 1,
+            assertion: { kind: "skill", quote: "CV cũ", locator: { page: 1 } },
+            history: [],
+          },
+        ],
+      },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    await view.flush();
+    assert.equal(latest.list, null);
+    assert.equal(latest.count, null);
+  } finally {
+    view.unmount();
+  }
+});
+
+test("viewing an older CV hides confirm all and opens the newest CV facts", async () => {
+  const { ReviewScreen: HarnessReviewScreen } = loadTsxModule(
+    "apps/desktop/src/applications/review.tsx",
+  );
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancelRaf = globalThis.cancelAnimationFrame;
+  globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  globalThis.cancelAnimationFrame = clearTimeout;
+
+  const factsRequested = [];
+  const session = makeMockSession({
+    GET: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/access") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            identity: session.identity(),
+            permissions: ["candidate.read", "candidate.write"],
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: APP_1,
+            candidate_id: "cand-1",
+            company_id: "comp-1",
+            company_name: "Công ty Mẫu",
+            position_id: POS_1,
+            position_title: "Kỹ sư Backend",
+            stage: "evaluating",
+            stage_label: "Đang đánh giá",
+            revision: 1,
+            jd_version: 1,
+            rubric_version: 2,
+            score: null,
+            archived_at: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            id: "cand-1",
+            display_name: REAL_NAME,
+            consent_status: "active",
+            archived_at: null,
+            revision: 1,
+            scope_id: "scope-1",
+            privacy_epoch: "epoch-1",
+            score: null,
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/candidates/{candidate_id}/pdfs") {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            items: [
+              {
+                id: "doc-2",
+                file_name: "cv-v2.pdf",
+                version_number: 2,
+                page_count: 2,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+              {
+                id: "doc-1",
+                file_name: "cv-v1.pdf",
+                version_number: 1,
+                page_count: 1,
+                revision: 1,
+                removed_at: null,
+                invalidated_at: null,
+                security_state: "not_required",
+              },
+            ],
+            next_after: null,
+          },
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/content"
+      ) {
+        return new Promise(() => {});
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            job: null,
+            busy: null,
+            proposal: {
+              id: "prop-old",
+              job_id: "job-old",
+              rubric_definition_id: RUBRIC_1,
+              created_at: "2026-12-10T10:00:00+07:00",
+              rejected_quotes: 0,
+              source: {
+                document_id: "doc-1",
+                version_number: 1,
+                state: "replaced",
+              },
+              summary_vi: "",
+              verify_items_vi: [],
+              interview_questions_vi: [],
+              criteria: [],
+            },
+          },
+        };
+      }
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            current_revision: 0,
+            history: [],
+            reviewable_facts: 2,
+            facts: [],
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction/facts"
+      ) {
+        const docId = options?.params?.path?.document_id;
+        factsRequested.push(docId);
+        return {
+          response: { ok: true, status: 200 },
+          data: {
+            document_id: docId,
+            version_number: docId === "doc-2" ? 2 : 1,
+            facts: [
+              {
+                item: 1,
+                assertion: {
+                  section: "work",
+                  kind: "skill",
+                  polarity: "asserted",
+                  locator: { page: 1 },
+                  quote:
+                    docId === "doc-2"
+                      ? "Kinh nghiệm bản 2 mới nhất"
+                      : "Kinh nghiệm bản 1 cũ",
+                  alias: null,
+                  quantity: null,
+                },
+                history: [],
+              },
+              {
+                item: 2,
+                assertion: {
+                  section: "work",
+                  kind: "work_period",
+                  polarity: "asserted",
+                  locator: { page: 1 },
+                  quote:
+                    docId === "doc-2" ? "2024–2026 bản 2" : "2020–2022 bản 1",
+                  alias: null,
+                  quantity: null,
+                },
+                history: [],
+              },
+            ],
+          },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessReviewScreen, {
+    session,
+    applicationId: APP_1,
+    blocked: false,
+  });
+  const activePanel = () =>
+    view.find((n) => n.props.role === "tabpanel" && !n.props.hidden);
+  try {
+    await view.waitFor(
+      () =>
+        activePanel()?.text().includes("Bạn đang xem CV bản cũ (bản 1)") &&
+        findInside(
+          activePanel(),
+          (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+        ) !== null,
+    );
+    assert.equal(
+      findInside(
+        activePanel(),
+        (n) =>
+          n.type === "button" && n.text().includes("Xác nhận máy đọc đúng"),
+      ),
+      null,
+    );
+
+    // Click "Xem từng mục" -> switches to "Thông tin trong CV" tab and loads newest doc-2 facts.
+    findInside(
+      activePanel(),
+      (n) => n.type === "button" && n.text().trim() === "Xem từng mục",
+    ).props.onClick();
+
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.props.role === "tab" &&
+            n.text().includes("Thông tin trong CV") &&
+            n.props["aria-selected"] === true,
+        ) !== null &&
+        factsRequested.includes("doc-2") &&
+        activePanel()?.text().includes("Kinh nghiệm bản 2 mới nhất"),
+    );
+    assert.equal(factsRequested.at(-1), "doc-2");
+  } finally {
+    view.unmount();
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancelRaf;
+  }
+});
+
+test("a CV without extracted facts uses one whole-CV attestation checkbox", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+  const posts = [];
+  const session = makeMockSession({
+    GET: async (apiPath) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        return {
+          response: { ok: true, status: 200 },
+          data: sampleContext({
+            application_id: APP_1,
+            facts: [],
+            reviewable_facts: 0,
+            current_revision: 0,
+            history: [],
+          }),
+        };
+      }
+      if (
+        apiPath ===
+        "/staff/v1/applications/{application_id}/ai-assessments/latest"
+      ) {
+        return {
+          response: { ok: true, status: 200 },
+          data: { job: null, proposal: null, busy: null },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+    POST: async (apiPath, options) => {
+      if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+        posts.push(options?.body);
+        return {
+          response: { ok: true, status: 201 },
+          data: { assessment: { id: "rev-1", revision: 1 } },
+        };
+      }
+      return { response: { ok: false, status: 404 }, error: {} };
+    },
+  });
+
+  const view = mount(HarnessAssessmentPanel, {
+    session,
+    applicationId: APP_1,
+    canWrite: true,
+    headingLevel: 2,
+    refreshKey: 0,
+    facts: undefined,
+    factsState: null,
+    integrity: undefined,
+  });
+  const criteriaItems = () => {
+    const ol = view.find(
+      (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+    );
+    return ol ? findAllInside(ol, (n) => n.type === "li") : [];
+  };
+  try {
+    await view.waitFor(() =>
+      view.text().includes("Tôi đã đọc CV và chấm theo CV này"),
+    );
+
+    const checkboxes = view.findAll((n) => n.props.role === "checkbox");
+    assert.equal(checkboxes.length, 1);
+    assert.equal(checkboxes[0].props["aria-checked"], false);
+
+    // Initially all level buttons across both criteria are disabled.
+    const rows = criteriaItems();
+    assert.equal(rows.length, 2);
+    for (const row of rows) {
+      const radios = findAllInside(row, (n) => n.props.role === "radio");
+      assert.ok(radios.length > 0);
+      for (const radio of radios) assert.equal(radio.props.disabled, true);
+    }
+
+    // Check the attestation box -> unlocks both criteria; select level 4 on criterion 1.
+    checkboxes[0].props.onClick();
+    await view.flush();
+    assert.equal(
+      view.find((n) => n.props.role === "checkbox")?.props["aria-checked"],
+      true,
+    );
+    for (const row of criteriaItems()) {
+      const lvl1 = findInside(
+        row,
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 1",
+      );
+      assert.equal(lvl1?.props.disabled, false);
+    }
+    const c1Level4 = () =>
+      findInside(
+        criteriaItems()[0],
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 4",
+      );
+    c1Level4().props.onClick();
+    await view.flush();
+    assert.equal(c1Level4()?.props["data-state"], "on");
+
+    // Unchecking returns level to null and locks both criteria again.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.flush();
+    assert.equal(c1Level4()?.props["data-state"], "off");
+    assert.equal(c1Level4()?.props.disabled, true);
+    const c1Unknown = findInside(
+      criteriaItems()[0],
+      (n) => n.props.role === "radio" && n.text().trim() === "Chưa rõ",
+    );
+    assert.equal(c1Unknown?.props["data-state"], "on");
+    for (const row of criteriaItems()) {
+      const lvl1 = findInside(
+        row,
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 1",
+      );
+      assert.equal(lvl1?.props.disabled, true);
+    }
+
+    // Check again, pick level 4 on criterion 1, save -> sends evidence_confirmed: true per criterion.
+    view.find((n) => n.props.role === "checkbox").props.onClick();
+    await view.flush();
+    c1Level4().props.onClick();
+    await view.flush();
+    view
+      .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+      .props.onClick();
+    await view.waitFor(() => posts.length === 1);
+    assert.deepEqual(
+      posts[0].ratings.map((r) => [
+        r.criterion_key,
+        r.level,
+        r.evidence_confirmed,
+      ]),
+      [
+        ["python", 4, true],
+        ["sql", null, true],
+      ],
+    );
+  } finally {
+    view.unmount();
+  }
+});
+
+test("AI tab button style, technical details, fairness button and optional override link", async () => {
+  const { AssessmentPanel: HarnessAssessmentPanel } = loadTsxModule(
+    "apps/desktop/src/applications/review/assessment-panel.tsx",
+  );
+
+  // Part A: without a proposal, AI tab shows default-variant "Cho AI đọc CV này" and Fairness button.
+  {
+    const sessionEmpty = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              facts: [],
+              reviewable_facts: 0,
+              current_revision: 0,
+              history: [],
+            }),
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: { job: null, proposal: null, busy: null },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const view = mount(HarnessAssessmentPanel, {
+      session: sessionEmpty,
+      applicationId: APP_1,
+      canWrite: true,
+      headingLevel: 2,
+      refreshKey: 0,
+      facts: undefined,
+      factsState: null,
+      integrity: undefined,
+    });
+    try {
+      await view.waitFor(() =>
+        view.find((n) => n.props.role === "tab" && n.text().trim() === "AI"),
+      );
+      view
+        .find((n) => n.props.role === "tab" && n.text().trim() === "AI")
+        .props.onClick();
+      await view.flush();
+
+      const aiPanel = view.find(
+        (n) => n.props.role === "tabpanel" && !n.props.hidden,
+      );
+      const runBtn = findInside(
+        aiPanel,
+        (n) => n.type === "button" && n.text().includes("Cho AI đọc CV này"),
+      );
+      assert.ok(runBtn);
+      assert.equal(runBtn.props["data-variant"], "default");
+      assert.ok(
+        findInside(
+          aiPanel,
+          (n) => n.type === "button" && n.text().includes("Kiểm tra công bằng"),
+        ),
+      );
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // Part B: with a current proposal -> outline "Cho AI đọc lại", "Chi tiết kỹ thuật",
+  // "Kiểm tra công bằng", "Lưu không kèm AI", optional override link, and auto-focus on override error.
+  {
+    const proposal = {
+      id: "prop-ai-tab",
+      job_id: "job-ai-tab",
+      rubric_definition_id: RUBRIC_1,
+      created_at: "2026-12-10T10:00:00+07:00",
+      rejected_quotes: 0,
+      source: { document_id: "doc-1", version_number: 1, state: "current" },
+      summary_vi: "Ứng viên có kinh nghiệm Python.",
+      verify_items_vi: ["Kiểm tra dự án Python"],
+      interview_questions_vi: ["Hỏi về tối ưu SQL"],
+      criteria: [
+        {
+          criterion_key: "python",
+          level: 4,
+          status: "MATCH",
+          reason: "ok",
+          explanation_vi: "Khớp tốt",
+          missing_vi: "",
+          jd_keywords: ["Python"],
+          quotes: [],
+          suggested_review_ids: [],
+          probabilities: { 1: 0.05, 2: 0.1, 3: 0.15, 4: 0.6, 5: 0.1 },
+        },
+        {
+          criterion_key: "sql",
+          level: 3,
+          status: "PARTIAL",
+          reason: "ok",
+          explanation_vi: "Khớp một phần",
+          missing_vi: "",
+          jd_keywords: ["SQL"],
+          quotes: [],
+          suggested_review_ids: [],
+          probabilities: null,
+        },
+      ],
+    };
+    const sessionFull = makeMockSession({
+      GET: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleContext({
+              application_id: APP_1,
+              facts: [],
+              reviewable_facts: 0,
+              current_revision: 0,
+              history: [],
+            }),
+          };
+        }
+        if (
+          apiPath ===
+          "/staff/v1/applications/{application_id}/ai-assessments/latest"
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              job: {
+                id: "job-ai-tab",
+                application_id: APP_1,
+                state: "completed",
+                error_code: null,
+                created_at: "2026-12-10T09:55:00+07:00",
+                finished_at: "2026-12-10T10:00:00+07:00",
+              },
+              proposal,
+              busy: null,
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+      POST: async (apiPath) => {
+        if (apiPath === "/staff/v1/applications/{application_id}/assessments") {
+          return {
+            response: { ok: false, status: 400 },
+            error: {
+              code: "ASSESSMENT_OVERRIDE_REASON_REQUIRED",
+              message: "Cần lý do khác AI.",
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const view = mount(HarnessAssessmentPanel, {
+      session: sessionFull,
+      applicationId: APP_1,
+      canWrite: true,
+      headingLevel: 2,
+      refreshKey: 0,
+      facts: undefined,
+      factsState: null,
+      integrity: undefined,
+    });
+    try {
+      await view.waitFor(() =>
+        view.find(
+          (n) =>
+            n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
+        ),
+      );
+
+      // Check AI tab contents first.
+      view
+        .find((n) => n.props.role === "tab" && n.text().trim() === "AI")
+        .props.onClick();
+      await view.flush();
+      const aiPanel = view.find(
+        (n) => n.props.role === "tabpanel" && !n.props.hidden,
+      );
+      const rerunBtn = findInside(
+        aiPanel,
+        (n) => n.type === "button" && n.text().includes("Cho AI đọc lại"),
+      );
+      assert.ok(rerunBtn);
+      assert.equal(rerunBtn.props["data-variant"], "outline");
+      assert.ok(aiPanel.text().includes("Chi tiết kỹ thuật"));
+      assert.ok(
+        findInside(
+          aiPanel,
+          (n) => n.type === "button" && n.text().includes("Kiểm tra công bằng"),
+        ),
+      );
+
+      // Return to Score tab, apply AI proposal -> "Lưu không kèm AI".
+      view
+        .find((n) => n.props.role === "tab" && n.text().includes("Chấm điểm"))
+        .props.onClick();
+      await view.flush();
+      view
+        .find(
+          (n) =>
+            n.type === "button" && n.text().includes("Dùng tất cả đề xuất"),
+        )
+        .props.onClick();
+      await view.flush();
+      assert.ok(
+        view.find(
+          (n) => n.type === "button" && n.text().includes("Lưu không kèm AI"),
+        ),
+      );
+
+      // Change criterion 1 from AI's 4 to 2 -> optional override link appears, textarea stays closed.
+      const ol = view.find(
+        (n) => n.type === "ol" && n.props["aria-label"] === "Tiêu chí chấm",
+      );
+      const criterion1 = findInside(ol, (n) => n.type === "li");
+      findInside(
+        criterion1,
+        (n) => n.props.role === "radio" && n.props["aria-label"] === "Mức 2",
+      ).props.onClick();
+      await view.flush();
+      assert.ok(
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().includes("Ghi lý do khác AI (không bắt buộc)"),
+        ),
+      );
+      assert.equal(
+        view.find((n) => n.type === "textarea"),
+        null,
+      );
+
+      // Saving hits ASSESSMENT_OVERRIDE_REASON_REQUIRED -> opens textarea and focuses it.
+      view
+        .find((n) => n.type === "button" && n.text().includes("Lưu đánh giá"))
+        .props.onClick();
+      await view.waitFor(
+        () =>
+          view.find((n) => n.type === "textarea") !== null &&
+          view
+            .text()
+            .includes(
+              "Nhập lý do cho mọi tiêu chí có mức khác đề xuất AI trước khi lưu.",
+            ),
+      );
+      const textarea = view.find((n) => n.type === "textarea");
+      assert.ok(textarea);
+      assert.equal(globalThis.document.activeElement, textarea);
+    } finally {
+      view.unmount();
+    }
+  }
 });

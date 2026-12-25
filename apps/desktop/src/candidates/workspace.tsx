@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
@@ -130,6 +130,45 @@ export function CandidateWorkspace({
   );
   const eraseDisabled = !canErase || loading || pending || !!command || blocked;
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const previousSelectedRef = useRef<string | null>(selectedId);
+  const returnFocusIdRef = useRef<string | null>(null);
+  const stalePageRef = useRef<typeof page>(null);
+
+  useEffect(() => {
+    const previous = previousSelectedRef.current;
+    previousSelectedRef.current = selectedId;
+    if (previous !== null && selectedId === null) {
+      returnFocusIdRef.current = previous;
+      stalePageRef.current = page;
+    } else if (selectedId !== null) {
+      returnFocusIdRef.current = null;
+      stalePageRef.current = null;
+    }
+
+    if (selectedId !== null || returnFocusIdRef.current === null) return;
+    if (!page) {
+      stalePageRef.current = null;
+      return;
+    }
+    if (page === stalePageRef.current) return;
+
+    const targetId = returnFocusIdRef.current;
+    returnFocusIdRef.current = null;
+    stalePageRef.current = null;
+    const item = page.items.find((candidate) => candidate.id === targetId);
+    if (!item) return;
+    const label = `Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`;
+    const buttons = sectionRef.current?.querySelectorAll("button");
+    if (!buttons) return;
+    for (const button of buttons) {
+      if (button.getAttribute("aria-label") === label) {
+        button.focus();
+        return;
+      }
+    }
+  }, [selectedId, page]);
+
   const visibleDetail = detail && detail.id === selectedId ? detail : null;
   const applicationKey = visibleDetail
     ? `${visibleDetail.id}:${visibleDetail.scope_id}:${visibleDetail.privacy_epoch}`
@@ -137,6 +176,7 @@ export function CandidateWorkspace({
 
   return (
     <section
+      ref={sectionRef}
       data-cv-screen=""
       className="candidate-workspace min-w-0 space-y-5"
       aria-label="Không gian ứng viên"
@@ -189,70 +229,77 @@ export function CandidateWorkspace({
               onHistoryMore={() => {
                 void moreHistory();
               }}
-            >
-              {canErase && visibleDetail.eligibility.can_request_erasure && (
-                <EraseCandidate
-                  candidateId={visibleDetail.id}
-                  expectedRevision={visibleDetail.revision}
-                  name={visibleDetail.display_name}
-                  disabled={eraseDisabled}
-                  onDelete={(target) => {
-                    openDelete([target]);
-                  }}
+              documents={
+                <CandidatePdfs
+                  key={[
+                    authority ?? "",
+                    visibleDetail.id,
+                    String(visibleDetail.revision),
+                    visibleDetail.privacy_epoch,
+                  ].join(":")}
+                  session={session}
+                  candidate={visibleDetail}
+                  canWrite={canWrite}
+                  onHasPdf={onHasPdf}
                 />
-              )}
-              <CandidatePdfs
-                key={[
-                  authority ?? "",
-                  visibleDetail.id,
-                  String(visibleDetail.revision),
-                  visibleDetail.privacy_epoch,
-                ].join(":")}
-                session={session}
-                candidate={visibleDetail}
-                canWrite={canWrite}
-                onHasPdf={onHasPdf}
-              />
-              <ApplicationsWorkspace
-                key={applicationKey}
-                session={session}
-                candidate={visibleDetail}
-                access={roleAccess}
-                blocked={blocked}
-                onOpenCandidate={select}
-              />
-            </CandidateDetail>
+              }
+              applications={
+                <ApplicationsWorkspace
+                  key={applicationKey}
+                  session={session}
+                  candidate={visibleDetail}
+                  access={roleAccess}
+                  blocked={blocked}
+                  onOpenCandidate={select}
+                />
+              }
+              erasure={
+                canErase && visibleDetail.eligibility.can_request_erasure ? (
+                  <EraseCandidate
+                    candidateId={visibleDetail.id}
+                    expectedRevision={visibleDetail.revision}
+                    name={visibleDetail.display_name}
+                    disabled={eraseDisabled}
+                    onDelete={(target) => {
+                      openDelete([target]);
+                    }}
+                  />
+                ) : null
+              }
+            />
           )}
-          <CandidateListView
-            search={search}
-            onSearchChange={setSearch}
-            query={query}
-            onQueryChange={setQuery}
-            metadata={metadata}
-            loading={loading}
-            page={page}
-            selectedId={selectedId}
-            syntheticAttestation={syntheticAttestation}
-            onSelect={select}
-            onDelete={
-              canErase
-                ? (target) => {
-                    openDelete([target]);
-                  }
-                : undefined
-            }
-            eraseDisabled={eraseDisabled}
-            selecting={
-              canErase
-                ? {
-                    list: listSelection,
-                    disabled: eraseDisabled,
-                    onDelete: openDelete,
-                  }
-                : undefined
-            }
-          />
-          {canErase && !visibleDetail && (
+          {selectedId === null && (
+            <CandidateListView
+              search={search}
+              onSearchChange={setSearch}
+              query={query}
+              onQueryChange={setQuery}
+              metadata={metadata}
+              loading={loading}
+              page={page}
+              selectedId={selectedId}
+              syntheticAttestation={syntheticAttestation}
+              onSelect={select}
+              onDelete={
+                canErase
+                  ? (target) => {
+                      openDelete([target]);
+                    }
+                  : undefined
+              }
+              eraseDisabled={eraseDisabled}
+              selecting={
+                canErase
+                  ? {
+                      list: listSelection,
+                      disabled: eraseDisabled,
+                      onDelete: openDelete,
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {canErase && selectedId === null && (
             <ErasureDuePanel
               session={session}
               refreshKey={String(erasures)}
