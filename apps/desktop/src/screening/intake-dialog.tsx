@@ -14,7 +14,7 @@ import {
 } from "../candidates/draft";
 import { CandidatePolicyFields } from "../candidates/policy-fields";
 import { neighbourAfterRemoval } from "../focus";
-import { formatLocalMinute } from "../format";
+import { formatDate, formatLocalMinute, localDateOf } from "../format";
 import {
   candidateMetadata,
   createRun,
@@ -58,6 +58,14 @@ type FocusRequest =
   | { kind: "consent"; field: NonNullable<CandidateFailure["field"]> | null }
   | { kind: "choose" };
 
+/** The batch's shared source and policies, with what the application knows already written. */
+function batchDraft(metadata: CandidateMetadata | null): CandidateDraft {
+  return {
+    ...candidateDraft(null, metadata),
+    source_description: `Nạp từ tệp CV ngày ${formatDate(localDateOf(new Date()))}.`,
+  };
+}
+
 /**
  * Drop many CVs into one position: each is read in memory to prefill a row,
  * staff confirm the rows and one consent block for the batch, then a queue
@@ -93,11 +101,9 @@ export function IntakeDialog({
   const [message, setMessage] = useState("");
   const [blockingRowId, setBlockingRowId] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [checkStatus, setCheckStatus] = useState("");
+  const [checked, setChecked] = useState(false);
   const [metadata, setMetadata] = useState<CandidateMetadata | null>(null);
-  const [draft, setDraft] = useState<CandidateDraft>(() =>
-    candidateDraft(null),
-  );
+  const [draft, setDraft] = useState<CandidateDraft>(() => batchDraft(null));
   const [consentFailure, setConsentFailure] = useState<CandidateFailure | null>(
     null,
   );
@@ -116,7 +122,6 @@ export function IntakeDialog({
   const nextFocus = useRef<FocusRequest | null>(null);
   const readingRef = useRef(false);
   const readAbort = useRef<AbortController | null>(null);
-  const wasChecking = useRef(false);
   // Defer regrouping while a pointer is down so buttons never shift before click.
   const unfreezeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -199,7 +204,7 @@ export function IntakeDialog({
         return;
       }
       setMetadata(merged);
-      if (previous === null) setDraft(candidateDraft(null, merged));
+      if (previous === null) setDraft(batchDraft(merged));
     } catch {
       if (!signal.aborted) {
         setBlockingRowId(null);
@@ -447,27 +452,20 @@ export function IntakeDialog({
   if (blockingRowId !== null && blockingMessage === "") setBlockingRowId(null);
   if (waiting && checkingCount === 0) setWaiting(false);
 
-  useEffect(() => {
-    if (rows.length === 0) {
-      wasChecking.current = false;
-      setCheckStatus("");
-      return;
-    }
-    if (checkingCount > 0) {
-      wasChecking.current = true;
-      setCheckStatus("Đang kiểm tra trùng CV.");
-    } else if (wasChecking.current) {
-      wasChecking.current = false;
-      setCheckStatus(
-        startNote({ fix: fixCount, checking: 0 }) || "Đã kiểm tra trùng xong.",
-      );
-    }
-  }, [rows.length, checkingCount, fixCount]);
+  // A duplicate check ran for the CVs of this batch.
+  const checkedNow = rows.length > 0 && (checked || checkingCount > 0);
+  if (checkedNow !== checked) setChecked(checkedNow);
 
   const footerNote =
     rows.length === 0
       ? ""
       : startNote({ fix: fixCount, checking: checkingCount });
+  const checkStatus =
+    checkingCount > 0
+      ? "Đang kiểm tra trùng CV."
+      : checked
+        ? footerNote || "Đã kiểm tra trùng xong."
+        : "";
   const errorMessage = blockingMessage || message;
   const waitingNotice =
     waiting && checkingCount > 0
