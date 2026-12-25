@@ -1,5 +1,5 @@
 import type { components } from "./generated/staff";
-import type { MemorySessionState } from "./session";
+import { LARGE_OPERATION_TIMEOUT_MS, type MemorySessionState } from "./session";
 
 export type Company = components["schemas"]["CompanyRecord"];
 export type CompanyPage = components["schemas"]["CompanyPage"];
@@ -12,7 +12,6 @@ export type CompanyCommand = components["schemas"]["CompanyCommandResult"];
 export type CompanyRestore = components["schemas"]["CompanyArchive"];
 export type CompanyRestoreCommand =
   components["schemas"]["CompanyRestoreResult"];
-export const COMPANY_DELETE_TIMEOUT_MS = 120_000;
 
 export type CompanyDelete = components["schemas"]["CompanyDelete"];
 export type CompanyDeleteCommand = components["schemas"]["CompanyDeleteResult"];
@@ -295,7 +294,7 @@ export class CompanyRepository {
   ) {
     return this.#unwrap(
       await this.session
-        .client({ timeoutMs: COMPANY_DELETE_TIMEOUT_MS + 10_000 })
+        .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
         .POST("/staff/v1/companies/{company_id}/delete", {
           signal,
           body,

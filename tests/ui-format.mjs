@@ -20,11 +20,11 @@ import {
 const source = new URL("../apps/desktop/src/format.ts", import.meta.url).href;
 const timestamp = "2026-11-04T18:30:45Z";
 
-for (const [zone, date, time, offset] of [
-  ["UTC", "04/11/2026", "18:30:45", "GMT"],
-  ["Asia/Ho_Chi_Minh", "05/11/2026", "01:30:45", "GMT+7"],
-  ["America/Los_Angeles", "04/11/2026", "10:30:45", "GMT-8"],
-  ["Pacific/Kiritimati", "05/11/2026", "08:30:45", "GMT+14"],
+for (const [zone, date, time] of [
+  ["UTC", "04/11/2026", "18:30"],
+  ["Asia/Ho_Chi_Minh", "05/11/2026", "01:30"],
+  ["America/Los_Angeles", "04/11/2026", "10:30"],
+  ["Pacific/Kiritimati", "05/11/2026", "08:30"],
 ]) {
   test(`calendar date stays fixed and timestamp follows OS zone ${zone}`, () => {
     const output = JSON.parse(
@@ -39,9 +39,8 @@ for (const [zone, date, time, offset] of [
       ),
     );
     assert.equal(output.date, "05/11/2026");
-    assert(output.stamp.includes(date), output.stamp);
-    assert(output.stamp.includes(time), output.stamp);
-    assert(output.stamp.includes(offset), output.stamp);
+    assert.equal(output.stamp, `${date} ${time}`);
+    assert.equal(output.stamp.includes("GMT"), false);
   });
 }
 
@@ -79,7 +78,7 @@ test("missing and invalid dates keep explicit unavailable labels", () => {
     assert.equal(formatTimestamp(value), "Chưa xác định");
 });
 
-test("invalid process timezone keeps a readable timestamp with explicit offset", () => {
+test("invalid process timezone keeps a readable minute timestamp", () => {
   const output = execFileSync(
     process.execPath,
     [
@@ -89,8 +88,7 @@ test("invalid process timezone keeps a readable timestamp with explicit offset",
     ],
     { encoding: "utf8", env: { ...process.env, TZ: "Invalid/Zone" } },
   ).trim();
-  assert.match(output, /\d{2}\/\d{2}\/2026/u);
-  assert.match(output, /GMT(?:[+-]\d{1,2}(?::\d{2})?)?/u);
+  assert.match(output, /^\d{2}\/\d{2}\/2026 \d{2}:\d{2}$/u);
 });
 
 test("formatting is display only and roles do not invent identity or authority", () => {

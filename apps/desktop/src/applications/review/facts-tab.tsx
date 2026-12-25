@@ -39,12 +39,12 @@ const ACTIONS: { decision: Decision; label: string; icon: ReactNode }[] = [
 
 const ALL_KINDS = "all";
 
-function stateText(fact: FactView): string {
+function stateLead(fact: FactView): string {
   const latest = fact.history[0];
   if (!latest) return "Chưa duyệt";
   return `${DECISION[latest.decision] ?? latest.decision}${
     latest.value ? `: ${latest.value}` : ""
-  } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · ${formatTimestamp(latest.created_at)}`;
+  } · ${latest.actor_login_name ?? "Tài khoản đã xóa"} · `;
 }
 
 /**
@@ -121,7 +121,7 @@ export function FactsTab({
       >
         {heading}
         <p className="m-0 text-sm text-muted-foreground">
-          Tài liệu chưa được trích xuất dữ kiện.
+          CV này chưa được đọc.
         </p>
         {canWrite && (
           <div>
@@ -131,7 +131,7 @@ export function FactsTab({
                 void facts.extract();
               }}
             >
-              {busy ? "Đang trích xuất…" : "Trích xuất dữ kiện"}
+              {busy ? "Đang đọc CV…" : "Đọc CV"}
             </Button>
           </div>
         )}
@@ -267,7 +267,7 @@ export function FactsTab({
             blindOn &&
             redact(current).normalize("NFC") !== current.normalize("NFC");
           const editing = draft?.item === fact.item && !namesCandidate;
-          const state = redact(stateText(fact));
+          const lead = redact(stateLead(fact));
           const kindText = kindLabel(a.kind);
           // The line that takes focus if this one leaves the filtered list.
           const next = () =>
@@ -385,8 +385,20 @@ export function FactsTab({
                     : "m-0 text-[0.8125rem] font-semibold text-foreground"
                 }
               >
-                {latest ? "✓ " : ""}
-                {state}
+                {latest ? (
+                  <>
+                    {"✓ "}
+                    {lead}
+                    <time
+                      dateTime={latest.created_at}
+                      title={latest.created_at}
+                    >
+                      {formatTimestamp(latest.created_at)}
+                    </time>
+                  </>
+                ) : (
+                  lead
+                )}
                 {a.polarity !== "asserted" &&
                   (a.polarity === "negated"
                     ? " · CV nói không có điều này."

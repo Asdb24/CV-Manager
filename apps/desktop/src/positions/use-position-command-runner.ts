@@ -251,7 +251,7 @@ export function usePositionCommandRunner({
     if (!canWrite) return;
     if (conflict && execute) {
       onSetMessage(
-        "Đọc bản mới và chọn áp dụng lại trước khi gửi nội dung đã giữ.",
+        "Tải lại và chọn áp dụng lại trước khi gửi nội dung đã giữ.",
       );
       return;
     }

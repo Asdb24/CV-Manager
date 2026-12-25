@@ -72,9 +72,6 @@ function sameSource(
   );
 }
 
-// Stable callback reference so the viewer's effects do not rerun on parent renders.
-const noopPreview = () => undefined;
-
 const CONNECTION =
   "Chưa đọc được hồ sơ ứng tuyển. Kiểm tra kết nối rồi bấm Thử lại.";
 
@@ -483,7 +480,6 @@ export function ReviewScreen({
                 setPage={(page) => {
                   setShown({ id: record.id, page, quote: null, seq: 0 });
                 }}
-                onPreview={noopPreview}
                 note={note}
                 quote={
                   shown.quote ? { text: shown.quote, seq: shown.seq } : null

@@ -704,13 +704,13 @@ test("the applications screen is usable again when the record changes during a r
           view.text().includes("Chưa có hồ sơ ứng tuyển"),
         );
         const retryBtn = view.find(
-          (n) => n.type === "button" && n.text() === "Thử lại thao tác",
+          (n) => n.type === "button" && n.text() === "Kiểm tra lại",
         );
         assert.ok(retryBtn);
         retryBtn.props.onClick();
         await postArrived.promise;
         await view.flush();
-        assert.ok(view.text().includes("Đang chờ kết quả thao tác ứng tuyển."));
+        assert.ok(view.text().includes("Đang chờ kết quả lưu."));
 
         // Candidate privacy_epoch changes while POST is still in flight.
         view.rerender({

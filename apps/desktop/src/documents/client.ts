@@ -1,7 +1,7 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { outcomeUnknown } from "@cv/api-client/retry";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { pdfUploadTimeoutMs } from "./timeouts";
+import { PDF_READING_TIMEOUT_MS, pdfUploadTimeoutMs } from "./timeouts";
 
 export type PdfRecord = components["schemas"]["PdfRecord"];
 export type PdfTarget = { candidate_id: string; revision: number };
@@ -196,6 +196,8 @@ export async function uploadPdf(
   }
 }
 
+export type PdfReadingState =
+  components["schemas"]["ExtractionStatus"]["state"];
 export type FactList = components["schemas"]["FactList"];
 export type FactView = components["schemas"]["FactView"];
 export type FactReviewWrite = components["schemas"]["FactReviewWrite"];
@@ -205,6 +207,22 @@ const documentParams = (target: PdfTarget, document_id: string) => ({
   path: { candidate_id: target.candidate_id, document_id },
   query: { revision: target.revision },
 });
+
+/** Current parser reading state for one stored CV. */
+export async function pdfReadingState(
+  session: MemorySessionState,
+  target: PdfTarget,
+  documentId: string,
+  signal?: AbortSignal,
+): Promise<PdfReadingState> {
+  const status = received(
+    await session.client().GET(extraction, {
+      params: documentParams(target, documentId),
+      signal: signal ?? null,
+    }),
+  );
+  return status.state;
+}
 
 /** Facts of the current extraction; FACT_EXTRACTION_REQUIRED until one ran. */
 export async function pdfFacts(
@@ -225,11 +243,15 @@ export async function runPdfExtraction(
   session: MemorySessionState,
   target: PdfTarget,
   documentId: string,
+  signal?: AbortSignal,
 ) {
   return received(
-    await session.client().POST(extraction, {
-      params: documentParams(target, documentId),
-    }),
+    await session
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
+      .POST(extraction, {
+        params: documentParams(target, documentId),
+        signal: signal ?? null,
+      }),
   );
 }
 

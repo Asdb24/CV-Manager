@@ -2080,6 +2080,21 @@ test("R30: SessionsDialog reloads sessions when blocked clears after revokeOne f
       );
       assert.ok(view.text().includes("Các lần đăng nhập của Nguyễn Lan"));
       assert.ok(view.text().includes("Đăng xuất khỏi mọi nơi"));
+      const times = view.findAll((n) => n.type === "time");
+      assert.ok(
+        times.some(
+          (n) =>
+            n.props.dateTime === "2026-12-20T08:00:00Z" &&
+            n.props.title === "2026-12-20T08:00:00Z",
+        ),
+      );
+      assert.ok(
+        times.some(
+          (n) =>
+            n.props.dateTime === "2026-12-20T16:00:00Z" &&
+            n.props.title === "2026-12-20T16:00:00Z",
+        ),
+      );
       assert.equal(
         sessionGetCalls,
         1,

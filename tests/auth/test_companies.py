@@ -18,7 +18,8 @@ import pytest
 from conftest import AuthWorkspace
 from cv_api.app import create_app
 from cv_api.authentication import Authentication
-from cv_api.companies import COMPANY_DELETE_TIMEOUT_MS, Companies, CompanyError
+from cv_api.companies import Companies, CompanyError
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
 from cv_foundation.company_contracts import CompanyCreate, CompanyDelete
 from cv_foundation.database import Database, Transaction, configured_database
 from cv_foundation.settings import Settings
@@ -1047,7 +1048,7 @@ def test_company_delete_statement_timeout_is_scoped_to_delete_transaction(
         assert str(result.id) == first["id"] and result.replayed is False
         assert len(observed) == 1
         delete_pid, inside_stmt, inside_lock = observed[0]
-        assert inside_stmt == str(COMPANY_DELETE_TIMEOUT_MS)
+        assert inside_stmt == str(LARGE_OPERATION_TIMEOUT_MS)
         assert inside_lock == "4000"
 
         with api.transaction(a.token) as (tx, _):

@@ -512,7 +512,7 @@ await withArchiveWorkspace(
     assert.ok(view.text().includes("Công ty vừa được cập nhật ở nơi khác."));
     assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
 
-    findButton(view, "Đọc bản mới").props.onClick();
+    findButton(view, "Tải lại").props.onClick();
     await view.flush();
     assert.ok(view.text().includes("Lưu trữ Công ty Mẫu A (bản 2)"));
     assert.equal(workspace().formError, null);
@@ -552,7 +552,7 @@ await withArchiveWorkspace(
 
     assert.ok(view.text().includes("Công ty đã có phiên bản mới."));
     assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
-    const reloadBtn = findButton(view, "Đọc bản mới");
+    const reloadBtn = findButton(view, "Tải lại");
     assert.ok(reloadBtn);
 
     reloadBtn.props.onClick();
@@ -645,7 +645,7 @@ await withArchiveWorkspace(
     assert.ok(view.text().includes("Công ty đã có phiên bản mới."));
     assert.equal(findButton(view, "Lưu trữ")?.props.disabled, true);
 
-    const reloadBtn = findButton(view, "Đọc bản mới");
+    const reloadBtn = findButton(view, "Tải lại");
     assert.ok(reloadBtn);
     reloadBtn.props.onClick();
     await view.flush();

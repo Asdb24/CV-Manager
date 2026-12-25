@@ -18,6 +18,10 @@ export type SessionTicket = Readonly<{
 /** Upper bound for one long transfer such as a PDF byte upload. */
 export const MAX_TRANSFER_TIMEOUT_MS = 30 * 60_000;
 
+/** For a request over a whole run or company, whose size has no cap. Longer than the
+ * server's own limit (time_limits.py), so the server's answer arrives first. */
+export const LARGE_OPERATION_TIMEOUT_MS = 130_000;
+
 /**
  * Where a live session survives a page reload. Implementations must never throw
  * and may forget at any time; the server is asked before a stored session is used.

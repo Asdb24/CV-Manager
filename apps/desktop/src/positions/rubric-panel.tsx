@@ -116,8 +116,14 @@ export function RubricHistoryDetails({
                       .
                     </p>
                     <p className="m-0">
-                      Thời điểm ghi nhận: {formatTimestamp(rubric.created_at)}.
-                      Dấu nội dung:{" "}
+                      Thời điểm ghi nhận:{" "}
+                      <time
+                        dateTime={rubric.created_at}
+                        title={rubric.created_at}
+                      >
+                        {formatTimestamp(rubric.created_at)}
+                      </time>
+                      . Dấu nội dung:{" "}
                       <span className="font-mono">
                         {rubric.definition_digest}
                       </span>

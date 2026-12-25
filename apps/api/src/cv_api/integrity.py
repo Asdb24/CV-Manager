@@ -41,6 +41,7 @@ from pydantic import ValidationError
 from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
     STATUS_MESSAGES,
     classify,
     refusal_code,
@@ -146,7 +147,7 @@ class IntegritySignals:
                     raise IntegrityError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:

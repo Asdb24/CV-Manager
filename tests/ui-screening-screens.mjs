@@ -4145,3 +4145,28 @@ test("IntakeDialog Dừng đọc cancels a large selection mid-way, keeps edited
     view.unmount();
   }
 });
+
+test("the board and a new order of a whole run wait longer than the server's own long limit", async () => {
+  const { getBoard, rescoreRun } = loadTsxModule(
+    "apps/desktop/src/screening/client.ts",
+  );
+  const [, limit] = /LARGE_OPERATION_TIMEOUT_MS = ([\d_]+)/u.exec(
+    readFileSync("apps/api/src/cv_api/time_limits.py", "utf8"),
+  );
+  const serverLimit = Number(limit.replaceAll("_", ""));
+  const waits = [];
+  const answer = async () => ({
+    response: { ok: true, status: 200 },
+    data: {},
+  });
+  const session = {
+    client: (options) => {
+      waits.push(options?.timeoutMs ?? 0);
+      return { GET: answer, POST: answer };
+    },
+  };
+  await getBoard(session, "run-1", new AbortController().signal);
+  await rescoreRun(session, "run-1", "Lượt mẫu", "key-1");
+  assert.equal(waits.length, 2);
+  assert.ok(waits.every((wait) => wait > serverLimit));
+});

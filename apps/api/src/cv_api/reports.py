@@ -25,7 +25,12 @@ from cv_foundation.rubric_health import analyze_rubric_health
 from cv_foundation.settings import Resources
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    STATUS_MESSAGES,
+    classify,
+    session_lost,
+)
 
 # One CSV holds at most this many rows; a larger selection must be narrowed by filter.
 EXPORT_MAX_ROWS = 5000
@@ -74,7 +79,7 @@ class Reports:
                     raise ReportError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:

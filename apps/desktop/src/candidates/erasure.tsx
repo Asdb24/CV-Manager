@@ -348,6 +348,7 @@ export function ErasureDueView({
                               từ{" "}
                               <time
                                 dateTime={item.consent_ended_at}
+                                title={item.consent_ended_at}
                                 className={
                                   /^\d/u.test(endedText)
                                     ? "font-mono text-xs tabular-nums"

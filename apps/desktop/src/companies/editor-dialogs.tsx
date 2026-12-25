@@ -33,7 +33,7 @@ function NewVersionNotice({
         Công ty đã có phiên bản mới. Đọc lại trạng thái trước khi xác nhận.
       </p>
       <Button variant="outline" disabled={pending} onClick={onReload}>
-        Đọc bản mới
+        Tải lại
       </Button>
     </div>
   );

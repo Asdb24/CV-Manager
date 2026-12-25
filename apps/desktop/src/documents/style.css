@@ -27,19 +27,10 @@
   padding-inline-end: 1.5rem;
 }
 
-.pdf-list,
-.pdf-checklist {
+.pdf-list {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.pdf-checklist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.8125rem;
-  color: var(--muted-foreground);
 }
 
 .pdf-viewer-dialog {

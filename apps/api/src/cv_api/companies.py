@@ -31,8 +31,18 @@ from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
 from cv_api.authentication import Authentication
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    STATUS_MESSAGES,
+    UNKNOWN_OUTCOME_MESSAGE,
+    classify,
+    session_lost,
+    unavailable_message,
+)
 from cv_api.like import like_pattern
+from cv_api.time_limits import allow_large_operation
 
 ACTIVE_PAGE_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
  WHERE c.tenant_id=%s AND c.removed_at IS NULL
@@ -52,8 +62,6 @@ ALL_SEARCH_SQL = """SELECT cv.company_record_json(c) FROM cv.company c
 DUPLICATE_SQL = """SELECT id,name,office_location FROM cv.company
  WHERE tenant_id=%s AND removed_at IS NULL AND id<>%s
  AND name_comparison=cv.company_comparison_v1(%s) ORDER BY id LIMIT %s"""
-# Permanent company deletion may remove many positions, runs and applications in one transaction.
-COMPANY_DELETE_TIMEOUT_MS = 120_000
 
 
 class CompanyError(RuntimeError):
@@ -70,7 +78,7 @@ class CompanyError(RuntimeError):
         self.record = CompanyErrorRecord(code=code, message=message, field=field, action=action)
 
 
-def persistence_error(error: PersistenceError) -> CompanyError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> CompanyError:
     code = str(error)
     if session_lost(error):
         return CompanyError(
@@ -80,7 +88,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             code,
             409,
-            "Thao tác cũ cần được đối soát trước khi gửi lại.",
+            ROLE_COMMAND_RECONCILIATION_MESSAGE,
             action="reconcile_previous_command",
         )
     if code in {"ACCESS_DENIED", "COMPANY_ACCESS_DENIED"}:
@@ -103,7 +111,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             "IDEMPOTENCY_CONFLICT",
             409,
-            "Khóa thao tác đã dùng cho nội dung khác.",
+            IDEMPOTENCY_CONFLICT_MESSAGE,
             action="review_operation_content",
         )
     if code == "COMPANY_ARCHIVED":
@@ -150,7 +158,7 @@ def persistence_error(error: PersistenceError) -> CompanyError:
         return CompanyError(
             public,
             503,
-            "Chưa hoàn tất thao tác. Kiểm tra kết nối và thử lại cùng khóa thao tác.",
+            unavailable_message(writing),
             action="retry_same_key",
         )
     if status == 409:
@@ -179,7 +187,9 @@ class Companies:
         return result
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[tuple[Transaction, UUID]]:
+    def transaction(
+        self, proof: str, *, writing: bool = False
+    ) -> Iterator[tuple[Transaction, UUID]]:
         try:
             with self.authentication.staff(proof) as tx:
                 revision = tx.execute("SELECT cv.database_ready()").fetchone()
@@ -187,7 +197,7 @@ class Companies:
                     raise CompanyError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API công ty.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 row = tx.execute("SELECT cv.company_authorize_v2()").fetchone()
                 if row is None:
@@ -195,7 +205,7 @@ class Companies:
                 tenant = UUID(row[0]["tenant_id"])
                 yield tx, tenant
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     def constraints(self) -> CompanyConstraints:
         r = self.resources
@@ -228,13 +238,13 @@ class Companies:
     def restore(
         self, proof: str, key: UUID, company: UUID, body: CompanyArchive
     ) -> CompanyRestoreResult:
-        with self.transaction(proof) as (tx, _):
+        with self.transaction(proof, writing=True) as (tx, _):
             row = tx.execute(
                 "SELECT cv.company_restore_v1(%s,%s,%s,%s)",
                 (company, body.expected_revision, key, self.resources.company_page_size),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được khôi phục.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             return CompanyRestoreResult.model_validate(row[0])
 
     def delete_preview(self, proof: str, body: CompanyDeletePreviewRequest) -> CompanyDeletePreview:
@@ -252,17 +262,14 @@ class Companies:
     def delete(
         self, proof: str, key: UUID, company: UUID, body: CompanyDelete
     ) -> CompanyDeleteResult:
-        with self.transaction(proof) as (tx, _):
-            tx.execute(
-                "SELECT set_config('statement_timeout', %s, true)",
-                (str(COMPANY_DELETE_TIMEOUT_MS),),
-            )
+        with self.transaction(proof, writing=True) as (tx, _):
+            allow_large_operation(tx)
             row = tx.execute(
                 "SELECT cv.company_delete_v2(%s,%s,%s,%s,%s)",
                 (company, body.expected_revision, body.positions, body.applications, key),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa xác nhận được xóa công ty.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             return CompanyDeleteResult.model_validate(row[0])
 
     def query(self, proof: str, query: CompanyQuery) -> CompanyPage:
@@ -338,13 +345,13 @@ class Companies:
                 "company_phone_characters",
             }
         )
-        with self.transaction(proof) as (tx, tenant):
+        with self.transaction(proof, writing=True) as (tx, tenant):
             row = tx.execute(
                 "SELECT cv.company_write_v2(%s,%s,%s,%s,%s,%s)",
                 (op, company, expected, key, Jsonb(payload), Jsonb(bounds)),
             ).fetchone()
             if row is None:
-                raise CompanyError("DATABASE_UNAVAILABLE", 503, "Chưa hoàn tất thao tác công ty.")
+                raise CompanyError("DATABASE_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
             record = CompanyRecord.model_validate(row[0]["company"])
             suggestions = [
                 CompanyDuplicate(

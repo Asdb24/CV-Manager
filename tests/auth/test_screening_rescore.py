@@ -20,7 +20,9 @@ from uuid import uuid4
 import psycopg
 import pytest
 from cv_api.assessments import ai_state
+from cv_api.time_limits import LARGE_OPERATION_TIMEOUT_MS
 from cv_foundation.ai_proposal_contracts import AiAssessmentLatest
+from cv_foundation.database import Transaction
 from network_fixture import network_workspace
 from psycopg import sql
 from test_ai_assessments import AiCase, store_extraction
@@ -135,6 +137,41 @@ def assessments(r: Recruitment) -> int:
         row = db.execute("SELECT count(*) FROM cv.assessment").fetchone()
     assert row is not None
     return int(row[0])
+
+
+def test_reading_or_copying_a_whole_run_gets_the_long_time_limit(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = recruitment
+    run = checked(open_run(r), 201)["run"]["id"]
+    approve_next_rubric(r)
+    limits: dict[str, int] = {}
+    execute = Transaction.execute
+
+    def watched(tx: Transaction, statement: str, parameters: Any = None) -> Any:
+        for name in ("screening_board_v3", "screening_run_rescore_v2", "screening_run_list"):
+            if name in statement:
+                row = execute(
+                    tx, "SELECT setting::integer FROM pg_settings WHERE name='statement_timeout'"
+                ).fetchone()
+                assert row is not None
+                limits[name] = int(row[0])
+        return execute(tx, statement, parameters)
+
+    monkeypatch.setattr(Transaction, "execute", watched)
+    board(r, run)
+    checked(rescore(r, run), 201)
+    checked(
+        r.workspace.client.get(
+            RUNS,
+            headers=r.recruiter.headers(),
+            params={"position_id": str(r.position["position_id"])},
+        )
+    )
+    assert limits["screening_board_v3"] == LARGE_OPERATION_TIMEOUT_MS
+    assert limits["screening_run_rescore_v2"] == LARGE_OPERATION_TIMEOUT_MS
+    # The next transaction on the same pool is back at the ordinary limit.
+    assert limits["screening_run_list"] < LARGE_OPERATION_TIMEOUT_MS
 
 
 def test_a_run_is_rescored_once_on_the_newer_rubric_with_its_visible_applications(

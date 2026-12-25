@@ -79,6 +79,20 @@ STATUS_MESSAGES = {
     503: "Chưa kết nối được dịch vụ. Kiểm tra kết nối rồi thử lại cùng thao tác.",
 }
 
+# Shared plain-language messages used across domain error tables.
+UNKNOWN_OUTCOME_MESSAGE = "Chưa biết đã lưu được chưa. Hãy gửi lại; ứng dụng không lưu trùng."
+IDEMPOTENCY_CONFLICT_MESSAGE = (
+    "Lần lưu trước đã được ghi với nội dung khác. Đóng hộp này, tải lại rồi làm lại."
+)
+ROLE_COMMAND_RECONCILIATION_MESSAGE = (
+    "Thao tác này có thể đã được lưu từ trước. Đóng hộp này, tải lại và kiểm tra trước khi làm lại."
+)
+DATABASE_MIGRATIONS_REQUIRED_MESSAGE = (
+    "Dữ liệu chưa được nâng cấp cho bản này. "
+    "Đóng ứng dụng rồi mở lại; nếu vẫn lỗi, báo quản trị viên."
+)
+EDIT_CONFLICT_MESSAGE = "Người khác vừa sửa mục này. Bấm Tải lại để xem bản mới."
+
 # Codes whose meaning the status message would misstate.
 CODE_MESSAGES = {
     "AUTH_SESSION_LIMIT": "Tài khoản đã mở đủ số phiên cho phép. Đăng xuất ở thiết bị khác "
@@ -90,6 +104,9 @@ CODE_MESSAGES = {
         "Bạn đã nhập sai mật khẩu quá nhiều lần. Chờ một phút rồi thử lại."
     ),
     "PASSWORD_UNCHANGED": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    "IDEMPOTENCY_CONFLICT": IDEMPOTENCY_CONFLICT_MESSAGE,
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": ROLE_COMMAND_RECONCILIATION_MESSAGE,
+    "DATABASE_MIGRATIONS_REQUIRED": DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
 }
 
 # Refusals shared by more than one domain error table.
@@ -111,6 +128,11 @@ APPLICATION_LIFECYCLE_CONFLICT: tuple[int, str] = (
 
 def message(status: int, code: str) -> str:
     return CODE_MESSAGES.get(code, STATUS_MESSAGES[status])
+
+
+def unavailable_message(writing: bool) -> str:
+    """Return the 503 message: an uncertain write warns against duplicates; a read does not."""
+    return UNKNOWN_OUTCOME_MESSAGE if writing else STATUS_MESSAGES[503]
 
 
 def refusal_code(error: PersistenceError) -> str:

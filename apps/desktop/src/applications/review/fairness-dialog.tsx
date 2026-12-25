@@ -298,7 +298,7 @@ function FairnessBody({
           <ul className="m-0 grid gap-1 ps-5 text-[0.8125rem] text-muted-foreground">
             {history.map((record) => (
               <li key={record.id}>
-                <time dateTime={record.created_at}>
+                <time dateTime={record.created_at} title={record.created_at}>
                   {formatTimestamp(record.created_at)}
                 </time>{" "}
                 {recordSummary(record)}

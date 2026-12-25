@@ -531,20 +531,20 @@ test("n < 5 (insufficient sample) renders 'Chưa đủ dữ liệu' with zero st
     );
   }
   assert.equal(html.includes("Ghi nhận không được hiện"), false);
-  // Raw counts still include N, insufficient-sample wording matches spec, and fixed disclaimer is visible.
+  // Sample size N appears in summary and caption; cells show clean raw counts without repeated /N.
   assert.ok(html.includes("N = 3"));
   assert.ok(
-    html.includes(
-      "Mới có N = 3 hồ sơ đã chấm theo phiên bản này. Cần tối thiểu 5 hồ sơ để hiện ghi nhận phân bố theo tiêu chí.",
-    ),
+    html.includes("Mới chấm 3 hồ sơ, cần ít nhất 5 hồ sơ để nhận xét."),
   );
   assert.equal(html.includes("3/5"), false);
   assert.equal(html.includes("Bản nháp"), false);
-  assert.ok(html.includes("2/3 hồ sơ"));
-  assert.ok(html.includes("Mức 2: 1/3"));
+  assert.ok(html.includes("2 hồ sơ"));
+  assert.equal(html.includes("2/3 hồ sơ"), false);
+  assert.ok(html.includes("Mức 2: 1"));
+  assert.equal(html.includes("Mức 2: 1/3"), false);
   assert.ok(
     html.includes(
-      "Có AI 2/3 hồ sơ: xác nhận 1, sửa 1 (trong đó 1 liên quan Chưa rõ)",
+      "Có AI 2 hồ sơ: xác nhận 1, sửa 1 (trong đó 1 liên quan Chưa rõ)",
     ),
   );
   assert.ok(html.includes(AI_DISCLAIMER_VI));
@@ -595,7 +595,8 @@ test("n === 0 renders 'Chưa đủ dữ liệu' cleanly without warnings or divi
 
   assert.ok(html.includes(INSUFFICIENT_SAMPLE_LABEL));
   assert.ok(html.includes("N = 0"));
-  assert.ok(html.includes("Chưa có bản chấm tham khảo AI (0/0)"));
+  assert.ok(html.includes("Chưa có bản chấm tham khảo AI"));
+  assert.equal(html.includes("(0/0)"), false);
   assert.equal(html.includes("NaN"), false);
   assert.equal(html.includes("Infinity"), false);
   assert.equal(html.includes('role="alert"'), false);
@@ -629,8 +630,11 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
   const summarySpans = [
     ...summaryMatch[1].matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/gu),
   ].map((m) => m[1].replace(/<[^>]+>/gu, ""));
-  assert.equal(summarySpans[0], "Đã chấm theo phiên bản 2: 10/14 hồ sơ");
-  assert.equal(summarySpans[1], "Có tham khảo AI: 8/10 hồ sơ");
+  assert.equal(
+    summarySpans[0],
+    "Đã chấm theo phiên bản 2: 10/14 hồ sơ (N = 10)",
+  );
+  assert.equal(summarySpans[1], "Có tham khảo AI: 8 hồ sơ");
   const summaryText = summaryMatch[1].replace(/<[^>]+>/gu, "");
   assert.doesNotMatch(
     summaryText,
@@ -639,7 +643,7 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
   );
   assert.ok(html.includes("N = 10"));
 
-  // Level histogram strictly levels 1–5 with N, separate from Chưa rõ.
+  // Level histogram strictly levels 1–5 without repeating /N, separate from Chưa rõ.
   const histogram = formatLevelHistogram(report.criteria[0]);
   assert.deepEqual(
     histogram.map((item) => item.level),
@@ -647,52 +651,56 @@ test("n >= 5 renders raw counts with N on every count, 1-5 histogram separate fr
   );
   assert.deepEqual(
     histogram.map((item) => item.text),
-    ["Mức 1: 1/10", "Mức 2: 2/10", "Mức 3: 1/10", "Mức 4: 0/10", "Mức 5: 0/10"],
+    ["Mức 1: 1", "Mức 2: 2", "Mức 3: 1", "Mức 4: 0", "Mức 5: 0"],
   );
   for (const item of histogram) {
     assert.ok(html.includes(item.text));
   }
-  assert.ok(html.includes("Chưa rõ (tách riêng)"));
-  assert.ok(html.includes("6/10 hồ sơ"));
+  assert.ok(html.includes(">6 hồ sơ</td>"));
+  assert.equal(html.includes(">6/10 hồ sơ</td>"), false);
 
   // Weight displays raw value with Vietnamese comma separator.
   assert.ok(html.includes("Trọng số 60%"));
   assert.ok(html.includes("Trọng số 40,5%"));
 
-  // Mandatory raw counts with N.
+  // Mandatory raw counts without repeating /N.
   assert.equal(
     formatMandatoryCounts(report.criteria[0]),
-    "Đạt 1/10, chưa đạt 7/10, chưa rõ 2/10",
+    "Đạt 1, chưa đạt 7, chưa rõ 2",
   );
   assert.equal(formatMandatoryCounts(report.criteria[1]), "Không áp dụng");
-  assert.ok(html.includes("Đạt 1/10, chưa đạt 7/10, chưa rõ 2/10"));
+  assert.ok(html.includes("Đạt 1, chưa đạt 7, chưa rõ 2"));
 
   // AI raw counts only (AI count first, never accuracy-like 2/8 or 6/8 ratios).
   assert.equal(
     formatAiCounts(report.criteria[0]),
-    "Có AI 8/10 hồ sơ: xác nhận 2, sửa 6 (trong đó 3 liên quan Chưa rõ)",
+    "Có AI 8 hồ sơ: xác nhận 2, sửa 6 (trong đó 3 liên quan Chưa rõ)",
   );
   assert.equal(
     formatAiCounts(report.criteria[2]),
-    "Chưa có bản chấm tham khảo AI (0/10)",
+    "Chưa có bản chấm tham khảo AI",
   );
   assert.ok(
     html.includes(
-      "Có AI 8/10 hồ sơ: xác nhận 2, sửa 6 (trong đó 3 liên quan Chưa rõ)",
+      "Có AI 8 hồ sơ: xác nhận 2, sửa 6 (trong đó 3 liên quan Chưa rõ)",
     ),
   );
   assert.equal(html.includes("2/8"), false);
   assert.equal(html.includes("6/8"), false);
-  assert.ok(html.includes("Chưa có bản chấm tham khảo AI (0/10)"));
+  assert.ok(html.includes("Chưa có bản chấm tham khảo AI"));
 
-  // Fixed disclaimer visibly present.
-  assert.ok(html.includes(AI_DISCLAIMER_VI));
+  // Fixed disclaimer visibly present exactly once (in the table caption).
+  assert.equal(
+    (html.match(new RegExp(AI_DISCLAIMER_VI, "gu")) ?? []).length,
+    1,
+    "AI disclaimer must appear once (in the table caption)",
+  );
 
   // Descriptive flags & hints rendered cleanly when sufficient.
   assert.ok(html.includes(FLAG_LABELS.HIGH_UNKNOWN));
   assert.ok(html.includes(FLAG_LABELS.FREQUENT_MANDATORY_FAIL));
   assert.ok(html.includes(FLAG_LABELS.LOW_DISCRIMINATION));
-  assert.ok(html.includes("Không có ghi nhận nổi bật (N = 10)"));
+  assert.ok(html.includes("Không có gì cần chú ý"));
   assert.ok(html.includes("Mức Chưa rõ ở 6/10 hồ sơ."));
   assert.ok(html.includes("Tiêu chí bắt buộc chưa đạt ở 7/10 hồ sơ."));
   assert.ok(html.includes("8/10 hồ sơ có mức điểm cùng ở mức 3."));
@@ -722,7 +730,6 @@ test("empty, loading, and error states render accessible feedback and recovery a
     }),
   );
   assert.ok(unselected.includes("Chọn công ty và vị trí ở bộ lọc phía trên"));
-  assert.ok(unselected.includes(AI_DISCLAIMER_VI));
 
   // Position has no approved rubric versions (empty or draft-only)
   const noVersions = renderWithUi(
@@ -863,18 +870,20 @@ test("loadPositionRubricVersions maps server errors to ReportRequestError", asyn
   );
 });
 
-test("ReportsPage mounts RubricHealthPanel cleanly and source obeys all copy/architecture guardrails", () => {
+test("ReportsPage folds RubricHealthPanel closed by default and source obeys all copy/architecture guardrails", () => {
   const session = makeSession();
   const html = renderWithUi(
     React.createElement(ReportsPage, { session, blocked: false }),
   );
-  // Existing Reports controls & note remain intact alongside Rubric Health section.
+  // Existing Reports controls remain intact while Rubric Health starts folded and unmounted.
   assert.ok(html.includes("Bộ lọc báo cáo"));
-  assert.ok(html.includes("Tải CSV"));
-  assert.ok(html.includes("Sức khỏe bộ tiêu chí"));
-  assert.ok(html.includes(AI_DISCLAIMER_VI));
-  assert.ok(
+  assert.ok(html.includes("Tải bảng Excel (.csv)"));
+  assert.ok(html.includes("Nâng cao: kiểm tra bộ tiêu chí"));
+  assert.ok(html.includes('aria-expanded="false"'));
+  assert.equal(html.includes("Bộ tiêu chí có dễ chấm không?"), false);
+  assert.equal(
     html.includes("Chỉ bản đánh giá do nhân viên lưu mới được tính điểm"),
+    false,
   );
 
   const source = readFileSync(
@@ -1873,11 +1882,11 @@ test("boundary matrix: n = 0, 1, 4, 5, 500 enforce insufficient vs sufficient ru
       `disclaimer must appear for n=${n}`,
     );
     assert.ok(
-      html.includes(`${n}/${n} hồ sơ`),
-      `unknown count must include /${n}`,
+      html.includes(`${n} hồ sơ`),
+      `unknown count must appear for n=${n}`,
     );
     for (const lvl of HISTOGRAM_LEVELS) {
-      assert.ok(html.includes(`Mức ${lvl}: 0/${n}`));
+      assert.ok(html.includes(`Mức ${lvl}: 0`));
     }
     assert.equal(html.includes("NaN"), false);
     assert.equal(html.includes("Infinity"), false);
@@ -1919,7 +1928,6 @@ test("stress & edge cases: empty criteria, 20 criteria with XSS chars, all-Unkno
     emptyCriteriaHtml.includes("Bộ tiêu chí này chưa có tiêu chí nào (N = 10)"),
   );
   assert.equal(emptyCriteriaHtml.includes("<table"), false);
-  assert.ok(emptyCriteriaHtml.includes(AI_DISCLAIMER_VI));
 
   // 2. 20 criteria stress with long Vietnamese titles & XSS special characters, N = 500
   const N = 500;
@@ -2041,9 +2049,11 @@ test("stress & edge cases: empty criteria, 20 criteria with XSS chars, all-Unkno
     stressHtml.includes("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"),
   );
 
-  // Exactly 20 body rows, each with 1 <th scope="row"> + 5 <td> cells; every count cell includes /500.
+  // Exactly 20 body rows, each with 1 <th scope="row"> + 5 <td> cells; N = 500 is stated once in summary and once in caption, not in cells.
+  assert.equal((stressHtml.match(/N = 500/gu) ?? []).length, 2);
   const bodyMatch = /<tbody[^>]*>([\s\S]*?)<\/tbody>/u.exec(stressHtml);
   assert.ok(bodyMatch, "table tbody must exist");
+  assert.equal(bodyMatch[1].includes("N = 500"), false);
   const rows = [...bodyMatch[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gu)];
   assert.equal(rows.length, 20, "all 20 criteria rows must render");
   for (const rowMatch of rows) {
@@ -2059,39 +2069,44 @@ test("stress & edge cases: empty criteria, 20 criteria with XSS chars, all-Unkno
       ...rowMatch[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gu),
     ].map((m) => m[1]);
     assert.equal(cells.length, 5, "each criterion row must have 5 <td> cells");
-    // Col 0 (histogram 1-5): 5 items, each with /500
-    assert.equal((cells[0].match(/\/500/gu) ?? []).length, 5);
-    // Col 1 (Chưa rõ): count/500
-    assert.ok(cells[1].includes("/500 hồ sơ"));
-    // Col 2 (Mandatory): either "Không áp dụng" or 3 counts with /500
+    // Col 0 (Điểm cần chú ý): flags/hints or "Không có gì cần chú ý"
+    assert.ok(cells[0].length > 0);
+    // Col 1 (histogram 1-5): 5 items, without repeating /500
+    assert.equal((cells[1].match(/Mức [1-5]: \d+/gu) ?? []).length, 5);
+    assert.equal(cells[1].includes("/500"), false);
+    // Col 2 (Chưa rõ): raw count without /500
+    assert.match(cells[2], /\d+ hồ sơ/u);
+    assert.equal(cells[2].includes("/500"), false);
+    // Col 3 (Mandatory): either "Không áp dụng" or 3 raw counts
     assert.ok(
-      cells[2].includes("Không áp dụng") ||
-        (cells[2].match(/\/500/gu) ?? []).length === 3,
+      cells[3].includes("Không áp dụng") ||
+        /Đạt \d+, chưa đạt \d+, chưa rõ \d+/u.test(cells[3]),
     );
-    // Col 3 (AI raw counts): zero % signs, AI count first with /500
+    assert.equal(cells[3].includes("/500"), false);
+    // Col 4 (AI raw counts): zero % signs, raw counts without /500
     assert.equal(
-      cells[3].includes("%"),
+      cells[4].includes("%"),
       false,
       "AI cell must never show a percentage",
     );
     assert.ok(
-      cells[3].includes("(0/500)") ||
-        /Có AI \d+\/500 hồ sơ: xác nhận \d+, sửa \d+ \(trong đó \d+ liên quan Chưa rõ\)/u.test(
-          cells[3],
+      cells[4].includes("Chưa có bản chấm tham khảo AI") ||
+        /Có AI \d+ hồ sơ: xác nhận \d+, sửa \d+ \(trong đó \d+ liên quan Chưa rõ\)/u.test(
+          cells[4],
         ),
     );
   }
 
   // Verify exact AI edge strings present.
-  assert.ok(stressHtml.includes("Chưa có bản chấm tham khảo AI (0/500)"));
+  assert.ok(stressHtml.includes("Chưa có bản chấm tham khảo AI"));
   assert.ok(
     stressHtml.includes(
-      "Có AI 500/500 hồ sơ: xác nhận 500, sửa 0 (trong đó 0 liên quan Chưa rõ)",
+      "Có AI 500 hồ sơ: xác nhận 500, sửa 0 (trong đó 0 liên quan Chưa rõ)",
     ),
   );
   assert.ok(
     stressHtml.includes(
-      "Có AI 500/500 hồ sơ: xác nhận 0, sửa 500 (trong đó 500 liên quan Chưa rõ)",
+      "Có AI 500 hồ sơ: xác nhận 0, sửa 500 (trong đó 500 liên quan Chưa rõ)",
     ),
   );
   assertNoForbiddenCopy(stressHtml, "20-criterion stress markup");
@@ -2127,8 +2142,13 @@ test("accessibility, HTML nesting, and rubric editor route contract", () => {
   assert.match(
     html,
     new RegExp(
-      `<h2\\b[^>]*id="${headingIdEscaped}"[^>]*>Sức khỏe bộ tiêu chí</h2>`,
+      `<h2\\b[^>]*id="${headingIdEscaped}"[^>]*>Bộ tiêu chí có dễ chấm không\\? \\(Sức khỏe bộ tiêu chí\\)</h2>`,
       "u",
+    ),
+  );
+  assert.ok(
+    html.includes(
+      "Xem tiêu chí nào hay bị để Chưa rõ hoặc ai cũng được cùng một mức.",
     ),
   );
 
@@ -2146,9 +2166,22 @@ test("accessibility, HTML nesting, and rubric editor route contract", () => {
     "SelectTrigger combobox must share exact id with label htmlFor",
   );
 
-  // Table headers declare scope="col" (6 cols) and scope="row" (3 criteria) with caption present.
-  const thScopes = [...html.matchAll(/<th\b[^>]*scope="col"/gu)];
-  assert.equal(thScopes.length, 6);
+  // Table headers declare scope="col" (6 cols, Điểm cần chú ý second) and scope="row" (3 criteria) with caption present.
+  const thMatches = [
+    ...html.matchAll(/<th\b[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/gu),
+  ];
+  assert.equal(thMatches.length, 6);
+  assert.deepEqual(
+    thMatches.map((m) => m[1].replace(/<[^>]+>/gu, "").trim()),
+    [
+      "Tiêu chí",
+      "Điểm cần chú ý",
+      "Số hồ sơ theo mức",
+      "Chưa rõ",
+      "Yêu cầu bắt buộc",
+      "So với đề xuất AI (số đếm)",
+    ],
+  );
   const rowHeaderScopes = [...html.matchAll(/<th\b[^>]*scope="row"[^>]*>/gu)];
   assert.equal(rowHeaderScopes.length, 3);
   assert.ok(
@@ -2481,7 +2514,8 @@ test("min_sample_size > 5 is enforced consistently inside ObservationCell", () =
     }),
   );
 
-  assert.ok(html.includes(`${INSUFFICIENT_SAMPLE_LABEL} (N = 7)`));
+  assert.ok(html.includes(INSUFFICIENT_SAMPLE_LABEL));
+  assert.equal(html.includes("(N = 7)"), false);
   assert.ok(!html.includes(FLAG_LABELS.HIGH_UNKNOWN));
   assert.ok(!html.includes("Không được hiển thị"));
 });
@@ -3081,12 +3115,12 @@ test("attack 5: weight edge cases, n = 0 full-cell audit, and zero '%' anywhere 
       .exec(zeroHtml)?.[1]
       ?.replace(/<[^>]+>/gu, "");
   assert.ok(zeroSummary);
-  assert.ok(zeroSummary.includes("Đã chấm theo phiên bản 2: 0/2 hồ sơ"));
-  assert.ok(zeroSummary.includes("Có tham khảo AI: 0/0 hồ sơ"));
   assert.ok(
-    zeroHtml.includes(
-      "Mới có N = 0 hồ sơ đã chấm theo phiên bản này. Cần tối thiểu 5 hồ sơ để hiện ghi nhận phân bố theo tiêu chí.",
-    ),
+    zeroSummary.includes("Đã chấm theo phiên bản 2: 0/2 hồ sơ (N = 0)"),
+  );
+  assert.ok(zeroSummary.includes("Có tham khảo AI: 0 hồ sơ"));
+  assert.ok(
+    zeroHtml.includes("Mới chấm 0 hồ sơ, cần ít nhất 5 hồ sơ để nhận xét."),
   );
   assert.equal(zeroHtml.includes("0/5"), false);
 
@@ -3099,16 +3133,16 @@ test("attack 5: weight edge cases, n = 0 full-cell audit, and zero '%' anywhere 
       ...zeroRows[i][1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gu),
     ].map((m) => m[1].replace(/<[^>]+>/gu, ""));
     assert.equal(cells.length, 5);
+    assert.equal(cells[0], "Chưa đủ dữ liệu");
     for (const lvl of HISTOGRAM_LEVELS) {
-      assert.ok(cells[0].includes(`Mức ${lvl}: 0/0`));
+      assert.ok(cells[1].includes(`Mức ${lvl}: 0`));
     }
-    assert.equal(cells[1], "0/0 hồ sơ");
+    assert.equal(cells[2], "0 hồ sơ");
     assert.equal(
-      cells[2],
-      i === 0 ? "Đạt 0/0, chưa đạt 0/0, chưa rõ 0/0" : "Không áp dụng",
+      cells[3],
+      i === 0 ? "Đạt 0, chưa đạt 0, chưa rõ 0" : "Không áp dụng",
     );
-    assert.equal(cells[3], "Chưa có bản chấm tham khảo AI (0/0)");
-    assert.equal(cells[4], "Chưa đủ dữ liệu (N = 0)");
+    assert.equal(cells[4], "Chưa có bản chấm tham khảo AI");
   }
   assert.equal(
     stripWeightMeta(zeroHtml).includes("%"),

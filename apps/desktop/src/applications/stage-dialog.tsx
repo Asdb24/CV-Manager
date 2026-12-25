@@ -192,7 +192,7 @@ export function StageDialog({
             </Button>
             {error?.status === 409 && !locked && (
               <Button type="button" variant="outline" onClick={onReload}>
-                Đọc lại phiên bản hiện tại
+                Tải lại
               </Button>
             )}
             <Button type="submit" disabled={pending || (!locked && !valid)}>

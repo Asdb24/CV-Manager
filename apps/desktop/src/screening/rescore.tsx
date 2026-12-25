@@ -250,7 +250,7 @@ function stepOpen(
 /**
  * A rescore run asks the AI for each of its applications on the run's rubric, one
  * request at a time, while the board is open. A CV the current parser has not read
- * yet is read first (as "Trích xuất dữ kiện" would), so the AI can be asked once it
+ * yet is read first (as "Đọc CV" would), so the AI can be asked once it
  * is. What is left is read from the board, so leaving and coming back carries on.
  * `runAiOutcome` and `readCvOutcome` decide what an answer means: a busy or unknown
  * answer is tried again later, a row that cannot go on is set aside, and anything

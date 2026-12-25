@@ -1,6 +1,9 @@
 import type { components } from "../../../../packages/api-client/src/generated/staff";
 import { outcomeUnknown, RetryKey } from "@cv/api-client/retry";
-import type { MemorySessionState } from "@cv/api-client/session";
+import {
+  LARGE_OPERATION_TIMEOUT_MS,
+  type MemorySessionState,
+} from "@cv/api-client/session";
 import { staffAuthorityKey } from "@cv/api-client/company";
 import type { CandidateCreate, CandidateMetadata } from "../candidates/client";
 import {
@@ -9,6 +12,7 @@ import {
   uploadPdf,
   type PdfRecord,
 } from "../documents/client";
+import { PDF_READING_TIMEOUT_MS } from "../documents/timeouts";
 import { LOCAL_AI_UNAVAILABLE_REASONS } from "../local-ai-reasons";
 import {
   allPages,
@@ -24,6 +28,7 @@ import {
   IntakeError,
   refusesFile,
   type CandidateRef,
+  type ExtractionState,
   type IntakePerson,
   type IntakePorts,
 } from "./orchestrator";
@@ -124,10 +129,12 @@ export async function getBoard(
   signal: AbortSignal,
 ): Promise<ScreeningBoard> {
   return call(() =>
-    session.client().GET("/staff/v1/screening-runs/{run_id}/board", {
-      params: { path: { run_id: runId } },
-      signal,
-    }),
+    session
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .GET("/staff/v1/screening-runs/{run_id}/board", {
+        params: { path: { run_id: runId } },
+        signal,
+      }),
   );
 }
 
@@ -160,17 +167,19 @@ export async function rescoreRun(
   key: string,
 ): Promise<ScreeningRescoreResult> {
   return call(() =>
-    session.client().POST("/staff/v1/screening-runs/{run_id}/rescore", {
-      body: { title },
-      params: {
-        path: { run_id: runId },
-        header: { "Idempotency-Key": key },
-      },
-    }),
+    session
+      .client({ timeoutMs: LARGE_OPERATION_TIMEOUT_MS })
+      .POST("/staff/v1/screening-runs/{run_id}/rescore", {
+        body: { title },
+        params: {
+          path: { run_id: runId },
+          header: { "Idempotency-Key": key },
+        },
+      }),
   );
 }
 
-/** Read a stored CV with the current parser, as "Trích xuất dữ kiện" does: the
+/** Read a stored CV with the current parser, as "Đọc CV" does: the
  * candidate's current revision, then the extraction. The answer is the reading's
  * state; the API reads the PDF before it answers. */
 export async function readCv(
@@ -178,7 +187,7 @@ export async function readCv(
   candidateId: string,
   documentId: string,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<ExtractionState> {
   const candidate = await call(() =>
     session.client().GET("/staff/v1/candidates/{candidate_id}", {
       params: { path: { candidate_id: candidateId } },
@@ -187,7 +196,7 @@ export async function readCv(
   );
   const status = await call(() =>
     session
-      .client()
+      .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
       .POST(
         "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
         {
@@ -618,7 +627,7 @@ export function intakePorts(
     async startExtraction(candidate, documentId) {
       const status = await call(() =>
         session
-          .client()
+          .client({ timeoutMs: PDF_READING_TIMEOUT_MS })
           .POST(
             "/staff/v1/candidates/{candidate_id}/pdfs/{document_id}/extraction",
             { params: extraction(candidate, documentId), signal: signal() },

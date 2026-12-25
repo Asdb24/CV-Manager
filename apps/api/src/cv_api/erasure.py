@@ -27,7 +27,12 @@ from cv_foundation.erasure_contracts import ErasureDue, ErasureReceipt, ErasureR
 
 from cv_api.authentication import Authentication
 from cv_api.documents import DocumentError, Documents
-from cv_api.errors import STATUS_MESSAGES, classify, session_lost
+from cv_api.errors import (
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    STATUS_MESSAGES,
+    classify,
+    session_lost,
+)
 from cv_api.integrity import IntegrityError
 
 logger = logging.getLogger(__name__)
@@ -78,7 +83,7 @@ class Erasure:
                     raise IntegrityError(
                         "DATABASE_MIGRATIONS_REQUIRED",
                         503,
-                        "Cần hoàn tất migration trước khi dùng API.",
+                        DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
                     )
                 yield tx
         except PersistenceError as error:

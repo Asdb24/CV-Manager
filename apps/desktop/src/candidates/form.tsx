@@ -28,8 +28,11 @@ export function CandidateForm({
   syntheticAttestation,
   busy,
   pending,
+  resuming = false,
+  resumeDisabled = false,
   failure,
   onSubmit,
+  onResume,
   onClose,
   onPoliciesMore,
   policiesPending,
@@ -41,8 +44,11 @@ export function CandidateForm({
   syntheticAttestation: boolean;
   busy: boolean;
   pending: boolean;
+  resuming?: boolean | undefined;
+  resumeDisabled?: boolean | undefined;
   failure: CandidateFailure | null;
   onSubmit: () => void;
+  onResume?: (() => void) | undefined;
   onClose: () => void;
   onPoliciesMore: () => void;
   policiesPending: boolean;
@@ -89,7 +95,11 @@ export function CandidateForm({
       aria-label="Thông tin ứng viên"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        if (resuming) {
+          if (!pending && !resumeDisabled) onResume?.();
+        } else if (!busy) {
+          onSubmit();
+        }
       }}
       autoComplete="off"
     >
@@ -297,8 +307,12 @@ export function CandidateForm({
         >
           Đóng
         </Button>
-        <Button variant="default" type="submit" disabled={busy}>
-          {busy ? "Đang lưu…" : "Lưu ứng viên"}
+        <Button
+          variant="default"
+          type="submit"
+          disabled={resuming ? pending || resumeDisabled : busy}
+        >
+          {pending ? "Đang lưu…" : resuming ? "Kiểm tra lại" : "Lưu ứng viên"}
         </Button>
       </div>
     </form>

@@ -34,11 +34,15 @@ from cv_api.authentication import Authentication
 from cv_api.errors import (
     APPLICATION_ACCESS_DENIED,
     APPLICATION_LIFECYCLE_CONFLICT,
+    DATABASE_MIGRATIONS_REQUIRED_MESSAGE,
+    IDEMPOTENCY_CONFLICT_MESSAGE,
+    ROLE_COMMAND_RECONCILIATION_MESSAGE,
     SCREENING_NOT_FOUND,
     STATUS_MESSAGES,
     classify,
     refusal_code,
     session_lost,
+    unavailable_message,
 )
 
 
@@ -54,12 +58,12 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     "ASSESSMENT_REASON_REQUIRED": (422, "Nhập lý do khi sửa đánh giá.", "reason"),
     "ASSESSMENT_EVIDENCE_REQUIRED": (
         422,
-        "Chỉ chấm mức 1–5 khi đã xác nhận căn cứ trong CV. Chưa có căn cứ thì để Chưa rõ.",
+        "Chỉ chấm mức 1–5 khi đã xác nhận bằng chứng trong CV. Chưa có bằng chứng thì để Chưa rõ.",
         "ratings",
     ),
     "ASSESSMENT_RUBRIC_REQUIRED": (
         409,
-        "Hồ sơ chưa gắn bộ tiêu chí đã duyệt. Duyệt rubric của vị trí trước khi chấm.",
+        "Hồ sơ chưa gắn bộ tiêu chí đã duyệt. Duyệt bộ tiêu chí của vị trí trước khi chấm.",
         None,
     ),
     "ASSESSMENT_REVISION_CONFLICT": (
@@ -69,13 +73,14 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     ),
     "ASSESSMENT_LEVEL_ABOVE_EVIDENCE": (
         422,
-        "Mức đã chọn cao hơn mức mà căn cứ cho phép. Chọn thêm dữ kiện kinh nghiệm hoặc hạ mức.",
+        "Mức đã chọn cao hơn mức mà bằng chứng cho phép. "
+        "Chọn thêm thông tin kinh nghiệm trong CV hoặc hạ mức.",
         "ratings",
     ),
     "ASSESSMENT_EVIDENCE_INVALID": (
         409,
-        "Một dữ kiện được trích dẫn đã bị loại hoặc vừa được duyệt lại. "
-        "Tải lại rồi chọn lại căn cứ.",
+        "Một thông tin trong CV được trích dẫn đã bị loại hoặc vừa được xác nhận lại. "
+        "Tải lại rồi chọn lại bằng chứng.",
         "ratings",
     ),
     "ASSESSMENT_OVERRIDE_REASON_REQUIRED": (
@@ -92,7 +97,7 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
     "APPLICATION_NOT_FOUND": (404, "Không tìm thấy hồ sơ trong phạm vi được phép.", None),
     "APPLICATION_ACCESS_DENIED": (*APPLICATION_ACCESS_DENIED, None),
     "APPLICATION_LIFECYCLE_CONFLICT": (*APPLICATION_LIFECYCLE_CONFLICT, None),
-    "IDEMPOTENCY_CONFLICT": (409, "Khóa thao tác đã dùng cho nội dung khác.", None),
+    "IDEMPOTENCY_CONFLICT": (409, IDEMPOTENCY_CONFLICT_MESSAGE, None),
     "SCREENING_NOT_FOUND": (*SCREENING_NOT_FOUND, None),
     "SCREENING_ITEM_NOT_FOUND": (404, "Hồ sơ không thuộc lượt sàng lọc này.", None),
     "AI_UNAVAILABLE": (409, "AI chưa khả dụng. Vẫn có thể chấm tay như bình thường.", None),
@@ -101,17 +106,11 @@ ERRORS: dict[str, tuple[int, str, str | None]] = {
         "AI đang chạy cho hồ sơ này. Chờ lượt chạy xong rồi xem đề xuất.",
         None,
     ),
-    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (
-        409,
-        "Thao tác cũ cần được đối soát trước khi gửi lại.",
-        None,
-    ),
+    "ROLE_COMMAND_RECONCILIATION_REQUIRED": (409, ROLE_COMMAND_RECONCILIATION_MESSAGE, None),
 }
 
 
-EVIDENCE_LIMIT_MESSAGE = (
-    f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} dữ kiện làm căn cứ."
-)
+EVIDENCE_LIMIT_MESSAGE = f"Mỗi tiêu chí chỉ chọn tối đa {EVIDENCE_PER_CRITERION_MAX} bằng chứng."
 
 
 def assessment_validation(route: object, exc: RequestValidationError) -> dict[str, str] | None:
@@ -136,18 +135,14 @@ def fail(code: str, message: str | None = None) -> AssessmentError:
     return AssessmentError(code, status, message or default, field)
 
 
-def persistence_error(error: PersistenceError) -> AssessmentError:
+def persistence_error(error: PersistenceError, *, writing: bool = False) -> AssessmentError:
     if session_lost(error):
         return AssessmentError("AUTH_DENIED", 401, STATUS_MESSAGES[401])
     code = refusal_code(error)
     if code in ERRORS:
         return fail(code)
     status, public = classify(error)
-    message = (
-        "Chưa xác nhận được kết quả. Kiểm tra kết nối và thử lại cùng khóa."
-        if status == 503
-        else STATUS_MESSAGES[status]
-    )
+    message = unavailable_message(writing) if status == 503 else STATUS_MESSAGES[status]
     return AssessmentError(public, status, message)
 
 
@@ -186,22 +181,28 @@ class Assessments:
         )
 
     @contextmanager
-    def transaction(self, proof: str) -> Iterator[Transaction]:
+    def transaction(self, proof: str, *, writing: bool = False) -> Iterator[Transaction]:
         try:
             with self.authentication.staff(proof) as tx:
                 if tx.execute("SELECT cv.database_ready()").fetchone() != (SCHEMA_REVISION,):
                     raise AssessmentError(
-                        "DATABASE_MIGRATIONS_REQUIRED", 503, "Cần cập nhật cơ sở dữ liệu."
+                        "DATABASE_MIGRATIONS_REQUIRED", 503, DATABASE_MIGRATIONS_REQUIRED_MESSAGE
                     )
                 yield tx
         except PersistenceError as error:
-            raise persistence_error(error) from None
+            raise persistence_error(error, writing=writing) from None
 
     @staticmethod
-    def value(tx: Transaction, statement: str, parameters: tuple[Any, ...]) -> Any:
+    def value(
+        tx: Transaction,
+        statement: str,
+        parameters: tuple[Any, ...],
+        *,
+        writing: bool = False,
+    ) -> Any:
         row = tx.execute(statement, parameters).fetchone()
         if row is None or row[0] is None:
-            raise AssessmentError("DATABASE_UNAVAILABLE", 503, STATUS_MESSAGES[503])
+            raise AssessmentError("DATABASE_UNAVAILABLE", 503, unavailable_message(writing))
         return row[0]
 
     @staticmethod
@@ -285,7 +286,7 @@ class Assessments:
         }
         if body.expected_revision > 0 and reason is None:
             raise fail("ASSESSMENT_REASON_REQUIRED")
-        with self.transaction(proof) as tx:
+        with self.transaction(proof, writing=True) as tx:
             context = self.value(tx, "SELECT cv.assessment_context_v1(%s)", (application,))
             definition, _ = self.rubric(context)
             if definition is None:
@@ -350,5 +351,6 @@ class Assessments:
                     self.reason_characters,
                     body.ai_proposal_id,
                 ),
+                writing=True,
             )
         return AssessmentResult.model_validate(value)

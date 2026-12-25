@@ -23,6 +23,7 @@ from cv_foundation.rubric_contracts import (
 from cv_foundation.settings import Resources
 from psycopg.types.json import Jsonb
 
+from cv_api.errors import IDEMPOTENCY_CONFLICT_MESSAGE, UNKNOWN_OUTCOME_MESSAGE
 from cv_api.positions import PositionError, Positions
 
 
@@ -162,7 +163,7 @@ class Rubrics:
         ).fetchone()
         if row is None:
             raise RubricError(
-                "RUBRIC_NOT_FOUND", 404, "Không tìm thấy rubric trong phạm vi được phép."
+                "RUBRIC_NOT_FOUND", 404, "Không tìm thấy bộ tiêu chí trong phạm vi được phép."
             )
         from cv_foundation.rubric_contracts import RubricDefinition
 
@@ -235,7 +236,7 @@ class Rubrics:
     ) -> RubricResult:
         # Authenticate before interpreting job scope or exposing quality diagnostics.
         try:
-            with self.positions.transaction(proof) as (tx, tenant):
+            with self.positions.transaction(proof, writing=True) as (tx, tenant):
                 self.positions.record(tx, tenant, company, position)
                 self.validate(body)
                 payload = body.model_dump(mode="json", exclude={"expected_revision"})
@@ -251,9 +252,7 @@ class Rubrics:
                     ),
                 ).fetchone()
                 if row is None:
-                    raise RubricError(
-                        "RUBRIC_UNAVAILABLE", 503, "Chưa hoàn tất thao tác. Thử lại với cùng khóa."
-                    )
+                    raise RubricError("RUBRIC_UNAVAILABLE", 503, UNKNOWN_OUTCOME_MESSAGE)
                 raw = row[0]
                 result = RubricResult(
                     position_revision=raw["position_revision"],
@@ -268,7 +267,7 @@ class Rubrics:
             return result
         except PositionError as error:
             messages = {
-                "RUBRIC_INPUT_INVALID": (422, "Kiểm tra nội dung rubric.", "definition"),
+                "RUBRIC_INPUT_INVALID": (422, "Kiểm tra nội dung bộ tiêu chí.", "definition"),
                 "RUBRIC_APPROVAL_INCOMPLETE": (
                     422,
                     "Định nghĩa chưa đủ điều kiện duyệt.",
@@ -276,7 +275,7 @@ class Rubrics:
                 ),
                 "RUBRIC_LINEAGE_CONFLICT": (
                     409,
-                    "Rubric đã có phiên bản mới. Đọc lại để áp dụng có chủ ý.",
+                    "Bộ tiêu chí đã có phiên bản mới. Đọc lại để áp dụng có chủ ý.",
                     "expected_revision",
                 ),
                 "RUBRIC_REFERENCE_INVALID": (
@@ -286,12 +285,13 @@ class Rubrics:
                 ),
                 "RUBRIC_IDEMPOTENCY_CONFLICT": (
                     409,
-                    "Khóa thao tác đã dùng cho nội dung khác.",
+                    IDEMPOTENCY_CONFLICT_MESSAGE,
                     None,
                 ),
                 "RUBRIC_ENGINE_UNQUALIFIED": (
                     409,
-                    "Bộ máy chấm khai báo chưa được kiểm định. Lưu rubric không kèm bộ máy chấm.",
+                    "Bộ máy chấm khai báo chưa được kiểm định. "
+                    "Lưu bộ tiêu chí không kèm bộ máy chấm.",
                     "declared_engine",
                 ),
             }
