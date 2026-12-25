@@ -249,16 +249,20 @@ export class BlindRequestError extends Error {
   }
 }
 
-/** The application's current CV as the AI reads it. */
+/** One of the application's CVs as the AI reads it (the current one when `documentId` is null). */
 export async function getBlindPages(
   session: MemorySessionState,
   applicationId: string,
+  documentId: string | null,
   signal?: AbortSignal,
 ): Promise<BlindPagesReport> {
   const result = await session
     .client()
     .GET("/staff/v1/applications/{application_id}/blind-pages", {
-      params: { path: { application_id: applicationId } },
+      params: {
+        path: { application_id: applicationId },
+        ...(documentId === null ? {} : { query: { document_id: documentId } }),
+      },
       signal: signal ?? null,
     });
   if (result.data !== undefined && result.response.ok) return result.data;

@@ -121,6 +121,80 @@ def test_a_cv_staff_can_no_longer_open_is_no_evidence(
     checked(rate(api, case, url, 2, [], expected=1), 201)
 
 
+def test_a_restored_cv_asks_for_no_citation_until_it_is_read_again(
+    scenario: Scenario, client: TestClient
+) -> None:
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    document = upload(api, case, pdf(message=b") Tj 0 -20 Td (".join(EXPERIENCE)))
+    extraction = path(case, document)
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    assert checked(api.get(url, headers=h))["reviewable_facts"] > 0
+
+    item = f"{base(case)}/{document['document_id']}"
+    removed = checked(
+        api.post(
+            f"{item}/remove?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": document["revision"]},
+        )
+    )
+    checked(
+        api.post(
+            f"{item}/restore?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": removed["revision"]},
+        )
+    )
+
+    after = checked(api.get(url, headers=h))
+    assert (after["reviewable_facts"], after["facts"]) == (0, [])
+    refusal(api.get(extraction + "/facts?revision=1", headers=h), 409, "FACT_EXTRACTION_REQUIRED")
+    checked(rate(api, case, url, 3, []), 201)
+
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    assert checked(api.get(url, headers=h))["reviewable_facts"] > 0
+
+
+def test_confirmed_facts_of_a_restored_cv_return_after_reading(
+    scenario: Scenario, client: TestClient
+) -> None:
+    api, case = client, scenario
+    h = headers(case.business.recruiter)
+    url = application(api, case)
+    document, extraction, cited = reviewed_cv(api, case)
+    before = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in before["facts"]] == [cited]
+
+    item = f"{base(case)}/{document['document_id']}"
+    removed = checked(
+        api.post(
+            f"{item}/remove?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": document["revision"]},
+        )
+    )
+    checked(
+        api.post(
+            f"{item}/restore?revision=1",
+            headers=headers(case.business.recruiter),
+            json={"document_revision": removed["revision"]},
+        )
+    )
+
+    after_restore = checked(api.get(url, headers=h))
+    assert (after_restore["facts"], after_restore["reviewable_facts"]) == ([], 0)
+    refusal(rate(api, case, url, 3, [cited]), 409, "ASSESSMENT_EVIDENCE_INVALID")
+
+    checked(api.post(extraction + "?revision=1", headers=headers(case.business.recruiter)))
+    after_read = checked(api.get(url, headers=h))
+    assert [fact["review_id"] for fact in after_read["facts"]] == [cited]
+    assert after_read["reviewable_facts"] > 0
+    saved = checked(rate(api, case, url, 3, [cited]), 201)["assessment"]
+    assert [ev["review_id"] for ev in saved["ratings"][0]["evidence"]] == [cited]
+
+
 def test_facts_a_later_reading_replaced_ask_for_no_citation(
     scenario: Scenario, client: TestClient
 ) -> None:
@@ -661,3 +735,54 @@ def test_existing_support_thread_blocks_new_messages_after_staff_deactivation(
         404,
         "SUPPORT_THREAD_NOT_FOUND",
     )
+
+
+def test_support_threads_mark_promoted_admin_inactive_and_keep_recruiter_active(
+    workspace: AuthWorkspace,
+) -> None:
+    w = workspace
+    w.bootstrap()
+    admin = w.login()
+    promoted = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={
+                "login_name": "synthetic-promoted-" + uuid4().hex,
+                "password": w.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    active_staff = checked(
+        w.client.post(
+            "/staff/v1/users",
+            headers=headers(admin),
+            json={
+                "login_name": "synthetic-recruiter-" + uuid4().hex,
+                "password": w.password,
+                "role": "recruiter",
+            },
+        )
+    )
+    promoted_id = str(promoted["user_id"])
+    active_id = str(active_staff["user_id"])
+    for staff_id in (promoted_id, active_id):
+        checked(
+            w.client.post(
+                f"/staff/v1/support/threads/{staff_id}/messages",
+                headers=headers(admin),
+                json={"body": "Trao đổi hỗ trợ (hư cấu)"},
+            ),
+            201,
+        )
+    checked(
+        w.client.post(
+            f"/staff/v1/users/{promoted_id}",
+            headers=headers(admin),
+            json={"expected_revision": promoted["revision"], "role": "admin", "active": True},
+        )
+    )
+    items = checked(w.client.get("/staff/v1/support/threads", headers=headers(admin)))["items"]
+    by_staff = {item["staff_user_id"]: item["active"] for item in items}
+    assert by_staff == {promoted_id: False, active_id: True}

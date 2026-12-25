@@ -18,7 +18,7 @@ from cv_foundation.candidate_contracts import candidate_constraints
 from cv_worker.pdf_extract import definition_digest, parser_definition, run_pdf_extraction
 from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
-from role_business_fixture import create_candidate, headers
+from role_business_fixture import create_candidate, headers, policy_body
 from role_business_matrix_fixture import bind, revoke_policy
 from test_ai_proposal_sql import assess, completed_proposal, document_of, runtime, store_upload
 from test_applications import APPLICATIONS, Recruitment, approved_position, checked, refusal
@@ -1021,6 +1021,85 @@ def test_erasure_replayed_onto_former_scope_erases_current_scope_and_fences_both
         assert replay(copy_b1, erasure_s2) == []
         with copy_b1.workspace.connect() as db:
             assert db.execute("SELECT count(*) FROM cv.erasure_request").fetchone() == (2,)
+
+
+def test_erasure_replays_onto_a_scope_whose_policy_forbids_it(
+    recruitment: Recruitment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    r = recruitment
+    application_s1 = apply(r, "Trần Văn Chính Sách Cấm Xóa (hư cấu)")
+    intent_s1 = store_upload(r, application_s1, "e1" * 32)
+    candidate = candidate_of(application_s1)
+    [s1] = scopes_of(r, candidate)
+    dump_b0 = dump_of(r, tmp_path)
+
+    forbid = checked(
+        r.workspace.client.post(
+            "/staff/v1/policies",
+            headers=r.admin.headers(),
+            json=policy_body("erasure", {"candidate_erasure_allowed": False}),
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"{CANDIDATES}/{candidate}",
+            headers=r.recruiter.headers(),
+            json={
+                **r.business.body,
+                "erasure_policy_id": str(forbid["policy_id"]),
+                "expected_revision": 1,
+                "correction_reason": "Đổi sang chính sách không cho xóa (hư cấu)",
+                "display_name": "Tên phạm vi cấm xóa (hư cấu)",
+            },
+        )
+    )
+    scopes = set(scopes_of(r, candidate))
+    assert s1 in scopes and len(scopes) == 2
+    [s2] = [scope for scope in scopes if scope != s1]
+    second_position = approved_position(r.workspace, r.admin)
+    application_s2 = checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": candidate, "position_id": second_position["position_id"]},
+        ),
+        201,
+    )
+    assert application_s2["application"]["scope_id"] == str(s2)
+    intent_s2 = store_upload(r, application_s2, "e2" * 32)
+    dump_b1 = dump_of(r, tmp_path)
+
+    with restored(r, monkeypatch, dump_b0) as copy_b0:
+        checked(erase(copy_b0, candidate, 1))
+        [erasure_s1] = fence(copy_b0, "erasure")
+        assert erasure_s1.subject == s1
+
+    with restored(r, monkeypatch, dump_b1) as copy_b1:
+        with copy_b1.workspace.connect() as db:
+            rows = db.execute(
+                "SELECT id,object_key FROM cv.file_intent WHERE id=ANY(%s)",
+                ([intent_s1, intent_s2],),
+            ).fetchall()
+        key_of = {row[0]: row[1].hex for row in rows}
+        assert set(key_of) == {intent_s1, intent_s2}
+
+        # An ordinary erase on the scope whose policy forbids it is still refused.
+        refusal(erase(copy_b1, candidate, 2), 409, "ERASURE_POLICY_REQUIRED")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege, match="ERASURE_POLICY_REQUIRED"):
+            with runtime(copy_b1, copy_b1.admin.token) as db:
+                db.execute("SELECT cv.erase_scope(%s,%s)", (s2, uuid4()))
+                db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                db.execute("SELECT cv.auth_validate_transaction()")
+        assert footprint(copy_b1, candidate)["scopes"] == 2
+
+        # Replaying the erasure requested under S1's allowing policy erases and fences both.
+        replayed_keys = replay(copy_b1, erasure_s1)
+        assert set(replayed_keys) == {key_of[intent_s1], key_of[intent_s2]}
+        assert len(replayed_keys) == 2
+        assert footprint(copy_b1, candidate) == GONE
+        assert rows_left(copy_b1, [s1, s2]) == {}
+        assert {row.subject for row in fence(copy_b1, "erasure")} == {s1, s2}
+        assert {row.at for row in fence(copy_b1, "erasure")} == {erasure_s1.at}
 
 
 def test_stale_erasure_after_renewal_is_refused_with_conflict(recruitment: Recruitment) -> None:

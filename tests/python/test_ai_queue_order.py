@@ -15,6 +15,7 @@ import pytest
 from cv_api import ai_assessments, ai_queue_order
 from cv_api.ai_assessments import AiJobRunner
 from cv_api.ai_queue_order import MAX_PROFILES, Queued, cohort_order
+from cv_foundation.database import PersistenceError
 from cv_worker.keyword_rank import KeywordProfile, profile_from
 from cv_worker.local_ai.ai1 import CriterionBrief, EvaluationInput
 from cv_worker.local_ai.pipeline import Done, Lease, Outcome
@@ -341,6 +342,71 @@ def test_an_erased_job_leaves_the_order() -> None:
     )
     assert made._next() == [jobs[2]]
     assert jobs[0] not in made._order and not made.holds(jobs[0])
+
+
+def test_a_dropped_job_is_recorded_as_withdrawn() -> None:
+    made, run = runner(batch=1), uuid4()
+    jobs = submit(made, [STRONG, WEAK, MIDDLE], run)
+    assert made._next() == [jobs[0]]
+    failed: list[tuple[Any, ...]] = []
+
+    def stub(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+        if "ai_job_held_v1" in statement:
+            return [str(job) for job in parameters[0] if job != jobs[0]]
+        if "ai_job_fail_v1" in statement:
+            failed.append(parameters)
+            return 0
+        return database(statement, parameters)
+
+    made._value = stub  # type: ignore[method-assign]
+    assert made._next() == [jobs[2]]
+    assert failed == [(jobs[0], b"s" * 32, "AI_JOB_WITHDRAWN")]
+    assert made._pending == []
+    assert not made.holds(jobs[0])
+
+
+def test_a_dropped_job_whose_settlement_defers_holds_back_the_next_batch() -> None:
+    made, run = runner(batch=1), uuid4()
+    jobs = submit(made, [STRONG, WEAK], run)
+    attempts: list[tuple[Any, ...]] = []
+
+    def stub(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+        if "ai_job_held_v1" in statement:
+            return [str(job) for job in parameters[0] if job != jobs[0]]
+        if "ai_job_fail_v1" in statement:
+            attempts.append(parameters)
+            if len(attempts) == 1:
+                raise PersistenceError("DATABASE_UNAVAILABLE")
+            return 0
+        return database(statement, parameters)
+
+    made._value = stub  # type: ignore[method-assign]
+    assert made._next() == []
+    assert not made.holds(jobs[0])
+    assert len(made._pending) == 1
+    assert made._pending[0].job == jobs[0] and made._pending[0].code == "AI_JOB_WITHDRAWN"
+    assert made._settle() is True
+    assert made._pending == []
+    assert made._next() == [jobs[1]]
+
+
+def test_a_claim_the_database_failed_is_gone() -> None:
+    made, run = runner(batch=1), uuid4()
+    [job] = submit(made, [STRONG], run)
+
+    def stub(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+        if "ai_job_claim_v1" in statement:
+            return {
+                **claimed_job(parameters[0]),
+                "state": "failed",
+                "error_code": "AI_JOB_WITHDRAWN",
+                "finished_at": "2026-12-17T08:01:00+00:00",
+            }
+        return database(statement, parameters)
+
+    made._value = stub  # type: ignore[method-assign]
+    assert made._claim(job) == "gone"
+    assert not made.holds(job)
 
 
 def test_the_running_batch_is_never_reordered() -> None:

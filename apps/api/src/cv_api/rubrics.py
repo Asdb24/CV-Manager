@@ -280,7 +280,8 @@ class Rubrics:
                 ),
                 "RUBRIC_REFERENCE_INVALID": (
                     422,
-                    "Nguồn hoặc JD thiếu, chưa duyệt hoặc không thuộc vị trí này.",
+                    "Nguồn hoặc JD thiếu, chưa duyệt, không thuộc vị trí này "
+                    "hoặc không phải JD đang dùng.",
                     "source_ids",
                 ),
                 "RUBRIC_IDEMPOTENCY_CONFLICT": (

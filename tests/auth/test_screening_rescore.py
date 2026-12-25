@@ -58,7 +58,7 @@ from test_screening import (
     row_of,
 )
 
-HEAD = "0070_ai_pace"
+HEAD = "0071_visible_work"
 PREDECESSOR = "0055_integrity_signals"
 NEW_TITLE = "Kinh nghiệm thực hành theo bộ tiêu chí mới"
 WAIT_S = 30
@@ -619,6 +619,7 @@ def test_the_runtime_reads_only_the_versions_0056_added(recruitment: Recruitment
         "screening_board_v2(uuid,cv.digest)",
         "screening_board_v3(uuid,cv.digest)",
         "screening_board_rows_v1(uuid,cv.screening_run,cv.digest)",
+        "screening_consent_v1(uuid)",
         "screening_document_v2(uuid,uuid,cv.digest,cv.file_intent)",
         "ai_assessment_latest_v1(uuid)",
         "report_summary_v1(uuid,uuid)",

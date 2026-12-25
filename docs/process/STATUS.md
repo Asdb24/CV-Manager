@@ -1,7 +1,7 @@
 # Trạng thái dự án
 
 Cập nhật 25/12/2026 (đối chiếu với `main` tại commit `ccfdedb2`, cộng bản 0.1.2
-đang làm; head schema: `0070_ai_pace`, 70 migration `0001`–`0070`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
+đang làm; head schema: `0071_visible_work`, 71 migration `0001`–`0071`). Kế hoạch gốc: 30 phase còn lại (16–45) gộp thành 6 mốc M0–M5, hai AI
 local, quy trình gọn (xem [DEVELOPMENT.md](DEVELOPMENT.md)). Sau buổi demo giữa kỳ (03/12/2026)
 dự án thêm kế hoạch nâng cấp 9 đợt theo góp ý của giáo viên; cả 9 đợt đã vào `main`. Đọc file
 này trước khi làm tiếp.
@@ -52,7 +52,7 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
 `claude/ban-0-1-2`).
 
 - **Bản 0.1.2 (25/12/2026), đang làm ở nhánh `claude/ban-0-1-2`:** bỏ các chỗ bất tiện tìm thấy khi dùng
-  0.1.0 và 0.1.1. Head schema `0070_ai_pace`.
+  0.1.0 và 0.1.1. Head schema `0071_visible_work`.
   - Tạo vị trí: một hộp với tên và mô tả công việc; AI soạn bộ tiêu chí ngay sau đó; nhân viên đọc,
     đánh dấu một ô rồi duyệt. Mã cấu hình, mã tiêu chí và ngưỡng do ứng dụng điền. Trọng số chọn bằng
     mức quan trọng (3:2:1, hoặc chỉ để tham khảo).
@@ -65,6 +65,14 @@ Phần này được cập nhật sau mỗi bước, để phiên làm việc sa
     nhiều và xóa hàng loạt, không giới hạn số mục chọn.
   - Thời gian còn lại trên bảng sàng lọc tính theo tốc độ thật của AI khi đọc nhiều CV cùng lúc
     (migration `0070_ai_pace`).
+  - Vòng thử khắc nghiệt trước khi đăng: một nhóm Gemini tìm lỗi, nhóm khác cố bác bỏ, chỉ sửa lỗi đứng
+    vững và mỗi lỗi có bài thử. Vòng 1: 94 lỗi có thật, 6 bị bác bỏ. Migration `0071_visible_work` gom
+    phần cơ sở dữ liệu: AI dừng khi hồ sơ không còn được mở, chỉ duyệt tiêu chí trên JD hiện hành, xóa
+    công ty lớn không còn quét cả bảng.
+  - Lỗi có thật nhưng hiếm, để bản sau: PDF giấu chữ bằng màu trùng nền; số điện thoại cũ chứa dấu `/`
+    hoặc `_` không được nhận ra là trùng; thư mục dữ liệu có đường dẫn quá 260 ký tự; hai người cùng
+    lúc chấm lại và xóa thì một người phải bấm lại. Trước khi đổi bộ đọc PDF lần tới phải xử lý xác
+    nhận thông tin của bộ đọc cũ (`fact_review_usable_v1`).
   - AI chạy trên card đồ họa NVIDIA, AMD hoặc Intel bằng bản Vulkan có sẵn trong bộ cài; không chạy
     được thì tự về bộ xử lý.
   - `release.yml` thử nâng cấp từ cả 0.1.0 và 0.1.1.
@@ -250,7 +258,7 @@ migration, `tests/python`, test client, `tests/database`, `tests/auth`); CI th�
 
 PR #63 và PR #79 đã đóng, không merge. Head schema cuối đợt này: `0066_company_delete`
 (xóa vĩnh viễn công ty chưa từng có vị trí tuyển dụng, không thêm bảng); head schema hiện tại là
-`0070_ai_pace` (70 migration `0001`–`0070`).
+`0071_visible_work` (71 migration `0001`–`0071`).
 
 - PR #60 (`f53ca037`, 14/12): log không chứa chữ CV hay bí mật (`cv_foundation/safe_logging.py`,
   `standalone/tool_log.py`); `pg_dump`/`pg_restore` chạy bằng tiếng Anh và chỉ giữ dòng của chính
@@ -438,8 +446,8 @@ thiếu của mục 6–8 ở "Còn lại"; mã hóa bản sao lưu (mục 3) đ
 nhánh và một PR:
 
 1. Tạo nhánh mới từ `origin/main`, ví dụ `claude/<tên-việc>`.
-2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0070`,
-   `0070_ai_pace`, gồm 70 migration `0001`–`0070`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
+2. Viết mã kèm test. Migration mới đánh số tiếp sau migration mới nhất (hiện là `0071`,
+   `0071_visible_work`, gồm 71 migration `0001`–`0071`); mỗi migration cần file `contracts/migration-state-NN-*.json` (mã băm các file migration), một bước
    trong `contracts/migration-chain.json` và `SCHEMA_REVISION` trong
    `packages/foundation/src/cv_foundation/database.py` (file này xuống dòng kiểu CRLF). Không
    sửa migration đã merge, kể cả `0052_ai_proposal_down.sql`: migration lùi luôn chạy qua

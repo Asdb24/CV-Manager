@@ -59,7 +59,7 @@ export const JOB_ERROR_MESSAGES: Record<string, string> = {
   AI_INPUT_TOO_LONG:
     "CV và mô tả công việc quá dài để mô hình AI đọc hết; hãy chấm tay.",
   AI_JOB_WITHDRAWN:
-    "Hồ sơ đã được lưu trữ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
+    "Hồ sơ, vị trí hoặc công ty đã được lưu trữ, CV đã được gỡ hoặc đồng ý xử lý dữ liệu không còn hiệu lực nên AI dừng lại.",
   AI_CV_TEXT_MISSING:
     "AI chưa có chữ của CV để đọc: CV chưa được đọc, hoặc không trang nào đọc được. Nếu chưa đọc, bấm “Đọc CV” ở mục “Thông tin trong CV” rồi bấm “Chạy lại”. Nếu đã đọc mà vẫn báo lỗi này, hãy tải lên bản PDF khác có lớp văn bản hoặc chấm tay.",
   AI_CV_TEXT_INVALID:

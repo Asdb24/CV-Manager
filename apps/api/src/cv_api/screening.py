@@ -50,7 +50,6 @@ from cv_worker.pdf_ontology import (
     STANDALONE_HEADINGS,
 )
 from cv_worker.person_names import beside_removed, labelled_name, opening_lines, opening_names
-from pydantic import TypeAdapter
 
 from cv_api.authentication import Authentication
 from cv_api.errors import (
@@ -69,8 +68,6 @@ from cv_api.errors import (
 from cv_api.integrity import IntegritySignals
 from cv_api.pdf_validation import validate_pdf
 from cv_api.time_limits import allow_large_operation
-
-_CONSENTS = TypeAdapter(dict[UUID, datetime])
 
 
 class ScreeningError(RuntimeError):
@@ -303,11 +300,8 @@ class Screening:
                     self.definition,
                 )
             )
-            consents = _CONSENTS.validate_python(
-                self.value(tx, "SELECT cv.screening_consent_v1(%s)", (run,))
-            )
             # Derived inside the transaction, returned only after the final authority check.
-            result = board(source, summaries, consents)
+            result = board(source, summaries)
         if self.ai_steps is None:
             return result
         # From the runner's memory, for the running jobs of rows the caller has just read.

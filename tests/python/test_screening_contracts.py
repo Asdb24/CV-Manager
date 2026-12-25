@@ -705,14 +705,15 @@ def test_consents_never_change_the_board() -> None:
 
     end_first = AT + timedelta(days=2)
     end_third = AT + timedelta(days=10)
-    unknown = uuid4()
     with_consents = board(
-        read,
-        consents={
-            read.items[0].application_id: end_first,
-            read.items[2].application_id: end_third,
-            unknown: AT + timedelta(days=1),
-        },
+        source(
+            [
+                {**first, "consent_expires_at": end_first.isoformat()},
+                {**second, "consent_expires_at": None},
+                {**third, "consent_expires_at": end_third.isoformat()},
+            ],
+            rubric_id,
+        )
     )
     assert [row.application_id for row in with_consents.items] == [
         row.application_id for row in plain.items

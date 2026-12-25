@@ -56,10 +56,12 @@ class FakeTx:
         self.source = source
         self.name = name
         self.statements: list[str] = []
+        self.parameters: list[tuple[Any, ...]] = []
 
     def execute(self, statement: str, parameters: tuple[Any, ...]) -> Any:
         self.statements.append(statement)
-        if "integrity_source_v1" in statement:
+        self.parameters.append(parameters)
+        if "integrity_source_v2" in statement:
             row: Any = self.source
         elif "application_get_v1" in statement:
             row = {"candidate_id": str(uuid4())}
@@ -179,6 +181,20 @@ def test_without_a_readable_cv_the_view_is_unavailable(row: dict[str, Any]) -> N
     assert (report.document_id, report.version_number, report.pages) == (None, None, [])
 
 
+def test_a_requested_document_reaches_the_sql_parameters() -> None:
+    application = uuid4()
+    picked = uuid4()
+    tx_default = FakeTx(source(extracted(CV)))
+    BlindPages(FakeSignals(tx_default)).report("proof", application)
+    assert tx_default.parameters[0][0] == application
+    assert tx_default.parameters[0][2] is None
+
+    tx_picked = FakeTx(source(extracted(CV)))
+    BlindPages(FakeSignals(tx_picked)).report("proof", application, picked)
+    assert tx_picked.parameters[0][0] == application
+    assert tx_picked.parameters[0][2] == picked
+
+
 def test_the_api_serves_one_read_of_the_blind_pages() -> None:
     settings = load_settings(ROOT / "infra/config/test.json", Profile.TEST, Component.API)
     operation = create_app(settings).openapi()["paths"][PATH]
@@ -186,6 +202,13 @@ def test_the_api_serves_one_read_of_the_blind_pages() -> None:
     assert operation["get"]["operationId"] == "getBlindPages"
     assert operation["get"]["tags"] == ["staff"]
     assert {"401", "403", "404", "503"} <= set(operation["get"]["responses"])
+    query_params = [
+        param
+        for param in operation["get"].get("parameters", [])
+        if param.get("in") == "query" and param.get("name") == "document_id"
+    ]
+    assert len(query_params) == 1
+    assert query_params[0].get("required", False) is False
     schema = json.loads((ROOT / "contracts/generated/staff.openapi.json").read_bytes())
     assert schema["paths"][PATH]["get"]["operationId"] == "getBlindPages"
     assert {"BlindPagesReport", "BlindPage"} <= set(schema["components"]["schemas"])

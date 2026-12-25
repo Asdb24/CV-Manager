@@ -26,6 +26,7 @@
     "contracts/migration-state-37-consent-renewal.json",
     "contracts/migration-state-38-screening-no-cap.json",
     "contracts/migration-state-39-company-purge.json",
-    "contracts/migration-state-40-ai-pace.json"
+    "contracts/migration-state-40-ai-pace.json",
+    "contracts/migration-state-41-visible-work.json"
   ]
 }

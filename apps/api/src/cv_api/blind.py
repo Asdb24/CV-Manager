@@ -1,11 +1,11 @@
-"""Blind scoring: the application's current CV as the AI reads it, derived on read.
+"""Blind scoring: one of the application's CVs as the AI reads it, derived on read.
 
-It reads the same source as the integrity signals and the timeline (`cv.integrity_source_v1`),
-under the same authority and consent rules, and redacts it with the code that builds the AI
-proposal's input (ai_assessments.redacted_pages, then citations.as_ai1_reads). The
-candidate's name as staff know it is hidden also when it is one word ("Mai"), which the AI
-input keeps as an ordinary word: staff scoring blind must not see the name at all. Nothing is
-stored or cached.
+It reads the same source as the integrity signals and the timeline (`cv.integrity_source_v2`,
+defaulting to the newest upload staff can open when no document is requested), under the same
+authority and consent rules, and redacts it with the code that builds the AI proposal's input
+(ai_assessments.redacted_pages, then citations.as_ai1_reads). The candidate's name as staff
+know it is hidden also when it is one word ("Mai"), which the AI input keeps as an ordinary
+word: staff scoring blind must not see the name at all. Nothing is stored or cached.
 """
 
 from __future__ import annotations
@@ -24,12 +24,14 @@ class BlindPages:
     def __init__(self, signals: IntegritySignals) -> None:
         self.signals = signals
 
-    def report(self, proof: str, application: UUID) -> BlindPagesReport:
+    def report(
+        self, proof: str, application: UUID, document: UUID | None = None
+    ) -> BlindPagesReport:
         with self.signals.transaction(proof) as tx:
             source = self.signals.value(
                 tx,
-                "SELECT cv.integrity_source_v1(%s,%s::cv.digest)",
-                (application, self.signals.definition),
+                "SELECT cv.integrity_source_v2(%s,%s::cv.digest,%s::uuid)",
+                (application, self.signals.definition, document),
             )
             redacted = None
             name: str | None = None

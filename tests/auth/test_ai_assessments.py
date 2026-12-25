@@ -60,7 +60,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from network_fixture import network_workspace
 from psycopg.types.json import Jsonb
-from test_ai_proposal_sql import second_application, store_upload
+from test_ai_proposal_sql import ready_attempt, second_application, store_upload
 from test_applications import APPLICATIONS, Recruitment, checked, refusal, setup_recruitment
 from test_screening import RUNS, add, board, open_run, row_of
 
@@ -497,6 +497,16 @@ def insert_extraction(
 def review(r: Recruitment, application: dict[str, Any], item: int) -> str:
     """A staff confirmation of one fact of the stored extraction, as Phase 16 stores it."""
     identity = uuid4()
+    definition = parser_digest(r)
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT i.id FROM cv.application a JOIN cv.file_intent i "
+            "ON (i.tenant_id,i.scope_id)=(a.tenant_id,a.scope_id) "
+            "WHERE a.id=%s AND i.content_digest=%s",
+            (application_id(application), CONTENT),
+        ).fetchone()
+    assert row is not None
+    ready_attempt(r, UUID(str(row[0])), definition)
     with r.workspace.connect() as db:
         db.execute(
             "INSERT INTO cv.fact_review(tenant_id,scope_id,id,document_id,content_digest,"
@@ -507,7 +517,7 @@ def review(r: Recruitment, application: dict[str, Any], item: int) -> str:
             "WHERE a.id=%s AND i.content_digest=%s",
             (
                 identity,
-                parser_digest(r),
+                definition,
                 item,
                 r.recruiter.user,
                 application_id(application),
@@ -1410,6 +1420,192 @@ def test_a_job_erased_while_its_batch_waits_never_reaches_a_model(ai: AiCase) ->
     wait_for(lambda: not ai.runner.holds(erased_job))
     assert [inp.pages[0].splitlines()[1] for inp in ai.stub.evaluated[1:]] == ["Python, mã giữ lại"]
     assert [row[1] for row in job_rows(r)] == ["completed", "completed"]
+
+
+def job_state(r: Recruitment, job: UUID) -> tuple[str, str | None]:
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT state,error_code FROM cv.ai_assessment_job WHERE id=%s", (job,)
+        ).fetchone()
+    assert row is not None
+    return str(row[0]), None if row[1] is None else str(row[1])
+
+
+@pytest.mark.parametrize("ending", ["candidate_archived", "consent_withdrawn", "cv_removed"])
+def test_a_queued_job_withdrawn_behind_a_batch_is_settled_unread(ai: AiCase, ending: str) -> None:
+    r = ai.r
+    running = r.create()
+    store_extraction(r, running)
+    withdrawn = second_application(r, "SYNTHETIC withdrawn queued AI")
+    store_extraction(r, withdrawn)
+    ai.stub.gate.clear()
+    checked(request_ai(r, running), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    queued = UUID(checked(request_ai(r, withdrawn), 202)["id"])
+    assert ai.runner.holds(queued)
+
+    candidate_id = withdrawn["application"]["candidate_id"]
+    if ending == "candidate_archived":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate_id}/archive",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "Lưu trữ trong lúc chờ AI (hư cấu)"},
+            )
+        )
+    elif ending == "consent_withdrawn":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate_id}/withdraw",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "Rút đồng ý trong lúc chờ AI (hư cấu)"},
+            )
+        )
+    else:
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.file_intent SET storage_removed_at=clock_timestamp() WHERE scope_id=%s",
+                (scope_of(r, withdrawn),),
+            )
+
+    ai.stub.gate.set()
+    assert wait_done(r, running)["job"]["state"] == "completed"
+    wait_for(lambda: not ai.runner.holds(queued))
+    wait_for(lambda: job_state(r, queued) == ("failed", "AI_JOB_WITHDRAWN"))
+    assert len(ai.stub.inputs) == 1
+    with r.workspace.connect() as db:
+        proposals = db.execute(
+            "SELECT count(*) FROM cv.ai_assessment_proposal WHERE application_id=%s",
+            (application_id(withdrawn),),
+        ).fetchone()
+    assert proposals == (0,)
+
+    if ending == "candidate_archived":
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate_id}/restore",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 2, "reason": "Khôi phục ứng viên (hư cấu)"},
+            )
+        )
+    elif ending == "cv_removed":
+        with r.workspace.connect() as db:
+            db.execute(
+                "UPDATE cv.file_intent SET storage_removed_at=NULL WHERE scope_id=%s",
+                (scope_of(r, withdrawn),),
+            )
+    if ending != "consent_withdrawn":
+        rerun = checked(request_ai(r, withdrawn), 202)
+        assert rerun["id"] != str(queued)
+        assert wait_done(r, withdrawn)["job"]["state"] == "completed"
+
+
+def test_a_job_withdrawn_while_its_batch_waits_never_reaches_a_model(ai: AiCase) -> None:
+    r = ai.r
+    first = r.create()
+    store_extraction(r, first)
+    ai.stub.gate.clear()
+    checked(request_ai(r, first), 202)
+    wait_for(lambda: len(ai.stub.inputs) == 1)
+    kept = second_application(r, "SYNTHETIC kept in batch")
+    withdrawn = second_application(r, "SYNTHETIC withdrawn in batch")
+    store_extraction(r, kept, [("job_text", EXPERIENCE), ("skill", "Python, mã giữ lại")])
+    store_extraction(r, withdrawn, [("job_text", EXPERIENCE), ("skill", "SQL, mã bị rút")])
+    checked(request_ai(r, kept), 202)
+    withdrawn_job = UUID(checked(request_ai(r, withdrawn), 202)["id"])
+    # The first batch goes on; the next one claims both jobs and waits at its own gate.
+    release, ai.stub.gate = ai.stub.gate, threading.Event()
+    release.set()
+    wait_for(lambda: len(ai.stub.inputs) == 3)
+    assert ai.stub.batches == [1, 2] and ai.runner.holds(withdrawn_job)
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{withdrawn['application']['candidate_id']}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Lưu trữ trong lúc lô AI chờ (hư cấu)"},
+        )
+    )
+    ai.stub.gate.set()
+    assert wait_done(r, kept)["job"]["state"] == "completed"
+    wait_for(lambda: not ai.runner.holds(withdrawn_job))
+    wait_for(lambda: job_state(r, withdrawn_job) == ("failed", "AI_JOB_WITHDRAWN"))
+    assert [inp.pages[0].splitlines()[1] for inp in ai.stub.evaluated[1:]] == ["Python, mã giữ lại"]
+    with r.workspace.connect() as db:
+        proposals = db.execute(
+            "SELECT count(*) FROM cv.ai_assessment_proposal WHERE application_id=%s",
+            (application_id(withdrawn),),
+        ).fetchone()
+    assert proposals == (0,)
+
+
+def test_a_withdrawal_during_the_model_answer_stores_no_proposal(ai: AiCase) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    candidate_id = application["application"]["candidate_id"]
+
+    def archive_then_score(inp: EvaluationInput) -> AiProposalDraft:
+        checked(
+            r.workspace.client.post(
+                f"/staff/v1/candidates/{candidate_id}/archive",
+                headers=r.recruiter.headers(),
+                json={"expected_revision": 1, "reason": "Lưu trữ khi AI đang trả lời (hư cấu)"},
+            )
+        )
+        return scored(4)(inp)
+
+    ai.stub.outcome = archive_then_score
+    job = UUID(checked(request_ai(r, application), 202)["id"])
+    wait_for(lambda: not ai.runner.holds(job))
+    wait_for(lambda: job_state(r, job) == ("failed", "AI_JOB_WITHDRAWN"))
+    with r.workspace.connect() as db:
+        proposals = db.execute(
+            "SELECT count(*) FROM cv.ai_assessment_proposal WHERE application_id=%s",
+            (application_id(application),),
+        ).fetchone()
+    assert proposals == (0,)
+    ai.stub.outcome = scored(4)
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{candidate_id}/restore",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 2, "reason": "Khôi phục ứng viên (hư cấu)"},
+        )
+    )
+    rerun = checked(request_ai(r, application), 202)
+    assert rerun["id"] != str(job)
+    assert wait_done(r, application)["job"]["state"] == "completed"
+
+
+@QUEUE_ORDERS
+def test_a_claim_whose_answer_was_lost_still_runs(
+    ai: AiCase, monkeypatch: pytest.MonkeyPatch, mode: AiQueueOrder
+) -> None:
+    ai.runner._queue_order = mode
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application)
+    original = ai.runner._value
+    dropped = False
+
+    def drop_first_claim(statement: str, parameters: tuple[Any, ...] = ()) -> Any:
+        nonlocal dropped
+        result = original(statement, parameters)
+        if "ai_job_claim_v1" in statement and not dropped:
+            dropped = True
+            raise PersistenceError("DATABASE_UNAVAILABLE")
+        return result
+
+    monkeypatch.setattr(ai.runner, "_value", drop_first_claim)
+    job = checked(request_ai(r, application), 202)
+    wait_for(lambda: dropped)
+    ai.runner._wake.set()
+    done = wait_done(r, application)
+    assert (done["job"]["id"], done["job"]["state"]) == (job["id"], "completed")
+    assert done["proposal"]["job_id"] == job["id"]
+    assert len(ai.stub.evaluated) == 1
+    rerun = checked(request_ai(r, application), 202)
+    assert wait_done(r, application)["job"]["id"] == rerun["id"]
 
 
 def test_a_late_startup_interrupt_spares_the_jobs_of_this_process(ai: AiCase) -> None:

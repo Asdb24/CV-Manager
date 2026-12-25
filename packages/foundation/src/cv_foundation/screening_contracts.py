@@ -209,6 +209,9 @@ class BoardSourceRow(ClosedModel):
     # For the API's review-hint cache only; never copied to a BoardRow. Null without a ready
     # extraction of the current CV.
     integrity_key: IntegrityKey | None = None
+    # When the candidate's current privacy scope's consent ends (cv.screening_board_v4);
+    # null when absent or not read.
+    consent_expires_at: datetime | None = None
 
 
 class BoardRubric(ClosedModel):
@@ -514,7 +517,6 @@ _READ = frozenset({"complete", "partial", "unreadable"})
 def board(
     source: ScreeningBoardSource,
     summaries: Mapping[UUID, IntegritySummary] | None = None,
-    consents: Mapping[UUID, datetime] | None = None,
 ) -> ScreeningBoard:
     """Separate a staff-confirmed score from an AI estimate; never both on one row. A row
     has at most one of the full and the partial AI estimate.
@@ -586,7 +588,7 @@ def board(
                 integrity=summary,
                 confirmed_elsewhere=None if matches else assessed,
                 pinned_job=None if matches else item.pinned_job,
-                consent_expires_at=(consents or {}).get(item.application_id),
+                consent_expires_at=item.consent_expires_at,
             )
         )
     return ScreeningBoard(

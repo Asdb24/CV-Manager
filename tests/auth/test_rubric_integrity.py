@@ -508,3 +508,57 @@ def test_new_jd_never_silently_rebinds_an_approved_rubric_history(
     retained = w.client.get(endpoint(c, p) + "/" + old["id"], headers=a.headers(), params={})
     assert retained.status_code == 200 and retained.json() == old
     assert retained.json()["definition"]["jd_id"] == j["id"]
+
+
+def test_approval_needs_the_current_jd(workspace: AuthWorkspace, authority: RoleAuthority) -> None:
+    w, a = workspace, authority
+    c, p, jd1, s = setup_job(w, a)
+    path = prefix(c) + "/" + p["id"]
+    changed = jd_body(a, p, status="approved")
+    changed["content"] = "SYNTHETIC second approved JD; rubric approval must bind to it."
+    changed["previous_jd_id"] = jd1["id"]
+    new_jd = w.client.post(path + "/jd-versions", headers=a.headers(), json=changed)
+    assert new_jd.status_code == 201, new_jd.json().get("code")
+    jd2 = new_jd.json()["jd"]
+    p = new_jd.json()["position"]
+
+    on_jd2 = body(a, p, jd2, s)
+    on_jd2.update(status="approved", reviewed_warnings=["SEMANTIC_REVIEW:practice"])
+    approved = w.client.post(endpoint(c, p), headers=a.headers(), json=on_jd2)
+    assert approved.status_code == 201, approved.json().get("code")
+    rubric2 = approved.json()["rubric"]
+    revision = approved.json()["position_revision"]
+    current = w.client.get(path, headers=a.headers(), params={}).json()
+    assert current["revision"] == revision
+    assert current["readiness"]["rubric_id"] == rubric2["id"]
+
+    # Approving a new rubric version on the older approved JD1 is refused and changes nothing.
+    before = counts(w)
+    on_jd1 = body(a, {**p, "revision": revision}, jd1, s)
+    on_jd1.update(
+        previous_id=rubric2["id"],
+        status="approved",
+        reviewed_warnings=["SEMANTIC_REVIEW:practice"],
+    )
+    denied = w.client.post(endpoint(c, p), headers=a.headers(), json=on_jd1)
+    assert denied.status_code == 422
+    error = RubricErrorRecord.model_validate(denied.json())
+    assert error.code == "RUBRIC_REFERENCE_INVALID"
+    assert error.message == (
+        "Nguồn hoặc JD thiếu, chưa duyệt, không thuộc vị trí này hoặc không phải JD đang dùng."
+    )
+    assert counts(w) == before
+    after_denied = w.client.get(path, headers=a.headers(), params={}).json()
+    assert after_denied["revision"] == revision
+    assert after_denied["readiness"]["rubric_id"] == rubric2["id"]
+
+    # Saving a draft on the older JD1 still works and leaves readiness on rubric2.
+    draft_on_jd1 = deepcopy(on_jd1)
+    draft_on_jd1["status"] = "draft"
+    draft_on_jd1["reviewed_warnings"] = []
+    saved = w.client.post(endpoint(c, p), headers=a.headers(), json=draft_on_jd1)
+    assert saved.status_code == 201, saved.json().get("code")
+    assert saved.json()["rubric"]["status"] == "draft"
+    assert saved.json()["rubric"]["definition"]["jd_id"] == jd1["id"]
+    after_draft = w.client.get(path, headers=a.headers(), params={}).json()
+    assert after_draft["readiness"]["rubric_id"] == rubric2["id"]
