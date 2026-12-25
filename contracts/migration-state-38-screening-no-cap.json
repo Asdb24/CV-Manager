@@ -1,6 +1,6 @@
 {
   "base_manifest": "contracts/migration-state-37-consent-renewal.json",
-  "base_sha256": "4b9a4f61735db20b00b693cc54d4f170dadaa90ad1618a3cb4a4e40147cc52a0",
+  "base_sha256": "05c58991192472ee82f8dd814b3840be1e4050a1ab682c174cf4f46d73df21f9",
   "expected_revisions": [
     "0001_core",
     "0002_commands",
@@ -264,8 +264,8 @@
     "apps/api/migrations/versions/0066_company_delete.sql": "2b749d1242a47b8f62c191d4d8153fce9437a21f55b8267def5e1f565cbb357f",
     "apps/api/migrations/versions/0066_company_delete_down.sql": "d51589373aa96c0726f6418cc0cadc97f548cadf64935cd1d6b2a7e6f2d6c69e",
     "apps/api/migrations/versions/0067_consent_renewal.py": "fde424c11ec1a8ca8e76ecf1c4c12ae663e18ebe30d7582d7fd24b16f2eeb7d2",
-    "apps/api/migrations/versions/0067_consent_renewal.sql": "616007b6755ee55f0070610c7454a9c128d0c6eb6b857ee8bb74e8385a1d4adb",
-    "apps/api/migrations/versions/0067_consent_renewal_down.sql": "07e9a147fe487c56fe7f16ea410526f573f875c9c8344015e1963e93e929f591",
+    "apps/api/migrations/versions/0067_consent_renewal.sql": "c0f6df757fed172257b1d6f96c400baf65a15dab0d6329dbc3649c3355f03502",
+    "apps/api/migrations/versions/0067_consent_renewal_down.sql": "8e9d23d2f8de3471221dac486e4471ff1a1229538e024608b7aeffd86d9c5f26",
     "apps/api/migrations/versions/0068_screening_no_cap.py": "7b2f44b7af2cb704a4adc407133ad65bd876bf6bada751939614dceb63335953",
     "apps/api/migrations/versions/0068_screening_no_cap.sql": "89322b9e7c68d698f327221b5a795be4b86265d2b18f2241b7943bb31873f731",
     "apps/api/migrations/versions/0068_screening_no_cap_down.sql": "c8c40ff8525fd264be8218c24702e0324323c0f0eee4d81892076aa6cefd3121"

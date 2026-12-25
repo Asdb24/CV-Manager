@@ -338,6 +338,7 @@ def test_existing_report_csv_export_bytes_unchanged() -> None:
                 "position_title": "Kỹ sư Backend",
             },
             "applications": 1,
+            "locked_by_consent": 0,
             "stages": {
                 "received": 1,
                 "evaluating": 0,
@@ -874,6 +875,7 @@ def test_existing_report_csv_invariance_with_special_chars_formulas_and_unknowns
                 "position_title": "Kỹ sư, Nhóm Backend",
             },
             "applications": 2,
+            "locked_by_consent": 0,
             "stages": {
                 "received": 1,
                 "evaluating": 1,
