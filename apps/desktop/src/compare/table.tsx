@@ -125,7 +125,7 @@ function CandidateHead({ column }: { column: Column }) {
         href={`#${reviewHash(column.context.application_id)}`}
         className="text-[0.9375rem] font-bold text-foreground no-underline hover:text-[var(--brand-text)] hover:underline hover:underline-offset-[3px]"
         title={column.name}
-        aria-label={`${column.name} — mở màn hình đánh giá`}
+        aria-label={`${column.name} — mở màn Chấm điểm`}
       >
         {column.name}
       </a>

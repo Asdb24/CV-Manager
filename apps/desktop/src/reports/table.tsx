@@ -180,7 +180,7 @@ function Rows({
             <a
               href={`#${reviewHash(row.application_id)}`}
               data-report-open={row.application_id}
-              aria-label={`Chấm điểm — Mở màn hình đánh giá hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
+              aria-label={`Chấm điểm: mở hồ sơ của ${candidateName(row, blindOn, "ứng viên")}`}
             >
               Chấm điểm
               <IconArrowRight className="size-4" aria-hidden="true" />

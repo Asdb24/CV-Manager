@@ -401,7 +401,7 @@ function usePdfDialog(session: MemorySessionState, blindOn: boolean) {
       if (blindOn) {
         // The PDF shows who the candidate is; the review screen shows the text the AI read.
         setNotice(
-          "Đang chấm ẩn danh nên màn so sánh không mở tệp CV. Mở màn hình đánh giá của hồ sơ để xem bản chữ AI đọc.",
+          "Đang ẩn tên khi chấm nên màn So sánh không mở tệp CV. Mở màn Chấm điểm của hồ sơ để xem bản chữ AI đọc.",
         );
         return;
       }
