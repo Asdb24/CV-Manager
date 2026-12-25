@@ -16,13 +16,13 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@cv/ui/components/ui/dialog";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import { formatTimestamp } from "../format";
+import { StickyDialogFooter } from "../sticky-dialog-footer";
 import { readQuickCreateErrorMessage } from "./quick-create-handoff";
 import type { ReusedRubric } from "./rubric-reuse";
 import { usePagedSearch } from "./use-paged-search";
@@ -166,7 +166,7 @@ function PositionPicker({
       searchLabel="Tìm vị trí để chép"
       listLabel="Vị trí của công ty đã chọn"
       moreLabel="Thêm vị trí khác"
-      emptyLabel="Công ty này không có vị trí nào khác phù hợp."
+      emptyLabel="Công ty này không có vị trí nào khác. Chọn công ty khác để chép."
       loadingLabel="Đang tải danh sách vị trí…"
       query={search.query}
       maxLength={search.maxLength}
@@ -579,29 +579,31 @@ function RubricReuseDialog({
           />
         )}
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Đóng
-          </Button>
-          <Button
-            type="button"
-            disabled={disabled || previewRubric === null}
-            onClick={() => {
-              if (previewRubric === null || pickedPosition === null) return;
-              const accepted = onReuse(previewRubric, {
-                companyName:
-                  pickedCompany.id === companyId ? null : pickedCompany.name,
-                positionTitle: pickedPosition.title,
-                version: previewRubric.version,
-              });
-              if (accepted === false) return;
-              appliedRef.current = true;
-              onClose();
-            }}
-          >
-            Đưa vào biểu mẫu
-          </Button>
-        </DialogFooter>
+        <StickyDialogFooter>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Đóng
+            </Button>
+            <Button
+              type="button"
+              disabled={disabled || previewRubric === null}
+              onClick={() => {
+                if (previewRubric === null || pickedPosition === null) return;
+                const accepted = onReuse(previewRubric, {
+                  companyName:
+                    pickedCompany.id === companyId ? null : pickedCompany.name,
+                  positionTitle: pickedPosition.title,
+                  version: previewRubric.version,
+                });
+                if (accepted === false) return;
+                appliedRef.current = true;
+                onClose();
+              }}
+            >
+              Đưa vào biểu mẫu
+            </Button>
+          </div>
+        </StickyDialogFooter>
       </DialogContent>
     </Dialog>
   );

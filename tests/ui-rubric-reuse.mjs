@@ -1864,7 +1864,11 @@ test("Lỗi 19: dialog names the selected company even when off page one and kee
         companyList !== null &&
         companyList.text().includes("Công ty C (mẫu)") &&
         !companyList.text().includes("Công ty B (mẫu)") &&
-        view.text().includes("Công ty này không có vị trí nào khác phù hợp.")
+        view
+          .text()
+          .includes(
+            "Công ty này không có vị trí nào khác. Chọn công ty khác để chép.",
+          )
       );
     });
     assert.ok(view.text().includes("Công ty đang chọn: Công ty B (mẫu)"));
