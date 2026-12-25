@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { IconArrowRight } from "@tabler/icons-react";
-import type { ReportRow, ReportSummary } from "@cv/api-client/report";
+import type { ReportRow } from "@cv/api-client/report";
 import type { StaffRoute } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
@@ -20,7 +20,11 @@ import { reviewHash } from "../applications/review-route";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { candidateInitials } from "../candidates/detail";
 import { AI_JOB_STATE_LABELS } from "../format";
-import { EmptyApplicationsNotice } from "./empty-applications";
+import {
+  EmptyApplicationsNotice,
+  UNREAD_APPLICATIONS_MESSAGE,
+} from "./empty-applications";
+import type { SummaryState } from "./metrics-strip";
 
 const scoreFormat = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
@@ -37,33 +41,26 @@ export function PendingQueueCard({
   rowsState,
   rows,
   pendingRows,
-  counts,
-  aiCompleted,
-  lockedByConsent,
-  summaryLoading,
+  summaryState,
   navigate,
   openReview,
+  onOpenCandidates,
   onRetry,
 }: {
   rowsState: RowsState;
   rows: ReportRow[];
   pendingRows: ReportRow[];
-  /** Totals of the whole scope; the rows here are only the first ones of each kind. */
-  counts: Pick<
-    ReportSummary["assessments"],
-    "not_assessed" | "total_unknown" | "scored"
-  > | null;
-  /** Finished AI proposals in the whole scope; null while the summary is unread. */
-  aiCompleted: number | null;
-  /** Non-removed applications hidden only because consent expired. */
-  lockedByConsent: number;
-  summaryLoading: boolean;
+  summaryState: SummaryState;
   navigate: (route: StaffRoute) => void;
   openReview: (applicationId: string) => void;
+  onOpenCandidates: () => void;
   onRetry: () => void;
 }) {
   const blindOn = useBlindScoring();
   const [queueTab, setQueueTab] = useState<"pending" | "ai" | "top">("pending");
+  const summary = summaryState.kind === "ready" ? summaryState.summary : null;
+  const counts = summary?.assessments ?? null;
+  const aiCompleted = summary?.ai_jobs.completed ?? null;
 
   const aiCompletedRows = useMemo(
     () => rows.filter((row) => row.ai_job_state === "completed"),
@@ -98,6 +95,22 @@ export function PendingQueueCard({
       </Card>
     );
   }
+
+  const showLoading =
+    rowsState.kind === "loading" ||
+    (rowsState.kind === "ready" &&
+      rows.length === 0 &&
+      summaryState.kind === "loading");
+  const errorMessage =
+    rowsState.kind === "failed"
+      ? rowsState.message
+      : rowsState.kind === "ready" && rows.length === 0
+        ? summaryState.kind === "failed"
+          ? summaryState.message
+          : summaryState.kind === "forbidden"
+            ? UNREAD_APPLICATIONS_MESSAGE
+            : null
+        : null;
 
   return (
     <Card className="cv-shell-stagger-3">
@@ -170,7 +183,7 @@ export function PendingQueueCard({
         </div>
       </CardHeader>
       <CardContent>
-        {rowsState.kind === "loading" && (
+        {showLoading && (
           <p
             role="status"
             className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground"
@@ -179,13 +192,13 @@ export function PendingQueueCard({
           </p>
         )}
 
-        {rowsState.kind === "failed" && (
+        {errorMessage !== null && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
           >
             <p className="m-0 text-sm font-medium text-destructive-soft-fg">
-              {rowsState.message}
+              {errorMessage}
             </p>
             <Button variant="outline" size="sm" onClick={onRetry}>
               Thử lại
@@ -194,27 +207,20 @@ export function PendingQueueCard({
         )}
 
         {rowsState.kind === "ready" &&
-          queueRows.length === 0 &&
-          (rows.length === 0 ? (
-            summaryLoading ? (
-              <p
-                role="status"
-                className="m-0 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5 text-sm text-muted-foreground"
-              >
-                Đang tải danh sách hồ sơ…
-              </p>
-            ) : (
-              <EmptyApplicationsNotice
-                lockedByConsent={lockedByConsent}
-                onOpenCandidates={() => {
-                  navigate("candidates");
-                }}
-                onOpenPositions={() => {
-                  navigate("positions");
-                }}
-              />
-            )
-          ) : (
+          rows.length === 0 &&
+          summaryState.kind === "ready" && (
+            <EmptyApplicationsNotice
+              lockedByConsent={summaryState.summary.locked_by_consent}
+              onOpenCandidates={onOpenCandidates}
+              onOpenPositions={() => {
+                navigate("positions");
+              }}
+            />
+          )}
+
+        {rowsState.kind === "ready" &&
+          rows.length > 0 &&
+          queueRows.length === 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
               <p className="m-0 text-sm text-muted-foreground">
                 {queueTab === "ai" && aiCompleted !== 0
@@ -231,7 +237,7 @@ export function PendingQueueCard({
                 Mở vị trí tuyển dụng
               </Button>
             </div>
-          ))}
+          )}
 
         {rowsState.kind === "ready" && queueRows.length > 0 && (
           <Table containerLabel="Danh sách hồ sơ đang chờ chấm">

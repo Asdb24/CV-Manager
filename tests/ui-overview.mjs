@@ -1321,6 +1321,224 @@ test("when every consent has expired, Overview stays out of empty-workspace mode
   }
 });
 
+test("OverviewDesk hides newcomer copy and offers retry when rows are empty and summary fails or is forbidden", async () => {
+  setBlindScoring(false);
+  let summaryMode = "failed";
+  let summaryAttempts = 0;
+
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      summaryAttempts += 1;
+      if (summaryMode === "failed") {
+        return {
+          response: { ok: false, status: 503 },
+          error: {
+            code: "REPORT_UNAVAILABLE",
+            message: "Dịch vụ báo cáo tạm thời gián đoạn.",
+          },
+        };
+      }
+      if (summaryMode === "forbidden") {
+        return {
+          response: { ok: false, status: 403 },
+          error: { code: "FORBIDDEN", message: "Không có quyền." },
+        };
+      }
+      return {
+        response: { ok: true, status: 200 },
+        data: sampleSummary({
+          applications: 0,
+          locked_by_consent: 5,
+          stages: {
+            received: 0,
+            evaluating: 0,
+            interview: 0,
+            hired: 0,
+            not_continuing: 0,
+          },
+          assessments: {
+            scored: 0,
+            not_assessed: 0,
+            total_unknown: 0,
+            ai_assisted: 0,
+          },
+          recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+          ai_jobs: { completed: 0, queued: 0, running: 0, none: 0, failed: 0 },
+        }),
+      };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: [],
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+    permissions: [],
+    openPosition: () => {},
+    openCompany: () => {},
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.findAll((n) => n.props.role === "alert").length === 2 &&
+        !view.text().includes("Đang tải danh sách hồ sơ"),
+    );
+    assert.equal(view.text().includes("Chưa có CV nào để chấm"), false);
+    const retryButtons = view.findAll(
+      (n) => n.type === "button" && n.text().includes("Thử lại"),
+    );
+    assert.equal(retryButtons.length, 2);
+
+    summaryMode = "ready";
+    retryButtons[1].props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view
+        .text()
+        .includes(
+          "5 hồ sơ đang khóa vì đồng ý đã hết hạn. Mở Ứng viên để gia hạn.",
+        ),
+    );
+    assert.equal(summaryAttempts, 2);
+  } finally {
+    view.unmount();
+  }
+
+  summaryMode = "forbidden";
+  const forbiddenView = mount(OverviewDesk, {
+    session,
+    navigate: () => {},
+    openReview: () => {},
+    permissions: [],
+    openPosition: () => {},
+    openCompany: () => {},
+  });
+  try {
+    await forbiddenView.waitFor(() =>
+      forbiddenView
+        .text()
+        .includes(
+          "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.",
+        ),
+    );
+    assert.equal(
+      forbiddenView.text().includes("Chưa có CV nào để chấm"),
+      false,
+    );
+    assert.ok(forbiddenView.find((n) => n.props.role === "alert"));
+    assert.ok(
+      forbiddenView.find(
+        (n) => n.type === "button" && n.text().trim() === "Thử lại",
+      ),
+    );
+  } finally {
+    forbiddenView.unmount();
+  }
+});
+
+test("OverviewDesk clears remembered candidate search and paging when opening Ứng viên from the locked notice", async () => {
+  setBlindScoring(false);
+  const { CANDIDATES_QUERY_MEMORY_KEY, CANDIDATES_SEARCH_MEMORY_KEY } =
+    loadTsxModule("apps/desktop/src/candidates/list-memory.ts");
+  const navigated = [];
+  const session = fakeSession(async (apiPath) => {
+    if (apiPath === "/staff/v1/reports/summary") {
+      return {
+        response: { ok: true, status: 200 },
+        data: sampleSummary({
+          applications: 0,
+          locked_by_consent: 5,
+          stages: {
+            received: 0,
+            evaluating: 0,
+            interview: 0,
+            hired: 0,
+            not_continuing: 0,
+          },
+          assessments: {
+            scored: 0,
+            not_assessed: 0,
+            total_unknown: 0,
+            ai_assisted: 0,
+          },
+          recommendations: { tot: 0, xem_xet: 0, pending: 0, loai: 0 },
+          ai_jobs: { completed: 0, queued: 0, running: 0, none: 0, failed: 0 },
+        }),
+      };
+    }
+    if (apiPath === "/staff/v1/reports/applications") {
+      return {
+        response: { ok: true, status: 200 },
+        data: {
+          as_of: "2026-12-22T02:00:00Z",
+          sort: "total_desc",
+          limit: 25,
+          next_after: null,
+          constraints: { page_size: 25, max_page_size: 100 },
+          items: [],
+        },
+      };
+    }
+    return { response: { ok: false, status: 404 }, error: {} };
+  });
+
+  clearScreenMemory();
+  rememberScreen(session, CANDIDATES_SEARCH_MEMORY_KEY, "Nguyễn");
+  rememberScreen(session, CANDIDATES_QUERY_MEMORY_KEY, {
+    after: "cursor-2",
+    before: [null],
+    text: "Nguyễn",
+    archived: true,
+  });
+
+  const view = mount(OverviewDesk, {
+    session,
+    navigate: (route) => navigated.push(route),
+    openReview: () => {},
+    permissions: [],
+    openPosition: () => {},
+    openCompany: () => {},
+  });
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "button" && n.text().trim() === "Mở Ứng viên",
+        ) !== null,
+    );
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Mở Ứng viên")
+      .props.onClick();
+    await view.flush();
+
+    assert.equal(navigated.at(-1), "candidates");
+    assert.equal(takeScreen(session, CANDIDATES_SEARCH_MEMORY_KEY), "");
+    assert.deepEqual(takeScreen(session, CANDIDATES_QUERY_MEMORY_KEY), {
+      after: null,
+      before: [],
+      text: "",
+      archived: false,
+    });
+  } finally {
+    clearScreenMemory();
+    view.unmount();
+  }
+});
+
 test("Tạo vị trí opens the quick position dialog when staff can write positions", async () => {
   setBlindScoring(false);
   const navigated = [];

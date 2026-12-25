@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { DesktopAccess } from "../companies/access";
 import type { DeleteTarget } from "../deletion/run";
+import { focusScreenHeading } from "../focus";
 import { SYNTHETIC_ONLY } from "../refresh";
 import { IntakeDialog } from "../screening/intake-dialog";
 import { IntakePositionDialog } from "../screening/intake-position-dialog";
@@ -180,17 +181,16 @@ export function CandidateWorkspace({
     const targetId = returnFocusIdRef.current;
     returnFocusIdRef.current = null;
     stalePageRef.current = null;
-    const item = page.items.find((candidate) => candidate.id === targetId);
-    if (!item) return;
-    const label = `Xem ${item.display_name ?? "hồ sơ hạn chế truy cập"}`;
     const buttons = sectionRef.current?.querySelectorAll("button");
-    if (!buttons) return;
-    for (const button of buttons) {
-      if (button.getAttribute("aria-label") === label) {
-        button.focus();
-        return;
+    if (buttons) {
+      for (const button of buttons) {
+        if (button.getAttribute("data-candidate-id") === targetId) {
+          button.focus();
+          return;
+        }
       }
     }
+    focusScreenHeading();
   }, [selectedId, page]);
 
   const visibleDetail = detail && detail.id === selectedId ? detail : null;

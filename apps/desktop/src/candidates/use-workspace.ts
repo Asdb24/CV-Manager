@@ -22,16 +22,22 @@ import { candidateCommands, type CandidateCommand } from "./commands";
 import {
   buildCandidateCommand,
   describeCandidateSuccess,
-  executeCandidateCommand,
+  expiredRenewalFailure,
+  expiredRenewalRecoveryFailure,
   inactiveEditorAction,
   isExpiredRenewalMismatch,
   isRetryableCandidateError,
-  renewalContactRequiredFailure,
+  mergeCandidateMetadata,
+  startCandidateCommand,
   type CandidateEditor,
 } from "./command-helpers";
 import { candidateDraft, renewalDraft, type CandidateDraft } from "./draft";
-import type { CandidateListQuery } from "./list-view";
-import { FIRST_PAGE, firstPage } from "../cursor-pages";
+import {
+  CANDIDATES_QUERY_MEMORY_KEY,
+  CANDIDATES_SEARCH_MEMORY_KEY,
+  INITIAL_CANDIDATES_QUERY,
+} from "./list-memory";
+import { firstPage } from "../cursor-pages";
 import { authorityLost, DATA_REFRESH_MS, SYNTHETIC_ONLY } from "../refresh";
 import { useScreenMemory } from "../screen-memory";
 
@@ -72,11 +78,15 @@ export function useCandidateWorkspace({
   const [duplicates, setDuplicates] = useState<CandidateDuplicates | null>(
     null,
   );
-  const [search, setSearch] = useScreenMemory(session, "candidates.search", "");
-  const [query, setQuery] = useScreenMemory<CandidateListQuery>(
+  const [search, setSearch] = useScreenMemory(
     session,
-    "candidates.query",
-    { ...FIRST_PAGE, text: "", archived: false },
+    CANDIDATES_SEARCH_MEMORY_KEY,
+    "",
+  );
+  const [query, setQuery] = useScreenMemory(
+    session,
+    CANDIDATES_QUERY_MEMORY_KEY,
+    INITIAL_CANDIDATES_QUERY,
   );
   const [loading, setLoading] = useState(false);
   const [failure, setFailure] = useState<CandidateFailure | null>(null);
@@ -439,18 +449,7 @@ export function useCandidateWorkspace({
       !session.isCurrent(operation.ticket);
     setPending(true);
     setFormFailure(null);
-    if (!operation.active && operation.completion === null) {
-      operation.active = true;
-      operation.completion = executeCandidateCommand(client, operation)
-        .then(
-          (value) => ({ ok: true as const, value }),
-          (error: unknown) => ({ ok: false as const, error }),
-        )
-        .finally(() => {
-          operation.active = false;
-        });
-    }
-    const result = await operation.completion;
+    const result = await startCandidateCommand(client, operation);
     if (!result) return;
     const owns = candidateCommands.current(session) === operation;
     if (staleObserve() || !owns) return;
@@ -481,16 +480,26 @@ export function useCandidateWorkspace({
     if (isExpiredRenewalMismatch(operation, error)) {
       candidateCommands.complete(session, expectedTarget, operation);
       setCommand(null);
+      if (current.current.selectedId !== operation.id) {
+        setPending(false);
+        setFormFailure(expiredRenewalFailure("other"));
+        return;
+      }
       try {
         const record = await slots.renewal.run(session, (signal) =>
           client.get(operation.id, signal),
         );
         if (!record || staleObserve()) return;
-        if (current.current.selectedId === record.id) setDetail(record);
-        const action = syncInactiveRecord(record);
-        if (action === "update_renew")
-          setFormFailure(renewalContactRequiredFailure());
-        else if (action !== "close") setFormFailure(error.record);
+        if (current.current.selectedId === record.id) {
+          setDetail(record);
+          const next = expiredRenewalRecoveryFailure(
+            syncInactiveRecord(record),
+            record,
+          );
+          if (next) setFormFailure(next);
+        } else {
+          setFormFailure(expiredRenewalFailure("other"));
+        }
       } catch (readError) {
         if (staleObserve()) return;
         const readFailure = candidateFailure(readError);
@@ -619,20 +628,7 @@ export function useCandidateWorkspace({
         client.metadata(metadata.next_after, signal),
       );
       if (!result || !alive.current) return;
-      setMetadata((previous) =>
-        previous
-          ? {
-              ...result,
-              policies: [
-                ...previous.policies.filter(
-                  (item) =>
-                    !result.policies.some((next) => next.id === item.id),
-                ),
-                ...result.policies,
-              ],
-            }
-          : result,
-      );
+      setMetadata((previous) => mergeCandidateMetadata(previous, result));
     } catch (error) {
       if (alive.current) setFormFailure(candidateFailure(error).record);
     } finally {

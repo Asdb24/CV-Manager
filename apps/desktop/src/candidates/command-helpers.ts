@@ -12,6 +12,7 @@ import {
   type CandidateClient,
   type CandidateConstraints,
   type CandidateFailure,
+  type CandidateMetadata,
   type CandidateMutationResult,
   type CandidateRequestError,
 } from "./client";
@@ -27,7 +28,7 @@ export type CandidateEditor = {
   base: Candidate | null;
 };
 
-export function executeCandidateCommand(
+function executeCandidateCommand(
   client: CandidateClient,
   operation: CandidateCommand,
 ) {
@@ -78,13 +79,47 @@ export function executeCandidateCommand(
 
 type FieldError = NonNullable<CandidateFailure["errors"]>[number];
 
+export function startCandidateCommand(
+  client: CandidateClient,
+  operation: CandidateCommand,
+): CandidateCommand["completion"] {
+  if (!operation.active && operation.completion === null) {
+    operation.active = true;
+    operation.completion = executeCandidateCommand(client, operation)
+      .then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+      .finally(() => {
+        operation.active = false;
+      });
+  }
+  return operation.completion;
+}
+
+export function mergeCandidateMetadata(
+  previous: CandidateMetadata | null,
+  next: CandidateMetadata,
+): CandidateMetadata {
+  if (!previous) return next;
+  return {
+    ...next,
+    policies: [
+      ...previous.policies.filter(
+        (item) => !next.policies.some((entry) => entry.id === item.id),
+      ),
+      ...next.policies,
+    ],
+  };
+}
+
 const RENEWAL_CONTACT_REQUIRED: FieldError = {
   field: "contact",
   code: "FIELD_REQUIRED",
   message: "Nhập email hoặc số điện thoại của ứng viên.",
 };
 
-export function renewalContactRequiredFailure(): CandidateFailure {
+function renewalContactRequiredFailure(): CandidateFailure {
   return {
     code: "CANDIDATE_INPUT_INVALID",
     message: RENEWAL_CONTACT_REQUIRED.message,
@@ -92,6 +127,41 @@ export function renewalContactRequiredFailure(): CandidateFailure {
     action: null,
     errors: [RENEWAL_CONTACT_REQUIRED],
   };
+}
+
+export function expiredRenewalFailure(
+  target: "current" | "other" | "withdrawn" | "changed",
+): CandidateFailure {
+  const message =
+    target === "other"
+      ? "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại hồ sơ đó, bấm Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên."
+      : target === "withdrawn"
+        ? "Đồng ý của hồ sơ này đã được rút lại nên lần gia hạn trước chưa được lưu."
+        : target === "changed"
+          ? "Lần gia hạn trước chưa được lưu vì trạng thái đồng ý vừa thay đổi. Kiểm tra lại hồ sơ rồi mở Gia hạn đồng ý nếu vẫn cần."
+          : "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu. Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+  return {
+    code: "CANDIDATE_CONSENT_EXPIRED",
+    message,
+    field: null,
+    action: null,
+    errors: [],
+  };
+}
+
+export function expiredRenewalRecoveryFailure(
+  action: "update_renew" | "close" | "keep",
+  record: Candidate,
+): CandidateFailure | null {
+  if (action === "update_renew") return renewalContactRequiredFailure();
+  if (action === "close") return null;
+  return expiredRenewalFailure(
+    record.consent_status === "expired"
+      ? "current"
+      : record.consent_status === "withdrawn"
+        ? "withdrawn"
+        : "changed",
+  );
 }
 
 export function isExpiredRenewalMismatch(

@@ -7127,6 +7127,604 @@ test("CandidateWorkspace handles renewal flow, N2 action row, and refresh rules"
   }
 });
 
+test("CandidateWorkspace banner recovery after consent expiry explains reopening renewal instead of blaming contact", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
+  const { candidateCommands } = loadTsxModule(
+    "apps/desktop/src/candidates/commands.ts",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const mismatchMsg =
+    "Email hoặc số điện thoại không khớp với hồ sơ này. Kiểm tra lại đúng ứng viên đã đồng ý.";
+  const activeRecord = sampleCandidate({
+    id: "cand-ren-banner",
+    revision: 2,
+    consent_status: "active",
+    consent_expires_at: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+    consent_max_seconds: 604800,
+    policy_pins: [
+      {
+        id: "pol-source",
+        kind: "source",
+        version: "v1",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+      },
+    ],
+    eligibility: {
+      can_edit: true,
+      can_renew: true,
+      can_archive: true,
+      can_restore: false,
+      can_withdraw: true,
+      can_request_erasure: true,
+    },
+  });
+  const expiredRecord = sampleCandidate({
+    ...activeRecord,
+    revision: 2,
+    display_name: null,
+    email: null,
+    phone: null,
+    source_description: null,
+    consent_status: "expired",
+    eligibility: {
+      ...activeRecord.eligibility,
+      can_edit: false,
+      can_renew: true,
+    },
+  });
+  const records = new Map([["cand-ren-banner", activeRecord]]);
+  const renewCalls = [];
+  const fixture = makeWorkspaceFixture({
+    records,
+    onRenew: async (id, body, key) => {
+      renewCalls.push({ id, body: structuredClone(body), key });
+      if (renewCalls.length === 1) {
+        throw new HarnessCandidateError(503, {
+          code: "DATABASE_UNAVAILABLE",
+          message: "Chưa biết đã lưu được chưa.",
+          field: null,
+          action: "retry_same_command",
+          errors: [],
+        });
+      }
+      if (body.contact !== "bao@example.com") {
+        throw new HarnessCandidateError(422, {
+          code: "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
+          message: mismatchMsg,
+          field: "contact",
+          action: null,
+          errors: [
+            { field: "contact", code: "VALUE_INVALID", message: mismatchMsg },
+          ],
+        });
+      }
+      const renewed = sampleCandidate({
+        ...activeRecord,
+        revision: 3,
+        consent_status: "active",
+        consent_expires_at: body.consent_expires_at,
+      });
+      records.set(id, renewed);
+      return { candidate: renewed, replayed: false };
+    },
+  });
+
+  function Wrapper() {
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId: "cand-ren-banner",
+        onSelect: noop,
+        onOpenPositions: noop,
+        blocked: false,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  try {
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) =>
+            n.type === "button" &&
+            n.text().trim() === "Gia hạn đồng ý" &&
+            !n.props.disabled,
+        ) !== null,
+    );
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý")
+      .props.onClick();
+    await view.flush();
+
+    const dialog = () => view.find((n) => n.props.role === "dialog");
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+    ).props.onChange({ target: { value: "Ứng viên xác nhận qua email" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) => n.props?.["data-field"] === "consent_confirmed",
+    ).props.onClick();
+    await view.flush();
+
+    findIn(
+      dialog(),
+      (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+    ).props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () =>
+        renewCalls.length === 1 &&
+        view.text().includes("Chưa biết đã lưu được chưa"),
+    );
+
+    findIn(
+      dialog(),
+      (n) => n.type === "button" && n.text().trim() === "Đóng",
+    ).props.onClick();
+    await view.flush();
+    assert.equal(dialog(), null);
+    assert.ok(view.text().includes("Chưa biết đã lưu được chưa"));
+
+    // Consent lapses on the server before staff press Kiểm tra lại on the banner.
+    records.set("cand-ren-banner", expiredRecord);
+    const resumeBtn = view.find(
+      (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+    );
+    assert.ok(resumeBtn);
+    resumeBtn.props.onClick();
+    await view.flush();
+
+    const expiredMsg = "Đồng ý đã hết hạn nên lần gia hạn trước chưa được lưu.";
+    const reopenMsg =
+      "Mở lại Gia hạn đồng ý và nhập email hoặc số điện thoại của ứng viên.";
+    await view.waitFor(
+      () =>
+        !view.text().includes("Chưa biết đã lưu được chưa") &&
+        view.text().includes(expiredMsg),
+    );
+    assert.equal(dialog(), null);
+    assert.equal(view.text().includes(mismatchMsg), false);
+    assert.ok(view.text().includes(reopenMsg));
+    assert.ok(view.text().includes("Đồng ý đã hết hạn"));
+    assert.equal(renewCalls[1].key, renewCalls[0].key);
+    assert.equal(renewCalls[1].body.contact, null);
+
+    // Reopening Gia hạn đồng ý now asks for the contact and succeeds.
+    view
+      .find((n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý")
+      .props.onClick();
+    await view.flush();
+    const contactInput = findIn(
+      dialog(),
+      (n) =>
+        n.type === "input" &&
+        n.props["aria-label"] ===
+          "Email hoặc số điện thoại của ứng viên đã đồng ý",
+    );
+    assert.ok(contactInput);
+    contactInput.props.onChange({ target: { value: "bao@example.com" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) =>
+        n.type === "textarea" &&
+        n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+    ).props.onChange({ target: { value: "Ứng viên xác nhận lại" } });
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) => n.props?.["data-field"] === "consent_confirmed",
+    ).props.onClick();
+    await view.flush();
+    findIn(
+      dialog(),
+      (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+    ).props.onSubmit({ preventDefault() {} });
+    await view.waitFor(
+      () => dialog() === null && view.text().includes("Đã gia hạn đồng ý đến"),
+    );
+    assert.equal(renewCalls[2].body.contact, "bao@example.com");
+  } finally {
+    candidateCommands.purge(fixture.session);
+    view.unmount();
+  }
+});
+
+test("CandidateWorkspace keeps open profile B history, duplicates, and in-flight load intact when resuming expired renewal for A", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { CandidateRequestError: HarnessCandidateError } = loadTsxModule(
+    "apps/desktop/src/candidates/client.ts",
+  );
+  const { candidateCommands } = loadTsxModule(
+    "apps/desktop/src/candidates/commands.ts",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const findIn = (node, pred) => {
+    if (!node || typeof node !== "object") return null;
+    if (pred(node)) return node;
+    for (const child of node.children ?? []) {
+      const hit = findIn(child, pred);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const mismatchMsg =
+    "Email hoặc số điện thoại không khớp với hồ sơ này. Kiểm tra lại đúng ứng viên đã đồng ý.";
+  const candA = sampleCandidate({
+    id: "cand-ren-a",
+    revision: 2,
+    display_name: "Nguyễn Văn A (giả định)",
+    email: "a@example.com",
+    consent_status: "active",
+    consent_expires_at: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+    consent_max_seconds: 604800,
+    policy_pins: [
+      {
+        id: "pol-source",
+        kind: "source",
+        version: "v1",
+        owner_role: "agency-admin",
+        expires_at: "2099-01-01T00:00:00+07:00",
+      },
+    ],
+  });
+  const expiredA = sampleCandidate({
+    ...candA,
+    display_name: null,
+    email: null,
+    phone: null,
+    source_description: null,
+    consent_status: "expired",
+    eligibility: { ...candA.eligibility, can_edit: false, can_renew: true },
+  });
+  const candB = sampleCandidate({
+    id: "cand-ren-b",
+    revision: 1,
+    display_name: "Lê Minh Châu (giả định)",
+    email: "chau@example.com",
+    consent_status: "active",
+  });
+  const historyForB = {
+    items: [
+      {
+        revision: 1,
+        action: "create",
+        reason: "staff_entry",
+        actor_id: "user-01",
+        observed_at: "2026-12-20T08:00:00+07:00",
+        record: { source_description: "Hồ sơ B tự gửi qua website." },
+      },
+    ],
+    next_after_revision: null,
+    limit: 25,
+  };
+  const duplicatesForB = [
+    {
+      id: "cand-b-dup",
+      display_name: "Lê Minh Châu Trùng",
+      matched_fields: ["email"],
+    },
+  ];
+
+  // 1. B is already open with history and duplicates; resuming A's expired renewal keeps B intact.
+  {
+    const records = new Map([
+      ["cand-ren-a", candA],
+      ["cand-ren-b", candB],
+    ]);
+    let renewCount = 0;
+    const fixture = makeWorkspaceFixture({
+      records,
+      duplicatesByCandidate: new Map([["cand-ren-b", duplicatesForB]]),
+      onRenew: async () => {
+        renewCount += 1;
+        if (renewCount === 1) {
+          throw new HarnessCandidateError(503, {
+            code: "DATABASE_UNAVAILABLE",
+            message: "Chưa biết đã lưu được chưa.",
+            field: null,
+            action: "retry_same_command",
+            errors: [],
+          });
+        }
+        throw new HarnessCandidateError(422, {
+          code: "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
+          message: mismatchMsg,
+          field: "contact",
+          action: null,
+          errors: [
+            { field: "contact", code: "VALUE_INVALID", message: mismatchMsg },
+          ],
+        });
+      },
+    });
+    fixture.client.history = async (id) =>
+      id === "cand-ren-b"
+        ? historyForB
+        : { items: [], next_after_revision: null, limit: 25 };
+
+    function Wrapper({ selectedId }) {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId,
+          onSelect: noop,
+          onOpenPositions: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, { selectedId: "cand-ren-a" });
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Gia hạn đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const dialog = () => view.find((n) => n.props.role === "dialog");
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+      ).props.onChange({ target: { value: "Đồng ý qua email" } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.props?.["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+      await view.waitFor(
+        () =>
+          renewCount === 1 &&
+          view.text().includes("Chưa biết đã lưu được chưa"),
+      );
+
+      // Navigate to candidate B while A's command is unresolved, then A's consent lapses.
+      view.rerender({ selectedId: "cand-ren-b" });
+      await view.waitFor(
+        () =>
+          view.text().includes("Lê Minh Châu (giả định)") &&
+          view.text().includes("Lịch sử nguồn và hiệu chỉnh") &&
+          view.text().includes("Hồ sơ B tự gửi qua website.") &&
+          view.text().includes("Lê Minh Châu Trùng"),
+      );
+
+      records.set("cand-ren-a", expiredA);
+      const resumeBtn = view.find(
+        (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",
+      );
+      assert.ok(resumeBtn);
+      resumeBtn.props.onClick();
+      await view.flush();
+
+      await view.waitFor(
+        () =>
+          !view.text().includes("Chưa biết đã lưu được chưa") &&
+          view
+            .text()
+            .includes(
+              "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
+            ),
+      );
+      const text = view.text();
+      assert.equal(text.includes(mismatchMsg), false);
+      assert.equal(text.includes("Đồng ý đã hết hạn"), false);
+      assert.ok(text.includes("Lê Minh Châu (giả định)"));
+      assert.ok(text.includes("Lịch sử nguồn và hiệu chỉnh"));
+      assert.ok(text.includes("Hồ sơ B tự gửi qua website."));
+      assert.ok(text.includes("Liên hệ có thể trùng"));
+      assert.ok(text.includes("Lê Minh Châu Trùng"));
+    } finally {
+      candidateCommands.purge(fixture.session);
+      view.unmount();
+    }
+  }
+
+  // 2. Pressing Kiểm tra lại while B is still loading does not abort B's read.
+  {
+    const records = new Map([
+      ["cand-ren-a", candA],
+      ["cand-ren-b", candB],
+    ]);
+    let renewCount = 0;
+    let resolveGetB;
+    let getBSignal = null;
+    const getBDeferred = new Promise((resolve) => {
+      resolveGetB = () => {
+        resolve(candB);
+      };
+    });
+    const fixture = makeWorkspaceFixture({
+      records,
+      duplicatesByCandidate: new Map([["cand-ren-b", duplicatesForB]]),
+      onRenew: async () => {
+        renewCount += 1;
+        if (renewCount === 1) {
+          throw new HarnessCandidateError(503, {
+            code: "DATABASE_UNAVAILABLE",
+            message: "Chưa biết đã lưu được chưa.",
+            field: null,
+            action: "retry_same_command",
+            errors: [],
+          });
+        }
+        throw new HarnessCandidateError(422, {
+          code: "CANDIDATE_RENEWAL_CONTACT_MISMATCH",
+          message: mismatchMsg,
+          field: "contact",
+          action: null,
+          errors: [
+            { field: "contact", code: "VALUE_INVALID", message: mismatchMsg },
+          ],
+        });
+      },
+    });
+    const baseGet = fixture.client.get;
+    fixture.client.get = (id, signal) => {
+      if (id === "cand-ren-b") {
+        getBSignal = signal;
+        return getBDeferred;
+      }
+      return baseGet(id, signal);
+    };
+    fixture.client.history = async (id) =>
+      id === "cand-ren-b"
+        ? historyForB
+        : { items: [], next_after_revision: null, limit: 25 };
+
+    function Wrapper({ selectedId }) {
+      return HarnessReact.createElement(
+        HarnessPdfUploads,
+        { session: fixture.session, progressIntervalMs: 1000 },
+        HarnessReact.createElement(HarnessCandidateWorkspace, {
+          session: fixture.session,
+          client: fixture.client,
+          access: fixture.access,
+          selectedId,
+          onSelect: noop,
+          onOpenPositions: noop,
+          blocked: false,
+        }),
+      );
+    }
+
+    const view = mount(Wrapper, { selectedId: "cand-ren-a" });
+    try {
+      await view.waitFor(
+        () =>
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Gia hạn đồng ý" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find(
+          (n) => n.type === "button" && n.text().trim() === "Gia hạn đồng ý",
+        )
+        .props.onClick();
+      await view.flush();
+
+      const dialog = () => view.find((n) => n.props.role === "dialog");
+      findIn(
+        dialog(),
+        (n) =>
+          n.type === "textarea" &&
+          n.props["aria-label"] === "Ứng viên đã đồng ý lại bằng cách nào",
+      ).props.onChange({ target: { value: "Đồng ý qua email" } });
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.props?.["data-field"] === "consent_confirmed",
+      ).props.onClick();
+      await view.flush();
+      findIn(
+        dialog(),
+        (n) => n.type === "form" && n.props["aria-label"] === "Gia hạn đồng ý",
+      ).props.onSubmit({ preventDefault() {} });
+      await view.waitFor(
+        () =>
+          renewCount === 1 &&
+          view.text().includes("Chưa biết đã lưu được chưa"),
+      );
+
+      // Switch to B while B's read is still pending, then resume A's expired renewal.
+      records.set("cand-ren-a", expiredA);
+      view.rerender({ selectedId: "cand-ren-b" });
+      await view.waitFor(
+        () =>
+          getBSignal !== null &&
+          view.find(
+            (n) =>
+              n.type === "button" &&
+              n.text().trim() === "Kiểm tra lại" &&
+              !n.props.disabled,
+          ) !== null,
+      );
+      view
+        .find((n) => n.type === "button" && n.text().trim() === "Kiểm tra lại")
+        .props.onClick();
+      await view.flush();
+
+      await view.waitFor(() =>
+        view
+          .text()
+          .includes(
+            "Đồng ý của ứng viên trước đó đã hết hạn nên lần gia hạn trước chưa được lưu.",
+          ),
+      );
+      assert.equal(getBSignal.aborted, false);
+
+      resolveGetB();
+      await view.waitFor(
+        () =>
+          view.text().includes("Lê Minh Châu (giả định)") &&
+          view.text().includes("Lịch sử nguồn và hiệu chỉnh") &&
+          view.text().includes("Lê Minh Châu Trùng"),
+      );
+    } finally {
+      resolveGetB();
+      candidateCommands.purge(fixture.session);
+      view.unmount();
+    }
+  }
+});
+
 test("CandidatePdfs shows pre-upload contact hint only before the first CV", async () => {
   const { CandidatePdfs: HarnessCandidatePdfs } = loadTsxModule(
     "apps/desktop/src/documents/workspace.tsx",
@@ -7961,6 +8559,150 @@ test("a profile hides the list and folds its records", async () => {
       null,
     );
   } finally {
+    view.unmount();
+  }
+});
+
+test("CandidateWorkspace returns keyboard focus by candidate id for masked and duplicate-name rows, and falls back to the heading", async () => {
+  const { CandidateWorkspace: HarnessCandidateWorkspace } = loadTsxModule(
+    "apps/desktop/src/candidates/workspace.tsx",
+  );
+  const { PdfUploads: HarnessPdfUploads } = loadTsxModule(
+    "apps/desktop/src/documents/uploads.tsx",
+  );
+
+  const expiredRecord = sampleCandidate({
+    id: "cand-focus-expired",
+    display_name: null,
+    email: null,
+    phone: null,
+    source_description: null,
+    consent_status: "expired",
+    eligibility: {
+      can_edit: false,
+      can_renew: true,
+      can_archive: false,
+      can_restore: false,
+      can_withdraw: true,
+      can_request_erasure: true,
+    },
+  });
+  const sameFirst = sampleCandidate({
+    id: "cand-focus-same-1",
+    display_name: "Nguyễn Văn Trùng (giả định)",
+    email: "trung1@example.com",
+  });
+  const sameSecond = sampleCandidate({
+    id: "cand-focus-same-2",
+    display_name: "Nguyễn Văn Trùng (giả định)",
+    email: "trung2@example.com",
+  });
+  const goneRecord = sampleCandidate({
+    id: "cand-focus-gone",
+    display_name: "Phạm Tạm Thời (giả định)",
+    email: "tam@example.com",
+  });
+  const records = new Map([
+    [expiredRecord.id, expiredRecord],
+    [sameFirst.id, sameFirst],
+    [sameSecond.id, sameSecond],
+    [goneRecord.id, goneRecord],
+  ]);
+  const fixture = makeWorkspaceFixture({ records });
+
+  function Wrapper() {
+    const [selectedId, setSelectedId] = HarnessReact.useState(null);
+    return HarnessReact.createElement(
+      HarnessPdfUploads,
+      { session: fixture.session, progressIntervalMs: 1000 },
+      HarnessReact.createElement(HarnessCandidateWorkspace, {
+        session: fixture.session,
+        client: fixture.client,
+        access: fixture.access,
+        selectedId,
+        onSelect: setSelectedId,
+        onOpenPositions: noop,
+        blocked: false,
+      }),
+    );
+  }
+
+  const view = mount(Wrapper, {});
+  const prevDocQuerySelector = globalThis.document.querySelector;
+  try {
+    const section = view.find(
+      (n) =>
+        n.type === "section" && n.props["aria-label"] === "Không gian ứng viên",
+    );
+    assert.ok(section);
+    section.querySelectorAll = (selector) =>
+      selector === "button" ? view.findAll((n) => n.type === "button") : [];
+    globalThis.document.querySelector = (selector) =>
+      selector.includes("h1") ? view.find((n) => n.type === "h1") : null;
+
+    const viewButtonFor = (id) =>
+      view.find(
+        (n) => n.type === "button" && n.props["data-candidate-id"] === id,
+      );
+    const backToListBtn = () =>
+      view.find(
+        (n) => n.type === "button" && n.text().includes("Danh sách ứng viên"),
+      );
+
+    await view.waitFor(() => viewButtonFor(expiredRecord.id) !== null);
+
+    // 1. Returning from a masked record (display_name null) focuses its Xem button.
+    viewButtonFor(expiredRecord.id).props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        backToListBtn() !== null && view.text().includes("Đồng ý đã hết hạn"),
+    );
+    backToListBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(() => viewButtonFor(expiredRecord.id) !== null);
+    assert.equal(
+      globalThis.document.activeElement,
+      viewButtonFor(expiredRecord.id),
+    );
+
+    // 2. Returning from the second of two candidates with the same name focuses the second row.
+    viewButtonFor(sameSecond.id).props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        backToListBtn() !== null && view.text().includes("trung2@example.com"),
+    );
+    backToListBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(() => viewButtonFor(sameSecond.id) !== null);
+    assert.equal(
+      globalThis.document.activeElement,
+      viewButtonFor(sameSecond.id),
+    );
+
+    // 3. When the opened row is no longer on the page, focus moves to the screen heading.
+    viewButtonFor(goneRecord.id).props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        backToListBtn() !== null &&
+        view.text().includes("Phạm Tạm Thời (giả định)"),
+    );
+    records.delete(goneRecord.id);
+    backToListBtn().props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        viewButtonFor(expiredRecord.id) !== null &&
+        viewButtonFor(goneRecord.id) === null,
+    );
+    const heading = view.find((n) => n.type === "h1");
+    assert.ok(heading);
+    assert.equal(heading.text().trim(), "Ứng viên");
+    assert.equal(globalThis.document.activeElement, heading);
+  } finally {
+    globalThis.document.querySelector = prevDocQuerySelector;
     view.unmount();
   }
 });

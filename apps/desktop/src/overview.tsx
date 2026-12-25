@@ -9,6 +9,7 @@ import {
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { StaffRoute } from "@cv/ui";
 import { InfoHint } from "@cv/ui/components/ui/info-hint";
+import { openUnfilteredCandidates } from "./candidates/list-memory";
 import {
   AnalyticsSection,
   MetricsStrip,
@@ -142,9 +143,10 @@ export function OverviewDesk({
   const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
   const bothForbidden =
     summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
-  const lockedByConsent = summary ? summary.locked_by_consent : 0;
   const isEmptyWorkspace =
-    summary !== null && summary.applications === 0 && lockedByConsent === 0;
+    summary !== null &&
+    summary.applications === 0 &&
+    summary.locked_by_consent === 0;
 
   const handleRetry = () => {
     setAttempt((value) => value + 1);
@@ -158,6 +160,12 @@ export function OverviewDesk({
     };
     rememberScreen(session, REVIEW_LIST_MEMORY_KEY, nextState);
     navigate("review");
+  };
+
+  const handleOpenCandidates = () => {
+    openUnfilteredCandidates(session, () => {
+      navigate("candidates");
+    });
   };
 
   const handleCreatePosition = () => {
@@ -229,12 +237,10 @@ export function OverviewDesk({
           rowsState={rowsState}
           rows={rows}
           pendingRows={pendingRows}
-          counts={summary?.assessments ?? null}
-          aiCompleted={summary?.ai_jobs.completed ?? null}
-          lockedByConsent={lockedByConsent}
-          summaryLoading={summaryState.kind === "loading"}
+          summaryState={summaryState}
           navigate={navigate}
           openReview={openReview}
+          onOpenCandidates={handleOpenCandidates}
           onRetry={handleRetry}
         />
       )}
