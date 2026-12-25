@@ -508,14 +508,50 @@ export function intakeJob(
   return row.rubric_matches_run ? row.ai_job : row.pinned_job;
 }
 
+function readableCv({ document }: BoardRow): boolean {
+  return (
+    document.upload === "ready" &&
+    (document.extraction === "complete" || document.extraction === "partial")
+  );
+}
+
 /** Rows the AI has not read on the run's rubric yet and could read now: a
  * readable CV and no job on the run's rubric (a failed job waits for staff). */
 export function needsRunAi(row: BoardRow): boolean {
-  const { document } = row;
+  return !row.ai_job && readableCv(row);
+}
+
+/** The rows staff sent to the AI together, by application, each with the AI job the
+ * board showed then (null: none). */
+export type AskedRows = ReadonlyMap<string, string | null>;
+
+/** Staff asked for this row and no newer job has answered them yet. */
+function stillAsked(row: BoardRow, asked: AskedRows): boolean {
+  return asked.get(row.application_id) === (row.ai_job?.id ?? null);
+}
+
+/** What the queue does by itself: the whole run (a rescore run) and the rows staff asked
+ * for. */
+export type QueueScope = Readonly<{ all: boolean; asked: AskedRows }>;
+
+/** The queue asks the AI for this row now. */
+export function queueAsks(row: BoardRow, scope: QueueScope): boolean {
   return (
-    !row.ai_job &&
-    document.upload === "ready" &&
-    (document.extraction === "complete" || document.extraction === "partial")
+    (scope.all && needsRunAi(row)) ||
+    (stillAsked(row, scope.asked) && readableCv(row))
+  );
+}
+
+/** The queue reads this row's CV before the AI can be asked. */
+export function queueReads(
+  row: BoardRow,
+  scope: QueueScope,
+  retrying: boolean,
+): boolean {
+  if (scope.all && readableNow(row, retrying)) return true;
+  return (
+    stillAsked(row, scope.asked) &&
+    readableNow(row, retrying || row.document.extraction === "failed")
   );
 }
 
@@ -684,7 +720,7 @@ export function openBands(
   return next ?? known;
 }
 
-/** A CV the rescore queue may read now: one nothing has read yet, or one whose last
+/** A CV the queue may read now: one nothing has read yet, or one whose last
  * reading failed for a moment (`retrying`). The API records such a reading as failed,
  * so the board says "failed", yet it is read again. */
 export function readableNow(row: BoardRow, retrying: boolean): boolean {
@@ -714,8 +750,8 @@ function boardBusy(board: Pick<ScreeningBoard, "items">): boolean {
   );
 }
 
-/** The rescore queue is at work: it runs in this window (a rescore run, a staff member
- * who may write, the board not blocked), is not paused waiting for staff, and has rows
+/** The AI queue is at work: it runs in this window (a rescore run or rows staff sent
+ * together, a staff member who may write, the board not blocked), is not paused waiting for staff, and has rows
  * left to send to the AI or to read. Rows it only counts are not work: a normal run, a
  * read-only staff member or a pause leaves them as they are, so the board may wait. */
 export function queueWorking(

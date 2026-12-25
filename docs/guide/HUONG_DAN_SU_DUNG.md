@@ -927,10 +927,12 @@ Cách làm việc với bảng:
 2. Chấm và lưu. Nếu hồ sơ gắn cùng phiên bản bộ tiêu chí với lượt, hồ sơ chuyển sang nhóm **Đã
    chấm**. Hồ sơ gắn phiên bản khác vẫn ở nhóm **Chờ chấm**: dòng ghi "Đã chấm theo phiên bản {n}
    lúc …" và vẫn xếp theo ước tính AI.
-3. Với dòng AI lỗi hoặc cần chạy lại, dùng **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI**.
-4. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
-   được sửa. Bấm **Đọc lại CV** ở dòng đó, xác nhận lại thông tin trong CV rồi mới chạy AI. Đánh
-   giá đã lưu không đổi.
+3. Khi còn từ hai hồ sơ AI chưa đọc xong (ví dụ ứng dụng bị đóng lúc AI đang chạy), đầu bảng có
+   nút **Chạy AI cho {n} hồ sơ**. Bấm một lần, ứng dụng gửi lần lượt mọi hồ sơ đó; CV nào cần đọc
+   lại thì được đọc lại trước. Giữ màn hình mở tới khi gửi xong.
+4. Muốn làm riêng một hồ sơ, bấm **Chạy lại AI**, **Đọc lại CV** hoặc **Chạy AI** ở dòng đó.
+5. Sau khi cập nhật ứng dụng, CV cũ có thể trở lại trạng thái "Chờ đọc CV" vì cách đọc CV đã
+   được sửa. Đọc lại bằng một trong hai cách trên. Đánh giá đã lưu không đổi.
 
 Khi AI đang chạy, trên bảng có thanh "AI đã xong {x}/{y} hồ sơ ({p}%)", tính cho đợt việc AI
 hiện tại của lượt. Ứng dụng ước tính thời gian còn lại theo các lượt AI gần đây, ví dụ "{n} hồ sơ
@@ -957,7 +959,7 @@ Dùng khi vị trí đã duyệt bộ tiêu chí mới hơn bộ của lượt.
 
 Ứng dụng mở một lượt mới với các hồ sơ của lượt cũ và cho AI đọc lại từng hồ sơ theo bộ mới. Lượt
 cũ giữ nguyên. Giữ màn hình lượt mới mở để ứng dụng gửi tiếp hồ sơ cho AI; nếu bị tạm dừng, bấm
-**Tiếp tục xếp hàng AI**. Cột **So với lượt trước** ghi "Lên {n} bậc", "Xuống {n} bậc", "Giữ
+**Tiếp tục gửi cho AI**. Cột **So với lượt trước** ghi "Lên {n} bậc", "Xuống {n} bậc", "Giữ
 nguyên" hoặc "Chưa so được".
 
 Việc xếp lại này không đổi bộ tiêu chí đã ghim của hồ sơ. Hồ sơ gắn phiên bản cũ vẫn được nhân
