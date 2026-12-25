@@ -1,4 +1,5 @@
 import type { Definition, Quality } from "@cv/api-client/position";
+import { criterionName } from "./criterion-name";
 
 type Issue = Quality["issues"][number];
 
@@ -10,15 +11,27 @@ function issueKeys(issues: readonly Issue[]): string[] {
   return keys;
 }
 
+export type NamedCriterion = { index: number; name: string };
+
+/** The criteria behind these keys, with their place and name in the form. */
+export function criteriaOf(
+  keys: readonly string[],
+  definition: Definition,
+): NamedCriterion[] {
+  return keys.flatMap((key) => {
+    const index = definition.criteria.findIndex((item) => item.key === key);
+    const criterion = definition.criteria[index];
+    return criterion ? [{ index, name: criterionName(criterion, index) }] : [];
+  });
+}
+
 /** The message, with the criteria it is about under the names the form shows. */
-export function qualityText(
+function qualityText(
   issues: readonly [Issue, ...Issue[]],
   definition: Definition,
 ): string {
-  const names = issues.flatMap(({ criterion_key: key }) =>
-    key
-      ? [definition.criteria.find((c) => c.key === key)?.title.trim() || key]
-      : [],
+  const names = criteriaOf(issueKeys(issues), definition).map(
+    ({ name }) => name,
   );
   const { message } = issues[0];
   return names.length > 0 ? `${message} (${names.join("; ")})` : message;
@@ -43,15 +56,15 @@ function groupByCode(
   return [...byCode];
 }
 
-/** What stops the approval: one line for each problem, however many criteria have it. */
+/** What stops the approval: one entry for each problem, however many criteria have it. */
 export function qualityErrors(
   issues: readonly Issue[],
   definition: Definition,
-): { code: string; text: string; keys: string[] }[] {
+): { code: string; text: string; criteria: NamedCriterion[] }[] {
   return groupByCode(issues, "error", definition).map(([code, same]) => ({
     code,
-    text: qualityText(same, definition),
-    keys: issueKeys(same),
+    text: same[0].message,
+    criteria: criteriaOf(issueKeys(same), definition),
   }));
 }
 
@@ -59,7 +72,12 @@ export function qualityErrors(
 export function qualityWarnings(
   issues: readonly Issue[],
   definition: Definition,
-): { code: string; ids: string[]; text: string; keys: string[] }[] {
+): {
+  code: string;
+  ids: string[];
+  text: string;
+  criteria: NamedCriterion[];
+}[] {
   return groupByCode(issues, "warning", definition).map(([code, same]) => {
     const ids = [...new Set(same.map((issue) => issue.id))];
     const text =
@@ -70,7 +88,7 @@ export function qualityWarnings(
       code,
       ids,
       text,
-      keys: issueKeys(same),
+      criteria: criteriaOf(issueKeys(same), definition),
     };
   });
 }

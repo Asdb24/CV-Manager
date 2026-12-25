@@ -506,9 +506,15 @@ test("LivePositionDetails renders unavailable, loading, empty, search-empty, and
   assert.ok(detailHtml.includes('data-position-detail-heading=""'));
   assert.ok(detailHtml.includes("Kỹ sư Backend (mẫu)"));
   assert.ok(detailHtml.includes("Nhận được CV"));
-  assert.ok(
-    detailHtml.includes("Hồ sơ ứng tuyển được chấm theo bộ tiêu chí đã duyệt."),
+  // One page of positions needs no pager.
+  assert.equal(detailHtml.includes("Trang tiếp"), false);
+  const longListHtml = render(
+    h(LivePositionDetails, {
+      ...baseProps,
+      page: { ...SAMPLE_PAGE, next_after: SAMPLE_PAGE.items[0].id },
+    }),
   );
+  assert.ok(longListHtml.includes("Trang tiếp"));
   assert.equal(detailHtml.includes("Đang hoạt động"), false);
   assert.equal(detailHtml.includes("Đã có bộ tiêu chí hiện hành"), false);
   assert.equal(detailHtml.includes("Phiên bản 3"), false);
@@ -602,34 +608,9 @@ test("RubricForm, RubricAssistant, and QuickPositionDialog render migrated contr
     }),
   );
   assert.ok(rubricHtml.includes("Bản nháp do AI đề xuất — cần duyệt"));
-  assert.ok(rubricHtml.includes("Tổng trọng số:"));
-  assert.ok(rubricHtml.includes("100/100"));
-  assert.ok(
-    rubricHtml.includes(
-      "Mức 1 đến 5; thiếu bằng chứng thì để mức Chưa rõ, không tính là 0.",
-    ),
-  );
+  assert.ok(rubricHtml.includes('aria-label="Cách tính điểm"'));
   assert.ok(rubricHtml.includes("Kinh nghiệm Python"));
   assert.ok(rubricHtml.includes("Thêm tiêu chí"));
-
-  const nearHtml = render(
-    h(FormWithRows, {
-      value: {
-        ...SAMPLE_DEFINITION,
-        criteria: ["33.333", "33.333", "33.333"].map((weight, index) => ({
-          ...SAMPLE_DEFINITION.criteria[0],
-          key: `near-${String(index)}`,
-          weight,
-        })),
-      },
-      change: noop,
-      jds: [SAMPLE_JD],
-      sources: [SAMPLE_SOURCE],
-      bounds: SAMPLE_BOUNDS,
-      disabled: false,
-    }),
-  );
-  assert.ok(nearHtml.includes("99.999/100"), "99.999 is not shown as 100");
 
   const assistantHtml = render(
     h(RubricAssistant, {
@@ -963,12 +944,22 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       weight,
     }));
 
-  const extractWeightBadge = (html) => {
+  const barWeight = (criteria, bounds) => {
+    const html = render(
+      h(RubricBar, {
+        total: weightTotal(criteria, bounds.decimal_characters),
+        disabled: false,
+        conflict: false,
+        sendBlocker: null,
+        approvalBlocker: null,
+        onSave: noop,
+      }),
+    );
     const match =
       /<span\b[^>]*data-slot="cv-badge"[^>]*data-variant="([^"]+)"[^>]*>Tổng trọng số:\s*<span\b[^>]*>([^<]+)<\/span><\/span>/u.exec(
         html,
       );
-    assert.ok(match, `missing weight badge in RubricForm HTML: ${html}`);
+    assert.ok(match, `missing weight badge in RubricBar HTML: ${html}`);
     return { variant: match[1], text: match[2] };
   };
 
@@ -1008,7 +999,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
         disabled: false,
       }),
     );
-    const badge = extractWeightBadge(html);
+    const badge = barWeight(criteria, item.bounds);
     assert.equal(
       badge.variant,
       "warning",
@@ -1018,11 +1009,6 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
       badge.text,
       "—/100",
       `${item.label}: must render —/100, not 100/100`,
-    );
-    assert.equal(
-      html.includes("100/100"),
-      false,
-      `${item.label}: must never render 100/100`,
     );
     assert.ok(
       html.includes(
@@ -1058,7 +1044,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
         disabled: false,
       }),
     );
-    const badge = extractWeightBadge(html);
+    const badge = barWeight(criteria, SAMPLE_BOUNDS);
     assert.equal(badge.variant, "success", item.label);
     assert.equal(badge.text, "100/100", item.label);
     assert.equal(
@@ -1115,7 +1101,7 @@ test("L8: RubricForm weight summary enforces ExactDecimal syntax, decimal_charac
         disabled: false,
       }),
     );
-    const badge = extractWeightBadge(html);
+    const badge = barWeight(criteria, item.bounds);
     assert.equal(badge.variant, "warning", item.label);
     assert.equal(badge.text, `${item.expectedTotal}/100`, item.label);
     assert.equal(
@@ -1438,7 +1424,7 @@ test("RubricEditorBlock blocks only approval when selected JD or cited source is
 });
 
 test("rubric problems are told once each, with the criteria they concern by name", () => {
-  const { qualityErrors, qualityText } = loadTsxModule(
+  const { qualityErrors, qualityWarnings } = loadTsxModule(
     "apps/desktop/src/positions/quality.ts",
   );
   const [criterion] = SAMPLE_DEFINITION.criteria;
@@ -1466,15 +1452,22 @@ test("rubric problems are told once each, with the criteria they concern by name
   assert.deepEqual(qualityErrors(issues, definition), [
     {
       code: "SOURCE",
-      text: "Nội dung SOURCE. (Lập trình Python; sql)",
-      keys: ["python", "sql"],
+      text: "Nội dung SOURCE.",
+      criteria: [
+        { index: 0, name: "Lập trình Python" },
+        { index: 1, name: "Tiêu chí 2" },
+      ],
     },
-    { code: "POLICY", text: "Nội dung POLICY.", keys: [] },
+    { code: "POLICY", text: "Nội dung POLICY.", criteria: [] },
   ]);
-  assert.equal(
-    qualityText([issues[1]], definition),
-    "Nội dung REVIEW. (Lập trình Python)",
-  );
+  assert.deepEqual(qualityWarnings(issues, definition), [
+    {
+      code: "REVIEW",
+      ids: ["REVIEW:python"],
+      text: "Nội dung REVIEW. (Lập trình Python)",
+      criteria: [{ index: 0, name: "Lập trình Python" }],
+    },
+  ]);
 });
 
 test("N1: rubric assistant hides source checkboxes for 0-1 approved sources and folds them under Nâng cao when 2+ approved sources exist", async () => {
@@ -2002,7 +1995,7 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
     assert.equal(postedRubrics.length, 1);
     assert.equal(postedRubrics[0].definition.criteria[0].key, "lap_so_cai");
     // Editor stays open after draft save and renders quality warning checkbox.
-    assert.ok(view.text().includes("Kết quả kiểm tra từ máy chủ"));
+    assert.ok(view.text().includes("Kết quả kiểm tra"));
     const warningCheckbox = () =>
       view.find(
         (n) =>
@@ -2083,7 +2076,7 @@ test("B2: PositionWorkspace fills keys on submit, keeps reviewed ticks for non-c
       .find((n) => n.type === "button" && n.text() === "Duyệt bộ tiêu chí mới")
       .props.onClick();
     await view.waitFor(() => view.text().includes("Áp dụng lại"));
-    assert.ok(view.text().includes("Kết quả kiểm tra từ máy chủ"));
+    assert.ok(view.text().includes("Kết quả kiểm tra"));
 
     // Reapply, tick warning, and approve -> editor closes, focus goes to current rubric heading.
     view
@@ -2238,7 +2231,6 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
       latestDef.criteria.map((c) => c.weight),
       ["50", "33", "17"],
     );
-    assert.ok(view.text().includes("100/100"));
     assert.equal(
       view
         .text()
@@ -2257,7 +2249,9 @@ test("B3: RubricForm importance mode computes 50/33/17, 38/25/12/25 on 4th crite
       latestDef.criteria.map((c) => c.weight),
       ["38", "25", "12", "25"],
     );
-    assert.ok(view.text().includes("100/100"));
+    // The new row is open with the cursor in its empty title.
+    assert.equal(globalThis.document.activeElement?.type, "input");
+    assert.equal(globalThis.document.activeElement?.props.value, "");
     assert.equal(
       latestDef.criteria[3].evidence_requirement,
       DEFAULT_EVIDENCE_REQUIREMENT,
@@ -3749,13 +3743,17 @@ test("B4/B5: RubricEditorBlock blocks both sends on invalid cut-offs, groups war
         "SEMANTIC_REVIEW:docker",
       ],
       text: "Tôi đã đọc và kiểm tra nội dung của 3 tiêu chí.",
-      keys: ["python", "sql", "docker"],
+      criteria: [
+        { index: 0, name: "Lập trình Python" },
+        { index: 1, name: "PostgreSQL" },
+        { index: 2, name: "Docker" },
+      ],
     },
     {
       code: "DURATION_GAP",
       ids: ["DURATION_GAP:sql"],
       text: "Có khoảng thời lượng chưa mô tả; cần tác giả xem xét. (PostgreSQL)",
-      keys: ["sql"],
+      criteria: [{ index: 1, name: "PostgreSQL" }],
     },
   ]);
 
@@ -3825,9 +3823,9 @@ test("B4/B5: RubricEditorBlock blocks both sends on invalid cut-offs, groups war
       },
     ]);
 
-    // Clicking 'Mở tiêu chí “Docker”' opens the closed row and focuses its first input.
+    // Clicking 'Mở “Docker”' opens the closed row and focuses its first input.
     const jumpBtn = view.find(
-      (n) => n.type === "button" && n.text() === "Mở tiêu chí “Docker”",
+      (n) => n.type === "button" && n.text() === "Mở “Docker”",
     );
     assert.ok(jumpBtn);
     jumpBtn.props.onClick();
@@ -3981,7 +3979,6 @@ test("B4/B5: RubricEditorBlock blocks both sends on invalid cut-offs, groups war
   const barHtml = render(
     h(RubricBar, {
       total: "100",
-      policy: DEFAULT_POLICY,
       disabled: false,
       conflict: false,
       sendBlocker: null,
@@ -4199,10 +4196,7 @@ test("B5: usePositionDraft drops removed reviewed warnings on report replacement
         ),
     );
     assert.equal(globalThis.document.activeElement?.type, "h4");
-    assert.equal(
-      globalThis.document.activeElement?.text(),
-      "Kết quả kiểm tra từ máy chủ",
-    );
+    assert.equal(globalThis.document.activeElement?.text(), "Kết quả kiểm tra");
   } finally {
     wsView.unmount();
   }
@@ -4497,10 +4491,14 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
   }
 
   // Ready position opens on Hồ sơ (per Quyết định riêng); requestedTab overrides it.
+  let intakeOpened = 0;
   const readyView = mount(HarnessDetails, {
     ...detailBase,
     position: SAMPLE_POSITION,
     rubrics: [SAMPLE_RUBRIC],
+    onIntake: () => {
+      intakeOpened += 1;
+    },
   });
   try {
     assert.equal(activeTabName(readyView), "Hồ sơ");
@@ -4517,6 +4515,8 @@ test("C4 + N1: positionNextStep, usePositionTab, reader/writer/archived headers,
     intakeNavBtn.props.onClick();
     await readyView.flush();
     assert.equal(activeTabName(readyView), "Hồ sơ");
+    // One press opens the load dialog, not only its tab.
+    assert.equal(intakeOpened, 1);
   } finally {
     readyView.unmount();
   }
@@ -5955,20 +5955,6 @@ test("Fix 8: four-interval custom policy renders plain Vietnamese with no '[' ou
   );
   assert.equal(outsideTechnical.includes("["), false);
   assert.ok(outsideTechnical.includes("từ 1 đến dưới 2 Loại"));
-
-  const barHtml = render(
-    h(RubricBar, {
-      total: "100",
-      policy: fourBandPolicy,
-      disabled: false,
-      conflict: false,
-      sendBlocker: null,
-      approvalBlocker: null,
-      onSave: noop,
-    }),
-  );
-  assert.equal(visibleText(barHtml).includes("["), false);
-  assert.ok(visibleText(barHtml).includes("từ 1 đến dưới 2 Loại"));
 
   const policyView = mount(RubricPolicyEditor, {
     policy: fourBandPolicy,

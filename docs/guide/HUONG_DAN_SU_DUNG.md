@@ -387,7 +387,8 @@ Một vị trí có ba tab: **Mô tả**, **Tiêu chí**, **Hồ sơ**.
   hoặc tên công ty** rồi bấm **Tìm**; đánh dấu **Gồm vị trí đã lưu trữ** để thấy cả vị trí đã lưu
   trữ; dùng **Trang trước** và **Trang tiếp** để chuyển trang.
 - Khi đang mở vị trí của một công ty: cột trái có ô tìm theo tên vị trí, ô **Gồm vị trí đã lưu
-  trữ** (cần đánh dấu trước khi khôi phục một vị trí), cùng nút **Trang đầu** và **Trang tiếp**.
+  trữ** (cần đánh dấu trước khi khôi phục một vị trí). Khi danh sách dài hơn một trang, nút **Trang
+  đầu** và **Trang tiếp** hiện ở cuối cột.
 
 ### Tạo vị trí
 
@@ -563,17 +564,17 @@ hiện. Bạn phải tự kiểm tra khi đánh dấu xác nhận cảnh báo.
 
 ### Duyệt bộ tiêu chí
 
-1. Bấm **Lưu nháp bộ tiêu chí** để lưu dở và xem **Kết quả kiểm tra từ máy chủ** (hoặc bấm thẳng
+1. Bấm **Lưu nháp bộ tiêu chí** để lưu dở và xem **Kết quả kiểm tra** (hoặc bấm thẳng
    **Duyệt bộ tiêu chí mới** khi đã sẵn sàng).
-2. Dòng báo lỗi phải sửa (bấm **Mở tiêu chí “…”** để nhảy tới đúng tiêu chí). Dòng cảnh báo có ô
+2. Dòng báo lỗi phải sửa (bấm **Mở “…”** để nhảy tới đúng tiêu chí). Dòng cảnh báo có ô
    đánh dấu xác nhận, ví dụ "Tôi đã đọc và kiểm tra nội dung của {n} tiêu chí." Đọc kỹ và đánh dấu
    đủ mọi ô xác nhận. Sửa nội dung tiêu chí sẽ bỏ các dấu đã đánh.
 3. Bấm **Duyệt bộ tiêu chí mới**. Phiên bản này trở thành bộ tiêu chí hiện hành ngay. Khi tổng
    trọng số khác 100, JD hoặc nguồn còn là bản nháp, hoặc vị trí chưa có nguồn đã duyệt, nút duyệt
    bị khóa kèm lý do (ví dụ nhắc bấm **Dùng JD đã duyệt làm nguồn** ở cuối tab **Tiêu chí**).
 
-Nếu chưa đủ điều kiện, ứng dụng hiện "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục được
-báo bên dưới."
+Nếu chưa đủ điều kiện, ứng dụng hiện "Chưa duyệt được. Sửa các mục trong “Kết quả kiểm tra” rồi
+bấm duyệt lại."
 
 ### Phiên bản
 

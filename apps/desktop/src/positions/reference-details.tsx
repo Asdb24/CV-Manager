@@ -12,7 +12,6 @@ import {
   IconEdit,
   IconRefresh,
   IconRestore,
-  IconSearch,
   IconShieldCheck,
 } from "@tabler/icons-react";
 import type {
@@ -25,9 +24,6 @@ import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent, CardHeader } from "@cv/ui/components/ui/card";
-import { Checkbox } from "@cv/ui/components/ui/checkbox";
-import { Input } from "@cv/ui/components/ui/input";
-import { Label } from "@cv/ui/components/ui/label";
 import {
   Tabs,
   TabsContent,
@@ -37,6 +33,7 @@ import {
 import { FoldButton } from "../fold-button";
 import { formatDate } from "../format";
 import { CurrentRubricSection } from "./current-rubric-section";
+import { focusNextStep } from "./next-step-focus";
 import {
   authoredStatusLabel,
   positionNextStep,
@@ -58,6 +55,7 @@ export type LivePositionDetailsProps = {
   disabled: boolean;
   canWrite?: boolean;
   canIntake?: boolean | undefined;
+  onIntake?: (() => void) | undefined;
   companyArchived?: boolean;
   dirty?: boolean;
   requestedTab?: PositionTab | null | undefined;
@@ -99,6 +97,7 @@ export function LivePositionDetails({
   disabled,
   canWrite = false,
   canIntake,
+  onIntake,
   companyArchived = false,
   dirty = false,
   requestedTab = null,
@@ -122,7 +121,6 @@ export function LivePositionDetails({
   onRestore,
 }: LivePositionDetailsProps) {
   const id = useId();
-  const [query, setQuery] = useState(search);
   const [sourcesOpen, setSourcesOpen] = useState(sourceBlocksApproval);
   const panelRefs = useRef<Partial<Record<PositionTab, HTMLDivElement | null>>>(
     {},
@@ -133,10 +131,6 @@ export function LivePositionDetails({
   const panelRef = (name: PositionTab) => (node: HTMLDivElement | null) => {
     panelRefs.current[name] = node;
   };
-
-  useEffect(() => {
-    setQuery(search);
-  }, [search]);
 
   useEffect(() => {
     setSourcesOpen(sourceBlocksApproval);
@@ -163,17 +157,7 @@ export function LivePositionDetails({
     if (targetTab === null || tab !== targetTab) return;
     const panel = panelRefs.current[tab];
     if (!panel) return;
-    const candidates = [
-      ...panel.querySelectorAll<HTMLElement>("[data-next-step-target]"),
-    ];
-    const target =
-      candidates.find(
-        (node) => !node.closest("[hidden]") && !node.matches(":disabled"),
-      ) ?? candidates.find((node) => !node.closest("[hidden]"));
-    if (!target) return;
-    pendingNextStepTab.current = null;
-    target.scrollIntoView({ block: "nearest" });
-    target.focus();
+    if (focusNextStep(panel)) pendingNextStepTab.current = null;
   }, [nextStepSerial, tab, loading, jdPanel, rubricPanel, applicants]);
   const unavailableNotice = unavailable ? (
     <UiStateNotice
@@ -250,104 +234,9 @@ export function LivePositionDetails({
     />
   );
 
-  function clearSearch() {
-    if (disabled) return;
-    setQuery("");
-    onSearch("");
-  }
-
   return (
     <div className="grid min-w-0 gap-4" aria-busy={loading}>
       {unavailableNotice}
-      <Card>
-        <CardContent className="grid gap-3 pt-4 pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <form
-              className="flex flex-[1_1_26rem] flex-wrap items-center gap-2.5"
-              aria-label="Tìm vị trí tuyển dụng"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!disabled) onSearch(query);
-              }}
-            >
-              <div className="relative flex-[1_1_14rem]">
-                <IconSearch
-                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Label htmlFor={`${id}-search`} className="sr-only">
-                  Tìm vị trí tuyển dụng
-                </Label>
-                <Input
-                  id={`${id}-search`}
-                  type="search"
-                  className="pl-9"
-                  value={query}
-                  maxLength={page?.constraints.search_characters}
-                  disabled={disabled}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                  }}
-                  placeholder="Nhập tên vị trí"
-                />
-              </div>
-              <Button type="submit" variant="outline" disabled={disabled}>
-                Tìm
-              </Button>
-              <span role="status" className="text-xs text-muted-foreground">
-                {loading
-                  ? "Đang tải danh sách vị trí…"
-                  : page
-                    ? `${String(page.items.length)} vị trí trong trang hiện tại`
-                    : "Chưa tải danh sách vị trí"}
-              </span>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled || loading}
-                onClick={onRefresh}
-              >
-                <IconRefresh className="size-4" aria-hidden="true" />
-                Tải lại vị trí
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2.5">
-              <Checkbox
-                id={`${id}-archived`}
-                checked={includeArchived}
-                disabled={disabled}
-                onCheckedChange={(checked) => {
-                  onArchived(checked === true);
-                }}
-              />
-              <Label
-                htmlFor={`${id}-archived`}
-                className="cursor-pointer font-medium"
-              >
-                Gồm vị trí đã lưu trữ
-              </Label>
-            </div>
-            {search && !loading && !!page?.items.length && (
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                disabled={disabled}
-                onClick={clearSearch}
-              >
-                Xóa từ khóa vị trí
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
       <div className="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         <PositionMasterList
           headingId={`${id}-list-heading`}
@@ -357,8 +246,11 @@ export function LivePositionDetails({
           loading={loading}
           disabled={disabled}
           hasPreviousPage={hasPreviousPage}
+          includeArchived={includeArchived}
           onSelect={onSelect}
-          onClearSearch={clearSearch}
+          onSearch={onSearch}
+          onArchived={onArchived}
+          onRefresh={onRefresh}
           onFirstPage={onFirstPage}
           onNextPage={onNextPage}
         />
@@ -368,22 +260,14 @@ export function LivePositionDetails({
             <article aria-labelledby={`${id}-title`} className="grid min-w-0">
               <CardHeader className="gap-4 border-b border-border pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="grid min-w-0 gap-1">
-                    <p className="m-0 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                      Thông tin vị trí
-                    </p>
-                    <h2
-                      id={`${id}-title`}
-                      data-position-detail-heading=""
-                      tabIndex={-1}
-                      className="m-0 text-xl font-bold leading-snug text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {current.title}
-                    </h2>
-                    <p className="m-0 text-sm text-muted-foreground">
-                      Hồ sơ ứng tuyển được chấm theo bộ tiêu chí đã duyệt.
-                    </p>
-                  </div>
+                  <h2
+                    id={`${id}-title`}
+                    data-position-detail-heading=""
+                    tabIndex={-1}
+                    className="m-0 min-w-0 flex-[1_1_14rem] text-xl font-bold leading-snug text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    {current.title}
+                  </h2>
 
                   {canWrite && (
                     <div className="flex flex-wrap items-center gap-2">
@@ -469,16 +353,18 @@ export function LivePositionDetails({
                     {showNextAction && (
                       <Button
                         type="button"
-                        variant="outline"
+                        variant={nextStep ? "outline" : "default"}
                         size="sm"
                         disabled={disabled}
                         onClick={() => {
-                          const targetTab: PositionTab = nextStep
-                            ? nextStep.tab
-                            : "applicants";
-                          setTab(targetTab);
-                          if (targetTab === "description") onOpenJd?.();
-                          pendingNextStepTab.current = targetTab;
+                          if (!nextStep) {
+                            setTab("applicants");
+                            onIntake?.();
+                            return;
+                          }
+                          setTab(nextStep.tab);
+                          if (nextStep.tab === "description") onOpenJd?.();
+                          pendingNextStepTab.current = nextStep.tab;
                           setNextStepSerial((value) => value + 1);
                         }}
                       >

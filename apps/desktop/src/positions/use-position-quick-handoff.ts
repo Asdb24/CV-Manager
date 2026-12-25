@@ -28,6 +28,7 @@ import {
   type DraftSnapshot,
   type SourceDraft,
 } from "./workspace-store";
+import type { OpenedPositionFocus } from "./next-step-focus";
 
 export function usePositionQuickHandoff({
   session,
@@ -47,7 +48,7 @@ export function usePositionQuickHandoff({
   dirtyRef,
   selectionLockedRef,
   aiDraftRef,
-  focusSelectedHeadingRef,
+  focusOpenedRef,
   handoffHandledPositionRef,
   resetEditorState,
   onSelectPosition,
@@ -77,7 +78,7 @@ export function usePositionQuickHandoff({
   dirtyRef: RefObject<boolean>;
   selectionLockedRef: RefObject<boolean>;
   aiDraftRef: RefObject<Definition | null>;
-  focusSelectedHeadingRef: RefObject<boolean>;
+  focusOpenedRef: RefObject<OpenedPositionFocus | null>;
   handoffHandledPositionRef: RefObject<string | null>;
   resetEditorState: () => void;
   onSelectPosition: (id: string) => void;
@@ -158,7 +159,7 @@ export function usePositionQuickHandoff({
       if (retry === null && handoff.message !== "") {
         onSuccess(handoff.message);
       }
-      focusSelectedHeadingRef.current = true;
+      focusOpenedRef.current = "next-step";
       return true;
     },
     [
@@ -169,7 +170,7 @@ export function usePositionQuickHandoff({
       dirtyRef,
       selectionLockedRef,
       aiDraftRef,
-      focusSelectedHeadingRef,
+      focusOpenedRef,
       handoffHandledPositionRef,
       resetEditorState,
       onSelectPosition,
@@ -315,7 +316,7 @@ export function usePositionQuickHandoff({
       onSelectTab(null);
       onSelectPosition(created.positionId);
       setSourceRetry(retry);
-      focusSelectedHeadingRef.current = true;
+      focusOpenedRef.current = "next-step";
       onRefresh();
       return;
     }
@@ -346,7 +347,7 @@ export function usePositionQuickHandoff({
       const retry = pendingSourceRetry(session, companyId, positionId);
       setSourceRetry(retry);
       if (retry === null && noticeMessage !== "") onSuccess(noticeMessage);
-      focusSelectedHeadingRef.current = true;
+      focusOpenedRef.current = "next-step";
     }
   }
 

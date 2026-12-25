@@ -4,6 +4,7 @@ import { cn } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card } from "@cv/ui/components/ui/card";
+import { PositionListSearch } from "./list-search";
 import { positionStatusBadge } from "./readiness";
 
 export function PositionMasterList({
@@ -14,8 +15,11 @@ export function PositionMasterList({
   loading,
   disabled,
   hasPreviousPage,
+  includeArchived,
   onSelect,
-  onClearSearch,
+  onSearch,
+  onArchived,
+  onRefresh,
   onFirstPage,
   onNextPage,
 }: {
@@ -26,8 +30,11 @@ export function PositionMasterList({
   loading: boolean;
   disabled: boolean;
   hasPreviousPage: boolean;
+  includeArchived: boolean;
   onSelect: (id: string | null) => void;
-  onClearSearch: () => void;
+  onSearch: (value: string) => void;
+  onArchived: (value: boolean) => void;
+  onRefresh: () => void;
   onFirstPage: () => void;
   onNextPage: () => void;
 }) {
@@ -46,9 +53,20 @@ export function PositionMasterList({
               <span className="font-mono tabular-nums">
                 {page.items.length}
               </span>
+              <span className="sr-only"> vị trí trong trang hiện tại</span>
             </Badge>
           )}
         </div>
+        <PositionListSearch
+          search={search}
+          maxLength={page?.constraints.search_characters}
+          loading={loading}
+          disabled={disabled}
+          includeArchived={includeArchived}
+          onSearch={onSearch}
+          onArchived={onArchived}
+          onRefresh={onRefresh}
+        />
 
         {loading ? (
           <div
@@ -94,17 +112,6 @@ export function PositionMasterList({
                 ? "Thử tên vị trí khác hoặc xóa từ khóa."
                 : "Bấm “Tạo vị trí”, hoặc kiểm tra bộ lọc lưu trữ."}
             </p>
-            {search && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={onClearSearch}
-              >
-                Xóa từ khóa vị trí
-              </Button>
-            )}
           </div>
         ) : (
           <div className="grid min-w-0 gap-2">
@@ -148,29 +155,31 @@ export function PositionMasterList({
           </div>
         )}
 
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
-          aria-label="Phân trang vị trí"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || loading || !hasPreviousPage}
-            onClick={onFirstPage}
+        {(hasPreviousPage || page?.next_after) && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
+            aria-label="Phân trang vị trí"
           >
-            Trang đầu
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled || loading || !page?.next_after}
-            onClick={onNextPage}
-          >
-            Trang tiếp
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || loading || !hasPreviousPage}
+              onClick={onFirstPage}
+            >
+              Trang đầu
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || loading || !page?.next_after}
+              onClick={onNextPage}
+            >
+              Trang tiếp
+            </Button>
+          </div>
+        )}
       </section>
     </Card>
   );

@@ -25,17 +25,20 @@ export function ScreeningEntry({
   positionTitle,
   canIntake,
   readiness,
+  intakeOpen,
+  onIntakeOpenChange,
 }: {
   session: MemorySessionState;
   positionId: string;
   positionTitle: string;
   canIntake: boolean;
   readiness: PositionReadiness;
+  intakeOpen: boolean;
+  onIntakeOpenChange: (open: boolean) => void;
 }) {
   const reasonId = useId();
   const [runs, setRuns] = useState<ScreeningRun[] | null>(null);
   const [message, setMessage] = useState("");
-  const [open, setOpen] = useState(false);
   const notReadyReason = positionReadinessReason(readiness);
 
   useEffect(() => {
@@ -99,7 +102,7 @@ export function ScreeningEntry({
                   disabled={notReadyReason !== null}
                   aria-describedby={notReadyReason ? reasonId : undefined}
                   onClick={() => {
-                    if (notReadyReason === null) setOpen(true);
+                    if (notReadyReason === null) onIntakeOpenChange(true);
                   }}
                 >
                   <IconUpload className="size-4" aria-hidden="true" />
@@ -146,7 +149,7 @@ export function ScreeningEntry({
             </ul>
           )}
 
-          {open && notReadyReason === null && (
+          {intakeOpen && notReadyReason === null && (
             <IntakeDialog
               session={session}
               positionId={positionId}
@@ -154,10 +157,10 @@ export function ScreeningEntry({
               progressIntervalMs={configuration.company_ui.session_recheck_ms}
               syntheticAttestation={SYNTHETIC_ONLY}
               onClose={() => {
-                setOpen(false);
+                onIntakeOpenChange(false);
               }}
               onStarted={(runId) => {
-                setOpen(false);
+                onIntakeOpenChange(false);
                 window.location.hash = `screening/${encodeURIComponent(runId)}`;
               }}
             />

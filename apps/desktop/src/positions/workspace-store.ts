@@ -74,7 +74,7 @@ export async function read<T>(
     RUBRIC_NOT_FOUND: "Chưa tìm thấy bộ tiêu chí bạn được phép xem.",
     RUBRIC_INPUT_INVALID: "Kiểm tra các trường trong bộ tiêu chí.",
     RUBRIC_APPROVAL_INCOMPLETE:
-      "Bộ tiêu chí chưa đủ điều kiện duyệt. Kiểm tra các mục được báo bên dưới.",
+      "Chưa duyệt được. Sửa các mục trong “Kết quả kiểm tra” rồi bấm duyệt lại.",
     RUBRIC_LINEAGE_CONFLICT:
       "Bộ tiêu chí đã có phiên bản mới. Chọn “Tải lại” rồi đối chiếu bản sửa.",
     RUBRIC_IDEMPOTENCY_CONFLICT:

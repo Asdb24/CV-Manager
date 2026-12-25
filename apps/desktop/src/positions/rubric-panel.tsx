@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, type RefObject } from "react";
+import { useId, type RefObject } from "react";
 import type {
   Bounds,
   Definition,
@@ -9,6 +9,7 @@ import type {
 import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Label } from "@cv/ui/components/ui/label";
+import { criterionName } from "./criterion-name";
 import { decimalInput } from "./exact-decimal";
 import { qualityErrors, qualityWarnings } from "./quality";
 import { RubricBar } from "./rubric-bar";
@@ -124,37 +125,6 @@ export function RubricEditorBlock({
 }) {
   const idPrefix = useId();
   const rows = useRubricRows(definition.criteria.length, reused !== null);
-  const criterionFirstInputs = useRef(new Map<string, HTMLInputElement>());
-  const pendingFocusRowId = useRef<string | null>(null);
-
-  const registerFirstInput = useCallback(
-    (rowId: string, node: HTMLInputElement | null) => {
-      if (node) criterionFirstInputs.current.set(rowId, node);
-      else criterionFirstInputs.current.delete(rowId);
-    },
-    [],
-  );
-
-  const openAndFocusCriterion = useCallback(
-    (index: number) => {
-      const rowId = rows.ids[index];
-      if (!rowId) return;
-      if (rows.openId === rowId) {
-        criterionFirstInputs.current.get(rowId)?.focus();
-        return;
-      }
-      pendingFocusRowId.current = rowId;
-      rows.open(rowId);
-    },
-    [rows],
-  );
-
-  useEffect(() => {
-    const target = pendingFocusRowId.current;
-    if (target === null || rows.openId !== target) return;
-    pendingFocusRowId.current = null;
-    criterionFirstInputs.current.get(target)?.focus();
-  }, [rows.openId]);
 
   const aiWeights = aiDraft
     ? aiDraft.criteria.map((criterion) => criterion.weight)
@@ -225,7 +195,6 @@ export function RubricEditorBlock({
           aiWeights={aiWeights}
           cutoffs={cutoffs}
           onCutoffsChange={onCutoffsChange}
-          registerFirstInput={registerFirstInput}
         />
 
         {problems.length > 0 && (
@@ -239,11 +208,6 @@ export function RubricEditorBlock({
                 criterionIndex !== null
                   ? definition.criteria[criterionIndex]
                   : undefined;
-              const name =
-                criterionIndex !== null
-                  ? criterion?.title.trim() ||
-                    `tiêu chí ${String(criterionIndex + 1)}`
-                  : "";
               return (
                 <div
                   key={`${String(index)}-${problem.text}`}
@@ -252,16 +216,16 @@ export function RubricEditorBlock({
                   <p role="alert" className="m-0">
                     {problem.text}
                   </p>
-                  {criterionIndex !== null && (
+                  {criterionIndex !== null && criterion && (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        openAndFocusCriterion(criterionIndex);
+                        rows.openAndFocus(criterionIndex);
                       }}
                     >
-                      Mở tiêu chí “{name}”
+                      Mở “{criterionName(criterion, criterionIndex)}”
                     </Button>
                   )}
                 </div>
@@ -280,70 +244,49 @@ export function RubricEditorBlock({
               tabIndex={-1}
               className="m-0 text-sm font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              Kết quả kiểm tra từ máy chủ
+              Kết quả kiểm tra
             </h4>
-            <p className="m-0 text-sm text-muted-foreground">
-              Tổng trọng số của nội dung được kiểm tra:{" "}
-              <span className="font-mono font-semibold text-foreground tabular-nums">
-                {report.weight_total}
-              </span>
-              . Kết quả không xác nhận chất lượng AI.
-            </p>
             <div className="grid gap-2">
               {qualityErrors(report.issues, definition).map(
-                ({ code, text, keys }) => {
-                  const targets = keys.flatMap((key) => {
-                    const index = definition.criteria.findIndex(
-                      (criterion) => criterion.key === key,
-                    );
-                    if (index < 0) return [];
-                    const name =
-                      definition.criteria[index]?.title.trim() || key;
-                    return [{ key, index, name }];
-                  });
-                  return (
-                    <div
-                      key={code}
-                      className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
-                    >
-                      <p role="alert" className="m-0">
-                        {text}
-                      </p>
-                      {targets.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {targets.map(({ key, index, name }) => (
-                            <Button
-                              key={key}
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                openAndFocusCriterion(index);
-                              }}
-                            >
-                              Mở tiêu chí “{name}”
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                },
+                ({ code, text, criteria }) => (
+                  <div
+                    key={code}
+                    className="grid gap-2 rounded-[var(--radius,0.5rem)] border border-destructive/35 bg-destructive-soft px-3 py-2 text-sm font-medium text-destructive-soft-fg"
+                  >
+                    <p role="alert" className="m-0">
+                      {text}
+                    </p>
+                    {criteria.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {criteria.map(({ index, name }) => (
+                          <Button
+                            key={index}
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              rows.openAndFocus(index);
+                            }}
+                          >
+                            Mở “{name}”
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ),
               )}
               {warningGroups.map((group) => {
                 const checkId = `${idPrefix}-warn-${group.code}`;
                 const checked =
                   group.ids.length > 0 &&
                   group.ids.every((id) => reviewed.includes(id));
-                const unseenNames = group.keys.flatMap((key) => {
-                  const index = definition.criteria.findIndex(
-                    (criterion) => criterion.key === key,
-                  );
-                  if (index < 0) return [];
-                  const rowId = rows.ids[index];
-                  if (rowId !== undefined && rows.isSeen(rowId)) return [];
-                  return [definition.criteria[index]?.title.trim() || key];
-                });
+                const unseenNames = group.criteria
+                  .filter(({ index }) => {
+                    const rowId = rows.ids[index];
+                    return rowId === undefined || !rows.isSeen(rowId);
+                  })
+                  .map(({ name }) => name);
                 return (
                   <div
                     key={group.code}
@@ -382,7 +325,6 @@ export function RubricEditorBlock({
 
       <RubricBar
         total={normalizedTotal}
-        policy={definition.policy}
         disabled={disabled}
         conflict={conflict}
         sendBlocker={sendBlocker}

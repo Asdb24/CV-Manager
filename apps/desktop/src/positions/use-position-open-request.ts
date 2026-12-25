@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PositionTab } from "./use-position-tab";
 import type { DraftSnapshot, PositionOpenRequest } from "./workspace-store";
+import type { OpenedPositionFocus } from "./next-step-focus";
 
 /**
  * Opens the position another screen asked for, under the same rules as a click in the list.
@@ -15,7 +16,7 @@ export function usePositionOpenRequest({
   loading,
   dirty,
   restoredRef,
-  focusSelectedHeadingRef,
+  focusOpenedRef,
   handoffHandledPositionRef,
   onOpen,
   onSelectTab,
@@ -29,7 +30,7 @@ export function usePositionOpenRequest({
   loading: boolean;
   dirty: boolean;
   restoredRef: RefObject<DraftSnapshot | undefined>;
-  focusSelectedHeadingRef: RefObject<boolean>;
+  focusOpenedRef: RefObject<OpenedPositionFocus | null>;
   handoffHandledPositionRef?: RefObject<string | null> | undefined;
   onOpen: (positionId: string, tab: PositionTab | null) => void;
   onSelectTab?: ((tab: PositionTab | null) => void) | undefined;
@@ -77,7 +78,7 @@ export function usePositionOpenRequest({
       if (openRequest.tab) onSelectTab?.(openRequest.tab);
       if (!loading) onRefresh();
     }
-    focusSelectedHeadingRef.current = true;
+    focusOpenedRef.current = "heading";
   });
   return refusedOn !== null && refusedOn.selected === selected;
 }
