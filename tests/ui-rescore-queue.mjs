@@ -516,7 +516,7 @@ test("ScreeningBoardPage resends the same Idempotency-Key after a lost reply, th
   };
 
   try {
-    const runLabel = "Chạy AI theo bộ tiêu chí này";
+    const runLabel = "Chạy AI";
     const rerunLabel = "Chạy lại AI";
     await view.waitFor(() => findBtn(runLabel) !== null);
 
@@ -651,7 +651,7 @@ test("ScreeningBoardPage reads a failed CV immediately with feedback while the r
       company_id: "comp-1",
       position_id: "pos-1",
       position_title: "Kỹ sư Backend",
-      title: "Lô kiểm thử · chấm lại theo phiên bản 2",
+      title: "Lô kiểm thử · xếp lại theo phiên bản 2",
       rubric_version: 2,
       created_at: "2026-12-10T09:00:00Z",
       source: {
@@ -787,7 +787,7 @@ test("ScreeningBoardPage reads a failed CV immediately with feedback while the r
     return nodes.some((n) => n.text().includes(snippet));
   };
   const pauseText =
-    "Tạm dừng gửi hồ sơ cho AI của lượt chấm lại: Dịch vụ AI hiện chưa sẵn sàng.";
+    "Tạm dừng gửi hồ sơ cho AI của lượt này: Dịch vụ AI hiện chưa sẵn sàng.";
 
   try {
     await view.waitFor(
@@ -853,7 +853,7 @@ test("ScreeningBoardPage clears a set-aside CV failure on manual Đọc lại CV
       company_id: "comp-1",
       position_id: "pos-1",
       position_title: "Kỹ sư Backend",
-      title: "Lô kiểm thử · chấm lại theo phiên bản 2",
+      title: "Lô kiểm thử · xếp lại theo phiên bản 2",
       rubric_version: 2,
       created_at: "2026-12-10T09:00:00Z",
       source: {

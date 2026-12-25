@@ -209,6 +209,7 @@ function slot(init) {
 
 function useState(initial) {
   const root = activeRoot;
+  const owner = currentInst;
   const s = slot(() => ({
     value: typeof initial === "function" ? initial() : initial,
   }));
@@ -216,7 +217,8 @@ function useState(initial) {
     const value = typeof next === "function" ? next(s.value) : next;
     if (!Object.is(s.value, value)) {
       s.value = value;
-      root.schedule();
+      if (currentInst === owner) owner.setInRender = true;
+      else root.schedule();
     }
   };
   return [s.value, s.set];
@@ -823,14 +825,19 @@ export function mount(Component, initialProps = {}) {
       seenInst.add(seg);
       const prev = currentInst;
       currentInst = inst;
-      inst.cursor = 0;
-      inst.pendingEffects = [];
       let out;
       try {
-        out =
-          typeof type === "function"
-            ? type(elProps)
-            : type.render(elProps, elProps.ref ?? null);
+        // As in React, a component that sets its own state while rendering renders again at
+        // once, before its children and before any effect.
+        do {
+          inst.setInRender = false;
+          inst.cursor = 0;
+          inst.pendingEffects = [];
+          out =
+            typeof type === "function"
+              ? type(elProps)
+              : type.render(elProps, elProps.ref ?? null);
+        } while (inst.setInRender);
       } finally {
         currentInst = prev;
       }

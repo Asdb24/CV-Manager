@@ -9,10 +9,12 @@ import {
   formatLocalMinute,
   formatTimestamp,
   localDateOf,
+  localDateTimeOf,
   midSentence,
   normalizeParagraph,
   policyOwnerRoleLabel,
   staffRoleLabel,
+  zonedTimestampOf,
 } from "../apps/desktop/src/format.ts";
 
 const source = new URL("../apps/desktop/src/format.ts", import.meta.url).href;
@@ -224,4 +226,14 @@ test("the time left on a consent is stated in whole days", () => {
   assert.equal(consentLeft(at(-1), now), null);
   assert.equal(consentLeft("not-a-date", now), null);
   assert.equal(consentLeft("2026-02-31T00:00:00Z", now), null);
+});
+
+test("localDateTimeOf drops seconds and zonedTimestampOf emits RFC3339 with seconds and offset", () => {
+  const minute = localDateTimeOf("2026-12-24T14:05:45Z");
+  assert.match(minute, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u);
+  assert.equal(minute.length, 16);
+  const wire = zonedTimestampOf("2026-12-24T14:05");
+  assert.match(wire, /^2026-12-24T14:05:00[+-]\d{2}:\d{2}$/u);
+  assert.equal(localDateTimeOf("not-a-date"), "");
+  assert.equal(zonedTimestampOf("2026-02-31T14:05"), "");
 });

@@ -94,7 +94,11 @@ export function ThreadListPane({
         <div className="p-3">
           <UiStateNotice
             kind="empty"
-            title="Chưa có cuộc trò chuyện nào với nhân viên."
+            title={
+              canPickNewStaff
+                ? "Chưa có cuộc trò chuyện nào. Bấm Nhắn cho nhân viên để bắt đầu."
+                : "Chưa có cuộc trò chuyện nào."
+            }
             className="my-0"
           />
         </div>

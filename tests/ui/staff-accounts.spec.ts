@@ -224,7 +224,7 @@ for (const width of [1280, 1024]) {
     });
     const close = dialog.getByRole("button", { name: "Đóng", exact: true });
     await expect(loginField).toBeFocused();
-    await expect(roleSelect).toHaveText("Chọn vai trò");
+    await expect(roleSelect).toHaveText("Nhân viên tuyển dụng");
     await auditAccounts(page, `create-dialog-${String(width)}`);
     await boundedAccounts(page, `create-dialog-${String(width)}`);
     await page.keyboard.press("Shift+Tab");
@@ -315,11 +315,14 @@ for (const width of [1280, 1024]) {
         .click();
       await login(page, name);
       await expect(
-        page.getByText(
-          "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
-          { exact: true },
-        ),
+        page.getByRole("heading", { name: "Tài khoản của bạn", exact: true }),
       ).toBeVisible();
+      await expect(
+        page.getByText("Đang xác nhận quyền quản lý…", { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Tài khoản nhân viên", exact: true }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: "Thêm tài khoản", exact: true }),
       ).toHaveCount(0);
@@ -354,11 +357,14 @@ for (const width of [1280, 1024]) {
     });
     await login(page, fixture.employee);
     await expect(
-      page.getByText(
-        "Bạn chưa có quyền quản lý tài khoản nhân viên. Liên hệ quản trị viên nếu cần thay đổi quyền.",
-        { exact: true },
-      ),
+      page.getByRole("heading", { name: "Tài khoản của bạn", exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByText("Đang xác nhận quyền quản lý…", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("region", { name: "Tài khoản nhân viên", exact: true }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: "Thêm tài khoản", exact: true }),
     ).toHaveCount(0);
@@ -366,7 +372,7 @@ for (const width of [1280, 1024]) {
     await boundedAccounts(page, `employee-settings-${String(width)}`);
     await keyboardFocus(
       page,
-      page.getByRole("button", { name: "Kiểm tra lại phiên", exact: true }),
+      page.getByRole("button", { name: "Đổi mật khẩu", exact: true }),
       `employee-recheck-${String(width)}`,
     );
     expect(directoryReads).toBe(0);
@@ -533,3 +539,48 @@ for (const width of [1280, 1024]) {
     }
   });
 }
+
+test("create account dialog shows Vietnamese login rule instead of browser validation bubble", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  let createPosts = 0;
+  await page.route(fixture.api_origin + "/staff/v1/users", async (route) => {
+    if (route.request().method() === "POST") {
+      createPosts += 1;
+    }
+    return route.continue();
+  });
+  try {
+    await login(page, fixture.admin_login);
+    const area = page.getByRole("region", {
+      name: "Tài khoản nhân viên",
+      exact: true,
+    });
+    const opener = area.getByRole("button", {
+      name: "Thêm tài khoản",
+      exact: true,
+    });
+    await expect(opener).toBeEnabled();
+    await opener.click();
+    const dialog = page.getByRole("dialog", {
+      name: "Thêm tài khoản nhân viên",
+      exact: true,
+    });
+    const loginField = dialog.getByLabel("Tên đăng nhập", { exact: true });
+    await loginField.fill("Nguyễn Lan");
+    await expect(loginField).toHaveValue("nguyễn lan");
+    await dialog
+      .getByLabel("Mật khẩu ban đầu", { exact: true })
+      .fill(fixture.password);
+    await dialog
+      .getByRole("button", { name: "Lưu tài khoản", exact: true })
+      .click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang, và bắt đầu bằng chữ hoặc số.",
+    );
+    expect(createPosts).toBe(0);
+  } finally {
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});

@@ -2987,3 +2987,88 @@ test("3.1.11: SupportPickerDialog trims whitespace display_name and falls back t
     view.unmount();
   }
 });
+
+test("N6: empty support picker and empty thread list guide administrators to add or pick staff", () => {
+  const { SupportPickerDialog } = loadTsxModule(
+    "apps/desktop/src/support/dialogs.tsx",
+  );
+  const noop = () => {};
+  const emptyPicker = mount(SupportPickerDialog, {
+    open: true,
+    status: "ready",
+    withoutThread: [],
+    withThread: [],
+    onRetry: noop,
+    onPick: noop,
+    onClose: noop,
+    onCloseAutoFocus: noop,
+  });
+  try {
+    assert.ok(
+      emptyPicker
+        .text()
+        .includes(
+          "Chưa có nhân viên nào để nhắn. Thêm tài khoản ở Cài đặt > Tài khoản nhân viên.",
+        ),
+    );
+  } finally {
+    emptyPicker.unmount();
+  }
+
+  const adminEmptyHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: true,
+    viewerUserId: "u-admin",
+    activeThreadId: null,
+    activePartnerLoginName: null,
+    activeThreadStatus: "active",
+    blocked: false,
+    threads: { status: "ready", items: [] },
+    messages: {
+      status: "idle",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+    actions: { onOpenNewChat: noop },
+  });
+  assert.ok(
+    adminEmptyHtml.includes(
+      "Chưa có cuộc trò chuyện nào. Bấm Nhắn cho nhân viên để bắt đầu.",
+    ),
+  );
+
+  const nonAdminEmptyHtml = renderView({
+    accessState: "ready",
+    canManage: true,
+    canWrite: true,
+    canPickNewStaff: false,
+    viewerUserId: "u-admin",
+    activeThreadId: null,
+    activePartnerLoginName: null,
+    activeThreadStatus: "active",
+    blocked: false,
+    threads: { status: "ready", items: [] },
+    messages: {
+      status: "idle",
+      error: "",
+      items: [],
+      hasMore: false,
+      loadingMore: false,
+      hasNewBelow: false,
+      announcement: "",
+    },
+    composer: { draft: "", sending: false, error: "" },
+  });
+  assert.ok(nonAdminEmptyHtml.includes("Chưa có cuộc trò chuyện nào."));
+  assert.equal(
+    nonAdminEmptyHtml.includes("Bấm Nhắn cho nhân viên để bắt đầu."),
+    false,
+  );
+});

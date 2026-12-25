@@ -22,7 +22,7 @@ import {
 } from "./matching";
 import { IntakeError, readCvOutcome, runAiOutcome } from "./orchestrator";
 
-/** "Chấm lại theo bộ tiêu chí mới" when the position has a newer approved rubric, or
+/** "Xem thứ tự theo tiêu chí mới" when the position has a newer approved rubric, or
  * the way to the run already rescored on it. */
 export function RescoreAction({
   session,
@@ -42,7 +42,7 @@ export function RescoreAction({
     return (
       <Button variant="outline" asChild>
         <a href={`#screening/${encodeURIComponent(newer.rescore_run_id)}`}>
-          Mở lượt chấm lại theo phiên bản {newer.rubric_version}
+          Mở lượt xếp lại theo phiên bản {newer.rubric_version}
         </a>
       </Button>
     );
@@ -58,7 +58,7 @@ export function RescoreAction({
           setOpen(true);
         }}
       >
-        Chấm lại theo bộ tiêu chí mới
+        Xem thứ tự theo tiêu chí mới
       </Button>
       {open && (
         <RescoreDialog
@@ -90,10 +90,16 @@ function RescoreDialog({
   const [title, setTitle] = useState(() =>
     rescoreTitle(board.run.title, version),
   );
+  const [editingName, setEditingName] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const key = useRef(crypto.randomUUID());
+  const inputRef = useRef<HTMLInputElement>(null);
   const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    if (editingName && !locked) inputRef.current?.focus();
+  }, [editingName, locked]);
 
   async function start() {
     if (pending || title.trim() === "") return;
@@ -116,7 +122,7 @@ function RescoreDialog({
       setMessage(
         error instanceof IntakeError
           ? error.message
-          : "Chưa tạo được lượt chấm lại. Kiểm tra kết nối rồi thử lại.",
+          : "Chưa tạo được lượt mới. Kiểm tra kết nối rồi thử lại.",
       );
       setPending(false);
     }
@@ -124,13 +130,13 @@ function RescoreDialog({
 
   return (
     <CandidateDialog
-      title={`Chấm lại theo bộ tiêu chí phiên bản ${String(version)}`}
+      title="Cho AI xếp lại theo bộ tiêu chí mới"
       pending={pending}
       onClose={onClose}
     >
       <form
         className="grid min-w-0 gap-4"
-        aria-label="Chấm lại theo bộ tiêu chí mới"
+        aria-label="Cho AI xếp lại theo bộ tiêu chí mới"
         autoComplete="off"
         onSubmit={(event) => {
           event.preventDefault();
@@ -138,44 +144,71 @@ function RescoreDialog({
         }}
       >
         <p className="m-0 text-sm text-foreground">
-          Ứng dụng mở một lượt mới trên bộ tiêu chí phiên bản {String(version)}{" "}
-          với {String(board.items.length)} hồ sơ của lượt này, rồi cho AI đọc
-          lại từng hồ sơ theo bộ tiêu chí đó. Lượt hiện tại giữ nguyên.
-        </p>
-        <p className="m-0 text-sm text-muted-foreground">
-          Mỗi hồ sơ vẫn được nhân viên chấm theo bộ tiêu chí đã gắn khi tạo hồ
-          sơ. Với hồ sơ gắn phiên bản cũ, kết quả AI theo phiên bản{" "}
-          {String(version)} chỉ là ước tính để so thứ tự, không phải điểm.
+          AI đọc lại {String(board.items.length)} hồ sơ theo bộ tiêu chí mới và
+          xếp thứ tự trong một lượt riêng. Điểm bạn đã chấm không đổi, lượt này
+          giữ nguyên.
         </p>
         <fieldset
           disabled={pending}
           className="grid min-w-0 gap-2 border-0 p-0"
         >
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor={inputId}>
-              Tên lượt chấm lại{" "}
-              <span className="text-destructive" aria-hidden="true">
-                *
+          {editingName ? (
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={inputId}>
+                Tên lượt mới{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </Label>
+              <Input
+                ref={inputRef}
+                id={inputId}
+                aria-label="Tên lượt mới"
+                required
+                value={title}
+                disabled={locked}
+                maxLength={RUN_TITLE_CHARACTERS}
+                aria-describedby={locked ? hintId : undefined}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                }}
+              />
+              {locked && (
+                <p id={hintId} className="m-0 text-xs text-muted-foreground">
+                  Giữ nguyên tên để bấm lại không mở thêm một lượt.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="grid min-w-0 gap-1.5">
+              <span className="text-sm font-medium text-foreground">
+                Tên lượt mới
               </span>
-            </Label>
-            <Input
-              id={inputId}
-              aria-label="Tên lượt chấm lại"
-              required
-              value={title}
-              disabled={locked}
-              maxLength={RUN_TITLE_CHARACTERS}
-              aria-describedby={locked ? hintId : undefined}
-              onChange={(event) => {
-                setTitle(event.target.value);
-              }}
-            />
-            {locked && (
-              <p id={hintId} className="m-0 text-xs text-muted-foreground">
-                Giữ nguyên tên để bấm lại không mở thêm một lượt.
-              </p>
-            )}
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius,0.5rem)] border border-border bg-muted/20 px-3 py-2">
+                <span className="min-w-0 break-words text-sm text-foreground">
+                  {title}
+                </span>
+                {!locked && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => {
+                      setEditingName(true);
+                    }}
+                  >
+                    Đổi tên
+                  </Button>
+                )}
+              </div>
+              {locked && (
+                <p id={hintId} className="m-0 text-xs text-muted-foreground">
+                  Giữ nguyên tên để bấm lại không mở thêm một lượt.
+                </p>
+              )}
+            </div>
+          )}
         </fieldset>
         {message && (
           <UiStateNotice kind="error" className="my-0" title={message} />
@@ -194,7 +227,7 @@ function RescoreDialog({
             variant="default"
             disabled={pending || title.trim() === ""}
           >
-            {pending ? "Đang tạo lượt…" : "Tạo lượt chấm lại"}
+            {pending ? "Đang tạo lượt…" : "Tạo lượt mới"}
           </Button>
         </div>
       </form>

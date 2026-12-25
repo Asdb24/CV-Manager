@@ -137,15 +137,17 @@ export function buildCandidateCommand({
   };
 
   if (editor.kind === "create" || editor.kind === "edit") {
-    const missing = missingChoices(draft);
-    if (missing.length) {
+    const missing = missingChoices(draft, syntheticAttestation);
+    const [firstMissing, ...otherMissing] = missing;
+    if (firstMissing) {
       return {
         ok: false,
         failure: {
           code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message:
-            "Chưa lưu được. Chọn đủ chính sách và ngày hết hạn đồng ý ở các ô báo lỗi rồi lưu lại.",
-          field: null,
+          message: otherMissing.length
+            ? "Chưa lưu được. Kiểm tra lại các ô báo lỗi rồi lưu lại."
+            : firstMissing.message,
+          field: otherMissing.length ? null : firstMissing.field,
           action: null,
           errors: missing,
         },
@@ -165,24 +167,11 @@ export function buildCandidateCommand({
       };
     }
     const body = candidateBody(draft, syntheticAttestation);
-    if (!body) {
-      return {
-        ok: false,
-        failure: {
-          code: "CANDIDATE_CONFIRMATION_REQUIRED",
-          message: syntheticAttestation
-            ? "Chọn loại nguồn và xác nhận đồng ý, dữ liệu tổng hợp trước khi lưu."
-            : "Chọn loại nguồn và xác nhận đồng ý trước khi lưu.",
-          field: null,
-          action: null,
-          errors: [],
-        },
-      };
-    }
+    if (!body) return { ok: false, failure: null };
     const refused = refuseParagraphs([
       {
         field: "source_description",
-        label: "Nội dung ghi nhận nguồn",
+        label: "Ghi rõ thêm về nguồn",
         text: draft.source_description,
         limit: constraints.source_characters,
       },

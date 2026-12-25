@@ -1,16 +1,16 @@
 import { Badge } from "@cv/ui/components/ui/badge";
 import {
   integrityBadgeText,
-  integrityLabel,
+  integrityReasons,
   integrityTitle,
   showIntegrityBadge,
   type IntegrityCode,
 } from "./integrity";
 
 /**
- * "Cần xem lại CV (n)": a neutral outline badge naming the kinds of review hints. Nothing
- * when there are none. With `onOpen` it is a button that opens the "Kiểm tra CV" tab. The
- * kinds are in the title and, for screen readers, after the visible text.
+ * Neutral outline badge naming the review hint(s): "Nên đọc kỹ: {lý do}" for one kind,
+ * "Nên đọc kỹ CV ({n} chỗ)" for several. Nothing when there are none. With `onOpen` it is
+ * a button that opens the "Kiểm tra CV" tab.
  */
 export function IntegrityBadge({
   summary,
@@ -23,10 +23,10 @@ export function IntegrityBadge({
   if (!showIntegrityBadge(summary)) return null;
   const content = (
     <>
-      {integrityBadgeText(summary.count)}
-      <span className="sr-only">
-        : {summary.codes.map(integrityLabel).join("; ")}
-      </span>
+      {integrityBadgeText(summary.count, summary.codes)}
+      {summary.codes.length > 1 && (
+        <span className="sr-only">: {integrityReasons(summary.codes)}</span>
+      )}
     </>
   );
   const title = integrityTitle(summary.codes);
@@ -45,7 +45,7 @@ export function IntegrityBadge({
   return (
     <Badge
       variant="outline"
-      className="integrity-badge border-[var(--control-border)] text-foreground"
+      className="integrity-badge whitespace-normal border-[var(--control-border)] text-foreground"
       title={title}
     >
       {content}
