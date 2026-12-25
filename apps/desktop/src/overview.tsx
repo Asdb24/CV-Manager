@@ -20,7 +20,10 @@ import {
   type PermissionCollection,
 } from "./positions/quick-create-handoff";
 import { QuickCreateLauncher } from "./positions/quick-create-launcher";
+import type { ReportListState } from "./reports/list";
 import { isPendingRow } from "./reports/row-filter";
+import { rememberScreen } from "./screen-memory";
+import { REVIEW_LIST_MEMORY_KEY } from "./unavailable-views";
 
 /** The cursor just before the first row without a total. */
 const BEFORE_ROWS_WITHOUT_TOTAL: ReportCursor = {
@@ -143,10 +146,18 @@ export function OverviewDesk({
   const pendingRows = useMemo(() => rows.filter(isPendingRow), [rows]);
   const bothForbidden =
     summaryState.kind === "forbidden" && rowsState.kind === "forbidden";
-  const isEmptyWorkspace = summary !== null && summary.applications === 0;
+  const lockedByConsent = summary ? summary.locked_by_consent : 0;
+  const isEmptyWorkspace =
+    summary !== null && summary.applications === 0 && lockedByConsent === 0;
 
   const handleRetry = () => {
     setAttempt((value) => value + 1);
+  };
+
+  const handleOpenPending = () => {
+    const nextState: ReportListState = { filter: "pending", term: "" };
+    rememberScreen(session, REVIEW_LIST_MEMORY_KEY, nextState);
+    navigate("review");
   };
 
   const handleCreatePosition = () => {
@@ -207,6 +218,7 @@ export function OverviewDesk({
         <MetricsStrip
           summaryState={summaryState}
           navigate={navigate}
+          onOpenPending={handleOpenPending}
           onRetry={handleRetry}
         />
       )}
@@ -219,6 +231,8 @@ export function OverviewDesk({
           pendingRows={pendingRows}
           counts={summary?.assessments ?? null}
           aiCompleted={summary?.ai_jobs.completed ?? null}
+          lockedByConsent={lockedByConsent}
+          summaryLoading={summaryState.kind === "loading"}
           navigate={navigate}
           openReview={openReview}
           onRetry={handleRetry}

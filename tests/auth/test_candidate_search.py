@@ -386,7 +386,19 @@ def test_phone_search_excludes_withdrawn_expired_or_revoked_scopes(
             with pytest.raises(psycopg.Error) as denied:
                 sql_page(workspace, fixture, term)
             assert denied.value.sqlstate == "42501"
+        elif revocation == "expiry":
+            # An expired, not withdrawn profile matches exact contact only and stays masked.
+            matches(workspace, fixture, term, [person["id"]])
+            for read in (http_page, sql_page):
+                [item] = read(workspace, fixture, term)["items"]
+                assert item["consent_status"] == "expired"
+                assert item["display_name"] is None
+                assert item["email"] is None
+                assert item["phone"] is None
         else:
+            matches(workspace, fixture, term, [])
+    if revocation == "expiry":
+        for term in ("00123456", fixture.body["display_name"]):
             matches(workspace, fixture, term, [])
     assert snapshot(workspace) == before
 

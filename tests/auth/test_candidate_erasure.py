@@ -202,6 +202,26 @@ def test_expired_consent_is_due(recruitment: Recruitment) -> None:
     assert footprint(r, candidate)["scopes"] == 0
 
 
+def test_due_list_reports_uncapped_total_when_capped(recruitment: Recruitment) -> None:
+    r = recruitment
+    created = [apply(r, f"Nguyễn Văn Tổng {index} (hư cấu)") for index in (1, 2, 3)]
+    for application in created:
+        withdraw(r, application)
+
+    listed = due(r)
+    assert listed["total"] == len(listed["items"]) == 3
+
+    with r.workspace.connect("cv_runtime") as db:
+        db.execute("SELECT cv.auth_bind(%s,%s)", (r.workspace.instance_id, r.admin.token))
+        row = db.execute("SELECT cv.erasure_due_v1(%s)", (2,)).fetchone()
+        assert row is not None
+        db.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        db.execute("SELECT cv.auth_validate_transaction()")
+        capped = row[0]
+    assert len(capped["items"]) == 2
+    assert capped["total"] == 3
+
+
 def test_an_ended_erasure_policy_does_not_keep_data_from_being_erased(
     recruitment: Recruitment,
 ) -> None:

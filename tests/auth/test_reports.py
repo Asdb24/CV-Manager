@@ -275,6 +275,119 @@ def test_removed_withdrawn_and_erased_records_are_excluded(recruitment: Recruitm
     assert "Phạm Thị Mới" not in text
 
 
+def test_locked_by_consent_counts_only_expired_non_removed_applications(
+    recruitment: Recruitment,
+) -> None:
+    r = recruitment
+    other = approved_position(r.workspace, r.admin)
+    removed_pos = approved_position(r.workspace, r.admin)
+
+    def expire_candidate(candidate_id: str) -> None:
+        with r.workspace.connect() as db:
+            db.execute("SET session_replication_role=replica")
+            db.execute(
+                "UPDATE cv.privacy_scope SET consent_at=clock_timestamp()-interval '2 days',"
+                "consent_expires_at=clock_timestamp()-interval '1 day' WHERE candidate_id=%s",
+                (candidate_id,),
+            )
+
+    active = apply(r, "Nguyễn Văn Còn Hạn (hư cấu)", number=1)
+    expired_main = apply(r, "Trần Thị Hết Hạn Chính (hư cấu)", number=2)
+    other_email = f"locked-other-{uuid4().hex[:8]}@example.invalid"
+    other_person = create_candidate(
+        r.workspace,
+        r.business,
+        display_name="Lê Văn Hết Hạn Khác (hư cấu)",
+        email=other_email,
+    )
+    expired_other = checked(
+        r.workspace.client.post(
+            APPLICATIONS,
+            headers=r.recruiter.headers(),
+            json={"candidate_id": other_person["id"], "position_id": other["position_id"]},
+        ),
+        201,
+    )
+    withdrawn = apply(r, "Phạm Thị Rút Đồng Ý (hư cấu)", number=4)
+    archived = apply(r, "Võ Văn Đã Gỡ (hư cấu)", number=5)
+    removed_app = apply(r, "Đỗ Thị Gỡ Ứng Tuyển (hư cấu)", number=6)
+    expired_in_removed_pos = apply(r, "Bùi Văn Vị Trí Gỡ (hư cấu)", position=removed_pos, number=7)
+
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{withdrawn['application']['candidate_id']}/withdraw",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Ứng viên rút đồng ý (hư cấu)"},
+        )
+    )
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{archived['application']['candidate_id']}/archive",
+            headers=r.recruiter.headers(),
+            json={"expected_revision": 1, "reason": "Gỡ ứng viên khỏi danh sách (hư cấu)"},
+        )
+    )
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.application SET removed_at=clock_timestamp() WHERE id=%s",
+            (app_id(removed_app),),
+        )
+        db.execute(
+            "UPDATE cv.position SET removed_at=clock_timestamp() WHERE id=%s",
+            (removed_pos["position_id"],),
+        )
+
+    for application in (
+        expired_main,
+        expired_other,
+        archived,
+        removed_app,
+        expired_in_removed_pos,
+    ):
+        expire_candidate(str(application["application"]["candidate_id"]))
+
+    whole = summary(r)
+    assert whole["applications"] == 1
+    assert whole["locked_by_consent"] == 2
+    main_filtered = summary(r, position_id=r.position["position_id"])
+    assert main_filtered["applications"] == 1
+    assert main_filtered["locked_by_consent"] == 1
+    other_filtered = summary(r, company_id=other["company_id"])
+    assert other_filtered["applications"] == 0
+    assert other_filtered["locked_by_consent"] == 1
+
+    # Expiring the last active application leaves 0 visible and 2 locked in the main position.
+    expire_candidate(str(active["application"]["candidate_id"]))
+    all_locked = summary(r, position_id=r.position["position_id"])
+    assert all_locked["applications"] == 0
+    assert all_locked["locked_by_consent"] == 2
+
+    # Renewing the other company's candidate returns it to visible applications and clears locked.
+    with r.workspace.connect() as db:
+        later = db.execute("SELECT clock_timestamp() + interval '20 minutes'").fetchone()
+    assert later is not None
+    checked(
+        r.workspace.client.post(
+            f"/staff/v1/candidates/{other_person['id']}/consent-renewal",
+            headers=r.recruiter.headers(),
+            json={
+                "expected_revision": 1,
+                "reason": "Ứng viên đồng ý tiếp qua email (hư cấu)",
+                "consent_expires_at": later[0].isoformat(),
+                "consent_confirmed": True,
+                "contact": other_email,
+            },
+        )
+    )
+    renewed_other = summary(r, company_id=other["company_id"])
+    assert renewed_other["applications"] == 1
+    assert renewed_other["locked_by_consent"] == 0
+    assert summary(r)["locked_by_consent"] == 2
+    assert expired_other["application"]["id"] in {
+        item["application_id"] for item in rows(r)["items"]
+    }
+
+
 def test_ai_job_state_is_reported_and_never_counts_as_a_score(recruitment: Recruitment) -> None:
     r = recruitment
     application = apply(r, "Vũ Thị Chờ AI (hư cấu)")

@@ -76,6 +76,7 @@ export function CandidateListView({
 }) {
   const idPrefix = useId();
   const searchInputId = `${idPrefix}-search`;
+  const searchHintId = `${idPrefix}-search-hint`;
   const archivedCheckboxId = `${idPrefix}-archived`;
   const selectPageRef = useRef<HTMLButtonElement>(null);
   const pageTargets = page ? page.items.map(candidateTarget) : [];
@@ -84,55 +85,63 @@ export function CandidateListView({
     <Card>
       <CardContent className="space-y-4 pt-5">
         <form
-          className="candidate-search flex flex-wrap items-end justify-between gap-3"
+          className="candidate-search space-y-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             onQueryChange(firstPage({ ...query, text: search }));
           }}
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
-            <div className="flex min-w-[12rem]! flex-1 flex-col gap-1.5">
-              <Label htmlFor={searchInputId}>Tìm theo tên hoặc liên hệ</Label>
-              <div className="relative flex min-w-0 items-center">
-                <IconSearch
-                  className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id={searchInputId}
-                  aria-label="Tìm theo tên hoặc liên hệ"
-                  autoComplete="off"
-                  value={search}
-                  maxLength={metadata?.constraints.search_characters}
-                  onChange={(event) => {
-                    onSearchChange(event.target.value);
-                  }}
-                  placeholder="Tìm theo tên, email hoặc số điện thoại"
-                  className="pl-9"
-                />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
+              <div className="flex min-w-[12rem]! flex-1 flex-col gap-1.5">
+                <Label htmlFor={searchInputId}>Tìm theo tên hoặc liên hệ</Label>
+                <div className="relative flex min-w-0 items-center">
+                  <IconSearch
+                    className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id={searchInputId}
+                    aria-label="Tìm theo tên hoặc liên hệ"
+                    aria-describedby={searchHintId}
+                    autoComplete="off"
+                    value={search}
+                    maxLength={metadata?.constraints.search_characters}
+                    onChange={(event) => {
+                      onSearchChange(event.target.value);
+                    }}
+                    placeholder="Tìm theo tên, email hoặc số điện thoại"
+                    className="pl-9"
+                  />
+                </div>
               </div>
+              <Button type="submit" variant="outline">
+                Tìm
+              </Button>
             </div>
-            <Button type="submit" variant="outline">
-              Tìm
-            </Button>
+            <label
+              htmlFor={archivedCheckboxId}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 px-3"
+            >
+              <Checkbox
+                id={archivedCheckboxId}
+                checked={query.archived}
+                onCheckedChange={(checked) => {
+                  onQueryChange(
+                    firstPage({ ...query, archived: checked === true }),
+                  );
+                }}
+              />
+              <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
+                Gồm hồ sơ đã gỡ
+              </span>
+            </label>
           </div>
-          <label
-            htmlFor={archivedCheckboxId}
-            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 px-3"
-          >
-            <Checkbox
-              id={archivedCheckboxId}
-              checked={query.archived}
-              onCheckedChange={(checked) => {
-                onQueryChange(
-                  firstPage({ ...query, archived: checked === true }),
-                );
-              }}
-            />
-            <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
-              Gồm hồ sơ đã gỡ
-            </span>
-          </label>
+          <p id={searchHintId} className="m-0 text-xs text-muted-foreground">
+            Hồ sơ đã hết hạn đồng ý chỉ tìm được khi nhập đúng toàn bộ email
+            hoặc số điện thoại để gia hạn; hồ sơ vẫn ẩn thông tin cho tới khi
+            gia hạn xong.
+          </p>
         </form>
         {loading && (
           <div

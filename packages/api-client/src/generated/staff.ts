@@ -3423,6 +3423,8 @@ export interface components {
             files_pending: number;
             /** Items */
             items: components["schemas"]["ErasureDueItem"][];
+            /** Total */
+            total: number;
         };
         /**
          * ErasureDueItem
@@ -4890,6 +4892,8 @@ export interface components {
             as_of: string;
             assessments: components["schemas"]["AssessmentCounts"];
             filter: components["schemas"]["ReportFilterRecord"];
+            /** Locked By Consent */
+            locked_by_consent: number;
             mandatory: components["schemas"]["MandatoryCounts"];
             recommendations: components["schemas"]["RecommendationCounts"];
             /** Rubric Versions */

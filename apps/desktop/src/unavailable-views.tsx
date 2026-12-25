@@ -1,3 +1,9 @@
+import { useEffect, useState } from "react";
+import {
+  ReportRepository,
+  ReportRequestError,
+  type ReportRow,
+} from "@cv/api-client/report";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { IconInfoCircle, IconUsers } from "@tabler/icons-react";
 import { Button } from "@cv/ui/components/ui/button";
@@ -7,8 +13,16 @@ import {
   CardDescription,
   CardHeader,
 } from "@cv/ui/components/ui/card";
+import { EmptyApplicationsNotice } from "./overview/empty-applications";
 import { ReportList } from "./reports/list";
 import { useReportRows } from "./reports/use-rows";
+
+export const REVIEW_LIST_MEMORY_KEY = "review.list";
+
+type LockedCheck =
+  | { kind: "loading" }
+  | { kind: "ready"; count: number }
+  | { kind: "failed"; message: string };
 
 /** The review route without an application: every application, each one a link to its review. */
 export function ReviewStart({
@@ -18,9 +32,61 @@ export function ReviewStart({
 }: {
   session: MemorySessionState | undefined;
   openCandidates: () => void;
-  openPositions?: (() => void) | undefined;
+  openPositions: () => void;
 }) {
   const { state, retry } = useReportRows(session, null);
+  const [lockedState, setLockedState] = useState<{
+    rows: ReportRow[];
+    result: LockedCheck;
+  } | null>(null);
+
+  const emptyRows =
+    state.kind === "ready" && state.rows.length === 0 ? state.rows : null;
+
+  useEffect(() => {
+    if (!session || emptyRows === null) return;
+    const controller = new AbortController();
+    const repo = new ReportRepository(session);
+    void repo
+      .summary({ companyId: null, positionId: null }, controller.signal)
+      .then(
+        (summary) => {
+          if (controller.signal.aborted) return;
+          setLockedState({
+            rows: emptyRows,
+            result: { kind: "ready", count: summary.locked_by_consent },
+          });
+        },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          setLockedState({
+            rows: emptyRows,
+            result: {
+              kind: "failed",
+              message:
+                error instanceof ReportRequestError
+                  ? error.detail
+                  : "Chưa đọc được danh sách hồ sơ. Kiểm tra kết nối rồi thử lại.",
+            },
+          });
+        },
+      );
+    return () => {
+      controller.abort();
+    };
+  }, [session, emptyRows]);
+
+  const locked: LockedCheck =
+    lockedState !== null && lockedState.rows === emptyRows
+      ? lockedState.result
+      : { kind: "loading" };
+
+  const errorMessage =
+    state.kind === "failed"
+      ? state.message
+      : emptyRows !== null && locked.kind === "failed"
+        ? locked.message
+        : null;
 
   return (
     <section
@@ -46,7 +112,8 @@ export function ReviewStart({
         </CardHeader>
 
         <CardContent className="space-y-3.5">
-          {state.kind === "loading" && (
+          {(state.kind === "loading" ||
+            (emptyRows !== null && locked.kind === "loading")) && (
             <p
               role="status"
               className="m-0 rounded-[var(--radius)] border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
@@ -55,13 +122,13 @@ export function ReviewStart({
             </p>
           )}
 
-          {state.kind === "failed" && (
+          {errorMessage !== null && (
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-destructive/35 bg-destructive-soft p-4"
             >
               <p className="m-0 text-sm font-medium text-destructive-soft-fg">
-                {state.message}
+                {errorMessage}
               </p>
               <Button variant="outline" onClick={retry}>
                 Thử lại
@@ -69,29 +136,25 @@ export function ReviewStart({
             </div>
           )}
 
-          {state.kind === "ready" &&
-            (state.rows.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-border bg-muted/45 px-4 py-5">
-                <p className="m-0 text-sm text-muted-foreground">
-                  Chưa có CV nào để chấm. Mở một vị trí rồi bấm Nạp CV.
-                </p>
-                {openPositions && (
-                  <Button variant="outline" size="sm" onClick={openPositions}>
-                    Mở vị trí tuyển dụng
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <ReportList
-                session={session}
-                memoryKey="review.list"
-                rows={state.rows}
-                showPosition
-                label="Hồ sơ ứng tuyển có thể chấm điểm"
-                initialFilter="pending"
-                comparable
-              />
-            ))}
+          {emptyRows !== null && locked.kind === "ready" && (
+            <EmptyApplicationsNotice
+              lockedByConsent={locked.count}
+              onOpenCandidates={openCandidates}
+              onOpenPositions={openPositions}
+            />
+          )}
+
+          {state.kind === "ready" && state.rows.length > 0 && (
+            <ReportList
+              session={session}
+              memoryKey={REVIEW_LIST_MEMORY_KEY}
+              rows={state.rows}
+              showPosition
+              label="Hồ sơ ứng tuyển có thể chấm điểm"
+              initialFilter="pending"
+              comparable
+            />
+          )}
 
           <div className="flex items-start gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground">
             <IconInfoCircle

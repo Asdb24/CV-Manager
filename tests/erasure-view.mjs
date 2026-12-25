@@ -157,7 +157,10 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
     },
   ];
   const view = mount(ErasureDueView, {
-    state: { kind: "ready", due: { files_pending: 0, items } },
+    state: {
+      kind: "ready",
+      due: { files_pending: 0, total: items.length, items },
+    },
     disabled: false,
     onRetry: () => {},
     onOpen: (id) => {
@@ -208,7 +211,7 @@ test("ErasureDueView shows Mở hồ sơ only when item.openable is true and pas
   }
 });
 
-test("ErasureDueView hides when nothing is due and keeps pending CV cleanup folded when files_pending > 0", async () => {
+test("ErasureDueView hides when nothing is due and shows pending CV cleanup outside the fold when files_pending > 0", async () => {
   const baseProps = {
     disabled: false,
     onRetry: () => {},
@@ -218,7 +221,7 @@ test("ErasureDueView hides when nothing is due and keeps pending CV cleanup fold
 
   const emptyView = mount(ErasureDueView, {
     ...baseProps,
-    state: { kind: "ready", due: { files_pending: 0, items: [] } },
+    state: { kind: "ready", due: { files_pending: 0, total: 0, items: [] } },
   });
   try {
     assert.equal(emptyView.text(), "");
@@ -232,26 +235,77 @@ test("ErasureDueView hides when nothing is due and keeps pending CV cleanup fold
 
   const pendingView = mount(ErasureDueView, {
     ...baseProps,
-    state: { kind: "ready", due: { files_pending: 2, items: [] } },
+    state: { kind: "ready", due: { files_pending: 2, total: 0, items: [] } },
   });
   try {
-    const foldButton = findButton(pendingView, "Hồ sơ hết hạn đồng ý (0)");
-    assert.ok(foldButton);
-    assert.equal(foldButton.props["aria-expanded"], false);
+    assert.equal(findButton(pendingView, "Hồ sơ hết hạn đồng ý (0)"), null);
     assert.equal(
-      pendingView.text().includes("Còn 2 tệp CV chưa xóa xong"),
+      pendingView.find((node) => node.type === "button"),
+      null,
+    );
+    assert.ok(
+      pendingView
+        .text()
+        .includes(
+          "Còn 2 lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp.",
+        ),
+    );
+  } finally {
+    pendingView.unmount();
+  }
+});
+
+test("ErasureDueView shows uncapped total in the fold label, notes earliest cap when truncated, and keeps files_pending outside the fold", async () => {
+  const items = [
+    {
+      candidate_id: "11111111-1111-4111-8111-111111111111",
+      revision: 1,
+      consent_status: "expired",
+      consent_ended_at: "2026-12-01T00:00:00+07:00",
+      applications: 1,
+      positions: ["Kỹ sư Backend"],
+      erasure_allowed: true,
+      openable: true,
+    },
+    {
+      candidate_id: "22222222-2222-4222-8222-222222222222",
+      revision: 2,
+      consent_status: "expired",
+      consent_ended_at: "2026-12-02T00:00:00+07:00",
+      applications: 0,
+      positions: [],
+      erasure_allowed: true,
+      openable: false,
+    },
+  ];
+  const view = mount(ErasureDueView, {
+    state: { kind: "ready", due: { files_pending: 1, total: 250, items } },
+    disabled: false,
+    onRetry: () => {},
+    onOpen: () => {},
+    onDelete: () => {},
+  });
+  try {
+    assert.ok(
+      view
+        .text()
+        .includes(
+          "Còn 1 lần xóa chưa xóa xong tệp CV; ứng dụng sẽ tự xóa tiếp.",
+        ),
+    );
+    const foldButton = findButton(view, "Hồ sơ hết hạn đồng ý (250)");
+    assert.ok(foldButton);
+    assert.equal(findButton(view, "Hồ sơ hết hạn đồng ý (2)"), null);
+    assert.equal(
+      view.text().includes("Đang hiện 2 hồ sơ hết hạn sớm nhất."),
       false,
     );
 
     foldButton.props.onClick();
-    await pendingView.flush();
-    assert.ok(
-      pendingView
-        .text()
-        .includes("Còn 2 tệp CV chưa xóa xong; ứng dụng sẽ tự xóa tiếp."),
-    );
+    await view.flush();
+    assert.ok(view.text().includes("Đang hiện 2 hồ sơ hết hạn sớm nhất."));
   } finally {
-    pendingView.unmount();
+    view.unmount();
   }
 });
 

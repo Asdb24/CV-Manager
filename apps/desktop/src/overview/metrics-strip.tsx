@@ -54,10 +54,12 @@ export type SummaryState =
 export function MetricsStrip({
   summaryState,
   navigate,
+  onOpenPending,
   onRetry,
 }: {
   summaryState: SummaryState;
   navigate: (route: StaffRoute) => void;
+  onOpenPending: () => void;
   onRetry: () => void;
 }) {
   const id = useId();
@@ -220,16 +222,14 @@ export function MetricsStrip({
                   <button
                     key={metric.id}
                     type="button"
-                    aria-label={`Chờ chấm điểm: ${String(summary.assessments.not_assessed)}. Mở danh sách chờ chấm`}
-                    onClick={() => {
-                      navigate("review");
-                    }}
+                    onClick={onOpenPending}
                     className={cn(
                       cellClassName,
                       "w-full cursor-pointer bg-transparent text-left hover:bg-accent/55 focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ring",
                     )}
                   >
                     {content}
+                    <span className="sr-only">. Mở danh sách chờ chấm</span>
                   </button>
                 );
               }
