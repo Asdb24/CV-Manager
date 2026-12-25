@@ -4,8 +4,15 @@ import type { MemorySessionState } from "@cv/api-client/session";
 import { readyForApplications } from "./readiness";
 import { read } from "./workspace-store";
 
-export type AllPositionRecord = components["schemas"]["PositionListRecord"];
-export type AllPositionsPage = components["schemas"]["PositionListPage"];
+export type AllPositionRecord = components["schemas"]["PositionListRecord"] & {
+  company_archived_at?: string | null | undefined;
+};
+export type AllPositionsPage = Omit<
+  components["schemas"]["PositionListPage"],
+  "items"
+> & {
+  items: AllPositionRecord[];
+};
 
 export const NO_READY_POSITION_MESSAGE = "Chưa có vị trí nào nhận được CV.";
 export const OPEN_POSITIONS_LABEL = "Mở vị trí tuyển dụng";
@@ -18,13 +25,23 @@ export function allPositionRecord(
   value: RawAllPositionRecord,
 ): AllPositionRecord {
   const checked = positionRecord(value);
-  return { ...checked, company_name: value.company_name };
+  return {
+    ...checked,
+    company_name: value.company_name,
+    company_archived_at: value.company_archived_at,
+  };
 }
 
 export function isPositionReadyForIntake(
-  position: Pick<AllPositionRecord, "archived_at" | "readiness">,
+  position: Pick<AllPositionRecord, "archived_at" | "readiness"> & {
+    company_archived_at?: string | null | undefined;
+  },
 ): boolean {
-  return position.archived_at === null && readyForApplications(position);
+  return (
+    position.archived_at === null &&
+    position.company_archived_at == null &&
+    readyForApplications(position)
+  );
 }
 
 /** Preselects only when the full list fits on one page and has a single ready position. */

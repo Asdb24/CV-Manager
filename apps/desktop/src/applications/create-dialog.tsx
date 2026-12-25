@@ -27,6 +27,7 @@ export function CreateApplicationDialog({
   onRetry,
   onSubmit,
   onRestoreFocus,
+  onOpenPositions,
 }: {
   session: MemorySessionState;
   repository: ApplicationRepository;
@@ -37,6 +38,7 @@ export function CreateApplicationDialog({
   onRetry: () => void;
   onSubmit: (positionId: string) => void;
   onRestoreFocus: () => void;
+  onOpenPositions?: (() => void) | undefined;
 }) {
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
     null,
@@ -44,6 +46,7 @@ export function CreateApplicationDialog({
   const invoker = useRef(
     typeof document === "undefined" ? null : document.activeElement,
   );
+  const leavingRef = useRef(false);
   const canSubmit =
     selectedPosition !== null && isPositionReadyForIntake(selectedPosition);
 
@@ -60,6 +63,7 @@ export function CreateApplicationDialog({
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          if (leavingRef.current) return;
           if (
             invoker.current instanceof HTMLElement &&
             invoker.current.isConnected &&
@@ -98,10 +102,11 @@ export function CreateApplicationDialog({
             disabled={locked || pending}
             onSelectPosition={setSelectedPosition}
             onOpenPositions={() => {
-              if (!pending) {
-                onClose();
-                window.location.hash = "positions";
-              }
+              if (pending) return;
+              leavingRef.current = true;
+              onClose();
+              if (onOpenPositions) onOpenPositions();
+              else window.location.hash = "positions";
             }}
             hideReadError={Boolean(error)}
           />

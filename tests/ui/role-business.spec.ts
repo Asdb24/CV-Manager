@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import {
@@ -14,6 +14,17 @@ const fixture = JSON.parse(readFileSync(evidencePrivatePath(file), "utf8")) as {
   api_origin: string;
   employee: string;
 };
+async function openCompanyFromList(page: Page, companyName: string) {
+  await page
+    .getByRole("navigation", { name: "Điều hướng chính" })
+    .getByRole("button", { name: "Công ty", exact: true })
+    .click();
+  await page
+    .getByLabel("Tìm theo tên hoặc địa điểm", { exact: true })
+    .fill(companyName);
+  await page.getByRole("button", { name: "Tìm", exact: true }).click();
+  await page.getByRole("link", { name: companyName, exact: true }).click();
+}
 for (const width of [1280, 1024]) {
   test(`employee company and JD workflow requires no purpose ${String(width)}`, async ({
     page,
@@ -68,9 +79,10 @@ for (const width of [1280, 1024]) {
         exact: true,
       }),
     ).toBeVisible();
-    await page.evaluate((id) => {
-      window.location.hash = `#positions/${encodeURIComponent(id)}`;
-    }, saved.company.id);
+    await openCompanyFromList(page, companyName);
+    await page
+      .getByRole("link", { name: "Mở màn Vị trí", exact: true })
+      .click();
     const workspace = page.getByRole("region", {
       name: "Vị trí và tiêu chí đánh giá",
       exact: true,
@@ -127,9 +139,7 @@ for (const width of [1280, 1024]) {
     expect(((await readback.json()) as { content: string }).content).toBe(
       content,
     );
-    await page.evaluate((id) => {
-      window.location.hash = `#companies/${encodeURIComponent(id)}`;
-    }, saved.company.id);
+    await openCompanyFromList(page, companyName);
     const companyPositions = page.getByRole("region", {
       name: "Vị trí tuyển dụng",
       exact: true,

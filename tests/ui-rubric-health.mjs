@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import test from "node:test";
+import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { loadTsxModule, mount } from "./helpers/react-harness.mjs";
 
 // Node test-only TypeScript/TSX/CSS hook to import and SSR-render the real
 // desktop reports modules without a browser or login stack.
@@ -2112,7 +2114,7 @@ test("stress & edge cases: empty criteria, 20 criteria with XSS chars, all-Unkno
   assertNoForbiddenCopy(stressHtml, "20-criterion stress markup");
 });
 
-test("accessibility, HTML nesting, and rubric editor route contract", () => {
+test("accessibility, HTML nesting, and rubric editor route contract", async () => {
   const html = renderWithUi(
     React.createElement(RubricHealthContent, {
       companyId: "company/with spaces",
@@ -2203,17 +2205,313 @@ test("accessibility, HTML nesting, and rubric editor route contract", () => {
   );
   assert.ok(html.includes('href="#positions/company%2Fwith%20spaces"'));
 
-  // Verify main.tsx actually parses #positions/<companyId> into page="positions" + companyId.
-  const mainSource = readFileSync(
-    path.join(REPO_ROOT, "apps/desktop/src/main.tsx"),
-    "utf8",
+  // Verify main.tsx parseRoute resolves #positions/<companyId> and #positions,
+  // and PositionsSection renders the company position workspace or all positions.
+  function extractDeclaration(file, predicate) {
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(path.join(REPO_ROOT, file), "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
+    return source.statements
+      .filter((node) => predicate(node, source))
+      .map((node) => node.getText(source))
+      .join("\n")
+      .replace(/^export /gmu, "");
+  }
+  const labelsSource = extractDeclaration(
+    "packages/ui/src/reference/StaffFrame.tsx",
+    (node, source) =>
+      ts.isVariableStatement(node) &&
+      node.declarationList.declarations.some(
+        (value) => value.name.getText(source) === "staffLabels",
+      ),
+  );
+  const compareSource = extractDeclaration(
+    "apps/desktop/src/compare/model.ts",
+    (node, source) =>
+      (ts.isFunctionDeclaration(node) &&
+        ["decode", "parseCompareTarget"].includes(node.name?.text ?? "")) ||
+      (ts.isVariableStatement(node) &&
+        node.declarationList.declarations.some(
+          (value) => value.name.getText(source) === "MAX_COMPARED",
+        )),
+  );
+  const parseRouteSource = extractDeclaration(
+    "apps/desktop/src/main.tsx",
+    (node) =>
+      ts.isFunctionDeclaration(node) && node.name?.text === "parseRoute",
   );
   assert.ok(
-    mainSource.includes(
-      'companyId: named === "companies" || named === "positions" ? id : null',
-    ),
-    "main.tsx router must accept #positions/<companyId>",
+    labelsSource && compareSource && parseRouteSource,
+    "main.tsx parseRoute must remain discoverable",
   );
+  const routeContext = vm.createContext({});
+  vm.runInContext(
+    ts.transpileModule(
+      `${labelsSource}\n${compareSource}\n${parseRouteSource}\nglobalThis.parseRoute = parseRoute;`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    ).outputText,
+    routeContext,
+  );
+
+  const encodedRoute = routeContext.parseRoute(
+    rubricEditorHref("company/with spaces"),
+  );
+  assert.equal(encodedRoute.page, "positions");
+  assert.equal(encodedRoute.companyId, "company/with spaces");
+
+  const companyRoute = routeContext.parseRoute(rubricEditorHref(COMPANY_ID));
+  assert.equal(companyRoute.page, "positions");
+  assert.equal(companyRoute.companyId, COMPANY_ID);
+
+  const allRoute = routeContext.parseRoute("#positions");
+  assert.equal(allRoute.page, "positions");
+  assert.equal(allRoute.companyId, null);
+
+  const previousConfig = globalThis.__CLIENT_CONFIGURATION__;
+  const testConfig = {
+    profile: "test",
+    realm_key: "synthetic-rubric-health-route",
+    execution_mode: "standalone",
+    api_origin: "http://127.0.0.1:1",
+    request_timeout_ms: 1000,
+    company_ui: { session_recheck_ms: 45_000 },
+    document_upload: { progress_interval_ms: 1000 },
+    screening: { board_poll_ms: 5000, ai_queue_order: "arrival" },
+  };
+  globalThis.__CLIENT_CONFIGURATION__ = testConfig;
+
+  let companyView = null;
+  let allView = null;
+  let harnessSession = null;
+  try {
+    const { MemorySessionState: HarnessSessionState } = loadTsxModule(
+      "packages/api-client/src/session.ts",
+    );
+    const { PositionsSection } = loadTsxModule(
+      "apps/desktop/src/shell-workspace-routes.tsx",
+    );
+    const identity = {
+      instance_id: "00000000-0000-4000-8000-000000000001",
+      tenant_id: "00000000-0000-4000-8000-000000000002",
+      user_id: "00000000-0000-4000-8000-000000000003",
+      session_id: "00000000-0000-4000-8000-000000000004",
+      login_name: "synthetic-recruiter",
+      role: "recruiter",
+      expires_at: "2099-01-01T00:00:00Z",
+    };
+    const permissions = ["company.read", "position.read"];
+    const sampleCompany = {
+      id: COMPANY_ID,
+      name: "Công ty Mẫu Phương Đông",
+      office_location: "TP. Hồ Chí Minh",
+      contact_email: "hr@phuongdong.example",
+      contact_phone: "0281234567",
+      recruiter_owner_id: null,
+      revision: 1,
+      archived_at: null,
+    };
+    const companyPosition = {
+      id: POSITION_ID,
+      company_id: COMPANY_ID,
+      title: "Kỹ sư Backend",
+      revision: 2,
+      archived_at: null,
+      current_jd_id: "jd-1",
+      readiness: {
+        authored_requirements: "approved",
+        rubric_id: RUBRIC_V2,
+        recommendation_policy_id: "pol-1",
+        rating_contract: "ordinal-1-5-unknown-v1",
+        rubric_binding: "defined_unqualified",
+        ai_execution: "unavailable",
+        total_out_of_5: null,
+      },
+    };
+    const companyConstraints = {
+      name_characters: 200,
+      location_characters: 200,
+      email_characters: 160,
+      phone_characters: 40,
+      search_characters: 120,
+      max_page_size: 50,
+    };
+    const positionConstraints = {
+      title_characters: 200,
+      search_characters: 120,
+      content_characters: 20_000,
+      source_characters: 500,
+      rubric_title_characters: 200,
+      criterion_title_characters: 200,
+      level_description_characters: 1000,
+      max_criteria: 30,
+      reason_characters: 500,
+    };
+    harnessSession = new HarnessSessionState({
+      instanceId: identity.instance_id,
+      realmKey: testConfig.realm_key,
+      mode: "standalone",
+      origin: testConfig.api_origin,
+      timeoutMs: 1000,
+    });
+    harnessSession.accept(harnessSession.ticket(), {
+      token: "synthetic-token",
+      identity,
+    });
+    harnessSession.client = () => ({
+      GET: async (apiPath, options) => {
+        if (apiPath === "/staff/v1/access") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { identity, permissions },
+          };
+        }
+        if (apiPath === "/staff/v1/company-owners") {
+          return {
+            response: { ok: true, status: 200 },
+            data: { items: [], next_after: null },
+          };
+        }
+        if (apiPath === "/staff/v1/companies") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [sampleCompany],
+              next_after: null,
+              limit: 50,
+              constraints: companyConstraints,
+            },
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}" &&
+          options?.params?.path?.company_id === COMPANY_ID
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: sampleCompany,
+          };
+        }
+        if (
+          apiPath === "/staff/v1/companies/{company_id}/positions" &&
+          options?.params?.path?.company_id === COMPANY_ID
+        ) {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [companyPosition],
+              next_after: null,
+              limit: 25,
+              constraints: positionConstraints,
+            },
+          };
+        }
+        if (apiPath === "/staff/v1/positions") {
+          return {
+            response: { ok: true, status: 200 },
+            data: {
+              items: [{ ...companyPosition, company_name: sampleCompany.name }],
+              next_after: null,
+              limit: 25,
+              constraints: { search_characters: 120 },
+            },
+          };
+        }
+        return { response: { ok: false, status: 404 }, error: {} };
+      },
+    });
+    const accessStateSnapshot = Object.freeze({
+      state: "active",
+      message: "",
+      pending: false,
+      identity,
+    });
+    const desktopAccess = {
+      configuration: testConfig,
+      session: harnessSession,
+      policiesPending: false,
+      snapshot: () => accessStateSnapshot,
+      subscribe: () => () => {},
+      initialize: async () => {},
+      logout: async () => {},
+      recheck: async () => true,
+      ensureDefaultPolicies: async () => true,
+    };
+    const activeShellAccess = {
+      authority: null,
+      state: "ready",
+      value: { identity, permissions, staff_access_version: 1 },
+      errorMessage: "",
+    };
+
+    companyView = mount(PositionsSection, {
+      access: desktopAccess,
+      activeShellAccess,
+      blocked: false,
+      companyId: companyRoute.companyId,
+      positionRequest: null,
+      onPositionRequestTaken: () => {},
+      onSelectCompany: () => {},
+      onOpenPosition: () => {},
+      onAccessRecheck: async () => true,
+    });
+    await companyView.waitFor(
+      () =>
+        companyView.find(
+          (n) =>
+            n.props.role === "region" &&
+            n.props["aria-label"] === "Vị trí và tiêu chí đánh giá",
+        ) !== null &&
+        companyView.text().includes("Công ty Mẫu Phương Đông") &&
+        companyView.text().includes("Kỹ sư Backend"),
+    );
+    assert.equal(
+      companyView.find(
+        (n) => n.props["aria-label"] === "Tất cả vị trí tuyển dụng",
+      ),
+      null,
+    );
+    companyView.unmount();
+    companyView = null;
+
+    allView = mount(PositionsSection, {
+      access: desktopAccess,
+      activeShellAccess,
+      blocked: false,
+      companyId: allRoute.companyId,
+      positionRequest: null,
+      onPositionRequestTaken: () => {},
+      onSelectCompany: () => {},
+      onOpenPosition: () => {},
+      onAccessRecheck: async () => true,
+    });
+    await allView.waitFor(
+      () =>
+        allView.find(
+          (n) => n.props["aria-label"] === "Tất cả vị trí tuyển dụng",
+        ) !== null && allView.text().includes("Kỹ sư Backend"),
+    );
+    assert.equal(
+      allView.find(
+        (n) =>
+          n.props.role === "region" &&
+          n.props["aria-label"] === "Vị trí và tiêu chí đánh giá",
+      ),
+      null,
+    );
+  } finally {
+    companyView?.unmount();
+    allView?.unmount();
+    harnessSession?.clear();
+    if (previousConfig === undefined) {
+      delete globalThis.__CLIENT_CONFIGURATION__;
+    } else {
+      globalThis.__CLIENT_CONFIGURATION__ = previousConfig;
+    }
+  }
 });
 
 test("interactive position edge cases: draft-only, V1 readiness over approved V2, missing readiness.rubric_id, and 0-rubric positions", async () => {

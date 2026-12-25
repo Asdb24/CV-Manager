@@ -1,15 +1,12 @@
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { IconPlus, IconSearch } from "@tabler/icons-react";
-import {
-  staffAccessMatches,
-  staffAuthorityKey,
-  type StaffAccess,
-} from "@cv/api-client/company";
+import { staffAccessMatches, type StaffAccess } from "@cv/api-client/company";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { UiStateNotice } from "@cv/ui";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import { Card, CardContent } from "@cv/ui/components/ui/card";
+import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import { Input } from "@cv/ui/components/ui/input";
 import { Label } from "@cv/ui/components/ui/label";
 import {
@@ -20,45 +17,11 @@ import {
   TableHeader,
   TableRow,
 } from "@cv/ui/components/ui/table";
-import {
-  listAllPositions,
-  type AllPositionsPage as AllPositionsPageData,
-} from "./all-positions-client";
+import { canOpenQuickPosition } from "./quick-create-handoff";
 import { QuickCreateLauncher } from "./quick-create-launcher";
 import { positionStatusBadge } from "./readiness";
+import { useAllPositions } from "./use-all-positions";
 import type { PositionTab } from "./use-position-tab";
-import { RequestFailure } from "./workspace-store";
-
-interface ViewState {
-  authority: string | null;
-  search: string;
-  query: string;
-  cursorStack: (string | null)[];
-  pageIndex: number;
-  page: AllPositionsPageData | null;
-  loading: boolean;
-  error: string;
-  denied: boolean;
-  reloadSerial: number;
-}
-
-function initialViewState(
-  authority: string | null,
-  loading: boolean,
-): ViewState {
-  return {
-    authority,
-    search: "",
-    query: "",
-    cursorStack: [null],
-    pageIndex: 0,
-    page: null,
-    loading,
-    error: "",
-    denied: false,
-    reloadSerial: 0,
-  };
-}
 
 export function AllPositionsPage({
   session,
@@ -84,7 +47,7 @@ export function AllPositionsPage({
   onOpenCompany: (companyId: string) => void;
 }) {
   const searchInputId = useId();
-  const authority = staffAuthorityKey(session);
+  const archivedCheckboxId = useId();
   const matchedAccess =
     accessSnapshot !== null && staffAccessMatches(session, accessSnapshot)
       ? accessSnapshot
@@ -97,138 +60,25 @@ export function AllPositionsPage({
       ? matchedAccess
       : null;
   const canFetch = readableAccess !== null;
+  const canCreate =
+    readableAccess !== null && canOpenQuickPosition(readableAccess.permissions);
 
-  const [rawState, setRawState] = useState<ViewState>(() =>
-    initialViewState(authority, canFetch),
-  );
-  const state =
-    rawState.authority === authority
-      ? rawState
-      : initialViewState(authority, canFetch);
+  const list = useAllPositions(session, canFetch, {
+    memoryKey: "positions.list",
+  });
 
-  function updateState(updater: (current: ViewState) => ViewState) {
-    setRawState((prev) =>
-      updater(
-        prev.authority === authority
-          ? prev
-          : initialViewState(authority, canFetch),
-      ),
-    );
-  }
-
-  const currentAfter = state.cursorStack[state.pageIndex] ?? null;
-
-  useEffect(() => {
-    const expectedAuthority = staffAuthorityKey(session);
-    if (
-      !canFetch ||
-      expectedAuthority === null ||
-      expectedAuthority !== authority
-    ) {
-      setRawState((prev) =>
-        prev.authority === authority
-          ? prev.loading
-            ? { ...prev, loading: false }
-            : prev
-          : initialViewState(authority, false),
-      );
-      return;
-    }
-
-    const ticket = session.ticket();
-    const controller = new AbortController();
-
-    setRawState((prev) =>
-      prev.authority === expectedAuthority
-        ? { ...prev, loading: true, error: "", denied: false }
-        : initialViewState(expectedAuthority, true),
-    );
-
-    async function load() {
-      try {
-        const result = await listAllPositions(
-          session,
-          { after: currentAfter, query: state.query, includeArchived: false },
-          controller.signal,
-        );
-        if (
-          controller.signal.aborted ||
-          !session.isCurrent(ticket) ||
-          staffAuthorityKey(session) !== expectedAuthority
-        ) {
-          return;
-        }
-        setRawState((prev) =>
-          prev.authority === expectedAuthority
-            ? {
-                ...prev,
-                page: result,
-                loading: false,
-                error: "",
-                denied: false,
-              }
-            : prev,
-        );
-      } catch (err) {
-        if (
-          controller.signal.aborted ||
-          !session.isCurrent(ticket) ||
-          staffAuthorityKey(session) !== expectedAuthority
-        ) {
-          return;
-        }
-        if (err instanceof RequestFailure && err.status === 403) {
-          setRawState((prev) =>
-            prev.authority === expectedAuthority
-              ? {
-                  ...prev,
-                  page: null,
-                  loading: false,
-                  error: "",
-                  denied: true,
-                }
-              : prev,
-          );
-          return;
-        }
-        const message =
-          err instanceof RequestFailure
-            ? err.message
-            : "Chưa tải được danh sách vị trí. Kiểm tra quyền và kết nối.";
-        setRawState((prev) =>
-          prev.authority === expectedAuthority
-            ? {
-                ...prev,
-                page: null,
-                loading: false,
-                error: message,
-                denied: false,
-              }
-            : prev,
-        );
-      }
-    }
-
-    void load();
-    return () => {
-      controller.abort();
-    };
-  }, [
-    session,
-    authority,
-    canFetch,
-    currentAfter,
-    state.query,
-    state.reloadSerial,
-  ]);
-
-  const page = state.page;
-  const nextAfter = page?.next_after ?? null;
+  const page = list.page;
   const maxSearchCharacters = page?.constraints.search_characters;
   const accessErrorTitle =
     accessErrorMessage.trim() !== ""
       ? accessErrorMessage
       : "Chưa kiểm tra được quyền truy cập.";
+  const emptyBase = list.includeArchived
+    ? "Chưa có vị trí nào."
+    : "Chưa có vị trí nào đang hoạt động.";
+  const emptyTitle = canCreate
+    ? `${emptyBase} Bấm Tạo vị trí để bắt đầu.`
+    : emptyBase;
 
   return (
     <section
@@ -246,7 +96,7 @@ export function AllPositionsPage({
             chí hoặc nạp CV.
           </p>
         </div>
-        {readableAccess !== null && !state.denied && (
+        {readableAccess !== null && !list.denied && (
           <QuickCreateLauncher
             session={session}
             permissions={readableAccess.permissions}
@@ -305,7 +155,7 @@ export function AllPositionsPage({
             </Button>
           }
         />
-      ) : readableAccess === null || state.denied ? (
+      ) : readableAccess === null || list.denied ? (
         <UiStateNotice
           kind="denied"
           className="my-0"
@@ -315,64 +165,69 @@ export function AllPositionsPage({
         <Card>
           <CardContent className="space-y-4 pt-5">
             <form
-              className="flex flex-wrap items-end gap-2.5"
+              className="flex flex-wrap items-end justify-between gap-3"
               aria-label="Tìm vị trí tuyển dụng"
               onSubmit={(event) => {
                 event.preventDefault();
-                updateState((prev) => ({
-                  ...prev,
-                  cursorStack: [null],
-                  pageIndex: 0,
-                  query: prev.search.trim(),
-                  reloadSerial: prev.reloadSerial + 1,
-                }));
+                list.submit();
               }}
             >
-              <div className="flex min-w-[12rem] flex-1 flex-col gap-1.5 sm:max-w-lg">
-                <Label htmlFor={searchInputId}>
-                  Tìm theo tên vị trí hoặc tên công ty
-                </Label>
-                <div className="relative flex min-w-0 items-center">
-                  <IconSearch
-                    className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    id={searchInputId}
-                    type="search"
-                    aria-label="Tìm theo tên vị trí hoặc tên công ty"
-                    value={state.search}
-                    maxLength={maxSearchCharacters}
-                    placeholder="Tìm tên vị trí hoặc tên công ty"
-                    className="pl-9"
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      updateState((prev) => ({ ...prev, search: value }));
-                    }}
-                  />
+              <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2.5 sm:max-w-lg">
+                <div className="flex min-w-[12rem] flex-1 flex-col gap-1.5">
+                  <Label htmlFor={searchInputId}>
+                    Tìm theo tên vị trí hoặc tên công ty
+                  </Label>
+                  <div className="relative flex min-w-0 items-center">
+                    <IconSearch
+                      className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id={searchInputId}
+                      type="search"
+                      aria-label="Tìm theo tên vị trí hoặc tên công ty"
+                      value={list.search}
+                      maxLength={maxSearchCharacters}
+                      placeholder="Tìm tên vị trí hoặc tên công ty"
+                      className="pl-9"
+                      onChange={(event) => {
+                        list.setSearch(event.target.value);
+                      }}
+                    />
+                  </div>
                 </div>
+                <Button type="submit" variant="outline" disabled={list.loading}>
+                  Tìm
+                </Button>
               </div>
-              <Button type="submit" variant="outline" disabled={state.loading}>
-                Tìm
-              </Button>
+              <label
+                htmlFor={archivedCheckboxId}
+                className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border border-border bg-muted/50 px-3"
+              >
+                <Checkbox
+                  id={archivedCheckboxId}
+                  checked={list.includeArchived}
+                  onCheckedChange={(checked) => {
+                    list.setIncludeArchived(checked === true);
+                  }}
+                />
+                <span className="text-sm font-semibold leading-snug text-foreground whitespace-nowrap">
+                  Gồm vị trí đã lưu trữ
+                </span>
+              </label>
             </form>
 
-            {state.error !== "" && (
+            {list.error !== "" && (
               <UiStateNotice
                 kind="error"
                 className="my-0"
-                title={state.error}
+                title={list.error}
                 action={
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      updateState((prev) => ({
-                        ...prev,
-                        reloadSerial: prev.reloadSerial + 1,
-                      }));
-                    }}
+                    onClick={list.retry}
                   >
                     Thử lại
                   </Button>
@@ -380,7 +235,7 @@ export function AllPositionsPage({
               />
             )}
 
-            {state.loading && page === null && (
+            {list.loading && page === null && (
               <p role="status" className="m-0 text-sm text-muted-foreground">
                 Đang tải danh sách vị trí…
               </p>
@@ -436,10 +291,10 @@ export function AllPositionsPage({
               </Table>
             )}
 
-            {!state.loading &&
+            {!list.loading &&
               page !== null &&
               page.items.length === 0 &&
-              (state.query !== "" ? (
+              (list.query !== "" ? (
                 <UiStateNotice
                   kind="empty"
                   className="my-0"
@@ -449,15 +304,7 @@ export function AllPositionsPage({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        updateState((prev) => ({
-                          ...prev,
-                          search: "",
-                          query: "",
-                          cursorStack: [null],
-                          pageIndex: 0,
-                        }));
-                      }}
+                      onClick={list.clear}
                     >
                       Xóa từ khóa
                     </Button>
@@ -467,7 +314,7 @@ export function AllPositionsPage({
                 <UiStateNotice
                   kind="empty"
                   className="my-0"
-                  title="Chưa có vị trí nào. Bấm Tạo vị trí để bắt đầu."
+                  title={emptyTitle}
                 />
               ))}
 
@@ -479,31 +326,16 @@ export function AllPositionsPage({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={state.pageIndex === 0 || state.loading}
-                  onClick={() => {
-                    updateState((prev) => ({
-                      ...prev,
-                      pageIndex: Math.max(0, prev.pageIndex - 1),
-                    }));
-                  }}
+                  disabled={!list.hasPrevious || list.loading}
+                  onClick={list.previous}
                 >
                   Trang trước
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!nextAfter || state.loading}
-                  onClick={() => {
-                    if (!nextAfter) return;
-                    updateState((prev) => ({
-                      ...prev,
-                      cursorStack: [
-                        ...prev.cursorStack.slice(0, prev.pageIndex + 1),
-                        nextAfter,
-                      ],
-                      pageIndex: prev.pageIndex + 1,
-                    }));
-                  }}
+                  disabled={!list.hasNext || list.loading}
+                  onClick={list.next}
                 >
                   Trang tiếp
                 </Button>
