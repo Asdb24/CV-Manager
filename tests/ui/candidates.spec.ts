@@ -198,23 +198,33 @@ async function login(page: Page, id?: string, useOperatorRecruiter = false) {
   await expect(
     page.getByLabel("Mục đích được cấp", { exact: true }),
   ).toHaveCount(0);
-  if (id)
+  if (id) {
     await page.evaluate((candidateId) => {
       location.hash = `candidates/${candidateId}`;
     }, id);
-  await expect(
-    page.getByRole("button", { name: "Nạp CV", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", {
-      name: "Thêm ứng viên không có CV",
-      exact: true,
-    }),
-  ).toBeVisible();
-  if (id)
     await expect(
       page.getByRole("article", { name: "Chi tiết ứng viên" }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Nạp CV", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: "Thêm ứng viên không có CV",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+  } else {
+    await expect(
+      page.getByRole("button", { name: "Nạp CV", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: "Thêm ứng viên không có CV",
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
 }
 async function edit(page: Page, email: string) {
   await page.getByRole("button", { name: "Sửa hồ sơ", exact: true }).click();
@@ -1159,25 +1169,29 @@ async function expired(person: Candidate) {
   return latest;
 }
 
-async function focusAuthority(page: Page, id: string, query: string) {
-  const list = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return (
-      response.request().method() === "GET" &&
-      url.pathname === "/staff/v1/candidates" &&
-      (url.searchParams.get("q") ?? "") === query
-    );
-  });
-  const detail = page.waitForResponse(
-    (response) =>
-      response.request().method() === "GET" &&
-      new URL(response.url()).pathname === `/staff/v1/candidates/${id}`,
-  );
+async function focusAuthority(page: Page, id: string | null, query = "") {
+  const reply =
+    id !== null
+      ? page.waitForResponse(
+          (response) =>
+            response.request().method() === "GET" &&
+            new URL(response.url()).pathname === `/staff/v1/candidates/${id}`,
+        )
+      : page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === "GET" &&
+            url.pathname === "/staff/v1/candidates" &&
+            (url.searchParams.get("q") ?? "") === query
+          );
+        });
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  expect((await list).status(), "current list authority on focus").toBe(200);
-  expect((await detail).status(), "current selected authority on focus").toBe(
-    200,
-  );
+  expect(
+    (await reply).status(),
+    id !== null
+      ? "current selected authority on focus"
+      : "current list authority on focus",
+  ).toBe(200);
 }
 
 for (const [width, height, displayedPhone, canonicalPhone] of [
@@ -1445,70 +1459,45 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
     await expect(page.getByRole("table")).toContainText(
       other.email ?? "ACTUAL_EMAIL_REQUIRED",
     );
-    await selectCandidate(page, stable);
-    let release: (() => void) | undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let captured: (() => void) | undefined;
-    const selected = new Promise<void>((resolve) => {
-      captured = resolve;
-    });
-    let finished: (() => void) | undefined;
-    const ended = new Promise<void>((resolve) => {
-      finished = resolve;
-    });
-    let holding = false;
     let failures = 0;
     await page.route(
       `${fixture.api_origin}/staff/v1/candidates**`,
       async (route) => {
         const pathname = new URL(route.request().url()).pathname;
-        if (route.request().method() !== "GET") return route.continue();
-        if (pathname === `/staff/v1/candidates/${stable.id}` && !holding) {
-          holding = true;
-          const actual = await route.fetch();
-          expect(actual.status()).toBe(200);
-          expect(await actual.text()).toContain(
-            stable.email ?? "ACTUAL_EMAIL_REQUIRED",
-          );
-          captured?.();
-          await held;
-          try {
-            await route.fulfill({ response: actual });
-          } catch (error) {
-            if (!route.request().failure()) throw error;
-          } finally {
-            finished?.();
-          }
-        } else if (pathname === "/staff/v1/candidates") {
-          await selected;
+        if (
+          route.request().method() === "GET" &&
+          pathname === "/staff/v1/candidates"
+        ) {
           failures += 1;
           await route.abort("connectionreset");
-        } else await route.continue();
+        } else {
+          await route.continue();
+        }
       },
     );
     try {
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await selected;
       const staleNotice = page.getByText(
         "Chưa làm mới được dữ liệu. Đang hiển thị lần tải gần nhất, bản nháp vẫn được giữ. Ứng dụng sẽ thử lại tự động.",
         { exact: true },
       );
       await expect(staleNotice).toBeVisible();
       expect(failures).toBeGreaterThan(0);
-      await expect(
-        page.getByRole("article", { name: "Chi tiết ứng viên" }),
-      ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
+      await expect(page.getByRole("table")).toContainText(
+        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
       const actual = await expired(other);
-      release?.();
-      await ended;
-      await expect(
-        page.getByRole("article", { name: "Chi tiết ứng viên" }),
-      ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
       await page.unrouteAll({ behavior: "wait" });
-      await focusAuthority(page, stable.id, group);
+      await focusAuthority(page, null, group);
       await expect(staleNotice).toHaveCount(0);
+      await expect(page.getByRole("table")).toContainText(
+        stable.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
+      await expect(page.getByRole("table")).not.toContainText(
+        other.email ?? "ACTUAL_EMAIL_REQUIRED",
+      );
+      await selectCandidate(page, stable);
+      await focusAuthority(page, stable.id, group);
       await expect(
         page.getByRole("article", { name: "Chi tiết ứng viên" }),
       ).toContainText(stable.email ?? "ACTUAL_EMAIL_REQUIRED");
@@ -1534,7 +1523,6 @@ for (const [width, height, displayedPhone, canonicalPhone] of [
         synthetic: true,
       });
     } finally {
-      release?.();
       await page.unrouteAll({ behavior: "wait" });
     }
   });
@@ -1599,4 +1587,81 @@ test("real consent renewal updates revision and history without leaking contacts
   if (person.phone) expect(page.url()).not.toContain(person.phone);
   if (fixture.create.phone)
     expect(page.url()).not.toContain(fixture.create.phone);
+});
+
+test("expired consent renewal refuses a mismatched contact and succeeds with the saved email", async ({
+  page,
+}) => {
+  const email = `renew-expired-${randomUUID()}@synthetic.example.invalid`;
+  const person = await create(
+    `SYNTHETIC renew expired ${randomUUID()}`,
+    email,
+    new Date(Date.now() + fixture.request_timeout_ms).toISOString(),
+  );
+  await expired(person);
+  await login(page, person.id);
+  await expect(
+    page.getByRole("article", { name: "Chi tiết ứng viên" }),
+  ).toContainText("Đồng ý đã hết hạn");
+  await page
+    .getByRole("button", { name: "Gia hạn đồng ý", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  const contactInput = dialog.getByLabel(
+    "Email hoặc số điện thoại của ứng viên đã đồng ý",
+    { exact: true },
+  );
+  await contactInput.fill(`wrong-${randomUUID()}@synthetic.example.invalid`);
+  await dialog
+    .getByLabel("Đồng ý mới có hiệu lực đến", { exact: true })
+    .fill(fieldDateTime(fixture.create.consent_expires_at));
+  const renewalReason = "SYNTHETIC candidate replied by email after expiry";
+  await dialog
+    .getByLabel("Ứng viên đã đồng ý lại bằng cách nào", { exact: true })
+    .fill(renewalReason);
+  await dialog
+    .getByRole("checkbox", {
+      name: "Tôi xác nhận ứng viên đã đồng ý cho lưu và dùng hồ sơ để tuyển dụng đến thời điểm trên.",
+      exact: true,
+    })
+    .check();
+  const mismatch = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname ===
+        `/staff/v1/candidates/${person.id}/consent-renewal`,
+  );
+  await dialog
+    .getByRole("button", { name: "Gia hạn đồng ý", exact: true })
+    .click();
+  expect((await mismatch).status()).toBe(422);
+  await expect(dialog).toContainText(
+    "Email hoặc số điện thoại không khớp với hồ sơ này.",
+  );
+  await contactInput.fill(email);
+  const renewed = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname ===
+        `/staff/v1/candidates/${person.id}/consent-renewal`,
+  );
+  await dialog
+    .getByRole("button", { name: "Gia hạn đồng ý", exact: true })
+    .click();
+  expect((await renewed).status()).toBe(200);
+  await expect(page.getByText(/Đã gia hạn đồng ý đến/u)).toBeVisible();
+  await expect(
+    page.getByRole("article", { name: "Chi tiết ứng viên" }),
+  ).toContainText(email);
+  await page
+    .getByRole("button", { name: "Thông tin phiên bản", exact: true })
+    .click();
+  await expect(
+    page.getByRole("article", { name: "Chi tiết ứng viên" }),
+  ).toContainText("Phiên bản hồ sơ 2");
+  const latest = await read(person.id);
+  expect(latest.revision).toBe(2);
+  expect(latest.consent_status).toBe("active");
+  await persisted(person.id, 2, email);
+  expect(page.url()).not.toContain(email);
 });

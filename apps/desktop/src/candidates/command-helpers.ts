@@ -78,6 +78,54 @@ export function executeCandidateCommand(
 
 type FieldError = NonNullable<CandidateFailure["errors"]>[number];
 
+const RENEWAL_CONTACT_REQUIRED: FieldError = {
+  field: "contact",
+  code: "FIELD_REQUIRED",
+  message: "Nhập email hoặc số điện thoại của ứng viên.",
+};
+
+export function renewalContactRequiredFailure(): CandidateFailure {
+  return {
+    code: "CANDIDATE_INPUT_INVALID",
+    message: RENEWAL_CONTACT_REQUIRED.message,
+    field: RENEWAL_CONTACT_REQUIRED.field,
+    action: null,
+    errors: [RENEWAL_CONTACT_REQUIRED],
+  };
+}
+
+export function isExpiredRenewalMismatch(
+  operation: CandidateCommand,
+  error: CandidateRequestError,
+): operation is Extract<CandidateCommand, { kind: "renew" }> {
+  return (
+    operation.kind === "renew" &&
+    operation.body.contact === null &&
+    error.record.code === "CANDIDATE_RENEWAL_CONTACT_MISMATCH"
+  );
+}
+
+export function inactiveEditorAction(
+  editor: CandidateEditor | null,
+  record: Candidate,
+): "update_renew" | "close" | "keep" {
+  if (!editor) return "keep";
+  if (editor.kind === "renew" && record.eligibility.can_renew) {
+    return editor.base &&
+      record.id === editor.base.id &&
+      record.revision === editor.base.revision
+      ? "update_renew"
+      : "keep";
+  }
+  if (
+    editor.kind !== "create" &&
+    !(editor.kind === "withdraw" && record.eligibility.can_withdraw)
+  ) {
+    return "close";
+  }
+  return "keep";
+}
+
 /** The required one-paragraph fields the server would refuse: empty ones and long ones. */
 function refuseParagraphs(
   fields: readonly {
@@ -230,11 +278,7 @@ export function buildCandidateCommand({
       editor.base.consent_status === "expired" &&
       normalizeParagraph(draft.renewal_contact) === ""
     ) {
-      errors.push({
-        field: "contact",
-        code: "FIELD_REQUIRED",
-        message: "Nhập email hoặc số điện thoại của ứng viên.",
-      });
+      errors.push(RENEWAL_CONTACT_REQUIRED);
     }
     const endError = renewalEndProblem(editor.base, draft.consent_expires_at);
     if (endError) {
