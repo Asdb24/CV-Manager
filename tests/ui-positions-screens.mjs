@@ -153,7 +153,6 @@ const TEST_CONFIG = {
   request_timeout_ms: 1000,
   company_ui: { session_recheck_ms: 60_000 },
   document_upload: { progress_interval_ms: 1000 },
-  screening: { max_files_per_batch: 20 },
 };
 
 globalThis.__CLIENT_CONFIGURATION__ = TEST_CONFIG;

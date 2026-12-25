@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import { cn } from "@cv/ui";
 import {
   Dialog,
   DialogContent,
@@ -12,11 +13,13 @@ export function CandidateDialog({
   children,
   onClose,
   pending = false,
+  size = "default",
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   pending?: boolean | undefined;
+  size?: "default" | "wide" | undefined;
 }) {
   const opener = useRef(
     typeof document === "undefined" ? null : document.activeElement,
@@ -31,7 +34,12 @@ export function CandidateDialog({
       <DialogContent
         data-cv-screen=""
         showCloseButton={false}
-        className="candidate-dialog w-[min(48rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)]"
+        className={cn(
+          "candidate-dialog max-w-none max-h-[calc(100dvh-2rem)]",
+          size === "wide"
+            ? "w-[min(72rem,calc(100vw-2rem))] scroll-pb-48"
+            : "w-[min(48rem,calc(100vw-2rem))]",
+        )}
         onEscapeKeyDown={(event) => {
           if (pending) event.preventDefault();
         }}

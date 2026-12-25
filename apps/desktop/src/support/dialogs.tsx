@@ -190,7 +190,7 @@ export function SupportPickerDialog({
         {status === "ready" && groups.length === 0 && (
           <UiStateNotice
             kind="empty"
-            title="Không có nhân viên tuyển dụng nào đang hoạt động."
+            title="Chưa có nhân viên nào để nhắn. Thêm tài khoản ở Cài đặt > Tài khoản nhân viên."
             className="my-0"
           />
         )}

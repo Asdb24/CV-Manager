@@ -375,6 +375,29 @@ const EXISTING = {
   phone: null,
 };
 
+const EXISTING_SECOND = {
+  id: id(605),
+  revision: 2,
+  privacy_epoch: id(606),
+  scope_id: id(607),
+  display_name: "Trần Thị Trùng Hai (hư cấu)",
+  email: "trung.hai@example.test",
+  phone: null,
+};
+
+async function openIntakeDialog(page: Page) {
+  await go(page, `positions/${seededCompany}`);
+  const positionList = page.getByRole("region", {
+    name: "Danh sách vị trí",
+    exact: true,
+  });
+  await positionList.locator("button[aria-pressed]").first().click();
+  const detail = page.getByRole("article");
+  await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
+  await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
+  return page.getByRole("dialog", { name: /Sàng lọc lô/u });
+}
+
 test.describe.serial("Batch screening", () => {
   let page: Page;
 
@@ -439,7 +462,11 @@ test.describe.serial("Batch screening", () => {
       page.getByRole("heading", { level: 1, name: "Lô thứ Năm" }),
     ).toBeVisible();
 
-    const confirmed = page.getByRole("table", { name: "Hồ sơ đã xác nhận" });
+    const confirmed = page.getByRole("table", { name: "Hồ sơ đã chấm" });
+    await expect(
+      page.getByRole("button", { name: "Đã chấm (3)", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Điểm do nhân viên chấm")).toBeVisible();
     await expect(confirmed.locator("[data-screening-candidate]")).toHaveText([
       "Phạm Thị Cao (hư cấu)",
       "Trần Thị Đã Chấm (hư cấu)",
@@ -453,7 +480,31 @@ test.describe.serial("Batch screening", () => {
     // A confirmed row never shows an AI number.
     await expect(confirmed).not.toContainText("AI ước tính");
 
-    const pending = page.getByRole("table", { name: "Hồ sơ chờ xác nhận" });
+    const pending = page.getByRole("table", { name: "Hồ sơ chờ chấm" });
+    // Band 0 (estimates) and Band 2 (needs staff) open initially; Band 1 starts closed.
+    await expect(pending.locator("[data-screening-candidate]")).toHaveText([
+      "Ngô Thị Ước Cao (hư cấu)",
+      "Lý Thị Một Phần (hư cấu)",
+      "Đỗ Văn Ước Thấp (hư cấu)",
+      "Hồ Thị Gián Đoạn (hư cấu)",
+      "Bùi Văn Chờ (hư cấu)",
+    ]);
+    // Each group has a heading row that names it, counts its rows and counts rows needing staff.
+    await expect(pending.locator("[data-screening-group] th")).toHaveText([
+      "Có ước tính AI (3)",
+      "AI chưa rõ đủ tiêu chí để ước tính (1)",
+      "Chưa có gợi ý của AI (2) · 1 hồ sơ cần thao tác",
+    ]);
+    await expect(
+      pending.locator('[data-screening-group] th[scope="rowgroup"]'),
+    ).toHaveCount(3);
+    // Opening the closed group shows all six pending rows in order.
+    await pending
+      .getByRole("button", {
+        name: "AI chưa rõ đủ tiêu chí để ước tính (1)",
+        exact: true,
+      })
+      .click();
     await expect(pending.locator("[data-screening-candidate]")).toHaveText([
       "Ngô Thị Ước Cao (hư cấu)",
       "Lý Thị Một Phần (hư cấu)",
@@ -462,18 +513,22 @@ test.describe.serial("Batch screening", () => {
       "Hồ Thị Gián Đoạn (hư cấu)",
       "Bùi Văn Chờ (hư cấu)",
     ]);
-    // Each group has a heading row that names it and counts its rows.
-    await expect(pending.locator("[data-screening-group] th")).toHaveText([
-      "Có ước tính AI (3)",
-      "AI chưa rõ đủ tiêu chí để ước tính (1)",
-      "Chưa có đề xuất AI dùng được theo bộ tiêu chí này (2)",
-    ]);
-    await expect(
-      pending.locator('[data-screening-group] th[scope="rowgroup"]'),
-    ).toHaveCount(3);
     await expect(pending.locator("caption")).toContainText(
-      "“Chưa rõ” không được tính là 0",
+      "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
     );
+    const captionBox = await pending.locator("caption").boundingBox();
+    const headerBox = await pending.locator("thead").boundingBox();
+    expect(captionBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
+    if (captionBox && headerBox) {
+      expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(
+        headerBox.y + 1,
+      );
+    }
+    await page.getByRole("button", { name: "Cách xếp thứ tự" }).click();
+    await expect(
+      page.getByText(/“Chưa rõ” không được tính là 0/u),
+    ).toBeVisible();
     // Two sections, never one shared numeric column.
     await expect(pending.getByRole("columnheader")).not.toContainText([
       "Tổng điểm đã chấm",
@@ -489,16 +544,18 @@ test.describe.serial("Batch screening", () => {
     );
     // An estimate on the known criteria says so in words, not only by its look.
     const partly = pending.getByRole("row", { name: /Lý Thị Một Phần/u });
+    await expect(partly).toContainText("AI đã đọc");
     await expect(partly).toContainText("AI ước tính · chưa đủ tiêu chí");
     await expect(partly).not.toContainText("AI ước tính · chưa xác nhận");
     await expect(partly).toContainText("4,40");
-    await expect(partly).toContainText("— chưa đủ");
     await expect(partly).toContainText(
-      "Đã rõ 70% trọng số. Chưa rõ: Kinh nghiệm Python",
+      "Đã rõ 70% trọng số (3/4 tiêu chí) — chưa đủ",
     );
     await expect(partly).toContainText(
       "Tiêu chí bắt buộc chưa rõ: Kinh nghiệm Python",
     );
+    await partly.locator("summary").click();
+    await expect(partly).toContainText("Chưa rõ: Kinh nghiệm Python");
     // "3/4" is spoken "3 trên 4": the visible line is hidden from screen readers.
     const spoken = partly.getByText(/3 trên 4 tiêu chí/u);
     await expect(spoken).toHaveCount(1);
@@ -507,10 +564,11 @@ test.describe.serial("Batch screening", () => {
       partly.locator('[aria-hidden="true"]', { hasText: "(3/4 tiêu chí)" }),
     ).toHaveCount(1);
     const unknown = pending.getByRole("row", { name: /Vũ Văn Chưa Rõ/u });
-    await expect(unknown).toContainText("AI mới rõ 1 trong 4 tiêu chí");
-    await expect(unknown).toContainText(
-      "Chưa đủ để ước tính: AI mới rõ 1 trong 4 tiêu chí (30% trọng số)",
-    );
+    await expect(unknown).toContainText("AI đã đọc");
+    await expect(unknown).toContainText("AI mới rõ 1/4 tiêu chí");
+    await unknown.locator("summary").click();
+    await expect(unknown).toContainText("Đã rõ 30% trọng số.");
+    await expect(unknown).toContainText("Chưa rõ: SQL, Docker, Tiếng Anh");
     await expect(unknown).not.toContainText("0,00");
     await expect(
       page.getByText(/1 hồ sơ đang chờ AI, còn khoảng 3 phút/u),
@@ -519,26 +577,49 @@ test.describe.serial("Batch screening", () => {
     // A review hint is a neutral note under the name: it keeps the order above and only
     // shows where there is something to look at, never "0".
     const hinted = confirmed.getByRole("row", { name: /Phạm Thị Cao/u });
-    const hint = hinted.getByText(/Cần xem lại CV \(2\)/u);
+    const hint = hinted.locator(".integrity-badge");
     await expect(hint).toBeVisible();
+    await expect(hint).toContainText("Nên đọc kỹ CV (2 chỗ)");
     await expect(hint).toHaveAttribute(
       "title",
-      "Cần xem lại CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
+      "Nên đọc kỹ CV: Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
     await expect(hint).toHaveAttribute("data-variant", "outline");
-    const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
-    await expect(low.getByText(/Cần xem lại CV \(1\)/u)).toHaveAttribute(
-      "title",
-      "Cần xem lại CV: Kỹ năng liệt kê hoặc lặp nhiều",
+    await expect(hinted).toContainText(
+      "Trang chưa đọc được do cách trình bày; Dòng giống câu ra lệnh cho phần mềm",
     );
-    await expect(page.getByText(/Cần xem lại CV \(\d+\)/u)).toHaveCount(2);
-    await expect(page.getByText(/Cần xem lại CV \(0\)/u)).toHaveCount(0);
+    const low = pending.getByRole("row", { name: /Đỗ Văn Ước Thấp/u });
+    const lowHint = low.locator(".integrity-badge");
+    await expect(lowHint).toContainText(
+      "Nên đọc kỹ: Kỹ năng liệt kê hoặc lặp nhiều",
+    );
+    await expect(lowHint).toHaveAttribute(
+      "title",
+      "Nên đọc kỹ CV: Kỹ năng liệt kê hoặc lặp nhiều",
+    );
+    await expect(page.locator(".integrity-badge")).toHaveCount(2);
+    await expect(page.getByText(/Nên đọc kỹ CV \(0/u)).toHaveCount(0);
     for (const word of ["gian lận", "điểm đỏ", "cảnh báo", "lừa đảo"]) {
       await expect(confirmed).not.toContainText(word);
       await expect(pending).not.toContainText(word);
     }
 
-    // "Chạy lại AI" only where the job was interrupted.
+    await page.screenshot({
+      path: path.join(shotsDir, "screening-board.png"),
+      fullPage: true,
+    });
+
+    // Closing "Đã chấm" hides its table and stays closed after a refresh.
+    const boardReadsBefore = calls.filter((call) =>
+      call.path.endsWith("/board"),
+    ).length;
+    await page
+      .getByRole("button", { name: "Đã chấm (3)", exact: true })
+      .click();
+    await expect(confirmed).toHaveCount(0);
+    await expect(page.getByText("Điểm do nhân viên chấm")).toBeVisible();
+
+    // "Chạy lại AI" only where the job was interrupted; it reloads the board.
     await expect(
       pending.getByRole("button", { name: "Chạy lại AI" }),
     ).toHaveCount(1);
@@ -548,6 +629,10 @@ test.describe.serial("Batch screening", () => {
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeVisible();
     // The pressed button is disabled and leaves its row: focus waits on the notice.
     await expect(page.getByText(/Đã xếp hàng AI cho hồ sơ/u)).toBeFocused();
+    await expect
+      .poll(() => calls.filter((call) => call.path.endsWith("/board")).length)
+      .toBeGreaterThan(boardReadsBefore);
+    await expect(confirmed).toHaveCount(0);
     const rerun = calls.find(
       (call) => call.method === "POST" && call.path.endsWith("/ai-assessments"),
     );
@@ -557,10 +642,6 @@ test.describe.serial("Batch screening", () => {
     );
     expect(rerun?.key).toBeTruthy();
 
-    await page.screenshot({
-      path: path.join(shotsDir, "screening-board.png"),
-      fullPage: true,
-    });
     await high.getByRole("link", { name: /Mở chấm điểm/u }).click();
     await expect(page).toHaveURL(new RegExp(`#review/${id(5)}$`));
   });
@@ -662,17 +743,10 @@ test.describe.serial("Batch screening", () => {
       return undefined;
     });
 
-    await go(page, `positions/${seededCompany}`);
-    const positionList = page.getByRole("region", {
-      name: "Danh sách vị trí",
-      exact: true,
-    });
-    await positionList.locator("button[aria-pressed]").first().click();
-    const detail = page.getByRole("article");
-    await detail.getByRole("tab", { name: "Hồ sơ", exact: true }).click();
-    await detail.getByRole("button", { name: "Sàng lọc lô" }).click();
-
-    const dialog = page.getByRole("dialog", { name: /Sàng lọc lô/u });
+    const dialog = await openIntakeDialog(page);
+    await expect(dialog.getByLabel("Tên lượt sàng lọc")).toHaveValue(
+      /^Lô \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/u,
+    );
     await dialog.getByLabel("Chọn tệp CV dạng PDF").setInputFiles([
       pdf("ly-moi.pdf"),
       pdf("co-san.pdf"),
@@ -685,18 +759,34 @@ test.describe.serial("Batch screening", () => {
     await expect(
       dialog.getByText("Bỏ qua 1 tệp rỗng hoặc không phải PDF."),
     ).toBeVisible();
+    await expect(dialog.getByText("Cần xử lý (1)")).toBeVisible();
+    await expect(dialog.locator("[data-ready-toggle]")).toContainText(
+      "Đã đủ thông tin (1)",
+    );
+    await expect(dialog.getByText("Còn 1 CV cần xử lý")).toBeVisible();
+
+    // Open "Đã đủ thông tin (1)" and edit ly-moi.pdf.
+    await dialog.locator("[data-ready-toggle]").click();
+    await dialog
+      .getByRole("button", {
+        name: "Sửa thông tin của ly-moi.pdf",
+        exact: true,
+      })
+      .click();
     await expect(dialog.getByLabel("Họ và tên của ly-moi.pdf")).toHaveValue(
       "Lý Thị Mới (hư cấu)",
     );
-    // The second CV matches an existing candidate: staff must choose.
+
+    // The second CV matches an existing candidate: Start focuses its duplicate choice.
     const choice = dialog.getByRole("combobox", {
       name: "Ứng viên trùng với co-san.pdf",
       exact: true,
     });
     await expect(choice).toBeVisible();
     await dialog
-      .getByRole("button", { name: /Bắt đầu sàng lọc 2 CV/u })
+      .getByRole("button", { name: "Bắt đầu nạp 2 CV", exact: true })
       .click();
+    await expect(choice).toBeFocused();
     await expect(
       dialog.getByText(/co-san.pdf: Chọn dùng ứng viên có sẵn hay tạo mới/u),
     ).toBeVisible();
@@ -707,34 +797,37 @@ test.describe.serial("Batch screening", () => {
         exact: true,
       })
       .click();
-    // The closed list hands focus back to its control; typing before that would blur the email.
+    // The closed list hands focus back to its control; moving focus regroups co-san into ready.
     await expect(choice).toBeFocused();
 
     // Editing an email and pressing Enter (no blur) never files the row with the
-    // old duplicate check: it waits for a check of the new email.
+    // old duplicate check: Start automatically rechecks the new email.
     const email = dialog.getByLabel("Email của ly-moi.pdf");
     await email.fill("ly.moi.khac@example.test");
+    await expect(dialog.locator("[data-ready-toggle]")).toContainText(
+      "Đã đủ thông tin (2)",
+    );
     await email.press("Enter");
     await expect(
-      dialog.getByText(/ly-moi.pdf: Liên hệ vừa đổi/u),
-    ).toBeVisible();
-    await dialog.getByRole("button", { name: "Kiểm tra lại" }).click();
-    await expect(dialog.getByText("Không trùng")).toBeVisible();
+      dialog.locator("[data-draft-row]", { hasText: "ly-moi.pdf" }),
+    ).toContainText("Không trùng");
 
     await dialog
-      .getByRole("combobox", { name: "Loại nguồn", exact: true })
+      .getByRole("combobox", { name: "CV này từ đâu có?", exact: true })
       .click();
     await page
-      .getByRole("option", { name: "Nhân viên ghi nhận", exact: true })
+      .getByRole("option", { name: "Nhân viên tự nhập", exact: true })
       .click();
     await dialog
-      .getByLabel("Nội dung ghi nhận nguồn")
+      .getByLabel("Ghi rõ thêm về nguồn")
       .fill("Ứng viên gửi CV qua email tuyển dụng (hư cấu).");
-    await dialog.getByText(/Tôi ghi nhận sự đồng ý rõ ràng/u).click();
-    const synthetic = dialog.getByText(/Tôi xác nhận đây là dữ liệu tổng hợp/u);
+    await dialog
+      .getByText(/Ứng viên đã đồng ý cho dùng hồ sơ này để tuyển dụng/u)
+      .click();
+    const synthetic = dialog.getByText(/Đây là dữ liệu giả để thử phần mềm/u);
     if (await synthetic.isVisible()) await synthetic.click();
     await dialog
-      .getByRole("button", { name: /Bắt đầu sàng lọc 2 CV/u })
+      .getByRole("button", { name: "Bắt đầu nạp 2 CV", exact: true })
       .click();
 
     await expect(page).toHaveURL(new RegExp(`#screening/${RUN_ID}$`));
@@ -803,5 +896,225 @@ test.describe.serial("Batch screening", () => {
     expect(new Set(reads)).toEqual(
       new Set(["/staff/v1/screening-runs/:id/items/:id"]),
     );
+  });
+
+  test("3. Closing a batch asks before it throws the files away", async () => {
+    const calls = await routeApi(page, (call) => {
+      if (call.path === "/staff/v1/screening-runs" && call.method === "GET")
+        return { items: [] };
+      if (call.path === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
+      if (call.path === "/staff/v1/intake/preview")
+        return {
+          display_name: "Lê Văn Giữ (hư cấu)",
+          contacts: [{ kind: "email", value: "giu@example.test" }],
+        };
+      if (call.path === "/staff/v1/candidates/metadata") return METADATA;
+      if (call.path === "/staff/v1/candidates" && call.method === "GET")
+        return { items: [], next_after: null };
+      return undefined;
+    });
+
+    const dialog = await openIntakeDialog(page);
+    await expect(dialog).toBeVisible();
+    // Esc with no files closes at once.
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await page
+      .getByRole("article")
+      .getByRole("button", { name: "Sàng lọc lô" })
+      .click();
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByLabel("Chọn tệp CV dạng PDF")
+      .setInputFiles([pdf("mot.pdf")]);
+    await expect(
+      dialog.getByRole("button", { name: "Bắt đầu nạp 1 CV", exact: true }),
+    ).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    const alert = page.getByRole("alertdialog", { name: "Bỏ lô gồm 1 CV?" });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("Chưa có gì được lưu.");
+    await expect(
+      alert.getByRole("button", { name: "Ở lại", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(alert).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Bắt đầu nạp 1 CV", exact: true }),
+    ).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await expect(alert).toBeVisible();
+    await alert.getByRole("button", { name: "Bỏ lô", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(
+      calls.filter(
+        (call) =>
+          call.method === "POST" && call.path === "/staff/v1/screening-runs",
+      ),
+    ).toHaveLength(0);
+  });
+
+  test("4. Start stays in view with twelve files", async () => {
+    let seen = 0;
+    await routeApi(page, (call) => {
+      if (call.path === "/staff/v1/screening-runs" && call.method === "GET")
+        return { items: [] };
+      if (call.path === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
+      if (call.path === "/staff/v1/intake/preview") {
+        seen += 1;
+        return {
+          display_name: "",
+          contacts: [
+            { kind: "email", value: `muoi-hai-${String(seen)}@example.test` },
+          ],
+        };
+      }
+      if (call.path === "/staff/v1/candidates/metadata") return METADATA;
+      if (call.path === "/staff/v1/candidates" && call.method === "GET")
+        return { items: [], next_after: null };
+      return undefined;
+    });
+
+    const dialog = await openIntakeDialog(page);
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+      pdf(`cv-${String(index + 1)}.pdf`),
+    );
+    await dialog.getByLabel("Chọn tệp CV dạng PDF").setInputFiles(twelve);
+    await expect(dialog.getByText("Cần xử lý (12)")).toBeVisible();
+
+    const startBtn = dialog.getByRole("button", {
+      name: "Bắt đầu nạp 12 CV",
+      exact: true,
+    });
+    await expect(startBtn).toBeVisible();
+    const box = await startBtn.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+    }
+
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Bỏ lô", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("5. One choice for all clear duplicates", async () => {
+    let seen = 0;
+    await routeApi(page, (call, url) => {
+      if (call.path === "/staff/v1/screening-runs" && call.method === "GET")
+        return { items: [] };
+      if (call.path === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
+      if (call.path === "/staff/v1/intake/preview") {
+        seen += 1;
+        return seen === 1
+          ? {
+              display_name: EXISTING.display_name,
+              contacts: [{ kind: "email", value: EXISTING.email }],
+            }
+          : {
+              display_name: EXISTING_SECOND.display_name,
+              contacts: [{ kind: "email", value: EXISTING_SECOND.email }],
+            };
+      }
+      if (call.path === "/staff/v1/candidates/metadata") return METADATA;
+      if (call.path === "/staff/v1/candidates" && call.method === "GET") {
+        const q = url.searchParams.get("q") ?? "";
+        if (q === EXISTING.email)
+          return { items: [EXISTING], next_after: null };
+        if (q === EXISTING_SECOND.email)
+          return { items: [EXISTING_SECOND], next_after: null };
+        return { items: [], next_after: null };
+      }
+      return undefined;
+    });
+
+    const dialog = await openIntakeDialog(page);
+    await dialog
+      .getByLabel("Chọn tệp CV dạng PDF")
+      .setInputFiles([pdf("trung-1.pdf"), pdf("trung-2.pdf")]);
+    await expect(dialog.getByText("Cần xử lý (2)")).toBeVisible();
+    await dialog
+      .getByRole("button", {
+        name: "Dùng ứng viên có sẵn cho 2 CV",
+        exact: true,
+      })
+      .click();
+    await expect(dialog.locator("[data-ready-toggle]")).toContainText(
+      "Đã đủ thông tin (2)",
+    );
+    await expect(dialog.getByText(/Cần xử lý/u)).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Bỏ lô", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("6. Editing row 1 then clicking Bỏ on row 3 removes only row 3", async () => {
+    let seen = 0;
+    await routeApi(page, (call) => {
+      if (call.path === "/staff/v1/screening-runs" && call.method === "GET")
+        return { items: [] };
+      if (call.path === "/staff/v1/intake/limits")
+        return { max_bytes: 10 * 1024 * 1024 };
+      if (call.path === "/staff/v1/intake/preview") {
+        seen += 1;
+        return {
+          display_name: "",
+          contacts: [
+            { kind: "email", value: `row-${String(seen)}@example.test` },
+          ],
+        };
+      }
+      if (call.path === "/staff/v1/candidates/metadata") return METADATA;
+      if (call.path === "/staff/v1/candidates" && call.method === "GET")
+        return { items: [], next_after: null };
+      return undefined;
+    });
+
+    const dialog = await openIntakeDialog(page);
+    await dialog
+      .getByLabel("Chọn tệp CV dạng PDF")
+      .setInputFiles([pdf("dong-1.pdf"), pdf("dong-2.pdf"), pdf("dong-3.pdf")]);
+    await expect(dialog.getByText("Cần xử lý (3)")).toBeVisible();
+
+    await dialog
+      .getByLabel("Họ và tên của dong-1.pdf")
+      .fill("Nguyễn Văn Một (hư cấu)");
+    await dialog
+      .getByRole("button", { name: "Bỏ dong-3.pdf khỏi lô", exact: true })
+      .click();
+
+    await expect(
+      dialog.getByRole("button", { name: "Bắt đầu nạp 2 CV", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByText("Cần xử lý (1)")).toBeVisible();
+    await expect(dialog.locator("[data-ready-toggle]")).toContainText(
+      "Đã đủ thông tin (1)",
+    );
+    await expect(dialog).toContainText("dong-2.pdf");
+    await expect(dialog).not.toContainText("dong-3.pdf");
+    await dialog.locator("[data-ready-toggle]").click();
+    await expect(dialog).toContainText("dong-1.pdf");
+
+    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Bỏ lô", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
   });
 });

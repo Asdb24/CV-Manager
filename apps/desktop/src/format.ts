@@ -50,11 +50,11 @@ export function formatTimestamp(value: string | null | undefined): string {
 const pad = (value: number, size = 2) =>
   String(Math.abs(value)).padStart(size, "0");
 
-/** `datetime-local` input value ("YYYY-MM-DDTHH:mm:ss") of an ISO timestamp. */
+/** `datetime-local` input value ("YYYY-MM-DDTHH:mm") of an ISO timestamp. */
 export function localDateTimeOf(value: string | null | undefined): string {
   if (!value || formatTimestamp(value) === "Chưa xác định") return "";
   const parsed = new Date(value);
-  return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:${pad(parsed.getSeconds())}`;
+  return `${pad(parsed.getFullYear(), 4)}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
 
 /** Today on this machine's calendar as YYYY-MM-DD, the form formatDate reads. */
