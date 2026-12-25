@@ -50,7 +50,9 @@ import {
   rowActions,
   needsStaff,
   openBands,
-  openBand,
+  shownRows,
+  nextShownLimit,
+  GROUP_PAGE_SIZE,
   readableNow,
   intakeJob,
   rankChanges,
@@ -62,7 +64,6 @@ import {
   nextPollMs,
   queueWorking,
   IDLE_POLL_MAX_MS,
-  POLL_DURATION_FACTOR,
 } from "../apps/desktop/src/screening/matching.ts";
 import {
   PARTIAL_LABEL,
@@ -515,9 +516,9 @@ test("a CV kept only as a removed upload is still a duplicate for the server", (
 
 test("retry covers what can pass on a second try", () => {
   const base = intakeRow("r1", file("an.pdf"), person("An"), null, () => "k");
-  const fail = (code, refused = true) => ({
+  const fail = (code, refused = true, step = "upload") => ({
     ...base,
-    step: "upload",
+    step,
     failure: { code, message: "x", refused },
   });
   for (const [label, row] of [
@@ -532,6 +533,25 @@ test("retry covers what can pass on a second try", () => {
     ["AI_UNAVAILABLE", fail("AI_UNAVAILABLE", true)],
     ["INTAKE_STOPPED", fail("INTAKE_STOPPED", false)],
     ["AUTH_DENIED", fail("AUTH_DENIED", true)],
+    ["AUTH_DENIED at candidate", fail("AUTH_DENIED", true, "candidate")],
+    ["ACCESS_DENIED", fail("ACCESS_DENIED", true)],
+    [
+      "APPLICATION_LIFECYCLE_CONFLICT",
+      fail("APPLICATION_LIFECYCLE_CONFLICT", true, "application"),
+    ],
+    [
+      "APPLICATION_BINDING_INVALID",
+      fail("APPLICATION_BINDING_INVALID", true, "application"),
+    ],
+    ["SCREENING_NOT_FOUND", fail("SCREENING_NOT_FOUND", true, "item")],
+    [
+      "APPLICATION_ACCESS_DENIED",
+      fail("APPLICATION_ACCESS_DENIED", true, "item"),
+    ],
+    [
+      "STORAGE_SECURITY_CHECK_REQUIRED",
+      fail("STORAGE_SECURITY_CHECK_REQUIRED", true),
+    ],
     ["not refused", fail("INTAKE_CONNECTION_LOST", false)],
     ["AI_BUSY not refused", fail("AI_BUSY", false)],
   ])
@@ -548,13 +568,54 @@ test("retry covers what can pass on a second try", () => {
     ["refused file (limit)", fail("PDF_UPLOAD_LIMIT", true)],
     ["refused file (encrypted)", fail("PDF_ENCRYPTED", true)],
     ["refused file (flag false)", fail("PDF_CORRUPT", false)],
-    ["refused person", fail("CANDIDATE_INVALID", true)],
-    ["other refusal", fail("ACCESS_DENIED", true)],
+    ["refused person", fail("CANDIDATE_INVALID", true, "candidate")],
     ["done row", { ...fail("INTAKE_STOPPED", false), step: "done" }],
     ["running row", { ...fail("INTAKE_STOPPED", false), running: true }],
     ["waiting row", base],
   ])
     assert.equal(retryable(row), false, `${label} must not be retryable`);
+});
+
+test("resume while run is active requeues a failed row once", async () => {
+  let failA = true;
+  let aUploads = 0;
+  let resolveB;
+  const bStarted = new Promise((resolve) => {
+    resolveB = resolve;
+  });
+  let releaseB;
+  const bGate = new Promise((resolve) => {
+    releaseB = resolve;
+  });
+  const ports = fakePorts({
+    upload: async (candidate) => {
+      if (candidate.id === "cand-A") {
+        aUploads += 1;
+        if (failA) throw new TypeError("network");
+        return "doc-cand-A";
+      }
+      resolveB();
+      await bGate;
+      return "doc-cand-B";
+    },
+  });
+  const queue = new IntakeQueue(
+    "run-active-resume",
+    ["A", "B"].map((name) =>
+      intakeRow(name, file(`${name}.pdf`), person(name), null, ports.newKey),
+    ),
+    ports,
+  );
+  const running = queue.run();
+  await bStarted;
+  assert.equal(queue.snapshot().active, true);
+  assert.equal(rowState(queue.snapshot().rows[0]), "failed");
+  failA = false;
+  void queue.resume();
+  releaseB();
+  await running;
+  assert.deepEqual(queue.snapshot().rows.map(rowState), ["done", "done"]);
+  assert.equal(aUploads, 2, "failed row runs exactly once more after resume");
 });
 
 test("resume requeues each retryable row once", async () => {
@@ -1485,11 +1546,11 @@ test("the rank change compares AI orders of the applications both runs estimate"
 test("a rescore title keeps the version and fits the server's limit", () => {
   assert.equal(
     rescoreTitle("  Lô tháng 12 (hư cấu) ", 3),
-    "Lô tháng 12 (hư cấu) · chấm lại theo phiên bản 3",
+    "Lô tháng 12 (hư cấu) · xếp lại theo phiên bản 3",
   );
   const long = rescoreTitle("Đ".repeat(200), 12);
   assert.equal(Array.from(long).length, 120);
-  assert.ok(long.endsWith(" · chấm lại theo phiên bản 12"));
+  assert.ok(long.endsWith(" · xếp lại theo phiên bản 12"));
   // A cut never splits a character made of two code units.
   const wide = rescoreTitle("\u{1F600}".repeat(200), 2);
   assert.equal(Array.from(wide).length, 120);
@@ -1796,15 +1857,9 @@ test("a partial estimate in one line", () => {
     unknown: [{ key: "python", title: "Kinh nghiệm Python" }],
   });
   const share = partialShare(seen);
-  assert.equal(
-    share.visible,
-    "Đã rõ 70% trọng số (3/4 tiêu chí) — chưa đủ",
-  );
+  assert.equal(share.visible, "Đã rõ 70% trọng số (3/4 tiêu chí) — chưa đủ");
   // "3/4" may be read as a date: it is spoken "3 trên 4".
-  assert.equal(
-    share.spoken,
-    "Đã rõ 70% trọng số, 3 trên 4 tiêu chí, chưa đủ",
-  );
+  assert.equal(share.spoken, "Đã rõ 70% trọng số, 3 trên 4 tiêu chí, chưa đủ");
   assert.doesNotMatch(share.spoken, /3\/4/u);
   assert.equal(unknownText(seen), "Chưa rõ: Kinh nghiệm Python");
   assert.equal(unknownText(coverage(4, 4, 100, "1")), null);
@@ -1894,10 +1949,37 @@ test("a group opens once and then stays as the person left it", () => {
     { band: 0, waiting: 0 },
   ]);
   assert.equal(withBand0.get(0), true);
-  // Explicit helper opens a closed group and keeps reference when already open.
-  const reopened = openBand(closedByStaff, 1);
-  assert.equal(reopened.get(1), true);
-  assert.equal(openBand(reopened, 1), reopened);
+});
+
+test("shownRows reveals actionable rows past limit in order and caps extra rows at GROUP_PAGE_SIZE", () => {
+  const sparse = Array.from({ length: 250 }, (_, index) => ({
+    id: index + 1,
+    needsStaff: index === 119 || index === 159 || index === 209,
+  }));
+  const sparseShown = shownRows(sparse, GROUP_PAGE_SIZE);
+  assert.equal(sparseShown.length, GROUP_PAGE_SIZE + 3);
+  assert.deepEqual(
+    sparseShown.slice(GROUP_PAGE_SIZE).map((item) => item.id),
+    [120, 160, 210],
+  );
+
+  const allActionable = Array.from({ length: 300 }, (_, index) => ({
+    id: index + 1,
+    needsStaff: true,
+  }));
+  assert.equal(shownRows(allActionable, GROUP_PAGE_SIZE).length, 100);
+  assert.equal(nextShownLimit(allActionable, GROUP_PAGE_SIZE), 100);
+  assert.equal(shownRows(allActionable, 100).length, 150);
+
+  // When 50 actionable rows sit right after `limit`, nextShownLimit advances past them
+  // so clicking "Hiện thêm" reveals the non-actionable rows after index 99.
+  const packed = Array.from({ length: 120 }, (_, index) => ({
+    id: index + 1,
+    needsStaff: index < 100,
+  }));
+  assert.equal(shownRows(packed, GROUP_PAGE_SIZE).length, 100);
+  const expanded = nextShownLimit(packed, GROUP_PAGE_SIZE);
+  assert.equal(shownRows(packed, expanded).length, 120);
 });
 
 test("row actions", () => {
@@ -1946,7 +2028,11 @@ test("row actions", () => {
     });
   }
   const unreadableActions = rowActions(unreadable, readOnly);
-  assert.deepEqual(unreadableActions, { rerun: false, ask: false, read: false });
+  assert.deepEqual(unreadableActions, {
+    rerun: false,
+    ask: false,
+    read: false,
+  });
   assert.equal(needsStaff(unreadable, unreadableActions), true);
 
   // With canWrite, each actionable row exposes its action and needsStaff is true.
@@ -1985,8 +2071,7 @@ test("row actions", () => {
   assert.equal(needsStaff(complete, completeAct), false);
 });
 
-test("nextPollMs waits at least four times a slow board load and keeps pollMs on a fast load", () => {
-  assert.equal(POLL_DURATION_FACTOR, 4);
+test("nextPollMs waits at least four times a slow board load, capped at IDLE_POLL_MAX_MS, and keeps pollMs on a fast load", () => {
   const quiet = { intakeActive: false, queueBusy: false };
   const busyBoard = {
     items: [
@@ -2002,9 +2087,17 @@ test("nextPollMs waits at least four times a slow board load and keeps pollMs on
   );
   // Fast load -> keeps board_poll_ms.
   assert.equal(nextPollMs(busyBoard, quiet, 5000, 200), 5000);
-  // Idle board with moderate load keeps idle interval; huge load respects 4x floor.
+  // Idle board with moderate load keeps idle interval; huge load or sleep caps at 60 s.
   assert.equal(nextPollMs(idleBoard, quiet, 5000, 3000), 30_000);
-  assert.equal(nextPollMs(idleBoard, quiet, 5000, 20_000), 80_000);
+  assert.equal(nextPollMs(idleBoard, quiet, 5000, 20_000), IDLE_POLL_MAX_MS);
+  assert.equal(
+    nextPollMs(busyBoard, quiet, 5000, 8 * 3_600_000),
+    IDLE_POLL_MAX_MS,
+  );
+  assert.equal(
+    nextPollMs(idleBoard, quiet, 5000, 8 * 3_600_000),
+    IDLE_POLL_MAX_MS,
+  );
 });
 
 test("the board reads often while something runs and rarely while nothing does", () => {

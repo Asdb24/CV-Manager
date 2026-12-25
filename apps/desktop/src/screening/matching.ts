@@ -492,7 +492,7 @@ export const RUN_TITLE_CHARACTERS = 120;
 
 /** The rescore run's default title: the source title, cut to fit, and the version. */
 export function rescoreTitle(sourceTitle: string, version: number): string {
-  const suffix = ` · chấm lại theo phiên bản ${String(version)}`;
+  const suffix = ` · xếp lại theo phiên bản ${String(version)}`;
   const room = RUN_TITLE_CHARACTERS - Array.from(suffix).length;
   const head = Array.from(sourceTitle.trim()).slice(0, room).join("").trimEnd();
   return `${head}${suffix}`;
@@ -569,6 +569,100 @@ export function needsStaff(row: BoardRow, actions: RowActions): boolean {
   );
 }
 
+/** How many rows each screening list or group renders at a time so large batches stay responsive. */
+export const GROUP_PAGE_SIZE = 50;
+
+export type PendingItem = Readonly<{
+  row: BoardRow;
+  failure: string | null;
+  actions: RowActions;
+  needsStaff: boolean;
+}>;
+
+export type PendingGroup = Readonly<{
+  band: EstimateBand;
+  items: readonly PendingItem[];
+  waiting: number;
+}>;
+
+/** Pending rows split into their groups, with each row's actions and staff count computed once. */
+export function pendingGroups(
+  rows: readonly BoardRow[],
+  state: Readonly<{
+    canWrite: boolean;
+    autoQueue: boolean;
+    intakeActive: boolean;
+    failures: ReadonlyMap<string, string>;
+  }>,
+): PendingGroup[] {
+  const groups: {
+    band: EstimateBand;
+    items: PendingItem[];
+    waiting: number;
+  }[] = [];
+  for (const row of rows) {
+    const band = estimateBand(row);
+    const failure = state.failures.get(row.application_id) ?? null;
+    const actions = rowActions(row, {
+      canWrite: state.canWrite,
+      autoQueue: state.autoQueue,
+      intakeActive: state.intakeActive,
+      failure,
+    });
+    const item: PendingItem = {
+      row,
+      failure,
+      actions,
+      needsStaff: needsStaff(row, actions),
+    };
+    const last = groups.at(-1);
+    if (last?.band === band) {
+      last.items.push(item);
+      if (item.needsStaff) last.waiting += 1;
+    } else {
+      groups.push({ band, items: [item], waiting: item.needsStaff ? 1 : 0 });
+    }
+  }
+  return groups;
+}
+
+/**
+ * First `limit` items plus up to `GROUP_PAGE_SIZE` actionable items beyond `limit`,
+ * keeping the original order so rows needing staff stay reachable without blowing up
+ * the table when an entire large batch needs action.
+ */
+export function shownRows<T extends Readonly<{ needsStaff: boolean }>>(
+  items: readonly T[],
+  limit: number,
+): T[] {
+  const result: T[] = [];
+  let extra = 0;
+  for (const [index, item] of items.entries()) {
+    if (index < limit) {
+      result.push(item);
+    } else if (item.needsStaff && extra < GROUP_PAGE_SIZE) {
+      result.push(item);
+      extra += 1;
+    }
+  }
+  return result;
+}
+
+/** Next page limit for a group using `shownRows`, ensuring "Hiện thêm" always reveals hidden rows. */
+export function nextShownLimit<T extends Readonly<{ needsStaff: boolean }>>(
+  items: readonly T[],
+  limit: number,
+): number {
+  const next = limit + GROUP_PAGE_SIZE;
+  const shown = new Set(shownRows(items, limit));
+  const firstHiddenIndex = items.findIndex((item) => !shown.has(item));
+  const firstHidden = items[firstHiddenIndex];
+  if (firstHiddenIndex === next && firstHidden && !firstHidden.needsStaff) {
+    return next + GROUP_PAGE_SIZE;
+  }
+  return next;
+}
+
 /**
  * Record groups that should open: the first group shown, the estimate group (band 0),
  * or any group whose waiting count is above 0. Groups with no entry stay closed until
@@ -580,25 +674,14 @@ export function openBands(
   groups: readonly Readonly<{ band: EstimateBand; waiting: number }>[],
 ): ReadonlyMap<EstimateBand, boolean> {
   let next: Map<EstimateBand, boolean> | null = null;
-  groups.forEach((group, index) => {
-    if (known.has(group.band)) return;
+  for (const [index, group] of groups.entries()) {
+    if (known.has(group.band)) continue;
     if (index === 0 || group.band === 0 || group.waiting > 0) {
       next ??= new Map(known);
       next.set(group.band, true);
     }
-  });
+  }
   return next ?? known;
-}
-
-/** Open one pending-table group without affecting other groups' choices. */
-export function openBand(
-  known: ReadonlyMap<EstimateBand, boolean>,
-  band: EstimateBand,
-): ReadonlyMap<EstimateBand, boolean> {
-  if (known.get(band) === true) return known;
-  const next = new Map(known);
-  next.set(band, true);
-  return next;
 }
 
 /** A CV the rescore queue may read now: one nothing has read yet, or one whose last
@@ -649,12 +732,12 @@ export function queueWorking(
 }
 
 /** Minimum wait relative to the previous board read so large boards never poll back-to-back. */
-export const POLL_DURATION_FACTOR = 4;
+const POLL_DURATION_FACTOR = 4;
 
 /** The wait before the next board read: `pollMs` while something runs (on the
  * board, in this window's intake or in the rescore queue), otherwise six times
- * that, at least 30 s and at most IDLE_POLL_MAX_MS, and always at least
- * `POLL_DURATION_FACTOR` times the previous fetch duration. */
+ * that, at least 30 s and at most IDLE_POLL_MAX_MS, and always at least 4 times
+ * the previous fetch duration, at most IDLE_POLL_MAX_MS. */
 export function nextPollMs(
   board: Pick<ScreeningBoard, "items"> | null,
   activity: Readonly<{ intakeActive: boolean; queueBusy: boolean }>,
@@ -663,7 +746,7 @@ export function nextPollMs(
 ): number {
   const floor =
     Number.isFinite(lastLoadMs) && lastLoadMs > 0
-      ? lastLoadMs * POLL_DURATION_FACTOR
+      ? Math.min(lastLoadMs * POLL_DURATION_FACTOR, IDLE_POLL_MAX_MS)
       : 0;
   const base =
     activity.intakeActive || activity.queueBusy || !board || boardBusy(board)

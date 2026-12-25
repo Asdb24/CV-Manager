@@ -42,7 +42,7 @@ export function RescoreAction({
     return (
       <Button variant="outline" asChild>
         <a href={`#screening/${encodeURIComponent(newer.rescore_run_id)}`}>
-          Mở lượt chấm lại theo phiên bản {newer.rubric_version}
+          Mở lượt xếp lại theo phiên bản {newer.rubric_version}
         </a>
       </Button>
     );

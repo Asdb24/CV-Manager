@@ -72,7 +72,7 @@ test("the badge names one kind directly and counts several", () => {
     integrityBadgeText(2, ["HIDDEN_TEXT_PAGE", "INSTRUCTION_LINE"]),
     "Nên đọc kỹ CV (2 chỗ)",
   );
-  assert.equal(integrityBadgeText(2), "Nên đọc kỹ CV (2 chỗ)");
+  assert.equal(integrityBadgeText(2, []), "Nên đọc kỹ CV (2 chỗ)");
 });
 
 test("no hint, or no summary, shows no badge: never 0", () => {

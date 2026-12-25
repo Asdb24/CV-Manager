@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Badge } from "@cv/ui/components/ui/badge";
 import { Button } from "@cv/ui/components/ui/button";
 import {
@@ -12,7 +12,10 @@ import {
 } from "@cv/ui/components/ui/table";
 import { candidateName } from "../applications/blind";
 import { stageLabels } from "../applications/commands";
-import { integrityReasons, showIntegrityBadge } from "../applications/integrity";
+import {
+  integrityReasons,
+  showIntegrityBadge,
+} from "../applications/integrity";
 import { IntegrityBadge } from "../applications/integrity-badge";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
@@ -33,17 +36,16 @@ import {
   type PartialRule,
 } from "./estimate";
 import {
-  estimateBand,
-  needsStaff,
-  openBands,
+  GROUP_PAGE_SIZE,
   progressText,
   rankChangeText,
   rankDetailText,
-  rowActions,
+  shownRows,
   type EstimateBand,
+  type PendingGroup,
   type RankChange,
 } from "./matching";
-import { GROUP_PAGE_SIZE, ShowMoreRows } from "./show-more";
+import { ShowMoreRows, useMoreFocus } from "./show-more";
 
 const points = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
@@ -52,11 +54,7 @@ const points = new Intl.NumberFormat("vi-VN", {
 
 export const ESTIMATE_LABEL = "AI ước tính · chưa xác nhận";
 
-function IntegrityReasonsLine({
-  summary,
-}: {
-  summary: BoardRow["integrity"];
-}) {
+function IntegrityReasonsLine({ summary }: { summary: BoardRow["integrity"] }) {
   if (!showIntegrityBadge(summary) || summary.codes.length <= 1) return null;
   return (
     <small className="mt-0.5 block text-xs text-muted-foreground">
@@ -86,25 +84,14 @@ export function ConfirmedTable({
   onMore,
 }: {
   rows: BoardRow[];
-  limit?: number | undefined;
-  onMore?: (() => void) | undefined;
+  limit: number;
+  onMore: () => void;
 }) {
   const blindOn = useBlindScoring();
-  const [localLimit, setLocalLimit] = useState(GROUP_PAGE_SIZE);
-  const shownLimit = limit ?? localLimit;
   const containerRef = useRef<HTMLDivElement>(null);
-  const moreFocus = useRef<string | null>(null);
-  const visible = rows.slice(0, shownLimit);
+  const focusMore = useMoreFocus(containerRef, limit);
+  const visible = rows.slice(0, limit);
   const remaining = rows.length - visible.length;
-
-  useEffect(() => {
-    const targetId = moreFocus.current;
-    if (!targetId) return;
-    moreFocus.current = null;
-    containerRef.current
-      ?.querySelector<HTMLElement>(`[data-board-open="${targetId}"]`)
-      ?.focus();
-  }, [shownLimit]);
 
   return (
     <div ref={containerRef} className="grid min-w-0 gap-2">
@@ -192,10 +179,11 @@ export function ConfirmedTable({
       <ShowMoreRows
         remaining={remaining}
         onMore={() => {
-          const firstNew = rows[shownLimit];
-          if (firstNew) moreFocus.current = firstNew.application_id;
-          if (onMore) onMore();
-          else setLocalLimit((current) => current + GROUP_PAGE_SIZE);
+          const firstNew = rows[limit];
+          focusMore(
+            firstNew ? `[data-board-open="${firstNew.application_id}"]` : null,
+          );
+          onMore();
         }}
       />
     </div>
@@ -306,18 +294,6 @@ export function EstimateCell({ row }: { row: BoardRow }) {
   return <span className="text-xs text-muted-foreground">Chưa có</span>;
 }
 
-/** Pending rows split into their groups, in the order they come. */
-export function bands(rows: readonly BoardRow[]): [EstimateBand, BoardRow[]][] {
-  const groups: [EstimateBand, BoardRow[]][] = [];
-  for (const row of rows) {
-    const band = estimateBand(row);
-    const last = groups.at(-1);
-    if (last?.[0] === band) last[1].push(row);
-    else groups.push([band, [row]]);
-  }
-  return groups;
-}
-
 /** Notes on a row pinned to another rubric than the run's; the table says once what
  * that means. */
 function RubricNotes({ row }: { row: BoardRow }) {
@@ -341,16 +317,12 @@ function RubricNotes({ row }: { row: BoardRow }) {
 }
 
 export function PendingTable({
-  rows,
+  groups,
   runVersion,
   partialRule,
   working,
   onRerun,
   onRead,
-  canWrite,
-  autoQueue,
-  intakeActive,
-  failures,
   changes,
   sourceTitle,
   now,
@@ -359,107 +331,29 @@ export function PendingTable({
   bandLimits,
   onMoreBand,
 }: {
-  rows: BoardRow[];
+  groups: readonly PendingGroup[];
   runVersion: number;
   partialRule: PartialRule;
   /** The application whose CV or AI run is being asked for. */
   working: string | null;
   onRerun: (row: BoardRow) => void;
   onRead: (row: BoardRow) => void;
-  canWrite: boolean;
-  /** The rescore queue reads the CVs and asks the AI, except for the rows it set aside. */
-  autoQueue: boolean;
-  /** CVs being added to this run are read and sent to the AI one after another. */
-  intakeActive: boolean;
-  failures: ReadonlyMap<string, string>;
   changes: Map<string, RankChange> | null;
   /** When the board was last read: a running step's elapsed time counts to it. */
   now: number;
   sourceTitle: string | null;
-  openGroups?: ReadonlyMap<EstimateBand, boolean> | undefined;
-  onToggleGroup?: ((band: EstimateBand) => void) | undefined;
-  bandLimits?: Partial<Record<EstimateBand, number>> | undefined;
-  onMoreBand?: ((band: EstimateBand) => void) | undefined;
+  openGroups: ReadonlyMap<EstimateBand, boolean>;
+  onToggleGroup: (band: EstimateBand) => void;
+  bandLimits: Partial<Record<EstimateBand, number>>;
+  onMoreBand: (band: EstimateBand) => void;
 }) {
   const blindOn = useBlindScoring();
   const idPrefix = useId();
   const rulePanelId = `${idPrefix}-ranking-rule`;
   const [ruleOpen, setRuleOpen] = useState(false);
-  const [localLimits, setLocalLimits] = useState<
-    Partial<Record<EstimateBand, number>>
-  >({});
   const containerRef = useRef<HTMLDivElement>(null);
-  const moreFocus = useRef<string | null>(null);
-
-  const grouped = bands(rows).map(([band, group]) => {
-    const items = group.map((row) => {
-      const failure = failures.get(row.application_id) ?? null;
-      const actions = rowActions(row, {
-        canWrite,
-        autoQueue,
-        intakeActive,
-        failure,
-      });
-      return { row, failure, actions };
-    });
-    const waiting = items.filter((item) =>
-      needsStaff(item.row, item.actions),
-    ).length;
-    return { band, items, waiting };
-  });
-
-  const [localOpen, setLocalOpen] = useState<
-    ReadonlyMap<EstimateBand, boolean>
-  >(() =>
-    openBands(
-      new Map(),
-      grouped.map(({ band, waiting }) => ({ band, waiting })),
-    ),
-  );
-
-  const effectiveOpen =
-    openGroups ??
-    openBands(
-      localOpen,
-      grouped.map(({ band, waiting }) => ({ band, waiting })),
-    );
-  if (!openGroups && effectiveOpen !== localOpen) setLocalOpen(effectiveOpen);
-  const activeLimits = bandLimits ?? localLimits;
-  const limitKey = `${String(activeLimits[0] ?? GROUP_PAGE_SIZE)}:${String(activeLimits[1] ?? GROUP_PAGE_SIZE)}:${String(activeLimits[2] ?? GROUP_PAGE_SIZE)}`;
-
-  useEffect(() => {
-    const targetId = moreFocus.current;
-    if (!targetId) return;
-    moreFocus.current = null;
-    containerRef.current
-      ?.querySelector<HTMLElement>(`[data-board-open="${targetId}"]`)
-      ?.focus();
-  }, [limitKey]);
-
-  function toggleGroup(band: EstimateBand) {
-    if (onToggleGroup) {
-      onToggleGroup(band);
-    } else {
-      setLocalOpen((current) => {
-        const next = new Map(current);
-        next.set(band, !(current.get(band) === true));
-        return next;
-      });
-    }
-  }
-
-  function moreGroup(band: EstimateBand, firstNewId: string | null) {
-    if (firstNewId) moreFocus.current = firstNewId;
-    if (onMoreBand) {
-      onMoreBand(band);
-    } else {
-      setLocalLimits((current) => ({
-        ...current,
-        [band]: (current[band] ?? GROUP_PAGE_SIZE) + GROUP_PAGE_SIZE,
-      }));
-    }
-  }
-
+  const limitKey = `${String(bandLimits[0] ?? GROUP_PAGE_SIZE)}:${String(bandLimits[1] ?? GROUP_PAGE_SIZE)}:${String(bandLimits[2] ?? GROUP_PAGE_SIZE)}`;
+  const focusMore = useMoreFocus(containerRef, limitKey);
   const colSpan = changes ? 5 : 4;
 
   return (
@@ -492,10 +386,10 @@ export function PendingTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        {grouped.map(({ band, items, waiting }) => {
-          const isOpen = effectiveOpen.get(band) === true;
-          const limit = activeLimits[band] ?? GROUP_PAGE_SIZE;
-          const visible = items.slice(0, limit);
+        {groups.map(({ band, items, waiting }) => {
+          const isOpen = openGroups.get(band) === true;
+          const limit = bandLimits[band] ?? GROUP_PAGE_SIZE;
+          const visible = shownRows(items, limit);
           const remaining = items.length - visible.length;
           const bodyId = `${idPrefix}-band-${String(band)}`;
           return (
@@ -512,7 +406,7 @@ export function PendingTable({
                   <FoldButton
                     open={isOpen}
                     onToggle={() => {
-                      toggleGroup(band);
+                      onToggleGroup(band);
                     }}
                     controls={bodyId}
                     className="w-full px-3 py-2 text-xs"
@@ -623,10 +517,16 @@ export function PendingTable({
                     <ShowMoreRows
                       remaining={remaining}
                       onMore={() => {
-                        moreGroup(
-                          band,
-                          items[limit]?.row.application_id ?? null,
+                        const shown = new Set(visible);
+                        const firstHidden = items.find(
+                          (item) => !shown.has(item),
                         );
+                        focusMore(
+                          firstHidden
+                            ? `[data-board-open="${firstHidden.row.application_id}"]`
+                            : null,
+                        );
+                        onMoreBand(band);
                       }}
                     />
                   </TableCell>
@@ -658,7 +558,9 @@ export function PendingTable({
             {partialRuleText(partialRule)}; hồ sơ còn lại xếp sau theo phần đã
             rõ, và thiếu thông tin không có nghĩa là hồ sơ yếu. Nhân viên mở
             từng hồ sơ để chấm và xác nhận.
-            {rows.some((row) => !row.rubric_matches_run) &&
+            {groups.some((group) =>
+              group.items.some(({ row }) => !row.rubric_matches_run),
+            ) &&
               ` Hồ sơ gắn bộ tiêu chí phiên bản khác vẫn được chấm theo phiên bản đó: ước tính theo phiên bản ${String(runVersion)} ở đây chỉ để so thứ tự; muốn có đề xuất AI để chấm, mở chấm điểm rồi chạy AI ở đó.`}
             {changes &&
               ` Cột thứ tự so với lượt “${sourceTitle ?? "trước"}” chỉ xét các hồ sơ có ước tính AI (đủ hoặc chưa đủ tiêu chí) ở cả hai lượt.`}

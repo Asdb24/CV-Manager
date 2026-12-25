@@ -15,10 +15,12 @@ export function FileDrop({
   reading,
   disabled,
   onFiles,
+  onStopReading,
 }: {
   reading: ReadingState | null;
   disabled: boolean;
   onFiles: (files: readonly File[]) => void;
+  onStopReading: () => void;
 }) {
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -93,10 +95,20 @@ export function FileDrop({
 
       {reading && (
         <div className="grid gap-1.5">
-          <p className="m-0 text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
-            Đang đọc {String(Math.min(reading.done + 1, reading.total))}/
-            {String(reading.total)} · {reading.name}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="m-0 text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+              Đang đọc {String(Math.min(reading.done + 1, reading.total))}/
+              {String(reading.total)} · {reading.name}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onStopReading}
+            >
+              Dừng đọc
+            </Button>
+          </div>
           <Progress
             value={reading.done}
             max={reading.total}

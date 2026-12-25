@@ -54,7 +54,8 @@ function draftRowIdOf(target: EventTarget | null): string | null {
 type FocusRequest =
   | { kind: "remove"; id: string | null }
   | { kind: "control"; rowId: string; control: RowControl }
-  | { kind: "consent"; field: NonNullable<CandidateFailure["field"]> | null };
+  | { kind: "consent"; field: NonNullable<CandidateFailure["field"]> | null }
+  | { kind: "choose" };
 
 /**
  * Drop many CVs into one position: each is read in memory to prefill a row,
@@ -113,6 +114,7 @@ export function IntakeDialog({
   const removedIds = useRef(new Set<string>());
   const nextFocus = useRef<FocusRequest | null>(null);
   const readingRef = useRef(false);
+  const readAbort = useRef<AbortController | null>(null);
   const wasChecking = useRef(false);
   // Defer regrouping while a pointer is down so buttons never shift before click.
   const unfreezeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,7 +157,9 @@ export function IntakeDialog({
           ? `[data-draft-row="${request.id}"] [data-row-control="remove"]`
           : request.kind === "consent" && request.field !== null
             ? `[data-batch-consent] [data-field="${request.field}"]`
-            : null;
+            : request.kind === "choose"
+              ? "[data-choose-files]"
+              : null;
     const fallback =
       request.kind === "remove"
         ? (scope.querySelector<HTMLElement>("[data-ready-toggle]") ??
@@ -241,7 +245,10 @@ export function IntakeDialog({
       return;
     }
     readingRef.current = true;
-    const signal = alive.current.signal;
+    const readController = new AbortController();
+    readAbort.current = readController;
+    const aliveSignal = alive.current.signal;
+    const signal = AbortSignal.any([aliveSignal, readController.signal]);
     const added: DraftRow[] = [];
     try {
       setBlockingRowId(null);
@@ -268,21 +275,32 @@ export function IntakeDialog({
         return;
       }
       const limit = maxBytes.current;
-      for (let index = 0; index < pdfs.length; index += 1) {
-        const file = pdfs[index];
-        if (!file) continue;
+      for (const [index, file] of pdfs.entries()) {
+        if (signal.aborted) break;
         setReading({ done: index, total: pdfs.length, name: file.name });
         const row = await previewDraftRow(session, file, limit, signal);
-        if (!row) return;
+        if (!row) break;
         added.push(row);
       }
-      drafts.update((list) => [...list, ...added]);
+      if (aliveSignal.aborted) return;
+      if (added.length > 0) drafts.update((list) => [...list, ...added]);
       if (skippedNote) setMessage(skippedNote);
     } finally {
+      if (readAbort.current === readController) readAbort.current = null;
       readingRef.current = false;
+      if (readController.signal.aborted && !aliveSignal.aborted) {
+        nextFocus.current = { kind: "choose" };
+        setFocusSeq((seq) => seq + 1);
+      }
       setReading(null);
     }
     if (added.length > 0) await recheckRows(added.map((row) => row.id));
+  }
+
+  function updateRow(id: string, change: (item: DraftRow) => DraftRow) {
+    drafts.update((list) =>
+      list.map((item) => (item.id === id ? change(item) : item)),
+    );
   }
 
   function handleRemove(id: string) {
@@ -493,6 +511,9 @@ export function IntakeDialog({
               onFiles={(files) => {
                 if (!starting) void readFiles(files);
               }}
+              onStopReading={() => {
+                readAbort.current?.abort();
+              }}
             />
             <div className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={titleInputId}>
@@ -592,18 +613,10 @@ export function IntakeDialog({
               disabled={starting}
               reveal={reveal}
               onPerson={(id, person) => {
-                drafts.update((list) =>
-                  list.map((item) =>
-                    item.id === id ? withPerson(item, person) : item,
-                  ),
-                );
+                updateRow(id, (item) => withPerson(item, person));
               }}
               onChoice={(id, choice) => {
-                drafts.update((list) =>
-                  list.map((item) =>
-                    item.id === id ? { ...item, choice } : item,
-                  ),
-                );
+                updateRow(id, (item) => ({ ...item, choice }));
               }}
               onRecheck={(id) => {
                 void recheckRows([id]);

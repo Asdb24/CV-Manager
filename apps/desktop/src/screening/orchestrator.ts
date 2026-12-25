@@ -72,18 +72,21 @@ export type IntakeRow = Readonly<{
 
 export type IntakeState = "waiting" | "running" | "failed" | "done";
 
+/** Refusals that retrying the same row cannot fix; staff must act outside the queue. */
+const FINAL_CODES = new Set([
+  "PDF_EXTRACTION_UNREADABLE",
+  "SCREENING_CV_REPLACED",
+  "SCREENING_CANDIDATE_CORRECTED",
+  "SCREENING_PDF_LIST_TOO_LONG",
+]);
+
 /** Failed rows that can pass on a second try without editing the person or replacing the CV. */
 export function retryable(row: IntakeRow): boolean {
   if (rowState(row) !== "failed" || row.failure === null) return false;
-  const { code, refused } = row.failure;
-  if (refusesFile(code)) return false;
+  const { code } = row.failure;
+  if (refusesFile(code) || FINAL_CODES.has(code)) return false;
   return (
-    !refused ||
-    code === "INTAKE_STOPPED" ||
-    code === "AUTH_DENIED" ||
-    PASSING_CODES.has(code) ||
-    code === "PDF_EXTRACTION_FAILED" ||
-    code === "AI_UNAVAILABLE"
+    !personEditable(row) || code === "AUTH_DENIED" || PASSING_CODES.has(code)
   );
 }
 

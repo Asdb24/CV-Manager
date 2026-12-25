@@ -516,6 +516,15 @@ test.describe.serial("Batch screening", () => {
     await expect(pending.locator("caption")).toContainText(
       "Thứ tự do AI gợi ý, chưa phải điểm. Mở từng hồ sơ để chấm.",
     );
+    const captionBox = await pending.locator("caption").boundingBox();
+    const headerBox = await pending.locator("thead").boundingBox();
+    expect(captionBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
+    if (captionBox && headerBox) {
+      expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(
+        headerBox.y + 1,
+      );
+    }
     await page.getByRole("button", { name: "Cách xếp thứ tự" }).click();
     await expect(
       page.getByText(/“Chưa rõ” không được tính là 0/u),
@@ -604,7 +613,9 @@ test.describe.serial("Batch screening", () => {
     const boardReadsBefore = calls.filter((call) =>
       call.path.endsWith("/board"),
     ).length;
-    await page.getByRole("button", { name: "Đã chấm (3)", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Đã chấm (3)", exact: true })
+      .click();
     await expect(confirmed).toHaveCount(0);
     await expect(page.getByText("Điểm do nhân viên chấm")).toBeVisible();
 

@@ -18,12 +18,7 @@ import {
   useBlindScoring,
 } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
-import {
-  bands,
-  ConfirmedTable,
-  ESTIMATE_LABEL,
-  PendingTable,
-} from "./board-tables";
+import { ConfirmedTable, PendingTable } from "./board-tables";
 import {
   getBoard,
   readCv,
@@ -35,25 +30,21 @@ import {
   aiBatchProgress,
   aiBatchProgressText,
   confirmedRows,
-  needsStaff,
+  GROUP_PAGE_SIZE,
   nextPollMs,
+  nextShownLimit,
   openBands,
+  pendingGroups,
   pendingRows,
   queueWorking,
   rankChanges,
-  rowActions,
   type EstimateBand,
 } from "./matching";
 import { IntakeError } from "./orchestrator";
 import { IntakeProgress } from "./progress";
 import { aiQueueNote, rescoreQueueNote, type AiQueueOrder } from "./queue-note";
 import { RescoreAction, useRunAiQueue } from "./rescore";
-import { GROUP_PAGE_SIZE } from "./show-more";
 import { intakeFor } from "./store";
-
-const EMPTY_BANDS: ReadonlyMap<EstimateBand, boolean> = new Map();
-
-export { ESTIMATE_LABEL };
 
 /** Remaining AI time from the median of recent jobs; null without history. */
 export function aiRemainingMs(
@@ -137,7 +128,6 @@ export function ScreeningBoardPage({
   const [now, setNow] = useState(() => Date.now());
   const [canWrite, setCanWrite] = useState<boolean | null>(null);
   const [source, setSource] = useState<ScreeningBoard | null>(null);
-  const [forRun, setForRun] = useState(runId);
   const [confirmedOpen, setConfirmedOpen] = useState(true);
   const [confirmedLimit, setConfirmedLimit] = useState(GROUP_PAGE_SIZE);
   const [bandOpen, setBandOpen] = useState<ReadonlyMap<EstimateBand, boolean>>(
@@ -146,14 +136,6 @@ export function ScreeningBoardPage({
   const [bandLimits, setBandLimits] = useState<
     Partial<Record<EstimateBand, number>>
   >({});
-  const resetForRun = forRun !== runId;
-  if (resetForRun) {
-    setForRun(runId);
-    setConfirmedOpen(true);
-    setConfirmedLimit(GROUP_PAGE_SIZE);
-    setBandOpen(new Map());
-    setBandLimits({});
-  }
   const queue = intakeFor(session, runId);
   const intake = useSyncExternalStore(
     queue?.subscribe ?? noSubscribe,
@@ -341,27 +323,16 @@ export function ScreeningBoardPage({
 
   const confirmed = board ? confirmedRows(board.items) : [];
   const pending = board ? pendingRows(board.items) : [];
-  const pendingSummaries = bands(pending).map(([band, group]) => ({
-    band,
-    waiting: group.filter((row) =>
-      needsStaff(
-        row,
-        rowActions(row, {
-          canWrite: writer,
-          autoQueue,
-          intakeActive,
-          failure: aiQueue.failures.get(row.application_id) ?? null,
-        }),
-      ),
-    ).length,
-  }));
-  const effectiveBandOpen = resetForRun
-    ? EMPTY_BANDS
-    : board?.run.id === runId
-      ? openBands(bandOpen, pendingSummaries)
-      : bandOpen;
-  if (!resetForRun && effectiveBandOpen !== bandOpen)
-    setBandOpen(effectiveBandOpen);
+  const groups = board
+    ? pendingGroups(pending, {
+        canWrite: writer,
+        autoQueue,
+        intakeActive,
+        failures: aiQueue.failures,
+      })
+    : [];
+  const effectiveBandOpen = board ? openBands(bandOpen, groups) : bandOpen;
+  if (effectiveBandOpen !== bandOpen) setBandOpen(effectiveBandOpen);
 
   function toggleBand(band: EstimateBand) {
     setBandOpen((current) => {
@@ -372,9 +343,10 @@ export function ScreeningBoardPage({
   }
 
   function moreBand(band: EstimateBand) {
+    const items = groups.find((group) => group.band === band)?.items ?? [];
     setBandLimits((current) => ({
       ...current,
-      [band]: (current[band] ?? GROUP_PAGE_SIZE) + GROUP_PAGE_SIZE,
+      [band]: nextShownLimit(items, current[band] ?? GROUP_PAGE_SIZE),
     }));
   }
 
@@ -509,7 +481,7 @@ export function ScreeningBoardPage({
         <UiStateNotice
           kind="conflict"
           className="my-0"
-          title={`Tạm dừng gửi hồ sơ cho AI của lượt chấm lại: ${aiQueue.paused}`}
+          title={`Tạm dừng gửi hồ sơ cho AI của lượt này: ${aiQueue.paused}`}
         >
           <div className="mt-2.5">
             <Button type="button" variant="outline" onClick={aiQueue.resume}>
@@ -609,16 +581,12 @@ export function ScreeningBoardPage({
               </p>
             ) : (
               <PendingTable
-                rows={pending}
+                groups={groups}
                 runVersion={board.run.rubric_version}
                 partialRule={board.partial_rule}
                 working={working}
                 onRerun={rerun}
                 onRead={read}
-                canWrite={writer}
-                autoQueue={autoQueue}
-                intakeActive={intakeActive}
-                failures={aiQueue.failures}
                 changes={changes}
                 now={now}
                 sourceTitle={board.run.source?.title ?? null}

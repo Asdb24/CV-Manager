@@ -45,7 +45,7 @@ export function integrityReasons(codes: readonly IntegrityCode[]): string {
 /** "Nên đọc kỹ: {lý do}" for one kind, "Nên đọc kỹ CV ({n} chỗ)" for several. */
 export function integrityBadgeText(
   count: number,
-  codes: readonly IntegrityCode[] = [],
+  codes: readonly IntegrityCode[],
 ): string {
   const single = codes.length === 1 ? codes[0] : undefined;
   if (single !== undefined) return `Nên đọc kỹ: ${integrityLabel(single)}`;

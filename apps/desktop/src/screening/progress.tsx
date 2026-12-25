@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
 import { Button } from "@cv/ui/components/ui/button";
 import { Input } from "@cv/ui/components/ui/input";
@@ -16,6 +16,7 @@ import { blindAlias } from "../applications/blind";
 import { useBlindScoring } from "../applications/review/blind-pane";
 import { FoldButton } from "../fold-button";
 import { midSentence } from "../format";
+import { GROUP_PAGE_SIZE } from "./matching";
 import {
   intakeSteps,
   parked,
@@ -27,7 +28,7 @@ import {
   type IntakeStep,
   type QueueSnapshot,
 } from "./orchestrator";
-import { GROUP_PAGE_SIZE, ShowMoreRows } from "./show-more";
+import { ShowMoreRows, useMoreFocus } from "./show-more";
 import { intakeFor, retryIntake } from "./store";
 
 export const stepLabels: Record<IntakeStep, string> = {
@@ -61,13 +62,16 @@ function statusText(row: IntakeRow): string {
 /** A person can still be corrected while the candidate does not exist yet. */
 function PersonFix({
   row,
+  person,
+  onChange,
   onRetry,
 }: {
   row: IntakeRow;
-  onRetry: (person: IntakePerson) => void;
+  person: IntakePerson;
+  onChange: (person: IntakePerson) => void;
+  onRetry: () => void;
 }) {
   const idPrefix = useId();
-  const [person, setPerson] = useState(row.person);
   // A visible label over each field: the values are filled in, so a placeholder never shows.
   // The name adds the file, as the table has a row per CV.
   const field = (key: keyof IntakePerson, label: string) => {
@@ -82,7 +86,7 @@ function PersonFix({
           aria-label={`${label} trong ${row.file.name}`}
           value={person[key]}
           onChange={(event) => {
-            setPerson({ ...person, [key]: event.target.value });
+            onChange({ ...person, [key]: event.target.value });
           }}
         />
       </div>
@@ -94,14 +98,7 @@ function PersonFix({
       {field("email", "Email")}
       {field("phone", "Số điện thoại")}
       <div className="col-span-full">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            onRetry(person);
-          }}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           Sửa và thử lại
         </Button>
       </div>
@@ -126,12 +123,12 @@ export function IntakeProgress({
   const tableId = useId();
   const [showAll, setShowAll] = useState(false);
   const [limit, setLimit] = useState(GROUP_PAGE_SIZE);
-  const [forRun, setForRun] = useState(runId);
-  if (forRun !== runId) {
-    setForRun(runId);
-    setShowAll(false);
-    setLimit(GROUP_PAGE_SIZE);
-  }
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, IntakePerson>>(
+    () => new Map(),
+  );
+  const containerRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusMore = useMoreFocus(containerRef, limit);
   const rows = snapshot.rows;
   const finished = rows.filter((row) => row.step === "done").length;
   const failed = rows.filter((row) => rowState(row) === "failed").length;
@@ -154,14 +151,38 @@ export function IntakeProgress({
   const visible = shown.slice(0, limit);
   const remaining = shown.length - visible.length;
   const showFold = showAll || attention.length < rows.length;
-  const showRetry = !snapshot.active && retryCount > 0;
+  const showRetry = retryCount > 0;
+
+  function updateDraft(id: string, person: IntakePerson) {
+    setDrafts((current) => {
+      const next = new Map(current);
+      next.set(id, person);
+      return next;
+    });
+  }
+
+  function clearDrafts(ids: readonly string[]) {
+    if (ids.length === 0) return;
+    setDrafts((current) => {
+      if (!ids.some((id) => current.has(id))) return current;
+      const next = new Map(current);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  }
 
   return (
     <section
+      ref={containerRef}
       className="grid min-w-0 gap-3 rounded-[var(--radius-card,0.75rem)] border border-border bg-card p-4"
       aria-labelledby="intake"
     >
-      <h2 id="intake" className="m-0 text-base font-semibold text-foreground">
+      <h2
+        id="intake"
+        ref={headingRef}
+        tabIndex={-1}
+        className="m-0 text-base font-semibold text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         Đang nạp CV ({finished}/{rows.length})
       </h2>
       <p className="m-0 text-sm text-muted-foreground">
@@ -181,7 +202,18 @@ export function IntakeProgress({
               type="button"
               variant="outline"
               onClick={() => {
+                const queue = intakeFor(session, runId);
+                const used: string[] = [];
+                for (const row of rows) {
+                  if (!retryable(row)) continue;
+                  const draft = drafts.get(row.id);
+                  if (!draft) continue;
+                  queue?.edit(row.id, draft);
+                  used.push(row.id);
+                }
                 retryIntake(session, runId, null);
+                clearDrafts(used);
+                headingRef.current?.focus();
               }}
             >
               Thử lại {String(retryCount)} CV chưa xong
@@ -231,6 +263,7 @@ export function IntakeProgress({
               <TableBody>
                 {visible.map(({ row, index }) => {
                   const state = rowState(row);
+                  const draft = drafts.get(row.id) ?? row.person;
                   const fileLabel = blindOn
                     ? `Tệp CV #${String(index + 1)} (đã ẩn tên tệp)`
                     : row.file.name;
@@ -241,7 +274,11 @@ export function IntakeProgress({
                     : row.person.display_name;
                   return (
                     <TableRow key={row.id}>
-                      <TableCell className="px-3 py-2 font-medium text-foreground">
+                      <TableCell
+                        tabIndex={-1}
+                        data-intake-row={row.id}
+                        className="px-3 py-2 font-medium text-foreground focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
                         {fileLabel}
                       </TableCell>
                       <TableCell className="px-3 py-2">
@@ -282,12 +319,17 @@ export function IntakeProgress({
                             ) : (
                               <PersonFix
                                 row={row}
-                                onRetry={(person) => {
+                                person={draft}
+                                onChange={(nextPerson) => {
+                                  updateDraft(row.id, nextPerson);
+                                }}
+                                onRetry={() => {
                                   intakeFor(session, runId)?.edit(
                                     row.id,
-                                    person,
+                                    draft,
                                   );
                                   retryIntake(session, runId, row.id);
+                                  clearDrafts([row.id]);
                                 }}
                               />
                             ))}
@@ -301,6 +343,10 @@ export function IntakeProgress({
             <ShowMoreRows
               remaining={remaining}
               onMore={() => {
+                const firstNew = shown[limit];
+                focusMore(
+                  firstNew ? `[data-intake-row="${firstNew.row.id}"]` : null,
+                );
                 setLimit((current) => current + GROUP_PAGE_SIZE);
               }}
             />

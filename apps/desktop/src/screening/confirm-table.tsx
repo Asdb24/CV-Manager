@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import {
   Table,
@@ -12,13 +12,14 @@ import { FoldButton } from "../fold-button";
 import { ConfirmRow } from "./confirm-row";
 import {
   batchConflicts,
+  GROUP_PAGE_SIZE,
   reusableRows,
   rowChecking,
   rowProblem,
   type DraftRow,
 } from "./matching";
 import type { IntakePerson } from "./orchestrator";
-import { GROUP_PAGE_SIZE, ShowMoreRows } from "./show-more";
+import { ShowMoreRows, useMoreFocus } from "./show-more";
 
 function GroupTableHead() {
   return (
@@ -72,7 +73,10 @@ export function ConfirmTable({
   const [readyLimit, setReadyLimit] = useState(GROUP_PAGE_SIZE);
   const [handledReveal, setHandledReveal] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const moreFocus = useRef<{ group: "fix" | "ready"; id: string } | null>(null);
+  const focusMore = useMoreFocus(
+    containerRef,
+    `${String(fixLimit)}:${String(readyLimit)}`,
+  );
 
   const { conflicts, reusable, rowsById, fixRows, readyRows, readyChecking } =
     useMemo(() => {
@@ -115,25 +119,6 @@ export function ConfirmTable({
       );
     }
   }
-
-  useEffect(() => {
-    const target = moreFocus.current;
-    if (!target) return;
-    moreFocus.current = null;
-    const row = rowsById.get(target.id);
-    if (!row) return;
-    const control =
-      target.group === "ready"
-        ? "edit"
-        : row.blocked === null
-          ? "display_name"
-          : "remove";
-    containerRef.current
-      ?.querySelector<HTMLElement>(
-        `[data-draft-row="${target.id}"] [data-row-control="${control}"]`,
-      )
-      ?.focus();
-  }, [fixLimit, readyLimit, rowsById]);
 
   const visibleFixRows = fixRows.slice(0, fixLimit);
   const fixRemaining = fixRows.length - visibleFixRows.length;
@@ -211,8 +196,11 @@ export function ConfirmTable({
             unit="CV"
             onMore={() => {
               const firstNew = fixRows[fixLimit];
-              if (firstNew)
-                moreFocus.current = { group: "fix", id: firstNew.id };
+              focusMore(
+                firstNew
+                  ? `[data-draft-row="${firstNew.id}"] [data-row-control="${firstNew.blocked === null ? "display_name" : "remove"}"]`
+                  : null,
+              );
               setFixLimit((limit) => limit + GROUP_PAGE_SIZE);
             }}
           />
@@ -281,8 +269,11 @@ export function ConfirmTable({
                   unit="CV"
                   onMore={() => {
                     const firstNew = readyRows[readyLimit];
-                    if (firstNew)
-                      moreFocus.current = { group: "ready", id: firstNew.id };
+                    focusMore(
+                      firstNew
+                        ? `[data-draft-row="${firstNew.id}"] [data-row-control="edit"]`
+                        : null,
+                    );
                     setReadyLimit((limit) => limit + GROUP_PAGE_SIZE);
                   }}
                 />

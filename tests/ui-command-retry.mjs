@@ -267,7 +267,7 @@ test("a dialog stays open while its command is being sent, and an empty batch is
         const trigger = rescoreView.find(
           (n) =>
             n.type === "button" &&
-            n.text().includes("Chấm lại theo bộ tiêu chí mới"),
+            n.text().includes("Xem thứ tự theo tiêu chí mới"),
         );
         assert.ok(trigger);
         trigger.props.onClick();
@@ -1534,10 +1534,10 @@ test("staff have a CV that nothing has read yet read from an ordinary board, the
           "the AI has no text to read",
         );
         findBtn("Đọc lại CV").props.onClick();
-        await view.waitFor(() => findBtn("Chạy AI theo bộ tiêu chí này"));
+        await view.waitFor(() => findBtn("Chạy AI"));
         assert.equal(extractCalls, 1);
         assert.equal(findBtn("Đọc lại CV"), null);
-        findBtn("Chạy AI theo bộ tiêu chí này").props.onClick();
+        findBtn("Chạy AI").props.onClick();
         await view.waitFor(() => asked === 1);
       } finally {
         view.unmount();
