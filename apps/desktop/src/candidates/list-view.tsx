@@ -49,7 +49,6 @@ export function CandidateListView({
   loading,
   page,
   selectedId,
-  syntheticAttestation,
   onSelect,
   onDelete,
   eraseDisabled = false,
@@ -63,7 +62,6 @@ export function CandidateListView({
   loading: boolean;
   page: CandidatePage | null;
   selectedId: string | null;
-  syntheticAttestation: boolean;
   onSelect: (id: string | null) => void;
   onDelete?: ((target: DeleteTarget) => void) | undefined;
   eraseDisabled?: boolean | undefined;
@@ -298,11 +296,15 @@ export function CandidateListView({
             {!page.items.length && (
               <UiStateNotice
                 kind="empty"
-                title="Không có hồ sơ trong kết quả hiện tại"
+                title={
+                  query.text === ""
+                    ? "Chưa có ứng viên nào"
+                    : "Không tìm thấy ứng viên nào"
+                }
               >
-                {syntheticAttestation
-                  ? "Đổi từ khóa hoặc thêm hồ sơ tổng hợp với nguồn và đồng ý hợp lệ."
-                  : "Đổi từ khóa hoặc thêm hồ sơ với nguồn và đồng ý hợp lệ."}
+                {query.text === ""
+                  ? "Mở một vị trí tuyển dụng rồi bấm Nạp CV để thêm ứng viên."
+                  : "Thử từ khóa khác."}
               </UiStateNotice>
             )}
             <ListPager
