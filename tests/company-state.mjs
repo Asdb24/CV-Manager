@@ -440,10 +440,10 @@ async function withArchiveWorkspace(initialCompany, options, run) {
       blocked: false,
     });
     latestWorkspace = ws;
-    if (!ws.editor || !ws.page || !ws.canWrite) return null;
+    if (!ws.editor || !ws.constraints || !ws.canWrite) return null;
     return h(CompanyEditorDialogs, {
       editor: ws.editor,
-      page: ws.page,
+      constraints: ws.constraints,
       owners: ws.owners,
       ownerAfter: ws.ownerAfter,
       draft: ws.draft,
@@ -476,7 +476,7 @@ async function withArchiveWorkspace(initialCompany, options, run) {
     await view.waitFor(
       () =>
         latestWorkspace?.canWrite === true &&
-        latestWorkspace.page !== null &&
+        latestWorkspace.constraints !== null &&
         !latestWorkspace.loading &&
         latestWorkspace.company?.id === currentCompany.id,
     );
@@ -904,7 +904,7 @@ async function withDeleteWorkspace(initialCompany, options, run) {
     await view.waitFor(
       () =>
         latestWorkspace?.canRead === true &&
-        latestWorkspace.page !== null &&
+        latestWorkspace.constraints !== null &&
         !latestWorkspace.loading &&
         latestWorkspace.company?.id === currentCompany.id,
     );
@@ -1927,6 +1927,701 @@ for (const action of ["archive", "rename"]) {
     view.unmount();
     clearScreenMemory();
     pruneSession.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
+// (d11) 2/hanhtrinh-9: remembered invalid company search (422) never breaks Positions or Company detail, and detail does not drop list selections.
+{
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const compAlpha = makeCompanyRecord({
+    id: "comp-alpha",
+    name: "Alpha Tech",
+  });
+  const compBeta = makeCompanyRecord({
+    id: "comp-beta",
+    name: "Beta Corp",
+  });
+  const companies = [compAlpha, compBeta];
+  const listCalls = [];
+  const detailCalls = [];
+  let ownerCalls = 0;
+  let activeIdentity = null;
+
+  const apiServer = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions: [
+            "company.read",
+            "company.write",
+            "staff.manage",
+            "position.read",
+            "position.write",
+          ],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      ownerCalls += 1;
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      const q = url.searchParams.get("q") ?? "";
+      const limit = url.searchParams.get("limit");
+      const archived = url.searchParams.get("include_archived");
+      listCalls.push({ q, limit, archived });
+      if (q.includes("\u200B")) {
+        response.statusCode = 422;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_QUERY_INVALID",
+            message: "Từ khóa tìm kiếm chứa ký tự không hợp lệ.",
+            field: "q",
+            action: null,
+          }),
+        );
+        return;
+      }
+      const lower = q.toLowerCase();
+      const matched = companies.filter(
+        (item) => lower === "" || item.name.toLowerCase().includes(lower),
+      );
+      const items = limit ? matched.slice(0, Number(limit)) : matched;
+      response.end(
+        JSON.stringify({
+          items,
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (request.method === "GET") {
+      const detailMatch = /^\/staff\/v1\/companies\/([^/]+)$/u.exec(
+        url.pathname,
+      );
+      if (detailMatch) {
+        const id = decodeURIComponent(detailMatch[1]);
+        detailCalls.push(id);
+        const found = companies.find((item) => item.id === id);
+        if (found) {
+          response.end(JSON.stringify(found));
+          return;
+        }
+      }
+      const posMatch = /^\/staff\/v1\/companies\/([^/]+)\/positions$/u.exec(
+        url.pathname,
+      );
+      if (posMatch) {
+        response.end(
+          JSON.stringify({
+            items: [],
+            next_after: null,
+            limit: 20,
+            constraints: {
+              version: "v1",
+              title_characters: 200,
+              jd_content_characters: 20000,
+              jd_source_characters: 500,
+              page_size: 20,
+              max_page_size: 200,
+              search_characters: 120,
+            },
+          }),
+        );
+        return;
+      }
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  activeIdentity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "admin-hanhtrinh9",
+    role: "admin",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const h9Session = new HarnessSessionState({
+    instanceId: activeIdentity.instance_id,
+    realmKey: "synthetic-hanhtrinh9",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  h9Session.accept(h9Session.ticket(), {
+    token: "synthetic-hanhtrinh9-token",
+    identity: activeIdentity,
+  });
+
+  clearScreenMemory();
+  try {
+    // 1. Trigger 422 with invisible format char \u200B on #companies (remembered in screen memory).
+    const listView = mount(CompanyWorkspace, {
+      session: h9Session,
+      access: { recheck: async () => true },
+      selectedId: null,
+      onSelect: () => {},
+      blocked: false,
+      presentation: "companies",
+      onOpenPosition: () => {},
+    });
+    try {
+      await listView.waitFor(() => listView.text().includes(compAlpha.name));
+      const searchInput = listView.find(
+        (n) =>
+          n.type === "input" &&
+          n.props["aria-label"] === "Tìm theo tên hoặc địa điểm",
+      );
+      assert.ok(searchInput);
+      searchInput.props.onChange({ target: { value: "ABC\u200B" } });
+      await listView.flush();
+      listView
+        .find(
+          (n) => n.type === "form" && n.props["aria-label"] === "Tìm công ty",
+        )
+        .props.onSubmit({ preventDefault() {} });
+      await listView.flush();
+      await listView.waitFor(() =>
+        listView.text().includes("Từ khóa tìm kiếm chứa ký tự không hợp lệ."),
+      );
+    } finally {
+      listView.unmount();
+    }
+
+    // 2. Mount #positions/<id>: must only call GET /staff/v1/companies/<id> and render PositionWorkspace.
+    listCalls.length = 0;
+    detailCalls.length = 0;
+    ownerCalls = 0;
+    const posView = mount(CompanyWorkspace, {
+      session: h9Session,
+      access: { recheck: async () => true },
+      selectedId: compAlpha.id,
+      onSelect: () => {},
+      blocked: false,
+      presentation: "positions",
+      onOpenPosition: () => {},
+    });
+    try {
+      await posView.waitFor(
+        () =>
+          posView.find(
+            (n) =>
+              n.props.role === "region" &&
+              n.props["aria-label"] === "Vị trí và tiêu chí đánh giá",
+          ) !== null && posView.text().includes(compAlpha.name),
+      );
+      assert.deepEqual(detailCalls, [compAlpha.id]);
+      assert.equal(listCalls.length, 0);
+      assert.equal(ownerCalls, 0);
+      assert.equal(
+        posView.text().includes("Từ khóa tìm kiếm chứa ký tự không hợp lệ."),
+        false,
+      );
+    } finally {
+      posView.unmount();
+    }
+
+    // 3. Mount #companies/<id>: must fetch constraints with q=""&limit=1 (never \u200B) and enable actions.
+    listCalls.length = 0;
+    detailCalls.length = 0;
+    ownerCalls = 0;
+    const detailView = mount(CompanyWorkspace, {
+      session: h9Session,
+      access: { recheck: async () => true },
+      selectedId: compAlpha.id,
+      onSelect: () => {},
+      blocked: false,
+      presentation: "companies",
+      onOpenPosition: () => {},
+    });
+    try {
+      await detailView.waitFor(
+        () => findButton(detailView, "Sửa công ty")?.props.disabled === false,
+      );
+      assert.deepEqual(detailCalls, [compAlpha.id]);
+      assert.equal(ownerCalls, 1);
+      assert.deepEqual(listCalls, [{ q: "", limit: "1", archived: "false" }]);
+      assert.equal(
+        findButton(detailView, "Lưu trữ công ty")?.props.disabled,
+        false,
+      );
+      assert.equal(
+        findButton(detailView, "Xóa vĩnh viễn công ty")?.props.disabled,
+        false,
+      );
+      assert.equal(
+        detailView.text().includes("Từ khóa tìm kiếm chứa ký tự không hợp lệ."),
+        false,
+      );
+    } finally {
+      detailView.unmount();
+    }
+
+    // 4. Tick a filtered company, open detail, and return to list -> selection stays intact.
+    clearScreenMemory();
+    function SelectionReturnProbe() {
+      const [selectedId, setSelectedId] = HarnessReact.useState(null);
+      return h(CompanyWorkspace, {
+        session: h9Session,
+        access: { recheck: async () => true },
+        selectedId,
+        onSelect: setSelectedId,
+        blocked: false,
+        presentation: "companies",
+        onOpenPosition: () => {},
+      });
+    }
+    const selectionView = mount(SelectionReturnProbe, {});
+    try {
+      await selectionView.waitFor(
+        () =>
+          selectionView.find(
+            (n) => n.props["aria-label"] === "Chọn Alpha Tech",
+          ) !== null,
+      );
+      selectionView
+        .find(
+          (n) =>
+            n.type === "input" &&
+            n.props["aria-label"] === "Tìm theo tên hoặc địa điểm",
+        )
+        .props.onChange({ target: { value: "Beta" } });
+      await selectionView.flush();
+      selectionView
+        .find(
+          (n) => n.type === "form" && n.props["aria-label"] === "Tìm công ty",
+        )
+        .props.onSubmit({ preventDefault() {} });
+      await selectionView.flush();
+      await selectionView.waitFor(
+        () =>
+          selectionView.find(
+            (n) => n.props["aria-label"] === "Chọn Beta Corp",
+          ) !== null &&
+          selectionView.find(
+            (n) => n.props["aria-label"] === "Chọn Alpha Tech",
+          ) === null,
+      );
+
+      selectionView
+        .find((n) => n.props["aria-label"] === "Chọn Beta Corp")
+        .props.onClick();
+      await selectionView.flush();
+      assert.ok(selectionView.text().includes("Đã chọn 1"));
+
+      listCalls.length = 0;
+      selectionView
+        .find(
+          (n) => n.type === "a" && n.props["data-company-id"] === "comp-beta",
+        )
+        .props.onClick({ preventDefault() {} });
+      await selectionView.flush();
+      await selectionView.waitFor(
+        () =>
+          findButton(selectionView, "Sửa công ty")?.props.disabled === false,
+      );
+      assert.equal(listCalls.length, 0);
+
+      findButton(selectionView, "Về danh sách").props.onClick();
+      await selectionView.flush();
+      await selectionView.waitFor(
+        () =>
+          selectionView.find(
+            (n) => n.props["aria-label"] === "Chọn Beta Corp",
+          ) !== null,
+      );
+      assert.ok(selectionView.text().includes("Đã chọn 1"));
+      assert.equal(
+        selectionView.find((n) => n.props["aria-label"] === "Chọn Beta Corp")
+          ?.props["aria-checked"],
+        true,
+      );
+    } finally {
+      selectionView.unmount();
+    }
+  } finally {
+    clearScreenMemory();
+    h9Session.clear();
+    apiServer.closeAllConnections();
+    await new Promise((resolve) => apiServer.close(resolve));
+  }
+}
+
+// (d12) 2/nguoi-5: focus moves to Chi tiết công ty via useGuardedRoute on open, returns to the company link (or Công ty heading when missing) on back, and never grabs focus in positions mode.
+{
+  const { clearScreenMemory } = loadTsxModule(
+    "apps/desktop/src/screen-memory.ts",
+  );
+  const { UnsavedDraftProvider, useGuardedRoute } = loadTsxModule(
+    "apps/desktop/src/unsaved-guard.tsx",
+  );
+  const comp1 = makeCompanyRecord({ id: "comp-1", name: "Công ty Một" });
+  const comp2 = makeCompanyRecord({ id: "comp-2", name: "Công ty Hai" });
+  let listed = [comp1, comp2];
+  let holdList = null;
+  let failList = false;
+  let activeIdentity = null;
+
+  const apiServer = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/staff/v1/access") {
+      response.end(
+        JSON.stringify({
+          identity: activeIdentity,
+          permissions: ["company.read", "company.write", "position.read"],
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === "/staff/v1/company-owners"
+    ) {
+      response.end(JSON.stringify({ items: [], next_after: null }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/staff/v1/companies") {
+      if (holdList) {
+        const pending = holdList;
+        holdList = null;
+        await pending;
+      }
+      if (failList) {
+        response.statusCode = 503;
+        response.end(
+          JSON.stringify({
+            code: "COMPANY_LIST_UNAVAILABLE",
+            message: "Chưa tải được danh sách công ty.",
+            field: null,
+            action: null,
+          }),
+        );
+        return;
+      }
+      response.end(
+        JSON.stringify({
+          items: listed,
+          next_after: null,
+          constraints: COMPANY_CONSTRAINTS,
+        }),
+      );
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${comp1.id}`
+    ) {
+      response.end(JSON.stringify(comp1));
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      url.pathname === `/staff/v1/companies/${comp2.id}`
+    ) {
+      response.end(JSON.stringify(comp2));
+      return;
+    }
+    if (
+      request.method === "GET" &&
+      /^\/staff\/v1\/companies\/[^/]+\/positions$/u.test(url.pathname)
+    ) {
+      response.end(
+        JSON.stringify({
+          items: [],
+          next_after: null,
+          limit: 20,
+          constraints: {
+            version: "v1",
+            title_characters: 200,
+            jd_content_characters: 20000,
+            jd_source_characters: 500,
+            page_size: 20,
+            max_page_size: 200,
+            search_characters: 120,
+          },
+        }),
+      );
+      return;
+    }
+    response.statusCode = 404;
+    response.end("{}");
+  });
+  await new Promise((resolve) => apiServer.listen(0, "127.0.0.1", resolve));
+  const apiAddress = apiServer.address();
+  assert(apiAddress && typeof apiAddress !== "string");
+  activeIdentity = {
+    instance_id: randomUUID(),
+    tenant_id: randomUUID(),
+    user_id: randomUUID(),
+    session_id: randomUUID(),
+    login_name: "recruiter-nguoi5",
+    role: "recruiter",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const focusSession = new HarnessSessionState({
+    instanceId: activeIdentity.instance_id,
+    realmKey: "synthetic-nguoi5",
+    mode: "standalone",
+    origin: `http://127.0.0.1:${apiAddress.port}`,
+    timeoutMs: 2000,
+  });
+  focusSession.accept(focusSession.ticket(), {
+    token: "synthetic-nguoi5-token",
+    identity: activeIdentity,
+  });
+
+  const parseCompanyId = (hash) => {
+    const clean = hash.replace(/^#/u, "");
+    if (clean.startsWith("companies/")) {
+      return decodeURIComponent(clean.slice("companies/".length));
+    }
+    return null;
+  };
+  const nextFrame = () =>
+    new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+
+  function GuardedCompaniesProbe() {
+    const { route: selectedId, open } = useGuardedRoute(parseCompanyId);
+    return h(
+      "main",
+      null,
+      h(CompanyWorkspace, {
+        session: focusSession,
+        access: { recheck: async () => true },
+        selectedId,
+        onSelect: (id) => {
+          open(id ? `companies/${encodeURIComponent(id)}` : "companies");
+        },
+        blocked: false,
+        presentation: "companies",
+        onOpenPosition: () => {},
+      }),
+    );
+  }
+
+  clearScreenMemory();
+  const view = mount(
+    () => h(UnsavedDraftProvider, null, h(GuardedCompaniesProbe, null)),
+    {},
+  );
+  const prevQuery = document.querySelector;
+  document.querySelector = (selector) => {
+    if (selector === "main h1" || selector === "h1") {
+      return view.find((n) => n.type === "h1");
+    }
+    return null;
+  };
+  let releaseList = null;
+  try {
+    // (1) Entering detail from <a data-company-id="comp-2"> moves focus to <h1>Chi tiết công ty</h1>.
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "a" && n.props["data-company-id"] === "comp-2",
+        ) !== null,
+    );
+    const link2 = view.find(
+      (n) => n.type === "a" && n.props["data-company-id"] === "comp-2",
+    );
+    assert.ok(link2);
+    link2.focus();
+    assert.equal(document.activeElement, link2);
+
+    link2.props.onClick({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        findButton(view, "Về danh sách") !== null &&
+        view.text().includes(comp2.name),
+    );
+    await nextFrame();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text().trim(), "Chi tiết công ty");
+    assert.equal(document.activeElement?.props.tabIndex, -1);
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // (2) Returning to list restores focus to <a data-company-id="comp-2"> even after rAF focuses <h1> while loading.
+    holdList = new Promise((resolve) => {
+      releaseList = resolve;
+    });
+    const backBtn = findButton(view, "Về danh sách");
+    assert.ok(backBtn);
+    backBtn.focus();
+    assert.equal(document.activeElement, backBtn);
+
+    backBtn.props.onClick();
+    await view.flush();
+    await nextFrame();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text().trim(), "Công ty");
+
+    releaseList();
+    releaseList = null;
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "a" && n.props["data-company-id"] === "comp-2",
+        ) !== null,
+    );
+    await nextFrame();
+    assert.equal(document.activeElement?.type, "a");
+    assert.equal(document.activeElement?.props["data-company-id"], "comp-2");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // (3) When comp-2 is gone from the reloaded list, returning falls back to <h1>Công ty</h1>.
+    const link2Again = document.activeElement;
+    link2Again.props.onClick({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        findButton(view, "Về danh sách") !== null &&
+        view.text().includes(comp2.name),
+    );
+    await nextFrame();
+
+    listed = [comp1];
+    const backBtn2 = findButton(view, "Về danh sách");
+    assert.ok(backBtn2);
+    backBtn2.focus();
+    backBtn2.props.onClick();
+    await view.flush();
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "a" && n.props["data-company-id"] === "comp-1",
+        ) !== null,
+    );
+    await nextFrame();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text().trim(), "Công ty");
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // (4a) If the user moves focus into the search input while the list is loading, returning never steals focus.
+    const link1 = view.find(
+      (n) => n.type === "a" && n.props["data-company-id"] === "comp-1",
+    );
+    assert.ok(link1);
+    link1.focus();
+    link1.props.onClick({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        findButton(view, "Về danh sách") !== null &&
+        view.text().includes(comp1.name),
+    );
+    await nextFrame();
+
+    holdList = new Promise((resolve) => {
+      releaseList = resolve;
+    });
+    const backBtn3 = findButton(view, "Về danh sách");
+    assert.ok(backBtn3);
+    backBtn3.focus();
+    backBtn3.props.onClick();
+    await view.flush();
+
+    const searchInput = view.find(
+      (n) =>
+        n.type === "input" &&
+        n.props["aria-label"] === "Tìm theo tên hoặc địa điểm",
+    );
+    assert.ok(searchInput);
+    searchInput.focus();
+    assert.equal(document.activeElement, searchInput);
+    await nextFrame();
+    assert.equal(document.activeElement, searchInput);
+
+    releaseList();
+    releaseList = null;
+    await view.waitFor(
+      () =>
+        view.find(
+          (n) => n.type === "a" && n.props["data-company-id"] === "comp-1",
+        ) !== null,
+    );
+    await nextFrame();
+    assert.equal(document.activeElement, searchInput);
+    assert.equal(document.activeElement?.isConnected, true);
+
+    // (4b) If the reloaded list fails, returning falls back to <h1>Công ty</h1>.
+    const link1Again = view.find(
+      (n) => n.type === "a" && n.props["data-company-id"] === "comp-1",
+    );
+    assert.ok(link1Again);
+    link1Again.focus();
+    link1Again.props.onClick({ preventDefault() {} });
+    await view.flush();
+    await view.waitFor(
+      () =>
+        findButton(view, "Về danh sách") !== null &&
+        view.text().includes(comp1.name),
+    );
+    await nextFrame();
+
+    failList = true;
+    const backBtn4 = findButton(view, "Về danh sách");
+    assert.ok(backBtn4);
+    backBtn4.focus();
+    backBtn4.props.onClick();
+    await view.flush();
+    await view.waitFor(() =>
+      view.text().includes("Chưa tải được danh sách công ty."),
+    );
+    await nextFrame();
+    assert.equal(document.activeElement?.type, "h1");
+    assert.equal(document.activeElement?.text().trim(), "Công ty");
+    assert.equal(document.activeElement?.isConnected, true);
+    failList = false;
+  } finally {
+    releaseList?.();
+    document.querySelector = prevQuery;
+    view.unmount();
+  }
+
+  // (4) presentation="positions" never grabs focus onto <h2> company name.
+  const posView = mount(CompanyWorkspace, {
+    session: focusSession,
+    access: { recheck: async () => true },
+    selectedId: comp1.id,
+    onSelect: () => {},
+    blocked: false,
+    presentation: "positions",
+    onOpenPosition: () => {},
+  });
+  try {
+    await posView.waitFor(
+      () =>
+        posView.find(
+          (n) => n.type === "h2" && n.text().includes(comp1.name),
+        ) !== null,
+    );
+    await nextFrame();
+    assert.notEqual(document.activeElement?.type, "h2");
+  } finally {
+    posView.unmount();
+    clearScreenMemory();
+    focusSession.clear();
     apiServer.closeAllConnections();
     await new Promise((resolve) => apiServer.close(resolve));
   }

@@ -14,13 +14,15 @@ from uuid import UUID, uuid4
 
 import pytest
 from cv_api.ai_assessments import TASK_BUSY, AiJobRunner, ModelTask
+from cv_api.rubric_assist import RubricAssist
 from cv_foundation.rubric_contracts import (
+    DEFAULT_POLICY,
     DeclaredEngine,
     RecommendationPolicy,
     RubricDefinition,
     quality,
 )
-from cv_foundation.settings import LocalAISettings, RubricAssistantSettings
+from cv_foundation.settings import LocalAISettings, RubricAssistantSettings, Settings
 from cv_worker.local_ai import prompts, rubric_draft
 from cv_worker.local_ai.ai1 import largest_answer
 from cv_worker.local_ai.manifest import load_manifest
@@ -379,6 +381,37 @@ def test_a_protected_trait_in_a_draft_is_a_blocking_issue_for_staff() -> None:
 def test_normalisation_is_deterministic() -> None:
     output = parse_draft(answer())
     assert normalized(output) == normalized(output)
+
+
+def test_rubric_assist_fills_missing_policy_precedence_from_legacy_rubric() -> None:
+    app_settings = Settings.model_validate(
+        json.loads((ROOT / "infra/config/test.json").read_text(encoding="utf-8"))
+    )
+    assist = RubricAssist(
+        object(),  # type: ignore[arg-type]
+        app_settings,
+        object(),  # type: ignore[arg-type]
+        None,
+    )
+    legacy_policy = POLICY.model_copy(update={"precedence": None})
+    base = normalized(parse_draft(answer()), policy=legacy_policy)
+    assert base.policy is not None and base.policy.precedence is None
+    work = assist._work(
+        PROBE_INPUT,
+        title=base.title,
+        jd_id=JD,
+        sources=[SOURCE],
+        base=base,
+    )
+    drafted = work(FakeClient(chat(answer())))
+    result = drafted.result
+    assert result.definition.policy is not None
+    assert result.definition.policy.precedence == DEFAULT_POLICY.precedence
+    assert result.definition.policy.mandatory_fail == legacy_policy.mandatory_fail
+    assert result.definition.policy.intervals == legacy_policy.intervals
+    codes = {issue.code for issue in result.quality.issues}
+    assert "POLICY_PRECEDENCE_MISSING" not in codes
+    assert not [issue for issue in result.quality.issues if issue.severity == "error"]
 
 
 # --- Digest and manifest ---

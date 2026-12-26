@@ -21,6 +21,29 @@ let idSeq = 0;
 let mountedRoots = 0;
 let savedGlobals = null;
 const mountedHostMaps = new Set();
+const animationFrames = new Map();
+let nextAnimationFrameId = 0;
+
+function harnessRequestAnimationFrame(callback) {
+  const id = ++nextAnimationFrameId;
+  const timer = setTimeout(() => {
+    animationFrames.delete(id);
+    callback(performance.now());
+  }, 0);
+  timer.unref?.();
+  animationFrames.set(id, timer);
+  return id;
+}
+
+function harnessCancelAnimationFrame(id) {
+  const timer = animationFrames.get(id);
+  if (timer === undefined) return;
+  animationFrames.delete(id);
+  clearTimeout(timer);
+}
+
+globalThis.requestAnimationFrame ??= harnessRequestAnimationFrame;
+globalThis.cancelAnimationFrame ??= harnessCancelAnimationFrame;
 
 class HostNode {
   /** No layout runs here: every element has an empty box. */
@@ -65,11 +88,11 @@ class HostNode {
   }
   showModal() {}
   close() {}
-  querySelector() {
-    return null;
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] ?? null;
   }
-  querySelectorAll() {
-    return [];
+  querySelectorAll(selector) {
+    return collectHosts(this.children, (node) => node.matches(selector));
   }
   closest(selector) {
     let node = this;
@@ -80,10 +103,33 @@ class HostNode {
     return null;
   }
   matches(selector) {
-    if (selector === ":disabled") return Boolean(this.props?.disabled);
-    if (selector === 'a[href^="#"]')
-      return this.type === "a" && Boolean(this.props?.href?.startsWith("#"));
-    return false;
+    const trimmed = String(selector ?? "").trim();
+    if (!trimmed) return false;
+    if (trimmed === ":disabled") return Boolean(this.props?.disabled);
+    let rest = trimmed;
+    const tagMatch = /^[a-z][a-z0-9-]*/iu.exec(rest);
+    if (tagMatch) {
+      if (this.type.toLowerCase() !== tagMatch[0].toLowerCase()) return false;
+      rest = rest.slice(tagMatch[0].length);
+    }
+    const attrPattern =
+      /^\[([a-zA-Z0-9_-]+)(?:(\^?=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/u;
+    let matchedAny = Boolean(tagMatch);
+    while (rest.length > 0) {
+      const attrMatch = attrPattern.exec(rest);
+      if (!attrMatch) return false;
+      matchedAny = true;
+      const [, name, op, dq, sq, bare] = attrMatch;
+      const actual = this.getAttribute(name);
+      if (actual === null) return false;
+      if (op) {
+        const expected = dq ?? sq ?? bare ?? "";
+        if (op === "=" && actual !== expected) return false;
+        if (op === "^=" && !actual.startsWith(expected)) return false;
+      }
+      rest = rest.slice(attrMatch[0].length);
+    }
+    return matchedAny;
   }
   scrollTo() {}
   scrollIntoView() {}
@@ -237,6 +283,9 @@ function toggleGlobals(install) {
       ),
       setTimeout: globalThis.setTimeout.bind(globalThis),
       clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      requestAnimationFrame: (callback) =>
+        globalThis.requestAnimationFrame(callback),
+      cancelAnimationFrame: (id) => globalThis.cancelAnimationFrame(id),
     };
   } else if (--mountedRoots <= 0 && savedGlobals) {
     for (const [k, v] of Object.entries(savedGlobals))
