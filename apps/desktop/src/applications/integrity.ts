@@ -17,12 +17,8 @@ export const INTEGRITY_LABELS: Record<IntegrityCode, string> = {
 
 export const INTEGRITY_BADGE = "Nên đọc kỹ CV";
 export const INTEGRITY_TAB = "Kiểm tra CV";
-export const INTEGRITY_NOTE =
-  "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.";
-export const INTEGRITY_NONE =
-  "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.";
-export const INTEGRITY_UNAVAILABLE =
-  "Chưa có kết quả đọc CV hiện tại để kiểm tra: chưa có CV, CV đang được đọc hoặc chưa đọc được.";
+export const INTEGRITY_NONE = "Không thấy dấu hiệu nào cần xem lại.";
+export const INTEGRITY_UNAVAILABLE = "Chưa có kết quả đọc CV hiện tại.";
 export const INTEGRITY_NO_EXCERPT =
   "Không hiện trích dẫn vì dòng này có thể chứa thông tin cá nhân.";
 export const INTEGRITY_FAILED =

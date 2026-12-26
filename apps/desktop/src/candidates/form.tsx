@@ -264,9 +264,8 @@ export function CandidateForm({
           title="Lưu hiệu chỉnh sẽ ẩn CV và hồ sơ ứng tuyển hiện có"
         >
           <p className="m-0">
-            Hồ sơ được chuyển sang bản dữ liệu mới. CV đã tải lên, hồ sơ ứng
-            tuyển, điểm chấm và đề xuất AI của ứng viên này sẽ không còn hiển
-            thị và không mở lại được trong ứng dụng.
+            CV, ứng tuyển, điểm chấm và đề xuất AI hiện có sẽ bị ẩn và không mở
+            lại được.
           </p>
           <div className="mt-2 inline-flex min-h-11 items-center gap-2.5">
             <Checkbox

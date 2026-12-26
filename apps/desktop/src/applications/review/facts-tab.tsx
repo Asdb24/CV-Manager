@@ -24,6 +24,8 @@ import type { FactView } from "../../documents/client";
 import {
   confirmAllLabel,
   DECISION,
+  FACTS_EMPTY_MESSAGE,
+  factsProgressText,
   months,
   type PdfFactsState,
 } from "../../documents/facts";
@@ -204,10 +206,7 @@ export function FactsTab({
         tabIndex={-1}
         className="pdf-facts-progress m-0 text-[0.8125rem] text-muted-foreground focus-visible:rounded-[var(--radius)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {list.facts.length > 0 && open.length === 0 ? "✓ " : ""}
-        Đây là những gì máy đọc được từ CV. Bạn chỉ cần xem máy đọc có đúng CV
-        không. Đã xem {reviewed}/{list.facts.length}. Thông tin liên hệ và thông
-        tin riêng tư không hiện ở đây và không được dùng để chấm.
+        {factsProgressText(reviewed, list.facts.length)}
       </p>
       {list.facts.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -261,9 +260,7 @@ export function FactsTab({
       )}
       {!list.facts.length && (
         <p className="m-0 text-sm text-muted-foreground">
-          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
-          được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
-          xuất; bạn cũng có thể chấm tay ở tab Chấm điểm.
+          {FACTS_EMPTY_MESSAGE}
         </p>
       )}
       {facts.message && (

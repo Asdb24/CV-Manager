@@ -301,7 +301,7 @@ function consentExpiryProblem(
       field: "consent_expires_at",
       code: "VALUE_INVALID",
       message:
-        "Hạn đồng ý tối đa 7 ngày kể từ hôm nay và không quá hạn của chính sách đã chọn.",
+        "Hạn đồng ý tối đa 7 ngày từ hôm nay và không quá hạn chính sách.",
     };
   }
   return null;
@@ -322,13 +322,13 @@ export function batchCandidateConsent(
     sourceError = {
       field: "source_description",
       code: "FIELD_REQUIRED",
-      message: "Ô “Ghi rõ thêm về nguồn” còn trống.",
+      message: "Ghi rõ thêm về nguồn còn trống.",
     };
   } else if (sourceLength > metadata.constraints.source_characters) {
     sourceError = {
       field: "source_description",
       code: "VALUE_INVALID",
-      message: `Ô “Ghi rõ thêm về nguồn” chỉ nhận tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
+      message: `Ghi rõ thêm về nguồn tối đa ${String(metadata.constraints.source_characters)} ký tự.`,
     };
   }
   if (sourceError) {

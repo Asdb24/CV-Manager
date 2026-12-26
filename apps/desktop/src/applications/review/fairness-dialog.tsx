@@ -16,7 +16,6 @@ import { useBlindScoring } from "./blind-pane";
 import {
   FAIRNESS_FAILED,
   FAIRNESS_INTRO,
-  FAIRNESS_NOTE,
   FAIRNESS_POLL_MS,
   FairnessRequestError,
   PASSING_CODES,
@@ -311,9 +310,6 @@ function FairnessBody({
           </ul>
         )}
       </section>
-      <p className="m-0 text-[0.8125rem] text-muted-foreground">
-        {FAIRNESS_NOTE}
-      </p>
     </div>
   );
 }

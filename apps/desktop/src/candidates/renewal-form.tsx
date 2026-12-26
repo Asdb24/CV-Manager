@@ -116,11 +116,6 @@ export function RenewalForm({
         }
       }}
     >
-      <p className="m-0 text-sm text-foreground">
-        Chỉ gia hạn khi chính ứng viên đã đồng ý tiếp. CV, ứng tuyển, thông tin
-        trong CV, đề xuất AI và điểm chấm được giữ nguyên.
-      </p>
-
       {expired && (
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor={contactId} className="text-base">
@@ -161,8 +156,7 @@ export function RenewalForm({
             id={`${contactId}-hint`}
             className="m-0 text-sm leading-snug text-muted-foreground"
           >
-            Hồ sơ đang ẩn tên. Nhập đúng liên hệ đã lưu để chắc chắn gia hạn
-            đúng người.
+            Nhập đúng liên hệ đã lưu để xác nhận đúng ứng viên.
           </p>
         </div>
       )}

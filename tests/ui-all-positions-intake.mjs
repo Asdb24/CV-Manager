@@ -1960,11 +1960,7 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
     });
     try {
       await view.waitFor(() =>
-        view
-          .text()
-          .includes(
-            "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.",
-          ),
+        view.text().includes("Công ty này chưa có vị trí nào nhận được CV."),
       );
       assert.equal(view.findAll((n) => n.props.role === "status").length, 1);
       assert.equal(
@@ -2063,11 +2059,7 @@ test("CompanyPositionFields and CreateApplicationDialog auto-preselect single re
     });
     try {
       await view.waitFor(() =>
-        view
-          .text()
-          .includes(
-            "Công ty này chưa có vị trí nào nhận được CV. Chọn công ty khác hoặc mở vị trí tuyển dụng.",
-          ),
+        view.text().includes("Công ty này chưa có vị trí nào nhận được CV."),
       );
       assert.equal(view.findAll((n) => n.props.role === "status").length, 1);
       assert.equal(

@@ -61,8 +61,7 @@ export function CandidateDuplicateReview({
             )}
           </div>
           <p className="m-0 text-sm text-muted-foreground">
-            Chỉ hiển thị hồ sơ bạn được phép xem trong cơ quan hiện tại. Kiểm
-            tra từng hồ sơ; hệ thống không tự gộp ứng viên.
+            Kiểm tra từng hồ sơ, phần mềm không tự gộp ứng viên.
           </p>
         </CardHeader>
         <CardContent>

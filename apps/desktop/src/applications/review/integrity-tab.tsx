@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MemorySessionState } from "@cv/api-client/session";
-import { UiStateNotice } from "@cv/ui";
 import { Button } from "@cv/ui/components/ui/button";
 import { LevelHeading, type HeadingLevel } from "../../heading-level";
 import {
@@ -9,7 +8,6 @@ import {
   INTEGRITY_FAILED,
   INTEGRITY_NO_EXCERPT,
   INTEGRITY_NONE,
-  INTEGRITY_NOTE,
   INTEGRITY_TAB,
   INTEGRITY_UNAVAILABLE,
   IntegrityRequestError,
@@ -200,7 +198,6 @@ export function IntegrityTab({
       aria-label={INTEGRITY_TAB}
     >
       {heading}
-      <UiStateNotice kind="info" title={INTEGRITY_NOTE} />
       {body()}
     </aside>
   );

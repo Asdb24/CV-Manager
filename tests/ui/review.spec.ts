@@ -1115,7 +1115,7 @@ test.describe.serial("Review split screen", () => {
       hasText: "Chưa mở được màn hình chấm điểm",
     });
     await expect(alert).toContainText(
-      "Đồng ý của ứng viên đã hết hạn. Gia hạn đồng ý trong hồ sơ ứng viên",
+      "Đồng ý đã hết hạn, bấm Gia hạn đồng ý trong hồ sơ ứng viên để mở lại.",
     );
     await expect(alert).not.toContainText("Kiểm tra kết nối");
     await expect(
@@ -1231,9 +1231,6 @@ test.describe.serial("Review split screen", () => {
       name: "Kiểm tra CV",
       exact: true,
     });
-    await expect(check).toContainText(
-      "Đây là gợi ý để nhân viên xem lại. Tín hiệu không đổi điểm, thứ tự hay kết quả của hồ sơ.",
-    );
     await expect(check).toContainText("Trang chưa đọc được do cách trình bày");
     await expect(check).toContainText("Dòng giống câu ra lệnh cho phần mềm");
     // The line is plain text: markup in it is shown, never rendered.
@@ -1262,9 +1259,7 @@ test.describe.serial("Review split screen", () => {
     await openTab(panel, "Kiểm tra CV");
     await expect(
       page.getByRole("complementary", { name: "Kiểm tra CV", exact: true }),
-    ).toContainText(
-      "Phần mềm không thấy dấu hiệu nào cần xem lại. Nhân viên vẫn đọc CV như thường.",
-    );
+    ).toContainText("Không thấy dấu hiệu nào cần xem lại.");
   });
 
   test("17. The CV info tab shows extracted items before the timeline; a bar turns the CV to its line", async () => {

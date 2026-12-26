@@ -624,7 +624,7 @@ test("AiTab preserves live announcements, proposal disclaimer, probability mark,
   assert.ok(failedHtml.includes("Chạy lại"));
 });
 
-test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in blind mode, and avoid monospace on Vietnamese excerpts", () => {
+test("TimelineSection and IntegrityTab hide candidate name in blind mode and avoid monospace on Vietnamese excerpts", () => {
   setBlindScoring(true);
   try {
     const timelineHtml = renderWithUi(
@@ -665,7 +665,6 @@ test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in
         }),
       ),
     );
-    assert.ok(timelineHtml.includes('role="status"'));
     assert.ok(timelineHtml.includes("[đã ẩn]"));
     assert.equal(
       timelineHtml.includes("Nguyễn Minh Anh"),
@@ -703,7 +702,6 @@ test("TimelineSection and IntegrityTab use UiStateNotice, hide candidate name in
         }),
       ),
     );
-    assert.ok(integrityHtml.includes('role="status"'));
     assert.ok(integrityHtml.includes("[đã ẩn]"));
     assert.equal(
       integrityHtml.includes("Nguyễn Minh Anh"),
@@ -7527,9 +7525,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
     await wsView.waitFor(() =>
       wsView
         .text()
-        .includes(
-          "Chưa biết lần lưu của một ứng viên khác đã xong chưa. Bấm “Mở ứng viên của thao tác” để kiểm tra.",
-        ),
+        .includes("Chưa biết lần lưu của ứng viên khác đã xong chưa."),
     );
     assert.equal(wsView.text().includes("Bấm Kiểm tra lại"), false);
     const openOtherBtn = wsView.find(
@@ -7551,13 +7547,7 @@ test("Lỗi 7, 9, 14: AI/Assessment instructions name Đọc CV and Xem CV, Repo
       },
     });
     await wsView.flush();
-    assert.ok(
-      wsView
-        .text()
-        .includes(
-          "Chưa biết đã lưu được chưa. Bấm Kiểm tra lại để xác nhận lần gửi trước.",
-        ),
-    );
+    assert.ok(wsView.text().includes("Chưa biết đã lưu được chưa."));
     assert.ok(
       wsView.find(
         (n) => n.type === "button" && n.text().trim() === "Kiểm tra lại",

@@ -50,11 +50,17 @@ const CONFIRM_BODY: FactReviewWrite = {
   note: null,
 };
 export const PDF_UNREADABLE_MESSAGE =
-  "Không đọc được chữ trong CV này. Hãy tải lên bản PDF có lớp văn bản (không phải ảnh chụp hay bản scan), hoặc chấm tay ở màn hình Chấm điểm.";
+  "Không đọc được chữ trong CV này. Tải bản PDF có chữ thay vì ảnh chụp, hoặc tự chấm điểm.";
 const READ_FAILED_MSG =
-  "Chưa đọc được CV này. Bấm Đọc CV để thử lại; nếu vẫn lỗi, tải lên bản PDF khác hoặc chấm tay ở màn hình Chấm điểm.";
+  "Chưa đọc được CV này. Bấm Đọc CV để thử lại hoặc tự chấm điểm.";
 const CONFLICT_MSG =
-  "Mục này vừa được người khác xem. Danh sách đã tải lại; kiểm tra rồi chọn lại nếu cần.";
+  "Mục này vừa được người khác xem. Danh sách đã tải lại, hãy kiểm tra lại.";
+export const FACTS_EMPTY_MESSAGE =
+  "Chưa trích được mục nào từ CV này, bạn vẫn có thể dùng AI hoặc tự chấm điểm.";
+
+export function factsProgressText(reviewed: number, total: number): string {
+  return `${total > 0 && reviewed === total ? "✓ " : ""}Đã xem ${String(reviewed)}/${String(total)} mục máy đọc từ CV.`;
+}
 const RETRY_MSG = "Chưa nhận được kết quả. Bấm lại để gửi lại cùng thao tác.";
 const RETRYABLE = new Set([
   "DATABASE_UNAVAILABLE",
@@ -104,7 +110,7 @@ function confirmSummary(
       progress: null,
       stoppedHalfway: true,
       doneNotice: "",
-      message: `Đã xác nhận ${String(done)}/${String(total)} mục rồi dừng lại. ${fail} Bấm lại để xác nhận phần còn lại.`,
+      message: `Đã xác nhận ${String(done)}/${String(total)} mục rồi dừng lại. ${fail} Bấm lại để tiếp tục.`,
     };
   return {
     progress: null,
@@ -626,10 +632,7 @@ function PdfFactsView({
         tabIndex={-1}
         className="pdf-facts-progress text-xs"
       >
-        {allDone ? "✓ " : ""}
-        Đây là những gì máy đọc được từ CV. Bạn chỉ cần xem máy đọc có đúng CV
-        không. Đã xem {reviewed}/{list.facts.length}. Thông tin liên hệ và thông
-        tin riêng tư không hiện ở đây và không được dùng để chấm.
+        {factsProgressText(reviewed, list.facts.length)}
       </p>
       {canWrite && state.confirmable.length > 0 && (
         <Button
@@ -646,9 +649,7 @@ function PdfFactsView({
       )}
       {!list.facts.length && (
         <p className="m-0 text-xs text-muted-foreground">
-          Chưa tìm thấy kỹ năng, kinh nghiệm hay học vấn nào trong phần chữ đọc
-          được của CV. Nếu CV có chữ đọc được, AI vẫn đọc phần chữ đó khi đề
-          xuất; bạn cũng có thể chấm tay ở màn hình Chấm điểm.
+          {FACTS_EMPTY_MESSAGE}
         </p>
       )}
       {state.message && (

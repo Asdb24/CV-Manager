@@ -239,10 +239,7 @@ test("spans sharing a month take separate lanes, so none hides another", () => {
 
 test("left-out lines are said, never silently dropped", () => {
   assert.equal(timeline.omittedText(0), null);
-  assert.match(
-    timeline.omittedText(12),
-    /^12 dòng có mốc thời gian cũ hơn không hiện/,
-  );
+  assert.match(timeline.omittedText(12), /^Ẩn 12 mốc cũ hơn/);
 });
 
 test("the version note shows only when another CV is on view", () => {

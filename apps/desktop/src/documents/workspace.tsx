@@ -658,7 +658,7 @@ export function CandidatePdfs({
                 <DialogDescription>
                   {action.name === "remove"
                     ? "Tài liệu sẽ bị ẩn và không thể mở cho đến khi được khôi phục."
-                    : "Tài liệu sẽ hiển thị lại nếu quyền xử lý còn hiệu lực và tệp còn nguyên."}
+                    : "Tài liệu sẽ hiển thị lại trong hồ sơ."}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>

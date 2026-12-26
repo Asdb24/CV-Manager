@@ -717,12 +717,9 @@ test("real binding refusal is safe and owned API outage recovers without writes"
   await login(page, person.id);
   const position = fixture.positions[0];
   const saved = await createApplication(page, position);
-  const success = area(page).getByText(
-    `Đã đưa vào vị trí ${position.title}. Bấm Chấm điểm để bắt đầu.`,
-    {
-      exact: true,
-    },
-  );
+  const success = area(page).getByText(`Đã đưa vào vị trí ${position.title}.`, {
+    exact: true,
+  });
   await expect(success).toBeVisible();
   const before = await operator<Readback>("readback");
   const applications = before.applications.filter(

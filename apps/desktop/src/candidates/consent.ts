@@ -13,7 +13,7 @@ export type ConsentState = Pick<
 >;
 
 export const CONSENT_EXPIRED_NOTICE =
-  "Đồng ý của ứng viên đã hết hạn. Gia hạn đồng ý trong hồ sơ ứng viên để mở lại CV, ứng tuyển và điểm chấm.";
+  "Đồng ý đã hết hạn, bấm Gia hạn đồng ý trong hồ sơ ứng viên để mở lại.";
 
 export function contactText(
   value: string | null,

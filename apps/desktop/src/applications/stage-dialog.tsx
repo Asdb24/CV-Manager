@@ -102,8 +102,8 @@ export function StageDialog({
         <DialogHeader>
           <DialogTitle>Chuyển giai đoạn</DialogTitle>
           <DialogDescription>
-            {record.position_title} · {record.company_name}. Giai đoạn hiện tại:{" "}
-            {record.stage_label}. Chỉ thay đổi hồ sơ ứng tuyển này.
+            {record.position_title} · {record.company_name} · Hiện tại:{" "}
+            {record.stage_label}
           </DialogDescription>
         </DialogHeader>
         <form
