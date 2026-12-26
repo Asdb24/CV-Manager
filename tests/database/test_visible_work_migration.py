@@ -19,13 +19,18 @@ from .test_password_change_migration import (
 PREDECESSOR = "0070_ai_pace"
 HEAD = "0071_visible_work"
 REPLACED_FUNCTIONS = (
+    "ai_assessment_source_v1(uuid,cv.digest)",
     "ai_job_claim_v1(uuid,bytea)",
     "ai_job_complete_v1(uuid,bytea,jsonb)",
     "ai_job_create_v1(uuid,uuid,uuid,cv.digest)",
     "ai_job_held_v1(uuid[],bytea[])",
     "ai_job_running_v1(uuid[],bytea[])",
+    "assessment_context_v1(uuid)",
     "assessment_reviewable_v1(uuid,uuid)",
+    "assessment_write_v1(uuid,integer,uuid,jsonb,integer)",
+    "candidate_duplicates_v2(uuid,integer)",
     "fact_review_usable_v1(cv.fact_review)",
+    "fairness_check_add_v1(uuid,uuid,jsonb)",
     "fairness_source_live_v1(uuid,uuid)",
     "integrity_file_v1(uuid,cv.application,cv.digest)",
     "integrity_source_v1(uuid,cv.digest)",
@@ -38,10 +43,13 @@ REPLACED_FUNCTIONS = (
 # The new functions, and whether the API calls them itself.
 NEW_FUNCTIONS = {
     "ai_job_live_v1(cv.ai_assessment_job)": False,
+    "application_parents_lock_v1(cv.application)": False,
+    "fairness_source_live_v2(uuid,uuid,uuid)": True,
     "integrity_file_v2(uuid,cv.application,cv.digest,uuid)": False,
     "integrity_source_v2(uuid,cv.digest,uuid)": True,
 }
-WITHDRAWN = "screening_consent_v1(uuid)"
+# The API calls another function instead from 0071 on.
+WITHDRAWN = ("fairness_source_live_v1(uuid,uuid)", "screening_consent_v1(uuid)")
 INDEXES = {
     "application_position",
     "assessment_rubric",
@@ -85,7 +93,8 @@ def test_0071_upgrade_downgrade_and_reupgrade(
             old_definitions, old_indexes = _function_defs(db, REPLACED_FUNCTIONS), indexes(db)
             old_owners = [owned(db, function) for function in REPLACED_FUNCTIONS]
             old_acl = _acl_snapshot(db)
-            assert owned(db, WITHDRAWN) == guard_owned(runtime=True)
+            for function in WITHDRAWN:
+                assert owned(db, function) == guard_owned(runtime=True), function
             assert INDEXES.isdisjoint(old_indexes)
 
         _migrate(db_config, passwords, dbname, "upgrade", HEAD)
@@ -96,10 +105,14 @@ def test_0071_upgrade_downgrade_and_reupgrade(
                 new != old for new, old in zip(new_definitions, old_definitions, strict=True)
             )
             # The replaced functions keep their owner and callers.
-            assert [owned(db, function) for function in REPLACED_FUNCTIONS] == old_owners
+            assert [owned(db, function) for function in REPLACED_FUNCTIONS] == [
+                guard_owned(runtime=False) if function in WITHDRAWN else before
+                for function, before in zip(REPLACED_FUNCTIONS, old_owners, strict=True)
+            ]
             for function, runtime in NEW_FUNCTIONS.items():
                 assert owned(db, function) == guard_owned(runtime=runtime), function
-            assert owned(db, WITHDRAWN) == guard_owned(runtime=False)
+            for function in WITHDRAWN:
+                assert owned(db, function) == guard_owned(runtime=False), function
             assert indexes(db) == old_indexes | INDEXES
             assert db.execute(
                 "SELECT has_schema_privilege('cv_guard','cv','CREATE')"

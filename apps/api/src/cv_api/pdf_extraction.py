@@ -67,10 +67,10 @@ Decision = Literal["confirmed", "corrected", "rejected"]
 
 
 def _authored(value: str | None, *, multiline: bool) -> str | None:
-    """Normalize staff text; control characters other than line breaks are refused."""
+    """Trim staff text; control characters other than line breaks are refused."""
     if value is None:
         return None
-    text = unicodedata.normalize("NFC", value.replace("\r\n", "\n")).strip()
+    text = value.replace("\r\n", "\n").strip()
     allowed = "\n\t" if multiline else ""
     if not text or any(
         unicodedata.category(c) in {"Cc", "Cf", "Cs"} and c not in allowed for c in text
@@ -85,6 +85,12 @@ class FactReviewWrite(ClosedModel):
     # The corrected fact, required exactly when the decision is "corrected".
     value: str | None = Field(default=None, max_length=2000)
     note: str | None = Field(default=None, max_length=10_000)
+
+    @field_validator("value", "note", mode="before")
+    @classmethod
+    def _composed(cls, value: object) -> object:
+        # The limits count composed characters, as the screen does.
+        return unicodedata.normalize("NFC", value) if isinstance(value, str) else value
 
     @field_validator("value")
     @classmethod

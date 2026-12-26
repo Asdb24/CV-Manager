@@ -480,13 +480,14 @@ class EvaluationTask:
     each input on its own budget), but stored nowhere: the result is one outcome per input,
     in order (an AiProposalDraft or a LocalAIError). The fairness check's CV and its twin.
 
-    `source` is the (privacy scope, application) the inputs were read from. Right before each
-    model turn the runner asks the database whether that application may still be read
-    (cv.fairness_source_live_v1); once it may not (erased, archived, consent withdrawn), the
-    inputs leave the task and nothing more of them reaches a model, as for a job's lease."""
+    `source` is the (privacy scope, application, upload) the inputs were read from. Right before
+    each model turn the runner asks the database whether they may still be read
+    (cv.fairness_source_live_v2); once they may not (erased, archived, consent withdrawn, CV
+    removed), the inputs leave the task and nothing more of them reaches a model, as for a job's
+    lease."""
 
     owner: UUID
-    source: tuple[UUID, UUID]
+    source: tuple[UUID, UUID, UUID]
     inputs: tuple[EvaluationInput, ...]
     context: object = None
 
@@ -944,7 +945,7 @@ class AiJobRunner:
 
     def _source_leases(self, task: EvaluationTask) -> list[Lease]:
         """Leases on an evaluation task's inputs, given only while the database says their
-        application may still be read. A refusal, or a database that cannot answer, drops
+        application and upload may still be read. A refusal, or a database that cannot answer, drops
         every input of the task."""
         held: list[EvaluationInput | None] = list(task.inputs)
 
@@ -954,7 +955,7 @@ class AiJobRunner:
         def lease_of(index: int) -> Lease:
             def lease() -> EvaluationInput:
                 try:
-                    live = self._value("SELECT cv.fairness_source_live_v1(%s,%s)", task.source)
+                    live = self._value("SELECT cv.fairness_source_live_v2(%s,%s,%s)", task.source)
                 except (PersistenceError, AuthenticationError) as error:
                     logger.warning("AI_TASK_CHECK_FAILED code=%s", error)
                     drop()

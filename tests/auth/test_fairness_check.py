@@ -11,6 +11,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from network_fixture import network_workspace
+from psycopg import sql
 from psycopg.types.json import Jsonb
 from test_ai_proposal_sql import runner_call, runtime, staff_call, store_upload
 from test_application_migration import migrate, migration_revision
@@ -37,6 +38,7 @@ FUNCTIONS = (
     "fairness_check_list_v1",
     "fairness_check_record_v1",
     "fairness_source_live_v1",
+    "fairness_source_live_v2",
     "fairness_source_v1",
 )
 
@@ -161,7 +163,22 @@ def test_the_recording_function_checks_its_body_and_replays(recruitment: Recruit
 
 def live(r: Recruitment, application: dict[str, Any], scope: Any) -> Any:
     """What the AI runner is told before a model turn of a check of this application."""
-    return runner_call(r, "SELECT cv.fairness_source_live_v1(%s,%s)", (scope, app_id(application)))
+    return runner_call(
+        r,
+        "SELECT cv.fairness_source_live_v2(%s,%s,%s)",
+        (scope, app_id(application), document_of(r, application)),
+    )
+
+
+def document_of(r: Recruitment, application: dict[str, Any]) -> Any:
+    """The upload of a synthetic candidate who has one."""
+    with r.workspace.connect() as db:
+        row = db.execute(
+            "SELECT i.storage_document_id FROM cv.file_intent i JOIN cv.application a "
+            "ON (a.tenant_id,a.scope_id)=(i.tenant_id,i.scope_id) WHERE a.id=%s",
+            (app_id(application),),
+        ).fetchone()
+    return uuid4() if row is None else row[0]
 
 
 def scope_of(r: Recruitment, application: dict[str, Any]) -> Any:
@@ -229,6 +246,35 @@ def test_the_source_is_not_live_after_its_position_company_or_policy_ends(
     assert live(r, application, scope) is False
 
 
+@pytest.mark.parametrize("column", ["storage_removed_at", "storage_invalidated_at"])
+def test_a_removed_cv_reaches_no_model_and_leaves_no_record(
+    recruitment: Recruitment, column: str
+) -> None:
+    r = recruitment
+    application = read_application(r, "Lâm Thị Gỡ (hư cấu)", "e5" * 32)
+    scope = scope_of(r, application)
+    source = staff_call(
+        r,
+        "SELECT cv.fairness_source_v1(%s,%s::cv.digest)",
+        (app_id(application), parser_digest(r)),
+    )
+    assert live(r, application, scope) is True
+    with r.workspace.connect() as db:
+        db.execute(
+            sql.SQL("UPDATE cv.file_intent SET {}=clock_timestamp() WHERE scope_id=%s").format(
+                sql.Identifier(column)
+            ),
+            (scope,),
+        )
+    assert live(r, application, scope) is False
+    with pytest.raises(psycopg.Error, match="FAIRNESS_SOURCE_CHANGED"):
+        staff_call(
+            r,
+            "SELECT cv.fairness_check_add_v1(%s,%s,%s)",
+            (app_id(application), uuid4(), Jsonb(body(source))),
+        )
+
+
 def test_erasure_removes_the_checks(recruitment: Recruitment) -> None:
     r = recruitment
     application = read_application(r, "Hồ Văn Xóa (hư cấu)", "c3" * 32)
@@ -289,7 +335,9 @@ def test_function_privileges(recruitment: Recruitment) -> None:
     for name, definer, owner, runtime_ok, public, probe, search_path in rows:
         assert definer and owner == "cv_guard" and search_path, name
         assert not public and not probe, name
-        assert runtime_ok == (name != "fairness_check_record_v1"), name
+        assert runtime_ok == (
+            name not in ("fairness_check_record_v1", "fairness_source_live_v1")
+        ), name
     assert table == (False, False, True)
 
 

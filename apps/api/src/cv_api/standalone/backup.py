@@ -268,6 +268,13 @@ def _dir_exists(path: Path) -> bool:
         return False
 
 
+def _file_exists(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:
+        return False
+
+
 def _read_error(folder: Path, error: OSError) -> StandaloneError:
     if isinstance(error, IsADirectoryError):
         return StandaloneError("BACKUP_DAMAGED")
@@ -462,10 +469,10 @@ def _discard_partial(folder: Path) -> None:
     if not _dir_exists(folder):
         return
     marker = folder / MARKER
-    if not marker.is_file():
+    if not _file_exists(marker):
         with suppress(OSError):
             marker.write_bytes(b"")
-        if not marker.is_file():
+        if not _file_exists(marker):
             return
     try:
         entries = list(folder.iterdir())
@@ -495,13 +502,13 @@ def _discard_partial(folder: Path) -> None:
 def _sweep(target: Path) -> None:
     """Remove what an interrupted backup left in this folder: only a folder of ours."""
     for folder in target.glob(PREFIX + "*" + PARTIAL):
-        ours = (folder / MARKER).is_file()
+        ours = _file_exists(folder / MARKER)
         if not ours:
             try:
                 ours = json.loads((folder / MANIFEST).read_bytes()).get("format") == FORMAT
             except (OSError, ValueError, AttributeError):
                 ours = False
-        if folder.is_dir() and ours:
+        if ours:
             _discard_partial(folder)
 
 
@@ -699,7 +706,10 @@ def _copy_documents(
     folder: Path,
 ) -> list[tuple[Document, str]]:
     """Copy each document after checking it; return the ones that could not be copied."""
-    folder.mkdir()
+    try:
+        folder.mkdir()
+    except OSError as error:
+        raise _write_failed(error) from None
     failed: list[tuple[Document, str]] = []
     for done, document in enumerate(documents, start=1):
         reason = _copy_document(layout, store, document, folder)
@@ -776,9 +786,12 @@ def _damage(path: Path) -> None:
 def _final_name(target: Path, created: datetime) -> Path:
     stamp = created.astimezone().strftime("%Y%m%d-%H%M%S")
     name, number = PREFIX + stamp, 1
-    while (target / name).exists() or (target / (name + PARTIAL)).exists():
-        number += 1
-        name = f"{PREFIX}{stamp}-{number}"
+    try:
+        while (target / name).exists() or (target / (name + PARTIAL)).exists():
+            number += 1
+            name = f"{PREFIX}{stamp}-{number}"
+    except OSError as error:
+        raise _write_failed(error) from None
     return target / name
 
 
@@ -803,9 +816,9 @@ def create(layout: Layout, destination: Path | None, *, damage: bool = False) ->
             except psycopg.Error:
                 raise StandaloneError("BACKUP_DUMP_FAILED") from None
             needed = snapshot.database_bytes + sum(d.bytes for d in snapshot.documents)
-            if shutil.disk_usage(target).free < needed + FREE_MARGIN:
-                raise StandaloneError("BACKUP_NO_ROOM")
             try:
+                if shutil.disk_usage(target).free < needed + FREE_MARGIN:
+                    raise StandaloneError("BACKUP_NO_ROOM")
                 partial.mkdir()
                 (partial / MARKER).write_bytes(b"")
             except OSError as error:

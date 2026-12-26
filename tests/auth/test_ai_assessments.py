@@ -492,6 +492,14 @@ def insert_extraction(
                 application_id(application),
             ),
         )
+        uploads = db.execute(
+            "SELECT i.id FROM cv.application a JOIN cv.file_intent i "
+            "ON (i.tenant_id,i.scope_id)=(a.tenant_id,a.scope_id) "
+            "WHERE a.id=%s AND i.content_digest=%s",
+            (application_id(application), content),
+        ).fetchall()
+    for (upload,) in uploads:
+        ready_attempt(r, UUID(str(upload)), parser_digest(r))
 
 
 def review(r: Recruitment, application: dict[str, Any], item: int) -> str:
@@ -1035,6 +1043,21 @@ def test_ai1_reads_the_newest_cv_staff_can_open(ai: AiCase) -> None:
         store_upload(r, application, content, **{column: datetime.now(UTC)})
         insert_extraction(r, application, parsed("Bản đã gỡ", content), content, uploaded=True)
         assert source_text(r, application) == "Bản CV thứ hai"
+
+
+def test_ai1_reads_a_restored_cv_only_once_it_is_read_again(ai: AiCase) -> None:
+    r = ai.r
+    application = r.create()
+    store_extraction(r, application, [("job_text", "Bản CV đã đọc")])
+    assert source_text(r, application) == "Bản CV đã đọc"
+    # Removing and restoring a CV moves its revision: every screen says it has not been read.
+    with r.workspace.connect() as db:
+        db.execute(
+            "UPDATE cv.file_intent i SET revision=i.revision+2 FROM cv.application a "
+            "WHERE (a.tenant_id,a.scope_id)=(i.tenant_id,i.scope_id) AND a.id=%s",
+            (application_id(application),),
+        )
+    assert source_text(r, application) is None
 
 
 def documents(r: Recruitment, application: dict[str, Any]) -> list[str]:

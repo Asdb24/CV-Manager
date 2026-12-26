@@ -136,8 +136,10 @@ def unavailable_message(writing: bool) -> str:
 
 
 def refusal_code(error: PersistenceError) -> str:
-    """Resolve a scope refusal raised under 42501 (`detail='SCOPE_DENIED'`)."""
-    if error.detail == "SCOPE_DENIED":
+    """The code of a refusal by an application's readers. The person's data may no longer be read:
+    raised under 42501 (`detail='SCOPE_DENIED'`), or at commit as CANDIDATE_ACCESS_DENIED. Neither
+    says anything about the permission of who asks."""
+    if error.detail == "SCOPE_DENIED" or str(error) == "CANDIDATE_ACCESS_DENIED":
         return "APPLICATION_ACCESS_DENIED"
     return str(error)
 

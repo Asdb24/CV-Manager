@@ -250,15 +250,366 @@ BEGIN
   OR NOT cv.authority_policies_live(a.tenant_id,to_jsonb(s),instant));
 END $$;
 
--- Whether a job may still read its CV: its application may still be read, and the upload it reads
--- is still open to staff. A newer upload does not stop it. A job without an upload has nothing to
--- lose here; ai_job_complete_v1 refuses it.
+-- The same for work on one upload of that application: the upload must still be open to staff. A
+-- newer upload does not stop it. Work without an upload has nothing to lose here.
+CREATE FUNCTION cv.fairness_source_live_v2(scope uuid,target uuid,document uuid) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+ SELECT cv.fairness_source_live_v1(scope,target) AND (document IS NULL
+  OR cv.upload_openable_v1((SELECT a.tenant_id FROM cv.application a
+   WHERE (a.scope_id,a.id)=(scope,target)),scope,document))
+$$;
+
+-- Whether a job may still read its CV. One without an upload is refused by ai_job_complete_v1.
 CREATE FUNCTION cv.ai_job_live_v1(j cv.ai_assessment_job) RETURNS boolean
 LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
- SELECT cv.fairness_source_live_v1(j.scope_id,j.application_id)
-  AND (j.source_document_id IS NULL
-   OR cv.upload_openable_v1(j.tenant_id,j.scope_id,j.source_document_id))
+ SELECT cv.fairness_source_live_v2(j.scope_id,j.application_id,j.source_document_id)
 $$;
+
+-- Holds the company, the position and the person of an application against archiving, deletion,
+-- edits and erasure. A write calls it before it locks the scope and the application, the order of
+-- company_delete_v2 and candidate_erase_v2; whether any of them is gone is for
+-- application_candidate_v1 and application_visible_v1 to say.
+CREATE FUNCTION cv.application_parents_lock_v1(a cv.application) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+BEGIN
+ PERFORM 1 FROM cv.company c WHERE (c.tenant_id,c.id)=(a.tenant_id,
+  (SELECT p.company_id FROM cv.position p WHERE (p.tenant_id,p.id)=(a.tenant_id,a.position_id)))
+  FOR SHARE;
+ PERFORM 1 FROM cv.position p WHERE (p.tenant_id,p.id)=(a.tenant_id,a.position_id) FOR SHARE;
+ PERFORM 1 FROM cv.candidate c WHERE (c.tenant_id,c.id)=(a.tenant_id,a.candidate_id) FOR SHARE;
+ PERFORM 1 FROM cv.candidate_profile_v2 p
+  WHERE (p.tenant_id,p.candidate_id)=(a.tenant_id,a.candidate_id) FOR SHARE;
+END $$;
+
+-- 0057's record of a check, refused for an upload staff can no longer open.
+CREATE OR REPLACE FUNCTION cv.fairness_check_add_v1(target uuid,key uuid,body jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; u uuid; a cv.application; c cv.fairness_check;
+ fingerprint cv.digest; prior uuid; item jsonb; keys text[] := '{}'; state text; levels jsonb;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.write');t:=(actor->>'tenant_id')::uuid;u:=(actor->>'user_id')::uuid;
+ state:=body->>'ai_state';
+ levels:=CASE WHEN jsonb_typeof(body->'levels')='array' THEN body->'levels' END;
+ IF target IS NULL OR key IS NULL OR coalesce(jsonb_typeof(body),'')<>'object'
+ OR coalesce(body->>'version','')<>'fc-v1'
+ OR coalesce(jsonb_typeof(body->'swaps'),'')<>'number' OR body->>'swaps' !~ '^[0-9]{1,6}$'
+ OR coalesce(jsonb_typeof(body->'differences'),'')<>'number'
+ OR body->>'differences' !~ '^[0-9]{1,6}$'
+ OR coalesce(jsonb_typeof(body->'rubric_definition_id'),'')<>'string'
+ OR coalesce(jsonb_typeof(body->'document_id'),'')<>'string'
+ OR coalesce(state,'') NOT IN ('not_run','completed','failed')
+ OR (state='completed')<>(levels IS NOT NULL)
+ OR (state='failed')<>(coalesce(jsonb_typeof(body->'ai_code'),'')='string')
+ OR (state<>'completed' AND coalesce(jsonb_typeof(body->'levels'),'null')<>'null')
+ OR (state<>'failed' AND coalesce(jsonb_typeof(body->'ai_code'),'null')<>'null')
+ OR (levels IS NOT NULL AND jsonb_array_length(levels) NOT BETWEEN 1 AND 64) THEN
+  RAISE EXCEPTION 'FAIRNESS_INPUT_INVALID' USING ERRCODE='P1951';
+ END IF;
+ FOR item IN SELECT value FROM jsonb_array_elements(coalesce(levels,'[]'::jsonb)) LOOP
+  IF jsonb_typeof(item)<>'object' OR coalesce(jsonb_typeof(item->'criterion_key'),'')<>'string'
+  OR (SELECT count(*) FROM jsonb_object_keys(item))<>3
+  OR item->>'criterion_key' !~ '^[a-z][a-z0-9_]{0,63}$'
+  OR item->>'criterion_key'=ANY(keys)
+  OR coalesce(jsonb_typeof(item->'original'),'')NOT IN ('number','null')
+  OR coalesce(jsonb_typeof(item->'twin'),'') NOT IN ('number','null')
+  OR (jsonb_typeof(item->'original')='number' AND (item->>'original') NOT IN ('1','2','3','4','5'))
+  OR (jsonb_typeof(item->'twin')='number' AND (item->>'twin') NOT IN ('1','2','3','4','5')) THEN
+   RAISE EXCEPTION 'FAIRNESS_INPUT_INVALID' USING ERRCODE='P1951';
+  END IF;
+  keys:=keys||(item->>'criterion_key');
+ END LOOP;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208'; END IF;
+ fingerprint:=cv.canonical_digest_v1(jsonb_build_array(a.scope_id,target,body));
+ prior:=cv.phase12_command_begin_v1('evaluation.fairness_check',key,fingerprint);
+ PERFORM cv.application_parents_lock_v1(a);
+ PERFORM cv.lock_scope_v2(a.scope_id);
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target) FOR SHARE;
+ IF NOT FOUND OR NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208';
+ END IF;
+ IF prior IS NOT NULL THEN
+  SELECT * INTO c FROM cv.fairness_check WHERE (tenant_id,scope_id,id)=(t,a.scope_id,prior);
+  IF NOT FOUND THEN RAISE EXCEPTION 'ROLE_COMMAND_RECONCILIATION_REQUIRED' USING ERRCODE='PR003'; END IF;
+  RETURN jsonb_build_object('check',cv.fairness_check_record_v1(c),'replayed',true);
+ END IF;
+ IF NOT cv.application_visible_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_LIFECYCLE_CONFLICT' USING ERRCODE='P1209';
+ END IF;
+ IF a.rubric_definition_id IS DISTINCT FROM (body->>'rubric_definition_id')::uuid
+ OR NOT cv.upload_openable_v1(t,a.scope_id,(body->>'document_id')::uuid) THEN
+  RAISE EXCEPTION 'FAIRNESS_SOURCE_CHANGED' USING ERRCODE='P1952';
+ END IF;
+ INSERT INTO cv.fairness_check(tenant_id,scope_id,id,application_id,position_id,
+  rubric_definition_id,document_id,version,swaps,differences,ai_state,ai_code,levels,created_by)
+ VALUES(t,a.scope_id,gen_random_uuid(),a.id,a.position_id,a.rubric_definition_id,
+  (body->>'document_id')::uuid,'fc-v1',(body->>'swaps')::integer,(body->>'differences')::integer,
+  state,body->>'ai_code',levels,u) RETURNING * INTO c;
+ PERFORM cv.command_finish_v2('evaluation.fairness_check',key,fingerprint,a.scope_id,c.id);
+ RETURN jsonb_build_object('check',cv.fairness_check_record_v1(c),'replayed',false);
+END $$;
+
+-- What the assessment screen shows; an application of an archived position or company takes no
+-- assessment, so it is archived here too.
+CREATE OR REPLACE FUNCTION cv.assessment_context_v1(target uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; a cv.application; rd cv.rubric_definition;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ -- No row lock: writes lock FOR UPDATE themselves, and a SHARE lock taken first in
+ -- the same transaction would make two concurrent saves deadlock on the upgrade.
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ IF NOT FOUND OR NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208';
+ END IF;
+ IF a.rubric_definition_id IS NOT NULL THEN
+  SELECT * INTO rd FROM cv.rubric_definition
+  WHERE (tenant_id,position_id,id)=(t,a.position_id,a.rubric_definition_id);
+ END IF;
+ RETURN jsonb_build_object('application_id',a.id,'revision',a.revision,
+  'archived',a.removed_at IS NOT NULL OR EXISTS(SELECT 1 FROM cv.position p
+   JOIN cv.company c ON (c.tenant_id,c.id)=(p.tenant_id,p.company_id)
+   WHERE (p.tenant_id,p.id)=(t,a.position_id)
+   AND (p.removed_at IS NOT NULL OR c.removed_at IS NOT NULL)),
+  'rubric',CASE WHEN rd.id IS NULL THEN NULL ELSE jsonb_build_object('id',rd.id,
+   'version',rd.version,'status',rd.status,'definition',rd.definition) END,
+  'current_revision',coalesce((SELECT max(revision) FROM cv.assessment
+   WHERE (tenant_id,application_id)=(t,target)),0));
+END $$;
+
+-- 0052's assessment, refused as a stage move is when the position or company is archived.
+CREATE OR REPLACE FUNCTION cv.assessment_write_v1(target uuid,expected integer,key uuid,body jsonb,reason_cap integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; u uuid; a cv.application; rd cv.rubric_definition; x cv.assessment;
+ current_revision integer; current_id uuid; fingerprint cv.digest; prior uuid; item jsonb; c jsonb;
+ numerator numeric := 0; denominator numeric := 0; weighted_unknown boolean := false;
+ rating_level integer; weight numeric; keys text[]; rated text[]; total numeric; exact text;
+ note text; rule jsonb; state text; states jsonb := '{}'::jsonb; policy jsonb; outcome text;
+ matched integer; interval_item jsonb; lower_bound numeric; upper_bound numeric; chosen text;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.write');t:=(actor->>'tenant_id')::uuid;u:=(actor->>'user_id')::uuid;
+ note:=body->>'reason';
+ IF target IS NULL OR expected IS NULL OR expected<0 OR key IS NULL OR reason_cap IS NULL
+ OR reason_cap NOT BETWEEN 1 AND 10000 OR coalesce(jsonb_typeof(body),'')<>'object'
+ OR coalesce(jsonb_typeof(body->'ratings'),'')<>'array'
+ OR coalesce(body->>'recommendation','') NOT IN ('tot','xem_xet','loai','pending')
+ OR coalesce(jsonb_typeof(body->'mandatory'),'')<>'object'
+ OR coalesce(jsonb_typeof(body->'reasons'),'')<>'array'
+ OR (note IS NOT NULL AND (char_length(note)>reason_cap OR note ~ '[\x01-\x08\x0b-\x1f\x7f]'
+     OR btrim(note)='')) THEN
+  RAISE EXCEPTION 'ASSESSMENT_INPUT_INVALID' USING ERRCODE='P1501';
+ END IF;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target);
+ IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208'; END IF;
+ fingerprint:=encode(sha256(convert_to(jsonb_build_array(a.scope_id,target,expected,body)::text,'UTF8')),'hex');
+ prior:=cv.phase12_command_begin_v1('evaluation.assessment',key,fingerprint);
+ PERFORM cv.application_parents_lock_v1(a);
+ PERFORM cv.lock_scope_v2(a.scope_id);
+ -- Serialize assessment writes per application; assessment rows stay insert-only.
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,id)=(t,target) FOR UPDATE;
+ IF NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_ACCESS_DENIED' USING ERRCODE='P1202';
+ END IF;
+ -- A retry of a committed write replays it even if the application was archived since.
+ IF prior IS NOT NULL THEN
+  SELECT * INTO x FROM cv.assessment WHERE (tenant_id,scope_id,id)=(t,a.scope_id,prior);
+  IF NOT FOUND THEN RAISE EXCEPTION 'ROLE_COMMAND_RECONCILIATION_REQUIRED' USING ERRCODE='PR003'; END IF;
+  RETURN jsonb_build_object('assessment',cv.assessment_record_v1(x),'replayed',true);
+ END IF;
+ IF NOT cv.application_visible_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_LIFECYCLE_CONFLICT' USING ERRCODE='P1209';
+ END IF;
+ IF a.rubric_definition_id IS NULL THEN
+  RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
+ END IF;
+ SELECT * INTO rd FROM cv.rubric_definition
+ WHERE (tenant_id,position_id,id)=(t,a.position_id,a.rubric_definition_id);
+ IF NOT FOUND OR rd.status<>'approved' THEN
+  RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
+ END IF;
+ SELECT revision,id INTO current_revision,current_id FROM cv.assessment
+ WHERE (tenant_id,application_id)=(t,target) ORDER BY revision DESC LIMIT 1;
+ IF coalesce(current_revision,0)<>expected THEN
+  RAISE EXCEPTION 'ASSESSMENT_REVISION_CONFLICT' USING ERRCODE='P1503';
+ END IF;
+ IF expected>0 AND note IS NULL THEN
+  RAISE EXCEPTION 'ASSESSMENT_REASON_REQUIRED' USING ERRCODE='P1505';
+ END IF;
+ -- Ratings must name every rubric criterion exactly once.
+ SELECT array_agg(value->>'key' ORDER BY value->>'key') INTO keys
+ FROM jsonb_array_elements(rd.definition->'criteria');
+ SELECT array_agg(value->>'criterion_key' ORDER BY value->>'criterion_key') INTO rated
+ FROM jsonb_array_elements(body->'ratings');
+ IF keys IS NULL OR rated IS DISTINCT FROM keys
+ OR (SELECT count(DISTINCT value->>'criterion_key') FROM jsonb_array_elements(body->'ratings'))
+  <> cardinality(keys) THEN
+  RAISE EXCEPTION 'ASSESSMENT_INPUT_INVALID' USING ERRCODE='P1501';
+ END IF;
+ FOR c IN SELECT value FROM jsonb_array_elements(rd.definition->'criteria') LOOP
+  SELECT value INTO item FROM jsonb_array_elements(body->'ratings')
+  WHERE value->>'criterion_key'=c->>'key';
+  IF coalesce(jsonb_typeof(item->'level'),'missing') NOT IN ('null','number')
+  OR coalesce(item->>'source','') NOT IN ('staff','ai_confirmed','ai_overridden')
+  OR coalesce(jsonb_typeof(item->'evidence_confirmed'),'')<>'boolean' THEN
+   RAISE EXCEPTION 'ASSESSMENT_INPUT_INVALID' USING ERRCODE='P1501';
+  END IF;
+  weight:=(c->>'weight')::numeric;
+  rating_level:=NULL;
+  IF jsonb_typeof(item->'level')='number' THEN
+   IF (item->>'level') !~ '^[1-5]$' THEN
+    RAISE EXCEPTION 'ASSESSMENT_INPUT_INVALID' USING ERRCODE='P1501';
+   END IF;
+   rating_level:=(item->>'level')::integer;
+   IF NOT (item->>'evidence_confirmed')::boolean THEN
+    RAISE EXCEPTION 'ASSESSMENT_EVIDENCE_REQUIRED' USING ERRCODE='P1506';
+   END IF;
+   IF weight>0 THEN
+    numerator:=numerator+weight*rating_level; denominator:=denominator+weight;
+   END IF;
+  ELSIF weight>0 THEN
+   weighted_unknown:=true;
+  END IF;
+  rule:=c->'mandatory';
+  state:=CASE
+   WHEN coalesce(jsonb_typeof(rule),'')<>'object' THEN 'not_required'
+   WHEN rating_level IS NULL THEN 'unknown'
+   WHEN rule->>'kind'='minimum_level' THEN
+    CASE WHEN rating_level>=(rule->>'level')::integer THEN 'pass' ELSE 'fail' END
+   WHEN rule->>'kind'='evidence_present' THEN
+    CASE WHEN (item->>'evidence_confirmed')::boolean THEN 'pass' ELSE 'fail' END
+   END;
+  IF state IS NULL THEN RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502'; END IF;
+  states:=states||jsonb_build_object(c->>'key',state);
+ END LOOP;
+ exact:=body->>'exact_total';
+ total:=(body->>'total')::numeric;
+ IF weighted_unknown THEN
+  IF exact IS NOT NULL OR total IS NOT NULL THEN
+   RAISE EXCEPTION 'ASSESSMENT_TOTAL_MISMATCH' USING ERRCODE='P1504';
+  END IF;
+ ELSIF denominator=0 OR exact IS NULL OR total IS NULL
+ -- Half-up to two places: total-0.005 <= exact < total+0.005, compared exactly.
+ OR NOT ((total-0.005)*denominator<=numerator AND numerator<(total+0.005)*denominator)
+ OR (exact ~ '^[0-9]+(\.[0-9]+)?$' AND exact::numeric*denominator<>numerator)
+ OR (exact ~ '^[0-9]+/[0-9]+$' AND split_part(exact,'/',1)::numeric*denominator
+     <>split_part(exact,'/',2)::numeric*numerator) THEN
+  RAISE EXCEPTION 'ASSESSMENT_TOTAL_MISMATCH' USING ERRCODE='P1504';
+ END IF;
+ -- Recommendation precedence: missing policy, Unknown, mandatory fail, exact interval.
+ policy:=rd.definition->'policy';
+ IF coalesce(jsonb_typeof(policy),'')<>'object' OR policy->>'precedence' IS DISTINCT FROM
+  'missing_policy_then_unknown_then_mandatory_fail_then_exact_interval' THEN
+  outcome:='pending';
+ ELSIF weighted_unknown OR EXISTS(SELECT 1 FROM jsonb_each_text(states) WHERE value='unknown') THEN
+  outcome:='pending';
+ ELSIF EXISTS(SELECT 1 FROM jsonb_each_text(states) WHERE value='fail') THEN
+  outcome:=policy->>'mandatory_fail';
+ ELSE
+  matched:=0;
+  FOR interval_item IN SELECT value FROM jsonb_array_elements(policy->'intervals') LOOP
+   lower_bound:=(interval_item->>'lower')::numeric; upper_bound:=(interval_item->>'upper')::numeric;
+   -- Compare numerator/denominator with each bound exactly (denominator > 0).
+   IF (CASE WHEN (interval_item->>'lower_closed')::boolean THEN numerator>=lower_bound*denominator
+        ELSE numerator>lower_bound*denominator END)
+   AND (CASE WHEN (interval_item->>'upper_closed')::boolean THEN numerator<=upper_bound*denominator
+        ELSE numerator<upper_bound*denominator END) THEN
+    matched:=matched+1; chosen:=interval_item->>'recommendation';
+   END IF;
+  END LOOP;
+  outcome:=CASE WHEN matched=1 THEN chosen ELSE 'pending' END;
+ END IF;
+ IF body->'mandatory' IS DISTINCT FROM states OR body->>'recommendation' IS DISTINCT FROM outcome THEN
+  RAISE EXCEPTION 'ASSESSMENT_TOTAL_MISMATCH' USING ERRCODE='P1504';
+ END IF;
+ INSERT INTO cv.assessment(tenant_id,scope_id,id,application_id,revision,previous_id,position_id,
+  rubric_definition_id,exact_total,total,recommendation,mandatory,reasons,actor_id,reason,ai_proposal_id)
+ VALUES(t,a.scope_id,gen_random_uuid(),target,expected+1,current_id,a.position_id,
+  a.rubric_definition_id,exact,total,body->>'recommendation',body->'mandatory',body->'reasons',u,note,
+  (body->>'ai_proposal_id')::uuid)
+ RETURNING * INTO x;
+ INSERT INTO cv.assessment_rating(tenant_id,scope_id,assessment_id,criterion_key,level,source,
+  evidence_confirmed,override_reason)
+ SELECT t,a.scope_id,x.id,value->>'criterion_key',
+  CASE WHEN jsonb_typeof(value->'level')='number' THEN (value->>'level')::smallint END,
+  value->>'source',(value->>'evidence_confirmed')::boolean,value->>'override_reason'
+ FROM jsonb_array_elements(body->'ratings');
+ PERFORM cv.command_finish_v2('evaluation.assessment',key,fingerprint,a.scope_id,x.id);
+ RETURN jsonb_build_object('assessment',cv.assessment_record_v1(x),'replayed',false);
+END $$;
+
+-- What AI 1 reads for a job: the position title, the JD the job's rubric was written from, the
+-- rubric, and the text of the upload the job fixed when it was queued, when that upload is open to
+-- staff and has been read as it is now (integrity_file_v2). Otherwise the text is NULL: another
+-- version's, or that of a removed and restored CV nobody has read again, is never used. Reviews
+-- are the usable fact reviews of that text; they only suggest citations. The API redacts contact
+-- and private spans before any model reads the pages.
+CREATE OR REPLACE FUNCTION cv.ai_assessment_source_v1(job uuid,definition cv.digest) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE actor jsonb; t uuid; j cv.ai_assessment_job; a cv.application; rd cv.rubric_definition;
+ f cv.file_intent; e cv.staff_pdf_extraction;
+BEGIN
+ actor:=cv.staff_require_v2('candidate.read');t:=(actor->>'tenant_id')::uuid;
+ IF job IS NULL OR definition IS NULL THEN
+  RAISE EXCEPTION 'AI_INPUT_INVALID' USING ERRCODE='P1705';
+ END IF;
+ SELECT * INTO j FROM cv.ai_assessment_job WHERE (tenant_id,id)=(t,job);
+ IF NOT FOUND THEN RAISE EXCEPTION 'AI_JOB_NOT_FOUND' USING ERRCODE='P1703'; END IF;
+ SELECT * INTO a FROM cv.application WHERE (tenant_id,scope_id,id)=(t,j.scope_id,j.application_id);
+ IF NOT FOUND OR NOT cv.application_candidate_v1(a) THEN
+  RAISE EXCEPTION 'APPLICATION_NOT_FOUND' USING ERRCODE='P1208';
+ END IF;
+ SELECT * INTO rd FROM cv.rubric_definition
+ WHERE (tenant_id,position_id,id)=(t,j.position_id,j.rubric_definition_id);
+ IF rd.id IS NULL OR rd.status<>'approved' THEN
+  RAISE EXCEPTION 'ASSESSMENT_RUBRIC_REQUIRED' USING ERRCODE='P1502';
+ END IF;
+ IF j.source_document_id IS NOT NULL THEN
+  f:=cv.integrity_file_v2(t,a,definition,j.source_document_id);
+ END IF;
+ SELECT x.* INTO e FROM cv.staff_pdf_extraction x
+ WHERE (x.tenant_id,x.scope_id,x.instance_id,x.content_digest,x.definition_digest)=
+  (t,j.scope_id,f.storage_instance_id,f.content_digest,definition);
+ RETURN jsonb_build_object('rubric_definition_id',rd.id,
+  'position_title',(SELECT p.title FROM cv.position p WHERE (p.tenant_id,p.id)=(t,j.position_id)),
+  'jd_text',(SELECT d.content FROM cv.jd_version d
+   WHERE (d.tenant_id,d.position_id,d.id)=(t,j.position_id,rd.jd_id)),
+  'definition',rd.definition,
+  'extraction',e.result,
+  'reviews',coalesce((SELECT jsonb_agg(jsonb_build_object('id',r.id,'item',r.item)
+    ORDER BY r.item,r.id)
+   FROM cv.fact_review r
+   WHERE (r.tenant_id,r.scope_id,r.content_digest,r.definition_digest)=
+    (t,j.scope_id,e.content_digest,e.definition_digest)
+   AND cv.fact_review_usable_v1(r)),'[]'::jsonb));
+END $$;
+
+-- 0065's duplicates; a phone recorded without a digit (0.1.1 took "chưa có") is nobody's number.
+CREATE OR REPLACE FUNCTION cv.candidate_duplicates_v2(target uuid,cap integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,cv AS $$
+DECLARE a jsonb;t uuid;base cv.candidate_profile_v2;n cv.candidate_normalization;c record;latest cv.candidate_profile_v2;
+ items jsonb:='[]';fields jsonb;label text;BEGIN
+ a:=cv.staff_require_v2('candidate.read');t:=(a->>'tenant_id')::uuid;
+ base:=cv.candidate_profile_guard_v2(t,target,true);PERFORM cv.candidate_read_cap_v2(t,cap,'candidate_duplicate_limit');
+ SELECT * INTO n FROM cv.candidate_normalization WHERE (tenant_id,scope_id)=(t,base.current_scope_id);
+ FOR c IN SELECT x.*,other.email_key,other.phone_key FROM cv.candidate_profile_v2 x
+ JOIN cv.privacy_scope s ON (s.tenant_id,s.id)=(x.tenant_id,x.current_scope_id)
+ JOIN cv.candidate_normalization other ON (other.tenant_id,other.scope_id)=(x.tenant_id,x.current_scope_id)
+ WHERE x.tenant_id=t AND x.candidate_id<>target AND x.archived_at IS NULL AND s.revoked_at IS NULL
+ AND s.consent_expires_at>clock_timestamp() AND cv.authority_policies_live(t,to_jsonb(s),clock_timestamp())
+ AND ((n.email_key IS NOT NULL AND other.email_key=n.email_key) OR (n.phone_key ~ '[0-9]' AND other.phone_key=n.phone_key))
+ ORDER BY x.candidate_id LIMIT cap LOOP
+  latest:=cv.candidate_profile_current_v1(t,c.candidate_id);
+  -- Erased or changed since the match: what it matched on is no longer theirs.
+  CONTINUE WHEN latest.revision IS DISTINCT FROM c.revision;
+  PERFORM cv.candidate_obligation(t,c.current_scope_id,true,false);fields:='[]';
+  IF n.email_key IS NOT NULL AND n.email_key=c.email_key THEN fields:=fields||'"email"'::jsonb;END IF;
+  IF n.phone_key ~ '[0-9]' AND n.phone_key=c.phone_key THEN fields:=fields||'"phone"'::jsonb;END IF;
+  SELECT r.display_name INTO label FROM cv.candidate_assertion z JOIN cv.contact_revision r
+   ON (r.tenant_id,r.scope_id,r.id)=(z.tenant_id,z.scope_id,z.contact_id) WHERE (z.tenant_id,z.scope_id)=(t,c.current_scope_id);
+  items:=items||jsonb_build_array(jsonb_build_object('id',c.candidate_id,'display_name',label,'matched_fields',fields));
+ END LOOP;
+ RETURN jsonb_build_object('items',items,'limit',cap,'automatic_merge',false);
+END $$;
 
 -- 0052's request, refused for an application no work may read any more: the job would only be
 -- failed by the runner.
@@ -481,9 +832,14 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION cv.ai_job_live_v1(cv.ai_assessment_job),
+ cv.application_parents_lock_v1(cv.application),
+ cv.fairness_source_live_v2(uuid,uuid,uuid),
  cv.integrity_file_v2(uuid,cv.application,cv.digest,uuid),
  cv.integrity_source_v2(uuid,cv.digest,uuid) FROM PUBLIC,cv_runtime,cv_public,cv_probe;
-GRANT EXECUTE ON FUNCTION cv.integrity_source_v2(uuid,cv.digest,uuid) TO cv_runtime;
+GRANT EXECUTE ON FUNCTION cv.fairness_source_live_v2(uuid,uuid,uuid),
+ cv.integrity_source_v2(uuid,cv.digest,uuid) TO cv_runtime;
+-- The runner names the upload its work reads.
+REVOKE EXECUTE ON FUNCTION cv.fairness_source_live_v1(uuid,uuid) FROM cv_runtime;
 -- The board gives the consent dates from now on, for the rows it shows only.
 REVOKE EXECUTE ON FUNCTION cv.screening_consent_v1(uuid) FROM cv_runtime;
 RESET ROLE;

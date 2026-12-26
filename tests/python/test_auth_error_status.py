@@ -214,12 +214,14 @@ def test_documents_staff_passthrough_preserves_password_change_required() -> Non
     ("error", "expected"),
     [
         (PersistenceError("ACCESS_DENIED", "SCOPE_DENIED"), "APPLICATION_ACCESS_DENIED"),
+        # The person's consent ended between the read and its commit.
+        (PersistenceError("CANDIDATE_ACCESS_DENIED"), "APPLICATION_ACCESS_DENIED"),
         (PersistenceError("ACCESS_DENIED", "ACCESS_DENIED"), "ACCESS_DENIED"),
         (PersistenceError("ACCESS_DENIED"), "ACCESS_DENIED"),
         (PersistenceError("APPLICATION_NOT_FOUND"), "APPLICATION_NOT_FOUND"),
     ],
 )
-def test_refusal_code_maps_only_scope_denied_to_application_access_denied(
+def test_refusal_code_tells_a_closed_person_from_a_missing_permission(
     error: PersistenceError, expected: str
 ) -> None:
     assert refusal_code(error) == expected

@@ -332,15 +332,18 @@ class FairnessChecks:
                     record=record,
                 )
             inputs.append(built)
-        # Consent or the session may have ended while the versions were read.
+        # Consent or the session may have ended, or the CV been removed, while the versions were
+        # read.
         with self.transaction(proof) as tx:
             self._writer(tx)
-            self._source(tx, application)
+            now = self._source(tx, application)
+        if now["document_id"] != source["document_id"]:
+            raise IntegrityError("FAIRNESS_SOURCE_CHANGED", *ERRORS["FAIRNESS_SOURCE_CHANGED"])
         try:
             task = runner.submit_task(
                 EvaluationTask(
                     owner=owner,
-                    source=(UUID(str(source["scope_id"])), application),
+                    source=(UUID(str(source["scope_id"])), application, compared.document_id),
                     inputs=tuple(inputs),
                     context=_Pending(application=application, compared=compared),
                 )

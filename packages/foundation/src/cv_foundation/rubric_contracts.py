@@ -48,9 +48,10 @@ ExactDecimal = Annotated[
 
 
 def definition_text(value: str) -> str:
-    if any(unicodedata.category(c) in {"Cc", "Cf", "Cs"} and c not in {"\n", "\t"} for c in value):
+    text = value.replace("\r\n", "\n")
+    if any(unicodedata.category(c) in {"Cc", "Cf", "Cs"} and c not in {"\n", "\t"} for c in text):
         raise PydanticCustomError("definition_text_invalid", "DEFINITION_TEXT_INVALID")
-    return unicodedata.normalize("NFC", value.replace("\r\n", "\n").strip())
+    return unicodedata.normalize("NFC", text.strip())
 
 
 DefinitionText = Annotated[str, AfterValidator(definition_text)]
