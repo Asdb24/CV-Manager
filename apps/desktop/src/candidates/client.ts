@@ -105,3 +105,26 @@ export interface CandidateClient {
     signal: AbortSignal,
   ): Promise<CandidateResult>;
 }
+
+export async function readCandidateView(
+  client: CandidateClient,
+  selectedId: string | null,
+  query: { text: string; archived: boolean; after: string | null },
+  signal: AbortSignal,
+) {
+  const [meta, list, person] = await Promise.all([
+    client.metadata(null, signal),
+    selectedId === null
+      ? client.list(query.text, query.archived, query.after, signal)
+      : null,
+    selectedId !== null ? client.get(selectedId, signal) : null,
+  ]);
+  const [events, matches] =
+    person?.consent_status === "active"
+      ? await Promise.all([
+          client.history(person.id, null, signal),
+          client.duplicates(person.id, signal),
+        ])
+      : [null, null];
+  return { meta, list, person, events, matches };
+}

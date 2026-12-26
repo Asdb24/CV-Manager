@@ -24,7 +24,6 @@ import {
   isPositionReadyForIntake,
   singleReadyPosition,
   type AllPositionRecord,
-  type AllPositionsPage,
 } from "../positions/all-positions-client";
 import {
   positionReadinessReason,
@@ -36,11 +35,17 @@ type SelectedPosition = Pick<AllPositionRecord, "id" | "title">;
 
 export function IntakePositionDialog({
   session,
+  blocked = false,
+  accessFailed = false,
+  onRetryAccess,
   onClose,
   onSelect,
   onOpenPositions,
 }: {
   session: MemorySessionState;
+  blocked?: boolean | undefined;
+  accessFailed?: boolean | undefined;
+  onRetryAccess?: (() => void) | undefined;
   onClose: () => void;
   onSelect: (position: Pick<AllPositionRecord, "id" | "title">) => void;
   onOpenPositions: () => void;
@@ -53,12 +58,10 @@ export function IntakePositionDialog({
   const proceedingRef = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const paused = blocked || accessFailed;
 
-  const list = useAllPositions(session, true);
-  const [picked, setPicked] = useState<{
-    page: AllPositionsPage;
-    position: SelectedPosition;
-  } | null>(null);
+  const list = useAllPositions(session, !paused);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
 
   const page = list.page;
@@ -66,11 +69,17 @@ export function IntakePositionDialog({
     !list.loading && page !== null && list.query === "" && list.pageIndex === 0
       ? singleReadyPosition(page.items, page.next_after)
       : null;
+  const pickedItem =
+    pickedId !== null && page !== null
+      ? (page.items.find(
+          (item) => item.id === pickedId && isPositionReadyForIntake(item),
+        ) ?? null)
+      : null;
   const selected: SelectedPosition | null =
     list.loading || page === null
       ? null
-      : picked !== null && picked.page === page
-        ? picked.position
+      : pickedItem !== null
+        ? { id: pickedItem.id, title: pickedItem.title }
         : autoSelected !== null
           ? { id: autoSelected.id, title: autoSelected.title }
           : null;
@@ -152,12 +161,45 @@ export function IntakePositionDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {blocked ? (
+          <UiStateNotice
+            kind="info"
+            className="my-0"
+            title="Chưa xác nhận được phiên"
+          >
+            Đang giữ bộ lọc và vị trí đã chọn. Hộp thoại mở lại khi kết nối ổn
+            định.
+          </UiStateNotice>
+        ) : accessFailed ? (
+          <UiStateNotice
+            kind="error"
+            className="my-0"
+            title="Chưa kiểm tra được quyền hiện tại"
+            action={
+              onRetryAccess ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRetryAccess}
+                >
+                  Kiểm tra lại quyền
+                </Button>
+              ) : undefined
+            }
+          >
+            Đang giữ bộ lọc và vị trí đã chọn. Kiểm tra kết nối rồi bấm Kiểm tra
+            lại quyền.
+          </UiStateNotice>
+        ) : null}
+
         <form
           aria-label="Tìm vị trí để nạp CV"
           className="grid gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
-            setPicked(null);
+            if (paused) return;
+            setPickedId(null);
             setFocusedId(null);
             list.submit();
           }}
@@ -173,13 +215,18 @@ export function IntakePositionDialog({
               aria-label="Tìm theo tên vị trí hoặc tên công ty"
               className="min-w-0 flex-1"
               value={list.search}
+              disabled={paused}
               maxLength={page?.constraints.search_characters}
               placeholder="Tìm tên vị trí hoặc tên công ty"
               onChange={(event) => {
                 list.setSearch(event.target.value);
               }}
             />
-            <Button type="submit" variant="outline" disabled={list.loading}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={paused || list.loading}
+            >
               Tìm
             </Button>
           </div>
@@ -201,8 +248,10 @@ export function IntakePositionDialog({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={paused}
                 onClick={() => {
-                  setPicked(null);
+                  if (paused) return;
+                  setPickedId(null);
                   list.retry();
                 }}
               >
@@ -222,7 +271,9 @@ export function IntakePositionDialog({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={paused}
                     onClick={() => {
+                      if (paused) return;
                       proceedingRef.current = true;
                       onOpenPositions();
                     }}
@@ -246,8 +297,10 @@ export function IntakePositionDialog({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={paused}
                     onClick={() => {
-                      setPicked(null);
+                      if (paused) return;
+                      setPickedId(null);
                       setFocusedId(null);
                       list.clear();
                       searchInputRef.current?.focus();
@@ -265,14 +318,13 @@ export function IntakePositionDialog({
                 rovingFocus={false}
                 orientation="vertical"
                 aria-label="Chọn vị trí tuyển dụng"
+                disabled={paused}
                 value={selected?.id ?? ""}
                 onValueChange={(nextId) => {
+                  if (paused) return;
                   const chosen = items.find((item) => item.id === nextId);
                   if (!chosen || !isPositionReadyForIntake(chosen)) return;
-                  setPicked({
-                    page,
-                    position: { id: chosen.id, title: chosen.title },
-                  });
+                  setPickedId(chosen.id);
                 }}
                 className="grid w-full gap-2 divide-x-0 border-0 bg-transparent shadow-none"
               >
@@ -355,13 +407,16 @@ export function IntakePositionDialog({
           hasPrevious={page !== null && list.hasPrevious}
           hasNext={page !== null && list.hasNext}
           loading={list.loading}
+          disabled={paused}
           onPrevious={() => {
-            setPicked(null);
+            if (paused) return;
+            setPickedId(null);
             setFocusedId(null);
             list.previous();
           }}
           onNext={() => {
-            setPicked(null);
+            if (paused) return;
+            setPickedId(null);
             setFocusedId(null);
             list.next();
           }}
@@ -374,9 +429,9 @@ export function IntakePositionDialog({
           <Button
             type="button"
             variant="default"
-            disabled={selected === null}
+            disabled={paused || selected === null}
             onClick={() => {
-              if (!selected) return;
+              if (paused || !selected) return;
               proceedingRef.current = true;
               onSelect(selected);
             }}

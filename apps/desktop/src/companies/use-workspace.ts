@@ -31,9 +31,10 @@ import { draftOf, type CompanyDraft } from "./form";
 import { authorityLost } from "../refresh";
 import {
   companyCommands,
-  executeCompanyCommand,
+  describeCompanySuccess,
   newCompanyCommand,
   pendingCompanyCommand,
+  startCompanyCommand,
   type PendingCompanyCommand as Pending,
 } from "./commands";
 import type { CompanyActionKind } from "./detail-card";
@@ -73,12 +74,24 @@ export function useCompanyWorkspace({
   const [owners, setOwners] = useState<CompanyOwner[]>([]);
   const [ownerAfter, setOwnerAfter] = useState<string | null>(null);
   const [search, setSearch] = useScreenMemory(session, "companies.search", "");
-  const [query, setQuery] = useScreenMemory<CompanyListQuery>(
+  const [query, setQueryState] = useScreenMemory<CompanyListQuery>(
     session,
     "companies.query",
     { ...FIRST_PAGE, q: "", archived: false, serial: 0 },
   );
-  const [page, setPage] = useState<CompanyPage | null>(null);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const pageKey = JSON.stringify([
+    authority,
+    query.q,
+    query.archived,
+    query.after,
+  ]);
+  const [loadedPage, setLoadedPage] = useState<{
+    key: string;
+    data: CompanyPage;
+  } | null>(null);
+  const page = loadedPage?.key === pageKey ? loadedPage.data : null;
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<CompanyFailure | null>(null);
@@ -152,6 +165,32 @@ export function useCompanyWorkspace({
     setDeletedId(null);
   }, [selectedId, authority, mutations]);
 
+  const clearView = useCallback(() => {
+    setLoadedPage(null);
+    setCompany(null);
+    setOwners([]);
+  }, []);
+  const clearWrite = useCallback(() => {
+    setEditor(null);
+    setDraft(draftOf(null));
+    command.current = null;
+  }, []);
+  const setQuery = useCallback(
+    (
+      next:
+        CompanyListQuery | ((previous: CompanyListQuery) => CompanyListQuery),
+    ) => {
+      const resolved =
+        typeof next === "function" ? next(queryRef.current) : next;
+      if (!Object.is(resolved, queryRef.current)) {
+        queryRef.current = resolved;
+        if (canRead && !leavingDeleted) setLoading(true);
+        setQueryState(resolved);
+      }
+    },
+    [canRead, leavingDeleted, setQueryState],
+  );
+
   const loadAccess = useCallback(async () => {
     metadata.clear();
     if (blocked) {
@@ -169,16 +208,12 @@ export function useCompanyWorkspace({
       setRoleAccess(value);
       if (!value.permissions.includes("company.write")) {
         remembered.clear();
-        setEditor(null);
-        setDraft(draftOf(null));
-        command.current = null;
+        clearWrite();
       }
     } catch (error) {
       if (alive.current) {
         setRoleAccess(null);
-        setPage(null);
-        setCompany(null);
-        setOwners([]);
+        clearView();
         // An outage keeps the draft; only a lost authority discards it.
         if (authorityLost(error)) {
           setEditor(null);
@@ -189,7 +224,7 @@ export function useCompanyWorkspace({
     } finally {
       if (alive.current) setAccessLoading(false);
     }
-  }, [blocked, metadata, session, remembered]);
+  }, [blocked, metadata, session, remembered, clearView, clearWrite]);
 
   useEffect(() => {
     void loadAccess();
@@ -198,13 +233,13 @@ export function useCompanyWorkspace({
   const load = useCallback(async () => {
     scope.clear();
     if (!canRead || leavingDeleted) {
-      setPage(null);
+      setLoadedPage(null);
       setCompany(null);
       return;
     }
     setLoading(true);
     setFailure(null);
-    setPage(null);
+    setLoadedPage(null);
     setCompany(null);
     const ticket = session.ticket();
     try {
@@ -229,7 +264,7 @@ export function useCompanyWorkspace({
         authority !== staffAuthorityKey(session)
       )
         return;
-      setPage(result.list);
+      setLoadedPage({ key: pageKey, data: result.list });
       setOwners(result.roster.items);
       setOwnerAfter(result.roster.next_after);
       setCompany(result.detail);
@@ -252,6 +287,7 @@ export function useCompanyWorkspace({
     blocked,
     selectedId,
     query,
+    pageKey,
     scope,
     session,
     repository,
@@ -267,6 +303,7 @@ export function useCompanyWorkspace({
     blocked,
     selectedId,
     query,
+    pageKey,
     session,
     repository,
     scope,
@@ -275,33 +312,26 @@ export function useCompanyWorkspace({
     editorRef,
     commandRef: command,
     onRoleAccess: setRoleAccess,
-    onWriteRevoked: () => {
-      setEditor(null);
-      setDraft(draftOf(null));
-      command.current = null;
-    },
-    onReadRevoked: () => {
-      setPage(null);
-      setCompany(null);
-      setOwners([]);
-    },
+    onWriteRevoked: clearWrite,
+    onReadRevoked: clearView,
     onCompany: setCompany,
-    onPage: setPage,
+    onPage: setLoadedPage,
     onConflict: setConflict,
     onStale: setStale,
     onAuthorityLost: (record) => {
       setFailure(record);
-      setPage(null);
-      setCompany(null);
+      clearView();
       setRoleAccess(null);
-      setOwners([]);
       setEditor(null);
       setDraft(draftOf(null));
     },
   });
 
+  const effectivePending = pending || command.current?.completion != null;
+
   function closeEditor() {
-    if (editor?.kind !== "restore" && (submitting.current || pending)) return;
+    if (editor?.kind !== "restore" && (submitting.current || effectivePending))
+      return;
     mutations.clear();
     command.current = null;
     submitting.current = false;
@@ -345,7 +375,7 @@ export function useCompanyWorkspace({
         ? "Đã xóa vĩnh viễn công ty."
         : `Đã xóa vĩnh viễn ${String(ids.length)} công ty.`,
     );
-    setQuery((previous) => ({
+    setQueryState((previous) => ({
       ...firstPage(previous),
       serial: previous.serial + 1,
     }));
@@ -406,20 +436,16 @@ export function useCompanyWorkspace({
     setConflict(null);
     setCompany(result.company);
     setRestoreSummary("restore" in result ? result.restore : null);
-    setSuccess(
-      "restore" in result
-        ? describeRestore(result.restore, result.company.archived_at !== null)
-        : kind === "create"
-          ? "Đã tạo công ty."
-          : kind === "archive"
-            ? "Đã lưu trữ công ty."
-            : "Đã cập nhật công ty.",
-    );
+    setSuccess(describeCompanySuccess(result, kind));
     setSuggestions(
       "duplicate_suggestions" in result ? result.duplicate_suggestions : [],
     );
     if (selectedId !== result.company.id) onSelect(result.company.id);
-    else setQuery((previous) => ({ ...previous, serial: previous.serial + 1 }));
+    else
+      setQueryState((previous) => ({
+        ...previous,
+        serial: previous.serial + 1,
+      }));
   }
 
   async function submit(reapply = false, recovered?: Pending) {
@@ -469,27 +495,7 @@ export function useCompanyWorkspace({
       command.current === operation &&
       remembered.get(operation.target) === operation;
     try {
-      if (!operation.completion || (!operation.active && !recovered)) {
-        operation.active = true;
-        // The session transport still bounds time and cancels on logout. Form
-        // disposal must not abort a command whose server outcome may be committed.
-        const signal = new AbortController().signal;
-        operation.completion = executeCompanyCommand(
-          repository,
-          operation,
-          signal,
-        ).then(
-          (value) => {
-            operation.active = false;
-            return { ok: true as const, value };
-          },
-          (error: unknown) => {
-            operation.active = false;
-            return { ok: false as const, error };
-          },
-        );
-      }
-      const attempt = operation.completion;
+      const attempt = startCompanyCommand(repository, operation);
       const outcome = await attempt;
       if (!isCurrent() || operation.completion !== attempt) return;
       if (!outcome.ok) throw outcome.error;
@@ -526,6 +532,7 @@ export function useCompanyWorkspace({
         if (remembered.get(operation.target) === operation)
           remembered.delete(operation.target);
       } else if (unknown) {
+        operation.completion = null;
         setUncertain(true);
       } else {
         command.current = null;
@@ -545,6 +552,28 @@ export function useCompanyWorkspace({
       }
     }
   }
+
+  useEffect(() => {
+    if (blocked || !canWrite || !page || submitting.current) return;
+    const pendingCommand = command.current;
+    if (
+      pendingCommand?.completion != null &&
+      pendingCommand.scope === authority &&
+      session.isCurrent(pendingCommand.ticket) &&
+      remembered.get(pendingCommand.target) === pendingCommand
+    ) {
+      void submit(false, pendingCommand);
+    }
+  }, [
+    blocked,
+    canWrite,
+    page,
+    pending,
+    authority,
+    selectedId,
+    session,
+    remembered,
+  ]);
 
   async function moreOwners() {
     const limit = page?.constraints.max_page_size ?? 0;
@@ -627,7 +656,7 @@ export function useCompanyWorkspace({
     setDraft,
     formError,
     conflict,
-    pending,
+    pending: effectivePending,
     uncertain,
     pendingNoticeId,
     showPendingNotice,

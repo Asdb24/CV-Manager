@@ -26,6 +26,7 @@ import {
 import { Progress } from "@cv/ui/components/ui/progress";
 import type { MemorySessionState } from "@cv/api-client/session";
 import type { Candidate } from "../candidates/client";
+import type { PdfPresence } from "../candidates/use-pdf-presence";
 import {
   changePdf,
   listPdfs,
@@ -61,12 +62,7 @@ const message = (error: unknown) =>
 function phaseBadgeVariant(phase: UploadItem["phase"]) {
   if (phase === "complete") return "success" as const;
   if (phase === "failed") return "destructive" as const;
-  if (
-    phase === "duplicate" ||
-    phase === "cancelled" ||
-    phase === "unreadable" ||
-    phase === "read_failed"
-  )
+  if (["duplicate", "cancelled", "unreadable", "read_failed"].includes(phase))
     return "warning" as const;
   return "accent" as const;
 }
@@ -88,13 +84,13 @@ export function CandidatePdfs({
   session,
   candidate,
   canWrite,
-  onHasPdf,
+  onPdfPresence,
 }: {
   session: MemorySessionState;
   candidate: Candidate;
   canWrite: boolean;
-  /** Reports whether the listed versions hold at least one PDF. */
-  onHasPdf?: (has: boolean) => void;
+  /** Reports the current PDF presence check state for this record. */
+  onPdfPresence?: (presence: PdfPresence) => void;
 }) {
   const queue = usePdfUploads();
   const items = useSyncExternalStore(
@@ -111,6 +107,7 @@ export function CandidatePdfs({
   }>();
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [listFailed, setListFailed] = useState(false);
   const [viewer, setViewer] = useState<PdfRecord>();
   const [readingStates, setReadingStates] = useState<
     Record<string, PdfReadingState>
@@ -188,26 +185,40 @@ export function CandidatePdfs({
     [session, targetId, revision],
   );
   const load = useCallback(
-    async (signal: AbortSignal, after?: number) => {
-      const page = await listPdfs(
+    (signal: AbortSignal, after?: number) => {
+      setLoading(true);
+      if (after === undefined) setListFailed(false);
+      void listPdfs(
         session,
         { candidate_id: targetId, revision },
         signal,
         after,
-      );
-      signal.throwIfAborted();
-      setRecords((current) =>
-        after === undefined
-          ? page.items
-          : [
-              ...current,
-              ...page.items.filter(
-                (item) => !current.some((existing) => existing.id === item.id),
-              ),
-            ],
-      );
-      setNextAfter(page.next_after);
-      refreshReadingStates(page.items, after === undefined);
+      )
+        .then((page) => {
+          signal.throwIfAborted();
+          setRecords((current) =>
+            after === undefined
+              ? page.items
+              : [
+                  ...current,
+                  ...page.items.filter(
+                    (item) =>
+                      !current.some((existing) => existing.id === item.id),
+                  ),
+                ],
+          );
+          setNextAfter(page.next_after);
+          refreshReadingStates(page.items, after === undefined);
+        })
+        .catch((error: unknown) => {
+          if (!signal.aborted) {
+            if (after === undefined) setListFailed(true);
+            setNotice(message(error));
+          }
+        })
+        .finally(() => {
+          if (!signal.aborted) setLoading(false);
+        });
     },
     [session, targetId, revision, refreshReadingStates],
   );
@@ -236,33 +247,28 @@ export function CandidatePdfs({
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
-    void load(controller.signal)
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setNotice(message(error));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+    load(controller.signal);
     return () => {
       controller.abort();
     };
   }, [load, completed, active]);
-  const hasPdf = records.length > 0;
+  const hasUploaded = own.some((item) => item.record !== undefined);
+  const presence: PdfPresence =
+    records.length > 0 || hasUploaded
+      ? "present"
+      : loading
+        ? "loading"
+        : listFailed
+          ? "failed"
+          : "empty";
   useEffect(() => {
-    onHasPdf?.(hasPdf);
-  }, [hasPdf, onHasPdf]);
+    if (active) onPdfPresence?.(presence);
+  }, [active, presence, onPdfPresence]);
   function reload(after?: number) {
     const signal = alive.current?.signal;
     if (!signal || loading) return;
-    setLoading(true);
     setNotice("");
-    void load(signal, after)
-      .catch((error: unknown) => {
-        if (!signal.aborted) setNotice(message(error));
-      })
-      .finally(() => {
-        if (!signal.aborted) setLoading(false);
-      });
+    load(signal, after);
   }
   async function confirm() {
     if (!action || lifecycle.current) return;
@@ -363,7 +369,7 @@ export function CandidatePdfs({
               )}
             </div>
           </div>
-          {canWrite && limits && !loading && !records.length && (
+          {canWrite && limits && presence === "empty" && (
             <p className="text-xs text-muted-foreground">
               Kiểm tra tên và liên hệ trước khi tải CV; sau đó không sửa được.
             </p>
@@ -505,7 +511,7 @@ export function CandidatePdfs({
               })}
             </ul>
           )}
-          {!loading && !records.length && (
+          {!loading && !listFailed && !records.length && (
             <p className="rounded-[var(--radius)] border border-dashed border-border bg-muted/40 p-5 text-center text-sm text-muted-foreground">
               Hồ sơ chưa có tài liệu PDF.
             </p>

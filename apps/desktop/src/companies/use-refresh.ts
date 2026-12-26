@@ -23,6 +23,7 @@ export function useCompanyRefresh({
   blocked,
   selectedId,
   query,
+  pageKey,
   session,
   repository,
   scope,
@@ -44,6 +45,7 @@ export function useCompanyRefresh({
   blocked: boolean;
   selectedId: string | null;
   query: CompanyListQuery;
+  pageKey: string;
   session: MemorySessionState;
   repository: CompanyRepository;
   scope: CompanyRequestScope;
@@ -55,7 +57,7 @@ export function useCompanyRefresh({
   onWriteRevoked: () => void;
   onReadRevoked: () => void;
   onCompany: (value: Company) => void;
-  onPage: (value: CompanyPage) => void;
+  onPage: (value: { key: string; data: CompanyPage }) => void;
   onConflict: (value: Company) => void;
   onStale: (stale: boolean) => void;
   onAuthorityLost: (failure: CompanyFailure) => void;
@@ -129,7 +131,7 @@ export function useCompanyRefresh({
             value.revision !== editing.base.revision
           )
             handlersRef.current.onConflict(value);
-        } else handlersRef.current.onPage(value);
+        } else handlersRef.current.onPage({ key: pageKey, data: value });
       } catch (error) {
         if (!isCancelled() && session.isCurrent(ticket)) {
           if (!authorityLost(error)) {
@@ -162,6 +164,7 @@ export function useCompanyRefresh({
     blocked,
     selectedId,
     query,
+    pageKey,
     session,
     repository,
     scope,

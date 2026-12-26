@@ -307,24 +307,30 @@ export function CandidateListView({
                   : "Thử từ khóa khác."}
               </UiStateNotice>
             )}
-            <ListPager
-              status={`${String(page.items.length)} hồ sơ trong trang này`}
-              hasPrevious={query.before.length > 0}
-              hasNext={Boolean(page.next_after)}
-              loading={loading}
-              onFirst={() => {
-                onQueryChange(firstPage(query));
-              }}
-              onPrevious={() => {
-                onQueryChange(previousPage(query));
-              }}
-              onNext={() => {
-                if (page.next_after)
-                  onQueryChange(nextPage(query, page.next_after));
-              }}
-            />
           </>
         )}
+        <ListPager
+          status={
+            loading
+              ? "Đang tải hồ sơ ứng viên…"
+              : page
+                ? `${String(page.items.length)} hồ sơ trong trang này`
+                : ""
+          }
+          hasPrevious={page !== null && query.before.length > 0}
+          hasNext={Boolean(page?.next_after)}
+          loading={loading}
+          onFirst={() => {
+            onQueryChange(firstPage(query));
+          }}
+          onPrevious={() => {
+            onQueryChange(previousPage(query));
+          }}
+          onNext={() => {
+            if (page?.next_after)
+              onQueryChange(nextPage(query, page.next_after));
+          }}
+        />
       </CardContent>
     </Card>
   );

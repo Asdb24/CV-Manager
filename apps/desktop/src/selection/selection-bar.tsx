@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@cv/ui/components/ui/button";
 import { Checkbox } from "@cv/ui/components/ui/checkbox";
 import type { DeleteTarget } from "../deletion/run";
@@ -25,22 +25,83 @@ export function SelectionBar({
 }) {
   const { countAll, all } = list;
   const clearButtonRef = useRef<HTMLButtonElement>(null);
+  const [deleteCheck, setDeleteCheck] = useState<
+    "idle" | "checking" | "failed"
+  >("idle");
+  const deleteAttemptRef = useRef(0);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+  const onDeleteRef = useRef(onDelete);
+  onDeleteRef.current = onDelete;
+
+  useEffect(() => {
+    return () => {
+      deleteAttemptRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (pageSelected && hasMorePages && all.kind === "idle") {
-      countAll();
+      void countAll();
     }
   }, [pageSelected, hasMorePages, all.kind, countAll]);
+
+  useEffect(() => {
+    if (
+      (deleteCheck === "checking" && all.kind === "idle") ||
+      (deleteCheck === "failed" && all.kind !== "failed")
+    ) {
+      deleteAttemptRef.current += 1;
+      setDeleteCheck("idle");
+    }
+  }, [deleteCheck, all.kind]);
 
   const count = list.selection.size;
   const allSelected =
     all.kind === "ready" &&
     all.items.length > 0 &&
+    list.selection.size === all.items.length &&
     all.items.every((item) => list.selection.has(item.id));
+  const checkingDelete = deleteCheck === "checking" && count > 0;
+  const showDeleteError =
+    deleteCheck === "failed" &&
+    count > 0 &&
+    list.hasOffPage &&
+    all.kind === "failed";
+
+  async function handleDeleteClick() {
+    if (disabled || checkingDelete) return;
+    if (!list.hasOffPage || all.kind === "ready") {
+      const targets = list.targets();
+      if (targets.length > 0) onDeleteRef.current(targets);
+      return;
+    }
+    const attempt = deleteAttemptRef.current + 1;
+    deleteAttemptRef.current = attempt;
+    setDeleteCheck("checking");
+    const result = await countAll();
+    if (deleteAttemptRef.current !== attempt) return;
+    if (result.status === "aborted") {
+      setDeleteCheck("idle");
+      return;
+    }
+    if (result.status === "failed") {
+      setDeleteCheck("failed");
+      return;
+    }
+    setDeleteCheck("idle");
+    if (!disabledRef.current && result.targets.length > 0) {
+      onDeleteRef.current(result.targets);
+    }
+  }
 
   let statusText = "";
   if (count > 0) {
-    if (pageSelected && hasMorePages && all.kind === "counting") {
+    if (checkingDelete) {
+      statusText = `Đã chọn ${String(count)}. Đang kiểm tra các mục đã chọn…`;
+    } else if (showDeleteError) {
+      statusText = `Đã chọn ${String(count)}. Chưa kiểm tra được các mục đã chọn.`;
+    } else if (pageSelected && hasMorePages && all.kind === "counting") {
       statusText = `Đã chọn ${String(count)}. Đang đếm toàn bộ kết quả…`;
     } else if (pageSelected && hasMorePages && all.kind === "failed") {
       statusText = `Đã chọn ${String(count)}. Chưa đếm được toàn bộ kết quả.`;
@@ -71,25 +132,47 @@ export function SelectionBar({
             <span className="font-semibold text-foreground tabular-nums">
               Đã chọn {String(count)}
             </span>
-            {pageSelected && hasMorePages && all.kind === "counting" && (
-              <span className="text-muted-foreground">
-                Đang đếm toàn bộ kết quả…
-              </span>
-            )}
-            {pageSelected && hasMorePages && all.kind === "failed" && (
+            {!checkingDelete &&
+              pageSelected &&
+              hasMorePages &&
+              all.kind === "counting" && (
+                <span className="text-muted-foreground">
+                  Đang đếm toàn bộ kết quả…
+                </span>
+              )}
+            {showDeleteError ? (
               <span className="inline-flex flex-wrap items-center gap-2 text-destructive-soft-fg">
-                <span>Chưa đếm được toàn bộ kết quả.</span>
+                <span>Chưa kiểm tra được các mục đã chọn.</span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={disabled}
                   onClick={() => {
-                    countAll();
+                    void handleDeleteClick();
                   }}
                 >
                   Thử lại
                 </Button>
               </span>
+            ) : (
+              pageSelected &&
+              hasMorePages &&
+              all.kind === "failed" && (
+                <span className="inline-flex flex-wrap items-center gap-2 text-destructive-soft-fg">
+                  <span>Chưa đếm được toàn bộ kết quả.</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void countAll();
+                    }}
+                  >
+                    Thử lại
+                  </Button>
+                </span>
+              )
             )}
             {pageSelected &&
               hasMorePages &&
@@ -115,6 +198,8 @@ export function SelectionBar({
               variant="outline"
               size="sm"
               onClick={() => {
+                deleteAttemptRef.current += 1;
+                setDeleteCheck("idle");
                 list.clear();
                 const target =
                   selectPageRef?.current ??
@@ -139,12 +224,14 @@ export function SelectionBar({
               type="button"
               variant="destructive"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || checkingDelete}
               onClick={() => {
-                onDelete(list.targets());
+                void handleDeleteClick();
               }}
             >
-              Xóa {String(count)} {noun}
+              {checkingDelete
+                ? "Đang kiểm tra…"
+                : `Xóa ${String(count)} ${noun}`}
             </Button>
           </div>
         </div>
